@@ -10,7 +10,12 @@ const app = express();
 const allowedOrigins = process.env.CLIENT_ORIGIN
   ? process.env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
   : [];
+const pingIntervalMs = Number(process.env.SOCKET_PING_INTERVAL_MS || 25000);
+const pingTimeoutMs = Number(process.env.SOCKET_PING_TIMEOUT_MS || 20000);
+const maxHttpBufferSize = Number(process.env.SOCKET_MAX_HTTP_BUFFER_SIZE || 1_000_000);
+const queueLimitPerMode = Number(process.env.QUEUE_LIMIT_PER_MODE || 5000);
 
+app.set('trust proxy', 1);
 app.use(
   cors({
     origin: allowedOrigins.length > 0 ? allowedOrigins : true,
@@ -19,20 +24,200 @@ app.use(
 
 const server = createServer(app);
 const io = new Server(server, {
+  serveClient: false,
+  transports: ['websocket', 'polling'],
+  maxHttpBufferSize,
+  pingInterval: pingIntervalMs,
+  pingTimeout: pingTimeoutMs,
+  connectionStateRecovery: {
+    maxDisconnectionDuration: 2 * 60 * 1000,
+    skipMiddlewares: true,
+  },
   cors: {
     origin: allowedOrigins.length > 0 ? allowedOrigins : '*',
     methods: ['GET', 'POST'],
   },
 });
 
-let waitingQueueText = [];
-let waitingQueueVideo = [];
+const waitingQueueText = new Set();
+const waitingQueueVideo = new Set();
 const connectedUsers = new Map();
 
 const allowedGenders = new Set(['woman', 'man', 'non_binary', 'prefer_not_to_say']);
 const allowedMatchPreferences = new Set(['everyone', 'women', 'men']);
 
+function getQueue(mode) {
+  return mode === 'video' ? waitingQueueVideo : waitingQueueText;
+}
+
+function getQueueSize(mode) {
+  return getQueue(mode).size;
+}
+
+function removeFromQueues(socketId) {
+  waitingQueueText.delete(socketId);
+  waitingQueueVideo.delete(socketId);
+}
+
+function normalizeGender(gender) {
+  return allowedGenders.has(gender) ? gender : 'prefer_not_to_say';
+}
+
+function normalizePreference(preferredGender) {
+  return allowedMatchPreferences.has(preferredGender) ? preferredGender : 'everyone';
+}
+
+function canMatchPreference(preferredGender, candidateGender) {
+  if (preferredGender === 'women') {
+    return candidateGender === 'woman';
+  }
+
+  if (preferredGender === 'men') {
+    return candidateGender === 'man';
+  }
+
+  return true;
+}
+
+function areUsersCompatible(requester, candidate) {
+  return (
+    requester.profile.verified === candidate.profile.verified &&
+    canMatchPreference(requester.filters.preferredGender, candidate.profile.gender) &&
+    canMatchPreference(candidate.filters.preferredGender, requester.profile.gender)
+  );
+}
+
+function getMemorySnapshot() {
+  const usage = process.memoryUsage();
+
+  return {
+    rssMb: Math.round((usage.rss / 1024 / 1024) * 10) / 10,
+    heapUsedMb: Math.round((usage.heapUsed / 1024 / 1024) * 10) / 10,
+    heapTotalMb: Math.round((usage.heapTotal / 1024 / 1024) * 10) / 10,
+  };
+}
+
+function countActiveRooms() {
+  let activeRooms = 0;
+
+  for (const [roomId, socketsInRoom] of io.sockets.adapter.rooms) {
+    if (!io.sockets.sockets.has(roomId) && socketsInRoom.size > 1) {
+      activeRooms += 1;
+    }
+  }
+
+  return activeRooms;
+}
+
+function buildStatsPayload() {
+  return {
+    textQueue: getQueueSize('text'),
+    videoQueue: getQueueSize('video'),
+    connectedUsers: connectedUsers.size,
+    activeRooms: countActiveRooms(),
+    queueLimitPerMode,
+    memory: getMemorySnapshot(),
+    uptime: process.uptime(),
+  };
+}
+
+function pruneQueue(mode) {
+  const queue = getQueue(mode);
+
+  for (const socketId of [...queue]) {
+    const candidate = connectedUsers.get(socketId);
+    const candidateSocket = io.sockets.sockets.get(socketId);
+
+    if (!candidate || !candidateSocket || candidate.room || candidate.mode !== mode) {
+      queue.delete(socketId);
+    }
+  }
+}
+
+function getNextAvailableStranger(mode, currentSocketId) {
+  const queue = getQueue(mode);
+  const currentUser = connectedUsers.get(currentSocketId);
+
+  if (!currentUser) {
+    return null;
+  }
+
+  pruneQueue(mode);
+
+  for (const candidateId of queue) {
+    if (!candidateId || candidateId === currentSocketId) {
+      queue.delete(candidateId);
+      continue;
+    }
+
+    const candidate = connectedUsers.get(candidateId);
+    const candidateSocket = io.sockets.sockets.get(candidateId);
+
+    if (!candidate || !candidateSocket || candidate.room || candidate.mode !== mode) {
+      queue.delete(candidateId);
+      continue;
+    }
+
+    if (!areUsersCompatible(currentUser, candidate)) {
+      continue;
+    }
+
+    queue.delete(candidateId);
+    return candidate;
+  }
+
+  return null;
+}
+
+function leaveChat(socketId) {
+  const user = connectedUsers.get(socketId);
+
+  if (!user) {
+    return;
+  }
+
+  removeFromQueues(socketId);
+
+  if (!user.room) {
+    user.mode = null;
+    return;
+  }
+
+  const roomId = user.room;
+  const socketsInRoom = io.sockets.adapter.rooms.get(roomId);
+
+  if (socketsInRoom) {
+    for (const clientId of [...socketsInRoom]) {
+      const client = connectedUsers.get(clientId);
+      const clientSocket = io.sockets.sockets.get(clientId);
+
+      if (client) {
+        client.room = null;
+      }
+
+      clientSocket?.leave(roomId);
+
+      if (clientId !== socketId) {
+        clientSocket?.emit('stranger_disconnected');
+      }
+    }
+  }
+
+  user.room = null;
+  user.mode = null;
+}
+
+function touchUser(socketId) {
+  const user = connectedUsers.get(socketId);
+
+  if (user) {
+    user.lastSeenAt = Date.now();
+  }
+}
+
 app.get('/', (_request, response) => {
+  const stats = buildStatsPayload();
+
   response
     .status(200)
     .type('html')
@@ -56,7 +241,7 @@ app.get('/', (_request, response) => {
         color: #0f172a;
       }
       main {
-        width: min(680px, calc(100vw - 32px));
+        width: min(760px, calc(100vw - 32px));
         background: #ffffff;
         border: 1px solid rgba(15, 23, 42, 0.08);
         border-radius: 24px;
@@ -151,11 +336,15 @@ app.get('/', (_request, response) => {
         </section>
         <section class="card">
           <div class="label">Text Queue</div>
-          <div class="value">${waitingQueueText.length}</div>
+          <div class="value">${stats.textQueue}</div>
         </section>
         <section class="card">
           <div class="label">Video Queue</div>
-          <div class="value">${waitingQueueVideo.length}</div>
+          <div class="value">${stats.videoQueue}</div>
+        </section>
+        <section class="card">
+          <div class="label">Connected</div>
+          <div class="value">${stats.connectedUsers}</div>
         </section>
       </div>
     </main>
@@ -166,141 +355,13 @@ app.get('/', (_request, response) => {
 app.get('/health', (_request, response) => {
   response.json({
     ok: true,
-    uptime: process.uptime(),
-    textQueue: waitingQueueText.length,
-    videoQueue: waitingQueueVideo.length,
-    connectedUsers: connectedUsers.size,
+    ...buildStatsPayload(),
   });
 });
 
 app.get('/stats', (_request, response) => {
-  response.json({
-    textQueue: waitingQueueText.length,
-    videoQueue: waitingQueueVideo.length,
-    connectedUsers: connectedUsers.size,
-    activeRooms: io.sockets.adapter.rooms.size,
-  });
+  response.json(buildStatsPayload());
 });
-
-function getQueue(mode) {
-  return mode === 'video' ? waitingQueueVideo : waitingQueueText;
-}
-
-function setQueue(mode, nextQueue) {
-  if (mode === 'video') {
-    waitingQueueVideo = nextQueue;
-    return;
-  }
-
-  waitingQueueText = nextQueue;
-}
-
-function removeFromQueues(socketId) {
-  waitingQueueText = waitingQueueText.filter((id) => id !== socketId);
-  waitingQueueVideo = waitingQueueVideo.filter((id) => id !== socketId);
-}
-
-function normalizeGender(gender) {
-  return allowedGenders.has(gender) ? gender : 'prefer_not_to_say';
-}
-
-function normalizePreference(preferredGender) {
-  return allowedMatchPreferences.has(preferredGender) ? preferredGender : 'everyone';
-}
-
-function canMatchPreference(preferredGender, candidateGender) {
-  if (preferredGender === 'women') {
-    return candidateGender === 'woman';
-  }
-
-  if (preferredGender === 'men') {
-    return candidateGender === 'man';
-  }
-
-  return true;
-}
-
-function areUsersCompatible(requester, candidate) {
-  return (
-    requester.profile.verified === candidate.profile.verified &&
-    canMatchPreference(requester.filters.preferredGender, candidate.profile.gender) &&
-    canMatchPreference(candidate.filters.preferredGender, requester.profile.gender)
-  );
-}
-
-function getNextAvailableStranger(mode, currentSocketId) {
-  const queue = [...getQueue(mode)];
-  const deferredQueue = [];
-  const currentUser = connectedUsers.get(currentSocketId);
-
-  if (!currentUser) {
-    return null;
-  }
-
-  while (queue.length > 0) {
-    const candidateId = queue.shift();
-
-    if (!candidateId || candidateId === currentSocketId) {
-      continue;
-    }
-
-    const candidate = connectedUsers.get(candidateId);
-    const candidateSocket = io.sockets.sockets.get(candidateId);
-
-    if (!candidate || !candidateSocket || candidate.room) {
-      continue;
-    }
-
-    if (!areUsersCompatible(currentUser, candidate)) {
-      deferredQueue.push(candidateId);
-      continue;
-    }
-
-    setQueue(mode, [...deferredQueue, ...queue]);
-    return candidate;
-  }
-
-  setQueue(mode, deferredQueue);
-  return null;
-}
-
-function leaveChat(socketId) {
-  const user = connectedUsers.get(socketId);
-
-  if (!user) {
-    return;
-  }
-
-  removeFromQueues(socketId);
-
-  if (!user.room) {
-    user.mode = null;
-    return;
-  }
-
-  const roomId = user.room;
-  const socketsInRoom = io.sockets.adapter.rooms.get(roomId);
-
-  if (socketsInRoom) {
-    for (const clientId of [...socketsInRoom]) {
-      const client = connectedUsers.get(clientId);
-      const clientSocket = io.sockets.sockets.get(clientId);
-
-      if (client) {
-        client.room = null;
-      }
-
-      clientSocket?.leave(roomId);
-
-      if (clientId !== socketId) {
-        clientSocket?.emit('stranger_disconnected');
-      }
-    }
-  }
-
-  user.room = null;
-  user.mode = null;
-}
 
 io.on('connection', (socket) => {
   connectedUsers.set(socket.id, {
@@ -308,6 +369,7 @@ io.on('connection', (socket) => {
     room: null,
     mode: null,
     connectedAt: Date.now(),
+    lastSeenAt: Date.now(),
     profile: {
       uid: null,
       gender: 'prefer_not_to_say',
@@ -322,6 +384,8 @@ io.on('connection', (socket) => {
 
   socket.on('join_queue', async ({ mode, profile, filters } = {}) => {
     try {
+      touchUser(socket.id);
+
       if (mode !== 'text' && mode !== 'video') {
         socket.emit('queue_error', { message: 'Unsupported chat mode.' });
         return;
@@ -363,14 +427,17 @@ io.on('connection', (socket) => {
       leaveChat(socket.id);
       user.mode = mode;
 
+      const queue = getQueue(mode);
+
+      if (!queue.has(socket.id) && queue.size >= queueLimitPerMode) {
+        socket.emit('queue_error', { message: 'The realtime queue is full right now. Please try again in a moment.' });
+        return;
+      }
+
       const stranger = getNextAvailableStranger(mode, socket.id);
 
       if (!stranger) {
-        const queue = getQueue(mode);
-
-        if (!queue.includes(socket.id)) {
-          queue.push(socket.id);
-        }
+        queue.add(socket.id);
 
         socket.emit('waiting', {
           message:
@@ -428,14 +495,25 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('send_message', (data) => {
+  socket.on('send_message', (data = {}) => {
+    touchUser(socket.id);
     const user = connectedUsers.get(socket.id);
+
     if (user && user.room) {
-      socket.to(user.room).emit('receive_message', data);
+      const nextPayload =
+        typeof data === 'object' && data
+          ? {
+              ...data,
+              text: typeof data.text === 'string' ? data.text.slice(0, 2000) : data.text,
+            }
+          : data;
+
+      socket.to(user.room).emit('receive_message', nextPayload);
     }
   });
 
   socket.on('typing', () => {
+    touchUser(socket.id);
     const user = connectedUsers.get(socket.id);
     if (user && user.room) {
       socket.to(user.room).emit('stranger_typing');
@@ -443,6 +521,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('webrtc_signal', (data) => {
+    touchUser(socket.id);
     const user = connectedUsers.get(socket.id);
     if (user && user.room) {
       socket.to(user.room).emit('webrtc_signal', data);
@@ -450,6 +529,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('next', () => {
+    touchUser(socket.id);
     leaveChat(socket.id);
   });
 

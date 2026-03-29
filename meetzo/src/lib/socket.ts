@@ -24,4 +24,9 @@ function resolveSocketUrl() {
 export const socket = io(resolveSocketUrl(), {
   autoConnect: false,
   transports: ["websocket", "polling"],
+  timeout: 10000,
+  reconnection: true,
+  reconnectionAttempts: 8,
+  reconnectionDelay: 1000,
+  reconnectionDelayMax: 5000,
 });

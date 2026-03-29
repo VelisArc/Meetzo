@@ -49,12 +49,29 @@ export function SiteHeader() {
             <Sparkles className="mr-2 h-4 w-4" />
             {user ? (profile?.isVerified ? "My account" : "Finish setup") : "Sign in"}
           </Link>
-          <Link
-            href={user ? "/chat/text" : "/account"}
-            className="rounded-full bg-slate-950 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-          >
-            {user ? "Start chat" : "Get started"}
-          </Link>
+          {user ? (
+            <>
+              <Link
+                href="/chat/video"
+                className="hidden rounded-full border border-black/10 bg-white px-4 py-1.5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 sm:inline-flex"
+              >
+                Video chat
+              </Link>
+              <Link
+                href="/chat/text"
+                className="rounded-full bg-slate-950 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                Text chat
+              </Link>
+            </>
+          ) : (
+            <Link
+              href="/account"
+              className="rounded-full bg-slate-950 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+            >
+              Get started
+            </Link>
+          )}
         </div>
       </div>
     </header>

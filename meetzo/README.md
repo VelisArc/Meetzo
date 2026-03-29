@@ -100,7 +100,13 @@ For `meetzo-realtime`:
 
 - `NODE_ENV=production`
 - `CLIENT_ORIGIN=https://meetzo.online,https://www.meetzo.online,https://meetzo-web.onrender.com`
+- `SOCKET_PING_INTERVAL_MS=25000`
+- `SOCKET_PING_TIMEOUT_MS=20000`
+- `SOCKET_MAX_HTTP_BUFFER_SIZE=1000000`
+- `QUEUE_LIMIT_PER_MODE=5000`
 
 ## Important production note
 
 As of March 29, 2026, `https://meetzo-realtime.onrender.com/health` responds correctly, while `ws.meetzo.online` is not resolving yet. Keep `NEXT_PUBLIC_SOCKET_URL` pointed at the Render realtime URL until the custom websocket domain is fully configured in DNS and active on Render.
+
+The current realtime service is tuned for a stronger single-instance deployment, but sustained 1000+ concurrent users still requires paid infrastructure, load testing, and usually a shared queue / sticky-session architecture instead of a free instance.

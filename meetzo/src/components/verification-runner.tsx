@@ -310,7 +310,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       }
 
       setCameraReady(true);
-      setStatusMessage("Camera ready. Record a short live clip.");
+      setStatusMessage("Camera ready. Capture a live photo or record a short clip.");
     } catch {
       setError("Camera access is required for verification. Allow access and try again.");
       setCameraReady(false);
@@ -682,17 +682,28 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                    disabled={!sessionReady || submitting || preparingPhoto}
                    className="mt-4 block w-full rounded-2xl border border-dashed border-black/15 bg-white px-4 py-3 text-sm text-slate-700"
                  />
-                 <button
+                <button
                    type="button"
-                   onClick={capturePhotoFromCamera}
-                   disabled={!sessionReady || submitting || preparingPhoto || !cameraReady}
+                   onClick={() => {
+                     if (cameraReady) {
+                       void capturePhotoFromCamera();
+                       return;
+                     }
+
+                     void startCamera();
+                   }}
+                   disabled={!sessionReady || submitting || preparingPhoto || !browserHasCameraApis}
                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                  >
                    <Camera className="h-4 w-4" />
-                   Capture live photo
+                   {cameraReady ? "Capture live photo" : "Start camera for live photo"}
                  </button>
                  <p className="mt-3 text-sm leading-6 text-slate-600">
-                   {cameraReady ? "Use the current camera frame as your verification photo." : "Start the camera below to unlock live photo capture."}
+                   {browserHasCameraApis
+                     ? cameraReady
+                       ? "Use the current camera frame as your verification photo."
+                       : "Tap once to start the camera, then tap again to capture the live photo."
+                     : "This browser does not expose camera capture APIs for live photo verification."}
                  </p>
                  {preparingPhoto ? (
                    <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">

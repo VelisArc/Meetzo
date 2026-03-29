@@ -1080,6 +1080,17 @@ export function AccountDashboard() {
               >
                 {chatReady ? "Open text chat" : "Resolve account hold"}
               </Link>
+              <Link
+                href={chatReady ? "/chat/video" : "/account"}
+                className={cn(
+                  "inline-flex items-center justify-center rounded-full px-5 py-3 text-sm font-semibold transition",
+                  chatReady
+                    ? "border border-black/10 bg-white text-slate-900 hover:bg-slate-50"
+                    : "border border-black/10 bg-slate-100 text-slate-400",
+                )}
+              >
+                {chatReady ? "Open video chat" : "Resolve account hold"}
+              </Link>
               <button
                 type="button"
                 onClick={() => signOutUser()}
