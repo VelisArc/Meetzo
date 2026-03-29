@@ -36,15 +36,18 @@ function getPublicBaseUrl(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const uid = typeof body?.uid === "string" ? body.uid.trim() : "";
-  const requestedGender: AllowedVerificationGender =
-    typeof body?.requestedGender === "string" && allowedGenders.has(body.requestedGender)
-      ? (body.requestedGender as AllowedVerificationGender)
-      : "prefer_not_to_say";
+  const requestedGenderValue = typeof body?.requestedGender === "string" ? body.requestedGender.trim() : "";
   const startedFrom = typeof body?.startedFrom === "string" ? body.startedFrom.trim() : "account";
 
   if (!uid) {
     return NextResponse.json({ error: "User id is required." }, { status: 400 });
   }
+
+  if (!allowedGenders.has(requestedGenderValue)) {
+    return NextResponse.json({ error: "Select profile gender before starting verification." }, { status: 400 });
+  }
+
+  const requestedGender = requestedGenderValue as AllowedVerificationGender;
 
   const governance = await getUserGovernancePatch(uid);
 

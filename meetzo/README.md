@@ -9,6 +9,7 @@ Meetzo is a verified random chat platform built with Next.js, Firebase, Socket.I
 - `Socket.IO` realtime matcher for text and video chat
 - `Razorpay` for `Rs 99 / month` and `Rs 999 / year` premium plans
 - Backend media verification for photo-vs-live identity checks
+- Optional external face-auth provider hook for self-hosted `InsightFace / ArcFace` style verification
 
 ## Local run
 
@@ -45,7 +46,12 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:303771488687:web:fe374234d1b0e89b3d5f5a
 NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
 NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_live_SAOFP7UH9KHLNQ
 RAZORPAY_KEY_SECRET=
+FACE_VERIFICATION_PROVIDER=local_media_similarity
+FACE_VERIFICATION_ENDPOINT=
+FACE_VERIFICATION_API_KEY=
 ```
+
+`FACE_VERIFICATION_PROVIDER=local_media_similarity` keeps the bundled server-side verifier active. For a stronger industry-style deployment, point `FACE_VERIFICATION_ENDPOINT` at your own backend service that exposes an `InsightFace / ArcFace` verification API.
 
 ## Render deployment
 
@@ -86,6 +92,9 @@ For `meetzo-web`:
 - `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`
 - `NEXT_PUBLIC_RAZORPAY_KEY_ID`
 - `RAZORPAY_KEY_SECRET`
+- `FACE_VERIFICATION_PROVIDER`
+- `FACE_VERIFICATION_ENDPOINT`
+- `FACE_VERIFICATION_API_KEY`
 
 For `meetzo-realtime`:
 

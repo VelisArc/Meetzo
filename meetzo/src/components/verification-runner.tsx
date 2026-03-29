@@ -14,7 +14,12 @@ type VerificationRunnerProps = {
 };
 
 const maxPhotoBytes = 8 * 1024 * 1024;
+const maxPhotoInputBytes = 20 * 1024 * 1024;
 const maxVideoBytes = 20 * 1024 * 1024;
+const normalizedPhotoEdge = 1600;
+const submitRequestTimeoutMs = 45_000;
+
+type RenderableStillSource = HTMLImageElement | ImageBitmap;
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -45,6 +50,107 @@ function getVideoExtension(mimeType: string) {
   return "webm";
 }
 
+function isImageBitmapSource(source: RenderableStillSource): source is ImageBitmap {
+  return typeof ImageBitmap !== "undefined" && source instanceof ImageBitmap;
+}
+
+function loadImageElementFromFile(file: File) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new window.Image();
+    const url = URL.createObjectURL(file);
+
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("This photo could not be opened in the browser."));
+    };
+
+    image.src = url;
+  });
+}
+
+async function loadStillSourceFromFile(file: File): Promise<RenderableStillSource> {
+  if (typeof createImageBitmap === "function") {
+    try {
+      return await createImageBitmap(file);
+    } catch {
+      // Fall back to an image element loader below.
+    }
+  }
+
+  return loadImageElementFromFile(file);
+}
+
+function getStillSourceDimensions(source: RenderableStillSource) {
+  if (isImageBitmapSource(source)) {
+    return { width: source.width, height: source.height };
+  }
+
+  return {
+    width: source.naturalWidth || source.width,
+    height: source.naturalHeight || source.height,
+  };
+}
+
+function canvasToJpegBlob(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+          return;
+        }
+
+        reject(new Error("This photo could not be prepared for upload."));
+      },
+      "image/jpeg",
+      0.92,
+    );
+  });
+}
+
+async function normalizePhotoFile(file: File) {
+  const source = await loadStillSourceFromFile(file);
+
+  try {
+    const { width, height } = getStillSourceDimensions(source);
+
+    if (!width || !height) {
+      throw new Error("This photo does not contain usable image dimensions.");
+    }
+
+    const scale = Math.min(1, normalizedPhotoEdge / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      throw new Error("Canvas support is unavailable in this browser.");
+    }
+
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(source as CanvasImageSource, 0, 0, canvas.width, canvas.height);
+
+    const blob = await canvasToJpegBlob(canvas);
+    const baseName = file.name.replace(/\.[^.]+$/, "").trim() || "verification-photo";
+    return new File([blob], `${baseName}.jpg`, {
+      type: "image/jpeg",
+      lastModified: Date.now(),
+    });
+  } finally {
+    if (isImageBitmapSource(source)) {
+      source.close();
+    }
+  }
+}
+
 export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -58,6 +164,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
   const [loadingSession, setLoadingSession] = useState(true);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [videoMimeType, setVideoMimeType] = useState("video/webm");
@@ -83,8 +190,8 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       },
       {
         label: "Photo",
-        detail: photoFile ? "Added" : "Needed",
-        ready: Boolean(photoFile),
+        detail: preparingPhoto ? "Optimizing" : photoFile ? "Added" : "Needed",
+        ready: Boolean(photoFile) && !preparingPhoto,
       },
       {
         label: "Clip",
@@ -92,7 +199,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
         ready: Boolean(videoBlob),
       },
     ],
-    [photoFile, token, videoBlob],
+    [photoFile, preparingPhoto, token, videoBlob],
   );
 
   useEffect(() => {
@@ -263,8 +370,9 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
     recordingTimeoutRef.current = window.setTimeout(() => recorder.stop(), 3200);
   }
 
-  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+  async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const nextFile = event.target.files?.[0] ?? null;
+    event.target.value = "";
 
     if (!nextFile) {
       return;
@@ -275,19 +383,39 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       return;
     }
 
-    if (nextFile.size > maxPhotoBytes) {
-      setError("Photo file is too large. Keep it under 8 MB.");
+    if (nextFile.size > maxPhotoInputBytes) {
+      setError("Photo file is too large. Keep the original upload under 20 MB.");
       return;
     }
 
-    if (photoPreview?.startsWith("blob:")) {
-      URL.revokeObjectURL(photoPreview);
-    }
-
-    setPhotoFile(nextFile);
-    setPhotoPreview(URL.createObjectURL(nextFile));
-    setStatusMessage("Photo added. Record the live clip next.");
+    setPreparingPhoto(true);
     setError(null);
+    setStatusMessage("Preparing your photo for secure upload...");
+
+    try {
+      const normalizedPhoto = await normalizePhotoFile(nextFile);
+
+      if (normalizedPhoto.size > maxPhotoBytes) {
+        throw new Error("Photo is still too large after optimization. Use a slightly smaller image and try again.");
+      }
+
+      if (photoPreview?.startsWith("blob:")) {
+        URL.revokeObjectURL(photoPreview);
+      }
+
+      setPhotoFile(normalizedPhoto);
+      setPhotoPreview(URL.createObjectURL(normalizedPhoto));
+      setStatusMessage("Photo ready. Record the live clip next.");
+    } catch (photoError) {
+      setError(
+        photoError instanceof Error
+          ? `${photoError.message} Use a clear JPG, PNG, WebP, or export the phone photo again.`
+          : "Photo could not be prepared. Use a clear JPG, PNG, or WebP image and try again.",
+      );
+      setStatusMessage(null);
+    } finally {
+      setPreparingPhoto(false);
+    }
   }
 
   async function submitVerification() {
@@ -298,6 +426,11 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
 
     if (!photoFile || !videoBlob) {
       setError("Upload one photo and record one live clip before submitting.");
+      return;
+    }
+
+    if (preparingPhoto) {
+      setError("Wait for the photo to finish preparing before submitting.");
       return;
     }
 
@@ -313,11 +446,21 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       formData.set("requestedGender", selectedGender);
       formData.set("photo", photoFile);
       formData.set("video", new File([videoBlob], `live.${getVideoExtension(normalizedVideoMimeType)}`, { type: normalizedVideoMimeType }));
+      const controller = new AbortController();
+      const timeoutHandle = window.setTimeout(() => controller.abort(), submitRequestTimeoutMs);
 
-      const response = await fetch("/api/verification/submit", {
-        method: "POST",
-        body: formData,
-      });
+      let response: Response;
+
+      try {
+        response = await fetch("/api/verification/submit", {
+          method: "POST",
+          body: formData,
+          cache: "no-store",
+          signal: controller.signal,
+        });
+      } finally {
+        window.clearTimeout(timeoutHandle);
+      }
 
       const data = (await response.json().catch(() => null)) as
         | {
@@ -335,7 +478,11 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       setStatusMessage("Verification complete. You can return to your account.");
       stopCamera();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Verification could not be completed.");
+      if (submitError instanceof DOMException && submitError.name === "AbortError") {
+        setError("Verification server is taking too long. Try again in a few seconds.");
+      } else {
+        setError(submitError instanceof Error ? submitError.message : "Verification could not be completed.");
+      }
       setStatusMessage(null);
     } finally {
       setSubmitting(false);
@@ -472,15 +619,21 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                   <Upload className="h-4 w-4 text-[#d06242]" />
                   Upload one photo
                 </label>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Use a clear front-facing photo.</p>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoChange}
-                  disabled={!sessionReady || submitting}
-                  className="mt-4 block w-full rounded-2xl border border-dashed border-black/15 bg-white px-4 py-3 text-sm text-slate-700"
-                />
-              </div>
+                 <p className="mt-2 text-sm leading-6 text-slate-600">Use a clear front-facing photo. We auto-optimize it to a secure JPG before upload.</p>
+                 <input
+                   type="file"
+                   accept="image/*"
+                   onChange={handlePhotoChange}
+                   disabled={!sessionReady || submitting || preparingPhoto}
+                   className="mt-4 block w-full rounded-2xl border border-dashed border-black/15 bg-white px-4 py-3 text-sm text-slate-700"
+                 />
+                 {preparingPhoto ? (
+                   <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">
+                     <LoaderCircle className="h-4 w-4 animate-spin" />
+                     Optimizing photo...
+                   </p>
+                 ) : null}
+               </div>
             </div>
 
             {photoPreview ? (
@@ -509,8 +662,8 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
               </div>
             </div>
 
-            <div className="mx-auto mt-5 max-w-md overflow-hidden rounded-[1.6rem] border border-black/10 bg-slate-950">
-              <video ref={liveVideoRef} autoPlay muted playsInline className="aspect-[3/4] w-full object-cover" />
+            <div className="mx-auto mt-5 max-w-xl overflow-hidden rounded-[1.6rem] border border-black/10 bg-slate-950">
+              <video ref={liveVideoRef} autoPlay muted playsInline className="aspect-[4/3] w-full object-cover" />
             </div>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -526,7 +679,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
               <button
                 type="button"
                 onClick={recordClip}
-                disabled={!sessionReady || !cameraReady || recording || submitting}
+                disabled={!sessionReady || !cameraReady || recording || submitting || preparingPhoto}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Video className="h-4 w-4" />
@@ -537,14 +690,14 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
             {videoPreviewUrl ? (
               <div className="mt-5 rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-4">
                 <p className="text-sm font-semibold text-slate-950">Recorded clip</p>
-                <video src={videoPreviewUrl} controls className="mx-auto mt-3 aspect-[3/4] max-w-md w-full rounded-[1.3rem] object-cover" />
+                <video src={videoPreviewUrl} controls className="mx-auto mt-3 aspect-[4/3] max-w-xl w-full rounded-[1.3rem] object-cover" />
               </div>
             ) : null}
 
             <button
               type="button"
               onClick={submitVerification}
-              disabled={!sessionReady || !photoFile || !videoBlob || submitting}
+              disabled={!sessionReady || !photoFile || !videoBlob || submitting || preparingPhoto}
               className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#d06242] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#bf5537] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ScanFace className="h-4 w-4" />}

@@ -11,12 +11,14 @@ type VerificationProcessResult = {
   message: string;
   bestDistance: number | null;
   avatarDataUrl?: string | null;
+  verificationMethod: string;
 };
 
 const maxPhotoBytes = 8 * 1024 * 1024;
 const maxVideoBytes = 20 * 1024 * 1024;
 const signatureSize = 36;
 const similarityThreshold = 0.28;
+const externalVerificationTimeoutMs = 45_000;
 
 async function bufferFromFile(file: File) {
   return Buffer.from(await file.arrayBuffer());
@@ -56,27 +58,30 @@ function getVideoFileExtension(file: File) {
   return "webm";
 }
 
-function centerCrop(width: number, height: number) {
-  const edge = Math.max(1, Math.min(width, height));
+function createVerificationMethodLabel(fallback: string) {
+  return process.env.FACE_VERIFICATION_PROVIDER?.trim() || fallback;
+}
 
-  return {
-    left: Math.max(0, Math.floor((width - edge) / 2)),
-    top: Math.max(0, Math.floor((height - edge) / 2)),
-    width: edge,
-    height: edge,
-  };
+async function normalizeStillImageBuffer(input: Buffer) {
+  return sharp(input, { animated: true, failOn: "none" })
+    .rotate()
+    .flatten({ background: "#ffffff" })
+    .resize(1600, 1600, {
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .jpeg({ quality: 90, mozjpeg: true })
+    .toBuffer();
 }
 
 async function buildSignature(input: Buffer) {
-  const image = sharp(input).rotate();
-  const metadata = await image.metadata();
-  const width = metadata.width ?? signatureSize;
-  const height = metadata.height ?? signatureSize;
-  const crop = centerCrop(width, height);
-  const raw = await image
-    .extract(crop)
-    .resize(signatureSize, signatureSize, { fit: "cover" })
+  const raw = await sharp(input)
+    .resize(signatureSize, signatureSize, {
+      fit: "cover",
+      position: "attention",
+    })
     .grayscale()
+    .normalise()
     .raw()
     .toBuffer();
 
@@ -111,6 +116,76 @@ async function createAvatarDataUrl(photoBuffer: Buffer) {
   return `data:image/jpeg;base64,${avatarBuffer.toString("base64")}`;
 }
 
+async function verifyWithConfiguredProvider(photoFile: File, videoFile: File): Promise<VerificationProcessResult | null> {
+  const endpoint = process.env.FACE_VERIFICATION_ENDPOINT?.trim();
+
+  if (!endpoint) {
+    return null;
+  }
+
+  const formData = new FormData();
+  formData.set("photo", photoFile);
+  formData.set("video", videoFile);
+
+  const headers = new Headers();
+  const apiKey = process.env.FACE_VERIFICATION_API_KEY?.trim();
+
+  if (apiKey) {
+    headers.set("x-api-key", apiKey);
+  }
+
+  const controller = new AbortController();
+  const timeoutHandle = setTimeout(() => controller.abort(), externalVerificationTimeoutMs);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: formData,
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    const data = (await response.json().catch(() => null)) as
+      | {
+          success?: boolean;
+          message?: string;
+          avatarDataUrl?: string | null;
+          bestDistance?: number | null;
+          confidence?: number | null;
+          verificationMethod?: string;
+        }
+      | null;
+
+    if (!response.ok || typeof data?.success !== "boolean") {
+      throw new Error(data?.message || "The face verification service returned an invalid response.");
+    }
+
+    const bestDistance = Number.isFinite(Number(data.bestDistance ?? data.confidence))
+      ? Number(data.bestDistance ?? data.confidence)
+      : null;
+
+    return {
+      success: data.success,
+      message: data.message || (data.success ? "Cloud verification completed." : "Cloud verification did not pass."),
+      bestDistance,
+      avatarDataUrl: typeof data.avatarDataUrl === "string" ? data.avatarDataUrl : null,
+      verificationMethod:
+        typeof data.verificationMethod === "string" && data.verificationMethod.trim()
+          ? data.verificationMethod
+          : createVerificationMethodLabel("external_face_verification"),
+    };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("The face verification service took too long to respond. Please try again.");
+    }
+
+    throw new Error(error instanceof Error ? error.message : "The face verification service is unavailable.");
+  } finally {
+    clearTimeout(timeoutHandle);
+  }
+}
+
 async function extractVideoFrames(videoPath: string, outputDirectory: string) {
   const executablePath = ffmpegPath ?? "";
 
@@ -126,9 +201,9 @@ async function extractVideoFrames(videoPath: string, outputDirectory: string) {
       "-i",
       videoPath,
       "-vf",
-      "fps=1.25,scale=480:360:force_original_aspect_ratio=increase,crop=360:360",
+      "fps=1.4,scale=560:560:force_original_aspect_ratio=increase,crop=480:480",
       "-frames:v",
-      "4",
+      "5",
       path.join(outputDirectory, "frame-%02d.jpg"),
     ]);
 
@@ -162,6 +237,7 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
       success: false,
       message: "Photo and video files are required.",
       bestDistance: null,
+      verificationMethod: createVerificationMethodLabel("local_media_similarity"),
     };
   }
 
@@ -170,6 +246,7 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
       success: false,
       message: "Use a valid image file for the verification photo.",
       bestDistance: null,
+      verificationMethod: createVerificationMethodLabel("local_media_similarity"),
     };
   }
 
@@ -178,6 +255,7 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
       success: false,
       message: "Use a valid recorded video file for verification.",
       bestDistance: null,
+      verificationMethod: createVerificationMethodLabel("local_media_similarity"),
     };
   }
 
@@ -186,6 +264,7 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
       success: false,
       message: "Photo file is too large. Keep it under 8 MB.",
       bestDistance: null,
+      verificationMethod: createVerificationMethodLabel("local_media_similarity"),
     };
   }
 
@@ -194,7 +273,14 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
       success: false,
       message: "Video file is too large. Keep the clip short and under 20 MB.",
       bestDistance: null,
+      verificationMethod: createVerificationMethodLabel("local_media_similarity"),
     };
+  }
+
+  const providerResult = await verifyWithConfiguredProvider(photoFile, videoFile);
+
+  if (providerResult) {
+    return providerResult;
   }
 
   const workingDirectory = await createWorkingDirectory();
@@ -212,14 +298,17 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
     await fs.writeFile(videoPath, videoBuffer);
 
     let photoSignature: Buffer;
+    let normalizedPhotoBuffer: Buffer;
 
     try {
-      photoSignature = await buildSignature(photoBuffer);
+      normalizedPhotoBuffer = await normalizeStillImageBuffer(photoBuffer);
+      photoSignature = await buildSignature(normalizedPhotoBuffer);
     } catch {
       return {
         success: false,
-        message: "Photo format could not be read. Use a clear JPG, PNG, or WebP image.",
+        message: "Photo could not be prepared for verification. Use a clear JPG, PNG, WebP, or a standard phone photo and try again.",
         bestDistance: null,
+        verificationMethod: createVerificationMethodLabel("local_media_similarity"),
       };
     }
 
@@ -232,7 +321,7 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
       let frameSignature: Buffer;
 
       try {
-        frameSignature = await buildSignature(frameBuffer);
+        frameSignature = await buildSignature(await normalizeStillImageBuffer(frameBuffer));
       } catch {
         continue;
       }
@@ -249,6 +338,7 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
         success: false,
         message: "Verification comparison could not be completed. Please try again.",
         bestDistance: null,
+        verificationMethod: createVerificationMethodLabel("local_media_similarity"),
       };
     }
 
@@ -257,6 +347,7 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
         success: false,
         message: "Photo and live clip did not match closely enough. Keep your face centered and try again.",
         bestDistance,
+        verificationMethod: createVerificationMethodLabel("local_media_similarity"),
       };
     }
 
@@ -264,7 +355,8 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
       success: true,
       message: "Cloud verification matched your photo with the live clip.",
       bestDistance,
-      avatarDataUrl: await createAvatarDataUrl(photoBuffer),
+      avatarDataUrl: await createAvatarDataUrl(normalizedPhotoBuffer),
+      verificationMethod: createVerificationMethodLabel("local_media_similarity"),
     };
   } finally {
     await fs.rm(workingDirectory, { recursive: true, force: true }).catch(() => undefined);

@@ -25,6 +25,8 @@ type IdentityVerificationStudioProps = {
   onRefreshProfile: () => Promise<UserProfile | null>;
 };
 
+type VerificationGenderChoice = ProfileGender | "";
+
 type StoredVerificationSession = {
   pageUrl: string | null;
   qrCodeDataUrl: string | null;
@@ -63,7 +65,7 @@ export function IdentityVerificationStudio({
   onRefreshProfile,
 }: IdentityVerificationStudioProps) {
   const storageKey = `meetzo:verification-session:${uid}`;
-  const [selectedGender, setSelectedGender] = useState<ProfileGender>(profile.gender ?? "prefer_not_to_say");
+  const [selectedGender, setSelectedGender] = useState<VerificationGenderChoice>(profile.gender ?? "");
   const [session, setSession] = useState<VerificationSessionSnapshot | null>(null);
   const [sessionLink, setSessionLink] = useState<string | null>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function IdentityVerificationStudio({
     Boolean(navigator.mediaDevices?.getUserMedia);
 
   useEffect(() => {
-    setSelectedGender(profile.gender ?? "prefer_not_to_say");
+    setSelectedGender(profile.gender ?? "");
   }, [profile.gender]);
 
   useEffect(() => {
@@ -188,7 +190,7 @@ export function IdentityVerificationStudio({
     () => [
       {
         label: "Gender",
-        detail: selectedGender === "prefer_not_to_say" ? "Hidden" : selectedGender.replace("_", " "),
+        detail: !selectedGender ? "Select first" : selectedGender === "prefer_not_to_say" ? "Hidden" : selectedGender.replace("_", " "),
         ready: Boolean(selectedGender),
       },
       {
@@ -204,6 +206,7 @@ export function IdentityVerificationStudio({
     ],
     [selectedGender, session],
   );
+  const genderRequired = !selectedGender;
 
   function fallbackCopyText(value: string) {
     if (typeof document === "undefined") {
@@ -235,6 +238,12 @@ export function IdentityVerificationStudio({
   async function createSecureSession() {
     if (verificationBlocked) {
       setError("Verification is currently blocked on this account.");
+      return;
+    }
+
+    if (!selectedGender) {
+      setError("Select profile gender before creating the secure verification session.");
+      setStatusMessage(null);
       return;
     }
 
@@ -415,19 +424,23 @@ export function IdentityVerificationStudio({
                   <ShieldCheck className="h-4 w-4 text-[#d06242]" />
                   Profile gender
                 </label>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Used for your profile and matching rules.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Used for your profile and matching rules. Pick one before session controls unlock.</p>
                 <select
                   value={selectedGender}
-                  onChange={(event) => setSelectedGender(event.target.value as ProfileGender)}
+                  onChange={(event) => setSelectedGender((event.target.value || "") as VerificationGenderChoice)}
                   disabled={verificationBlocked || creatingSession}
                   className="mt-4 w-full rounded-2xl border border-black/10 bg-white px-4 py-3 text-base text-slate-900 outline-none transition focus:border-[#e6b29d] sm:text-sm"
                 >
+                  <option value="">Select gender</option>
                   {genderOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
                   ))}
                 </select>
+                {genderRequired ? (
+                  <p className="mt-3 text-sm font-medium text-amber-700">Session controls stay locked until you choose a gender value.</p>
+                ) : null}
               </div>
 
               <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
@@ -435,12 +448,14 @@ export function IdentityVerificationStudio({
                   <Sparkles className="h-4 w-4 text-[#d06242]" />
                   Session controls
                 </p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Use a fresh link whenever you verify again.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  {genderRequired ? "Choose profile gender first." : "Use a fresh link whenever you verify again."}
+                </p>
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                   <button
                     type="button"
                     onClick={createSecureSession}
-                    disabled={verificationBlocked || creatingSession}
+                    disabled={verificationBlocked || creatingSession || genderRequired}
                     className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {creatingSession ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}

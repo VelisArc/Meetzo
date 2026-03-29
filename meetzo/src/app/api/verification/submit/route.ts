@@ -26,16 +26,19 @@ export async function POST(request: NextRequest) {
 
   const sessionId = String(formData.get("sessionId") ?? "").trim();
   const token = String(formData.get("token") ?? "").trim();
-  const requestedGender: AllowedVerificationGender =
-    typeof formData.get("requestedGender") === "string" && allowedGenders.has(String(formData.get("requestedGender")))
-      ? (String(formData.get("requestedGender")) as AllowedVerificationGender)
-      : "prefer_not_to_say";
+  const requestedGenderValue = typeof formData.get("requestedGender") === "string" ? String(formData.get("requestedGender")) : "";
   const photo = formData.get("photo");
   const video = formData.get("video");
 
   if (!sessionId || !token || !isFileLike(photo) || !isFileLike(video)) {
     return NextResponse.json({ error: "Session, secure token, photo, and video are required." }, { status: 400 });
   }
+
+  if (!allowedGenders.has(requestedGenderValue)) {
+    return NextResponse.json({ error: "Select profile gender before submitting verification." }, { status: 400 });
+  }
+
+  const requestedGender = requestedGenderValue as AllowedVerificationGender;
 
   const session = await getVerificationSessionForToken(sessionId, token);
 
@@ -79,7 +82,7 @@ export async function POST(request: NextRequest) {
       avatarUrl: result.avatarDataUrl,
       requestedGender,
       verificationConfidence: result.bestDistance,
-      verificationMethod: "server_media_review",
+      verificationMethod: result.verificationMethod,
       resultMessage: result.message,
     });
 
