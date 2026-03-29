@@ -3,7 +3,7 @@ services:
     name: meetzo-web
     runtime: node
     rootDir: meetzo
-    plan: starter
+    plan: free
     region: singapore
     autoDeployTrigger: commit
     buildCommand: npm install && npm run build
@@ -41,7 +41,7 @@ services:
     name: meetzo-realtime
     runtime: node
     rootDir: meetzo/server
-    plan: starter
+    plan: free
     region: singapore
     autoDeployTrigger: commit
     buildCommand: npm install
