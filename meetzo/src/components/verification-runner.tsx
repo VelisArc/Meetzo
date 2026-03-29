@@ -113,37 +113,46 @@ function canvasToJpegBlob(canvas: HTMLCanvasElement) {
   });
 }
 
+async function createNormalizedPhotoFile(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+  fileName: string,
+) {
+  if (!width || !height) {
+    throw new Error("This photo does not contain usable image dimensions.");
+  }
+
+  const scale = Math.min(1, normalizedPhotoEdge / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+
+  const context = canvas.getContext("2d");
+
+  if (!context) {
+    throw new Error("Canvas support is unavailable in this browser.");
+  }
+
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, width, height, 0, 0, canvas.width, canvas.height);
+
+  const blob = await canvasToJpegBlob(canvas);
+  const baseName = fileName.replace(/\.[^.]+$/, "").trim() || "verification-photo";
+
+  return new File([blob], `${baseName}.jpg`, {
+    type: "image/jpeg",
+    lastModified: Date.now(),
+  });
+}
+
 async function normalizePhotoFile(file: File) {
   const source = await loadStillSourceFromFile(file);
 
   try {
     const { width, height } = getStillSourceDimensions(source);
-
-    if (!width || !height) {
-      throw new Error("This photo does not contain usable image dimensions.");
-    }
-
-    const scale = Math.min(1, normalizedPhotoEdge / Math.max(width, height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-
-    const context = canvas.getContext("2d");
-
-    if (!context) {
-      throw new Error("Canvas support is unavailable in this browser.");
-    }
-
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(source as CanvasImageSource, 0, 0, canvas.width, canvas.height);
-
-    const blob = await canvasToJpegBlob(canvas);
-    const baseName = file.name.replace(/\.[^.]+$/, "").trim() || "verification-photo";
-    return new File([blob], `${baseName}.jpg`, {
-      type: "image/jpeg",
-      lastModified: Date.now(),
-    });
+    return createNormalizedPhotoFile(source as CanvasImageSource, width, height, file.name);
   } finally {
     if (isImageBitmapSource(source)) {
       source.close();
@@ -262,6 +271,17 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
     setCameraReady(false);
   }
 
+  function applyPreparedPhoto(file: File, message: string) {
+    if (photoPreview?.startsWith("blob:")) {
+      URL.revokeObjectURL(photoPreview);
+    }
+
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    setStatusMessage(message);
+    setError(null);
+  }
+
   async function startCamera() {
     setError(null);
 
@@ -273,8 +293,9 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          width: { ideal: 960 },
+          height: { ideal: 1280 },
+          aspectRatio: { ideal: 0.75 },
           facingMode: "user",
         },
         audio: false,
@@ -370,6 +391,46 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
     recordingTimeoutRef.current = window.setTimeout(() => recorder.stop(), 3200);
   }
 
+  async function capturePhotoFromCamera() {
+    if (!sessionReady) {
+      setError("This verification session is not active anymore. Return to your account and create a new one.");
+      return;
+    }
+
+    if (!cameraReady || !liveVideoRef.current) {
+      setError("Start the camera first, then capture a live photo.");
+      return;
+    }
+
+    const video = liveVideoRef.current;
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+
+    if (!width || !height) {
+      setError("Camera preview is not ready yet. Wait a moment and try again.");
+      return;
+    }
+
+    setPreparingPhoto(true);
+    setError(null);
+    setStatusMessage("Capturing live photo...");
+
+    try {
+      const capturedPhoto = await createNormalizedPhotoFile(video, width, height, "live-camera-photo");
+
+      if (capturedPhoto.size > maxPhotoBytes) {
+        throw new Error("Captured photo is too large. Move a little closer and try again.");
+      }
+
+      applyPreparedPhoto(capturedPhoto, "Live photo captured. Record the live clip next.");
+    } catch (photoError) {
+      setError(photoError instanceof Error ? photoError.message : "Live photo could not be captured.");
+      setStatusMessage(null);
+    } finally {
+      setPreparingPhoto(false);
+    }
+  }
+
   async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const nextFile = event.target.files?.[0] ?? null;
     event.target.value = "";
@@ -399,13 +460,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
         throw new Error("Photo is still too large after optimization. Use a slightly smaller image and try again.");
       }
 
-      if (photoPreview?.startsWith("blob:")) {
-        URL.revokeObjectURL(photoPreview);
-      }
-
-      setPhotoFile(normalizedPhoto);
-      setPhotoPreview(URL.createObjectURL(normalizedPhoto));
-      setStatusMessage("Photo ready. Record the live clip next.");
+      applyPreparedPhoto(normalizedPhoto, "Photo ready. Record the live clip next.");
     } catch (photoError) {
       setError(
         photoError instanceof Error
@@ -627,6 +682,18 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                    disabled={!sessionReady || submitting || preparingPhoto}
                    className="mt-4 block w-full rounded-2xl border border-dashed border-black/15 bg-white px-4 py-3 text-sm text-slate-700"
                  />
+                 <button
+                   type="button"
+                   onClick={capturePhotoFromCamera}
+                   disabled={!sessionReady || submitting || preparingPhoto || !cameraReady}
+                   className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                 >
+                   <Camera className="h-4 w-4" />
+                   Capture live photo
+                 </button>
+                 <p className="mt-3 text-sm leading-6 text-slate-600">
+                   {cameraReady ? "Use the current camera frame as your verification photo." : "Start the camera below to unlock live photo capture."}
+                 </p>
                  {preparingPhoto ? (
                    <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">
                      <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -662,8 +729,8 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
               </div>
             </div>
 
-            <div className="mx-auto mt-5 max-w-xl overflow-hidden rounded-[1.6rem] border border-black/10 bg-slate-950">
-              <video ref={liveVideoRef} autoPlay muted playsInline className="aspect-[4/3] w-full object-cover" />
+            <div className="mx-auto mt-5 max-w-lg overflow-hidden rounded-[1.6rem] border border-black/10 bg-slate-950">
+              <video ref={liveVideoRef} autoPlay muted playsInline className="aspect-[3/4] w-full object-cover" />
             </div>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -690,7 +757,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
             {videoPreviewUrl ? (
               <div className="mt-5 rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-4">
                 <p className="text-sm font-semibold text-slate-950">Recorded clip</p>
-                <video src={videoPreviewUrl} controls className="mx-auto mt-3 aspect-[4/3] max-w-xl w-full rounded-[1.3rem] object-cover" />
+                <video src={videoPreviewUrl} controls className="mx-auto mt-3 aspect-[3/4] max-w-lg w-full rounded-[1.3rem] object-cover" />
               </div>
             ) : null}
 
