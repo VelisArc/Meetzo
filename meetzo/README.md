@@ -27,15 +27,15 @@ npm install
 npm start
 ```
 
-Frontend runs on `http://localhost:3002`, backend health on `http://localhost:3001/health`.
+Local development can still use `localhost`, but deployment envs should point to your live domains.
 
 ## Required env vars
 
 `meetzo/.env.local`
 
 ```env
-NEXT_PUBLIC_SITE_URL=http://localhost:3002
-NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
+NEXT_PUBLIC_SITE_URL=https://meetzo.online
+NEXT_PUBLIC_SOCKET_URL=https://ws.meetzo.online
 NEXT_PUBLIC_FIREBASE_API_KEY=
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=

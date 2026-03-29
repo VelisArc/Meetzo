@@ -6,7 +6,7 @@ services:
     plan: free
     region: singapore
     autoDeployTrigger: commit
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start -- --hostname 0.0.0.0 --port $PORT
     healthCheckPath: /account
     domains:
