@@ -54,6 +54,8 @@ function formatSessionTime(value: string | null) {
   });
 }
 
+const sessionRequestTimeoutMs = 8000;
+
 export function IdentityVerificationStudio({
   uid,
   profile,
@@ -241,19 +243,30 @@ export function IdentityVerificationStudio({
     setStatusMessage("Creating secure link...");
 
     try {
-      await onProfileUpdate({ gender: selectedGender });
+      void onProfileUpdate({ gender: selectedGender });
 
-      const response = await fetch("/api/verification/session", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          uid,
-          requestedGender: selectedGender,
-          startedFrom: browserHasCameraApis ? "desktop" : "desktop_no_camera",
-        }),
-      });
+      const controller = new AbortController();
+      const timeoutHandle = window.setTimeout(() => controller.abort(), sessionRequestTimeoutMs);
+
+      let response: Response;
+
+      try {
+        response = await fetch("/api/verification/session", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          cache: "no-store",
+          signal: controller.signal,
+          body: JSON.stringify({
+            uid,
+            requestedGender: selectedGender,
+            startedFrom: browserHasCameraApis ? "desktop" : "desktop_no_camera",
+          }),
+        });
+      } finally {
+        window.clearTimeout(timeoutHandle);
+      }
 
       const data = (await response.json().catch(() => null)) as
         | {
@@ -281,7 +294,11 @@ export function IdentityVerificationStudio({
             : "Secure link ready. Scan the QR on your phone.",
       );
     } catch (sessionError) {
-      setError(sessionError instanceof Error ? sessionError.message : "Verification session could not be created.");
+      if (sessionError instanceof DOMException && sessionError.name === "AbortError") {
+        setError("Verification server is taking too long. Try again in a few seconds.");
+      } else {
+        setError(sessionError instanceof Error ? sessionError.message : "Verification session could not be created.");
+      }
       setStatusMessage(null);
     } finally {
       setCreatingSession(false);
