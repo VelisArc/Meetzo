@@ -48,18 +48,18 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
   const progressCards = useMemo(
     () => [
       {
-        label: "Private link",
-        detail: token ? "Secure session attached" : "Missing secure token",
+        label: "Link",
+        detail: token ? "Ready" : "Missing",
         ready: Boolean(token),
       },
       {
         label: "Photo",
-        detail: photoFile ? "Uploaded" : "Still needed",
+        detail: photoFile ? "Added" : "Needed",
         ready: Boolean(photoFile),
       },
       {
-        label: "Live clip",
-        detail: videoBlob ? "Recorded" : "Still needed",
+        label: "Clip",
+        detail: videoBlob ? "Recorded" : "Needed",
         ready: Boolean(videoBlob),
       },
     ],
@@ -152,7 +152,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       }
 
       setCameraReady(true);
-      setStatusMessage("Camera ready. Keep your face in the frame and record a short live clip.");
+      setStatusMessage("Camera ready. Record a short live clip.");
     } catch {
       setError("Camera access is required for verification. Allow access and try again.");
       setCameraReady(false);
@@ -190,7 +190,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       setVideoBlob(nextBlob);
       setVideoPreviewUrl(URL.createObjectURL(nextBlob));
       setRecording(false);
-      setStatusMessage("Live clip recorded. Review it once, then submit.");
+      setStatusMessage("Live clip recorded. Review it, then submit.");
     };
 
     recorder.start();
@@ -210,7 +210,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
 
     setPhotoFile(nextFile);
     setPhotoPreview(URL.createObjectURL(nextFile));
-    setStatusMessage("Photo attached. Record the live clip next.");
+    setStatusMessage("Photo added. Record the live clip next.");
     setError(null);
   }
 
@@ -227,7 +227,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
 
     setSubmitting(true);
     setError(null);
-    setStatusMessage("Uploading to the cloud verification service...");
+    setStatusMessage("Uploading to the verification service...");
 
     try {
       const formData = new FormData();
@@ -301,12 +301,9 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
             Private verification link
           </div>
           <h1 className="mt-5 font-heading text-4xl font-semibold tracking-tight text-slate-950">
-            Finish identity verification securely.
+            Finish verification.
           </h1>
-          <p className="mt-4 text-sm leading-7 text-slate-600">
-            Yeh page QR ya private link se khola gaya hai. Photo aur live clip backend par process honge, aur raw media
-            verification ke baad delete kar diya jayega.
-          </p>
+          <p className="mt-4 text-sm leading-7 text-slate-600">Upload one photo, record one live clip, and submit.</p>
 
           <div className="mt-8 grid gap-3">
             {progressCards.map((card) => (
@@ -337,7 +334,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
             <p className="mt-2 text-sm leading-6 text-slate-600">
               {session?.resultMessage ||
                 session?.failureReason ||
-                "Upload one photo and one live clip to finish the identity check."}
+                "Upload one photo and one live clip to continue."}
             </p>
           </div>
 
@@ -362,7 +359,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                   </p>
                   <p className={cn("mt-2 text-sm leading-6", session.status === "verified" ? "text-emerald-700" : "text-red-700")}>
                     {session.status === "verified"
-                      ? "Your desktop account page should update automatically."
+                      ? "Your account page should update automatically."
                       : session.failureReason || "This private link is no longer active."}
                   </p>
                 </div>
@@ -379,7 +376,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                   <ScanFace className="h-4 w-4 text-[#d06242]" />
                   Self-selected gender
                 </label>
-                <p className="mt-2 text-sm leading-6 text-slate-600">This value travels back to your account profile.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">This value syncs back to your account.</p>
                 <select
                   value={selectedGender}
                   onChange={(event) => setSelectedGender(event.target.value as ProfileGender)}
@@ -398,9 +395,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                   <Upload className="h-4 w-4 text-[#d06242]" />
                   Upload one photo
                 </label>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Use a recent, front-facing photo with a clearly visible face.
-                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Use a clear front-facing photo.</p>
                 <input
                   type="file"
                   accept="image/*"
@@ -430,17 +425,15 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-slate-950">Live camera clip</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  The recording area is wider now so face framing feels more natural on desktop and mobile.
-                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Keep your face centered and well lit.</p>
               </div>
               <div className="rounded-full border border-black/10 bg-[#fcfaf7] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
                 {cameraReady ? "Camera ready" : "Camera idle"}
               </div>
             </div>
 
-            <div className="mt-5 overflow-hidden rounded-[1.6rem] border border-black/10 bg-slate-950">
-              <video ref={liveVideoRef} autoPlay muted playsInline className="aspect-[4/3] w-full object-cover" />
+            <div className="mx-auto mt-5 max-w-md overflow-hidden rounded-[1.6rem] border border-black/10 bg-slate-950">
+              <video ref={liveVideoRef} autoPlay muted playsInline className="aspect-[3/4] w-full object-cover" />
             </div>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -460,14 +453,14 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Video className="h-4 w-4" />
-                {recording ? "Recording..." : "Record 3 second clip"}
+                {recording ? "Recording..." : "Record short clip"}
               </button>
             </div>
 
             {videoPreviewUrl ? (
               <div className="mt-5 rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-4">
                 <p className="text-sm font-semibold text-slate-950">Recorded clip</p>
-                <video src={videoPreviewUrl} controls className="mt-3 aspect-[4/3] w-full rounded-[1.3rem] object-cover" />
+                <video src={videoPreviewUrl} controls className="mx-auto mt-3 aspect-[3/4] max-w-md w-full rounded-[1.3rem] object-cover" />
               </div>
             ) : null}
 

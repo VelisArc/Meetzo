@@ -15,6 +15,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const storePath = path.join(__dirname, "../../.meetzo-governance.json");
 const verificationSessionLifetimeMs = 1000 * 60 * 30;
+const storeCacheTtlMs = 1000 * 2;
 
 const defaultStore = Object.freeze({
   users: {},
@@ -26,6 +27,12 @@ const defaultStore = Object.freeze({
 });
 
 let writeQueue = Promise.resolve();
+let storeCache = null;
+let storeCacheLoadedAt = 0;
+
+function cloneStore(store) {
+  return structuredClone(store);
+}
 
 function normalizeProfilePatch(input = {}) {
   const patch = typeof input === "object" && input ? input : {};
@@ -185,17 +192,23 @@ async function ensureStoreFile() {
     await fs.access(storePath);
   } catch {
     await fs.writeFile(storePath, JSON.stringify(defaultStore, null, 2), "utf8");
+    storeCache = cloneStore(defaultStore);
+    storeCacheLoadedAt = Date.now();
   }
 }
 
-async function readStore() {
+async function readStore({ fresh = false } = {}) {
   await ensureStoreFile();
+
+  if (!fresh && storeCache && Date.now() - storeCacheLoadedAt < storeCacheTtlMs) {
+    return cloneStore(storeCache);
+  }
 
   try {
     const raw = await fs.readFile(storePath, "utf8");
     const parsed = JSON.parse(raw);
 
-    return {
+    const normalizedStore = {
       users: typeof parsed?.users === "object" && parsed.users ? parsed.users : {},
       profiles: typeof parsed?.profiles === "object" && parsed.profiles ? parsed.profiles : {},
       reports: typeof parsed?.reports === "object" && parsed.reports ? parsed.reports : {},
@@ -206,25 +219,27 @@ async function readStore() {
           ? parsed.verificationSessions
           : {},
     };
+
+    storeCache = cloneStore(normalizedStore);
+    storeCacheLoadedAt = Date.now();
+
+    return normalizedStore;
   } catch {
-    return {
-      users: {},
-      profiles: {},
-      reports: {},
-      pendingOrders: {},
-      payments: [],
-      verificationSessions: {},
-    };
+    storeCache = cloneStore(defaultStore);
+    storeCacheLoadedAt = Date.now();
+    return cloneStore(defaultStore);
   }
 }
 
 async function writeStore(nextStore) {
+  storeCache = cloneStore(nextStore);
+  storeCacheLoadedAt = Date.now();
   await fs.writeFile(storePath, JSON.stringify(nextStore, null, 2), "utf8");
 }
 
 async function withStore(mutator) {
   const nextOperation = writeQueue.catch(() => undefined).then(async () => {
-    const store = await readStore();
+    const store = await readStore({ fresh: true });
     const result = await mutator(store);
     await writeStore(store);
     return result;
@@ -306,16 +321,29 @@ export async function getVerificationSessionForUser(sessionId, uid) {
     return null;
   }
 
-  return withStore((store) => {
-    const current = store.verificationSessions[sessionId];
+  const store = await readStore();
+  const current = store.verificationSessions[sessionId];
 
-    if (!current || current.uid !== uid) {
+  if (!current || current.uid !== uid) {
+    return null;
+  }
+
+  const nextSession = ensureSessionFresh(current);
+
+  if (nextSession.status === current.status) {
+    return sanitizeVerificationSession(nextSession);
+  }
+
+  return withStore((mutableStore) => {
+    const latest = mutableStore.verificationSessions[sessionId];
+
+    if (!latest || latest.uid !== uid) {
       return null;
     }
 
-    const nextSession = ensureSessionFresh(current);
-    store.verificationSessions[sessionId] = nextSession;
-    return sanitizeVerificationSession(nextSession);
+    const refreshedSession = ensureSessionFresh(latest);
+    mutableStore.verificationSessions[sessionId] = refreshedSession;
+    return sanitizeVerificationSession(refreshedSession);
   });
 }
 
@@ -324,16 +352,29 @@ export async function getVerificationSessionForToken(sessionId, token) {
     return null;
   }
 
-  return withStore((store) => {
-    const current = store.verificationSessions[sessionId];
+  const store = await readStore();
+  const current = store.verificationSessions[sessionId];
 
-    if (!current || current.token !== token) {
+  if (!current || current.token !== token) {
+    return null;
+  }
+
+  const nextSession = ensureSessionFresh(current);
+
+  if (nextSession.status === current.status) {
+    return sanitizeVerificationSession(nextSession, { includeToken: true });
+  }
+
+  return withStore((mutableStore) => {
+    const latest = mutableStore.verificationSessions[sessionId];
+
+    if (!latest || latest.token !== token) {
       return null;
     }
 
-    const nextSession = ensureSessionFresh(current);
-    store.verificationSessions[sessionId] = nextSession;
-    return sanitizeVerificationSession(nextSession, { includeToken: true });
+    const refreshedSession = ensureSessionFresh(latest);
+    mutableStore.verificationSessions[sessionId] = refreshedSession;
+    return sanitizeVerificationSession(refreshedSession, { includeToken: true });
   });
 }
 

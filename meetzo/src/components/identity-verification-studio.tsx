@@ -130,23 +130,18 @@ export function IdentityVerificationStudio({
   const sessionCards = useMemo(
     () => [
       {
-        label: "Profile gender",
-        detail: selectedGender === "prefer_not_to_say" ? "Set but hidden" : selectedGender.replace("_", " "),
+        label: "Gender",
+        detail: selectedGender === "prefer_not_to_say" ? "Hidden" : selectedGender.replace("_", " "),
         ready: Boolean(selectedGender),
       },
       {
-        label: "Private session",
-        detail: session ? `Created ${formatSessionTime(session.createdAt)}` : "Create one secure link",
+        label: "Session",
+        detail: session ? `Created ${formatSessionTime(session.createdAt)}` : "Not started",
         ready: Boolean(session),
       },
       {
-        label: "Cloud review",
-        detail:
-          session?.status === "verified"
-            ? "Completed"
-            : session?.status === "failed"
-              ? "Needs a new attempt"
-              : "Runs after mobile or desktop upload",
+        label: "Review",
+        detail: session?.status === "verified" ? "Complete" : session?.status === "failed" ? "Retry needed" : "Waiting",
         ready: session?.status === "verified",
       },
     ],
@@ -161,7 +156,7 @@ export function IdentityVerificationStudio({
 
     setCreatingSession(true);
     setError(null);
-    setStatusMessage("Creating your secure verification link...");
+    setStatusMessage("Creating secure link...");
 
     try {
       await onProfileUpdate({ gender: selectedGender });
@@ -197,8 +192,8 @@ export function IdentityVerificationStudio({
       setQrCodeDataUrl(data.qrCodeDataUrl);
       setStatusMessage(
         browserHasCameraApis
-          ? "Secure link ready. You can open it on this device or scan it on your phone."
-          : "Secure link ready. Scan the QR on your phone to continue there.",
+          ? "Secure link ready. Open it here or scan it on your phone."
+          : "Secure link ready. Scan the QR on your phone.",
       );
     } catch (sessionError) {
       setError(sessionError instanceof Error ? sessionError.message : "Verification session could not be created.");
@@ -242,15 +237,12 @@ export function IdentityVerificationStudio({
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-[#f2ddd3] bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#ab5a3c]">
               <ScanFace className="h-4 w-4" />
-              Verification control center
+              Verification
             </div>
             <h2 className="mt-4 max-w-2xl font-heading text-4xl font-semibold tracking-tight text-slate-950">
-              Split verification into one control page and one private runner.
+              Start here, finish on the private runner.
             </h2>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600">
-              Account page ab clean session control center hai. Actual photo and live clip submission ek private
-              verification page par hota hai, jo QR se mobile par bhi khul sakta hai.
-            </p>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600">Create a secure link, then continue on desktop or mobile.</p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
@@ -302,12 +294,9 @@ export function IdentityVerificationStudio({
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 1</p>
                 <h3 className="mt-2 font-heading text-3xl font-semibold tracking-tight text-slate-950">
-                  Prepare your secure verification session.
+                  Create the session.
                 </h3>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-                  Gender selection yahin save hoti hai, phir ek private link create hota hai jise same device ya phone
-                  par open kiya ja sakta hai.
-                </p>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Save your gender choice and generate one private link.</p>
               </div>
               <div className="rounded-full border border-black/10 bg-[#fcfaf7] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
                 {session?.status === "pending" ? "Session live" : "No active session"}
@@ -320,9 +309,7 @@ export function IdentityVerificationStudio({
                   <ShieldCheck className="h-4 w-4 text-[#d06242]" />
                   Profile gender
                 </label>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Self-selected value jo account state aur premium filters ke saath tie hota hai.
-                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Used for your profile and matching rules.</p>
                 <select
                   value={selectedGender}
                   onChange={(event) => setSelectedGender(event.target.value as ProfileGender)}
@@ -342,9 +329,7 @@ export function IdentityVerificationStudio({
                   <Sparkles className="h-4 w-4 text-[#d06242]" />
                   Session controls
                 </p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Create a fresh private link whenever you want to verify or re-verify your locked profile photo.
-                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Use a fresh link whenever you verify again.</p>
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                   <button
                     type="button"
@@ -373,7 +358,7 @@ export function IdentityVerificationStudio({
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-slate-950">Current locked photo</p>
-                    <p className="text-sm text-slate-500">Any photo change now requires a fresh verification session.</p>
+                    <p className="text-sm text-slate-500">Changing it requires a new verification.</p>
                   </div>
                   <div className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
                     {profile.avatarLocked ? "Locked" : "Open"}
@@ -396,12 +381,9 @@ export function IdentityVerificationStudio({
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 2</p>
                 <h3 className="mt-2 font-heading text-3xl font-semibold tracking-tight text-slate-950">
-                  Continue on this device or hand off to your phone.
+                  Open the private runner.
                 </h3>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-                  Desktop par camera hai toh runner link same device par open karo. Camera nahi hai toh QR scan karke
-                  phone par direct private page khol lo.
-                </p>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Use this device or scan the QR if your desktop has no camera.</p>
               </div>
               <div
                 className={cn(
@@ -421,10 +403,7 @@ export function IdentityVerificationStudio({
                   <Camera className="h-4 w-4 text-[#d06242]" />
                   Same-device flow
                 </p>
-                <p className="mt-3 text-sm leading-6 text-slate-600">
-                  Open the private runner in a new tab. Account page open rakho, taaki verification complete hote hi
-                  yahan automatic status update ho sake.
-                </p>
+                <p className="mt-3 text-sm leading-6 text-slate-600">Open the runner in a new tab and keep this page open for status updates.</p>
                 <button
                   type="button"
                   onClick={openPrivateLink}
@@ -441,9 +420,7 @@ export function IdentityVerificationStudio({
                   <Smartphone className="h-4 w-4 text-[#d06242]" />
                   Phone handoff
                 </p>
-                <p className="mt-3 text-sm leading-6 text-slate-600">
-                  Scan this QR from your mobile. The secure token is embedded in the link, so no extra sign-in is needed.
-                </p>
+                <p className="mt-3 text-sm leading-6 text-slate-600">Scan from your phone to open the same private session there.</p>
 
                 <div className="mt-5 flex min-h-[250px] items-center justify-center rounded-[1.4rem] border border-dashed border-black/10 bg-white p-4">
                   {qrCodeDataUrl ? (
@@ -486,7 +463,7 @@ export function IdentityVerificationStudio({
                 <p className="mt-2 text-sm leading-6 text-slate-600">
                   {session?.resultMessage ||
                     session?.failureReason ||
-                    "Create a session, then complete photo and live clip upload from the private runner page."}
+                    "Create a session, then upload your photo and live clip."}
                 </p>
               </div>
 
@@ -500,7 +477,7 @@ export function IdentityVerificationStudio({
               <div className="rounded-[1.5rem] border border-black/10 bg-[#fcfaf7] p-5">
                 <p className="text-sm font-semibold text-slate-950">Data handling</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Raw photo and video files are sent to the backend for comparison, then temporary files are removed after review.
+                  Raw photo and video stay temporary and are removed after the backend review.
                 </p>
               </div>
             </div>
@@ -512,7 +489,7 @@ export function IdentityVerificationStudio({
                   <div>
                     <p className="text-sm font-semibold text-emerald-800">Verification complete</p>
                     <p className="mt-2 text-sm leading-6">
-                      Account profile has been refreshed. Your locked photo and verification state should now be live.
+                      Your account will refresh with the new verified state.
                     </p>
                   </div>
                 </div>
@@ -528,7 +505,7 @@ export function IdentityVerificationStudio({
                       {session.status === "expired" ? "Session expired" : "Verification did not pass"}
                     </p>
                     <p className="mt-2 text-sm leading-6">
-                      {session.failureReason || "Create a fresh secure session and try again with a clearer photo and better lighting."}
+                      {session.failureReason || "Create a fresh link and try again with better lighting."}
                     </p>
                   </div>
                 </div>

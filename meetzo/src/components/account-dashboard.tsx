@@ -169,10 +169,10 @@ function MetricTile({
 
 const premiumPlanCards = [planCatalog.premium_monthly, planCatalog.premium_yearly];
 const workspaceItems = [
-  { id: "overview", label: "Overview", description: "Status, access, and next steps", icon: Sparkles },
-  { id: "verification", label: "Verification", description: "Private runner, QR handoff, and status", icon: ScanFace },
-  { id: "membership", label: "Membership", description: "Plans, billing, and upgrades", icon: WalletCards },
-  { id: "settings", label: "Settings", description: "Profile and match controls", icon: SlidersHorizontal },
+  { id: "overview", label: "Overview", description: "Status and access", icon: Sparkles },
+  { id: "verification", label: "Verification", description: "Runner and QR", icon: ScanFace },
+  { id: "membership", label: "Membership", description: "Plans and billing", icon: WalletCards },
+  { id: "settings", label: "Settings", description: "Profile controls", icon: SlidersHorizontal },
 ] as const satisfies Array<{
   id: AccountPanelId;
   label: string;
@@ -281,19 +281,19 @@ export function AccountDashboard() {
           title: "Add your display name",
           done: Boolean(profile.fullName.trim()),
           panel: "settings" as AccountPanelId,
-          detail: "Keep your account readable before you enter chats.",
+          detail: "Set the name shown on your account.",
         },
         {
           title: "Complete identity verification",
           done: profile.isVerified,
           panel: "verification" as AccountPanelId,
-          detail: "Cloud verification upgrades you into the verified matching lane.",
+          detail: "Move into the verified lane.",
         },
         {
           title: "Choose your plan",
           done: premiumActive,
           panel: "membership" as AccountPanelId,
-          detail: "Premium unlocks girls or boys filters and special reports.",
+          detail: "Premium unlocks filters and reports.",
         },
       ]
     : [];
@@ -439,31 +439,28 @@ export function AccountDashboard() {
             <div className="border-b border-black/10 bg-[radial-gradient(circle_at_top_left,_rgba(208,98,66,0.14),_transparent_34%),linear-gradient(135deg,#fffaf6_0%,#ffffff_54%,#fcf4ef_100%)] px-6 py-8 sm:px-8">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#f0ddd2] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-[#b46344]">
                 <Sparkles className="h-4 w-4" />
-                Clean account workspace
+                Account
               </div>
               <h1 className="mt-5 max-w-2xl font-heading text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
-                One focused account space for sign in, verification, and plan control.
+                Sign in, verify, and chat from one clean workspace.
               </h1>
-              <p className="mt-4 max-w-2xl text-base leading-8 text-slate-600">
-                Account setup ko simple blocks me split kiya gaya hai so the page feels lighter. Pehle sign in,
-                phir verification, phir filters or chat controls.
-              </p>
+              <p className="mt-4 max-w-2xl text-base leading-8 text-slate-600">Everything is split into simple sections so setup feels lighter.</p>
 
               <div className="mt-8 grid gap-4 md:grid-cols-3">
                 <div className="rounded-[1.6rem] border border-black/10 bg-white/90 p-5">
                   <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 01</p>
                   <p className="mt-3 text-lg font-semibold text-slate-950">Secure sign-in</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Email/password login with persistent account state.</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">Create your account.</p>
                 </div>
                 <div className="rounded-[1.6rem] border border-black/10 bg-white/90 p-5">
                   <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 02</p>
                   <p className="mt-3 text-lg font-semibold text-slate-950">Verify once</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Create a private verification session, then finish it on desktop or by scanning a QR on your phone.</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">Use desktop or scan the QR on your phone.</p>
                 </div>
                 <div className="rounded-[1.6rem] border border-black/10 bg-white/90 p-5">
                   <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 03</p>
                   <p className="mt-3 text-lg font-semibold text-slate-950">Choose access</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Stay free or upgrade for premium filters and reports.</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">Stay free or upgrade later.</p>
                 </div>
               </div>
             </div>
@@ -472,9 +469,9 @@ export function AccountDashboard() {
               <div className="rounded-[1.7rem] border border-black/10 bg-[#fcfaf7] p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Included on free</p>
                 <div className="mt-4 space-y-3 text-sm leading-6 text-slate-600">
-                  <p>Identity verification available from the start.</p>
-                  <p>Locked profile photo after approval.</p>
-                  <p>Signed-in text and video chat with identity-aware matching lanes.</p>
+                  <p>Identity verification.</p>
+                  <p>Locked profile photo.</p>
+                  <p>Signed-in text and video chat.</p>
                 </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1">
@@ -574,11 +571,8 @@ export function AccountDashboard() {
             </form>
 
             <div className="mt-6 rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-              <p className="text-sm font-semibold text-slate-950">What happens after sign-in?</p>
-              <div className="mt-3 space-y-3 text-sm leading-6 text-slate-600">
-                <p>The account workspace opens with separate sections for overview, verification, plans, and settings.</p>
-                <p>Chat opens right after sign-in. Verified users stay in the verified lane, and pending users stay with other pending users.</p>
-              </div>
+              <p className="text-sm font-semibold text-slate-950">After sign-in</p>
+              <p className="mt-3 text-sm leading-6 text-slate-600">Chat opens right away. Verification only changes which lane you enter.</p>
             </div>
           </AccountSurface>
         </div>
@@ -610,7 +604,7 @@ export function AccountDashboard() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Account pulse</p>
               <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight text-slate-950">
-                Setup is split into clear blocks now.
+                Keep setup short and clear.
               </h2>
             </div>
             <div className="rounded-full border border-[#ecdbd1] bg-[#fff6f0] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#b46344]">
@@ -622,22 +616,22 @@ export function AccountDashboard() {
             <MetricTile
               label="Completion"
               value={`${profileCompleteness}%`}
-              detail="Readiness based on profile, verification, and plan status."
+              detail="Profile, verification, and plan."
             />
             <MetricTile
               label="Plan"
               value={currentPlanLabel}
-              detail={premiumActive && expiryLabel ? `Premium active until ${expiryLabel}.` : "Free access is active right now."}
+              detail={premiumActive && expiryLabel ? `Active until ${expiryLabel}.` : "Free plan active."}
             />
             <MetricTile
               label="Filter access"
               value={profile.canUseGenderFilter ? "Unlocked" : "Locked"}
-              detail="Girls or boys filter becomes available on active premium accounts."
+              detail="Premium unlocks targeted filters."
             />
             <MetricTile
               label="Chat"
               value={chatReady ? "Ready" : "Pending"}
-              detail="Sign-in opens chat. Verification upgrades you into the verified lane while moderation stays clear."
+              detail="Sign-in opens chat. Verification upgrades your lane."
             />
           </div>
         </AccountSurface>
@@ -690,9 +684,7 @@ export function AccountDashboard() {
             <div className="mt-5 space-y-4">
               <div className="rounded-[1.5rem] border border-black/10 bg-[#fcfaf7] p-5">
                 <p className="text-sm font-semibold text-slate-950">Open text chat</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Start chatting right after sign-in. Verification simply controls which lane you enter.
-                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Start chatting after sign-in.</p>
                 <Link
                   href={chatReady ? "/chat/text" : "/account"}
                   className={cn(
@@ -708,9 +700,7 @@ export function AccountDashboard() {
 
               <div className="rounded-[1.5rem] border border-black/10 bg-[#fcfaf7] p-5">
                 <p className="text-sm font-semibold text-slate-950">Open video chat</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Video chat also opens after sign-in, but pending identities only match with other pending users.
-                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Pending users stay with pending users.</p>
                 <Link
                   href={chatReady ? "/chat/video" : "/account"}
                   className={cn(
@@ -742,12 +732,9 @@ export function AccountDashboard() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Membership</p>
               <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight text-slate-950">
-                Clear pricing and access rules.
+                Simple pricing.
               </h2>
-              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">
-                Free members can complete identity verification. Premium unlocks girls or boys filters and special
-                reporting tools.
-              </p>
+              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">Free includes verification. Premium adds filters and special reports.</p>
             </div>
             <div className="rounded-full border border-[#ecd4ca] bg-[#fff6f1] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#ab5a3c]">
               Razorpay billing
@@ -781,7 +768,7 @@ export function AccountDashboard() {
             <p className="mt-4 font-heading text-4xl font-semibold text-slate-950">{planCatalog.free.priceLabel}</p>
             <p className="mt-3 text-sm leading-6 text-slate-600">{planCatalog.free.description}</p>
             <div className="mt-6 rounded-[1.4rem] border border-black/10 bg-[#fcfaf7] p-4 text-sm leading-6 text-slate-600">
-              Identity verification and locked profile photo controls stay available.
+              Verification and locked photo stay available.
             </div>
           </AccountSurface>
 
@@ -799,9 +786,9 @@ export function AccountDashboard() {
                 <p className="mt-4 font-heading text-4xl font-semibold text-slate-950">{plan.priceLabel}</p>
                 <p className="mt-3 text-sm leading-6 text-slate-600">{plan.description}</p>
                 <div className="mt-6 space-y-2 text-sm leading-6 text-slate-600">
-                  <p>Girls or boys filters unlock on active premium.</p>
-                  <p>Special report reasons stay limited to premium members.</p>
-                  <p>Identity moderation actions still require multiple premium reports.</p>
+                  <p>Girls or boys filters unlock.</p>
+                  <p>Special report reasons unlock.</p>
+                  <p>Moderation still needs multiple reports.</p>
                 </div>
                 <button
                   type="button"
@@ -849,12 +836,9 @@ export function AccountDashboard() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Profile settings</p>
               <h2 className="mt-3 font-heading text-3xl font-semibold tracking-tight text-slate-950">
-                Edit only what should stay adjustable.
+                Keep profile changes simple.
               </h2>
-              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">
-                Display name and match targeting can stay flexible. Verified avatar changes still require a full
-                verification rerun.
-              </p>
+              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">Display name and match target can change. Avatar changes still need verification.</p>
             </div>
           </div>
 
@@ -893,7 +877,7 @@ export function AccountDashboard() {
                 <p className="mt-2 text-sm leading-6 text-slate-500">
                   {profile.canUseGenderFilter
                     ? "Premium filter access is active."
-                    : "Upgrade to premium to unlock girls or boys filter targeting."}
+                    : "Upgrade to unlock targeted filters."}
                 </p>
               </label>
 
@@ -1011,8 +995,8 @@ export function AccountDashboard() {
               </h1>
               <p className="mt-2 text-sm leading-6 text-slate-600">
                 {profile.isVerified
-                  ? "Verified workspace with chat, billing, and profile control."
-                  : "Finish setup using the sections below."}
+                  ? "Verified account workspace."
+                  : "Finish the next steps below."}
               </p>
             </div>
 
@@ -1118,10 +1102,7 @@ export function AccountDashboard() {
                 <h2 className="mt-3 font-heading text-4xl font-semibold tracking-tight text-slate-950">
                   Welcome back{profile.fullName ? `, ${profile.fullName}` : ""}.
                 </h2>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-                  Account workspace ko focused sections me split kiya gaya hai, so overview, verification, membership,
-                  aur settings sab alag-alag manage ho sakte hain.
-                </p>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Use the sidebar to jump between overview, verification, membership, and settings.</p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1132,8 +1113,8 @@ export function AccountDashboard() {
                   </p>
                   <p className="mt-2 text-sm leading-6 text-slate-600">
                     {profile.isVerified
-                      ? "Your locked profile photo is active and you join the verified lane."
-                      : "Chat already works after sign-in, but finishing identity verification moves you out of the pending lane."}
+                      ? "Locked photo is active."
+                      : "Chat works now. Verification upgrades your lane."}
                   </p>
                 </div>
                 <div className="rounded-[1.6rem] border border-black/10 bg-white/90 p-5">
@@ -1144,7 +1125,7 @@ export function AccountDashboard() {
                   <p className="mt-2 text-sm leading-6 text-slate-600">
                     {profile.canUseGenderFilter
                       ? "Girls or boys targeting is active."
-                      : "Upgrade if you want premium matching controls."}
+                      : "Upgrade to unlock targeted matching."}
                   </p>
                 </div>
               </div>

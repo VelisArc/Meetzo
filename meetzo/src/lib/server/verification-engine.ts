@@ -15,8 +15,8 @@ type VerificationProcessResult = {
 
 const maxPhotoBytes = 8 * 1024 * 1024;
 const maxVideoBytes = 20 * 1024 * 1024;
-const signatureSize = 48;
-const similarityThreshold = 0.26;
+const signatureSize = 36;
+const similarityThreshold = 0.28;
 
 async function bufferFromFile(file: File) {
   return Buffer.from(await file.arrayBuffer());
@@ -71,11 +71,11 @@ function calculateDistance(a: Buffer, b: Buffer) {
 async function createAvatarDataUrl(photoBuffer: Buffer) {
   const avatarBuffer = await sharp(photoBuffer)
     .rotate()
-    .resize(640, 640, {
+    .resize(520, 520, {
       fit: "cover",
       position: "attention",
     })
-    .jpeg({ quality: 80, mozjpeg: true })
+    .jpeg({ quality: 76, mozjpeg: true })
     .toBuffer();
 
   return `data:image/jpeg;base64,${avatarBuffer.toString("base64")}`;
@@ -96,9 +96,9 @@ async function extractVideoFrames(videoPath: string, outputDirectory: string) {
       "-i",
       videoPath,
       "-vf",
-      "fps=2,scale=640:480:force_original_aspect_ratio=increase,crop=480:480",
+      "fps=1.25,scale=480:360:force_original_aspect_ratio=increase,crop=360:360",
       "-frames:v",
-      "6",
+      "4",
       path.join(outputDirectory, "frame-%02d.jpg"),
     ]);
 
@@ -166,6 +166,10 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
       const frameBuffer = await fs.readFile(framePath);
       const frameSignature = await buildSignature(frameBuffer);
       bestDistance = Math.min(bestDistance, calculateDistance(photoSignature, frameSignature));
+
+      if (bestDistance <= similarityThreshold * 0.72) {
+        break;
+      }
     }
 
     if (!Number.isFinite(bestDistance)) {
