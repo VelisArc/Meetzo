@@ -5,6 +5,7 @@ meetzo/node_modules/
 meetzo/server/node_modules/
 meetzo/.next/
 meetzo/.env.local
+meetzo/.meetzo-governance.json
 meetzo/server/.meetzo-server.out.log
 meetzo/server/.meetzo-server.err.log
 meetzo/.meetzo-web.out.log

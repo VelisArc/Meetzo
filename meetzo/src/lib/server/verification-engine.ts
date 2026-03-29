@@ -1,0 +1,196 @@
+import { promises as fs } from "fs";
+import os from "os";
+import path from "path";
+import { spawn } from "child_process";
+
+import ffmpegPath from "ffmpeg-static";
+import sharp from "sharp";
+
+type VerificationProcessResult = {
+  success: boolean;
+  message: string;
+  bestDistance: number | null;
+  avatarDataUrl?: string | null;
+};
+
+const maxPhotoBytes = 8 * 1024 * 1024;
+const maxVideoBytes = 20 * 1024 * 1024;
+const signatureSize = 48;
+const similarityThreshold = 0.26;
+
+async function bufferFromFile(file: File) {
+  return Buffer.from(await file.arrayBuffer());
+}
+
+async function createWorkingDirectory() {
+  return fs.mkdtemp(path.join(os.tmpdir(), "meetzo-verify-"));
+}
+
+function centerCrop(width: number, height: number) {
+  const edge = Math.max(1, Math.min(width, height));
+
+  return {
+    left: Math.max(0, Math.floor((width - edge) / 2)),
+    top: Math.max(0, Math.floor((height - edge) / 2)),
+    width: edge,
+    height: edge,
+  };
+}
+
+async function buildSignature(input: Buffer) {
+  const image = sharp(input).rotate();
+  const metadata = await image.metadata();
+  const width = metadata.width ?? signatureSize;
+  const height = metadata.height ?? signatureSize;
+  const crop = centerCrop(width, height);
+  const raw = await image
+    .extract(crop)
+    .resize(signatureSize, signatureSize, { fit: "cover" })
+    .grayscale()
+    .raw()
+    .toBuffer();
+
+  return raw;
+}
+
+function calculateDistance(a: Buffer, b: Buffer) {
+  if (a.length !== b.length || a.length === 0) {
+    return 1;
+  }
+
+  let sum = 0;
+
+  for (let index = 0; index < a.length; index += 1) {
+    const delta = Math.abs(a[index] - b[index]) / 255;
+    sum += delta * delta;
+  }
+
+  return Math.sqrt(sum / a.length);
+}
+
+async function createAvatarDataUrl(photoBuffer: Buffer) {
+  const avatarBuffer = await sharp(photoBuffer)
+    .rotate()
+    .resize(640, 640, {
+      fit: "cover",
+      position: "attention",
+    })
+    .jpeg({ quality: 80, mozjpeg: true })
+    .toBuffer();
+
+  return `data:image/jpeg;base64,${avatarBuffer.toString("base64")}`;
+}
+
+async function extractVideoFrames(videoPath: string, outputDirectory: string) {
+  const executablePath = ffmpegPath ?? "";
+
+  if (!executablePath) {
+    throw new Error("FFmpeg binary is unavailable on this server.");
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(executablePath, [
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      "-i",
+      videoPath,
+      "-vf",
+      "fps=2,scale=640:480:force_original_aspect_ratio=increase,crop=480:480",
+      "-frames:v",
+      "6",
+      path.join(outputDirectory, "frame-%02d.jpg"),
+    ]);
+
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve();
+        return;
+      }
+
+      reject(new Error("Unable to read the recorded video. Please record a fresh clip."));
+    });
+  });
+
+  const entries = await fs.readdir(outputDirectory);
+  const framePaths = entries
+    .filter((entry) => entry.startsWith("frame-"))
+    .map((entry) => path.join(outputDirectory, entry))
+    .sort();
+
+  if (framePaths.length === 0) {
+    throw new Error("No usable video frames were found. Please record a clearer clip.");
+  }
+
+  return framePaths;
+}
+
+export async function verifyIdentityFiles(photoFile: File, videoFile: File): Promise<VerificationProcessResult> {
+  if (photoFile.size > maxPhotoBytes) {
+    return {
+      success: false,
+      message: "Photo file is too large. Keep it under 8 MB.",
+      bestDistance: null,
+    };
+  }
+
+  if (videoFile.size > maxVideoBytes) {
+    return {
+      success: false,
+      message: "Video file is too large. Keep the clip short and under 20 MB.",
+      bestDistance: null,
+    };
+  }
+
+  const workingDirectory = await createWorkingDirectory();
+  const photoPath = path.join(workingDirectory, "photo");
+  const videoPath = path.join(workingDirectory, "video.webm");
+  const frameDirectory = path.join(workingDirectory, "frames");
+
+  try {
+    await fs.mkdir(frameDirectory, { recursive: true });
+
+    const photoBuffer = await bufferFromFile(photoFile);
+    const videoBuffer = await bufferFromFile(videoFile);
+
+    await fs.writeFile(photoPath, photoBuffer);
+    await fs.writeFile(videoPath, videoBuffer);
+
+    const photoSignature = await buildSignature(photoBuffer);
+    const framePaths = await extractVideoFrames(videoPath, frameDirectory);
+
+    let bestDistance = Number.POSITIVE_INFINITY;
+
+    for (const framePath of framePaths) {
+      const frameBuffer = await fs.readFile(framePath);
+      const frameSignature = await buildSignature(frameBuffer);
+      bestDistance = Math.min(bestDistance, calculateDistance(photoSignature, frameSignature));
+    }
+
+    if (!Number.isFinite(bestDistance)) {
+      return {
+        success: false,
+        message: "Verification comparison could not be completed. Please try again.",
+        bestDistance: null,
+      };
+    }
+
+    if (bestDistance > similarityThreshold) {
+      return {
+        success: false,
+        message: "Photo and live clip did not match closely enough. Keep your face centered and try again.",
+        bestDistance,
+      };
+    }
+
+    return {
+      success: true,
+      message: "Cloud verification matched your photo with the live clip.",
+      bestDistance,
+      avatarDataUrl: await createAvatarDataUrl(photoBuffer),
+    };
+  } finally {
+    await fs.rm(workingDirectory, { recursive: true, force: true }).catch(() => undefined);
+  }
+}

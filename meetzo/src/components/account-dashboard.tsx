@@ -170,7 +170,7 @@ function MetricTile({
 const premiumPlanCards = [planCatalog.premium_monthly, planCatalog.premium_yearly];
 const workspaceItems = [
   { id: "overview", label: "Overview", description: "Status, access, and next steps", icon: Sparkles },
-  { id: "verification", label: "Verification", description: "Photo and live camera check", icon: ScanFace },
+  { id: "verification", label: "Verification", description: "Private runner, QR handoff, and status", icon: ScanFace },
   { id: "membership", label: "Membership", description: "Plans, billing, and upgrades", icon: WalletCards },
   { id: "settings", label: "Settings", description: "Profile and match controls", icon: SlidersHorizontal },
 ] as const satisfies Array<{
@@ -255,7 +255,7 @@ export function AccountDashboard() {
     });
   }, [profile]);
 
-  const chatReady = Boolean(profile?.isVerified && profile?.moderationStatus === "clear");
+  const chatReady = Boolean(profile?.moderationStatus === "clear");
   const premiumActive = Boolean(profile?.premiumStatus === "active" && profile?.planTier !== "free");
   const currentPlanLabel =
     profile && premiumActive ? planCatalog[profile.planTier].label : planCatalog.free.label;
@@ -287,7 +287,7 @@ export function AccountDashboard() {
           title: "Complete identity verification",
           done: profile.isVerified,
           panel: "verification" as AccountPanelId,
-          detail: "One photo plus one live clip unlocks verified access.",
+          detail: "Cloud verification upgrades you into the verified matching lane.",
         },
         {
           title: "Choose your plan",
@@ -458,7 +458,7 @@ export function AccountDashboard() {
                 <div className="rounded-[1.6rem] border border-black/10 bg-white/90 p-5">
                   <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 02</p>
                   <p className="mt-3 text-lg font-semibold text-slate-950">Verify once</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Upload a photo and record one live clip in the browser.</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">Create a private verification session, then finish it on desktop or by scanning a QR on your phone.</p>
                 </div>
                 <div className="rounded-[1.6rem] border border-black/10 bg-white/90 p-5">
                   <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 03</p>
@@ -473,8 +473,8 @@ export function AccountDashboard() {
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Included on free</p>
                 <div className="mt-4 space-y-3 text-sm leading-6 text-slate-600">
                   <p>Identity verification available from the start.</p>
-                  <p>Verified profile photo lock after approval.</p>
-                  <p>Everyone-mode random chat once verification is complete.</p>
+                  <p>Locked profile photo after approval.</p>
+                  <p>Signed-in text and video chat with identity-aware matching lanes.</p>
                 </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1">
@@ -577,7 +577,7 @@ export function AccountDashboard() {
               <p className="text-sm font-semibold text-slate-950">What happens after sign-in?</p>
               <div className="mt-3 space-y-3 text-sm leading-6 text-slate-600">
                 <p>The account workspace opens with separate sections for overview, verification, plans, and settings.</p>
-                <p>You can finish setup in any order, but chat opens only after verification completes.</p>
+                <p>Chat opens right after sign-in. Verified users stay in the verified lane, and pending users stay with other pending users.</p>
               </div>
             </div>
           </AccountSurface>
@@ -637,7 +637,7 @@ export function AccountDashboard() {
             <MetricTile
               label="Chat"
               value={chatReady ? "Ready" : "Pending"}
-              detail="Chat opens once verification is complete and moderation stays clear."
+              detail="Sign-in opens chat. Verification upgrades you into the verified lane while moderation stays clear."
             />
           </div>
         </AccountSurface>
@@ -691,7 +691,7 @@ export function AccountDashboard() {
               <div className="rounded-[1.5rem] border border-black/10 bg-[#fcfaf7] p-5">
                 <p className="text-sm font-semibold text-slate-950">Open text chat</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Best if you want the fastest verified random chat flow.
+                  Start chatting right after sign-in. Verification simply controls which lane you enter.
                 </p>
                 <Link
                   href={chatReady ? "/chat/text" : "/account"}
@@ -702,14 +702,14 @@ export function AccountDashboard() {
                       : "cursor-not-allowed border border-black/10 bg-slate-100 text-slate-400",
                   )}
                 >
-                  {chatReady ? "Go to text chat" : "Finish setup first"}
+                  {chatReady ? "Go to text chat" : "Resolve account hold"}
                 </Link>
               </div>
 
               <div className="rounded-[1.5rem] border border-black/10 bg-[#fcfaf7] p-5">
                 <p className="text-sm font-semibold text-slate-950">Open video chat</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Use the video room once your verified identity and moderation status are clear.
+                  Video chat also opens after sign-in, but pending identities only match with other pending users.
                 </p>
                 <Link
                   href={chatReady ? "/chat/video" : "/account"}
@@ -720,7 +720,7 @@ export function AccountDashboard() {
                       : "cursor-not-allowed border border-black/10 bg-slate-100 text-slate-400",
                   )}
                 >
-                  {chatReady ? "Go to video chat" : "Verification pending"}
+                  {chatReady ? "Go to video chat" : "Resolve account hold"}
                 </Link>
               </div>
             </div>
@@ -781,7 +781,7 @@ export function AccountDashboard() {
             <p className="mt-4 font-heading text-4xl font-semibold text-slate-950">{planCatalog.free.priceLabel}</p>
             <p className="mt-3 text-sm leading-6 text-slate-600">{planCatalog.free.description}</p>
             <div className="mt-6 rounded-[1.4rem] border border-black/10 bg-[#fcfaf7] p-4 text-sm leading-6 text-slate-600">
-              Identity verification and verified profile photo lock stay available.
+              Identity verification and locked profile photo controls stay available.
             </div>
           </AccountSurface>
 
@@ -954,7 +954,14 @@ export function AccountDashboard() {
 
     switch (activePanel) {
       case "verification":
-        return <IdentityVerificationStudio uid={user.uid} profile={profile} onProfileUpdate={updateUserProfile} />;
+        return (
+          <IdentityVerificationStudio
+            uid={user.uid}
+            profile={profile}
+            onProfileUpdate={updateUserProfile}
+            onRefreshProfile={refreshProfile}
+          />
+        );
       case "membership":
         return renderMembershipPanel();
       case "settings":
@@ -971,8 +978,7 @@ export function AccountDashboard() {
         <AccountSurface className="p-8 text-slate-900">
           <h1 className="font-heading text-3xl font-semibold">Firebase setup is still missing</h1>
           <p className="mt-4 text-base leading-7 text-slate-600">
-            Add the Firebase web credentials in `.env.local`, enable Authentication, Firestore, and Storage in your
-            Firebase project, then restart the app.
+            Add the Firebase web credentials in `.env.local`, enable Authentication in Firebase, and restart the app.
           </p>
         </AccountSurface>
       </div>
@@ -1088,7 +1094,7 @@ export function AccountDashboard() {
                     : "border border-black/10 bg-slate-100 text-slate-400",
                 )}
               >
-                {chatReady ? "Open text chat" : "Finish verification first"}
+                {chatReady ? "Open text chat" : "Resolve account hold"}
               </Link>
               <button
                 type="button"
@@ -1126,8 +1132,8 @@ export function AccountDashboard() {
                   </p>
                   <p className="mt-2 text-sm leading-6 text-slate-600">
                     {profile.isVerified
-                      ? "Your verified profile photo is locked."
-                      : "Finish the identity step before chat opens."}
+                      ? "Your locked profile photo is active and you join the verified lane."
+                      : "Chat already works after sign-in, but finishing identity verification moves you out of the pending lane."}
                   </p>
                 </div>
                 <div className="rounded-[1.6rem] border border-black/10 bg-white/90 p-5">
@@ -1152,8 +1158,7 @@ export function AccountDashboard() {
               <div className="flex items-start gap-3">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
                 <p className="text-sm leading-6">
-                  Chat access opens only when identity verification is complete and the account is not under a
-                  moderation hold.
+                  This account is under a moderation hold right now. Once the hold clears, signed-in chat access returns automatically.
                 </p>
               </div>
             </AccountSurface>

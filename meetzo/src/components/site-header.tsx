@@ -50,10 +50,10 @@ export function SiteHeader() {
             {user ? (profile?.isVerified ? "My account" : "Finish setup") : "Sign in"}
           </Link>
           <Link
-            href={user && profile?.isVerified ? "/chat/text" : "/account"}
+            href={user ? "/chat/text" : "/account"}
             className="rounded-full bg-slate-950 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
-            {user && profile?.isVerified ? "Start chat" : "Get started"}
+            {user ? "Start chat" : "Get started"}
           </Link>
         </div>
       </div>

@@ -47,6 +47,19 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+async function persistProfileToServer(uid: string, profile: UserProfile) {
+  await fetch("/api/account/profile", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      uid,
+      changes: toPersistedProfile(profile),
+    }),
+  });
+}
+
 async function readProfile(currentUser: User) {
   const defaultProfile = createDefaultProfile(currentUser);
   let profileData: Partial<UserProfile> = defaultProfile;
@@ -162,6 +175,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       user,
     );
 
+    try {
+      await persistProfileToServer(user.uid, mergedProfile);
+    } catch {
+      // Keep the current session usable even if the server patch write fails.
+    }
+
     if (db) {
       try {
         const profileRef = doc(db, "users", user.uid);
@@ -193,6 +212,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       },
       credentials.user,
     );
+
+    try {
+      await persistProfileToServer(credentials.user.uid, nextProfile);
+    } catch {
+      // Authentication should still succeed even if the server patch write is temporarily unavailable.
+    }
 
     if (db) {
       try {

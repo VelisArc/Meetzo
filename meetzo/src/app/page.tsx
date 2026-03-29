@@ -38,9 +38,9 @@ const featureCards = [
     icon: LockKeyhole,
   },
   {
-    title: "Verified-only queues",
+    title: "Identity-aware lanes",
     description:
-      "Both text and video chat now use the verified account state before you are placed into a live queue.",
+      "Both text and video chat now use account lanes so verified users stay with verified users, while pending users stay with other pending users.",
     icon: BadgeCheck,
   },
   {
@@ -62,7 +62,7 @@ const verificationSteps = [
   },
   {
     title: "Record a live camera clip",
-    description: "Use your live webcam to record a short clip so the local face matcher can compare it against your uploaded photo.",
+    description: "Use your live webcam or phone camera to record a short clip so the backend verification service can compare it against your uploaded photo.",
   },
 ] as const;
 
@@ -75,7 +75,7 @@ const faqs = [
   {
     question: "What actually gets checked during identity verification?",
     answer:
-      "The browser runs a local open-source face match between the uploaded photo and frames from the live camera clip before the verification assets are uploaded to your Firebase project.",
+      "Meetzo sends the uploaded photo and live clip to a private verification session on the backend, compares them there, stores only the locked profile photo result, and removes temporary verification files after review.",
   },
   {
     question: "Can someone change their profile photo after verification?",
@@ -99,7 +99,7 @@ export default function Home() {
           <div className="flex flex-col justify-center gap-6">
             <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#edd7cb] bg-[#fff4ed] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#ab5a3c]">
               <Sparkles className="h-4 w-4" />
-              Premium verified random chat
+              Premium identity-aware random chat
             </div>
 
             <div className="space-y-5">
@@ -137,7 +137,7 @@ export default function Home() {
               </div>
               <div className="rounded-[1.5rem] border border-black/10 bg-white p-4 shadow-[0_16px_50px_rgba(15,23,42,0.04)]">
                 <p className="text-sm font-semibold text-slate-950">Verified identity path</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Photo plus live video verification runs locally before approval and storage.</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Photo plus live video verification runs through a private backend session with temporary file cleanup.</p>
               </div>
               <div className="rounded-[1.5rem] border border-black/10 bg-white p-4 shadow-[0_16px_50px_rgba(15,23,42,0.04)]">
                 <p className="text-sm font-semibold text-slate-950">Filter-aware matching</p>
@@ -213,7 +213,7 @@ export default function Home() {
                       </div>
                       <div className="flex items-center justify-between rounded-2xl bg-white/10 px-4 py-3 text-sm">
                         <span>Entry rule</span>
-                        <span className="font-semibold">Verified only</span>
+                        <span className="font-semibold">Verified or pending lane</span>
                       </div>
                     </div>
                   </div>
@@ -285,7 +285,7 @@ export default function Home() {
                 One account, one photo, one live clip.
               </h2>
               <p className="mt-4 text-base leading-8 text-slate-600">
-                Meetzo uses a browser-side open-source face match between the uploaded photo and your live camera clip
+                Meetzo uses a private backend verification session to compare your uploaded photo and live camera clip
                 before approving your verified profile state.
               </p>
               <div className="mt-6 rounded-[1.5rem] border border-[#ecd4ca] bg-[#fff6f1] p-5 text-sm leading-7 text-[#7b4a38]">

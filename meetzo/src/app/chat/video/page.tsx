@@ -25,14 +25,21 @@ type VideoStatus = "idle" | "requesting" | "searching" | "connected";
 
 export default function VideoChat() {
   const { user, profile, loading, updateUserProfile } = useAppAuth();
+  const verificationLane = profile?.isVerified ? "verified" : "pending";
   const [status, setStatus] = useState<VideoStatus>("idle");
-  const [statusText, setStatusText] = useState("Allow camera access to enter verified video chat.");
+  const [statusText, setStatusText] = useState(
+    verificationLane === "verified"
+      ? "Allow camera access to enter the verified video lane."
+      : "Allow camera access to enter the pending video lane.",
+  );
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
-  const [activeMatch, setActiveMatch] = useState<{ uid: string | null; planTier?: string | null } | null>(null);
+  const [activeMatch, setActiveMatch] = useState<{ uid: string | null; planTier?: string | null; verified?: boolean } | null>(
+    null,
+  );
 
   const localStreamRef = useRef<MediaStream | null>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -135,7 +142,11 @@ export default function VideoChat() {
       }
 
       setStatus("searching");
-      setStatusText("Searching for a verified video match...");
+      setStatusText(
+        verificationLane === "verified"
+          ? "Searching for a verified video match..."
+          : "Searching for another pending video match...",
+      );
       socket.emit("join_queue", queuePayload(nextPreference));
     } catch {
       setStatus("idle");
@@ -143,7 +154,13 @@ export default function VideoChat() {
     }
   }
 
-  function moveToNextMatch(message = "Searching for a verified video match...", nextPreference = effectiveMatchPreference) {
+  function moveToNextMatch(
+    message =
+      verificationLane === "verified"
+        ? "Searching for a verified video match..."
+        : "Searching for another pending video match...",
+    nextPreference = effectiveMatchPreference,
+  ) {
     if (!localStreamRef.current) {
       setStatus("idle");
       setStatusText("Allow camera and microphone access to start.");
@@ -194,23 +211,35 @@ export default function VideoChat() {
 
     if (localStreamRef.current) {
       moveToNextMatch(
-        nextPreference === "everyone" ? "Refreshing your verified video queue..." : `Searching for verified ${nextPreference}...`,
+        nextPreference === "everyone"
+          ? "Refreshing your video queue..."
+          : verificationLane === "verified"
+            ? `Searching for verified ${nextPreference}...`
+            : `Searching for pending-lane ${nextPreference}...`,
         nextPreference,
       );
     }
   }
 
   useEffect(() => {
-    if (!user || !profile?.isVerified) {
+    if (!user || !profile || profile.moderationStatus !== "clear") {
       return;
     }
 
     function handleWaiting(data: { message?: string }) {
       setStatus("searching");
-      setStatusText(data.message || "Searching for a verified video match...");
+      setStatusText(
+        data.message ||
+          (verificationLane === "verified"
+            ? "Searching for a verified video match..."
+            : "Searching for another pending video match..."),
+      );
     }
 
-    function handleMatchFound(data: { initiator?: boolean; stranger?: { uid?: string | null; planTier?: string | null } }) {
+    function handleMatchFound(data: {
+      initiator?: boolean;
+      stranger?: { uid?: string | null; planTier?: string | null; verified?: boolean };
+    }) {
       const stream = localStreamRef.current;
 
       if (!stream) {
@@ -220,10 +249,11 @@ export default function VideoChat() {
       }
 
       setStatus("connected");
-      setStatusText("Verified live match connected");
+      setStatusText(data.stranger?.verified ? "Verified live match connected" : "Pending live match connected");
       setActiveMatch({
         uid: data.stranger?.uid ?? null,
         planTier: data.stranger?.planTier ?? null,
+        verified: Boolean(data.stranger?.verified),
       });
       setupPeer(Boolean(data.initiator), stream);
     }
@@ -252,7 +282,7 @@ export default function VideoChat() {
       destroyPeer();
       setActiveMatch(null);
       setStatus("idle");
-      setStatusText(data.message || "We could not place you into the verified queue.");
+      setStatusText(data.message || "We could not place you into the video queue.");
     }
 
     function handleDisconnect(reason: string) {
@@ -288,26 +318,36 @@ export default function VideoChat() {
       setLocalStream(null);
       socket.disconnect();
     };
-  }, [profile?.isVerified, user]);
+  }, [profile, user, verificationLane]);
+
+  useEffect(() => {
+    if (status === "idle" && !localStreamRef.current) {
+      setStatusText(
+        verificationLane === "verified"
+          ? "Allow camera access to enter the verified video lane."
+          : "Allow camera access to enter the pending video lane.",
+      );
+    }
+  }, [status, verificationLane]);
 
   if (loading) {
-    return <ChatAccessGate title="Preparing verified video chat" description="Loading your account and verification state." />;
+    return <ChatAccessGate title="Preparing video chat" description="Loading your account and verification state." />;
   }
 
   if (!user || !profile) {
     return (
       <ChatAccessGate
-        title="Sign in to enter verified video chat"
-        description="Video chat now uses authenticated accounts so identity checks and gender filters stay connected to your profile."
+        title="Sign in to enter video chat"
+        description="Video chat now uses authenticated accounts so moderation, verification, and filters stay connected to your profile."
       />
     );
   }
 
-  if (!profile.isVerified || profile.moderationStatus !== "clear") {
+  if (profile.moderationStatus !== "clear") {
     return (
       <ChatAccessGate
-        title="Complete identity verification first"
-        description="Finish the photo and live camera verification flow and keep the account clear of moderation holds before opening video chat."
+        title="Video chat is temporarily unavailable on this account"
+        description="This account is under a moderation hold right now. Clear the hold inside your account before opening video chat."
       />
     );
   }
@@ -327,7 +367,7 @@ export default function VideoChat() {
             <div className="flex items-center gap-3">
               <div className="hidden items-center gap-2 rounded-full border border-[#edd7cb] bg-[#fff4ed] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#ab5a3c] md:flex">
                 <ShieldCheck className="h-4 w-4" />
-                Verified-only video
+                {verificationLane === "verified" ? "Verified video lane" : "Pending video lane"}
               </div>
               {canSubmitReports && status === "connected" && activeMatch?.uid ? (
                 <button
@@ -369,9 +409,13 @@ export default function VideoChat() {
                 </label>
 
                 <div className="rounded-[1.5rem] border border-black/10 bg-[#faf8f5] p-4">
-                  <p className="text-sm font-semibold text-slate-950">Verified account</p>
+                  <p className="text-sm font-semibold text-slate-950">
+                    {verificationLane === "verified" ? "Verified account" : "Pending identity lane"}
+                  </p>
                   <p className="mt-2 text-sm leading-6 text-slate-600">
-                    Your selected gender, locked photo, and verified status travel with this queue request.
+                    {verificationLane === "verified"
+                      ? "Your selected gender, locked photo, and verified status travel with this queue request."
+                      : "You can chat after sign-in, but pending identities only match with other pending users."}
                   </p>
                 </div>
 
@@ -391,7 +435,7 @@ export default function VideoChat() {
                       autoPlay
                       playsInline
                       muted
-                      className={`aspect-[4/5] w-full object-cover transition-opacity duration-300 ${
+                      className={`aspect-[4/3] w-full object-cover transition-opacity duration-300 ${
                         isVideoOff ? "opacity-0" : "opacity-100"
                       }`}
                       style={{ transform: "scaleX(-1)" }}
@@ -404,7 +448,7 @@ export default function VideoChat() {
                     ) : null}
                   </div>
                 ) : (
-                  <div className="flex aspect-[4/5] items-center justify-center text-white/45">
+                  <div className="flex aspect-[4/3] items-center justify-center text-white/45">
                     Camera preview will appear here
                   </div>
                 )}
@@ -429,7 +473,7 @@ export default function VideoChat() {
                       <div className="space-y-2">
                         <span className="block text-2xl font-semibold">Allow camera and start</span>
                         <p className="text-sm leading-6 text-white/70">
-                          We only need temporary camera and microphone access to place you into the verified live queue.
+                          We only need temporary camera and microphone access to place you into the correct live queue.
                         </p>
                       </div>
                     </button>
@@ -486,7 +530,7 @@ export default function VideoChat() {
                     className="inline-flex items-center gap-3 rounded-2xl bg-white px-6 py-4 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <FastForward className="h-5 w-5" />
-                    Next verified match
+                    {verificationLane === "verified" ? "Next verified match" : "Next pending match"}
                   </button>
                 </div>
               </div>

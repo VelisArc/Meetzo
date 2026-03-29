@@ -16,10 +16,13 @@ type ChatMessage = {
   sender: "me" | "stranger" | "system";
 };
 
-const searchingCopy = "Finding a verified match...";
-
 export default function TextChat() {
   const { user, profile, loading, updateUserProfile } = useAppAuth();
+  const verificationLane = profile?.isVerified ? "verified" : "pending";
+  const searchingCopy =
+    verificationLane === "verified"
+      ? "Finding a verified match..."
+      : "Finding another signed-in user in the pending lane...";
   const [status, setStatus] = useState<ChatStatus>("searching");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -27,7 +30,9 @@ export default function TextChat() {
   const [statusText, setStatusText] = useState(searchingCopy);
   const [reportOpen, setReportOpen] = useState(false);
   const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
-  const [activeMatch, setActiveMatch] = useState<{ uid: string | null; planTier?: string | null } | null>(null);
+  const [activeMatch, setActiveMatch] = useState<{ uid: string | null; planTier?: string | null; verified?: boolean } | null>(
+    null,
+  );
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -84,7 +89,7 @@ export default function TextChat() {
   }
 
   useEffect(() => {
-    if (!user || !profile?.isVerified) {
+    if (!user || !profile || profile.moderationStatus !== "clear") {
       return;
     }
 
@@ -95,17 +100,20 @@ export default function TextChat() {
       setStatusText(data.message || searchingCopy);
     }
 
-    function handleMatchFound(data: { stranger?: { uid?: string | null; planTier?: string | null } }) {
+    function handleMatchFound(data: { stranger?: { uid?: string | null; planTier?: string | null; verified?: boolean } }) {
       clearTypingIndicator();
       setStatus("connected");
-      setStatusText("Verified stranger connected");
+      setStatusText(data.stranger?.verified ? "Verified stranger connected" : "Pending profile connected");
       setActiveMatch({
         uid: data.stranger?.uid ?? null,
         planTier: data.stranger?.planTier ?? null,
+        verified: Boolean(data.stranger?.verified),
       });
       setMessages([
         {
-          text: "You are now chatting with a verified stranger. Be respectful and keep personal details private.",
+          text: data.stranger?.verified
+            ? "You are now chatting with a verified stranger. Be respectful and keep personal details private."
+            : "You are chatting in the pending lane. Finish identity verification if you want verified-only matching.",
           sender: "system",
         },
       ]);
@@ -128,7 +136,13 @@ export default function TextChat() {
       setStatusText("Match ended. Choose Next to continue.");
       setMessages((previous) => [
         ...previous,
-        { text: "The other person left. You can jump into the next verified match whenever you are ready.", sender: "system" },
+        {
+          text:
+            verificationLane === "verified"
+              ? "The other person left. You can jump into the next verified match whenever you are ready."
+              : "The other person left. Press Next to find another pending-lane match.",
+          sender: "system",
+        },
       ]);
     }
 
@@ -201,7 +215,7 @@ export default function TextChat() {
       socket.off("queue_error", handleQueueError);
       socket.disconnect();
     };
-  }, [profile?.canUseGenderFilter, profile?.gender, profile?.isVerified, profile?.matchPreference, user]);
+  }, [profile, searchingCopy, user, verificationLane]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -238,29 +252,33 @@ export default function TextChat() {
     setDraftMatchPreference(nextPreference);
     await updateUserProfile({ matchPreference: nextPreference });
     startNewSearch(
-      nextPreference === "everyone" ? "Finding the best next match..." : `Finding verified ${nextPreference} for you...`,
+      nextPreference === "everyone"
+        ? "Finding the best next match..."
+        : verificationLane === "verified"
+          ? `Finding verified ${nextPreference} for you...`
+          : `Finding pending-lane ${nextPreference} for you...`,
       nextPreference,
     );
   }
 
   if (loading) {
-    return <ChatAccessGate title="Preparing verified text chat" description="Loading your account and profile settings." />;
+    return <ChatAccessGate title="Preparing text chat" description="Loading your account and profile settings." />;
   }
 
   if (!user || !profile) {
     return (
       <ChatAccessGate
-        title="Sign in to enter verified text chat"
-        description="Meetzo text chat now uses authenticated accounts so filters and verification stay tied to a real profile."
+        title="Sign in to enter text chat"
+        description="Meetzo text chat now uses authenticated accounts so filters, moderation, and verification stay tied to a real profile."
       />
     );
   }
 
-  if (!profile.isVerified || profile.moderationStatus !== "clear") {
+  if (profile.moderationStatus !== "clear") {
     return (
       <ChatAccessGate
-        title="Finish identity verification first"
-        description="Upload your photo, record your live camera clip, and keep the account clear of moderation holds before entering text chat."
+        title="Chat is temporarily unavailable on this account"
+        description="This account is under a moderation hold right now. Clear the hold inside your account before entering text chat."
       />
     );
   }
@@ -298,7 +316,7 @@ export default function TextChat() {
               ) : status === "connected" ? (
                 <div className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 sm:flex">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  Verified match live
+                  {activeMatch?.verified ? "Verified match live" : "Pending-lane match live"}
                 </div>
               ) : status === "searching" ? (
                 <div className="hidden items-center gap-2 rounded-full border border-[#edd7cb] bg-[#fff4ed] px-3 py-1.5 text-sm font-medium text-[#ab5a3c] sm:flex">
@@ -351,7 +369,7 @@ export default function TextChat() {
               <div className="flex flex-wrap items-center gap-3">
                 <div className="inline-flex items-center gap-2 rounded-full border border-[#edd7cb] bg-[#fff4ed] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#ab5a3c]">
                   <ShieldCheck className="h-4 w-4" />
-                  Verified-only queue
+                  {verificationLane === "verified" ? "Verified lane" : "Pending lane"}
                 </div>
                 <p className="text-sm text-slate-500">
                   {status === "connected"
@@ -369,7 +387,9 @@ export default function TextChat() {
                   </div>
                   <p className="mt-5 font-heading text-3xl font-semibold text-slate-950">{statusText}</p>
                   <p className="mt-3 max-w-md text-sm leading-7 text-slate-500">
-                    Your verified profile is applied before we place you into the next text conversation.
+                    {verificationLane === "verified"
+                      ? "Your verified profile is applied before we place you into the next text conversation."
+                      : "You are signed in and queued only with other pending accounts until verification is complete."}
                   </p>
                 </div>
               ) : (
@@ -448,7 +468,9 @@ export default function TextChat() {
                       status === "connected"
                         ? "Type a message..."
                         : status === "searching"
-                          ? "Waiting for a verified stranger..."
+                          ? verificationLane === "verified"
+                            ? "Waiting for a verified stranger..."
+                            : "Waiting for another pending user..."
                           : "Press Next to reconnect"
                     }
                     className="h-full flex-1 rounded-2xl border border-black/10 bg-[#faf8f5] px-4 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#e0b19f] disabled:opacity-50 sm:text-sm"

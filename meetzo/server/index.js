@@ -91,6 +91,7 @@ function canMatchPreference(preferredGender, candidateGender) {
 
 function areUsersCompatible(requester, candidate) {
   return (
+    requester.profile.verified === candidate.profile.verified &&
     canMatchPreference(requester.filters.preferredGender, candidate.profile.gender) &&
     canMatchPreference(candidate.filters.preferredGender, requester.profile.gender)
   );
@@ -228,11 +229,6 @@ io.on('connection', (socket) => {
         return;
       }
 
-      if (!user.profile.verified) {
-        socket.emit('queue_error', { message: 'Finish identity verification before joining chat.' });
-        return;
-      }
-
       leaveChat(socket.id);
       user.mode = mode;
 
@@ -248,10 +244,16 @@ io.on('connection', (socket) => {
         socket.emit('waiting', {
           message:
             mode === 'video'
-              ? 'Waiting for someone with camera access...'
+              ? user.profile.verified
+                ? 'Waiting for a verified video match...'
+                : 'Waiting for another pending user with camera access...'
               : governance.canUseGenderFilter
-                ? 'Waiting for a premium-compatible stranger...'
-                : 'Waiting for a stranger...',
+                ? user.profile.verified
+                  ? 'Waiting for a premium-compatible verified stranger...'
+                  : 'Waiting for a premium-compatible pending stranger...'
+                : user.profile.verified
+                  ? 'Waiting for a verified stranger...'
+                  : 'Waiting for another pending stranger...',
         });
         return;
       }

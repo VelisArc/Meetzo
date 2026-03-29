@@ -26,6 +26,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
+  serverExternalPackages: ["ffmpeg-static", "sharp"],
   async headers() {
     return [
       {
