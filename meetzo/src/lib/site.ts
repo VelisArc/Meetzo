@@ -4,7 +4,7 @@ export const siteConfig = {
   description:
     "Meetzo is a premium-feeling random chat platform with Firebase accounts, identity-locked profile photos, cloud verification sessions, verified and pending matching lanes, and self-selected gender filters for text and video chat.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://meetzo.online",
-  socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "https://ws.meetzo.online",
+  socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "https://meetzo-realtime.onrender.com",
   supportEmail: "support@meetzo.app",
   privacyEmail: "privacy@meetzo.app",
   abuseEmail: "abuse@meetzo.app",

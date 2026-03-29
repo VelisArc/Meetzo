@@ -25,6 +25,12 @@ type IdentityVerificationStudioProps = {
   onRefreshProfile: () => Promise<UserProfile | null>;
 };
 
+type StoredVerificationSession = {
+  pageUrl: string | null;
+  qrCodeDataUrl: string | null;
+  session: VerificationSessionSnapshot | null;
+};
+
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
 }
@@ -54,6 +60,7 @@ export function IdentityVerificationStudio({
   onProfileUpdate,
   onRefreshProfile,
 }: IdentityVerificationStudioProps) {
+  const storageKey = `meetzo:verification-session:${uid}`;
   const [selectedGender, setSelectedGender] = useState<ProfileGender>(profile.gender ?? "prefer_not_to_say");
   const [session, setSession] = useState<VerificationSessionSnapshot | null>(null);
   const [sessionLink, setSessionLink] = useState<string | null>(null);
@@ -78,6 +85,50 @@ export function IdentityVerificationStudio({
   }, [profile.gender]);
 
   useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+
+      if (!raw) {
+        return;
+      }
+
+      const parsed = JSON.parse(raw) as StoredVerificationSession;
+      setSession(parsed.session ?? null);
+      setSessionLink(typeof parsed.pageUrl === "string" ? parsed.pageUrl : null);
+      setQrCodeDataUrl(typeof parsed.qrCodeDataUrl === "string" ? parsed.qrCodeDataUrl : null);
+
+      if (parsed.session?.requestedGender) {
+        setSelectedGender(parsed.session.requestedGender);
+      }
+    } catch {
+      // Ignore unreadable cached verification payloads.
+    }
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    if (!session && !sessionLink && !qrCodeDataUrl) {
+      window.localStorage.removeItem(storageKey);
+      return;
+    }
+
+    const payload: StoredVerificationSession = {
+      pageUrl: sessionLink,
+      qrCodeDataUrl,
+      session,
+    };
+
+    window.localStorage.setItem(storageKey, JSON.stringify(payload));
+  }, [qrCodeDataUrl, session, sessionLink, storageKey]);
+
+  useEffect(() => {
     return () => {
       if (copyTimeoutRef.current) {
         window.clearTimeout(copyTimeoutRef.current);
@@ -86,11 +137,15 @@ export function IdentityVerificationStudio({
   }, []);
 
   useEffect(() => {
-    if (!session || session.status !== "pending") {
+    if (!session?.id || session.status !== "pending") {
       return;
     }
 
     const interval = window.setInterval(async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+
       try {
         const response = await fetch(
           `/api/verification/session?sessionId=${encodeURIComponent(session.id)}&uid=${encodeURIComponent(uid)}`,
@@ -111,10 +166,10 @@ export function IdentityVerificationStudio({
       } catch {
         // Keep the UI stable while polling.
       }
-    }, 3500);
+    }, 3000);
 
     return () => window.clearInterval(interval);
-  }, [session, uid]);
+  }, [session?.id, session?.status, uid]);
 
   useEffect(() => {
     if (!session || refreshedSessionRef.current === session.id) {
@@ -148,6 +203,33 @@ export function IdentityVerificationStudio({
     [selectedGender, session],
   );
 
+  function fallbackCopyText(value: string) {
+    if (typeof document === "undefined") {
+      return false;
+    }
+
+    const textArea = document.createElement("textarea");
+    textArea.value = value;
+    textArea.setAttribute("readonly", "true");
+    textArea.style.position = "fixed";
+    textArea.style.opacity = "0";
+    textArea.style.pointerEvents = "none";
+    document.body.appendChild(textArea);
+    textArea.select();
+
+    let copied = false;
+
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
+    } finally {
+      document.body.removeChild(textArea);
+    }
+
+    return copied;
+  }
+
   async function createSecureSession() {
     if (verificationBlocked) {
       setError("Verification is currently blocked on this account.");
@@ -177,23 +259,26 @@ export function IdentityVerificationStudio({
         | {
             error?: string;
             pageUrl?: string;
-            qrCodeDataUrl?: string;
+            qrCodeDataUrl?: string | null;
+            qrCodeWarning?: string | null;
             session?: VerificationSessionSnapshot;
           }
         | null;
 
-      if (!response.ok || !data?.session || !data.pageUrl || !data.qrCodeDataUrl) {
+      if (!response.ok || !data?.session || !data.pageUrl) {
         throw new Error(data?.error || "Verification session could not be created.");
       }
 
       refreshedSessionRef.current = null;
       setSession(data.session);
       setSessionLink(data.pageUrl);
-      setQrCodeDataUrl(data.qrCodeDataUrl);
+      setQrCodeDataUrl(data.qrCodeDataUrl ?? null);
       setStatusMessage(
-        browserHasCameraApis
-          ? "Secure link ready. Open it here or scan it on your phone."
-          : "Secure link ready. Scan the QR on your phone.",
+        data.qrCodeWarning
+          ? data.qrCodeWarning
+          : browserHasCameraApis
+            ? "Secure link ready. Open it here or scan it on your phone."
+            : "Secure link ready. Scan the QR on your phone.",
       );
     } catch (sessionError) {
       setError(sessionError instanceof Error ? sessionError.message : "Verification session could not be created.");
@@ -209,10 +294,14 @@ export function IdentityVerificationStudio({
     }
 
     try {
-      await navigator.clipboard.writeText(sessionLink);
-      setCopyState("copied");
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(sessionLink);
+        setCopyState("copied");
+      } else {
+        setCopyState(fallbackCopyText(sessionLink) ? "copied" : "failed");
+      }
     } catch {
-      setCopyState("failed");
+      setCopyState(fallbackCopyText(sessionLink) ? "copied" : "failed");
     }
 
     if (copyTimeoutRef.current) {
@@ -434,7 +523,7 @@ export function IdentityVerificationStudio({
                     />
                   ) : (
                     <div className="text-center text-sm leading-6 text-slate-500">
-                      Create a secure link to generate the QR code.
+                      {sessionLink ? "QR unavailable. Use the secure link buttons instead." : "Create a secure link to generate the QR code."}
                     </div>
                   )}
                 </div>

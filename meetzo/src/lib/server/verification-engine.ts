@@ -26,6 +26,36 @@ async function createWorkingDirectory() {
   return fs.mkdtemp(path.join(os.tmpdir(), "meetzo-verify-"));
 }
 
+function getVideoFileExtension(file: File) {
+  const fileName = file.name.toLowerCase();
+
+  if (fileName.endsWith(".mp4")) {
+    return "mp4";
+  }
+
+  if (fileName.endsWith(".mov")) {
+    return "mov";
+  }
+
+  if (fileName.endsWith(".ogv") || fileName.endsWith(".ogg")) {
+    return "ogv";
+  }
+
+  if (file.type.includes("mp4")) {
+    return "mp4";
+  }
+
+  if (file.type.includes("quicktime")) {
+    return "mov";
+  }
+
+  if (file.type.includes("ogg")) {
+    return "ogv";
+  }
+
+  return "webm";
+}
+
 function centerCrop(width: number, height: number) {
   const edge = Math.max(1, Math.min(width, height));
 
@@ -127,6 +157,30 @@ async function extractVideoFrames(videoPath: string, outputDirectory: string) {
 }
 
 export async function verifyIdentityFiles(photoFile: File, videoFile: File): Promise<VerificationProcessResult> {
+  if (photoFile.size === 0 || videoFile.size === 0) {
+    return {
+      success: false,
+      message: "Photo and video files are required.",
+      bestDistance: null,
+    };
+  }
+
+  if (!photoFile.type.startsWith("image/")) {
+    return {
+      success: false,
+      message: "Use a valid image file for the verification photo.",
+      bestDistance: null,
+    };
+  }
+
+  if (!videoFile.type.startsWith("video/")) {
+    return {
+      success: false,
+      message: "Use a valid recorded video file for verification.",
+      bestDistance: null,
+    };
+  }
+
   if (photoFile.size > maxPhotoBytes) {
     return {
       success: false,
@@ -145,7 +199,7 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
 
   const workingDirectory = await createWorkingDirectory();
   const photoPath = path.join(workingDirectory, "photo");
-  const videoPath = path.join(workingDirectory, "video.webm");
+  const videoPath = path.join(workingDirectory, `video.${getVideoFileExtension(videoFile)}`);
   const frameDirectory = path.join(workingDirectory, "frames");
 
   try {
@@ -157,14 +211,32 @@ export async function verifyIdentityFiles(photoFile: File, videoFile: File): Pro
     await fs.writeFile(photoPath, photoBuffer);
     await fs.writeFile(videoPath, videoBuffer);
 
-    const photoSignature = await buildSignature(photoBuffer);
+    let photoSignature: Buffer;
+
+    try {
+      photoSignature = await buildSignature(photoBuffer);
+    } catch {
+      return {
+        success: false,
+        message: "Photo format could not be read. Use a clear JPG, PNG, or WebP image.",
+        bestDistance: null,
+      };
+    }
+
     const framePaths = await extractVideoFrames(videoPath, frameDirectory);
 
     let bestDistance = Number.POSITIVE_INFINITY;
 
     for (const framePath of framePaths) {
       const frameBuffer = await fs.readFile(framePath);
-      const frameSignature = await buildSignature(frameBuffer);
+      let frameSignature: Buffer;
+
+      try {
+        frameSignature = await buildSignature(frameBuffer);
+      } catch {
+        continue;
+      }
+
       bestDistance = Math.min(bestDistance, calculateDistance(photoSignature, frameSignature));
 
       if (bestDistance <= similarityThreshold * 0.72) {

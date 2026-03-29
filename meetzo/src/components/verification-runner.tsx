@@ -13,8 +13,36 @@ type VerificationRunnerProps = {
   sessionId: string;
 };
 
+const maxPhotoBytes = 8 * 1024 * 1024;
+const maxVideoBytes = 20 * 1024 * 1024;
+
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
+}
+
+function getSupportedRecorderMimeType() {
+  if (typeof MediaRecorder === "undefined") {
+    return "";
+  }
+
+  const candidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
+  return candidates.find((value) => MediaRecorder.isTypeSupported(value)) ?? "";
+}
+
+function getVideoExtension(mimeType: string) {
+  if (mimeType.includes("mp4")) {
+    return "mp4";
+  }
+
+  if (mimeType.includes("ogg")) {
+    return "ogv";
+  }
+
+  if (mimeType.includes("quicktime")) {
+    return "mov";
+  }
+
+  return "webm";
 }
 
 export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
@@ -32,6 +60,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [videoMimeType, setVideoMimeType] = useState("video/webm");
   const [cameraReady, setCameraReady] = useState(false);
   const [recording, setRecording] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -77,6 +106,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       try {
         const response = await fetch(
           `/api/verification/session?sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}`,
+          { cache: "no-store" },
         );
         const data = (await response.json().catch(() => null)) as { error?: string; session?: VerificationSessionSnapshot } | null;
 
@@ -170,9 +200,18 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
     setRecording(true);
 
     const chunks: BlobPart[] = [];
-    const recorder = new MediaRecorder(streamRef.current, {
-      mimeType: MediaRecorder.isTypeSupported("video/webm") ? "video/webm" : undefined,
-    });
+    const recorderMimeType = getSupportedRecorderMimeType();
+    let recorder: MediaRecorder;
+
+    try {
+      recorder = recorderMimeType
+        ? new MediaRecorder(streamRef.current, { mimeType: recorderMimeType })
+        : new MediaRecorder(streamRef.current);
+    } catch {
+      setRecording(false);
+      setError("This browser could not start live recording. Try the private link on another browser or phone.");
+      return;
+    }
 
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) {
@@ -180,18 +219,45 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       }
     };
 
+    recorder.onerror = () => {
+      setRecording(false);
+      setError("Recording failed. Restart the camera and try again.");
+    };
+
     recorder.onstop = () => {
-      const nextBlob = new Blob(chunks, { type: "video/webm" });
+      const nextMimeType = recorder.mimeType || recorderMimeType || "video/webm";
+
+      if (chunks.length === 0) {
+        setRecording(false);
+        setError("The live clip was empty. Please record again.");
+        return;
+      }
+
+      const nextBlob = new Blob(chunks, { type: nextMimeType });
 
       if (videoPreviewUrl?.startsWith("blob:")) {
         URL.revokeObjectURL(videoPreviewUrl);
       }
 
+      if (nextBlob.size > maxVideoBytes) {
+        setVideoBlob(null);
+        setVideoPreviewUrl(null);
+        setVideoMimeType("video/webm");
+        setRecording(false);
+        setError("Recorded clip is too large. Record a shorter clip and try again.");
+        return;
+      }
+
       setVideoBlob(nextBlob);
+      setVideoMimeType(nextMimeType);
       setVideoPreviewUrl(URL.createObjectURL(nextBlob));
       setRecording(false);
       setStatusMessage("Live clip recorded. Review it, then submit.");
     };
+
+    if (recordingTimeoutRef.current) {
+      window.clearTimeout(recordingTimeoutRef.current);
+    }
 
     recorder.start();
     recordingTimeoutRef.current = window.setTimeout(() => recorder.stop(), 3200);
@@ -201,6 +267,16 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
     const nextFile = event.target.files?.[0] ?? null;
 
     if (!nextFile) {
+      return;
+    }
+
+    if (!nextFile.type.startsWith("image/")) {
+      setError("Use a valid image file for the verification photo.");
+      return;
+    }
+
+    if (nextFile.size > maxPhotoBytes) {
+      setError("Photo file is too large. Keep it under 8 MB.");
       return;
     }
 
@@ -231,11 +307,12 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
 
     try {
       const formData = new FormData();
+      const normalizedVideoMimeType = videoMimeType || videoBlob.type || "video/webm";
       formData.set("sessionId", sessionId);
       formData.set("token", token);
       formData.set("requestedGender", selectedGender);
       formData.set("photo", photoFile);
-      formData.set("video", new File([videoBlob], "live.webm", { type: "video/webm" }));
+      formData.set("video", new File([videoBlob], `live.${getVideoExtension(normalizedVideoMimeType)}`, { type: normalizedVideoMimeType }));
 
       const response = await fetch("/api/verification/submit", {
         method: "POST",

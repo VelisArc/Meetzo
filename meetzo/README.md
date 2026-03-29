@@ -1,14 +1,14 @@
 # Meetzo
 
-Meetzo is a verified random chat platform built with Next.js, Firebase, Socket.IO, local face matching, premium billing with Razorpay, and multi-user moderation thresholds.
+Meetzo is a verified random chat platform built with Next.js, Firebase, Socket.IO, backend verification sessions, premium billing with Razorpay, and multi-user moderation thresholds.
 
 ## Stack
 
 - `Next.js 16` app for landing pages, account flow, billing routes, and chat UI
-- `Firebase Auth + Firestore + Storage` for user identity and profile storage
+- `Firebase Auth + Firestore` for user identity and profile storage
 - `Socket.IO` realtime matcher for text and video chat
 - `Razorpay` for `Rs 99 / month` and `Rs 999 / year` premium plans
-- Local `face-api.js` verification for photo-vs-live identity checks
+- Backend media verification for photo-vs-live identity checks
 
 ## Local run
 
@@ -31,11 +31,11 @@ Local development can still use `localhost`, but deployment envs should point to
 
 ## Required env vars
 
-`meetzo/.env.local`
+`meetzo/.env.local` or Render web env
 
 ```env
 NEXT_PUBLIC_SITE_URL=https://meetzo.online
-NEXT_PUBLIC_SOCKET_URL=https://ws.meetzo.online
+NEXT_PUBLIC_SOCKET_URL=https://meetzo-realtime.onrender.com
 NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyDWewyycYSIXq7xJMr1i0k7bdMXiw5O0o0
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=meetzopro.firebaseapp.com
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=meetzopro
@@ -74,12 +74,24 @@ Recommended topology:
 
 For `meetzo-web`:
 
+- `NODE_ENV=production`
+- `NEXT_PUBLIC_SITE_URL=https://meetzo.online`
+- `NEXT_PUBLIC_SOCKET_URL=https://meetzo-realtime.onrender.com`
+- `NEXT_PUBLIC_FIREBASE_API_KEY`
+- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
+- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
+- `NEXT_PUBLIC_FIREBASE_APP_ID`
+- `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`
+- `NEXT_PUBLIC_RAZORPAY_KEY_ID`
 - `RAZORPAY_KEY_SECRET`
 
 For `meetzo-realtime`:
 
-- `CLIENT_ORIGIN=https://meetzo.online,https://www.meetzo.online`
+- `NODE_ENV=production`
+- `CLIENT_ORIGIN=https://meetzo.online,https://www.meetzo.online,https://meetzo-web.onrender.com`
 
 ## Important production note
 
-The Render Blueprint now ships with the live public Firebase web config for the `meetzopro` project. Email/password sign-in should work as long as Authentication, Firestore, and Storage are enabled in Firebase and the Render secret `RAZORPAY_KEY_SECRET` is set.
+As of March 29, 2026, `https://meetzo-realtime.onrender.com/health` responds correctly, while `ws.meetzo.online` is not resolving yet. Keep `NEXT_PUBLIC_SOCKET_URL` pointed at the Render realtime URL until the custom websocket domain is fully configured in DNS and active on Render.

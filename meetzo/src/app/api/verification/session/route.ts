@@ -16,6 +16,23 @@ const allowedGenders = new Set(["woman", "man", "non_binary", "prefer_not_to_say
 
 export const runtime = "nodejs";
 
+function getPublicBaseUrl(request: NextRequest) {
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || request.headers.get("host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+
+  if (host) {
+    const protocol =
+      forwardedProto ||
+      request.nextUrl.protocol.replace(":", "") ||
+      (host.includes("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
+
+    return `${protocol}://${host}`;
+  }
+
+  return process.env.NEXT_PUBLIC_SITE_URL?.trim() || siteConfig.url;
+}
+
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const uid = typeof body?.uid === "string" ? body.uid.trim() : "";
@@ -58,21 +75,31 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unable to create a verification session right now." }, { status: 500 });
   }
 
-  const pageUrl = `${siteConfig.url}/verify/${session.id}?token=${encodeURIComponent(session.token)}`;
-  const qrCodeDataUrl = await QRCode.toDataURL(pageUrl, {
-    width: 320,
-    margin: 1,
-    color: {
-      dark: "#0f172a",
-      light: "#ffffff",
-    },
-  });
+  const pageUrl = new URL(`/verify/${session.id}`, getPublicBaseUrl(request));
+  pageUrl.searchParams.set("token", session.token);
+
+  let qrCodeDataUrl: string | null = null;
+  let qrCodeWarning: string | null = null;
+
+  try {
+    qrCodeDataUrl = await QRCode.toDataURL(pageUrl.toString(), {
+      width: 320,
+      margin: 1,
+      color: {
+        dark: "#0f172a",
+        light: "#ffffff",
+      },
+    });
+  } catch {
+    qrCodeWarning = "QR code could not be generated right now. Use the secure link instead.";
+  }
 
   return NextResponse.json({
     ok: true,
     session,
-    pageUrl,
+    pageUrl: pageUrl.toString(),
     qrCodeDataUrl,
+    qrCodeWarning,
   });
 }
 
