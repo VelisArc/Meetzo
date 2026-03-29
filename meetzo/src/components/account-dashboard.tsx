@@ -66,20 +66,43 @@ async function loadRazorpayCheckout() {
 
 function formatAuthError(error: unknown) {
   const message = error instanceof Error ? error.message : "Authentication failed.";
+  const code =
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error as { code?: unknown }).code === "string"
+      ? (error as { code: string }).code
+      : "";
 
-  if (message.includes("auth/api-key-not-valid")) {
+  if (
+    code === "auth/invalid-api-key" ||
+    code === "auth/api-key-not-valid" ||
+    message.includes("auth/api-key-not-valid")
+  ) {
     return "Firebase Web API key invalid hai. Firebase Console > Project settings > Your apps > Web app se current API key copy karke `.env.local` me NEXT_PUBLIC_FIREBASE_API_KEY update karo, phir app restart karo.";
   }
 
-  if (message.includes("auth/invalid-credential")) {
+  if (code === "auth/operation-not-allowed") {
+    return "Firebase Email/Password sign-in abhi enabled nahi hai. Firebase Console > Authentication > Sign-in method me Email/Password on karo.";
+  }
+
+  if (code === "auth/network-request-failed") {
+    return "Network issue ki wajah se Firebase se connect nahi ho pa raha. Internet aur deployed domain settings check karo.";
+  }
+
+  if (code === "auth/too-many-requests") {
+    return "Bahut zyada attempts ki wajah se auth temporarily slow ho gaya hai. Thodi der baad dubara try karo.";
+  }
+
+  if (code === "auth/invalid-credential" || message.includes("auth/invalid-credential")) {
     return "Email ya password sahi nahi hai. Details check karke dubara try karo.";
   }
 
-  if (message.includes("auth/email-already-in-use")) {
+  if (code === "auth/email-already-in-use" || message.includes("auth/email-already-in-use")) {
     return "Yeh email pehle se account me use ho rahi hai. Sign in try karo.";
   }
 
-  if (message.includes("auth/weak-password")) {
+  if (code === "auth/weak-password" || message.includes("auth/weak-password")) {
     return "Password thoda strong rakho. Kam se kam 6 characters use karo.";
   }
 

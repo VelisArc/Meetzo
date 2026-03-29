@@ -36,14 +36,14 @@ Local development can still use `localhost`, but deployment envs should point to
 ```env
 NEXT_PUBLIC_SITE_URL=https://meetzo.online
 NEXT_PUBLIC_SOCKET_URL=https://ws.meetzo.online
-NEXT_PUBLIC_FIREBASE_API_KEY=
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
-NEXT_PUBLIC_FIREBASE_APP_ID=
+NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyDWewyycYSIXq7xJMr1i0k7bdMXiw5O0o0
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=meetzopro.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=meetzopro
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=meetzopro.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=303771488687
+NEXT_PUBLIC_FIREBASE_APP_ID=1:303771488687:web:fe374234d1b0e89b3d5f5a
 NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
-NEXT_PUBLIC_RAZORPAY_KEY_ID=
+NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_live_SAOFP7UH9KHLNQ
 RAZORPAY_KEY_SECRET=
 ```
 
@@ -64,7 +64,7 @@ Recommended topology:
 
 1. Push this project to GitHub/GitLab/Bitbucket.
 2. In Render, create a new Blueprint and point it to the repo root.
-3. Fill all `sync: false` environment variables in the Render dashboard.
+3. Fill the remaining secret-only `sync: false` environment variables in the Render dashboard.
 4. Add custom domains:
    - `meetzo.online` on the web service
    - `ws.meetzo.online` on the realtime service
@@ -74,16 +74,6 @@ Recommended topology:
 
 For `meetzo-web`:
 
-- `NEXT_PUBLIC_SITE_URL=https://meetzo.online`
-- `NEXT_PUBLIC_SOCKET_URL=https://ws.meetzo.online`
-- `NEXT_PUBLIC_FIREBASE_API_KEY`
-- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
-- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
-- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
-- `NEXT_PUBLIC_FIREBASE_APP_ID`
-- `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`
-- `NEXT_PUBLIC_RAZORPAY_KEY_ID`
 - `RAZORPAY_KEY_SECRET`
 
 For `meetzo-realtime`:
@@ -92,4 +82,4 @@ For `meetzo-realtime`:
 
 ## Important production note
 
-The current Firebase Web API key still returns `API_KEY_INVALID` from Google Identity Toolkit, so live sign-in will remain blocked until that Firebase key is replaced with a valid one in both local and Render envs.
+The Render Blueprint now ships with the live public Firebase web config for the `meetzopro` project. Email/password sign-in should work as long as Authentication, Firestore, and Storage are enabled in Firebase and the Render secret `RAZORPAY_KEY_SECRET` is set.

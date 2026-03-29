@@ -48,18 +48,21 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function readProfile(currentUser: User) {
-  let profileData: Partial<UserProfile> | undefined;
+  const defaultProfile = createDefaultProfile(currentUser);
+  let profileData: Partial<UserProfile> = defaultProfile;
 
   if (db) {
-    const profileRef = doc(db, "users", currentUser.uid);
-    const snapshot = await getDoc(profileRef);
+    try {
+      const profileRef = doc(db, "users", currentUser.uid);
+      const snapshot = await getDoc(profileRef);
 
-    if (!snapshot.exists()) {
-      const defaultProfile = createDefaultProfile(currentUser);
-      await setDoc(profileRef, toPersistedProfile(defaultProfile), { merge: true });
+      if (!snapshot.exists()) {
+        await setDoc(profileRef, toPersistedProfile(defaultProfile), { merge: true });
+      } else {
+        profileData = snapshot.data() as Partial<UserProfile>;
+      }
+    } catch {
       profileData = defaultProfile;
-    } else {
-      profileData = snapshot.data() as Partial<UserProfile>;
     }
   }
 
@@ -76,7 +79,7 @@ async function readProfile(currentUser: User) {
     serverPatch = {};
   }
 
-  return normalizeProfile({ ...profileData, ...serverPatch }, currentUser);
+  return normalizeProfile({ ...defaultProfile, ...profileData, ...serverPatch }, currentUser);
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -133,7 +136,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return null;
     }
 
-    const nextProfile = await readProfile(user);
+    let nextProfile: UserProfile;
+
+    try {
+      nextProfile = await readProfile(user);
+    } catch {
+      nextProfile = createDefaultProfile(user);
+    }
+
     setProfile(nextProfile);
     return nextProfile;
   }
@@ -153,8 +163,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     );
 
     if (db) {
-      const profileRef = doc(db, "users", user.uid);
-      await setDoc(profileRef, toPersistedProfile(mergedProfile), { merge: true });
+      try {
+        const profileRef = doc(db, "users", user.uid);
+        await setDoc(profileRef, toPersistedProfile(mergedProfile), { merge: true });
+      } catch {
+        // Keep the signed-in session usable even if Firestore is not ready yet.
+      }
     }
 
     setProfile(mergedProfile);
@@ -162,7 +176,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }
 
   async function register(input: RegisterInput) {
-    if (!auth || !db) {
+    if (!auth) {
       throw new Error("Firebase auth is not configured yet.");
     }
 
@@ -180,7 +194,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       credentials.user,
     );
 
-    await setDoc(doc(db, "users", credentials.user.uid), toPersistedProfile(nextProfile), { merge: true });
+    if (db) {
+      try {
+        await setDoc(doc(db, "users", credentials.user.uid), toPersistedProfile(nextProfile), { merge: true });
+      } catch {
+        // Authentication should still succeed even if profile persistence is temporarily unavailable.
+      }
+    }
+
     setUser(credentials.user);
     setProfile(nextProfile);
   }
