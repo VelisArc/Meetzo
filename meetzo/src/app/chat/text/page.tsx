@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Activity, AlertTriangle, FastForward, Send, ShieldCheck } from "lucide-react";
+import { Activity, AlertTriangle, ArrowLeft, FastForward, Send, ShieldCheck } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
 import { useAppAuth } from "@/components/auth-provider";
@@ -283,103 +284,83 @@ export default function TextChat() {
     );
   }
 
+  const profileBadge = profile.avatarUrl ? (
+    <Image
+      src={profile.avatarUrl}
+      alt="Profile"
+      width={40}
+      height={40}
+      unoptimized
+      className="h-10 w-10 rounded-full object-cover"
+    />
+  ) : (
+    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-white">
+      {(profile.fullName || user.email || "M").trim().charAt(0).toUpperCase()}
+    </div>
+  );
+
   return (
     <>
-      <div className="flex min-h-dvh flex-col bg-[#f7f3ee] pt-16 text-slate-900">
-        <header className="fixed inset-x-0 top-0 z-50 border-b border-black/10 bg-white/90 backdrop-blur-sm">
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-            <Link href="/" className="font-heading text-xl font-semibold tracking-tight text-slate-950">
-              Meetzo
-            </Link>
-
-            <div className="hidden items-center gap-3 md:flex">
-              <label className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Filter</label>
-              <select
-                value={effectiveMatchPreference}
-                onChange={handlePreferenceChange}
-                disabled={!canUseGenderFilter}
-                className="rounded-full border border-black/10 bg-[#faf8f5] px-4 py-2 text-sm font-medium text-slate-900 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-              >
-                {matchPreferenceOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {!canUseGenderFilter ? (
-                <div className="hidden rounded-full border border-black/10 bg-[#faf8f5] px-3 py-1.5 text-sm font-medium text-slate-500 sm:flex">
-                  Premium filter locked
+      <div className="min-h-dvh bg-[#f7f3ee] text-slate-900">
+        <main className="mx-auto max-w-6xl px-0 sm:px-6 sm:py-6">
+          <div className="flex min-h-dvh flex-col overflow-hidden bg-white sm:min-h-[calc(100dvh-48px)] sm:rounded-[2rem] sm:border sm:border-black/10 sm:shadow-[0_28px_80px_rgba(15,23,42,0.06)]">
+            <header className="border-b border-black/10 px-4 py-3 sm:px-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Link
+                    href="/account"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-[#faf8f5] text-slate-900 transition hover:bg-slate-100"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </Link>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-950">Text chat</p>
+                    <p className="text-xs text-slate-500">
+                      {verificationLane === "verified" ? "Verified lane" : "Pending lane"}
+                    </p>
+                  </div>
                 </div>
-              ) : status === "connected" ? (
-                <div className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 sm:flex">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  {activeMatch?.verified ? "Verified match live" : "Pending-lane match live"}
-                </div>
-              ) : status === "searching" ? (
-                <div className="hidden items-center gap-2 rounded-full border border-[#edd7cb] bg-[#fff4ed] px-3 py-1.5 text-sm font-medium text-[#ab5a3c] sm:flex">
-                  <Activity className="h-4 w-4 animate-spin" />
-                  {statusText}
-                </div>
-              ) : (
-                <div className="hidden rounded-full border border-black/10 bg-[#faf8f5] px-3 py-1.5 text-sm font-medium text-slate-500 sm:flex">
-                  Waiting
-                </div>
-              )}
 
-              {canSubmitReports && status === "connected" && activeMatch?.uid ? (
-                <button
-                  onClick={() => setReportOpen(true)}
-                  className="rounded-full border border-black/10 bg-white p-2 text-slate-500 transition hover:text-red-500"
-                  title="Report user"
-                >
-                  <AlertTriangle className="h-5 w-5" />
-                </button>
-              ) : null}
-            </div>
-          </div>
-        </header>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={effectiveMatchPreference}
+                    onChange={handlePreferenceChange}
+                    disabled={!canUseGenderFilter}
+                    className="max-w-[132px] rounded-full border border-black/10 bg-[#faf8f5] px-3 py-2 text-sm font-medium text-slate-900 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                  >
+                    {matchPreferenceOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {canSubmitReports && status === "connected" && activeMatch?.uid ? (
+                    <button
+                      onClick={() => setReportOpen(true)}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white text-slate-500 transition hover:text-red-500"
+                      title="Report user"
+                    >
+                      <AlertTriangle className="h-5 w-5" />
+                    </button>
+                  ) : null}
+                  {profileBadge}
+                </div>
+              </div>
+            </header>
 
-        <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-5 sm:px-6">
-          <div className="mb-4 flex flex-col gap-3 rounded-[1.5rem] border border-black/10 bg-white p-4 shadow-[0_20px_50px_rgba(15,23,42,0.04)] md:hidden">
-            <label className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Filter</label>
-            <select
-              value={effectiveMatchPreference}
-              onChange={handlePreferenceChange}
-              disabled={!canUseGenderFilter}
-              className="rounded-2xl border border-black/10 bg-[#faf8f5] px-4 py-3 text-base font-medium text-slate-900 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-            >
-              {matchPreferenceOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <p className="text-sm leading-6 text-slate-500">
-              {canUseGenderFilter
-                ? "Premium filter access is active."
-                : "Free accounts stay on Everyone. Upgrade inside your account to unlock gender filters."}
-            </p>
-          </div>
-
-          <div className="flex flex-1 flex-col rounded-[2rem] border border-black/10 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.06)]">
-            <div className="border-b border-black/10 px-5 py-4">
+            <div className="border-b border-black/10 bg-[#fcfaf7] px-4 py-3 sm:px-5">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="inline-flex items-center gap-2 rounded-full border border-[#edd7cb] bg-[#fff4ed] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#ab5a3c]">
                   <ShieldCheck className="h-4 w-4" />
-                  {verificationLane === "verified" ? "Verified lane" : "Pending lane"}
+                  {verificationLane === "verified" ? "Verified only" : "Pending only"}
                 </div>
                 <p className="text-sm text-slate-500">
-                  {status === "connected"
-                    ? "Keep it respectful, skip fast, and never share contact or payment details."
-                    : statusText}
+                  {status === "connected" ? "Chat stays on a separate page with quick next access." : statusText}
                 </p>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 md:p-6">
+            <div className="flex-1 overflow-y-auto bg-[#fcfaf7] px-4 py-4 sm:px-6">
               {status === "searching" && messages.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center text-center">
                   <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#fff4ed] text-[#ab5a3c]">
@@ -388,8 +369,8 @@ export default function TextChat() {
                   <p className="mt-5 font-heading text-3xl font-semibold text-slate-950">{statusText}</p>
                   <p className="mt-3 max-w-md text-sm leading-7 text-slate-500">
                     {verificationLane === "verified"
-                      ? "Your verified profile is applied before we place you into the next text conversation."
-                      : "You are signed in and queued only with other pending accounts until verification is complete."}
+                      ? "Only verified profiles are searched here."
+                      : "Only pending signed-in profiles are searched here."}
                   </p>
                 </div>
               ) : (
@@ -400,12 +381,12 @@ export default function TextChat() {
                     return (
                       <div
                         key={`${message.sender}-${index}-${message.text}`}
-                        className={`mb-4 flex max-w-[88%] gap-3 md:max-w-[68%] ${
+                        className={`mb-4 flex max-w-[92%] gap-3 md:max-w-[68%] ${
                           isSystem ? "mx-auto block text-center" : message.sender === "me" ? "ml-auto" : "mr-auto"
                         }`}
                       >
                         {isSystem ? (
-                          <div className="rounded-full border border-black/10 bg-[#faf8f5] px-4 py-2 text-xs font-medium text-slate-500">
+                          <div className="rounded-full border border-black/10 bg-white px-4 py-2 text-xs font-medium text-slate-500">
                             {message.text}
                           </div>
                         ) : (
@@ -413,7 +394,7 @@ export default function TextChat() {
                             className={`rounded-3xl px-4 py-3 shadow-sm ${
                               message.sender === "me"
                                 ? "rounded-tr-md bg-slate-950 text-white"
-                                : "rounded-tl-md border border-black/10 bg-[#faf8f5] text-slate-900"
+                                : "rounded-tl-md border border-black/10 bg-white text-slate-900"
                             }`}
                           >
                             <p className="break-words text-sm leading-6">{message.text}</p>
@@ -426,7 +407,7 @@ export default function TextChat() {
               )}
 
               {isTyping ? (
-                <div className="mb-2 mr-auto flex w-fit gap-2 rounded-3xl rounded-tl-md border border-black/10 bg-[#faf8f5] px-5 py-4">
+                <div className="mb-2 mr-auto flex w-fit gap-2 rounded-3xl rounded-tl-md border border-black/10 bg-white px-5 py-4">
                   <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
                   <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
                   <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
@@ -436,26 +417,25 @@ export default function TextChat() {
               <div ref={messagesEndRef} className="h-4" />
             </div>
 
-            <footer className="border-t border-black/10 p-4">
-              <div className="flex flex-col gap-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[#ab5a3c]" />
+            <footer className="border-t border-black/10 bg-white px-4 py-4 sm:px-5">
+              <div className="mb-3 flex items-center justify-between gap-3 text-xs text-slate-500">
+                <span>
                   {canSubmitReports
                     ? "18+ only. Premium reports are available during active matches."
-                    : "18+ only. Free accounts can verify identity but do not get the report channel."}
-                </div>
+                    : "18+ only. Free accounts can verify identity but reports stay locked."}
+                </span>
                 <Link href="/community-guidelines" className="font-medium text-slate-900 transition hover:text-[#ab5a3c]">
-                  Review rules
+                  Rules
                 </Link>
               </div>
 
-              <div className="mt-4 flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   onClick={() => startNewSearch()}
-                  className="group flex min-w-[72px] flex-col items-center justify-center rounded-2xl border border-black/10 bg-[#faf8f5] px-3 py-2 text-[#ab5a3c] transition-colors hover:bg-[#fff1e8]"
+                  className="inline-flex h-14 min-w-[82px] items-center justify-center gap-2 rounded-2xl border border-black/10 bg-[#faf8f5] px-4 text-[#ab5a3c] transition-colors hover:bg-[#fff1e8]"
                 >
-                  <FastForward className="h-5 w-5 transition-transform group-hover:translate-x-0.5" />
-                  <span className="mt-1 text-[10px] font-bold uppercase tracking-wider">Next</span>
+                  <FastForward className="h-5 w-5" />
+                  <span className="text-xs font-bold uppercase tracking-wider">Next</span>
                 </button>
 
                 <form onSubmit={sendMessage} className="flex h-14 flex-1 gap-2">

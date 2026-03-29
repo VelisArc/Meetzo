@@ -15,9 +15,9 @@ export const siteConfig = {
 
 export const primaryNav = [
   { href: "/#features", label: "Features" },
-  { href: "/#verification", label: "Verification" },
-  { href: "/#filters", label: "Filters" },
-  { href: "/#faq", label: "FAQ" },
+  { href: "/#modes", label: "Modes" },
+  { href: "/account", label: "Account" },
+  { href: "/safety", label: "Safety" },
 ] as const;
 
 export const policyNav = [

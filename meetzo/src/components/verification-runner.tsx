@@ -12,6 +12,7 @@ import type { VerificationSessionSnapshot } from "@/types/verification";
 type VerificationRunnerProps = {
   sessionId: string;
 };
+type CameraFacingMode = "user" | "environment";
 
 const maxPhotoBytes = 8 * 1024 * 1024;
 const maxPhotoInputBytes = 20 * 1024 * 1024;
@@ -173,21 +174,25 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
   const [loadingSession, setLoadingSession] = useState(true);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoPreviewMirrored, setPhotoPreviewMirrored] = useState(false);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [videoPreviewMirrored, setVideoPreviewMirrored] = useState(false);
+  const [preparingVideoUpload, setPreparingVideoUpload] = useState(false);
   const [videoMimeType, setVideoMimeType] = useState("video/webm");
+  const [cameraFacingMode, setCameraFacingMode] = useState<CameraFacingMode>("user");
   const [cameraReady, setCameraReady] = useState(false);
   const [recording, setRecording] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const browserHasCameraApis =
+  const browserHasCameraAccess =
     typeof window !== "undefined" &&
-    typeof MediaRecorder !== "undefined" &&
     typeof navigator !== "undefined" &&
     Boolean(navigator.mediaDevices?.getUserMedia);
+  const browserHasRecorder = typeof window !== "undefined" && typeof MediaRecorder !== "undefined";
 
   const sessionReady = Boolean(session && session.status === "pending");
   const progressCards = useMemo(
@@ -271,22 +276,23 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
     setCameraReady(false);
   }
 
-  function applyPreparedPhoto(file: File, message: string) {
+  function applyPreparedPhoto(file: File, message: string, mirrored = false) {
     if (photoPreview?.startsWith("blob:")) {
       URL.revokeObjectURL(photoPreview);
     }
 
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
+    setPhotoPreviewMirrored(mirrored);
     setStatusMessage(message);
     setError(null);
   }
 
-  async function startCamera() {
+  async function startCamera(nextFacingMode: CameraFacingMode = cameraFacingMode) {
     setError(null);
 
-    if (!browserHasCameraApis) {
-      setError("This browser does not support live recording. Open the private link on a newer phone browser.");
+    if (!browserHasCameraAccess) {
+      setError("This browser does not expose camera access here. Open the private link on another browser or phone.");
       return;
     }
 
@@ -296,7 +302,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
           width: { ideal: 960 },
           height: { ideal: 1280 },
           aspectRatio: { ideal: 0.75 },
-          facingMode: "user",
+          facingMode: { ideal: nextFacingMode },
         },
         audio: false,
       });
@@ -310,6 +316,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       }
 
       setCameraReady(true);
+      setCameraFacingMode(nextFacingMode);
       setStatusMessage("Camera ready. Capture a live photo or record a short clip.");
     } catch {
       setError("Camera access is required for verification. Allow access and try again.");
@@ -320,6 +327,11 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
   function recordClip() {
     if (!streamRef.current) {
       setError("Start the camera before recording.");
+      return;
+    }
+
+    if (!browserHasRecorder) {
+      setError("This browser cannot record video here. Upload a short live clip instead.");
       return;
     }
 
@@ -378,6 +390,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
 
       setVideoBlob(nextBlob);
       setVideoMimeType(nextMimeType);
+      setVideoPreviewMirrored(cameraFacingMode === "user");
       setVideoPreviewUrl(URL.createObjectURL(nextBlob));
       setRecording(false);
       setStatusMessage("Live clip recorded. Review it, then submit.");
@@ -422,7 +435,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
         throw new Error("Captured photo is too large. Move a little closer and try again.");
       }
 
-      applyPreparedPhoto(capturedPhoto, "Live photo captured. Record the live clip next.");
+      applyPreparedPhoto(capturedPhoto, "Live photo captured. Record the live clip next.", cameraFacingMode === "user");
     } catch (photoError) {
       setError(photoError instanceof Error ? photoError.message : "Live photo could not be captured.");
       setStatusMessage(null);
@@ -470,6 +483,46 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
       setStatusMessage(null);
     } finally {
       setPreparingPhoto(false);
+    }
+  }
+
+  async function handleVideoUploadChange(event: ChangeEvent<HTMLInputElement>) {
+    const nextFile = event.target.files?.[0] ?? null;
+    event.target.value = "";
+
+    if (!nextFile) {
+      return;
+    }
+
+    if (!nextFile.type.startsWith("video/")) {
+      setError("Use a valid video file for the live clip.");
+      return;
+    }
+
+    if (nextFile.size > maxVideoBytes) {
+      setError("Video file is too large. Keep the clip under 20 MB.");
+      return;
+    }
+
+    setPreparingVideoUpload(true);
+    setError(null);
+    setStatusMessage("Preparing uploaded clip...");
+
+    try {
+      if (videoPreviewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(videoPreviewUrl);
+      }
+
+      setVideoBlob(nextFile);
+      setVideoMimeType(nextFile.type || "video/webm");
+      setVideoPreviewMirrored(false);
+      setVideoPreviewUrl(URL.createObjectURL(nextFile));
+      setStatusMessage("Clip ready. Submit when both photo and clip look correct.");
+    } catch {
+      setError("Uploaded clip could not be prepared. Try another short video.");
+      setStatusMessage(null);
+    } finally {
+      setPreparingVideoUpload(false);
     }
   }
 
@@ -692,14 +745,14 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
 
                      void startCamera();
                    }}
-                   disabled={!sessionReady || submitting || preparingPhoto || !browserHasCameraApis}
+                   disabled={!sessionReady || submitting || preparingPhoto || !browserHasCameraAccess}
                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                  >
                    <Camera className="h-4 w-4" />
                    {cameraReady ? "Capture live photo" : "Start camera for live photo"}
                  </button>
                  <p className="mt-3 text-sm leading-6 text-slate-600">
-                   {browserHasCameraApis
+                   {browserHasCameraAccess
                      ? cameraReady
                        ? "Use the current camera frame as your verification photo."
                        : "Tap once to start the camera, then tap again to capture the live photo."
@@ -711,22 +764,24 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                      Optimizing photo...
                    </p>
                  ) : null}
-               </div>
-            </div>
-
-            {photoPreview ? (
-              <div className="mt-5 rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-4">
-                <p className="text-sm font-semibold text-slate-950">Photo preview</p>
-                <Image
-                  src={photoPreview}
-                  alt="Verification photo preview"
-                  width={960}
-                  height={720}
-                  unoptimized
-                  className="mt-3 h-64 w-full rounded-[1.3rem] object-cover"
-                />
-              </div>
-            ) : null}
+                 {photoPreview ? (
+                   <div className="mt-4 flex items-center gap-3 rounded-2xl border border-black/10 bg-white p-3">
+                     <Image
+                       src={photoPreview}
+                       alt="Verification photo preview"
+                       width={96}
+                       height={96}
+                       unoptimized
+                       className={cn("h-16 w-16 rounded-2xl object-cover", photoPreviewMirrored && "[transform:scaleX(-1)]")}
+                     />
+                     <div>
+                       <p className="text-sm font-semibold text-slate-950">Photo ready</p>
+                       <p className="mt-1 text-sm leading-6 text-slate-600">You can retake it or continue with the clip.</p>
+                     </div>
+                   </div>
+                 ) : null}
+                </div>
+             </div>
           </div>
 
           <div className="rounded-[2rem] border border-black/10 bg-white p-6 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-8">
@@ -741,14 +796,35 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
             </div>
 
             <div className="mx-auto mt-5 max-w-lg overflow-hidden rounded-[1.6rem] border border-black/10 bg-slate-950">
-              <video ref={liveVideoRef} autoPlay muted playsInline className="aspect-[3/4] w-full object-cover" />
+              <video
+                ref={liveVideoRef}
+                autoPlay
+                muted
+                playsInline
+                className={cn("aspect-[3/4] w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+              />
             </div>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <button
                 type="button"
-                onClick={startCamera}
-                disabled={!sessionReady || submitting || !browserHasCameraApis}
+                  onClick={() => {
+                    const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+                    setCameraFacingMode(nextFacingMode);
+
+                    if (cameraReady) {
+                      void startCamera(nextFacingMode);
+                    }
+                  }}
+                disabled={!sessionReady || submitting || !browserHasCameraAccess}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {cameraFacingMode === "user" ? "Use rear camera" : "Use front camera"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void startCamera()}
+                disabled={!sessionReady || submitting || !browserHasCameraAccess}
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Camera className="h-4 w-4" />
@@ -757,25 +833,52 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
               <button
                 type="button"
                 onClick={recordClip}
-                disabled={!sessionReady || !cameraReady || recording || submitting || preparingPhoto}
+                disabled={!sessionReady || !cameraReady || !browserHasRecorder || recording || submitting || preparingPhoto}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Video className="h-4 w-4" />
-                {recording ? "Recording..." : "Record short clip"}
+                {recording ? "Recording..." : browserHasRecorder ? "Record short clip" : "Upload clip instead"}
               </button>
+            </div>
+
+            <div className="mt-5 rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-4">
+              <p className="text-sm font-semibold text-slate-950">Upload a clip instead</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                If you already recorded a short live selfie clip, upload it here instead of recording again.
+              </p>
+              <input
+                type="file"
+                accept="video/*"
+                onChange={handleVideoUploadChange}
+                disabled={!sessionReady || submitting || recording || preparingPhoto || preparingVideoUpload}
+                className="mt-4 block w-full rounded-2xl border border-dashed border-black/15 bg-white px-4 py-3 text-sm text-slate-700"
+              />
+              {preparingVideoUpload ? (
+                <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  Preparing uploaded clip...
+                </p>
+              ) : null}
             </div>
 
             {videoPreviewUrl ? (
               <div className="mt-5 rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-4">
                 <p className="text-sm font-semibold text-slate-950">Recorded clip</p>
-                <video src={videoPreviewUrl} controls className="mx-auto mt-3 aspect-[3/4] max-w-lg w-full rounded-[1.3rem] object-cover" />
+                <video
+                  src={videoPreviewUrl}
+                  controls
+                  className={cn(
+                    "mx-auto mt-3 aspect-[3/4] max-w-lg w-full rounded-[1.3rem] object-cover",
+                    videoPreviewMirrored && "[transform:scaleX(-1)]",
+                  )}
+                />
               </div>
             ) : null}
 
             <button
               type="button"
               onClick={submitVerification}
-              disabled={!sessionReady || !photoFile || !videoBlob || submitting || preparingPhoto}
+              disabled={!sessionReady || !photoFile || !videoBlob || submitting || preparingPhoto || preparingVideoUpload}
               className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#d06242] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#bf5537] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ScanFace className="h-4 w-4" />}

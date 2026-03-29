@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   LockKeyhole,
   MessageSquare,
-  ScanFace,
   ShieldCheck,
   Video,
 } from "lucide-react";
@@ -15,8 +14,8 @@ import { siteConfig } from "@/lib/site";
 
 const stats = [
   { value: "Sign in", label: "before chat" },
-  { value: "Verify", label: "with photo + clip" },
-  { value: "Locked", label: "profile photo" },
+  { value: "Choose", label: "text or video" },
+  { value: "Private", label: "verified lanes" },
   { value: "Text + video", label: "same account" },
 ] as const;
 
@@ -27,9 +26,9 @@ const sections = [
     icon: ShieldCheck,
   },
   {
-    title: "Cloud verification",
-    description: "Photo and live clip go through the backend, then temporary verification files are removed.",
-    icon: ScanFace,
+    title: "Device friendly",
+    description: "Start chatting fast on desktop or mobile, then open verification later from your account icon when needed.",
+    icon: MessageSquare,
   },
   {
     title: "Clean matching",
@@ -40,8 +39,8 @@ const sections = [
 
 const steps = [
   "Create your account",
-  "Open a private verification session",
-  "Start text or video chat",
+  "Choose text or video chat",
+  "Open verification later from your account",
 ] as const;
 
 export default function Home() {
@@ -62,7 +61,7 @@ export default function Home() {
                 Clean random chat with real accounts.
               </h1>
               <p className="max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
-                Meetzo keeps the experience simple: sign in, verify if you want the verified lane, then chat on text or video.
+                Meetzo keeps the first step simple: sign in, choose text or video, and keep verification inside your account instead of on the landing page.
               </p>
             </div>
 
@@ -94,10 +93,10 @@ export default function Home() {
                 </p>
               </div>
               <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Verification</p>
-                <p className="mt-3 text-xl font-semibold text-slate-950">Desktop or phone flow.</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Account tools</p>
+                <p className="mt-3 text-xl font-semibold text-slate-950">Verification stays inside account.</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Create a secure link, then continue on the same device or with QR on mobile.
+                  Open it later from the account icon when you want the verified lane.
                 </p>
               </div>
             </div>
@@ -147,7 +146,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mx-auto mt-16 max-w-7xl px-4 sm:px-6">
+        <section id="modes" className="mx-auto mt-16 max-w-7xl px-4 sm:px-6">
           <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
             <div className="rounded-[2rem] border border-black/10 bg-white p-6 shadow-[0_24px_70px_rgba(15,23,42,0.05)] sm:p-8">
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#ab5a3c]">How it works</p>
@@ -155,7 +154,7 @@ export default function Home() {
                 Three steps. Less noise.
               </h2>
               <p className="mt-4 text-sm leading-7 text-slate-600">
-                The flow stays short whether you verify on desktop or switch to mobile with QR.
+                Verification is optional from the landing page view. You can jump into chat first and manage verification from account.
               </p>
             </div>
 
@@ -180,7 +179,7 @@ export default function Home() {
               <div>
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-slate-400">Ready</p>
                 <h2 className="mt-3 font-heading text-[2rem] font-semibold tracking-tight text-slate-950 sm:text-[2.4rem]">
-                  Create your account and start clean.
+                  Open account when you want more control.
                 </h2>
                 <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
                   {siteConfig.ageRequirement} only. Text and video access live behind the same account system.
@@ -192,7 +191,6 @@ export default function Home() {
                   href="/account"
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800"
                 >
-                  <ScanFace className="h-4 w-4" />
                   Open account
                 </Link>
                 <Link

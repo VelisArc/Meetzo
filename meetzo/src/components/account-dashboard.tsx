@@ -170,7 +170,7 @@ function MetricTile({
 const premiumPlanCards = [planCatalog.premium_monthly, planCatalog.premium_yearly];
 const workspaceItems = [
   { id: "overview", label: "Overview", description: "Status and access", icon: Sparkles },
-  { id: "verification", label: "Verification", description: "Runner and QR", icon: ScanFace },
+  { id: "verification", label: "Identity", description: "Private runner", icon: ScanFace },
   { id: "membership", label: "Membership", description: "Plans and billing", icon: WalletCards },
   { id: "settings", label: "Settings", description: "Profile controls", icon: SlidersHorizontal },
 ] as const satisfies Array<{
@@ -198,6 +198,7 @@ export function AccountDashboard() {
   const [billingMessage, setBillingMessage] = useState<string | null>(null);
   const [billingError, setBillingError] = useState<string | null>(null);
   const [billingPlanId, setBillingPlanId] = useState<"premium_monthly" | "premium_yearly" | null>(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
     setAuthError(null);
@@ -213,7 +214,7 @@ export function AccountDashboard() {
     setEditableMatchPreference(profile.canUseGenderFilter ? profile.matchPreference : "everyone");
 
     if (!hasInitializedPanel) {
-      setActivePanel(profile.isVerified ? "overview" : "verification");
+      setActivePanel("overview");
       setHasInitializedPanel(true);
     }
   }, [hasInitializedPanel, profile]);
@@ -1091,14 +1092,37 @@ export function AccountDashboard() {
               >
                 {chatReady ? "Open video chat" : "Resolve account hold"}
               </Link>
-              <button
-                type="button"
-                onClick={() => signOutUser()}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign out
-              </button>
+              {confirmSignOut ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmSignOut(false);
+                      void signOutUser();
+                    }}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Confirm sign out
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmSignOut(false)}
+                    className="inline-flex items-center justify-center rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmSignOut(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign out
+                </button>
+              )}
             </div>
           </AccountSurface>
         </aside>

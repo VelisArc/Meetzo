@@ -78,9 +78,8 @@ export function IdentityVerificationStudio({
   const copyTimeoutRef = useRef<number | null>(null);
 
   const verificationBlocked = profile.moderationStatus !== "clear";
-  const browserHasCameraApis =
+  const browserHasCameraAccess =
     typeof window !== "undefined" &&
-    typeof MediaRecorder !== "undefined" &&
     typeof navigator !== "undefined" &&
     Boolean(navigator.mediaDevices?.getUserMedia);
 
@@ -270,7 +269,7 @@ export function IdentityVerificationStudio({
           body: JSON.stringify({
             uid,
             requestedGender: selectedGender,
-            startedFrom: browserHasCameraApis ? "desktop" : "desktop_no_camera",
+            startedFrom: browserHasCameraAccess ? "desktop" : "desktop_no_camera",
           }),
         });
       } finally {
@@ -298,7 +297,7 @@ export function IdentityVerificationStudio({
       setStatusMessage(
         data.qrCodeWarning
           ? data.qrCodeWarning
-          : browserHasCameraApis
+          : browserHasCameraAccess
             ? "Secure link ready. Open it here or scan it on your phone."
             : "Secure link ready. Scan the QR on your phone.",
       );
@@ -352,12 +351,12 @@ export function IdentityVerificationStudio({
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-[#f2ddd3] bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#ab5a3c]">
               <ScanFace className="h-4 w-4" />
-              Verification
+              Identity tools
             </div>
             <h2 className="mt-4 max-w-2xl font-heading text-4xl font-semibold tracking-tight text-slate-950">
-              Start here, finish on the private runner.
+              Open identity setup when you need it.
             </h2>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600">Create a secure link, then continue on desktop or mobile.</p>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600">Create one private link, then finish on desktop or mobile without cluttering the rest of your account.</p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
@@ -509,12 +508,12 @@ export function IdentityVerificationStudio({
               <div
                 className={cn(
                   "rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em]",
-                  browserHasCameraApis
+                  browserHasCameraAccess
                     ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                     : "border-amber-200 bg-amber-50 text-amber-700",
                 )}
               >
-                {browserHasCameraApis ? "Camera-capable browser" : "Phone handoff recommended"}
+                {browserHasCameraAccess ? "Camera-capable browser" : "Phone handoff recommended"}
               </div>
             </div>
 

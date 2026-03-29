@@ -7,7 +7,7 @@ import { useAppAuth } from "@/components/auth-provider";
 import { primaryNav } from "@/lib/site";
 
 export function SiteHeader() {
-  const { user, profile } = useAppAuth();
+  const { user } = useAppAuth();
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-black/10 bg-white/88 backdrop-blur-sm">
@@ -47,7 +47,7 @@ export function SiteHeader() {
             className="hidden rounded-full border border-[#efd7cb] bg-[#fff4ed] px-4 py-1.5 text-sm font-semibold text-[#ab5a3c] transition hover:bg-[#ffece2] md:inline-flex"
           >
             <Sparkles className="mr-2 h-4 w-4" />
-            {user ? (profile?.isVerified ? "My account" : "Finish setup") : "Sign in"}
+            {user ? "My account" : "Sign in"}
           </Link>
           {user ? (
             <>
