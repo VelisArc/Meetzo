@@ -32,6 +32,137 @@ const connectedUsers = new Map();
 const allowedGenders = new Set(['woman', 'man', 'non_binary', 'prefer_not_to_say']);
 const allowedMatchPreferences = new Set(['everyone', 'women', 'men']);
 
+app.get('/', (_request, response) => {
+  response
+    .status(200)
+    .type('html')
+    .send(`<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Meetzo Realtime</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Arial, sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f7f3ee;
+        color: #0f172a;
+      }
+      main {
+        width: min(680px, calc(100vw - 32px));
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 24px;
+        padding: 32px;
+        box-shadow: 0 24px 80px rgba(15, 23, 42, 0.08);
+      }
+      .eyebrow {
+        display: inline-block;
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: #fff4ed;
+        border: 1px solid #edd7cb;
+        color: #ab5a3c;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 18px 0 10px;
+        font-size: 40px;
+        line-height: 1.05;
+      }
+      p {
+        margin: 0;
+        color: #475569;
+        line-height: 1.7;
+      }
+      .links {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 24px;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 18px;
+        border-radius: 999px;
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        background: #ffffff;
+        color: #0f172a;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a.primary {
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #ffffff;
+      }
+      .meta {
+        margin-top: 24px;
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      }
+      .card {
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 18px;
+        padding: 16px;
+        background: #fcfaf7;
+      }
+      .label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: #64748b;
+      }
+      .value {
+        margin-top: 8px;
+        font-size: 20px;
+        font-weight: 700;
+        color: #0f172a;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="eyebrow">Meetzo Realtime</span>
+      <h1>Realtime service is running.</h1>
+      <p>This service powers Meetzo text and video matchmaking. Use the links below for health and stats checks.</p>
+      <div class="links">
+        <a class="primary" href="/health">Open health</a>
+        <a href="/stats">Open stats</a>
+      </div>
+      <div class="meta">
+        <section class="card">
+          <div class="label">Status</div>
+          <div class="value">Live</div>
+        </section>
+        <section class="card">
+          <div class="label">Text Queue</div>
+          <div class="value">${waitingQueueText.length}</div>
+        </section>
+        <section class="card">
+          <div class="label">Video Queue</div>
+          <div class="value">${waitingQueueVideo.length}</div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>`);
+});
+
 app.get('/health', (_request, response) => {
   response.json({
     ok: true,
