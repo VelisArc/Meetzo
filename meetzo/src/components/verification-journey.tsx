@@ -336,8 +336,8 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     }
 
     finalizingRef.current = true;
-    setBusyLabel("Final verification chal raha hai...");
-    setStatusMessage("Server photo aur clip ko compare kar raha hai.");
+    setBusyLabel("Final verification is running...");
+    setStatusMessage("The server is comparing the photo and live clip.");
     setError(null);
 
     void (async () => {
@@ -400,12 +400,12 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
   async function startCamera(nextFacingMode: CameraFacingMode = cameraFacingMode) {
     if (!browserHasCameraAccess) {
-      setError("Is browser me camera access available nahi hai. Dusre browser ya phone par open karo.");
+      setError("Camera access is not available in this browser. Open the secure link in another browser or on your phone.");
       return;
     }
 
     setError(null);
-    setBusyLabel("Camera start ho raha hai...");
+    setBusyLabel("Starting camera...");
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -430,7 +430,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       setCameraFacingMode(nextFacingMode);
       setStatusMessage(nextFacingMode === "user" ? "Front camera ready." : "Rear camera ready.");
     } catch {
-      setError("Camera access allow karke phir try karo.");
+      setError("Allow camera access and try again.");
       setCameraReady(false);
     } finally {
       setBusyLabel(null);
@@ -478,18 +478,18 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     }
 
     if (nextFile.size > maxPhotoInputBytes) {
-      setError("Photo ko 20 MB se chhota rakho.");
+      setError("Keep the source photo under 20 MB.");
       return;
     }
 
-    setBusyLabel("Photo prepare ho raha hai...");
+    setBusyLabel("Preparing photo...");
     setError(null);
 
     try {
       const normalizedPhoto = await normalizePhotoFile(nextFile);
 
       if (normalizedPhoto.size > maxPhotoBytes) {
-        throw new Error("Photo abhi bhi bada hai. Thoda smaller image use karo.");
+        throw new Error("The optimized photo is still too large. Use a smaller source image.");
       }
 
       await saveDraft("photo", normalizedPhoto);
@@ -500,9 +500,9 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
       setPhotoPreview(URL.createObjectURL(normalizedPhoto));
       setPhotoPreviewMirrored(false);
-      setStatusMessage("Photo save ho gaya. Ab clip step par ja sakte ho.");
+      setStatusMessage("Photo saved. You can continue to the clip step.");
     } catch (photoError) {
-      setError(photoError instanceof Error ? photoError.message : "Photo prepare nahi ho paya.");
+      setError(photoError instanceof Error ? photoError.message : "The photo could not be prepared.");
     } finally {
       setBusyLabel(null);
     }
@@ -510,7 +510,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
   async function captureLivePhoto() {
     if (!cameraReady || !liveVideoRef.current) {
-      setError("Pehle camera start karo.");
+      setError("Start the camera first.");
       return;
     }
 
@@ -519,18 +519,18 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     const height = video.videoHeight;
 
     if (!width || !height) {
-      setError("Camera preview ready nahi hai. Ek second baad phir try karo.");
+      setError("The camera preview is not ready yet. Wait a moment and try again.");
       return;
     }
 
-    setBusyLabel("Live photo capture ho raha hai...");
+    setBusyLabel("Capturing live photo...");
     setError(null);
 
     try {
       const capturedPhoto = await createNormalizedPhotoFile(video, width, height, "live-camera-photo");
 
       if (capturedPhoto.size > maxPhotoBytes) {
-        throw new Error("Captured photo bahut bada hai. Thoda stable frame ke saath phir try karo.");
+        throw new Error("The captured photo is too large. Try again with a steadier frame.");
       }
 
       await saveDraft("photo", capturedPhoto);
@@ -541,9 +541,9 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
       setPhotoPreview(URL.createObjectURL(capturedPhoto));
       setPhotoPreviewMirrored(cameraFacingMode === "user");
-      setStatusMessage("Live photo save ho gaya. Ab clip step open karo.");
+      setStatusMessage("Live photo saved. Open the clip step next.");
     } catch (photoError) {
-      setError(photoError instanceof Error ? photoError.message : "Live photo save nahi hua.");
+      setError(photoError instanceof Error ? photoError.message : "The live photo could not be saved.");
     } finally {
       setBusyLabel(null);
     }
@@ -563,11 +563,11 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     }
 
     if (nextFile.size > maxVideoBytes) {
-      setError("Clip ko 20 MB se chhota rakho.");
+      setError("Keep the clip under 20 MB.");
       return;
     }
 
-    setBusyLabel("Clip upload prepare ho raha hai...");
+    setBusyLabel("Preparing clip upload...");
     setError(null);
 
     try {
@@ -579,9 +579,9 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
       setVideoPreviewUrl(URL.createObjectURL(nextFile));
       setVideoPreviewMirrored(false);
-      setStatusMessage("Clip save ho gaya. Ab result step open karo.");
+      setStatusMessage("Clip saved. Open the result step next.");
     } catch (clipError) {
-      setError(clipError instanceof Error ? clipError.message : "Clip save nahi hua.");
+      setError(clipError instanceof Error ? clipError.message : "The clip could not be saved.");
     } finally {
       setBusyLabel(null);
     }
@@ -589,17 +589,17 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
   function recordClip() {
     if (!streamRef.current) {
-      setError("Pehle camera start karo.");
+      setError("Start the camera first.");
       return;
     }
 
     if (!browserHasRecorder) {
-      setError("Is browser me live recording available nahi hai. Upload clip use karo.");
+      setError("Live recording is not available in this browser. Upload a saved clip instead.");
       return;
     }
 
     setError(null);
-    setStatusMessage("Short live clip record ho raha hai...");
+    setStatusMessage("Recording a short live clip...");
     setRecording(true);
 
     const chunks: BlobPart[] = [];
@@ -612,7 +612,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
         : new MediaRecorder(streamRef.current);
     } catch {
       setRecording(false);
-      setError("Recording start nahi hui. Upload clip use karo.");
+      setError("Recording could not start. Use clip upload instead.");
       return;
     }
 
@@ -624,7 +624,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
     recorder.onerror = () => {
       setRecording(false);
-      setError("Recording fail hui. Camera restart karke phir try karo.");
+      setError("Recording failed. Restart the camera and try again.");
     };
 
     recorder.onstop = () => {
@@ -633,7 +633,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
         if (!chunks.length) {
           setRecording(false);
-          setError("Clip empty tha. Phir se record karo.");
+          setError("The clip was empty. Record it again.");
           return;
         }
 
@@ -641,14 +641,14 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
         if (nextBlob.size > maxVideoBytes) {
           setRecording(false);
-          setError("Recorded clip bahut bada hai. Short clip record karo.");
+          setError("The recorded clip is too large. Record a shorter clip.");
           return;
         }
 
         const nextFile = await fileFromBlob(nextBlob, `live.${getVideoExtension(nextMimeType)}`);
 
         try {
-          setBusyLabel("Clip save ho raha hai...");
+          setBusyLabel("Saving clip...");
           await saveDraft("video", nextFile);
 
           if (videoPreviewUrl?.startsWith("blob:")) {
@@ -657,9 +657,9 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
           setVideoPreviewUrl(URL.createObjectURL(nextBlob));
           setVideoPreviewMirrored(cameraFacingMode === "user");
-          setStatusMessage("Live clip save ho gaya. Result step ke liye continue karo.");
+          setStatusMessage("Live clip saved. Continue to the result step.");
         } catch (clipError) {
-          setError(clipError instanceof Error ? clipError.message : "Live clip save nahi hua.");
+          setError(clipError instanceof Error ? clipError.message : "The live clip could not be saved.");
         } finally {
           setBusyLabel(null);
           setRecording(false);
@@ -724,13 +724,13 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 />
               )}
             </div>
-            <p className="mt-3 text-sm leading-6 text-white/70">Photo ke liye alag screen hai. Yahan video preview mix nahi hoga.</p>
+            <p className="mt-3 text-sm leading-6 text-white/70">This screen is dedicated to photo capture only. The clip preview does not appear here.</p>
           </div>
 
           <div className="space-y-4">
             <div className="border border-black/10 bg-white p-4">
               <p className="text-sm font-semibold text-slate-950">Upload photo</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Gallery se clear face photo choose karo.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Choose a clear face photo from your device.</p>
               <input
                 type="file"
                 accept="image/*"
@@ -742,7 +742,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
             <div className="border border-black/10 bg-white p-4">
               <p className="text-sm font-semibold text-slate-950">Live photo</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Camera se direct live photo capture kar sakte ho.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Or capture a live photo directly with your camera.</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -782,7 +782,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
             <div className="border border-black/10 bg-[#f6f4ef] p-4">
               <p className="text-sm font-semibold text-slate-950">Next step</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Photo save ho jaye to clip page open karo.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Once the photo is saved, continue to the clip page.</p>
               <button
                 type="button"
                 onClick={() => router.push(getStepPath("clip", sessionId, token))}
@@ -824,15 +824,15 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 />
               )}
             </div>
-            <p className="mt-3 text-sm leading-6 text-white/70">Clip ke liye alag page hai. Photo preview yahan nahi milega.</p>
+            <p className="mt-3 text-sm leading-6 text-white/70">This screen is dedicated to the live clip. The photo preview does not appear here.</p>
           </div>
 
           <div className="space-y-4">
-            {!draft.photoReady ? <div className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Pehle photo step complete karo, phir clip record ya upload karo.</div> : null}
+            {!draft.photoReady ? <div className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Complete the photo step first, then record or upload a clip.</div> : null}
 
             <div className="border border-black/10 bg-white p-4">
               <p className="text-sm font-semibold text-slate-950">Record live clip</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Short selfie clip record karo.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Record a short live selfie clip.</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -872,7 +872,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
             <div className="border border-black/10 bg-white p-4">
               <p className="text-sm font-semibold text-slate-950">Upload saved clip</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Agar clip already hai to direct upload karo.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">If you already have a short live clip, upload it here.</p>
               <input
                 type="file"
                 accept="video/*"
@@ -884,7 +884,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
             <div className="border border-black/10 bg-[#f6f4ef] p-4">
               <p className="text-sm font-semibold text-slate-950">Next step</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">Clip save ho jaye to result page automatically verify karega.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">When the clip is ready, the result page will run backend verification automatically.</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <Link href={getStepPath("photo", sessionId, token)} className="inline-flex items-center justify-center border border-black/10 bg-white px-4 py-3 text-sm font-semibold text-slate-900">
                   Back to photo
@@ -933,7 +933,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
               </div>
             ) : (
               <div className="text-sm leading-6 text-slate-600">
-                {draft.photoReady && draft.videoReady ? "Server verification start ho chuka hai." : "Photo aur clip dono ready hone chahiye."}
+                {draft.photoReady && draft.videoReady ? "Server verification has started." : "Both the photo and clip must be ready."}
               </div>
             )}
           </div>
@@ -969,10 +969,10 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       title={step === "photo" ? "Add your photo" : step === "clip" ? "Add your live clip" : "See your result"}
       description={
         step === "photo"
-          ? "Pehle photo choose karo ya live photo capture karo."
+          ? "Choose a photo first or capture one live."
           : step === "clip"
-            ? "Ab short live clip record ya upload karo."
-            : "Result page backend verification complete karke final answer dikhata hai."
+            ? "Next, record a short live clip or upload one."
+            : "The result page completes backend verification and shows the final outcome."
       }
       sessionId={sessionId}
       token={token}

@@ -49,7 +49,7 @@ const sections: LegalSection[] = [
     title: "How reporting works",
     body: [
       "You can use the report button inside chat to flag harassment, hate speech, sexual content, spam, scams, suspected underage use, or other rule violations. Reports help us review repeat abuse patterns and improve moderation.",
-      "When you submit a report, the current chat ends and you are moved away from the reported session. For urgent platform safety concerns, you can also email abuse@meetzo.app.",
+      `When you submit a report, the current chat ends and you are moved away from the reported session. For urgent platform safety concerns, you can also email ${siteConfig.abuseEmail}.`,
     ],
   },
   {
@@ -71,7 +71,7 @@ const sections: LegalSection[] = [
   {
     title: "Parents and guardians",
     body: [
-      "Meetzo is not intended for minors. If you believe a child is using the service, report the session and email abuse@meetzo.app with any helpful details so we can review and restrict access.",
+      `Meetzo is not intended for minors. If you believe a child is using the service, report the session and email ${siteConfig.abuseEmail} with any helpful details so we can review and restrict access.`,
     ],
   },
   {

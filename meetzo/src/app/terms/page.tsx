@@ -18,19 +18,26 @@ const sections: LegalSection[] = [
     ],
   },
   {
-    title: "Eligibility and account-free access",
+    title: "Eligibility and account access",
     items: [
       "You must be at least 18 years old to use Meetzo.",
       "You may only use the service where doing so is legal in your jurisdiction.",
       "You may not use the service if you have previously been suspended, banned, or removed unless we expressly restore access.",
-      "Meetzo may allow account-free access, but anonymous access does not remove your legal or personal responsibility for your conduct.",
+      "You must create or use a valid account before entering Meetzo text chat or video chat.",
     ],
   },
   {
     title: "What Meetzo provides",
     body: [
-      "Meetzo offers anonymous random text and video chat tools that connect users in real time. Features may be modified, limited, suspended, or discontinued at any time for maintenance, experimentation, legal compliance, abuse prevention, safety, or operational reasons.",
+      "Meetzo offers account-based random text and video chat tools that connect users in real time, plus optional identity verification and membership features. Features may be modified, limited, suspended, or discontinued at any time for maintenance, experimentation, legal compliance, abuse prevention, safety, or operational reasons.",
       "Some features may be unavailable in certain browsers, devices, regions, or network environments. We do not guarantee uninterrupted or identical service availability everywhere.",
+    ],
+  },
+  {
+    title: "Identity verification and profile locks",
+    body: [
+      "Meetzo may offer optional identity verification through a step-based workflow that includes a photo, a live clip, and backend review. Successful verification may unlock verified matching lanes and may lock your account profile photo to the verification result.",
+      "If you later request a new profile image or if Meetzo invalidates a verification result for safety or integrity reasons, a new identity review may be required before verified status is restored.",
     ],
   },
   {
@@ -65,6 +72,13 @@ const sections: LegalSection[] = [
     body: [
       "Meetzo may review reports, session metadata, fraud signals, and related information to investigate misuse and enforce these terms. We may warn, restrict, disconnect, suspend, permanently ban, or otherwise limit access when needed to protect the service or comply with law.",
       "For urgent safety issues, child safety concerns, self-harm threats, or credible violence risks, we may escalate to emergency responders, legal authorities, or other appropriate parties where allowed or required.",
+    ],
+  },
+  {
+    title: "Memberships, billing, and cancellations",
+    body: [
+      "If Meetzo offers paid memberships, you agree to the displayed pricing, billing terms, and renewal structure presented at checkout. Paid features may include filters, reporting tools, or other account controls described in the product.",
+      "Where recurring billing applies, Meetzo aims to provide cancellation and account-management information in a clear manner. Refund availability, if any, may depend on applicable law, the payment provider, and the specific plan terms shown at purchase time.",
     ],
   },
   {
@@ -111,7 +125,7 @@ const sections: LegalSection[] = [
   {
     title: "Contact",
     body: [
-      "Questions about these terms can be sent to support@meetzo.app. Privacy-related matters should be sent to privacy@meetzo.app and urgent abuse or safety concerns should be sent to abuse@meetzo.app.",
+      "Questions about these terms can be sent to support@meetzo.online. Privacy-related matters should be sent to privacy@meetzo.online and urgent abuse or safety concerns should be sent to abuse@meetzo.online.",
     ],
   },
 ];

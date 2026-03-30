@@ -6,7 +6,7 @@ const productLinks = [
   { href: "/account", label: "Account" },
   { href: "/chat/text", label: "Text chat" },
   { href: "/chat/video", label: "Video chat" },
-  { href: "/#verification", label: "Verification" },
+  { href: "/account/identity", label: "Identity verification" },
 ] as const;
 
 const trustLinks = [
@@ -24,8 +24,8 @@ export function SiteFooter() {
           <div className="space-y-4">
             <p className="font-heading text-3xl font-semibold text-slate-950">Meetzo</p>
             <p className="max-w-md text-sm leading-7 text-slate-600">
-              Premium-feeling random chat with verified accounts, identity-locked profile photos, and faster trust
-              signals before a conversation even starts.
+              Account-based random chat with separate text and video lanes, optional identity verification, and a
+              cleaner trust workflow for adults.
             </p>
             <div className="space-y-2 text-sm text-slate-600">
               <p>
@@ -80,11 +80,11 @@ export function SiteFooter() {
                 </Link>
               ))}
             </div>
-            <p className="rounded-3xl border border-black/10 bg-[#faf8f5] px-4 py-4 text-sm leading-6 text-slate-600">
+            <p className="border border-black/10 bg-[#faf8f5] px-4 py-4 text-sm leading-6 text-slate-600">
               Meetzo is for adults only. Verified status reduces impersonation risk, but you should still protect your
               boundaries and never share private financial or contact information.
             </p>
-            <p className="rounded-3xl border border-[#ecd4ca] bg-[#fff6f1] px-4 py-4 text-sm leading-6 text-[#7b4a38]">
+            <p className="border border-[#ecd4ca] bg-[#fff6f1] px-4 py-4 text-sm leading-6 text-[#7b4a38]">
               Gender filters are based on self-selected profile data. Meetzo does not use facial analysis to determine
               or validate anyone&apos;s gender identity.
             </p>

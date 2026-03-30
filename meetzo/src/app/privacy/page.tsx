@@ -20,29 +20,41 @@ const sections: LegalSection[] = [
   {
     title: "How Meetzo is designed",
     body: [
-      "Meetzo is built around lightweight, anonymous real-time communication. That design choice affects privacy: we generally try to minimize persistent user data, avoid unnecessary profile collection, and keep ordinary live interactions ephemeral unless a safety, legal, or operational reason requires us to retain limited records.",
+      "Meetzo is built around account-based real-time communication with separate text, video, and identity workflows. That design affects privacy: we use accounts for access control and moderation, but we still try to keep persistent data limited and avoid unnecessary public profile exposure.",
     ],
     items: [
-      "We do not require a public profile to start basic text or video chat.",
+      "We require an account before opening text chat or video chat.",
+      "We do not require your legal name or a public social profile to use the service.",
       "We do not intentionally record or archive ordinary live video or audio sessions.",
       "We do not intentionally store full text chat transcripts by default during ordinary use.",
-      "We may retain limited logs, report details, connection metadata, and support correspondence where needed for operations, safety, fraud prevention, legal compliance, or troubleshooting.",
+      "We may retain limited logs, report details, account data, connection metadata, and support correspondence where needed for operations, safety, fraud prevention, legal compliance, or troubleshooting.",
     ],
   },
   {
     title: "Categories of information we collect",
     items: [
+      "Account data such as email address, display name, authentication identifiers, and profile settings associated with your Meetzo account.",
       "Connection and device data such as IP-derived region, browser type, device type, app version, timestamps, network quality, and diagnostic event logs.",
       "Session metadata such as whether you joined text or video chat, how long a session lasted, how often you skipped, and whether a report or enforcement action was triggered.",
+      "Identity verification data such as the selected verification route, self-selected gender, verification status, verification confidence, and a locked profile photo created after successful verification.",
+      "Temporary verification media such as an uploaded or captured photo and live clip used for backend review during an active verification session.",
       "Report and moderation information such as the reason selected, any note submitted, a short chat excerpt where available, internal review notes, repeat-abuse signals, and enforcement history tied to a session or identifier.",
+      "Billing and membership information such as selected plan, order identifiers, payment confirmations, and premium status where paid features are offered.",
       "Support and rights-request information such as your email address, the request details, follow-up communications, and documents or facts needed to verify and respond to your request.",
       "Browser-side storage information such as limited cookies, local storage, or session storage that help operate the site, support security, or remember lightweight preferences.",
     ],
   },
   {
+    title: "Identity verification media handling",
+    body: [
+      "Meetzo uses a step-based verification flow that may involve one photo and one live clip. These files are sent to the backend for verification review and are not intended to remain as long-term user media libraries.",
+      "Verification drafts and temporary review files are designed to be cleared after the verification process completes, fails, or expires, subject to limited operational or legal exceptions. The long-term account record is intended to keep only the verification result, related metadata, and a locked profile image where verification succeeds.",
+    ],
+  },
+  {
     title: "What we do not collect or use by default",
     items: [
-      "We do not require your real name, photo, or public social profile to use the core anonymous product flow.",
+      "We do not require your legal name or public social profile to use the core product flow.",
       "We do not currently sell personal information.",
       "We do not currently share personal information for cross-context behavioral advertising in the core Meetzo experience.",
       "We do not intentionally create a long-term reputation score or public-facing identity layer for ordinary users.",
@@ -70,7 +82,7 @@ const sections: LegalSection[] = [
   {
     title: "How matching and live communication work",
     body: [
-      "Text chat messages are routed through our real-time service so they can be delivered to the other participant in the current session. Video chat uses signaling infrastructure to establish a direct peer connection between users wherever possible.",
+      "Text chat messages are routed through our real-time service so they can be delivered to the other participant in the current session. Video chat uses signaling infrastructure to establish a direct peer connection between users wherever possible. Both modes require a signed-in account.",
       "Because these features operate in real time, some technical metadata and connection events are generated even when the content itself is not stored as a permanent transcript or recording.",
     ],
   },
@@ -85,6 +97,7 @@ const sections: LegalSection[] = [
     title: "How we share information",
     items: [
       "With infrastructure, hosting, monitoring, communications, or support providers that help us operate Meetzo under appropriate contractual or technical restrictions.",
+      "With payment providers and related financial service providers where needed to process memberships or confirm payment status.",
       "With moderators, contractors, or trusted reviewers on a need-to-know basis when a safety report, abuse pattern, or legal issue requires investigation.",
       "With law enforcement, regulators, courts, emergency responders, or other parties when required by law or when reasonably necessary to prevent serious harm, fraud, child exploitation, or security incidents.",
       "In connection with a merger, financing, acquisition, restructuring, or asset transfer where personal information is relevant and permitted by law.",
@@ -116,7 +129,7 @@ const sections: LegalSection[] = [
   {
     title: "How to submit a request",
     items: [
-      "Email privacy@meetzo.app with the subject line that best matches your request, such as access request, deletion request, correction request, or privacy question.",
+      `Email ${siteConfig.privacyEmail} with the subject line that best matches your request, such as access request, deletion request, correction request, or privacy question.`,
       "Describe the request clearly and include enough detail for us to identify the records or session involved.",
       "If you are submitting a request as an authorized agent, guardian, or representative, identify that status and include any information needed to verify your authority where applicable.",
       "Do not send more sensitive information than necessary. If we need more information to verify a request, we will ask only for what is reasonably required.",
@@ -154,7 +167,7 @@ const sections: LegalSection[] = [
     title: "Changes and contact",
     body: [
       "We may update this Privacy Policy as the service evolves, our practices change, or law requires additional disclosures. When we make material changes, we will update the policy date and publish the revised version on this page.",
-      "For privacy questions or requests, contact privacy@meetzo.app. For general support, contact support@meetzo.app. For urgent abuse or safety concerns, contact abuse@meetzo.app.",
+      "For privacy questions or requests, contact privacy@meetzo.online. For general support, contact support@meetzo.online. For urgent abuse or safety concerns, contact abuse@meetzo.online.",
     ],
   },
 ];
@@ -163,8 +176,8 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       eyebrow="Privacy Policy"
-      title="A stronger privacy notice built for a global, real-time communication product."
-      description="This policy explains what Meetzo collects, what we avoid storing by default, how we support safety and moderation, how regional privacy rights may apply, and how to reach us with a request."
+      title="A stronger privacy notice built for an account-based, real-time communication product."
+      description="This policy explains what Meetzo collects, how account access and identity verification work, what we avoid storing by default, how regional privacy rights may apply, and how to reach us with a request."
       lastUpdated={siteConfig.legalLastUpdated}
       sections={sections}
     />

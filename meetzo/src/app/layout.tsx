@@ -50,15 +50,25 @@ export const metadata: Metadata = {
   },
   description: siteConfig.description,
   applicationName: siteConfig.name,
+  authors: [{ name: siteConfig.name }],
+  creator: siteConfig.name,
+  publisher: siteConfig.name,
+  referrer: "origin-when-cross-origin",
   keywords: [
-    "random chat",
-    "anonymous chat",
-    "video chat",
+    "account based random chat",
     "text chat",
-    "meet new people",
-    "online strangers chat",
-    "safety-first chat",
+    "video chat",
+    "identity verification",
+    "verified chat",
+    "online chat for adults",
+    "safety-focused chat",
+    "random text chat",
+    "random video chat",
   ],
+  robots: {
+    index: true,
+    follow: true,
+  },
   openGraph: {
     title: siteConfig.title,
     description: siteConfig.description,
@@ -66,11 +76,20 @@ export const metadata: Metadata = {
     siteName: siteConfig.name,
     locale: "en_US",
     type: "website",
+    images: [
+      {
+        url: `${siteConfig.url}/opengraph-image.png`,
+        width: 1200,
+        height: 630,
+        alt: `${siteConfig.name} preview`,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: siteConfig.title,
     description: siteConfig.description,
+    images: [`${siteConfig.url}/twitter-image.png`],
   },
   icons: {
     icon: "/favicon.ico",
@@ -81,6 +100,11 @@ export const metadata: Metadata = {
     canonical: siteConfig.url,
   },
   category: "social networking",
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
 };
 
 export const viewport: Viewport = {

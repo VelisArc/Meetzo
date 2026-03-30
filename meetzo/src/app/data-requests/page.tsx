@@ -30,7 +30,7 @@ const sections: LegalSection[] = [
   {
     title: "How to submit a request",
     items: [
-      "Email privacy@meetzo.app from an address where we can safely reply.",
+      `Email ${siteConfig.privacyEmail} from an address where we can safely reply.`,
       "Use a clear subject line such as access request, deletion request, correction request, or privacy question.",
       "Describe the session, date range, device, email thread, or other context that will help us identify the relevant records.",
       "If you are acting through an authorized agent or representative, tell us that up front and include the basis for that authority where applicable.",
@@ -67,13 +67,13 @@ const sections: LegalSection[] = [
     title: "Authorized agents, guardians, and special cases",
     body: [
       "Where law allows, you may submit requests through an authorized agent. If Meetzo reasonably needs proof of authority to protect user privacy, we may ask for it before acting on the request.",
-      "Meetzo is an adults-only product. If a parent, guardian, or regulator believes a minor has used the service, contact abuse@meetzo.app and privacy@meetzo.app with the details so we can review the matter promptly.",
+      `Meetzo is an adults-only product. If a parent, guardian, or regulator believes a minor has used the service, contact ${siteConfig.abuseEmail} and ${siteConfig.privacyEmail} with the details so we can review the matter promptly.`,
     ],
   },
   {
     title: "Complaints and escalation",
     body: [
-      "If you believe we did not handle a request appropriately, reply to the response you received or email privacy@meetzo.app and explain the concern. Depending on your region, you may also have the right to complain to a supervisory authority, consumer protection authority, or attorney general.",
+      `If you believe we did not handle a request appropriately, reply to the response you received or email ${siteConfig.privacyEmail} and explain the concern. Depending on your region, you may also have the right to complain to a supervisory authority, consumer protection authority, or attorney general.`,
     ],
   },
   {

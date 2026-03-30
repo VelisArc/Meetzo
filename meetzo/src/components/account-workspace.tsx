@@ -68,15 +68,15 @@ function formatAuthError(error: unknown) {
       : "";
 
   if (code === "auth/invalid-credential" || message.includes("auth/invalid-credential")) {
-    return "Email ya password sahi nahi hai.";
+    return "The email or password is incorrect.";
   }
 
   if (code === "auth/email-already-in-use" || message.includes("auth/email-already-in-use")) {
-    return "Yeh email pehle se use ho rahi hai.";
+    return "This email address is already in use.";
   }
 
   if (code === "auth/weak-password" || message.includes("auth/weak-password")) {
-    return "Password strong rakho. Kam se kam 6 characters use karo.";
+    return "Choose a stronger password with at least 6 characters.";
   }
 
   return message;
@@ -314,7 +314,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
       });
       setSettingsMessage("Settings saved.");
     } catch (error) {
-      setSettingsMessage(error instanceof Error ? error.message : "Settings save nahi ho paye.");
+      setSettingsMessage(error instanceof Error ? error.message : "Settings could not be saved.");
     } finally {
       setSavingSettings(false);
     }
@@ -326,7 +326,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
     }
 
     if (!selectedGender) {
-      setIdentityError("Pehle gender select karo.");
+      setIdentityError("Select a profile gender before continuing.");
       setIdentityMessage(null);
       return;
     }
@@ -377,7 +377,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         router.push(runnerUrl);
       }
     } catch (error) {
-      setIdentityError(error instanceof Error ? error.message : "Verification start nahi ho paya.");
+      setIdentityError(error instanceof Error ? error.message : "Verification could not be started.");
       setIdentityMessage(null);
     } finally {
       setStartingVerification(false);
@@ -492,10 +492,10 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
   if (!isConfigured) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <Surface className="p-8">
           <h1 className="font-heading text-3xl font-semibold text-slate-950">Firebase setup missing</h1>
-          <p className="mt-3 text-sm leading-7 text-slate-600">`.env.local` me Firebase credentials add karo aur app restart karo.</p>
+          <p className="mt-3 text-sm leading-7 text-slate-600">Add valid Firebase credentials to `.env.local`, then restart the app.</p>
         </Surface>
       </div>
     );
@@ -503,7 +503,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         <Surface className="p-8">
           <p className="text-sm text-slate-500">Loading your workspace...</p>
         </Surface>
@@ -513,17 +513,17 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
   if (!user || !profile) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 py-6 text-[94%] sm:px-6">
         <div className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
           <Surface className="overflow-hidden">
-            <div className="border-b border-black/10 bg-[#faf8f4] px-6 py-7">
+            <div className="border-b border-black/10 bg-[#faf8f4] px-6 py-6">
               <div className="inline-flex items-center gap-2 border border-[#efd7cb] bg-white px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#ab5a3c]">
                 <Sparkles className="h-4 w-4" />
-                Workspace
+                Account workspace
               </div>
-              <h1 className="mt-4 font-heading text-4xl font-semibold text-slate-950">Simple account flow.</h1>
+              <h1 className="mt-4 font-heading text-4xl font-semibold text-slate-950">One account for every workflow.</h1>
               <p className="mt-3 max-w-xl text-sm leading-7 text-slate-600">
-                Sign in first, then use top tabs for identity, membership, and settings. Chat and video stay simple below.
+                Sign in once, then use the top tabs for identity, membership, and settings. Text chat and video chat stay lower in the flow.
               </p>
             </div>
             <div className="grid gap-4 p-6 md:grid-cols-3">
@@ -624,9 +624,9 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   const runnerUrl = sessionId && token ? makeRunnerUrl(sessionId, token) : qrSession?.runnerUrl || "";
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 text-[95%] sm:px-6 lg:py-8">
+      <div className="mx-auto max-w-6xl px-4 py-5 text-[93%] sm:px-6 lg:py-6">
       <Surface className="overflow-hidden">
-        <div className="border-b border-black/10 bg-[#faf8f4] px-4 py-5 sm:px-6">
+        <div className="border-b border-black/10 bg-[#faf8f4] px-4 py-4 sm:px-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <div className="shrink-0">{profileBadge}</div>
@@ -634,7 +634,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                 <StatusChip verified={profile.isVerified} />
                 <h1 className="mt-3 font-heading text-3xl font-semibold text-slate-950">{profile.fullName || "Your workspace"}</h1>
                 <p className="mt-1 text-sm leading-6 text-slate-600">
-                  Top tabs open separate pages. Chat and video stay lower and simple.
+                  Use the top tabs for account tools. Chat and video stay below in simpler dedicated pages.
                 </p>
               </div>
             </div>

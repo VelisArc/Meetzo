@@ -66,7 +66,7 @@ const sections: LegalSection[] = [
   {
     title: "Updates and contact",
     body: [
-      "We may update this Cookie Policy as our tools, vendors, or legal obligations change. Questions can be sent to privacy@meetzo.app.",
+      `We may update this Cookie Policy as our tools, vendors, or legal obligations change. Questions can be sent to ${siteConfig.privacyEmail}.`,
     ],
   },
 ];

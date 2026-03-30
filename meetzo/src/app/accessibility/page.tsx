@@ -48,7 +48,7 @@ const sections: LegalSection[] = [
   {
     title: "How to report an accessibility issue",
     body: [
-      "If you encounter an accessibility barrier, email support@meetzo.app with accessibility in the subject line and describe what you were trying to do, what browser or device you used, and what went wrong. The more specific the report, the faster we can reproduce and improve the issue.",
+      `If you encounter an accessibility barrier, email ${siteConfig.supportEmail} with accessibility in the subject line and describe what you were trying to do, what browser or device you used, and what went wrong. The more specific the report, the faster we can reproduce and improve the issue.`,
     ],
   },
   {
