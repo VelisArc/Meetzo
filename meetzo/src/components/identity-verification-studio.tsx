@@ -5,12 +5,17 @@ import {
   CheckCircle2,
   CircleAlert,
   Copy,
+  ExternalLink,
+  FileText,
+  Link2,
   LoaderCircle,
+  RotateCcw,
   RefreshCcw,
   ScanFace,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Upload,
 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -69,7 +74,9 @@ export function IdentityVerificationStudio({
   const [session, setSession] = useState<VerificationSessionSnapshot | null>(null);
   const [sessionLink, setSessionLink] = useState<string | null>(null);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
+  const [savingIdentity, setSavingIdentity] = useState(false);
   const [creatingSession, setCreatingSession] = useState(false);
+  const [refreshingSession, setRefreshingSession] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -206,6 +213,85 @@ export function IdentityVerificationStudio({
     [selectedGender, session],
   );
   const genderRequired = !selectedGender;
+  const runnerTools = [
+    "Upload a saved face photo",
+    "Capture a live photo from camera",
+    "Record a short selfie clip",
+    "Upload a saved live clip instead",
+    "Switch front and rear camera",
+    "Submit to backend review and auto-refresh account",
+  ] as const;
+  const identityFacts = [
+    {
+      label: "Profile gender",
+      value: selectedGender
+        ? selectedGender === "prefer_not_to_say"
+          ? "Prefer not to say"
+          : selectedGender.replace("_", " ")
+        : "Not selected",
+    },
+    {
+      label: "Verification method",
+      value: profile.verificationMethod || session?.verificationMethod || "Backend review",
+    },
+    {
+      label: "Last completion",
+      value: formatSessionTime(profile.verificationCompletedAt),
+    },
+    {
+      label: "Lane access",
+      value: profile.isVerified ? "Verified lane" : "Pending lane",
+    },
+  ] as const;
+
+  async function refreshSessionStatus() {
+    if (!session?.id) {
+      setError("No session is active yet.");
+      return;
+    }
+
+    setRefreshingSession(true);
+    setError(null);
+
+    try {
+      const response = await fetch(
+        `/api/verification/session?sessionId=${encodeURIComponent(session.id)}&uid=${encodeURIComponent(uid)}`,
+        { cache: "no-store" },
+      );
+      const data = (await response.json().catch(() => null)) as { error?: string; session?: VerificationSessionSnapshot } | null;
+
+      if (!response.ok || !data?.session) {
+        throw new Error(data?.error || "Session could not be refreshed.");
+      }
+
+      setSession(data.session);
+      setStatusMessage("Session status refreshed.");
+    } catch (refreshError) {
+      setError(refreshError instanceof Error ? refreshError.message : "Session could not be refreshed.");
+    } finally {
+      setRefreshingSession(false);
+    }
+  }
+
+  async function saveIdentityDetails() {
+    if (!selectedGender) {
+      setError("Select a gender value before saving details.");
+      setStatusMessage(null);
+      return;
+    }
+
+    setSavingIdentity(true);
+    setError(null);
+
+    try {
+      await onProfileUpdate({ gender: selectedGender });
+      setStatusMessage("Identity details saved.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Identity details could not be saved.");
+    } finally {
+      setSavingIdentity(false);
+    }
+  }
 
   function fallbackCopyText(value: string) {
     if (typeof document === "undefined") {
@@ -344,6 +430,24 @@ export function IdentityVerificationStudio({
     window.open(sessionLink, "_blank", "noopener,noreferrer");
   }
 
+  function openPrivateLinkInCurrentTab() {
+    if (!sessionLink) {
+      return;
+    }
+
+    window.location.assign(sessionLink);
+  }
+
+  function clearSessionWorkspace() {
+    setSession(null);
+    setSessionLink(null);
+    setQrCodeDataUrl(null);
+    setCopyState("idle");
+    setStatusMessage("Previous session cleared from this workspace.");
+    setError(null);
+    refreshedSessionRef.current = null;
+  }
+
   return (
     <div className="space-y-6">
       <section className="overflow-hidden rounded-[2rem] border border-black/10 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.06)]">
@@ -406,14 +510,16 @@ export function IdentityVerificationStudio({
           <section className="rounded-[2rem] border border-black/10 bg-white p-6 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-8">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 1</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Identity details</p>
                 <h3 className="mt-2 font-heading text-3xl font-semibold tracking-tight text-slate-950">
-                  Create the session.
+                  Save details and unlock the workspace.
                 </h3>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Save your gender choice and generate one private link.</p>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
+                  Keep profile details, current identity facts, and verification access together in one place.
+                </p>
               </div>
               <div className="rounded-full border border-black/10 bg-[#fcfaf7] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                {session?.status === "pending" ? "Session live" : "No active session"}
+                {session?.status === "pending" ? "Session live" : "Workspace idle"}
               </div>
             </div>
 
@@ -440,35 +546,26 @@ export function IdentityVerificationStudio({
                 {genderRequired ? (
                   <p className="mt-3 text-sm font-medium text-amber-700">Session controls stay locked until you choose a gender value.</p>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={saveIdentityDetails}
+                  disabled={verificationBlocked || savingIdentity || !selectedGender}
+                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {savingIdentity ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                  {savingIdentity ? "Saving..." : "Save details"}
+                </button>
               </div>
 
               <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <Sparkles className="h-4 w-4 text-[#d06242]" />
-                  Session controls
-                </p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {genderRequired ? "Choose profile gender first." : "Use a fresh link whenever you verify again."}
-                </p>
-                <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={createSecureSession}
-                    disabled={verificationBlocked || creatingSession || genderRequired}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {creatingSession ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}
-                    {session ? "Create fresh link" : "Create secure link"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={copyPrivateLink}
-                    disabled={!sessionLink}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Copy className="h-4 w-4" />
-                    {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy link"}
-                  </button>
+                <p className="text-sm font-semibold text-slate-900">Current identity facts</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {identityFacts.map((fact) => (
+                    <div key={fact.label} className="border border-black/10 bg-white p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{fact.label}</p>
+                      <p className="mt-3 text-sm font-semibold text-slate-950">{fact.value}</p>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -499,11 +596,13 @@ export function IdentityVerificationStudio({
           <section className="rounded-[2rem] border border-black/10 bg-white p-6 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-8">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Step 2</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Verification routes</p>
                 <h3 className="mt-2 font-heading text-3xl font-semibold tracking-tight text-slate-950">
-                  Open the private runner.
+                  Choose how you want to verify.
                 </h3>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Use this device or scan the QR if your desktop has no camera.</p>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
+                  Create a secure session, then continue in the current tab, a new tab, or on your phone.
+                </p>
               </div>
               <div
                 className={cn(
@@ -520,21 +619,92 @@ export function IdentityVerificationStudio({
             <div className="mt-6 grid gap-5 xl:grid-cols-2">
               <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
                 <p className="flex items-center gap-2 text-sm font-semibold text-slate-950">
+                  <Sparkles className="h-4 w-4 text-[#d06242]" />
+                  Session controls
+                </p>
+                <p className="mt-3 text-sm leading-6 text-slate-600">
+                  {genderRequired ? "Choose profile gender first." : "Create, refresh, or clear the current secure session."}
+                </p>
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={createSecureSession}
+                    disabled={verificationBlocked || creatingSession || genderRequired}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {creatingSession ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}
+                    {session ? "Fresh link" : "Create link"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={refreshSessionStatus}
+                    disabled={!session || refreshingSession}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {refreshingSession ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+                    Refresh status
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copyPrivateLink}
+                    disabled={!sessionLink}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Copy className="h-4 w-4" />
+                    {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy link"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearSessionWorkspace}
+                    disabled={!session && !sessionLink && !qrCodeDataUrl}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Clear workspace
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
+                <p className="flex items-center gap-2 text-sm font-semibold text-slate-950">
                   <Camera className="h-4 w-4 text-[#d06242]" />
                   Same-device flow
                 </p>
-                <p className="mt-3 text-sm leading-6 text-slate-600">Open the runner in a new tab and keep this page open for status updates.</p>
-                <button
-                  type="button"
-                  onClick={openPrivateLink}
-                  disabled={!sessionLink}
-                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <ScanFace className="h-4 w-4" />
-                  Open private runner
-                </button>
+                <p className="mt-3 text-sm leading-6 text-slate-600">Launch the full runner and upload everything directly there.</p>
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={openPrivateLinkInCurrentTab}
+                    disabled={!sessionLink}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Link2 className="h-4 w-4" />
+                    Open here
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openPrivateLink}
+                    disabled={!sessionLink}
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Open in new tab
+                  </button>
+                </div>
+                <div className="mt-5 border border-black/10 bg-white p-4 text-sm leading-6 text-slate-600">
+                  <p className="font-semibold text-slate-950">Runner tools you can use directly</p>
+                  <div className="mt-3 space-y-2">
+                    {runnerTools.map((tool, index) => (
+                      <p key={tool}>
+                        {index + 1}. {tool}
+                      </p>
+                    ))}
+                  </div>
+                </div>
               </div>
+            </div>
 
+            <div className="mt-5 grid gap-5 xl:grid-cols-2">
               <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
                 <p className="flex items-center gap-2 text-sm font-semibold text-slate-950">
                   <Smartphone className="h-4 w-4 text-[#d06242]" />
@@ -557,6 +727,30 @@ export function IdentityVerificationStudio({
                       {sessionLink ? "QR unavailable. Use the secure link buttons instead." : "Create a secure link to generate the QR code."}
                     </div>
                   )}
+                </div>
+              </div>
+
+              <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
+                <p className="flex items-center gap-2 text-sm font-semibold text-slate-950">
+                  <Upload className="h-4 w-4 text-[#d06242]" />
+                  Direct verification checklist
+                </p>
+                <p className="mt-3 text-sm leading-6 text-slate-600">
+                  Everything below happens inside the runner after you open it from here.
+                </p>
+                <div className="mt-5 space-y-3">
+                  <div className="border border-black/10 bg-white p-4">
+                    <p className="text-sm font-semibold text-slate-950">Photo</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">Upload a saved image or capture a live photo.</p>
+                  </div>
+                  <div className="border border-black/10 bg-white p-4">
+                    <p className="text-sm font-semibold text-slate-950">Clip</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">Record a short selfie clip or upload one directly.</p>
+                  </div>
+                  <div className="border border-black/10 bg-white p-4">
+                    <p className="text-sm font-semibold text-slate-950">Submit</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">Send files to backend review and auto-refresh the account result.</p>
+                  </div>
                 </div>
               </div>
             </div>
