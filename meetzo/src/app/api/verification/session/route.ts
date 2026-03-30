@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unable to create a verification session right now." }, { status: 500 });
   }
 
-  const pageUrl = new URL(`/verify/${session.id}`, getPublicBaseUrl(request));
+  const pageUrl = new URL(`/verify/${session.id}/photo`, getPublicBaseUrl(request));
   pageUrl.searchParams.set("token", session.token);
 
   let qrCodeDataUrl: string | null = null;
