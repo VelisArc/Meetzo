@@ -42,13 +42,20 @@ body {
   color: var(--foreground);
   line-height: 1.55;
   overflow-x: hidden;
-  background-image: 
-    radial-gradient(circle at 18% 18%, rgba(208, 98, 66, 0.12), transparent 24%),
-    radial-gradient(circle at 82% 22%, rgba(216, 171, 114, 0.12), transparent 21%),
-    radial-gradient(circle at 50% 82%, rgba(140, 94, 77, 0.08), transparent 26%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 30%);
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.72));
   background-repeat: no-repeat;
-  background-size: cover;
+  background-size: 34px 34px, 34px 34px, cover;
+}
+
+:where(button, input, textarea, select, img, video) {
+  border-radius: 0 !important;
+}
+
+:where([class*="rounded"]) {
+  border-radius: 0 !important;
 }
 
 input,
@@ -70,8 +77,10 @@ textarea {
 @media (max-width: 768px) {
   body {
     background-image:
-      radial-gradient(circle at 20% 16%, rgba(208, 98, 66, 0.08), transparent 24%),
-      radial-gradient(circle at 80% 18%, rgba(216, 171, 114, 0.08), transparent 20%);
+      linear-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.78));
+    background-size: 26px 26px, 26px 26px, cover;
   }
 }
 
