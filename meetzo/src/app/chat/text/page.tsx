@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Activity, AlertTriangle, ArrowLeft, FastForward, Send, ShieldCheck } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 
 import { useAppAuth } from "@/components/auth-provider";
 import { ChatAccessGate } from "@/components/chat-access-gate";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { ReportDialog } from "@/components/report-dialog";
 import { socket } from "@/lib/socket";
 import { matchPreferenceOptions, type MatchPreference } from "@/types/profile";
@@ -15,6 +15,14 @@ type ChatStatus = "idle" | "searching" | "connected";
 type ChatMessage = {
   text: string;
   sender: "me" | "stranger" | "system";
+};
+
+type ActiveMatch = {
+  uid: string | null;
+  fullName?: string | null;
+  avatarUrl?: string | null;
+  planTier?: string | null;
+  verified?: boolean;
 };
 
 export default function TextChat() {
@@ -31,9 +39,7 @@ export default function TextChat() {
   const [statusText, setStatusText] = useState(searchingCopy);
   const [reportOpen, setReportOpen] = useState(false);
   const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
-  const [activeMatch, setActiveMatch] = useState<{ uid: string | null; planTier?: string | null; verified?: boolean } | null>(
-    null,
-  );
+  const [activeMatch, setActiveMatch] = useState<ActiveMatch | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -101,12 +107,22 @@ export default function TextChat() {
       setStatusText(data.message || searchingCopy);
     }
 
-    function handleMatchFound(data: { stranger?: { uid?: string | null; planTier?: string | null; verified?: boolean } }) {
+    function handleMatchFound(data: {
+      stranger?: {
+        uid?: string | null;
+        fullName?: string | null;
+        avatarUrl?: string | null;
+        planTier?: string | null;
+        verified?: boolean;
+      };
+    }) {
       clearTypingIndicator();
       setStatus("connected");
       setStatusText(data.stranger?.verified ? "Verified stranger connected" : "Pending profile connected");
       setActiveMatch({
         uid: data.stranger?.uid ?? null,
+        fullName: data.stranger?.fullName ?? null,
+        avatarUrl: data.stranger?.avatarUrl ?? null,
         planTier: data.stranger?.planTier ?? null,
         verified: Boolean(data.stranger?.verified),
       });
@@ -284,177 +300,200 @@ export default function TextChat() {
     );
   }
 
-  const profileBadge = profile.avatarUrl ? (
-    <Image
-      src={profile.avatarUrl}
-      alt="Profile"
-      width={40}
-      height={40}
-      unoptimized
-      className="h-10 w-10 rounded-full object-cover"
-    />
-  ) : (
-    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-white">
-      {(profile.fullName || user.email || "M").trim().charAt(0).toUpperCase()}
-    </div>
-  );
+  const profileBadge = <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-11 w-11 border-white bg-[#f7efe8]" />;
+  const matchBadge = <ProfileAvatar src={activeMatch?.avatarUrl} alt="Matched profile" className="h-11 w-11 border-white bg-white" />;
+  const matchName =
+    activeMatch?.fullName?.trim() || (status === "connected" ? (activeMatch?.verified ? "Verified match" : "Pending match") : "No live match");
+  const matchMeta =
+    status === "connected"
+      ? activeMatch?.verified
+        ? "Identity checked profile"
+        : "Signed-in pending profile"
+      : status === "searching"
+        ? "Searching for the next person"
+        : "Waiting for a new connection";
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-white text-slate-900">
-        <header className="flex h-16 items-center justify-between gap-3 border-b border-black/10 bg-white px-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/account"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center border border-black/10 bg-[#f5f5f2] text-slate-900 transition hover:bg-slate-100"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-950">Text chat</p>
-              <p className="truncate text-xs text-slate-500">{verificationLane === "verified" ? "Verified lane" : "Pending lane"}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <select
-              value={effectiveMatchPreference}
-              onChange={handlePreferenceChange}
-              disabled={!canUseGenderFilter}
-              className="h-10 w-[116px] border border-black/10 bg-[#f5f5f2] px-3 text-sm font-medium text-slate-900 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-            >
-              {matchPreferenceOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            {canSubmitReports && status === "connected" && activeMatch?.uid ? (
-              <button
-                onClick={() => setReportOpen(true)}
-                className="inline-flex h-10 w-10 items-center justify-center border border-black/10 bg-white text-slate-500 transition hover:text-red-500"
-                title="Report user"
+      <div className="flex h-dvh flex-col bg-[#fbfaf6] text-slate-900">
+        <header className="border-b border-black/10 bg-white/90 px-3 py-3 backdrop-blur-sm sm:px-5">
+          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <Link
+                href="/account"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/10 bg-[#f5f5f2] text-slate-900 transition hover:bg-slate-100"
               >
-                <AlertTriangle className="h-5 w-5" />
-              </button>
-            ) : null}
-            <div className="shrink-0">{profileBadge}</div>
+                <ArrowLeft className="h-5 w-5" />
+              </Link>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-950">Text chat</p>
+                <p className="truncate text-xs text-slate-500">{verificationLane === "verified" ? "Verified lane" : "Pending lane"}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                value={effectiveMatchPreference}
+                onChange={handlePreferenceChange}
+                disabled={!canUseGenderFilter}
+                className="h-11 w-[122px] rounded-full border border-black/10 bg-[#f5f5f2] px-4 text-sm font-medium text-slate-900 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+              >
+                {matchPreferenceOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {canSubmitReports && status === "connected" && activeMatch?.uid ? (
+                <button
+                  onClick={() => setReportOpen(true)}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-black/10 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
+                  title="Report user"
+                >
+                  <AlertTriangle className="h-5 w-5" />
+                </button>
+              ) : null}
+              <div className="shrink-0">{profileBadge}</div>
+            </div>
           </div>
         </header>
 
-        <div className="relative flex-1 overflow-y-auto bg-[#f7f7f2] px-3 py-3 sm:px-5">
-          <div className="sticky top-0 z-10 mb-4 flex flex-wrap items-center gap-2 bg-[#f7f7f2] pb-3">
-            <div className="border border-[#edd7cb] bg-[#fff4ed] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#ab5a3c]">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {verificationLane === "verified" ? "Verified only" : "Pending only"}
-              </div>
-            </div>
-            <div className="border border-black/10 bg-white px-3 py-2 text-xs text-slate-500">
-              {status === "connected" ? "Live match active" : statusText}
-            </div>
-          </div>
-
-          {status === "searching" && messages.length === 0 ? (
-            <div className="flex h-full min-h-[calc(100dvh-148px)] flex-col items-center justify-center text-center">
-              <div className="flex h-14 w-14 items-center justify-center border border-black/10 bg-white text-[#ab5a3c]">
-                <Activity className="h-6 w-6 animate-spin" />
-              </div>
-              <p className="mt-5 font-heading text-3xl font-semibold text-slate-950">{statusText}</p>
-              <p className="mt-3 max-w-md text-sm leading-7 text-slate-500">
-                {verificationLane === "verified"
-                  ? "Only verified profiles are searched here."
-                  : "Only pending signed-in profiles are searched here."}
-              </p>
-            </div>
-          ) : (
-            <>
-              {messages.map((message, index) => {
-                const isSystem = message.sender === "system";
-
-                return (
-                  <div
-                    key={`${message.sender}-${index}-${message.text}`}
-                    className={`mb-4 flex max-w-[92%] gap-3 md:max-w-[68%] ${
-                      isSystem ? "mx-auto block text-center" : message.sender === "me" ? "ml-auto" : "mr-auto"
-                    }`}
-                  >
-                    {isSystem ? (
-                      <div className="border border-black/10 bg-white px-4 py-2 text-xs font-medium text-slate-500">
-                        {message.text}
-                      </div>
-                    ) : (
-                      <div
-                        className={`px-4 py-3 shadow-sm ${
-                          message.sender === "me"
-                            ? "bg-slate-950 text-white"
-                            : "border border-black/10 bg-white text-slate-900"
-                        }`}
-                      >
-                        <p className="break-words text-sm leading-6">{message.text}</p>
-                      </div>
-                    )}
+        <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-5">
+          <div className="mx-auto flex h-full w-full max-w-6xl flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[30px] border border-black/10 bg-white px-4 py-3 shadow-[0_12px_35px_rgba(15,23,42,0.05)] sm:px-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="rounded-full border border-[#edd7cb] bg-[#fff4ed] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#ab5a3c]">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {verificationLane === "verified" ? "Verified only" : "Pending only"}
                   </div>
-                );
-              })}
-            </>
-          )}
+                </div>
+                <div className="rounded-full border border-black/10 bg-[#f7f7f2] px-4 py-2 text-xs text-slate-500">
+                  {status === "connected" ? "Live match active" : statusText}
+                </div>
+              </div>
 
-          {isTyping ? (
-            <div className="mb-2 mr-auto flex w-fit gap-2 border border-black/10 bg-white px-5 py-4">
-              <span className="h-1.5 w-1.5 bg-slate-400 animate-bounce" />
-              <span className="h-1.5 w-1.5 bg-slate-400 animate-bounce [animation-delay:150ms]" />
-              <span className="h-1.5 w-1.5 bg-slate-400 animate-bounce [animation-delay:300ms]" />
+              <div className="flex min-w-[220px] items-center gap-3 rounded-full border border-black/10 bg-[#fbfaf6] px-3 py-2">
+                {matchBadge}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-950">{matchName}</p>
+                  <p className="truncate text-xs text-slate-500">{matchMeta}</p>
+                </div>
+              </div>
             </div>
-          ) : null}
 
-          <div ref={messagesEndRef} className="h-4" />
+            <div className="flex min-h-0 flex-1 flex-col rounded-[34px] border border-black/10 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.06)]">
+              <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
+                {status === "searching" && messages.length === 0 ? (
+                  <div className="flex h-full min-h-[calc(100dvh-290px)] flex-col items-center justify-center text-center">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full border border-black/10 bg-white text-[#ab5a3c] shadow-[0_12px_30px_rgba(171,90,60,0.12)]">
+                      <Activity className="h-6 w-6 animate-spin" />
+                    </div>
+                    <p className="mt-5 font-heading text-3xl font-semibold text-slate-950">{statusText}</p>
+                    <p className="mt-3 max-w-md text-sm leading-7 text-slate-500">
+                      {verificationLane === "verified"
+                        ? "Only verified profiles are searched here."
+                        : "Only pending signed-in profiles are searched here."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {messages.map((message, index) => {
+                      const isSystem = message.sender === "system";
+                      const mine = message.sender === "me";
+
+                      return (
+                        <div
+                          key={`${message.sender}-${index}-${message.text}`}
+                          className={`flex w-full ${isSystem ? "justify-center" : mine ? "justify-end" : "justify-start"}`}
+                        >
+                          {isSystem ? (
+                            <div className="max-w-xl rounded-full border border-black/10 bg-[#fbfaf6] px-4 py-2 text-center text-xs font-medium text-slate-500">
+                              {message.text}
+                            </div>
+                          ) : (
+                            <div className={`flex max-w-xl items-end gap-3 ${mine ? "flex-row-reverse" : ""}`}>
+                              {mine ? profileBadge : matchBadge}
+                              <div
+                                className={`rounded-[24px] px-4 py-3 shadow-sm ${
+                                  mine
+                                    ? "rounded-br-md bg-slate-950 text-white"
+                                    : "rounded-bl-md border border-black/10 bg-[#fbfaf6] text-slate-900"
+                                }`}
+                              >
+                                <p className="break-words text-sm leading-6">{message.text}</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {isTyping ? (
+                  <div className="mt-4 flex w-full justify-start">
+                    <div className="flex items-end gap-3">
+                      {matchBadge}
+                      <div className="flex w-fit gap-2 rounded-full border border-black/10 bg-[#fbfaf6] px-5 py-4">
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div ref={messagesEndRef} className="h-4" />
+              </div>
+
+              <footer className="border-t border-black/10 bg-white px-4 py-4 sm:px-6">
+                <div className="mb-3 flex items-center justify-between gap-3 text-xs text-slate-500">
+                  <span>{canSubmitReports ? "Premium reports active." : "Free mode reports locked."}</span>
+                  <Link href="/community-guidelines" className="font-medium text-slate-900 transition hover:text-[#ab5a3c]">
+                    Rules
+                  </Link>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => startNewSearch()}
+                    className="inline-flex h-12 min-w-[92px] items-center justify-center gap-2 rounded-full border border-black/10 bg-[#f5f5f2] px-4 text-[#ab5a3c] transition-colors hover:bg-[#fff1e8]"
+                  >
+                    <FastForward className="h-5 w-5" />
+                    <span className="text-xs font-bold uppercase tracking-wider">Next</span>
+                  </button>
+
+                  <form onSubmit={sendMessage} className="flex h-12 flex-1 gap-2">
+                    <input
+                      type="text"
+                      value={input}
+                      onChange={handleTyping}
+                      disabled={status !== "connected"}
+                      placeholder={
+                        status === "connected"
+                          ? "Type a message..."
+                          : status === "searching"
+                            ? verificationLane === "verified"
+                              ? "Waiting for a verified stranger..."
+                              : "Waiting for another pending user..."
+                            : "Press Next to reconnect"
+                      }
+                      className="h-full flex-1 rounded-full border border-black/10 bg-[#f5f5f2] px-5 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#e0b19f] disabled:opacity-50 sm:text-sm"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!input.trim() || status !== "connected"}
+                      className="flex aspect-square h-full items-center justify-center rounded-full bg-slate-950 text-white transition hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      <Send className="h-5 w-5" />
+                    </button>
+                  </form>
+                </div>
+              </footer>
+            </div>
+          </div>
         </div>
-
-        <footer className="border-t border-black/10 bg-white px-3 py-3 sm:px-5">
-          <div className="mb-2 flex items-center justify-between gap-3 text-xs text-slate-500">
-            <span>{canSubmitReports ? "Premium reports active." : "Free mode reports locked."}</span>
-            <Link href="/community-guidelines" className="font-medium text-slate-900 transition hover:text-[#ab5a3c]">
-              Rules
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => startNewSearch()}
-              className="inline-flex h-12 min-w-[74px] items-center justify-center gap-2 border border-black/10 bg-[#f5f5f2] px-3 text-[#ab5a3c] transition-colors hover:bg-[#fff1e8]"
-            >
-              <FastForward className="h-5 w-5" />
-              <span className="text-xs font-bold uppercase tracking-wider">Next</span>
-            </button>
-
-            <form onSubmit={sendMessage} className="flex h-12 flex-1 gap-2">
-              <input
-                type="text"
-                value={input}
-                onChange={handleTyping}
-                disabled={status !== "connected"}
-                placeholder={
-                  status === "connected"
-                    ? "Type a message..."
-                    : status === "searching"
-                      ? verificationLane === "verified"
-                        ? "Waiting for a verified stranger..."
-                        : "Waiting for another pending user..."
-                      : "Press Next to reconnect"
-                }
-                className="h-full flex-1 border border-black/10 bg-[#f5f5f2] px-4 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#e0b19f] disabled:opacity-50 sm:text-sm"
-              />
-              <button
-                type="submit"
-                disabled={!input.trim() || status !== "connected"}
-                className="flex aspect-square h-full items-center justify-center bg-slate-950 text-white transition hover:bg-slate-800 disabled:opacity-50"
-              >
-                <Send className="h-5 w-5" />
-              </button>
-            </form>
-          </div>
-        </footer>
       </div>
 
       <ReportDialog

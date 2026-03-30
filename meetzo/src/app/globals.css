@@ -51,14 +51,6 @@ body {
   font-size: 15.5px;
 }
 
-:where(button, input, textarea, select, img, video) {
-  border-radius: 0 !important;
-}
-
-:where([class*="rounded"]) {
-  border-radius: 0 !important;
-}
-
 input,
 textarea,
 button,

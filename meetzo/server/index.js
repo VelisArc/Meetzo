@@ -4,7 +4,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 
 import { getModerationBlockMessage } from '../src/shared/meetzo-governance.mjs';
-import { getUserGovernancePatch } from '../src/shared/meetzo-store.mjs';
+import { getUserGovernancePatch, getUserProfilePatch } from '../src/shared/meetzo-store.mjs';
 
 const app = express();
 const allowedOrigins = process.env.CLIENT_ORIGIN
@@ -372,6 +372,8 @@ io.on('connection', (socket) => {
     lastSeenAt: Date.now(),
     profile: {
       uid: null,
+      fullName: null,
+      avatarUrl: null,
       gender: 'prefer_not_to_say',
       verified: false,
       planTier: 'free',
@@ -404,12 +406,14 @@ io.on('connection', (socket) => {
         return;
       }
 
-      const governance = await getUserGovernancePatch(uid);
+      const [governance, profilePatch] = await Promise.all([getUserGovernancePatch(uid), getUserProfilePatch(uid)]);
       const moderationBlockMessage = getModerationBlockMessage(governance);
       const verified = Boolean(profile?.verified) && governance.moderationStatus === 'clear';
 
       user.profile = {
         uid,
+        fullName: typeof profilePatch.fullName === 'string' && profilePatch.fullName.trim() ? profilePatch.fullName.trim() : null,
+        avatarUrl: typeof profilePatch.avatarUrl === 'string' ? profilePatch.avatarUrl : null,
         gender: normalizeGender(profile?.gender),
         verified,
         planTier: governance.planTier,
@@ -475,6 +479,8 @@ io.on('connection', (socket) => {
         initiator: true,
         stranger: {
           uid: stranger.profile.uid,
+          fullName: stranger.profile.fullName,
+          avatarUrl: stranger.profile.avatarUrl,
           gender: stranger.profile.gender,
           verified: stranger.profile.verified,
           planTier: stranger.profile.planTier,
@@ -485,6 +491,8 @@ io.on('connection', (socket) => {
         initiator: false,
         stranger: {
           uid: user.profile.uid,
+          fullName: user.profile.fullName,
+          avatarUrl: user.profile.avatarUrl,
           gender: user.profile.gender,
           verified: user.profile.verified,
           planTier: user.profile.planTier,

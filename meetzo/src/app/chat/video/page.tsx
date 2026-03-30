@@ -13,17 +13,25 @@ import {
   Video as VideoIcon,
   VideoOff,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import Peer from "simple-peer";
 
 import { useAppAuth } from "@/components/auth-provider";
 import { ChatAccessGate } from "@/components/chat-access-gate";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { ReportDialog } from "@/components/report-dialog";
 import { socket } from "@/lib/socket";
 import { matchPreferenceOptions, type MatchPreference } from "@/types/profile";
 
 type VideoStatus = "idle" | "requesting" | "searching" | "connected";
+
+type ActiveMatch = {
+  uid: string | null;
+  fullName?: string | null;
+  avatarUrl?: string | null;
+  planTier?: string | null;
+  verified?: boolean;
+};
 
 export default function VideoChat() {
   const { user, profile, loading, updateUserProfile } = useAppAuth();
@@ -39,9 +47,7 @@ export default function VideoChat() {
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
-  const [activeMatch, setActiveMatch] = useState<{ uid: string | null; planTier?: string | null; verified?: boolean } | null>(
-    null,
-  );
+  const [activeMatch, setActiveMatch] = useState<ActiveMatch | null>(null);
 
   const localStreamRef = useRef<MediaStream | null>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -240,7 +246,13 @@ export default function VideoChat() {
 
     function handleMatchFound(data: {
       initiator?: boolean;
-      stranger?: { uid?: string | null; planTier?: string | null; verified?: boolean };
+      stranger?: {
+        uid?: string | null;
+        fullName?: string | null;
+        avatarUrl?: string | null;
+        planTier?: string | null;
+        verified?: boolean;
+      };
     }) {
       const stream = localStreamRef.current;
 
@@ -254,6 +266,8 @@ export default function VideoChat() {
       setStatusText(data.stranger?.verified ? "Verified live match connected" : "Pending live match connected");
       setActiveMatch({
         uid: data.stranger?.uid ?? null,
+        fullName: data.stranger?.fullName ?? null,
+        avatarUrl: data.stranger?.avatarUrl ?? null,
         planTier: data.stranger?.planTier ?? null,
         verified: Boolean(data.stranger?.verified),
       });
@@ -354,72 +368,81 @@ export default function VideoChat() {
     );
   }
 
-  const profileBadge = profile.avatarUrl ? (
-    <Image
-      src={profile.avatarUrl}
-      alt="Profile"
-      width={40}
-      height={40}
-      unoptimized
-      className="h-10 w-10 rounded-full object-cover"
-    />
-  ) : (
-    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-white">
-      {(profile.fullName || user.email || "M").trim().charAt(0).toUpperCase()}
-    </div>
-  );
+  const profileBadge = <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-11 w-11 border-white/10 bg-white/10 text-white/70" />;
+  const matchBadge = <ProfileAvatar src={activeMatch?.avatarUrl} alt="Matched profile" className="h-11 w-11 border-white/10 bg-white/10 text-white/70" />;
+  const matchName =
+    activeMatch?.fullName?.trim() || (status === "connected" ? (activeMatch?.verified ? "Verified match" : "Pending match") : "No live match");
+  const matchMeta =
+    status === "connected"
+      ? activeMatch?.verified
+        ? "Identity checked profile"
+        : "Signed-in pending profile"
+      : status === "searching" || status === "requesting"
+        ? "Searching for the next person"
+        : "Ready when you are";
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-white text-slate-900">
-        <header className="flex h-16 items-center justify-between gap-3 border-b border-black/10 bg-white px-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/account"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center border border-black/10 bg-[#f5f5f2] text-slate-900 transition hover:bg-slate-100"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-950">Video chat</p>
-              <p className="truncate text-xs text-slate-500">{verificationLane === "verified" ? "Verified lane" : "Pending lane"}</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <select
-              value={effectiveMatchPreference}
-              onChange={handlePreferenceChange}
-              disabled={!canUseGenderFilter}
-              className="h-10 w-[116px] border border-black/10 bg-[#f5f5f2] px-3 text-sm font-medium text-slate-900 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-            >
-              {matchPreferenceOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            {canSubmitReports && status === "connected" && activeMatch?.uid ? (
-              <button
-                onClick={() => setReportOpen(true)}
-                className="inline-flex h-10 w-10 items-center justify-center border border-black/10 bg-white text-slate-500 transition hover:text-red-500"
-                title="Report user"
-              >
-                <AlertTriangle className="h-5 w-5" />
-              </button>
-            ) : null}
-            <div className="shrink-0">{profileBadge}</div>
-          </div>
-        </header>
-
-        <div className="relative flex-1 overflow-hidden bg-slate-950">
+      <div className="flex h-dvh flex-col bg-[#08101f] text-white">
+        <div className="relative flex-1 overflow-hidden">
           <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(148,163,184,0.14),transparent_42%),linear-gradient(180deg,rgba(8,16,31,0.2),rgba(8,16,31,0.72))]" />
 
-          <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-2">
-            <div className="border border-white/10 bg-black/55 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-sm">
+          <header className="absolute inset-x-0 top-0 z-20 px-3 py-3 sm:px-5">
+            <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 rounded-full border border-white/10 bg-black/45 px-3 py-2.5 backdrop-blur-md">
+              <div className="flex min-w-0 items-center gap-3">
+                <Link
+                  href="/account"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white transition hover:bg-white/20"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Link>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-white">Video chat</p>
+                  <p className="truncate text-xs text-white/65">{verificationLane === "verified" ? "Verified lane" : "Pending lane"}</p>
+                </div>
+              </div>
+
+              <div className="hidden min-w-[260px] items-center gap-3 rounded-full border border-white/10 bg-white/5 px-3 py-2 md:flex">
+                {matchBadge}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-white">{matchName}</p>
+                  <p className="truncate text-xs text-white/65">{matchMeta}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <select
+                  value={effectiveMatchPreference}
+                  onChange={handlePreferenceChange}
+                  disabled={!canUseGenderFilter}
+                  className="h-11 w-[122px] rounded-full border border-white/10 bg-white/10 px-4 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {matchPreferenceOptions.map((option) => (
+                    <option key={option.value} value={option.value} className="text-slate-950">
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {canSubmitReports && status === "connected" && activeMatch?.uid ? (
+                  <button
+                    onClick={() => setReportOpen(true)}
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white/75 transition hover:border-red-200/80 hover:bg-red-500/15 hover:text-red-100"
+                    title="Report user"
+                  >
+                    <AlertTriangle className="h-5 w-5" />
+                  </button>
+                ) : null}
+                {profileBadge}
+              </div>
+            </div>
+          </header>
+
+          <div className="absolute left-3 top-20 z-20 flex flex-wrap items-center gap-2 sm:left-5">
+            <div className="rounded-full border border-white/10 bg-black/45 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-md">
               {status === "connected" ? "Live" : status === "searching" || status === "requesting" ? "Searching" : "Ready"}
             </div>
-            <div className="border border-white/10 bg-black/55 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-sm">
+            <div className="rounded-full border border-white/10 bg-black/45 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {verificationLane === "verified" ? "Verified only" : "Pending only"}
@@ -427,22 +450,30 @@ export default function VideoChat() {
             </div>
           </div>
 
-          <div className="absolute right-3 top-3 z-20 max-w-[260px] border border-white/10 bg-black/55 p-3 text-white/80 backdrop-blur-sm">
+          <div className="absolute right-3 top-20 z-20 max-w-[270px] rounded-[28px] border border-white/10 bg-black/45 p-4 text-white/80 backdrop-blur-md sm:right-5 md:hidden">
+            <div className="flex items-center gap-3">
+              {matchBadge}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">{matchName}</p>
+                <p className="truncate text-xs text-white/65">{matchMeta}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="absolute right-3 top-[8.8rem] z-20 hidden max-w-[280px] rounded-[28px] border border-white/10 bg-black/45 p-4 text-white/80 backdrop-blur-md md:block">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Lane status</p>
             <p className="mt-2 text-sm leading-6 text-white">{statusText}</p>
           </div>
 
           {localStream ? (
-            <div className="absolute bottom-20 right-3 z-20 w-24 overflow-hidden border border-white/15 bg-slate-950 shadow-[0_14px_40px_rgba(15,23,42,0.4)] sm:bottom-4 sm:right-4 sm:w-36">
+            <div className="absolute bottom-28 right-3 z-20 w-28 overflow-hidden rounded-[30px] border border-white/15 bg-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.42)] sm:bottom-6 sm:right-6 sm:w-40">
               <div className="relative">
                 <video
                   ref={localVideoRef}
                   autoPlay
                   playsInline
                   muted
-                  className={`aspect-[3/4] w-full object-cover transition-opacity duration-300 ${
-                    isVideoOff ? "opacity-0" : "opacity-100"
-                  }`}
+                  className={`aspect-[3/4] w-full object-cover transition-opacity duration-300 ${isVideoOff ? "opacity-0" : "opacity-100"}`}
                   style={{ transform: "scaleX(-1)" }}
                 />
                 {isVideoOff ? (
@@ -456,25 +487,27 @@ export default function VideoChat() {
           ) : null}
 
           {status !== "connected" ? (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[linear-gradient(180deg,rgba(15,23,42,0.72),rgba(15,23,42,0.84))] px-6 text-center text-white">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center text-white">
               {status === "idle" && !localStream ? (
                 <button
                   onClick={() => startMediaAndMatch()}
-                  className="flex max-w-md flex-col items-center gap-4 border border-white/10 bg-white/5 px-8 py-8 transition hover:border-white/20 hover:bg-white/10"
+                  className="flex max-w-md flex-col items-center gap-4 rounded-[34px] border border-white/10 bg-white/[0.07] px-8 py-8 transition hover:border-white/20 hover:bg-white/10"
                 >
-                  <div className="flex h-16 w-16 items-center justify-center bg-white/10 text-white">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 text-white">
                     <Camera className="h-8 w-8" />
                   </div>
                   <div className="space-y-2">
                     <span className="block text-2xl font-semibold">Allow camera and start</span>
                     <p className="text-sm leading-6 text-white/70">
-                      Camera, local preview, and controls stay inside the slim bars so the rest of the screen stays for video.
+                      Your match status and profile stay in the top bar while the rest of the screen stays focused on the live video stage.
                     </p>
                   </div>
                 </button>
               ) : status === "searching" || status === "requesting" ? (
                 <div className="flex flex-col items-center">
-                  <Activity className="mb-5 h-11 w-11 animate-spin text-white" />
+                  <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-white/10 bg-white/[0.08]">
+                    <Activity className="h-7 w-7 animate-spin text-white" />
+                  </div>
                   <p className="font-heading text-2xl font-semibold tracking-wide text-white">{statusText}</p>
                   <p className="mt-3 max-w-md text-sm leading-6 text-white/70">
                     {verificationLane === "verified"
@@ -488,7 +521,7 @@ export default function VideoChat() {
                   <button
                     onClick={() => moveToNextMatch()}
                     disabled={!localStream}
-                    className="border border-white bg-white px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="rounded-full border border-white bg-white px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Match new person
                   </button>
@@ -497,8 +530,8 @@ export default function VideoChat() {
             </div>
           ) : null}
 
-          <div className="absolute bottom-0 left-0 right-0 z-20 border-t border-white/10 bg-black/55 px-3 py-3 backdrop-blur-sm sm:px-4">
-            <div className="flex items-center justify-between gap-3">
+          <div className="absolute inset-x-0 bottom-0 z-20 px-3 py-3 sm:px-5 sm:py-5">
+            <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3 rounded-full border border-white/10 bg-black/50 px-3 py-3 backdrop-blur-md sm:px-4">
               <Link href="/community-guidelines" className="text-xs font-medium text-white/70 transition hover:text-white">
                 Rules
               </Link>
@@ -506,7 +539,7 @@ export default function VideoChat() {
                 <button
                   onClick={toggleMute}
                   disabled={!localStream}
-                  className={`inline-flex h-12 w-12 items-center justify-center border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`inline-flex h-12 w-12 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     isMuted
                       ? "border-red-200 bg-red-50 text-red-600"
                       : "border-white/10 bg-white/10 text-white hover:bg-white/20"
@@ -519,7 +552,7 @@ export default function VideoChat() {
                 <button
                   onClick={toggleVideo}
                   disabled={!localStream}
-                  className={`inline-flex h-12 w-12 items-center justify-center border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`inline-flex h-12 w-12 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     isVideoOff
                       ? "border-red-200 bg-red-50 text-red-600"
                       : "border-white/10 bg-white/10 text-white hover:bg-white/20"
@@ -532,7 +565,7 @@ export default function VideoChat() {
                 <button
                   onClick={() => moveToNextMatch()}
                   disabled={status === "requesting" || !localStream}
-                  className="inline-flex h-12 items-center gap-2 border border-white bg-white px-4 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-12 items-center gap-2 rounded-full border border-white bg-white px-5 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <FastForward className="h-5 w-5" />
                   Next

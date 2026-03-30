@@ -21,6 +21,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useAppAuth } from "@/components/auth-provider";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { getModerationBlockMessage, planCatalog } from "@/shared/meetzo-governance.mjs";
 import { matchPreferenceOptions, type MatchPreference, type ProfileGender } from "@/types/profile";
 
@@ -610,13 +611,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   }
 
   const readinessScore = [profile.fullName.trim(), profile.gender, profile.isVerified, profile.premiumStatus === "active"].filter(Boolean).length * 25;
-  const profileBadge = profile.avatarUrl ? (
-    <Image src={profile.avatarUrl} alt="Profile" width={56} height={56} unoptimized className="h-14 w-14 object-cover" />
-  ) : (
-    <div className="flex h-14 w-14 items-center justify-center bg-slate-950 text-lg font-semibold text-white">
-      {(profile.fullName || user.email || "M").trim().charAt(0).toUpperCase()}
-    </div>
-  );
+  const profileBadge = <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-14 w-14" />;
   const activeTabId = section === "identity-qr" ? "identity" : section;
 
   const sessionId = searchParams.get("sessionId") || qrSession?.sessionId || "";
