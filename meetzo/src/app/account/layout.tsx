@@ -1,16 +1,15 @@
 import { Suspense, type ReactNode } from "react";
 
-import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
 export default function AccountLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main className="pt-16">
+      <main className="min-h-[calc(100dvh-3.5rem)] pt-14 sm:min-h-[calc(100dvh-4rem)] sm:pt-16">
         <Suspense
           fallback={
-            <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+            <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-8">
               <div className="border border-black/10 bg-white px-5 py-6 text-sm text-slate-600 shadow-[0_18px_50px_rgba(15,23,42,0.05)]">
                 Loading workspace...
               </div>
@@ -20,7 +19,6 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
           {children}
         </Suspense>
       </main>
-      <SiteFooter />
     </div>
   );
 }

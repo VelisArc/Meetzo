@@ -125,13 +125,13 @@ function Surface({ children, className }: { children: ReactNode; className?: str
 
 function StatusChip({ verified }: { verified: boolean }) {
   return verified ? (
-    <div className="inline-flex items-center gap-2 border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">
-      <BadgeCheck className="h-4 w-4" />
+    <div className="inline-flex items-center gap-1.5 border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
+      <BadgeCheck className="h-3.5 w-3.5" />
       Verified
     </div>
   ) : (
-    <div className="inline-flex items-center gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700">
-      <ShieldCheck className="h-4 w-4" />
+    <div className="inline-flex items-center gap-1.5 border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-700">
+      <ShieldCheck className="h-3.5 w-3.5" />
       Pending
     </div>
   );
@@ -611,7 +611,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   }
 
   const readinessScore = [profile.fullName.trim(), profile.gender, profile.isVerified, profile.premiumStatus === "active"].filter(Boolean).length * 25;
-  const profileBadge = <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-14 w-14" />;
+  const profileBadge = <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-12 w-12 sm:h-14 sm:w-14" />;
   const activeTabId = section === "identity-qr" ? "identity" : section;
 
   const sessionId = searchParams.get("sessionId") || qrSession?.sessionId || "";
@@ -619,38 +619,41 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   const runnerUrl = sessionId && token ? makeRunnerUrl(sessionId, token) : qrSession?.runnerUrl || "";
 
   return (
-      <div className="mx-auto max-w-6xl px-4 py-5 text-[93%] sm:px-6 lg:py-6">
-      <Surface className="overflow-hidden">
-        <div className="border-b border-black/10 bg-[#faf8f4] px-4 py-4 sm:px-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
+    <div className="mx-auto flex min-h-[calc(100dvh-3.75rem)] max-w-6xl flex-col px-2 py-2 text-[92%] sm:min-h-[calc(100dvh-4rem)] sm:px-4 sm:py-4 lg:px-6 lg:py-6">
+      <Surface className="shrink-0 overflow-hidden">
+        <div className="border-b border-black/10 bg-[#faf8f4] px-3 py-3 sm:px-5 sm:py-4">
+          <div className="flex items-start justify-between gap-3 sm:items-center">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               <div className="shrink-0">{profileBadge}</div>
-              <div>
-                <StatusChip verified={profile.isVerified} />
-                <h1 className="mt-3 font-heading text-3xl font-semibold text-slate-950">{profile.fullName || "Your workspace"}</h1>
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  Use the top tabs for account tools. Chat and video stay below in simpler dedicated pages.
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="truncate font-heading text-lg font-semibold text-slate-950 sm:text-2xl">{profile.fullName || "Your workspace"}</h1>
+                  <StatusChip verified={profile.isVerified} />
+                </div>
+                <p className="mt-1 text-xs leading-5 text-slate-600 sm:text-sm sm:leading-6">
+                  Identity first, then chat below.
                 </p>
               </div>
             </div>
 
             {confirmSignOut ? (
-              <div className="flex gap-2">
+              <div className="flex shrink-0 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setConfirmSignOut(false);
                     void signOutUser();
                   }}
-                  className="inline-flex items-center gap-2 border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+                  className="inline-flex items-center gap-2 border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 sm:px-4 sm:py-3 sm:text-sm"
                 >
                   <LogOut className="h-4 w-4" />
-                  Confirm sign out
+                  <span className="hidden sm:inline">Confirm sign out</span>
+                  <span className="sm:hidden">Confirm</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmSignOut(false)}
-                  className="border border-black/10 bg-white px-4 py-3 text-sm font-semibold text-slate-900"
+                  className="border border-black/10 bg-white px-3 py-2 text-xs font-semibold text-slate-900 sm:px-4 sm:py-3 sm:text-sm"
                 >
                   Cancel
                 </button>
@@ -659,10 +662,10 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
               <button
                 type="button"
                 onClick={() => setConfirmSignOut(true)}
-                className="inline-flex items-center gap-2 border border-black/10 bg-white px-4 py-3 text-sm font-semibold text-slate-900"
+                className="inline-flex h-10 shrink-0 items-center gap-2 border border-black/10 bg-white px-3 py-2 text-xs font-semibold text-slate-900 sm:h-auto sm:px-4 sm:py-3 sm:text-sm"
               >
                 <LogOut className="h-4 w-4" />
-                Sign out
+                <span className="hidden sm:inline">Sign out</span>
               </button>
             )}
           </div>
@@ -678,11 +681,11 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                   key={tab.href}
                   href={tab.href}
                   className={cn(
-                    "inline-flex min-w-fit items-center gap-2 border px-4 py-3 text-sm font-semibold transition",
+                    "inline-flex min-w-fit items-center gap-2 border px-3 py-2 text-xs font-semibold transition sm:px-4 sm:py-2.5 sm:text-sm",
                     active ? "border-slate-950 bg-slate-950 text-white" : "border-black/10 bg-[#faf8f4] text-slate-900 hover:bg-white",
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   {tab.label}
                 </Link>
               );
@@ -691,38 +694,38 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         </div>
       </Surface>
 
-      <div className="mt-5 space-y-5">
+      <div className="mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-1 sm:mt-4 sm:space-y-4">
         {section === "overview" ? (
           <>
-            <div className="grid gap-4 md:grid-cols-3">
-              <Surface className="p-5">
+            <div className="grid gap-3 md:grid-cols-3 sm:gap-4">
+              <Surface className="p-4 sm:p-5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Identity</p>
-                <p className="mt-3 text-2xl font-semibold text-slate-950">{profile.isVerified ? "Verified" : "Pending"}</p>
+                <p className="mt-2 text-xl font-semibold text-slate-950 sm:mt-3 sm:text-2xl">{profile.isVerified ? "Verified" : "Pending"}</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{profile.isVerified ? "Verified lane active." : "Open Identity tab to finish verification."}</p>
               </Surface>
-              <Surface className="p-5">
+              <Surface className="p-4 sm:p-5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Plan</p>
-                <p className="mt-3 text-2xl font-semibold text-slate-950">{profile.planTier === "free" ? "Free" : "Premium"}</p>
+                <p className="mt-2 text-xl font-semibold text-slate-950 sm:mt-3 sm:text-2xl">{profile.planTier === "free" ? "Free" : "Premium"}</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{profile.canUseGenderFilter ? "Gender filter unlocked." : "Everyone filter only."}</p>
               </Surface>
-              <Surface className="p-5">
+              <Surface className="p-4 sm:p-5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Readiness</p>
-                <p className="mt-3 text-2xl font-semibold text-slate-950">{readinessScore}%</p>
+                <p className="mt-2 text-xl font-semibold text-slate-950 sm:mt-3 sm:text-2xl">{readinessScore}%</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">Name, gender, verification, and plan status.</p>
               </Surface>
             </div>
 
-            <Surface className="p-5 sm:p-6">
+            <Surface className="p-4 sm:p-6">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Chat access</p>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <Link href="/chat/text" className="border border-black/10 bg-[#faf8f4] p-5 transition hover:bg-white">
+              <div className="mt-4 grid gap-3 md:grid-cols-2 sm:gap-4">
+                <Link href="/chat/text" className="border border-black/10 bg-[#faf8f4] p-4 transition hover:bg-white sm:p-5">
                   <div className="flex items-center gap-3">
                     <MessageSquare className="h-5 w-5 text-[#ab5a3c]" />
                     <p className="text-lg font-semibold text-slate-950">Open text chat</p>
                   </div>
                   <p className="mt-3 text-sm leading-6 text-slate-600">Simple text-only lane with separate verified and pending matching.</p>
                 </Link>
-                <Link href="/chat/video" className="border border-black/10 bg-[#faf8f4] p-5 transition hover:bg-white">
+                <Link href="/chat/video" className="border border-black/10 bg-[#faf8f4] p-4 transition hover:bg-white sm:p-5">
                   <div className="flex items-center gap-3">
                     <Video className="h-5 w-5 text-[#ab5a3c]" />
                     <p className="text-lg font-semibold text-slate-950">Open video chat</p>
@@ -737,44 +740,67 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
         {section === "identity" ? (
           <>
-            <Surface className="p-5 sm:p-6">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Step 1</p>
-              <h2 className="mt-3 font-heading text-3xl font-semibold text-slate-950">Choose gender and verification route.</h2>
-              <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">First save your gender. Then choose instant verify or QR verify.</p>
-              <div className="mt-6 grid gap-5 lg:grid-cols-[0.88fr_1.12fr]">
-                <div className="border border-black/10 bg-[#faf8f4] p-5">
-                  <label className="text-sm font-semibold text-slate-900">What is your gender?</label>
-                  <select
-                    value={selectedGender}
-                    onChange={(event) => setSelectedGender((event.target.value || "") as ProfileGender | "")}
-                    className="mt-4 w-full border border-black/10 bg-white px-4 py-3 text-sm text-slate-900 outline-none"
-                  >
-                    <option value="">Select gender</option>
-                    <option value="woman">Woman</option>
-                    <option value="man">Man</option>
-                    <option value="non_binary">Non-binary</option>
-                    <option value="prefer_not_to_say">Prefer not to say</option>
-                  </select>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">This saves to your account and controls matching rules later.</p>
+            <Surface className="p-4 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Identity setup</p>
+                  <h2 className="mt-2 font-heading text-xl font-semibold text-slate-950 sm:text-3xl">Pick gender and start verification.</h2>
+                  <p className="mt-1 text-sm leading-6 text-slate-600 sm:mt-3 sm:leading-7">Save your gender first, then choose the fastest route for this device.</p>
                 </div>
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="border border-black/10 bg-[#faf8f4] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  2 steps live
+                </div>
+              </div>
+              <div className="mt-4 grid gap-3 sm:mt-5 lg:grid-cols-[0.9fr_1.1fr]">
+                <div className="grid gap-3">
+                  <div className="border border-black/10 bg-[#faf8f4] p-4 sm:p-5">
+                    <label className="text-sm font-semibold text-slate-900">What is your gender?</label>
+                    <select
+                      value={selectedGender}
+                      onChange={(event) => setSelectedGender((event.target.value || "") as ProfileGender | "")}
+                      className="mt-3 w-full border border-black/10 bg-white px-4 py-3 text-sm text-slate-900 outline-none"
+                    >
+                      <option value="">Select gender</option>
+                      <option value="woman">Woman</option>
+                      <option value="man">Man</option>
+                      <option value="non_binary">Non-binary</option>
+                      <option value="prefer_not_to_say">Prefer not to say</option>
+                    </select>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">This is saved to your account before verification starts.</p>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="border border-black/10 bg-white px-3 py-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Photo</p>
+                      <p className="mt-1 text-sm font-semibold text-slate-950">Page 1</p>
+                    </div>
+                    <div className="border border-black/10 bg-white px-3 py-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Clip</p>
+                      <p className="mt-1 text-sm font-semibold text-slate-950">Page 2</p>
+                    </div>
+                    <div className="border border-black/10 bg-white px-3 py-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Result</p>
+                      <p className="mt-1 text-sm font-semibold text-slate-950">Page 3</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
                   {identityModes.map((mode) => (
                     <button
                       key={mode.value}
                       type="button"
                       onClick={() => setVerificationMode(mode.value)}
                       className={cn(
-                        "border p-5 text-left transition",
+                        "border p-4 text-left transition sm:p-5",
                         verificationMode === mode.value ? "border-slate-950 bg-slate-950 text-white" : "border-black/10 bg-[#faf8f4] text-slate-900 hover:bg-white",
                       )}
                     >
-                      <p className="text-lg font-semibold">{mode.title}</p>
-                      <p className={cn("mt-3 text-sm leading-6", verificationMode === mode.value ? "text-white/75" : "text-slate-600")}>{mode.detail}</p>
+                      <p className="text-base font-semibold sm:text-lg">{mode.title}</p>
+                      <p className={cn("mt-2 text-sm leading-6 sm:mt-3", verificationMode === mode.value ? "text-white/75" : "text-slate-600")}>{mode.detail}</p>
                     </button>
                   ))}
                 </div>
               </div>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="mt-4 grid gap-2.5 sm:mt-5 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-3">
                 <button
                   type="button"
                   onClick={startIdentityFlow}
@@ -782,30 +808,30 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                   className="inline-flex items-center justify-center gap-2 bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
                 >
                   {startingVerification ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ScanFace className="h-4 w-4" />}
-                  {verificationMode === "instant" ? "Continue to instant verify" : "Generate QR and continue"}
+                  {verificationMode === "instant" ? "Continue now" : "Generate QR"}
                 </button>
                 <Link href="/account/settings" className="inline-flex items-center justify-center border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50">
-                  Open settings first
+                  Account settings
                 </Link>
               </div>
-              {identityMessage ? <p className="mt-4 text-sm text-slate-600">{identityMessage}</p> : null}
-              {identityError ? <p className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{identityError}</p> : null}
+              {identityMessage ? <p className="mt-3 text-sm text-slate-600">{identityMessage}</p> : null}
+              {identityError ? <p className="mt-3 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{identityError}</p> : null}
             </Surface>
 
-            <Surface className="p-5 sm:p-6">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">How the flow works</p>
+            <Surface className="hidden p-5 sm:block sm:p-6">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Verification notes</p>
               <div className="mt-4 grid gap-4 md:grid-cols-3">
                 <div className="border border-black/10 bg-[#faf8f4] p-4">
-                  <p className="text-sm font-semibold text-slate-950">Photo page</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Upload image or use a dedicated live photo screen.</p>
+                  <p className="text-sm font-semibold text-slate-950">Use photo or live camera</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">The photo step opens first and stays separate from the clip step.</p>
                 </div>
                 <div className="border border-black/10 bg-[#faf8f4] p-4">
-                  <p className="text-sm font-semibold text-slate-950">Clip page</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Record clip or upload clip on a separate page.</p>
+                  <p className="text-sm font-semibold text-slate-950">Switch devices with QR</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">Generate a QR if your phone camera is better than your current device.</p>
                 </div>
                 <div className="border border-black/10 bg-[#faf8f4] p-4">
-                  <p className="text-sm font-semibold text-slate-950">Result page</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Backend verifies and shows the final result.</p>
+                  <p className="text-sm font-semibold text-slate-950">Backend result</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">The result page shows the final backend verification status.</p>
                 </div>
               </div>
             </Surface>
@@ -813,24 +839,24 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         ) : null}
 
         {section === "identity-qr" ? (
-          <Surface className="p-5 sm:p-6">
+          <Surface className="p-4 sm:p-6">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">QR verification</p>
-            <h2 className="mt-3 font-heading text-3xl font-semibold text-slate-950">Scan and continue on another device.</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">Scan the QR, then the device opens photo, clip, and result pages in order.</p>
-            <div className="mt-6 grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-              <div className="flex min-h-[300px] items-center justify-center border border-dashed border-black/10 bg-[#faf8f4] p-5">
+            <h2 className="mt-2 font-heading text-xl font-semibold text-slate-950 sm:mt-3 sm:text-3xl">Scan and continue on another device.</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 sm:mt-3 sm:leading-7">Open the photo page, then the clip page, then the result page on the second device.</p>
+            <div className="mt-4 grid gap-4 sm:mt-5 lg:grid-cols-[0.82fr_1.18fr]">
+              <div className="flex min-h-[220px] items-center justify-center border border-dashed border-black/10 bg-[#faf8f4] p-4 sm:min-h-[300px] sm:p-5">
                 {qrSession?.qrCodeDataUrl ? (
-                  <Image src={qrSession.qrCodeDataUrl} alt="Verification QR" width={280} height={280} unoptimized className="h-64 w-64" />
+                  <Image src={qrSession.qrCodeDataUrl} alt="Verification QR" width={280} height={280} unoptimized className="h-48 w-48 sm:h-64 sm:w-64" />
                 ) : (
                   <div className="text-center text-sm leading-6 text-slate-500">QR session missing. Go back and generate a fresh QR flow.</div>
                 )}
               </div>
-              <div className="space-y-4">
-                <div className="border border-black/10 bg-[#faf8f4] p-5">
+              <div className="space-y-3 sm:space-y-4">
+                <div className="border border-black/10 bg-[#faf8f4] p-4 sm:p-5">
                   <p className="text-sm font-semibold text-slate-950">Session id</p>
                   <p className="mt-2 break-all text-sm leading-6 text-slate-600">{sessionId || "Not ready"}</p>
                 </div>
-                <div className="border border-black/10 bg-[#faf8f4] p-5">
+                <div className="border border-black/10 bg-[#faf8f4] p-4 sm:p-5">
                   <p className="text-sm font-semibold text-slate-950">Live status</p>
                   <p className="mt-2 text-sm leading-6 text-slate-600">{qrStatus || "Waiting for verification on the other device."}</p>
                   {qrError ? <p className="mt-3 text-sm text-red-700">{qrError}</p> : null}
@@ -862,22 +888,22 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
         {section === "membership" ? (
           <>
-            <div className="grid gap-4 md:grid-cols-3">
-              <Surface className="p-5">
+            <div className="grid gap-3 md:grid-cols-3 sm:gap-4">
+              <Surface className="p-4 sm:p-5">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Current plan</p>
-                <p className="mt-3 text-2xl font-semibold text-slate-950">{profile.planTier === "free" ? "Free" : "Premium"}</p>
+                <p className="mt-2 text-xl font-semibold text-slate-950 sm:mt-3 sm:text-2xl">{profile.planTier === "free" ? "Free" : "Premium"}</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{profile.canUseGenderFilter ? "Gender filters active." : "Verification works, premium tools locked."}</p>
               </Surface>
               {[planCatalog.premium_monthly, planCatalog.premium_yearly].map((plan) => {
                 const planId = plan.id as "premium_monthly" | "premium_yearly";
                 const isBusy = billingPlanId === planId;
                 return (
-                  <Surface key={plan.id} className="p-5">
+                  <Surface key={plan.id} className="p-4 sm:p-5">
                     <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
                       <Crown className="h-4 w-4 text-[#ab5a3c]" />
                       {plan.label}
                     </div>
-                    <p className="mt-4 text-3xl font-semibold text-slate-950">{plan.priceLabel}</p>
+                    <p className="mt-3 text-2xl font-semibold text-slate-950 sm:mt-4 sm:text-3xl">{plan.priceLabel}</p>
                     <p className="mt-3 text-sm leading-6 text-slate-600">{plan.description}</p>
                     <button
                       type="button"
@@ -897,10 +923,10 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         ) : null}
 
         {section === "settings" ? (
-          <Surface className="p-5 sm:p-6">
+          <Surface className="p-4 sm:p-6">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Profile settings</p>
-            <div className="mt-5 grid gap-5 lg:grid-cols-[0.92fr_1.08fr]">
-              <div className="space-y-4">
+            <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 lg:grid-cols-[0.92fr_1.08fr]">
+              <div className="space-y-3 sm:space-y-4">
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-slate-800">Display name</span>
                   <input
@@ -936,12 +962,12 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                 </button>
                 {settingsMessage ? <p className="text-sm text-slate-600">{settingsMessage}</p> : null}
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="border border-black/10 bg-[#faf8f4] p-5">
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+                <div className="border border-black/10 bg-[#faf8f4] p-4 sm:p-5">
                   <p className="text-sm font-semibold text-slate-950">Locked avatar</p>
                   <p className="mt-2 text-sm leading-6 text-slate-600">{profile.avatarLocked ? "Avatar locked to verified profile." : "Next successful verification locks the avatar."}</p>
                 </div>
-                <div className="border border-black/10 bg-[#faf8f4] p-5">
+                <div className="border border-black/10 bg-[#faf8f4] p-4 sm:p-5">
                   <p className="text-sm font-semibold text-slate-950">Moderation</p>
                   <p className="mt-2 text-sm leading-6 text-slate-600">{profile.moderationStatus === "clear" ? "Account clear." : moderationMessage || "There is an active review on this account."}</p>
                 </div>
