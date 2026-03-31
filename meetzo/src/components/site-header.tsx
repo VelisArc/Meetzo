@@ -1,29 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { ShieldCheck, Sparkles } from "lucide-react";
 
 import { useAppAuth } from "@/components/auth-provider";
+import { BrandLogo } from "@/components/brand-logo";
 import { primaryNav } from "@/lib/site";
 
 export function SiteHeader() {
   const { user } = useAppAuth();
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-black/10 bg-white/88 backdrop-blur-sm">
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-black/10 bg-white/[0.88] backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:h-[3.75rem] sm:px-6">
-        <Link href="/" className="flex items-center gap-3 transition-opacity hover:opacity-90">
-          <div className="flex h-9 w-9 items-center justify-center bg-slate-950 text-white shadow-[0_14px_32px_rgba(15,23,42,0.12)]">
-            <Zap className="h-4 w-4" />
-          </div>
-          <div>
-            <span className="block font-heading text-lg font-semibold tracking-tight text-slate-950 sm:text-xl">
-              Meetzo
-            </span>
-            <span className="hidden text-xs font-medium uppercase tracking-[0.2em] text-slate-400 sm:block">
-              Verified random chat
-            </span>
-          </div>
+        <Link href="/" className="transition-opacity hover:opacity-90">
+          <BrandLogo markClassName="h-10 w-10" titleClassName="sm:text-xl" taglineClassName="tracking-[0.2em]" />
         </Link>
 
         <nav className="hidden items-center gap-5 text-sm font-medium text-slate-600 lg:flex">

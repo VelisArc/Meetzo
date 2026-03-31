@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { policyNav, siteConfig } from "@/lib/site";
 
 const productLinks = [
@@ -22,7 +23,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-7xl px-6 py-16">
         <div className="grid gap-10 lg:grid-cols-[1.35fr_0.8fr_0.95fr_1fr]">
           <div className="space-y-4">
-            <p className="font-heading text-3xl font-semibold text-slate-950">Meetzo</p>
+            <BrandLogo markClassName="h-12 w-12" titleClassName="text-3xl" taglineClassName="tracking-[0.2em]" />
             <p className="max-w-md text-sm leading-7 text-slate-600">
               Account-based random chat with separate text and video lanes, optional identity verification, and a
               cleaner trust workflow for adults.

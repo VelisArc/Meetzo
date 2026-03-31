@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Zap } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+
+import { BrandLogo } from "@/components/brand-logo";
 
 export const metadata: Metadata = {
   robots: {
@@ -15,14 +16,13 @@ export default function VerificationLayout({ children }: { children: ReactNode }
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-black/10 bg-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-3 sm:h-16 sm:px-5">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center bg-slate-950 text-white">
-              <Zap className="h-4 w-4" />
-            </div>
-            <div>
-              <span className="block font-heading text-lg font-semibold tracking-tight text-slate-950">Meetzo</span>
-              <span className="block text-[11px] font-medium uppercase tracking-[0.22em] text-slate-400">Private verification</span>
-            </div>
+          <Link href="/">
+            <BrandLogo
+              markClassName="h-10 w-10"
+              titleClassName="text-lg"
+              taglineClassName="block tracking-[0.22em]"
+              taglineText="Private verification"
+            />
           </Link>
 
           <Link href="/account/identity" className="border border-black/10 bg-[#f6f4ef] px-4 py-2 text-sm font-semibold text-slate-900">

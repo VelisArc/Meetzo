@@ -92,9 +92,9 @@ export const metadata: Metadata = {
     images: [`${siteConfig.url}/twitter-image.png`],
   },
   icons: {
-    icon: "/favicon.ico",
-    shortcut: "/favicon.ico",
-    apple: "/favicon.ico",
+    icon: "/brand/meetzo-mark.png",
+    shortcut: "/brand/meetzo-mark.png",
+    apple: "/brand/meetzo-mark.png",
   },
   alternates: {
     canonical: siteConfig.url,

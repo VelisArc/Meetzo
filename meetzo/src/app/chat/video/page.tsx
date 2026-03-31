@@ -368,8 +368,6 @@ export default function VideoChat() {
     );
   }
 
-  const profileBadge = <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-11 w-11 border-white/10 bg-white/10 text-white/70" />;
-  const matchBadge = <ProfileAvatar src={activeMatch?.avatarUrl} alt="Matched profile" className="h-11 w-11 border-white/10 bg-white/10 text-white/70" />;
   const matchName =
     activeMatch?.fullName?.trim() || (status === "connected" ? (activeMatch?.verified ? "Verified match" : "Pending match") : "No live match");
   const matchMeta =
@@ -386,16 +384,16 @@ export default function VideoChat() {
       <div className="flex h-dvh flex-col bg-[#08101f] text-white">
         <div className="relative flex-1 overflow-hidden">
           <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(148,163,184,0.14),transparent_42%),linear-gradient(180deg,rgba(8,16,31,0.2),rgba(8,16,31,0.72))]" />
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(148,163,184,0.14),transparent_42%),linear-gradient(180deg,rgba(8,16,31,0.18),rgba(8,16,31,0.76))]" />
 
-          <header className="absolute inset-x-0 top-0 z-20 px-3 py-3 sm:px-5">
-            <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 rounded-full border border-white/10 bg-black/45 px-3 py-2.5 backdrop-blur-md">
+          <header className="absolute inset-x-0 top-0 z-20 border-b border-white/10 bg-[#08101f]/82 backdrop-blur-md">
+            <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-3 py-2.5 sm:px-4">
               <div className="flex min-w-0 items-center gap-3">
                 <Link
                   href="/account"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white transition hover:bg-white/20"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white transition hover:bg-white/20"
                 >
-                  <ArrowLeft className="h-5 w-5" />
+                  <ArrowLeft className="h-4 w-4" />
                 </Link>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-white">Video chat</p>
@@ -403,20 +401,31 @@ export default function VideoChat() {
                 </div>
               </div>
 
-              <div className="hidden min-w-[260px] items-center gap-3 rounded-full border border-white/10 bg-white/5 px-3 py-2 md:flex">
-                {matchBadge}
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-white">{matchName}</p>
-                  <p className="truncate text-xs text-white/65">{matchMeta}</p>
+              <div className="order-3 flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:order-2">
+                <div className="rounded-full border border-white/10 bg-white/10 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">
+                  <div className="flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {verificationLane === "verified" ? "Verified only" : "Pending only"}
+                  </div>
+                </div>
+                <div className="min-w-[180px] flex-1 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs text-white/70">
+                  {status === "connected" ? "Live match active" : statusText}
+                </div>
+                <div className="flex min-w-[190px] max-w-full items-center gap-3 rounded-full border border-white/10 bg-white/10 px-2 py-1.5">
+                  <ProfileAvatar src={activeMatch?.avatarUrl} alt="Matched profile" className="h-9 w-9 border-white/10 bg-white/10 text-white/70" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-white">{matchName}</p>
+                    <p className="truncate text-xs text-white/65">{matchMeta}</p>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="order-2 ml-auto flex items-center gap-2 sm:order-3">
                 <select
                   value={effectiveMatchPreference}
                   onChange={handlePreferenceChange}
                   disabled={!canUseGenderFilter}
-                  className="h-11 w-[122px] rounded-full border border-white/10 bg-white/10 px-4 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="h-10 w-[124px] rounded-full border border-white/10 bg-white/10 px-4 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {matchPreferenceOptions.map((option) => (
                     <option key={option.value} value={option.value} className="text-slate-950">
@@ -427,46 +436,19 @@ export default function VideoChat() {
                 {canSubmitReports && status === "connected" && activeMatch?.uid ? (
                   <button
                     onClick={() => setReportOpen(true)}
-                    className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white/75 transition hover:border-red-200/80 hover:bg-red-500/15 hover:text-red-100"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white/75 transition hover:border-red-200/80 hover:bg-red-500/15 hover:text-red-100"
                     title="Report user"
                   >
-                    <AlertTriangle className="h-5 w-5" />
+                    <AlertTriangle className="h-4 w-4" />
                   </button>
                 ) : null}
-                {profileBadge}
+                <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-10 w-10 border-white/10 bg-white/10 text-white/70" />
               </div>
             </div>
           </header>
 
-          <div className="absolute left-3 top-20 z-20 flex flex-wrap items-center gap-2 sm:left-5">
-            <div className="rounded-full border border-white/10 bg-black/45 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-md">
-              {status === "connected" ? "Live" : status === "searching" || status === "requesting" ? "Searching" : "Ready"}
-            </div>
-            <div className="rounded-full border border-white/10 bg-black/45 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80 backdrop-blur-md">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {verificationLane === "verified" ? "Verified only" : "Pending only"}
-              </div>
-            </div>
-          </div>
-
-          <div className="absolute right-3 top-20 z-20 max-w-[270px] rounded-[28px] border border-white/10 bg-black/45 p-4 text-white/80 backdrop-blur-md sm:right-5 md:hidden">
-            <div className="flex items-center gap-3">
-              {matchBadge}
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">{matchName}</p>
-                <p className="truncate text-xs text-white/65">{matchMeta}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="absolute right-3 top-[8.8rem] z-20 hidden max-w-[280px] rounded-[28px] border border-white/10 bg-black/45 p-4 text-white/80 backdrop-blur-md md:block">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Lane status</p>
-            <p className="mt-2 text-sm leading-6 text-white">{statusText}</p>
-          </div>
-
           {localStream ? (
-            <div className="absolute bottom-28 right-3 z-20 w-28 overflow-hidden rounded-[30px] border border-white/15 bg-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.42)] sm:bottom-6 sm:right-6 sm:w-40">
+            <div className="absolute bottom-20 right-3 z-20 w-24 overflow-hidden rounded-[24px] border border-white/15 bg-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.42)] sm:bottom-22 sm:right-4 sm:w-36">
               <div className="relative">
                 <video
                   ref={localVideoRef}
@@ -491,7 +473,7 @@ export default function VideoChat() {
               {status === "idle" && !localStream ? (
                 <button
                   onClick={() => startMediaAndMatch()}
-                  className="flex max-w-md flex-col items-center gap-4 rounded-[34px] border border-white/10 bg-white/[0.07] px-8 py-8 transition hover:border-white/20 hover:bg-white/10"
+                  className="flex max-w-md flex-col items-center gap-4 rounded-[30px] border border-white/[0.12] bg-white/[0.07] px-8 py-8 transition hover:border-white/20 hover:bg-white/10"
                 >
                   <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 text-white">
                     <Camera className="h-8 w-8" />
@@ -499,7 +481,7 @@ export default function VideoChat() {
                   <div className="space-y-2">
                     <span className="block text-2xl font-semibold">Allow camera and start</span>
                     <p className="text-sm leading-6 text-white/70">
-                      Your match status and profile stay in the top bar while the rest of the screen stays focused on the live video stage.
+                      Grant access once and the rest of the screen stays focused on the live stage.
                     </p>
                   </div>
                 </button>
@@ -530,8 +512,8 @@ export default function VideoChat() {
             </div>
           ) : null}
 
-          <div className="absolute inset-x-0 bottom-0 z-20 px-3 py-3 sm:px-5 sm:py-5">
-            <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3 rounded-full border border-white/10 bg-black/50 px-3 py-3 backdrop-blur-md sm:px-4">
+          <footer className="absolute inset-x-0 bottom-0 z-20 border-t border-white/10 bg-[#08101f]/82 backdrop-blur-md">
+            <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-3 py-3 sm:px-4">
               <Link href="/community-guidelines" className="text-xs font-medium text-white/70 transition hover:text-white">
                 Rules
               </Link>
@@ -539,40 +521,40 @@ export default function VideoChat() {
                 <button
                   onClick={toggleMute}
                   disabled={!localStream}
-                  className={`inline-flex h-12 w-12 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     isMuted
                       ? "border-red-200 bg-red-50 text-red-600"
                       : "border-white/10 bg-white/10 text-white hover:bg-white/20"
                   }`}
                   title={isMuted ? "Unmute" : "Mute"}
                 >
-                  {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                  {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
                 </button>
 
                 <button
                   onClick={toggleVideo}
                   disabled={!localStream}
-                  className={`inline-flex h-12 w-12 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50 ${
                     isVideoOff
                       ? "border-red-200 bg-red-50 text-red-600"
                       : "border-white/10 bg-white/10 text-white hover:bg-white/20"
                   }`}
                   title={isVideoOff ? "Turn camera on" : "Turn camera off"}
                 >
-                  {isVideoOff ? <VideoOff className="h-5 w-5" /> : <VideoIcon className="h-5 w-5" />}
+                  {isVideoOff ? <VideoOff className="h-4 w-4" /> : <VideoIcon className="h-4 w-4" />}
                 </button>
 
                 <button
                   onClick={() => moveToNextMatch()}
                   disabled={status === "requesting" || !localStream}
-                  className="inline-flex h-12 items-center gap-2 rounded-full border border-white bg-white px-5 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-white bg-white px-5 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <FastForward className="h-5 w-5" />
+                  <FastForward className="h-4 w-4" />
                   Next
                 </button>
               </div>
             </div>
-          </div>
+          </footer>
         </div>
       </div>
 
