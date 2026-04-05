@@ -188,7 +188,7 @@ function StepPill({
 }) {
   const classes =
     state === "current"
-      ? "border-brand-pink bg-brand-pink hover:bg-brand-pink/80 text-white"
+      ? "border-brand-pink bg-glass border-glass-border text-white"
       : state === "complete"
         ? "border-emerald-200 bg-emerald-500/10 text-emerald-400"
         : "border-glass-border bg-[#f6f4ef] text-muted";
@@ -736,7 +736,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 accept="image/*"
                 onChange={handlePhotoInput}
                 disabled={!sessionActive || Boolean(busyLabel)}
-                className="mt-4 block w-full border border-dashed border-black/15 bg-[#f6f4ef] px-4 py-3 text-sm text-white/80"
+                className="mt-4 block w-full border border-dashed border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm text-white/80"
               />
             </div>
 
@@ -773,7 +773,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 type="button"
                 onClick={() => void captureLivePhoto()}
                 disabled={!sessionActive || !cameraReady || Boolean(busyLabel)}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-brand-pink hover:bg-brand-pink/80 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-glass border-glass-border px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <Camera className="h-4 w-4" />
                 Capture live photo
@@ -863,7 +863,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 type="button"
                 onClick={recordClip}
                 disabled={!draft.photoReady || !sessionActive || !cameraReady || !browserHasRecorder || recording || Boolean(busyLabel)}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-brand-pink hover:bg-brand-pink/80 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-glass border-glass-border px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <Video className="h-4 w-4" />
                 {recording ? "Recording..." : "Record short clip"}
@@ -878,7 +878,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 accept="video/*"
                 onChange={handleClipInput}
                 disabled={!draft.photoReady || !sessionActive || Boolean(busyLabel)}
-                className="mt-4 block w-full border border-dashed border-black/15 bg-[#f6f4ef] px-4 py-3 text-sm text-white/80 disabled:opacity-50"
+                className="mt-4 block w-full border border-dashed border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm text-white/80 disabled:opacity-50"
               />
             </div>
 
@@ -955,7 +955,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
               Edit clip
             </Link>
           </div>
-          <Link href="/account/identity" className="inline-flex w-full items-center justify-center gap-2 bg-brand-pink hover:bg-brand-pink/80 px-4 py-3 text-sm font-semibold text-white">
+          <Link href="/account/identity" className="inline-flex w-full items-center justify-center gap-2 bg-glass border-glass-border px-4 py-3 text-sm font-semibold text-white">
             <RefreshCw className="h-4 w-4" />
             Back to identity workspace
           </Link>

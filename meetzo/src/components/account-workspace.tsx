@@ -619,7 +619,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   const runnerUrl = sessionId && token ? makeRunnerUrl(sessionId, token) : qrSession?.runnerUrl || "";
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-3.75rem)] max-w-6xl flex-col px-2 py-2 text-[92%] sm:min-h-[calc(100dvh-4rem)] sm:px-4 sm:py-4 lg:px-6 lg:py-6">
+    <div style={{ zoom: 0.8 }} className="mx-auto flex min-h-[calc(100dvh-3.75rem)] max-w-6xl flex-col px-2 py-2 text-[92%] sm:min-h-[calc(100dvh-4rem)] sm:px-4 sm:py-4 lg:px-6 lg:py-6">
       <Surface className="shrink-0 overflow-hidden">
         <div className="border-b border-glass-border bg-glass backdrop-blur-md px-3 py-3 sm:px-5 sm:py-4">
           <div className="flex items-start justify-between gap-3 sm:items-center">
@@ -682,7 +682,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                   href={tab.href}
                   className={cn(
                     "inline-flex min-w-fit items-center gap-2 border px-3 py-2 text-xs font-semibold transition sm:px-4 sm:py-2.5 sm:text-sm",
-                    active ? "border-brand-pink bg-brand-pink hover:bg-brand-pink/80 text-white" : "border-glass-border bg-glass backdrop-blur-md text-white hover:bg-glass backdrop-blur-xl",
+                    active ? "border-brand-pink border-2 bg-brand-pink/10 shadow-[0_0_15px_rgba(233,69,96,0.2)] text-brand-pink" : "border-glass-border bg-glass backdrop-blur-md text-white hover:bg-glass backdrop-blur-xl",
                   )}
                 >
                   <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -760,11 +760,11 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                       onChange={(event) => setSelectedGender((event.target.value || "") as ProfileGender | "")}
                       className="mt-3 w-full border border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm text-white outline-none"
                     >
-                      <option value="">Select gender</option>
-                      <option value="woman">Woman</option>
-                      <option value="man">Man</option>
-                      <option value="non_binary">Non-binary</option>
-                      <option value="prefer_not_to_say">Prefer not to say</option>
+                      <option className="bg-slate-900 text-white" value="">Select gender</option>
+                      <option className="bg-slate-900 text-white" value="woman">Woman</option>
+                      <option className="bg-slate-900 text-white" value="man">Man</option>
+                      <option className="bg-slate-900 text-white" value="non_binary">Non-binary</option>
+                      <option className="bg-slate-900 text-white" value="prefer_not_to_say">Prefer not to say</option>
                     </select>
                     <p className="mt-2 text-sm leading-6 text-muted">This is saved to your account before verification starts.</p>
                   </div>
@@ -791,7 +791,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                       onClick={() => setVerificationMode(mode.value)}
                       className={cn(
                         "border p-4 text-left transition sm:p-5",
-                        verificationMode === mode.value ? "border-brand-pink bg-brand-pink hover:bg-brand-pink/80 text-white" : "border-glass-border bg-glass backdrop-blur-md text-white hover:bg-glass backdrop-blur-xl",
+                        verificationMode === mode.value ? "border-brand-pink border-2 bg-brand-pink/10 shadow-[0_0_15px_rgba(233,69,96,0.2)] text-brand-pink" : "border-glass-border bg-glass backdrop-blur-md text-white hover:bg-glass backdrop-blur-xl",
                       )}
                     >
                       <p className="text-base font-semibold sm:text-lg">{mode.title}</p>
@@ -810,7 +810,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                   {startingVerification ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ScanFace className="h-4 w-4" />}
                   {verificationMode === "instant" ? "Continue now" : "Generate QR"}
                 </button>
-                <Link href="/account/settings" className="inline-flex items-center justify-center border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5">
+                <Link href="/account/settings" className="inline-flex items-center justify-center border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-glass/10/5">
                   Account settings
                 </Link>
               </div>
@@ -875,7 +875,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     type="button"
                     onClick={copyRunnerLink}
                     disabled={!runnerUrl}
-                    className="inline-flex items-center justify-center gap-2 border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-glass/10/5 disabled:opacity-50"
                   >
                     <Copy className="h-4 w-4" />
                     {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy link"}
@@ -942,7 +942,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     value={profile.canUseGenderFilter ? editableMatchPreference : "everyone"}
                     onChange={(event) => setEditableMatchPreference(event.target.value as MatchPreference)}
                     disabled={!profile.canUseGenderFilter}
-                    className="w-full border border-glass-border bg-glass backdrop-blur-md px-4 py-3 text-sm text-white font-medium outline-none disabled:bg-white/10 disabled:text-muted/70"
+                    className="w-full border border-glass-border bg-glass backdrop-blur-md px-4 py-3 text-sm text-white font-medium outline-none disabled:bg-glass/10 disabled:text-muted/70"
                   >
                     {matchPreferenceOptions.map((option) => (
                       <option key={option.value} value={option.value}>

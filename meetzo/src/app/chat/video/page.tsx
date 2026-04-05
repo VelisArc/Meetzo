@@ -382,7 +382,7 @@ export default function VideoChat() {
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-[#08101f] text-white">
+      <div className="flex h-dvh flex-col bg-background  text-white" style={{ zoom: 0.75 }}>
         <div className="relative flex-1 overflow-hidden">
           <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(148,163,184,0.14),transparent_42%),linear-gradient(180deg,rgba(8,16,31,0.18),rgba(8,16,31,0.76))]" />
@@ -429,7 +429,7 @@ export default function VideoChat() {
                   value={effectiveMatchPreference}
                   onChange={handlePreferenceChange}
                   disabled={!canUseGenderFilter}
-                  className="h-9 w-[112px] rounded-full border border-white/10 bg-glass backdrop-blur-xl/10 px-3 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-[124px] sm:px-4"
+                  className="h-9 w-[112px] rounded-full border border-white/10 bg-slate-900 shadow-xl border-glass-border backdrop-blur-xl/10 px-3 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-[124px] sm:px-4"
                 >
                   {matchPreferenceOptions.map((option) => (
                     <option key={option.value} value={option.value} className="text-white font-medium">
@@ -507,7 +507,7 @@ export default function VideoChat() {
                   <button
                     onClick={() => moveToNextMatch()}
                     disabled={!localStream}
-                    className="rounded-full border border-white bg-glass backdrop-blur-xl px-6 py-3 text-sm font-semibold text-white font-medium transition hover:bg-white/10/10 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="rounded-full border border-white bg-glass backdrop-blur-xl px-6 py-3 text-sm font-semibold text-white font-medium transition hover:bg-glass/10/10 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Match new person
                   </button>
@@ -551,7 +551,7 @@ export default function VideoChat() {
                 <button
                   onClick={() => moveToNextMatch()}
                   disabled={status === "requesting" || !localStream}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white bg-glass backdrop-blur-xl px-4 text-sm font-semibold text-white font-medium transition hover:bg-white/10/10 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:gap-2 sm:px-5"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white bg-glass backdrop-blur-xl px-4 text-sm font-semibold text-white font-medium transition hover:bg-glass/10/10 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:gap-2 sm:px-5"
                 >
                   <FastForward className="h-4 w-4" />
                   Next

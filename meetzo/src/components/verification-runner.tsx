@@ -615,7 +615,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
           <p className="mt-3 text-sm leading-7">{error}</p>
           <Link
             href="/account"
-            className="mt-6 inline-flex rounded-full bg-brand-pink hover:bg-brand-pink/80 px-5 py-3 text-sm font-semibold text-white"
+            className="mt-6 inline-flex rounded-full bg-glass border-glass-border px-5 py-3 text-sm font-semibold text-white"
           >
             Return to account
           </Link>
@@ -733,7 +733,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                    accept="image/*"
                    onChange={handlePhotoChange}
                    disabled={!sessionReady || submitting || preparingPhoto}
-                   className="mt-4 block w-full rounded-2xl border border-dashed border-black/15 bg-glass backdrop-blur-xl px-4 py-3 text-sm text-white/80"
+                   className="mt-4 block w-full rounded-2xl border border-dashed border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm text-white/80"
                  />
                 <button
                    type="button"
@@ -795,7 +795,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
               </div>
             </div>
 
-            <div className="mx-auto mt-5 max-w-lg overflow-hidden rounded-[1.6rem] border border-glass-border bg-brand-pink hover:bg-brand-pink/80">
+            <div className="mx-auto mt-5 max-w-lg overflow-hidden rounded-[1.6rem] border border-glass-border bg-slate-950">
               <video
                 ref={liveVideoRef}
                 autoPlay
@@ -834,7 +834,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 type="button"
                 onClick={recordClip}
                 disabled={!sessionReady || !cameraReady || !browserHasRecorder || recording || submitting || preparingPhoto}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-pink hover:bg-brand-pink/80 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-glass border-glass-border px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Video className="h-4 w-4" />
                 {recording ? "Recording..." : browserHasRecorder ? "Record short clip" : "Upload clip instead"}
@@ -851,7 +851,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 accept="video/*"
                 onChange={handleVideoUploadChange}
                 disabled={!sessionReady || submitting || recording || preparingPhoto || preparingVideoUpload}
-                className="mt-4 block w-full rounded-2xl border border-dashed border-black/15 bg-glass backdrop-blur-xl px-4 py-3 text-sm text-white/80"
+                className="mt-4 block w-full rounded-2xl border border-dashed border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm text-white/80"
               />
               {preparingVideoUpload ? (
                 <p className="mt-3 flex items-center gap-2 text-sm text-muted">

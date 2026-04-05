@@ -630,7 +630,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={createSecureSession}
                     disabled={verificationBlocked || creatingSession || genderRequired}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-pink hover:bg-brand-pink/80 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-glass border-glass-border px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {creatingSession ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}
                     {session ? "Fresh link" : "Create link"}
@@ -676,7 +676,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={openPrivateLinkInCurrentTab}
                     disabled={!sessionLink}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-pink hover:bg-brand-pink/80 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-glass border-glass-border px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Link2 className="h-4 w-4" />
                     Open here

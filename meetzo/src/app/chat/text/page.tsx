@@ -314,13 +314,13 @@ export default function TextChat() {
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-[#faf8f3] text-white">
+      <div className="flex h-dvh flex-col bg-background  text-white" style={{ zoom: 0.75 }}>
         <header className="border-b border-glass-border bg-glass backdrop-blur-xl">
           <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2.5">
             <div className="flex min-w-0 items-center gap-3">
               <Link
                 href="/account"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-glass-border bg-[#f6f4ef] text-white transition hover:bg-white/10/10 sm:h-10 sm:w-10"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-glass-border bg-glass backdrop-blur-md text-white transition hover:bg-glass/10/10 sm:h-10 sm:w-10"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
@@ -333,13 +333,13 @@ export default function TextChat() {
             </div>
 
             <div className="order-3 flex basis-full items-center gap-2 overflow-x-auto pt-0.5 sm:order-2 sm:min-w-0 sm:flex-1 sm:basis-auto sm:flex-wrap sm:overflow-visible sm:pt-0">
-              <div className="rounded-full border border-[#edd7cb] bg-[#fff4ed] px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] whitespace-nowrap text-brand-cyan sm:px-3 sm:py-2 sm:text-[10px]">
+              <div className="rounded-full border border-brand-pink/20 bg-glass px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] whitespace-nowrap text-brand-cyan sm:px-3 sm:py-2 sm:text-[10px]">
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   {verificationLane === "verified" ? "Verified only" : "Pending only"}
                 </div>
               </div>
-              <div className="rounded-full border border-glass-border bg-[#f6f4ef] px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-muted sm:min-w-[180px] sm:flex-1 sm:px-4 sm:py-2 sm:text-xs">
+              <div className="rounded-full border border-glass-border bg-glass backdrop-blur-md px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-muted sm:min-w-[180px] sm:flex-1 sm:px-4 sm:py-2 sm:text-xs">
                 <span className="sm:hidden">{compactStatusLabel}</span>
                 <span className="hidden sm:inline">{status === "connected" ? "Live match active" : statusText}</span>
               </div>
@@ -357,7 +357,7 @@ export default function TextChat() {
                 value={effectiveMatchPreference}
                 onChange={handlePreferenceChange}
                 disabled={!canUseGenderFilter}
-                className="h-9 w-[112px] rounded-full border border-glass-border bg-[#f6f4ef] px-3 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-muted/70 sm:h-10 sm:w-[124px] sm:px-4"
+                className="h-9 w-[112px] rounded-full border border-glass-border bg-slate-900 shadow-xl border-glass-border backdrop-blur-md px-3 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:bg-glass/10 disabled:text-muted/70 sm:h-10 sm:w-[124px] sm:px-4"
               >
                 {matchPreferenceOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -374,7 +374,7 @@ export default function TextChat() {
                   <AlertTriangle className="h-4 w-4" />
                 </button>
               ) : null}
-              <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-9 w-9 border-white bg-[#f7efe8] sm:h-10 sm:w-10" />
+              <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-9 w-9 border-white bg-glass sm:h-10 sm:w-10" />
             </div>
           </div>
         </header>
@@ -447,7 +447,7 @@ export default function TextChat() {
 
             <button
               onClick={() => startNewSearch()}
-              className="inline-flex h-10 min-w-[78px] items-center justify-center gap-1.5 rounded-full border border-glass-border bg-[#f6f4ef] px-3 text-brand-cyan transition-colors hover:bg-[#fff1e8] sm:h-11 sm:min-w-[92px] sm:gap-2 sm:px-4"
+              className="inline-flex h-10 min-w-[78px] items-center justify-center gap-1.5 rounded-full border border-glass-border bg-glass backdrop-blur-md px-3 text-brand-cyan transition-colors hover:bg-background sm:h-11 sm:min-w-[92px] sm:gap-2 sm:px-4"
             >
               <FastForward className="h-4 w-4" />
               <span className="text-xs font-bold uppercase tracking-wider">Next</span>
@@ -468,7 +468,7 @@ export default function TextChat() {
                         : "Waiting for another pending user..."
                       : "Press Next to reconnect"
                 }
-                className="h-full flex-1 rounded-full border border-glass-border bg-[#f6f4ef] px-4 text-sm text-white placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-[#e0b19f] disabled:opacity-50 sm:px-5"
+                className="h-full flex-1 rounded-full border border-glass-border bg-glass backdrop-blur-md px-4 text-sm text-white placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-pink/50 disabled:opacity-50 sm:px-5"
               />
               <button
                 type="submit"
