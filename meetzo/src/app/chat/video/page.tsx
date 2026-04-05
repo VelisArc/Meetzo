@@ -382,7 +382,7 @@ export default function VideoChat() {
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-background  text-white" style={{ zoom: 0.75 }}>
+      <div className="flex h-dvh flex-col bg-background  text-white">
         <div className="relative flex-1 overflow-hidden">
           <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(148,163,184,0.14),transparent_42%),linear-gradient(180deg,rgba(8,16,31,0.18),rgba(8,16,31,0.76))]" />

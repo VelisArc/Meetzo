@@ -314,7 +314,7 @@ export default function TextChat() {
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-background  text-white" style={{ zoom: 0.75 }}>
+      <div className="flex h-dvh flex-col bg-background  text-white">
         <header className="border-b border-glass-border bg-glass backdrop-blur-xl">
           <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2.5">
             <div className="flex min-w-0 items-center gap-3">
