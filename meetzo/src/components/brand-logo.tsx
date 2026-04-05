@@ -30,13 +30,13 @@ export function BrandLogo({
         className={["h-11 w-11 object-contain", markClassName].filter(Boolean).join(" ")}
       />
       <div>
-        <span className={["block font-heading text-lg font-semibold tracking-tight text-slate-950", titleClassName].filter(Boolean).join(" ")}>
+        <span className={["block font-heading text-lg font-bold tracking-tight text-white drop-shadow-md", titleClassName].filter(Boolean).join(" ")}>
           Meetzo
         </span>
         {showTagline ? (
           <span
             className={[
-              "hidden text-[11px] font-medium uppercase tracking-[0.22em] text-slate-400 sm:block",
+              "hidden text-[11px] font-semibold uppercase tracking-[0.25em] text-cyan-400 sm:block drop-shadow-sm",
               taglineClassName,
             ]
               .filter(Boolean)
