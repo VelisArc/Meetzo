@@ -314,40 +314,40 @@ export default function TextChat() {
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-[#faf8f3] text-slate-900">
-        <header className="border-b border-black/10 bg-white">
+      <div className="flex h-dvh flex-col bg-[#faf8f3] text-white">
+        <header className="border-b border-glass-border bg-glass backdrop-blur-xl">
           <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2.5">
             <div className="flex min-w-0 items-center gap-3">
               <Link
                 href="/account"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-[#f6f4ef] text-slate-900 transition hover:bg-slate-100 sm:h-10 sm:w-10"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-glass-border bg-[#f6f4ef] text-white transition hover:bg-white/10/10 sm:h-10 sm:w-10"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-950">Text chat</p>
-                <p className="hidden truncate text-xs text-slate-500 sm:block">
+                <p className="truncate text-sm font-semibold text-white font-medium">Text chat</p>
+                <p className="hidden truncate text-xs text-muted sm:block">
                   {verificationLane === "verified" ? "Verified lane" : "Pending lane"}
                 </p>
               </div>
             </div>
 
             <div className="order-3 flex basis-full items-center gap-2 overflow-x-auto pt-0.5 sm:order-2 sm:min-w-0 sm:flex-1 sm:basis-auto sm:flex-wrap sm:overflow-visible sm:pt-0">
-              <div className="rounded-full border border-[#edd7cb] bg-[#fff4ed] px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] whitespace-nowrap text-[#ab5a3c] sm:px-3 sm:py-2 sm:text-[10px]">
+              <div className="rounded-full border border-[#edd7cb] bg-[#fff4ed] px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] whitespace-nowrap text-brand-cyan sm:px-3 sm:py-2 sm:text-[10px]">
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   {verificationLane === "verified" ? "Verified only" : "Pending only"}
                 </div>
               </div>
-              <div className="rounded-full border border-black/10 bg-[#f6f4ef] px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-slate-500 sm:min-w-[180px] sm:flex-1 sm:px-4 sm:py-2 sm:text-xs">
+              <div className="rounded-full border border-glass-border bg-[#f6f4ef] px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-muted sm:min-w-[180px] sm:flex-1 sm:px-4 sm:py-2 sm:text-xs">
                 <span className="sm:hidden">{compactStatusLabel}</span>
                 <span className="hidden sm:inline">{status === "connected" ? "Live match active" : statusText}</span>
               </div>
-              <div className="flex min-w-[148px] items-center gap-2 rounded-full border border-black/10 bg-white px-2 py-1.5 sm:min-w-[190px] sm:max-w-full sm:gap-3">
+              <div className="flex min-w-[148px] items-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-2 py-1.5 sm:min-w-[190px] sm:max-w-full sm:gap-3">
                 <ProfileAvatar src={activeMatch?.avatarUrl} alt="Matched profile" className="h-8 w-8 sm:h-9 sm:w-9" />
                 <div className="min-w-0">
-                  <p className="truncate text-[13px] font-semibold text-slate-950 sm:text-sm">{matchName}</p>
-                  <p className="hidden truncate text-xs text-slate-500 sm:block">{matchMeta}</p>
+                  <p className="truncate text-[13px] font-semibold text-white font-medium sm:text-sm">{matchName}</p>
+                  <p className="hidden truncate text-xs text-muted sm:block">{matchMeta}</p>
                 </div>
               </div>
             </div>
@@ -357,7 +357,7 @@ export default function TextChat() {
                 value={effectiveMatchPreference}
                 onChange={handlePreferenceChange}
                 disabled={!canUseGenderFilter}
-                className="h-9 w-[112px] rounded-full border border-black/10 bg-[#f6f4ef] px-3 text-sm font-medium text-slate-900 outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 sm:h-10 sm:w-[124px] sm:px-4"
+                className="h-9 w-[112px] rounded-full border border-glass-border bg-[#f6f4ef] px-3 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-muted/70 sm:h-10 sm:w-[124px] sm:px-4"
               >
                 {matchPreferenceOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -368,7 +368,7 @@ export default function TextChat() {
               {canSubmitReports && status === "connected" && activeMatch?.uid ? (
                 <button
                   onClick={() => setReportOpen(true)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-500 sm:h-10 sm:w-10"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-glass-border bg-glass backdrop-blur-xl text-muted transition hover:border-red-200 hover:bg-red-500/10 hover:text-red-500 sm:h-10 sm:w-10"
                   title="Report user"
                 >
                   <AlertTriangle className="h-4 w-4" />
@@ -383,11 +383,11 @@ export default function TextChat() {
           <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col">
             {status === "searching" && messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-black/10 bg-white text-[#ab5a3c] shadow-[0_10px_24px_rgba(171,90,60,0.12)] sm:h-14 sm:w-14">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-glass-border bg-glass backdrop-blur-xl text-brand-cyan shadow-[0_10px_24px_rgba(171,90,60,0.12)] sm:h-14 sm:w-14">
                   <Activity className="h-5 w-5 animate-spin" />
                 </div>
-                <p className="mt-4 font-heading text-2xl font-semibold text-slate-950 sm:mt-5 sm:text-3xl">{statusText}</p>
-                <p className="mt-2 max-w-md text-sm leading-6 text-slate-500 sm:mt-3 sm:leading-7">
+                <p className="mt-4 font-heading text-lg font-semibold text-white font-medium sm:mt-5 sm:text-xl">{statusText}</p>
+                <p className="mt-2 max-w-md text-sm leading-6 text-muted sm:mt-3 sm:leading-7">
                   {verificationLane === "verified"
                     ? "Only verified profiles are searched here."
                     : "Only pending signed-in profiles are searched here."}
@@ -405,15 +405,15 @@ export default function TextChat() {
                       className={`flex w-full ${isSystem ? "justify-center" : mine ? "justify-end" : "justify-start"}`}
                     >
                       {isSystem ? (
-                          <div className="max-w-[90%] rounded-full border border-black/10 bg-white px-4 py-2 text-center text-xs font-medium text-slate-500">
+                          <div className="max-w-[90%] rounded-full border border-glass-border bg-glass backdrop-blur-xl px-4 py-2 text-center text-xs font-medium text-muted">
                             {message.text}
                           </div>
                         ) : (
                           <div
                             className={`max-w-[88%] rounded-[22px] px-3.5 py-2.5 shadow-sm sm:max-w-[min(42rem,84%)] sm:px-4 sm:py-3 ${
                               mine
-                                ? "rounded-br-md bg-slate-950 text-white"
-                                : "rounded-bl-md border border-black/10 bg-white text-slate-900"
+                                ? "rounded-br-md bg-brand-pink hover:bg-brand-pink/80 text-white"
+                                : "rounded-bl-md border border-glass-border bg-glass backdrop-blur-xl text-white"
                             }`}
                           >
                             <p className="break-words text-sm leading-6">{message.text}</p>
@@ -425,7 +425,7 @@ export default function TextChat() {
 
                 {isTyping ? (
                   <div className="flex w-full justify-start">
-                    <div className="flex w-fit gap-2 rounded-full border border-black/10 bg-white px-4 py-3.5 sm:px-5 sm:py-4">
+                    <div className="flex w-fit gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-4 py-3.5 sm:px-5 sm:py-4">
                       <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
                       <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
                       <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
@@ -439,15 +439,15 @@ export default function TextChat() {
           </div>
         </main>
 
-        <footer className="border-t border-black/10 bg-white">
+        <footer className="border-t border-glass-border bg-glass backdrop-blur-xl">
           <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2.5">
-            <Link href="/community-guidelines" className="hidden text-xs font-medium text-slate-500 transition hover:text-slate-900 sm:inline">
+            <Link href="/community-guidelines" className="hidden text-xs font-medium text-muted transition hover:text-white sm:inline">
               Rules
             </Link>
 
             <button
               onClick={() => startNewSearch()}
-              className="inline-flex h-10 min-w-[78px] items-center justify-center gap-1.5 rounded-full border border-black/10 bg-[#f6f4ef] px-3 text-[#ab5a3c] transition-colors hover:bg-[#fff1e8] sm:h-11 sm:min-w-[92px] sm:gap-2 sm:px-4"
+              className="inline-flex h-10 min-w-[78px] items-center justify-center gap-1.5 rounded-full border border-glass-border bg-[#f6f4ef] px-3 text-brand-cyan transition-colors hover:bg-[#fff1e8] sm:h-11 sm:min-w-[92px] sm:gap-2 sm:px-4"
             >
               <FastForward className="h-4 w-4" />
               <span className="text-xs font-bold uppercase tracking-wider">Next</span>
@@ -468,12 +468,12 @@ export default function TextChat() {
                         : "Waiting for another pending user..."
                       : "Press Next to reconnect"
                 }
-                className="h-full flex-1 rounded-full border border-black/10 bg-[#f6f4ef] px-4 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#e0b19f] disabled:opacity-50 sm:px-5"
+                className="h-full flex-1 rounded-full border border-glass-border bg-[#f6f4ef] px-4 text-sm text-white placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-[#e0b19f] disabled:opacity-50 sm:px-5"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || status !== "connected"}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950 text-white transition hover:bg-slate-800 disabled:opacity-50 sm:h-11 sm:w-11"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-pink hover:bg-brand-pink/80 text-white transition hover:bg-brand-pink/80 disabled:opacity-50 sm:h-11 sm:w-11"
               >
                 <Send className="h-4 w-4" />
               </button>

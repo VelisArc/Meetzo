@@ -450,23 +450,23 @@ export function IdentityVerificationStudio({
 
   return (
     <div className="space-y-6">
-      <section className="overflow-hidden rounded-[2rem] border border-black/10 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.06)]">
-        <div className="grid gap-6 border-b border-black/10 bg-[radial-gradient(circle_at_top_left,_rgba(208,98,66,0.12),_transparent_34%),linear-gradient(180deg,#fffaf6_0%,#ffffff_100%)] px-6 py-7 sm:px-8 xl:grid-cols-[1.02fr_0.98fr]">
+      <section className="overflow-hidden rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl shadow-[0_30px_90px_rgba(15,23,42,0.06)]">
+        <div className="grid gap-6 border-b border-glass-border bg-[radial-gradient(circle_at_top_left,_rgba(208,98,66,0.12),_transparent_34%),linear-gradient(180deg,#fffaf6_0%,#ffffff_100%)] px-6 py-7 sm:px-8 xl:grid-cols-[1.02fr_0.98fr]">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#f2ddd3] bg-white/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#ab5a3c]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#f2ddd3] bg-glass backdrop-blur-xl/90 px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-brand-cyan">
               <ScanFace className="h-4 w-4" />
               Identity tools
             </div>
-            <h2 className="mt-4 max-w-2xl font-heading text-4xl font-semibold tracking-tight text-slate-950">
+            <h2 className="mt-4 max-w-2xl font-heading text-lg font-semibold tracking-tight text-white font-medium">
               Open identity setup when you need it.
             </h2>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600">Create one private link, then finish on desktop or mobile without cluttering the rest of your account.</p>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-muted">Create one private link, then finish on desktop or mobile without cluttering the rest of your account.</p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
-            <div className="rounded-[1.5rem] border border-black/10 bg-white/90 p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Current state</p>
-              <p className="mt-3 text-lg font-semibold text-slate-950">
+            <div className="rounded-[1.5rem] border border-glass-border bg-glass backdrop-blur-xl/90 p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">Current state</p>
+              <p className="mt-3 text-lg font-semibold text-white font-medium">
                 {profile.moderationStatus === "banned"
                   ? "Blocked"
                   : profile.moderationStatus === "verification_suspended"
@@ -476,29 +476,29 @@ export function IdentityVerificationStudio({
                       : "Pending"}
               </p>
             </div>
-            <div className="rounded-[1.5rem] border border-black/10 bg-white/90 p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Avatar rule</p>
-              <p className="mt-3 text-lg font-semibold text-slate-950">{profile.avatarLocked ? "Locked" : "Locks on success"}</p>
+            <div className="rounded-[1.5rem] border border-glass-border bg-glass backdrop-blur-xl/90 p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">Avatar rule</p>
+              <p className="mt-3 text-lg font-semibold text-white font-medium">{profile.avatarLocked ? "Locked" : "Locks on success"}</p>
             </div>
-            <div className="rounded-[1.5rem] border border-black/10 bg-white/90 p-5">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Review path</p>
-              <p className="mt-3 text-lg font-semibold text-slate-950">Cloud backend</p>
+            <div className="rounded-[1.5rem] border border-glass-border bg-glass backdrop-blur-xl/90 p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">Review path</p>
+              <p className="mt-3 text-lg font-semibold text-white font-medium">Cloud backend</p>
             </div>
           </div>
         </div>
 
-        <div className="px-6 py-6 sm:px-8">
+        <div className="px-4 py-4 sm:px-8">
           <div className="grid gap-4 lg:grid-cols-3">
             {sessionCards.map((card) => (
               <div
                 key={card.label}
                 className={cn(
                   "rounded-[1.5rem] border p-5",
-                  card.ready ? "border-emerald-200 bg-emerald-50/70" : "border-black/10 bg-[#fcfaf7]",
+                  card.ready ? "border-emerald-200 bg-emerald-500/10" : "border-glass-border bg-glass backdrop-blur-md",
                 )}
               >
-                <p className="text-sm font-semibold text-slate-950">{card.label}</p>
-                <p className="mt-3 text-sm leading-6 text-slate-600">{card.detail}</p>
+                <p className="text-sm font-semibold text-white font-medium">{card.label}</p>
+                <p className="mt-3 text-sm leading-6 text-muted">{card.detail}</p>
               </div>
             ))}
           </div>
@@ -507,34 +507,34 @@ export function IdentityVerificationStudio({
 
       <div className="grid gap-6 2xl:grid-cols-[1.05fr_0.95fr]">
         <div className="space-y-6">
-          <section className="rounded-[2rem] border border-black/10 bg-white p-6 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-8">
+          <section className="rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Identity details</p>
-                <h3 className="mt-2 font-heading text-3xl font-semibold tracking-tight text-slate-950">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted">Identity details</p>
+                <h3 className="mt-2 font-heading text-xl font-semibold tracking-tight text-white font-medium">
                   Save details and unlock the workspace.
                 </h3>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
                   Keep profile details, current identity facts, and verification access together in one place.
                 </p>
               </div>
-              <div className="rounded-full border border-black/10 bg-[#fcfaf7] px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+              <div className="rounded-full border border-glass-border bg-glass backdrop-blur-md px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
                 {session?.status === "pending" ? "Session live" : "Workspace idle"}
               </div>
             </div>
 
             <div className="mt-6 grid gap-5 xl:grid-cols-[0.95fr_1.05fr]">
-              <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <label className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <ShieldCheck className="h-4 w-4 text-[#d06242]" />
+              <div className="rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <label className="flex items-center gap-2 text-sm font-semibold text-white">
+                  <ShieldCheck className="h-4 w-4 text-brand-pink" />
                   Profile gender
                 </label>
-                <p className="mt-2 text-sm leading-6 text-slate-600">Used for your profile and matching rules. Pick one before session controls unlock.</p>
+                <p className="mt-2 text-sm leading-6 text-muted">Used for your profile and matching rules. Pick one before session controls unlock.</p>
                 <select
                   value={selectedGender}
                   onChange={(event) => setSelectedGender((event.target.value || "") as VerificationGenderChoice)}
                   disabled={verificationBlocked || creatingSession}
-                  className="mt-4 w-full rounded-2xl border border-black/10 bg-white px-4 py-3 text-base text-slate-900 outline-none transition focus:border-[#e6b29d] sm:text-sm"
+                  className="mt-4 w-full rounded-2xl border border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-base text-white outline-none transition focus:border-[#e6b29d] sm:text-sm"
                 >
                   <option value="">Select gender</option>
                   {genderOptions.map((option) => (
@@ -544,26 +544,26 @@ export function IdentityVerificationStudio({
                   ))}
                 </select>
                 {genderRequired ? (
-                  <p className="mt-3 text-sm font-medium text-amber-700">Session controls stay locked until you choose a gender value.</p>
+                  <p className="mt-3 text-sm font-medium text-amber-400">Session controls stay locked until you choose a gender value.</p>
                 ) : null}
                 <button
                   type="button"
                   onClick={saveIdentityDetails}
                   disabled={verificationBlocked || savingIdentity || !selectedGender}
-                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {savingIdentity ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
                   {savingIdentity ? "Saving..." : "Save details"}
                 </button>
               </div>
 
-              <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="text-sm font-semibold text-slate-900">Current identity facts</p>
+              <div className="rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <p className="text-sm font-semibold text-white">Current identity facts</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {identityFacts.map((fact) => (
-                    <div key={fact.label} className="border border-black/10 bg-white p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">{fact.label}</p>
-                      <p className="mt-3 text-sm font-semibold text-slate-950">{fact.value}</p>
+                    <div key={fact.label} className="border border-glass-border bg-glass backdrop-blur-xl p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{fact.label}</p>
+                      <p className="mt-3 text-sm font-semibold text-white font-medium">{fact.value}</p>
                     </div>
                   ))}
                 </div>
@@ -571,13 +571,13 @@ export function IdentityVerificationStudio({
             </div>
 
             {profile.avatarUrl ? (
-              <div className="mt-5 rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-4">
+              <div className="mt-5 rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-4">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-slate-950">Current locked photo</p>
-                    <p className="text-sm text-slate-500">Changing it requires a new verification.</p>
+                    <p className="text-sm font-semibold text-white font-medium">Current locked photo</p>
+                    <p className="text-sm text-muted">Changing it requires a new verification.</p>
                   </div>
-                  <div className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  <div className="rounded-full border border-glass-border bg-glass backdrop-blur-xl px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
                     {profile.avatarLocked ? "Locked" : "Open"}
                   </div>
                 </div>
@@ -593,14 +593,14 @@ export function IdentityVerificationStudio({
             ) : null}
           </section>
 
-          <section className="rounded-[2rem] border border-black/10 bg-white p-6 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-8">
+          <section className="rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Verification routes</p>
-                <h3 className="mt-2 font-heading text-3xl font-semibold tracking-tight text-slate-950">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted">Verification routes</p>
+                <h3 className="mt-2 font-heading text-xl font-semibold tracking-tight text-white font-medium">
                   Choose how you want to verify.
                 </h3>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
                   Create a secure session, then continue in the current tab, a new tab, or on your phone.
                 </p>
               </div>
@@ -608,8 +608,8 @@ export function IdentityVerificationStudio({
                 className={cn(
                   "rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em]",
                   browserHasCameraAccess
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-amber-200 bg-amber-50 text-amber-700",
+                    ? "border-emerald-200 bg-emerald-500/10 text-emerald-400"
+                    : "border-amber-200 bg-amber-500/10 text-amber-400",
                 )}
               >
                 {browserHasCameraAccess ? "Camera-capable browser" : "Phone handoff recommended"}
@@ -617,12 +617,12 @@ export function IdentityVerificationStudio({
             </div>
 
             <div className="mt-6 grid gap-5 xl:grid-cols-2">
-              <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-                  <Sparkles className="h-4 w-4 text-[#d06242]" />
+              <div className="rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <p className="flex items-center gap-2 text-sm font-semibold text-white font-medium">
+                  <Sparkles className="h-4 w-4 text-brand-pink" />
                   Session controls
                 </p>
-                <p className="mt-3 text-sm leading-6 text-slate-600">
+                <p className="mt-3 text-sm leading-6 text-muted">
                   {genderRequired ? "Choose profile gender first." : "Create, refresh, or clear the current secure session."}
                 </p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -630,7 +630,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={createSecureSession}
                     disabled={verificationBlocked || creatingSession || genderRequired}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-pink hover:bg-brand-pink/80 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {creatingSession ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />}
                     {session ? "Fresh link" : "Create link"}
@@ -639,7 +639,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={refreshSessionStatus}
                     disabled={!session || refreshingSession}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {refreshingSession ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
                     Refresh status
@@ -648,7 +648,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={copyPrivateLink}
                     disabled={!sessionLink}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Copy className="h-4 w-4" />
                     {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy link"}
@@ -657,7 +657,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={clearSessionWorkspace}
                     disabled={!session && !sessionLink && !qrCodeDataUrl}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RotateCcw className="h-4 w-4" />
                     Clear workspace
@@ -665,18 +665,18 @@ export function IdentityVerificationStudio({
                 </div>
               </div>
 
-              <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-                  <Camera className="h-4 w-4 text-[#d06242]" />
+              <div className="rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <p className="flex items-center gap-2 text-sm font-semibold text-white font-medium">
+                  <Camera className="h-4 w-4 text-brand-pink" />
                   Same-device flow
                 </p>
-                <p className="mt-3 text-sm leading-6 text-slate-600">Launch the full runner and upload everything directly there.</p>
+                <p className="mt-3 text-sm leading-6 text-muted">Launch the full runner and upload everything directly there.</p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={openPrivateLinkInCurrentTab}
                     disabled={!sessionLink}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-pink hover:bg-brand-pink/80 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Link2 className="h-4 w-4" />
                     Open here
@@ -685,14 +685,14 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={openPrivateLink}
                     disabled={!sessionLink}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ExternalLink className="h-4 w-4" />
                     Open in new tab
                   </button>
                 </div>
-                <div className="mt-5 border border-black/10 bg-white p-4 text-sm leading-6 text-slate-600">
-                  <p className="font-semibold text-slate-950">Runner tools you can use directly</p>
+                <div className="mt-5 border border-glass-border bg-glass backdrop-blur-xl p-4 text-sm leading-6 text-muted">
+                  <p className="font-semibold text-white font-medium">Runner tools you can use directly</p>
                   <div className="mt-3 space-y-2">
                     {runnerTools.map((tool, index) => (
                       <p key={tool}>
@@ -705,14 +705,14 @@ export function IdentityVerificationStudio({
             </div>
 
             <div className="mt-5 grid gap-5 xl:grid-cols-2">
-              <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-                  <Smartphone className="h-4 w-4 text-[#d06242]" />
+              <div className="rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <p className="flex items-center gap-2 text-sm font-semibold text-white font-medium">
+                  <Smartphone className="h-4 w-4 text-brand-pink" />
                   Phone handoff
                 </p>
-                <p className="mt-3 text-sm leading-6 text-slate-600">Scan from your phone to open the same private session there.</p>
+                <p className="mt-3 text-sm leading-6 text-muted">Scan from your phone to open the same private session there.</p>
 
-                <div className="mt-5 flex min-h-[250px] items-center justify-center rounded-[1.4rem] border border-dashed border-black/10 bg-white p-4">
+                <div className="mt-5 flex min-h-[250px] items-center justify-center rounded-[1.4rem] border border-dashed border-glass-border bg-glass backdrop-blur-xl p-4">
                   {qrCodeDataUrl ? (
                     <Image
                       src={qrCodeDataUrl}
@@ -723,33 +723,33 @@ export function IdentityVerificationStudio({
                       className="h-56 w-56 rounded-2xl"
                     />
                   ) : (
-                    <div className="text-center text-sm leading-6 text-slate-500">
+                    <div className="text-center text-sm leading-6 text-muted">
                       {sessionLink ? "QR unavailable. Use the secure link buttons instead." : "Create a secure link to generate the QR code."}
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="rounded-[1.6rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-                  <Upload className="h-4 w-4 text-[#d06242]" />
+              <div className="rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <p className="flex items-center gap-2 text-sm font-semibold text-white font-medium">
+                  <Upload className="h-4 w-4 text-brand-pink" />
                   Direct verification checklist
                 </p>
-                <p className="mt-3 text-sm leading-6 text-slate-600">
+                <p className="mt-3 text-sm leading-6 text-muted">
                   Everything below happens inside the runner after you open it from here.
                 </p>
                 <div className="mt-5 space-y-3">
-                  <div className="border border-black/10 bg-white p-4">
-                    <p className="text-sm font-semibold text-slate-950">Photo</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">Upload a saved image or capture a live photo.</p>
+                  <div className="border border-glass-border bg-glass backdrop-blur-xl p-4">
+                    <p className="text-sm font-semibold text-white font-medium">Photo</p>
+                    <p className="mt-2 text-sm leading-6 text-muted">Upload a saved image or capture a live photo.</p>
                   </div>
-                  <div className="border border-black/10 bg-white p-4">
-                    <p className="text-sm font-semibold text-slate-950">Clip</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">Record a short selfie clip or upload one directly.</p>
+                  <div className="border border-glass-border bg-glass backdrop-blur-xl p-4">
+                    <p className="text-sm font-semibold text-white font-medium">Clip</p>
+                    <p className="mt-2 text-sm leading-6 text-muted">Record a short selfie clip or upload one directly.</p>
                   </div>
-                  <div className="border border-black/10 bg-white p-4">
-                    <p className="text-sm font-semibold text-slate-950">Submit</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">Send files to backend review and auto-refresh the account result.</p>
+                  <div className="border border-glass-border bg-glass backdrop-blur-xl p-4">
+                    <p className="text-sm font-semibold text-white font-medium">Submit</p>
+                    <p className="mt-2 text-sm leading-6 text-muted">Send files to backend review and auto-refresh the account result.</p>
                   </div>
                 </div>
               </div>
@@ -758,12 +758,12 @@ export function IdentityVerificationStudio({
         </div>
 
         <div className="space-y-6">
-          <section className="rounded-[2rem] border border-black/10 bg-white p-6 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Live monitor</p>
+          <section className="rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted">Live monitor</p>
             <div className="mt-5 space-y-4">
-              <div className="rounded-[1.5rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="text-sm font-semibold text-slate-950">Session status</p>
-                <p className="mt-3 text-3xl font-semibold text-slate-950">
+              <div className="rounded-[1.5rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <p className="text-sm font-semibold text-white font-medium">Session status</p>
+                <p className="mt-3 text-xl font-semibold text-white font-medium">
                   {session?.status === "verified"
                     ? "Verified"
                     : session?.status === "failed"
@@ -774,30 +774,30 @@ export function IdentityVerificationStudio({
                           ? "Waiting"
                           : "Not started"}
                 </p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
+                <p className="mt-2 text-sm leading-6 text-muted">
                   {session?.resultMessage ||
                     session?.failureReason ||
                     "Create a session, then upload your photo and live clip."}
                 </p>
               </div>
 
-              <div className="rounded-[1.5rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="text-sm font-semibold text-slate-950">Session expiry</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
+              <div className="rounded-[1.5rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <p className="text-sm font-semibold text-white font-medium">Session expiry</p>
+                <p className="mt-2 text-sm leading-6 text-muted">
                   {session ? `This link stays active until ${formatSessionTime(session.expiresAt)}.` : "No active session yet."}
                 </p>
               </div>
 
-              <div className="rounded-[1.5rem] border border-black/10 bg-[#fcfaf7] p-5">
-                <p className="text-sm font-semibold text-slate-950">Data handling</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
+              <div className="rounded-[1.5rem] border border-glass-border bg-glass backdrop-blur-md p-5">
+                <p className="text-sm font-semibold text-white font-medium">Data handling</p>
+                <p className="mt-2 text-sm leading-6 text-muted">
                   Raw photo and video stay temporary and are removed after the backend review.
                 </p>
               </div>
             </div>
 
             {session?.status === "verified" ? (
-              <div className="mt-6 rounded-[1.6rem] border border-emerald-200 bg-emerald-50 p-5 text-emerald-700">
+              <div className="mt-6 rounded-[1.6rem] border border-emerald-200 bg-emerald-500/10 p-5 text-emerald-400">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
                   <div>
@@ -811,7 +811,7 @@ export function IdentityVerificationStudio({
             ) : null}
 
             {(session?.status === "failed" || session?.status === "expired") && (
-              <div className="mt-6 rounded-[1.6rem] border border-red-200 bg-red-50 p-5 text-red-700">
+              <div className="mt-6 rounded-[1.6rem] border border-red-200 bg-red-500/10 p-5 text-red-400">
                 <div className="flex items-start gap-3">
                   <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
                   <div>
@@ -828,19 +828,19 @@ export function IdentityVerificationStudio({
           </section>
 
           {error ? (
-            <section className="rounded-[1.7rem] border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 shadow-[0_20px_60px_rgba(15,23,42,0.04)]">
+            <section className="rounded-[1.7rem] border border-red-200 bg-red-500/10 px-5 py-4 text-sm text-red-400 shadow-[0_20px_60px_rgba(15,23,42,0.04)]">
               {error}
             </section>
           ) : null}
 
           {statusMessage ? (
-            <section className="rounded-[1.7rem] border border-black/10 bg-slate-50 px-5 py-4 text-sm text-slate-700 shadow-[0_20px_60px_rgba(15,23,42,0.04)]">
+            <section className="rounded-[1.7rem] border border-glass-border bg-slate-50 px-5 py-4 text-sm text-white/80 shadow-[0_20px_60px_rgba(15,23,42,0.04)]">
               {statusMessage}
             </section>
           ) : null}
 
           {verificationBlocked ? (
-            <section className="rounded-[1.7rem] border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 shadow-[0_20px_60px_rgba(15,23,42,0.04)]">
+            <section className="rounded-[1.7rem] border border-red-200 bg-red-500/10 px-5 py-4 text-sm text-red-400 shadow-[0_20px_60px_rgba(15,23,42,0.04)]">
               Premium-member moderation signals have placed this account under review, so new verification sessions are disabled right now.
             </section>
           ) : null}

@@ -94,17 +94,17 @@ export function ReportDialog({
   return (
     <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/55 px-4 py-6">
       <div className="flex min-h-full items-center justify-center">
-        <div className="w-full max-w-2xl rounded-[2rem] border border-black/10 bg-white p-6 shadow-[0_40px_120px_rgba(15,23,42,0.16)] md:p-8">
+        <div className="w-full max-w-2xl rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-4 shadow-[0_40px_120px_rgba(15,23,42,0.16)] md:p-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#ecd4ca] bg-[#fff6f1] px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#ab5a3c]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-brand-pink/30 bg-background px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-brand-cyan">
                 <ShieldAlert className="h-4 w-4" />
                 Report user
               </div>
-              <h2 className="mt-4 font-heading text-[1.9rem] font-semibold text-slate-950 sm:text-[2.2rem]">
+              <h2 className="mt-4 font-heading text-[1.9rem] font-semibold text-white font-medium sm:text-[2.2rem]">
                 Tell us what happened
               </h2>
-              <p className="mt-3 max-w-xl text-sm leading-7 text-slate-600 md:text-base">
+              <p className="mt-3 max-w-xl text-sm leading-7 text-muted md:text-base">
                 Premium reports help moderation review harmful behavior faster. Identity-related action only triggers
                 after repeated feedback from multiple premium members, not from a single report.
               </p>
@@ -112,7 +112,7 @@ export function ReportDialog({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border border-black/10 bg-white p-2 text-slate-500 transition hover:text-slate-950"
+              className="rounded-full border border-glass-border bg-glass backdrop-blur-xl p-2 text-muted transition hover:text-white font-medium"
               aria-label="Close report dialog"
             >
               <X className="h-5 w-5" />
@@ -132,12 +132,12 @@ export function ReportDialog({
                     onClick={() => setSelectedReason(reason)}
                     className={`rounded-2xl border px-4 py-4 text-left text-sm transition ${
                       isActive
-                        ? "border-[#d06242] bg-[#fff4ed] text-slate-950"
-                        : "border-black/10 bg-[#faf8f5] text-slate-600 hover:border-black/20 hover:text-slate-950"
+                        ? "border-[#d06242] bg-[#fff4ed] text-white font-medium"
+                        : "border-glass-border bg-[#faf8f5] text-muted hover:border-black/20 hover:text-white font-medium"
                     }`}
                   >
                     <span className="block font-medium">{reason}</span>
-                    <span className="mt-1 block text-xs leading-5 text-slate-500">
+                    <span className="mt-1 block text-xs leading-5 text-muted">
                       {isSpecialReason ? "Premium identity review signal" : "Standard safety moderation signal"}
                     </span>
                   </button>
@@ -146,36 +146,36 @@ export function ReportDialog({
             </div>
 
             <label className="block">
-              <span className="mb-3 block text-sm font-medium text-slate-950">Extra context</span>
+              <span className="mb-3 block text-sm font-medium text-white font-medium">Extra context</span>
               <textarea
                 rows={5}
                 value={details}
                 onChange={(event) => setDetails(event.target.value)}
                 placeholder="Add any detail that would help moderation review the report."
-                className="w-full rounded-2xl border border-black/10 bg-[#faf8f5] px-4 py-3 text-base text-slate-950 outline-none transition focus:border-[#d7ab95] focus:ring-2 focus:ring-[#e8c7b8] sm:text-sm"
+                className="w-full rounded-2xl border border-glass-border bg-[#faf8f5] px-4 py-3 text-base text-white font-medium outline-none transition focus:border-[#d7ab95] focus:ring-2 focus:ring-[#e8c7b8] sm:text-sm"
               />
             </label>
 
             {error ? (
-              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+              <div className="rounded-2xl border border-red-200 bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</div>
             ) : null}
 
-            <div className="flex flex-col gap-3 border-t border-black/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm leading-6 text-slate-500">
+            <div className="flex flex-col gap-3 border-t border-glass-border pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm leading-6 text-muted">
                 False or abusive reporting may also lead to moderation action, and free members do not get this report channel.
               </p>
               <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-full border border-black/10 bg-white px-5 py-3 text-sm font-medium text-slate-950 transition hover:bg-slate-50"
+                  className="rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-medium text-white font-medium transition hover:bg-white/10/5"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-slate-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-pink hover:bg-brand-pink/80 px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
                   Submit and skip

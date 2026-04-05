@@ -12,7 +12,7 @@ type ProfileAvatarProps = {
 
 export function ProfileAvatar({ src, alt, className = "", iconClassName = "" }: ProfileAvatarProps) {
   const wrapperClassName = [
-    "relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-black/10 bg-[#f3efe8] text-slate-500",
+    "relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-glass-border bg-[#f3efe8] text-muted",
     className,
   ]
     .filter(Boolean)
