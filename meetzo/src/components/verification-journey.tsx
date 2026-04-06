@@ -694,103 +694,133 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
     if (step === "photo") {
       return (
-        <div className="grid gap-5 px-4 py-4 lg:grid-cols-[1.12fr_0.88fr] sm:px-5">
-          <div className="border border-border bg-surface-1 p-4 text-foreground">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/60">Photo screen</p>
-              <span className="border border-border px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/70">
+        <div className="px-4 py-6 sm:px-6">
+          {/* Unified Camera Interface */}
+          <div className="mx-auto max-w-2xl">
+            {/* Header */}
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Take a photo</h2>
+                <p className="text-sm text-muted">Position your face clearly in the frame</p>
+              </div>
+              <span className={cn(
+                "rounded-full px-3 py-1 text-xs font-medium",
+                cameraReady ? "bg-secondary/10 text-secondary" : "bg-muted/10 text-muted"
+              )}>
                 {cameraReady ? "Camera ready" : "Camera off"}
               </span>
             </div>
-            <div className="mt-4 overflow-hidden border border-border bg-black">
+
+            {/* Camera Preview / Photo Preview - Unified Container */}
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-black shadow-lg">
               {photoPreview ? (
-                <div className="flex min-h-[420px] items-center justify-center bg-black">
+                <div className="relative aspect-[3/4]">
                   <Image
                     src={photoPreview}
                     alt="Verification photo preview"
                     width={820}
                     height={1080}
                     unoptimized
-                    className={cn("h-full w-full max-h-[560px] object-contain", photoPreviewMirrored && "[transform:scaleX(-1)]")}
+                    className={cn("h-full w-full object-cover", photoPreviewMirrored && "[transform:scaleX(-1)]")}
                   />
+                  {/* Preview Overlay Controls */}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoPreview(null);
+                        setDraft((prev) => ({ ...prev, photoReady: false }));
+                        void startCamera();
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/30"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      Retake photo
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <video
-                  ref={liveVideoRef}
-                  autoPlay
-                  muted
-                  playsInline
-                  className={cn("aspect-[3/4] w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
-                />
+                <div className="relative aspect-[3/4]">
+                  <video
+                    ref={liveVideoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className={cn("h-full w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+                  />
+                  {/* Camera Overlay - Face Guide */}
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div className="h-48 w-48 rounded-full border-2 border-white/40" />
+                  </div>
+                  {/* Camera Controls Overlay */}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
+                    <div className="flex items-center justify-center gap-4">
+                      {/* Switch Camera Button */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+                          setCameraFacingMode(nextFacingMode);
+                          if (cameraReady) {
+                            void startCamera(nextFacingMode);
+                          }
+                        }}
+                        disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
+                        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
+                      >
+                        <SwitchCamera className="h-5 w-5" />
+                      </button>
+                      
+                      {/* Capture Button */}
+                      <button
+                        type="button"
+                        onClick={() => void captureLivePhoto()}
+                        disabled={!sessionActive || !cameraReady || Boolean(busyLabel)}
+                        className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-foreground shadow-lg transition hover:scale-105 disabled:opacity-50"
+                      >
+                        <div className="h-12 w-12 rounded-full border-4 border-foreground" />
+                      </button>
+                      
+                      {/* Placeholder for symmetry */}
+                      <div className="h-12 w-12" />
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
-            <p className="mt-3 text-sm leading-6 text-foreground/70">This screen is dedicated to photo capture only. The clip preview does not appear here.</p>
-          </div>
 
-          <div className="space-y-4">
-            <div className="border border-border bg-surface-1  p-4">
-              <p className="text-sm font-semibold text-foreground font-medium">Upload photo</p>
-              <p className="mt-2 text-sm leading-6 text-muted">Choose a clear face photo from your device.</p>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoInput}
-                disabled={!sessionActive || Boolean(busyLabel)}
-                className="mt-4 block w-full border border-dashed border-border bg-surface-2 px-4 py-3 text-sm text-foreground/80"
-              />
-            </div>
-
-            <div className="border border-border bg-surface-1  p-4">
-              <p className="text-sm font-semibold text-foreground font-medium">Live photo</p>
-              <p className="mt-2 text-sm leading-6 text-muted">Or capture a live photo directly with your camera.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => void startCamera()}
-                  disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                  className="inline-flex items-center justify-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
-                >
+            {/* Alternative: Upload Option */}
+            {!photoPreview && (
+              <div className="mt-4 text-center">
+                <p className="text-sm text-muted">Or upload from device</p>
+                <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-1 px-4 py-2 text-sm font-medium text-foreground transition hover:bg-surface-2">
                   <Camera className="h-4 w-4" />
-                  {cameraReady ? "Restart camera" : "Start camera"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
-                    setCameraFacingMode(nextFacingMode);
-                    if (cameraReady) {
-                      void startCamera(nextFacingMode);
-                    }
-                  }}
-                  disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                  className="inline-flex items-center justify-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
-                >
-                  <SwitchCamera className="h-4 w-4" />
-                  {cameraFacingMode === "user" ? "Use rear" : "Use front"}
-                </button>
+                  Choose photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoInput}
+                    disabled={!sessionActive || Boolean(busyLabel)}
+                    className="hidden"
+                  />
+                </label>
               </div>
-              <button
-                type="button"
-                onClick={() => void captureLivePhoto()}
-                disabled={!sessionActive || !cameraReady || Boolean(busyLabel)}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-surface-1 border-border px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
-              >
-                <Camera className="h-4 w-4" />
-                Capture live photo
-              </button>
-            </div>
+            )}
 
-            <div className="border border-border bg-surface-2 p-4">
-              <p className="text-sm font-semibold text-foreground font-medium">Next step</p>
-              <p className="mt-2 text-sm leading-6 text-muted">Once the photo is saved, continue to the clip page.</p>
+            {/* Continue Button */}
+            <div className="mt-6">
               <button
                 type="button"
                 onClick={() => router.push(getStepPath("clip", sessionId, token))}
                 disabled={!draft.photoReady}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 bg-[#d06242] px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-4 text-base font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
               >
-                Continue to clip
+                Continue to video clip
+                <ArrowLeft className="h-5 w-5 rotate-180" />
               </button>
+              {!draft.photoReady && (
+                <p className="mt-2 text-center text-xs text-muted">Take or upload a photo to continue</p>
+              )}
             </div>
           </div>
         </div>
@@ -799,106 +829,155 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
     if (step === "clip") {
       return (
-        <div className="grid gap-5 px-4 py-4 lg:grid-cols-[1.12fr_0.88fr] sm:px-5">
-          <div className="border border-border bg-surface-1 p-4 text-foreground">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/60">Clip screen</p>
-              <span className="border border-border px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/70">
-                {cameraReady ? "Camera ready" : "Camera off"}
+        <div className="px-4 py-6 sm:px-6">
+          {/* Unified Video Recording Interface */}
+          <div className="mx-auto max-w-2xl">
+            {/* Header */}
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Record a video clip</h2>
+                <p className="text-sm text-muted">Record a short selfie video</p>
+              </div>
+              <span className={cn(
+                "rounded-full px-3 py-1 text-xs font-medium",
+                cameraReady ? "bg-secondary/10 text-secondary" : "bg-muted/10 text-muted"
+              )}>
+                {recording ? "Recording..." : cameraReady ? "Camera ready" : "Camera off"}
               </span>
             </div>
-            <div className="mt-4 overflow-hidden border border-border bg-black">
+
+            {/* Warning if photo not ready */}
+            {!draft.photoReady && (
+              <div className="mb-4 rounded-xl border border-amber-200 bg-amber-500/10 p-4 text-sm text-amber-800">
+                Complete the photo step first, then record or upload a clip.
+              </div>
+            )}
+
+            {/* Video Preview / Recording Preview - Unified Container */}
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-black shadow-lg">
               {videoPreviewUrl ? (
-                <video
-                  src={videoPreviewUrl}
-                  controls
-                  className={cn("aspect-[3/4] w-full object-cover", videoPreviewMirrored && "[transform:scaleX(-1)]")}
-                />
+                <div className="relative aspect-[3/4]">
+                  <video
+                    src={videoPreviewUrl}
+                    controls
+                    className={cn("h-full w-full object-cover", videoPreviewMirrored && "[transform:scaleX(-1)]")}
+                  />
+                  {/* Preview Overlay Controls */}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVideoPreviewUrl(null);
+                        setDraft((prev) => ({ ...prev, videoReady: false }));
+                        void startCamera();
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/30"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      Record again
+                    </button>
+                  </div>
+                </div>
               ) : (
-                <video
-                  ref={liveVideoRef}
-                  autoPlay
-                  muted
-                  playsInline
-                  className={cn("aspect-[3/4] w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
-                />
+                <div className="relative aspect-[3/4]">
+                  <video
+                    ref={liveVideoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className={cn("h-full w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+                  />
+                  {/* Recording Overlay */}
+                  {recording && (
+                    <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-red-500 px-3 py-1 text-xs font-medium text-white">
+                      <div className="h-2 w-2 animate-pulse rounded-full bg-white" />
+                      Recording...
+                    </div>
+                  )}
+                  {/* Camera Controls Overlay */}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
+                    <div className="flex items-center justify-center gap-4">
+                      {/* Switch Camera Button */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+                          setCameraFacingMode(nextFacingMode);
+                          if (cameraReady) {
+                            void startCamera(nextFacingMode);
+                          }
+                        }}
+                        disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess || recording}
+                        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
+                      >
+                        <SwitchCamera className="h-5 w-5" />
+                      </button>
+                      
+                      {/* Record Button */}
+                      <button
+                        type="button"
+                        onClick={recordClip}
+                        disabled={!draft.photoReady || !sessionActive || !cameraReady || !browserHasRecorder || recording || Boolean(busyLabel)}
+                        className={cn(
+                          "flex h-16 w-16 items-center justify-center rounded-full shadow-lg transition hover:scale-105 disabled:opacity-50",
+                          recording ? "bg-red-500" : "bg-red-500"
+                        )}
+                      >
+                        {recording ? (
+                          <div className="h-6 w-6 rounded-sm bg-white" />
+                        ) : (
+                          <div className="h-12 w-12 rounded-full border-4 border-white bg-red-500" />
+                        )}
+                      </button>
+                      
+                      {/* Placeholder for symmetry */}
+                      <div className="h-12 w-12" />
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
-            <p className="mt-3 text-sm leading-6 text-foreground/70">This screen is dedicated to the live clip. The photo preview does not appear here.</p>
-          </div>
 
-          <div className="space-y-4">
-            {!draft.photoReady ? <div className="border border-amber-200 bg-amber-500/10 p-4 text-sm text-amber-800">Complete the photo step first, then record or upload a clip.</div> : null}
-
-            <div className="border border-border bg-surface-1  p-4">
-              <p className="text-sm font-semibold text-foreground font-medium">Record live clip</p>
-              <p className="mt-2 text-sm leading-6 text-muted">Record a short live selfie clip.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => void startCamera()}
-                  disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                  className="inline-flex items-center justify-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
-                >
-                  <Camera className="h-4 w-4" />
-                  {cameraReady ? "Restart camera" : "Start camera"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
-                    setCameraFacingMode(nextFacingMode);
-                    if (cameraReady) {
-                      void startCamera(nextFacingMode);
-                    }
-                  }}
-                  disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                  className="inline-flex items-center justify-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
-                >
-                  <SwitchCamera className="h-4 w-4" />
-                  {cameraFacingMode === "user" ? "Use rear" : "Use front"}
-                </button>
+            {/* Alternative: Upload Option */}
+            {!videoPreviewUrl && (
+              <div className="mt-4 text-center">
+                <p className="text-sm text-muted">Or upload from device</p>
+                <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-1 px-4 py-2 text-sm font-medium text-foreground transition hover:bg-surface-2 disabled:opacity-50">
+                  <Video className="h-4 w-4" />
+                  Choose video
+                  <input
+                    type="file"
+                    accept="video/*"
+                    onChange={handleClipInput}
+                    disabled={!draft.photoReady || !sessionActive || Boolean(busyLabel)}
+                    className="hidden"
+                  />
+                </label>
               </div>
+            )}
+
+            {/* Navigation Buttons */}
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <Link 
+                href={getStepPath("photo", sessionId, token)} 
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-1 px-6 py-4 text-base font-semibold text-foreground transition hover:bg-surface-2"
+              >
+                <ArrowLeft className="h-5 w-5" />
+                Back to photo
+              </Link>
               <button
                 type="button"
-                onClick={recordClip}
-                disabled={!draft.photoReady || !sessionActive || !cameraReady || !browserHasRecorder || recording || Boolean(busyLabel)}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-surface-1 border-border px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
+                onClick={() => router.push(getStepPath("result", sessionId, token))}
+                disabled={!draft.videoReady}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-4 text-base font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
               >
-                <Video className="h-4 w-4" />
-                {recording ? "Recording..." : "Record short clip"}
+                Continue to result
+                <ArrowLeft className="h-5 w-5 rotate-180" />
               </button>
             </div>
-
-            <div className="border border-border bg-surface-1  p-4">
-              <p className="text-sm font-semibold text-foreground font-medium">Upload saved clip</p>
-              <p className="mt-2 text-sm leading-6 text-muted">If you already have a short live clip, upload it here.</p>
-              <input
-                type="file"
-                accept="video/*"
-                onChange={handleClipInput}
-                disabled={!draft.photoReady || !sessionActive || Boolean(busyLabel)}
-                className="mt-4 block w-full border border-dashed border-border bg-surface-2 px-4 py-3 text-sm text-foreground/80 disabled:opacity-50"
-              />
-            </div>
-
-            <div className="border border-border bg-surface-2 p-4">
-              <p className="text-sm font-semibold text-foreground font-medium">Next step</p>
-              <p className="mt-2 text-sm leading-6 text-muted">When the clip is ready, the result page will run backend verification automatically.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Link href={getStepPath("photo", sessionId, token)} className="inline-flex items-center justify-center border border-border bg-surface-1  px-4 py-3 text-sm font-semibold text-foreground">
-                  Back to photo
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => router.push(getStepPath("result", sessionId, token))}
-                  disabled={!draft.videoReady}
-                  className="inline-flex items-center justify-center bg-[#d06242] px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
-                >
-                  Continue to result
-                </button>
-              </div>
-            </div>
+            {!draft.videoReady && (
+              <p className="mt-2 text-center text-xs text-muted">Record or upload a video to continue</p>
+            )}
           </div>
         </div>
       );
