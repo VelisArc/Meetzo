@@ -398,7 +398,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     setCameraReady(false);
   }
 
-  async function startCamera(nextFacingMode: CameraFacingMode = cameraFacingMode) {
+  const startCamera = useCallback(async (nextFacingMode: CameraFacingMode = cameraFacingMode) => {
     if (!browserHasCameraAccess) {
       setError("Camera access is not available in this browser. Open the secure link in another browser or on your phone.");
       return;
@@ -435,7 +435,17 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     } finally {
       setBusyLabel(null);
     }
-  }
+  }, [browserHasCameraAccess, cameraFacingMode]);
+
+  // Auto-start camera when entering photo or clip step
+  useEffect(() => {
+    if ((step === "photo" || step === "clip") && browserHasCameraAccess && !cameraReady && !photoPreview && !videoPreviewUrl) {
+      const timer = setTimeout(() => {
+        void startCamera();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [step, browserHasCameraAccess, cameraReady, photoPreview, videoPreviewUrl, startCamera]);
 
   async function saveDraft(kind: "photo" | "video", file: File) {
     const formData = new FormData();
@@ -740,51 +750,77 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                   </div>
                 </div>
               ) : (
-                <div className="relative aspect-[3/4]">
-                  <video
-                    ref={liveVideoRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    className={cn("h-full w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
-                  />
-                  {/* Camera Overlay - Face Guide */}
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="h-48 w-48 rounded-full border-2 border-white/40" />
-                  </div>
-                  {/* Camera Controls Overlay */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-                    <div className="flex items-center justify-center gap-4">
-                      {/* Switch Camera Button */}
+                <div className="relative aspect-[3/4] bg-surface-2">
+                  {!cameraReady ? (
+                    /* Camera Off State - Show Start Button */
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-1">
+                        <Camera className="h-10 w-10 text-muted" />
+                      </div>
+                      <p className="text-sm text-muted">Camera is off</p>
                       <button
                         type="button"
-                        onClick={() => {
-                          const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
-                          setCameraFacingMode(nextFacingMode);
-                          if (cameraReady) {
-                            void startCamera(nextFacingMode);
-                          }
-                        }}
+                        onClick={() => void startCamera()}
                         disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
                       >
-                        <SwitchCamera className="h-5 w-5" />
+                        <Camera className="h-4 w-4" />
+                        Start Camera
                       </button>
-                      
-                      {/* Capture Button */}
-                      <button
-                        type="button"
-                        onClick={() => void captureLivePhoto()}
-                        disabled={!sessionActive || !cameraReady || Boolean(busyLabel)}
-                        className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-foreground shadow-lg transition hover:scale-105 disabled:opacity-50"
-                      >
-                        <div className="h-12 w-12 rounded-full border-4 border-foreground" />
-                      </button>
-                      
-                      {/* Placeholder for symmetry */}
-                      <div className="h-12 w-12" />
+                      {!browserHasCameraAccess && (
+                        <p className="max-w-xs text-center text-xs text-red-500">
+                          Camera access is not available. Please use a device with a camera.
+                        </p>
+                      )}
                     </div>
-                  </div>
+                  ) : (
+                    <>
+                      <video
+                        ref={liveVideoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        className={cn("h-full w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+                      />
+                      {/* Camera Overlay - Face Guide */}
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div className="h-48 w-48 rounded-full border-2 border-white/40" />
+                      </div>
+                      {/* Camera Controls Overlay */}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
+                        <div className="flex items-center justify-center gap-4">
+                          {/* Switch Camera Button */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+                              setCameraFacingMode(nextFacingMode);
+                              if (cameraReady) {
+                                void startCamera(nextFacingMode);
+                              }
+                            }}
+                            disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
+                            className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
+                          >
+                            <SwitchCamera className="h-5 w-5" />
+                          </button>
+                          
+                          {/* Capture Button */}
+                          <button
+                            type="button"
+                            onClick={() => void captureLivePhoto()}
+                            disabled={!sessionActive || !cameraReady || Boolean(busyLabel)}
+                            className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-foreground shadow-lg transition hover:scale-105 disabled:opacity-50"
+                          >
+                            <div className="h-12 w-12 rounded-full border-4 border-foreground" />
+                          </button>
+                          
+                          {/* Placeholder for symmetry */}
+                          <div className="h-12 w-12" />
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -879,61 +915,87 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                   </div>
                 </div>
               ) : (
-                <div className="relative aspect-[3/4]">
-                  <video
-                    ref={liveVideoRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    className={cn("h-full w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
-                  />
-                  {/* Recording Overlay */}
-                  {recording && (
-                    <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-red-500 px-3 py-1 text-xs font-medium text-white">
-                      <div className="h-2 w-2 animate-pulse rounded-full bg-white" />
-                      Recording...
+                <div className="relative aspect-[3/4] bg-surface-2">
+                  {!cameraReady ? (
+                    /* Camera Off State - Show Start Button */
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-1">
+                        <Video className="h-10 w-10 text-muted" />
+                      </div>
+                      <p className="text-sm text-muted">Camera is off</p>
+                      <button
+                        type="button"
+                        onClick={() => void startCamera()}
+                        disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
+                        className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
+                      >
+                        <Video className="h-4 w-4" />
+                        Start Camera
+                      </button>
+                      {!browserHasCameraAccess && (
+                        <p className="max-w-xs text-center text-xs text-red-500">
+                          Camera access is not available. Please use a device with a camera.
+                        </p>
+                      )}
                     </div>
+                  ) : (
+                    <>
+                      <video
+                        ref={liveVideoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        className={cn("h-full w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+                      />
+                      {/* Recording Overlay */}
+                      {recording && (
+                        <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-red-500 px-3 py-1 text-xs font-medium text-white">
+                          <div className="h-2 w-2 animate-pulse rounded-full bg-white" />
+                          Recording...
+                        </div>
+                      )}
+                      {/* Camera Controls Overlay */}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
+                        <div className="flex items-center justify-center gap-4">
+                          {/* Switch Camera Button */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+                              setCameraFacingMode(nextFacingMode);
+                              if (cameraReady) {
+                                void startCamera(nextFacingMode);
+                              }
+                            }}
+                            disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess || recording}
+                            className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
+                          >
+                            <SwitchCamera className="h-5 w-5" />
+                          </button>
+                          
+                          {/* Record Button */}
+                          <button
+                            type="button"
+                            onClick={recordClip}
+                            disabled={!draft.photoReady || !sessionActive || !cameraReady || !browserHasRecorder || recording || Boolean(busyLabel)}
+                            className={cn(
+                              "flex h-16 w-16 items-center justify-center rounded-full shadow-lg transition hover:scale-105 disabled:opacity-50",
+                              recording ? "bg-red-500" : "bg-red-500"
+                            )}
+                          >
+                            {recording ? (
+                              <div className="h-6 w-6 rounded-sm bg-white" />
+                            ) : (
+                              <div className="h-12 w-12 rounded-full border-4 border-white bg-red-500" />
+                            )}
+                          </button>
+                          
+                          {/* Placeholder for symmetry */}
+                          <div className="h-12 w-12" />
+                        </div>
+                      </div>
+                    </>
                   )}
-                  {/* Camera Controls Overlay */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-                    <div className="flex items-center justify-center gap-4">
-                      {/* Switch Camera Button */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
-                          setCameraFacingMode(nextFacingMode);
-                          if (cameraReady) {
-                            void startCamera(nextFacingMode);
-                          }
-                        }}
-                        disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess || recording}
-                        className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
-                      >
-                        <SwitchCamera className="h-5 w-5" />
-                      </button>
-                      
-                      {/* Record Button */}
-                      <button
-                        type="button"
-                        onClick={recordClip}
-                        disabled={!draft.photoReady || !sessionActive || !cameraReady || !browserHasRecorder || recording || Boolean(busyLabel)}
-                        className={cn(
-                          "flex h-16 w-16 items-center justify-center rounded-full shadow-lg transition hover:scale-105 disabled:opacity-50",
-                          recording ? "bg-red-500" : "bg-red-500"
-                        )}
-                      >
-                        {recording ? (
-                          <div className="h-6 w-6 rounded-sm bg-white" />
-                        ) : (
-                          <div className="h-12 w-12 rounded-full border-4 border-white bg-red-500" />
-                        )}
-                      </button>
-                      
-                      {/* Placeholder for symmetry */}
-                      <div className="h-12 w-12" />
-                    </div>
-                  </div>
                 </div>
               )}
             </div>
