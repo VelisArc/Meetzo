@@ -600,7 +600,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
   if (loadingSession) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
-        <div className="rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-5 text-white shadow-[0_30px_90px_rgba(15,23,42,0.06)]">
+        <div className="rounded-[2rem] border border-border bg-surface-1  p-5 text-foreground shadow-[0_30px_90px_rgba(15,23,42,0.06)]">
           <p className="text-sm font-medium text-muted">Loading your private verification workspace...</p>
         </div>
       </div>
@@ -615,7 +615,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
           <p className="mt-3 text-sm leading-7">{error}</p>
           <Link
             href="/account"
-            className="mt-6 inline-flex rounded-full bg-glass border-glass-border px-5 py-3 text-sm font-semibold text-white"
+            className="mt-6 inline-flex rounded-full bg-surface-1 border-border px-5 py-3 text-sm font-semibold text-foreground"
           >
             Return to account
           </Link>
@@ -627,12 +627,12 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
       <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
-        <section className="rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
+        <section className="rounded-[2rem] border border-border bg-surface-1  p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#edd7cb] bg-[#fff4ed] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-brand-cyan">
             <QrCode className="h-4 w-4" />
             Private verification link
           </div>
-          <h1 className="mt-5 font-heading text-lg font-semibold tracking-tight text-white font-medium">
+          <h1 className="mt-5 font-heading text-lg font-semibold tracking-tight text-foreground font-medium">
             Finish verification.
           </h1>
           <p className="mt-4 text-sm leading-7 text-muted">Upload one photo, record one live clip, and submit.</p>
@@ -643,18 +643,18 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 key={card.label}
                 className={cn(
                   "rounded-[1.4rem] border p-4",
-                  card.ready ? "border-emerald-200 bg-emerald-500/10" : "border-glass-border bg-glass backdrop-blur-md",
+                  card.ready ? "border-emerald-200 bg-emerald-500/10" : "border-border bg-surface-1 ",
                 )}
               >
-                <p className="text-sm font-semibold text-white font-medium">{card.label}</p>
+                <p className="text-sm font-semibold text-foreground font-medium">{card.label}</p>
                 <p className="mt-2 text-sm text-muted">{card.detail}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-6 rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
-            <p className="text-sm font-semibold text-white font-medium">Verification state</p>
-            <p className="mt-3 text-lg font-semibold text-white font-medium">
+          <div className="mt-6 rounded-[1.6rem] border border-border bg-surface-1  p-5">
+            <p className="text-sm font-semibold text-foreground font-medium">Verification state</p>
+            <p className="mt-3 text-lg font-semibold text-foreground font-medium">
               {session?.status === "verified"
                 ? "Verified"
                 : session?.status === "failed"
@@ -701,11 +701,11 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
         </section>
 
         <section className="space-y-6">
-          <div className="rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
+          <div className="rounded-[2rem] border border-border bg-surface-1  p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
             <div className="grid gap-5 xl:grid-cols-2">
-              <div className="rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
-                <label className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <ScanFace className="h-4 w-4 text-brand-pink" />
+              <div className="rounded-[1.6rem] border border-border bg-surface-1  p-5">
+                <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <ScanFace className="h-4 w-4 text-primary" />
                   Self-selected gender
                 </label>
                 <p className="mt-2 text-sm leading-6 text-muted">This value syncs back to your account.</p>
@@ -713,7 +713,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                   value={selectedGender}
                   onChange={(event) => setSelectedGender(event.target.value as ProfileGender)}
                   disabled={!sessionReady || submitting}
-                  className="mt-4 w-full rounded-2xl border border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm text-white outline-none"
+                  className="mt-4 w-full rounded-2xl border border-border bg-surface-1  px-4 py-3 text-sm text-foreground outline-none"
                 >
                   <option value="woman">Woman</option>
                   <option value="man">Man</option>
@@ -722,9 +722,9 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 </select>
               </div>
 
-              <div className="rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-5">
-                <label className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <Upload className="h-4 w-4 text-brand-pink" />
+              <div className="rounded-[1.6rem] border border-border bg-surface-1  p-5">
+                <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Upload className="h-4 w-4 text-primary" />
                   Upload one photo
                 </label>
                  <p className="mt-2 text-sm leading-6 text-muted">Use a clear front-facing photo. We auto-optimize it to a secure JPG before upload.</p>
@@ -733,7 +733,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                    accept="image/*"
                    onChange={handlePhotoChange}
                    disabled={!sessionReady || submitting || preparingPhoto}
-                   className="mt-4 block w-full rounded-2xl border border-dashed border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm text-white/80"
+                   className="mt-4 block w-full rounded-2xl border border-dashed border-border bg-surface-1  px-4 py-3 text-sm text-foreground/80"
                  />
                 <button
                    type="button"
@@ -746,7 +746,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                      void startCamera();
                    }}
                    disabled={!sessionReady || submitting || preparingPhoto || !browserHasCameraAccess}
-                   className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                   className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
                  >
                    <Camera className="h-4 w-4" />
                    {cameraReady ? "Capture live photo" : "Start camera for live photo"}
@@ -765,7 +765,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                    </p>
                  ) : null}
                  {photoPreview ? (
-                   <div className="mt-4 flex items-center gap-3 rounded-2xl border border-glass-border bg-glass backdrop-blur-xl p-3">
+                   <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-surface-1  p-3">
                      <Image
                        src={photoPreview}
                        alt="Verification photo preview"
@@ -775,7 +775,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                        className={cn("h-16 w-16 rounded-2xl object-cover", photoPreviewMirrored && "[transform:scaleX(-1)]")}
                      />
                      <div>
-                       <p className="text-sm font-semibold text-white font-medium">Photo ready</p>
+                       <p className="text-sm font-semibold text-foreground font-medium">Photo ready</p>
                        <p className="mt-1 text-sm leading-6 text-muted">You can retake it or continue with the clip.</p>
                      </div>
                    </div>
@@ -784,18 +784,18 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
              </div>
           </div>
 
-          <div className="rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
+          <div className="rounded-[2rem] border border-border bg-surface-1  p-4 shadow-[0_30px_90px_rgba(15,23,42,0.06)] sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-semibold text-white font-medium">Live camera clip</p>
+                <p className="text-sm font-semibold text-foreground font-medium">Live camera clip</p>
                 <p className="mt-2 text-sm leading-6 text-muted">Keep your face centered and well lit.</p>
               </div>
-              <div className="rounded-full border border-glass-border bg-glass backdrop-blur-md px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
+              <div className="rounded-full border border-border bg-surface-1  px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
                 {cameraReady ? "Camera ready" : "Camera idle"}
               </div>
             </div>
 
-            <div className="mx-auto mt-5 max-w-lg overflow-hidden rounded-[1.6rem] border border-glass-border bg-slate-950">
+            <div className="mx-auto mt-5 max-w-lg overflow-hidden rounded-[1.6rem] border border-border bg-slate-950">
               <video
                 ref={liveVideoRef}
                 autoPlay
@@ -817,7 +817,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                     }
                   }}
                 disabled={!sessionReady || submitting || !browserHasCameraAccess}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {cameraFacingMode === "user" ? "Use rear camera" : "Use front camera"}
               </button>
@@ -825,7 +825,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 type="button"
                 onClick={() => void startCamera()}
                 disabled={!sessionReady || submitting || !browserHasCameraAccess}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Camera className="h-4 w-4" />
                 {cameraReady ? "Restart camera" : "Start camera"}
@@ -834,15 +834,15 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 type="button"
                 onClick={recordClip}
                 disabled={!sessionReady || !cameraReady || !browserHasRecorder || recording || submitting || preparingPhoto}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-glass border-glass-border px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-surface-1 border-border px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-primary/80 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Video className="h-4 w-4" />
                 {recording ? "Recording..." : browserHasRecorder ? "Record short clip" : "Upload clip instead"}
               </button>
             </div>
 
-            <div className="mt-5 rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-4">
-              <p className="text-sm font-semibold text-white font-medium">Upload a clip instead</p>
+            <div className="mt-5 rounded-[1.6rem] border border-border bg-surface-1  p-4">
+              <p className="text-sm font-semibold text-foreground font-medium">Upload a clip instead</p>
               <p className="mt-2 text-sm leading-6 text-muted">
                 If you already recorded a short live selfie clip, upload it here instead of recording again.
               </p>
@@ -851,7 +851,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 accept="video/*"
                 onChange={handleVideoUploadChange}
                 disabled={!sessionReady || submitting || recording || preparingPhoto || preparingVideoUpload}
-                className="mt-4 block w-full rounded-2xl border border-dashed border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm text-white/80"
+                className="mt-4 block w-full rounded-2xl border border-dashed border-border bg-surface-1  px-4 py-3 text-sm text-foreground/80"
               />
               {preparingVideoUpload ? (
                 <p className="mt-3 flex items-center gap-2 text-sm text-muted">
@@ -862,8 +862,8 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
             </div>
 
             {videoPreviewUrl ? (
-              <div className="mt-5 rounded-[1.6rem] border border-glass-border bg-glass backdrop-blur-md p-4">
-                <p className="text-sm font-semibold text-white font-medium">Recorded clip</p>
+              <div className="mt-5 rounded-[1.6rem] border border-border bg-surface-1  p-4">
+                <p className="text-sm font-semibold text-foreground font-medium">Recorded clip</p>
                 <video
                   src={videoPreviewUrl}
                   controls
@@ -879,7 +879,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
               type="button"
               onClick={submitVerification}
               disabled={!sessionReady || !photoFile || !videoBlob || submitting || preparingPhoto || preparingVideoUpload}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#d06242] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#bf5537] disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#d06242] px-6 py-3 text-sm font-semibold text-foreground transition hover:bg-[#bf5537] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ScanFace className="h-4 w-4" />}
               {submitting ? "Verifying..." : "Submit secure verification"}
@@ -893,7 +893,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
           ) : null}
 
           {statusMessage ? (
-            <div className="rounded-[1.6rem] border border-glass-border bg-slate-50 px-5 py-4 text-sm text-white/80">
+            <div className="rounded-[1.6rem] border border-border bg-slate-50 px-5 py-4 text-sm text-foreground/80">
               {statusMessage}
             </div>
           ) : null}

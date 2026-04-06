@@ -188,10 +188,10 @@ function StepPill({
 }) {
   const classes =
     state === "current"
-      ? "border-brand-pink bg-glass border-glass-border text-white"
+      ? "border-primary bg-surface-1 border-border text-foreground"
       : state === "complete"
         ? "border-emerald-200 bg-emerald-500/10 text-emerald-400"
-        : "border-glass-border bg-[#f6f4ef] text-muted";
+        : "border-border bg-surface-2 text-muted";
   const content = <span className={cn("inline-flex items-center border px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em]", classes)}>{label}</span>;
 
   if (!href || state === "current") {
@@ -218,21 +218,21 @@ function Shell({
 }) {
   return (
     <div className="mx-auto max-w-6xl px-3 py-5 text-[92%] sm:px-5 lg:px-6 lg:py-6">
-      <div className="border border-glass-border bg-glass backdrop-blur-xl shadow-[0_18px_50px_rgba(15,23,42,0.05)]">
-        <div className="border-b border-glass-border px-4 py-4 sm:px-5">
+      <div className="border border-border bg-surface-1  shadow-lg">
+        <div className="border-b border-border px-4 py-4 sm:px-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Identity verify</p>
-              <h1 className="mt-2 font-heading text-lg font-semibold text-white font-medium sm:text-xl">{title}</h1>
+              <h1 className="mt-2 font-heading text-lg font-semibold text-foreground font-medium sm:text-xl">{title}</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{description}</p>
             </div>
-            <Link href="/account/identity" className="inline-flex items-center gap-2 border border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm font-semibold text-white">
+            <Link href="/account/identity" className="inline-flex items-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground">
               <ArrowLeft className="h-4 w-4" />
               Back to identity
             </Link>
           </div>
         </div>
-        <div className="border-b border-glass-border px-4 py-3 sm:px-5">
+        <div className="border-b border-border px-4 py-3 sm:px-5">
           <div className="flex flex-wrap gap-2">
             <StepPill label="Photo" state={step === "photo" ? "current" : "upcoming"} href={getStepPath("photo", sessionId, token)} />
             <StepPill label="Clip" state={step === "clip" ? "current" : "upcoming"} href={getStepPath("clip", sessionId, token)} />
@@ -679,7 +679,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     if (loading) {
       return (
         <div className="px-4 py-8 sm:px-5">
-          <div className="border border-glass-border bg-[#f6f4ef] px-4 py-4 text-sm text-muted">Loading verification workspace...</div>
+          <div className="border border-border bg-surface-2 px-4 py-4 text-sm text-muted">Loading verification workspace...</div>
         </div>
       );
     }
@@ -695,14 +695,14 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     if (step === "photo") {
       return (
         <div className="grid gap-5 px-4 py-4 lg:grid-cols-[1.12fr_0.88fr] sm:px-5">
-          <div className="border border-glass-border bg-[#0f172a] p-4 text-white">
+          <div className="border border-border bg-surface-1 p-4 text-foreground">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">Photo screen</p>
-              <span className="border border-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/60">Photo screen</p>
+              <span className="border border-border px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/70">
                 {cameraReady ? "Camera ready" : "Camera off"}
               </span>
             </div>
-            <div className="mt-4 overflow-hidden border border-white/10 bg-black">
+            <div className="mt-4 overflow-hidden border border-border bg-black">
               {photoPreview ? (
                 <div className="flex min-h-[420px] items-center justify-center bg-black">
                   <Image
@@ -724,31 +724,31 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 />
               )}
             </div>
-            <p className="mt-3 text-sm leading-6 text-white/70">This screen is dedicated to photo capture only. The clip preview does not appear here.</p>
+            <p className="mt-3 text-sm leading-6 text-foreground/70">This screen is dedicated to photo capture only. The clip preview does not appear here.</p>
           </div>
 
           <div className="space-y-4">
-            <div className="border border-glass-border bg-glass backdrop-blur-xl p-4">
-              <p className="text-sm font-semibold text-white font-medium">Upload photo</p>
+            <div className="border border-border bg-surface-1  p-4">
+              <p className="text-sm font-semibold text-foreground font-medium">Upload photo</p>
               <p className="mt-2 text-sm leading-6 text-muted">Choose a clear face photo from your device.</p>
               <input
                 type="file"
                 accept="image/*"
                 onChange={handlePhotoInput}
                 disabled={!sessionActive || Boolean(busyLabel)}
-                className="mt-4 block w-full border border-dashed border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm text-white/80"
+                className="mt-4 block w-full border border-dashed border-border bg-surface-2 px-4 py-3 text-sm text-foreground/80"
               />
             </div>
 
-            <div className="border border-glass-border bg-glass backdrop-blur-xl p-4">
-              <p className="text-sm font-semibold text-white font-medium">Live photo</p>
+            <div className="border border-border bg-surface-1  p-4">
+              <p className="text-sm font-semibold text-foreground font-medium">Live photo</p>
               <p className="mt-2 text-sm leading-6 text-muted">Or capture a live photo directly with your camera.</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => void startCamera()}
                   disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                  className="inline-flex items-center justify-center gap-2 border border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
                   {cameraReady ? "Restart camera" : "Start camera"}
@@ -763,7 +763,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                     }
                   }}
                   disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                  className="inline-flex items-center justify-center gap-2 border border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
                 >
                   <SwitchCamera className="h-4 w-4" />
                   {cameraFacingMode === "user" ? "Use rear" : "Use front"}
@@ -773,21 +773,21 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 type="button"
                 onClick={() => void captureLivePhoto()}
                 disabled={!sessionActive || !cameraReady || Boolean(busyLabel)}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-glass border-glass-border px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-surface-1 border-border px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
               >
                 <Camera className="h-4 w-4" />
                 Capture live photo
               </button>
             </div>
 
-            <div className="border border-glass-border bg-[#f6f4ef] p-4">
-              <p className="text-sm font-semibold text-white font-medium">Next step</p>
+            <div className="border border-border bg-surface-2 p-4">
+              <p className="text-sm font-semibold text-foreground font-medium">Next step</p>
               <p className="mt-2 text-sm leading-6 text-muted">Once the photo is saved, continue to the clip page.</p>
               <button
                 type="button"
                 onClick={() => router.push(getStepPath("clip", sessionId, token))}
                 disabled={!draft.photoReady}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 bg-[#d06242] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 bg-[#d06242] px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
               >
                 Continue to clip
               </button>
@@ -800,14 +800,14 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     if (step === "clip") {
       return (
         <div className="grid gap-5 px-4 py-4 lg:grid-cols-[1.12fr_0.88fr] sm:px-5">
-          <div className="border border-glass-border bg-[#0f172a] p-4 text-white">
+          <div className="border border-border bg-surface-1 p-4 text-foreground">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">Clip screen</p>
-              <span className="border border-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/60">Clip screen</p>
+              <span className="border border-border px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/70">
                 {cameraReady ? "Camera ready" : "Camera off"}
               </span>
             </div>
-            <div className="mt-4 overflow-hidden border border-white/10 bg-black">
+            <div className="mt-4 overflow-hidden border border-border bg-black">
               {videoPreviewUrl ? (
                 <video
                   src={videoPreviewUrl}
@@ -824,21 +824,21 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 />
               )}
             </div>
-            <p className="mt-3 text-sm leading-6 text-white/70">This screen is dedicated to the live clip. The photo preview does not appear here.</p>
+            <p className="mt-3 text-sm leading-6 text-foreground/70">This screen is dedicated to the live clip. The photo preview does not appear here.</p>
           </div>
 
           <div className="space-y-4">
             {!draft.photoReady ? <div className="border border-amber-200 bg-amber-500/10 p-4 text-sm text-amber-800">Complete the photo step first, then record or upload a clip.</div> : null}
 
-            <div className="border border-glass-border bg-glass backdrop-blur-xl p-4">
-              <p className="text-sm font-semibold text-white font-medium">Record live clip</p>
+            <div className="border border-border bg-surface-1  p-4">
+              <p className="text-sm font-semibold text-foreground font-medium">Record live clip</p>
               <p className="mt-2 text-sm leading-6 text-muted">Record a short live selfie clip.</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => void startCamera()}
                   disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                  className="inline-flex items-center justify-center gap-2 border border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
                   {cameraReady ? "Restart camera" : "Start camera"}
@@ -853,7 +853,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                     }
                   }}
                   disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                  className="inline-flex items-center justify-center gap-2 border border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
                 >
                   <SwitchCamera className="h-4 w-4" />
                   {cameraFacingMode === "user" ? "Use rear" : "Use front"}
@@ -863,37 +863,37 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                 type="button"
                 onClick={recordClip}
                 disabled={!draft.photoReady || !sessionActive || !cameraReady || !browserHasRecorder || recording || Boolean(busyLabel)}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-glass border-glass-border px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 bg-surface-1 border-border px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
               >
                 <Video className="h-4 w-4" />
                 {recording ? "Recording..." : "Record short clip"}
               </button>
             </div>
 
-            <div className="border border-glass-border bg-glass backdrop-blur-xl p-4">
-              <p className="text-sm font-semibold text-white font-medium">Upload saved clip</p>
+            <div className="border border-border bg-surface-1  p-4">
+              <p className="text-sm font-semibold text-foreground font-medium">Upload saved clip</p>
               <p className="mt-2 text-sm leading-6 text-muted">If you already have a short live clip, upload it here.</p>
               <input
                 type="file"
                 accept="video/*"
                 onChange={handleClipInput}
                 disabled={!draft.photoReady || !sessionActive || Boolean(busyLabel)}
-                className="mt-4 block w-full border border-dashed border-glass-border bg-[#f6f4ef] px-4 py-3 text-sm text-white/80 disabled:opacity-50"
+                className="mt-4 block w-full border border-dashed border-border bg-surface-2 px-4 py-3 text-sm text-foreground/80 disabled:opacity-50"
               />
             </div>
 
-            <div className="border border-glass-border bg-[#f6f4ef] p-4">
-              <p className="text-sm font-semibold text-white font-medium">Next step</p>
+            <div className="border border-border bg-surface-2 p-4">
+              <p className="text-sm font-semibold text-foreground font-medium">Next step</p>
               <p className="mt-2 text-sm leading-6 text-muted">When the clip is ready, the result page will run backend verification automatically.</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Link href={getStepPath("photo", sessionId, token)} className="inline-flex items-center justify-center border border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm font-semibold text-white">
+                <Link href={getStepPath("photo", sessionId, token)} className="inline-flex items-center justify-center border border-border bg-surface-1  px-4 py-3 text-sm font-semibold text-foreground">
                   Back to photo
                 </Link>
                 <button
                   type="button"
                   onClick={() => router.push(getStepPath("result", sessionId, token))}
                   disabled={!draft.videoReady}
-                  className="inline-flex items-center justify-center bg-[#d06242] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                  className="inline-flex items-center justify-center bg-[#d06242] px-4 py-3 text-sm font-semibold text-foreground disabled:opacity-50"
                 >
                   Continue to result
                 </button>
@@ -906,12 +906,12 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
     return (
       <div className="grid gap-5 px-4 py-4 lg:grid-cols-[1fr_0.95fr] sm:px-5">
-        <div className="border border-glass-border bg-glass backdrop-blur-xl p-5">
+        <div className="border border-border bg-surface-1  p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Result</p>
-          <h2 className="mt-3 font-heading text-xl font-semibold text-white font-medium">Verification result</h2>
-          <div className="mt-5 border border-glass-border bg-[#f6f4ef] p-5">
+          <h2 className="mt-3 font-heading text-xl font-semibold text-foreground font-medium">Verification result</h2>
+          <div className="mt-5 border border-border bg-surface-2 p-5">
             {busyLabel ? (
-              <div className="flex items-center gap-3 text-sm text-white/80">
+              <div className="flex items-center gap-3 text-sm text-foreground/80">
                 <LoaderCircle className="h-5 w-5 animate-spin" />
                 {busyLabel}
               </div>
@@ -940,22 +940,22 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
         </div>
 
         <div className="space-y-4">
-          <div className="border border-glass-border bg-glass backdrop-blur-xl p-4">
-            <p className="text-sm font-semibold text-white font-medium">Checklist</p>
+          <div className="border border-border bg-surface-1  p-4">
+            <p className="text-sm font-semibold text-foreground font-medium">Checklist</p>
             <div className="mt-4 grid gap-3">
-              <div className={cn("border px-4 py-3 text-sm", draft.photoReady ? "border-emerald-200 bg-emerald-500/10 text-emerald-400" : "border-glass-border bg-[#f6f4ef] text-muted")}>Photo {draft.photoReady ? "ready" : "missing"}</div>
-              <div className={cn("border px-4 py-3 text-sm", draft.videoReady ? "border-emerald-200 bg-emerald-500/10 text-emerald-400" : "border-glass-border bg-[#f6f4ef] text-muted")}>Clip {draft.videoReady ? "ready" : "missing"}</div>
+              <div className={cn("border px-4 py-3 text-sm", draft.photoReady ? "border-emerald-200 bg-emerald-500/10 text-emerald-400" : "border-border bg-surface-2 text-muted")}>Photo {draft.photoReady ? "ready" : "missing"}</div>
+              <div className={cn("border px-4 py-3 text-sm", draft.videoReady ? "border-emerald-200 bg-emerald-500/10 text-emerald-400" : "border-border bg-surface-2 text-muted")}>Clip {draft.videoReady ? "ready" : "missing"}</div>
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Link href={getStepPath("photo", sessionId, token)} className="inline-flex items-center justify-center border border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm font-semibold text-white">
+            <Link href={getStepPath("photo", sessionId, token)} className="inline-flex items-center justify-center border border-border bg-surface-1  px-4 py-3 text-sm font-semibold text-foreground">
               Edit photo
             </Link>
-            <Link href={getStepPath("clip", sessionId, token)} className="inline-flex items-center justify-center border border-glass-border bg-glass backdrop-blur-xl px-4 py-3 text-sm font-semibold text-white">
+            <Link href={getStepPath("clip", sessionId, token)} className="inline-flex items-center justify-center border border-border bg-surface-1  px-4 py-3 text-sm font-semibold text-foreground">
               Edit clip
             </Link>
           </div>
-          <Link href="/account/identity" className="inline-flex w-full items-center justify-center gap-2 bg-glass border-glass-border px-4 py-3 text-sm font-semibold text-white">
+          <Link href="/account/identity" className="inline-flex w-full items-center justify-center gap-2 bg-surface-1 border-border px-4 py-3 text-sm font-semibold text-foreground">
             <RefreshCw className="h-4 w-4" />
             Back to identity workspace
           </Link>
@@ -980,7 +980,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     >
       {content}
       {(statusMessage || error) && session ? (
-        <div className="border-t border-glass-border px-4 py-4 sm:px-5">
+        <div className="border-t border-border px-4 py-4 sm:px-5">
           {statusMessage ? <p className="text-sm text-muted">{statusMessage}</p> : null}
           {error && step !== "result" ? <p className="mt-2 text-sm text-red-400">{error}</p> : null}
         </div>
