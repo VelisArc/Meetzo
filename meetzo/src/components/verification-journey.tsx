@@ -421,13 +421,18 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       stopCamera();
       streamRef.current = stream;
 
-      if (liveVideoRef.current) {
-        liveVideoRef.current.srcObject = stream;
-        await liveVideoRef.current.play().catch(() => null);
-      }
-
+      // Set camera ready first so video element renders
       setCameraReady(true);
       setCameraFacingMode(nextFacingMode);
+
+      // Wait for next render cycle then play video
+      setTimeout(() => {
+        if (liveVideoRef.current) {
+          liveVideoRef.current.srcObject = stream;
+          void liveVideoRef.current.play().catch(() => null);
+        }
+      }, 100);
+
       setStatusMessage(nextFacingMode === "user" ? "Front camera ready." : "Rear camera ready.");
     } catch {
       setError("Allow camera access and try again.");
@@ -780,7 +785,10 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                         autoPlay
                         muted
                         playsInline
-                        className={cn("h-full w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+                        disablePictureInPicture
+                        controls={false}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        className={cn("absolute inset-0", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
                       />
                       {/* Camera Overlay - Face Guide */}
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -945,7 +953,10 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                         autoPlay
                         muted
                         playsInline
-                        className={cn("h-full w-full object-cover", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+                        disablePictureInPicture
+                        controls={false}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        className={cn("absolute inset-0", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
                       />
                       {/* Recording Overlay */}
                       {recording && (

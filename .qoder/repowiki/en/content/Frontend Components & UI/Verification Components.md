@@ -17,6 +17,14 @@
 - [route.ts](file://meetzo/src/app/api/verification/submit/route.ts)
 </cite>
 
+## Update Summary
+**Changes Made**
+- Enhanced VerificationJourney component documentation with camera auto-start functionality
+- Added unified interface design details for consistent camera experiences
+- Documented face guides and integrated control overlays
+- Updated error handling improvements and user feedback mechanisms
+- Added camera auto-start feature with 500ms delay implementation details
+
 ## Table of Contents
 1. [Introduction](#introduction)
 2. [Project Structure](#project-structure)
@@ -99,7 +107,7 @@ FIN --> SUB
 
 - VerificationJourney
   - Purpose: Multi-step wizard guiding users through photo and clip steps with camera controls and previews.
-  - Key capabilities: Photo upload/capture, live clip recording, preview mirroring, draft persistence, and automatic finalization.
+  - Key capabilities: Photo upload/capture, live clip recording, preview mirroring, draft persistence, automatic finalization, and camera auto-start functionality.
   - Integration: Uses draft endpoints to persist intermediate assets and triggers finalization when ready.
 
 - VerificationRunner
@@ -195,11 +203,29 @@ Poll --> End
   - Camera initialization, preview mirroring, and facing mode switching.
   - Photo normalization and clip recording with size/type constraints.
   - Draft persistence for photo and video, and automatic finalization.
+  - **Enhanced**: Camera auto-start functionality with 500ms delay when entering photo or clip steps.
 
 - Camera and Recording
   - Starts camera with constraints and handles facing mode changes.
   - Records up to 3.2 seconds clips with MediaRecorder and MIME type detection.
   - Mirrors previews for front/rear camera parity.
+  - **Enhanced**: Unified interface design with consistent camera controls across steps.
+
+- **Camera Auto-Start Feature**
+  - Automatically initializes camera when users enter photo or clip verification steps after a 500ms delay.
+  - Prevents unnecessary camera activation when users navigate away quickly.
+  - Improves performance by avoiding premature camera initialization.
+
+- **Unified Interface Design**
+  - Consistent camera preview container across photo and clip steps.
+  - Integrated control overlays with camera switching, capture/recording, and preview controls.
+  - Visual face guides for better positioning during photo capture.
+  - Symmetrical button layouts for intuitive user interaction.
+
+- **Face Guides and Visual Feedback**
+  - Circular face guide overlay during camera preview for optimal positioning.
+  - Real-time status indicators showing camera readiness and recording state.
+  - Progress indicators and visual feedback for user actions.
 
 - Draft Management
   - Saves photo/video drafts via multipart form to backend.
@@ -214,10 +240,12 @@ sequenceDiagram
 participant U as "User"
 participant J as "VerificationJourney"
 participant API as "Draft/Finalize API"
-U->>J : "Upload photo or capture live"
+U->>J : "Enter photo step"
+J->>J : "Auto-start camera after 500ms delay"
 J->>API : "POST /api/verification/draft (photo)"
 API-->>J : "{draft, session}"
-U->>J : "Record or upload clip"
+U->>J : "Enter clip step"
+J->>J : "Auto-start camera after 500ms delay"
 J->>API : "POST /api/verification/draft (video)"
 API-->>J : "{draft, session}"
 J->>API : "POST /api/verification/finalize"
@@ -225,6 +253,7 @@ API-->>J : "{session : pending/verified/failed}"
 ```
 
 **Diagram sources**
+- [verification-journey.tsx:440-448](file://meetzo/src/components/verification-journey.tsx#L440-L448)
 - [verification-journey.tsx:440-466](file://meetzo/src/components/verification-journey.tsx#L440-L466)
 - [verification-journey.tsx:351-388](file://meetzo/src/components/verification-journey.tsx#L351-L388)
 
@@ -354,6 +383,7 @@ FaceVerification --> VerificationSessionSnapshot : "optional local checks"
 - Camera and Recording
   - Uses MediaRecorder with supported MIME types and stops recording after a fixed duration to limit resource usage.
   - Mirrors previews only when necessary to avoid unnecessary reflows.
+  - **Enhanced**: Camera auto-start with 500ms delay prevents unnecessary camera initialization.
 
 - Photo Normalization
   - Resizes images to a normalized edge length and converts to JPEG to reduce upload sizes while preserving quality.
@@ -364,7 +394,7 @@ FaceVerification --> VerificationSessionSnapshot : "optional local checks"
 - Polling and Timeouts
   - Polls session status at intervals and applies request timeouts to avoid hanging UI.
 
-[No sources needed since this section provides general guidance]
+- **Enhanced**: Unified interface design reduces redundant UI elements and improves rendering performance.
 
 ## Troubleshooting Guide
 - Camera Access Denied
@@ -387,15 +417,21 @@ FaceVerification --> VerificationSessionSnapshot : "optional local checks"
   - Symptoms: Local face match fails despite good quality inputs.
   - Resolution: Retake photos/clips with better lighting and centered face positioning.
 
+- **Enhanced**: Camera Auto-Start Issues
+  - Symptoms: Camera doesn't start automatically when entering photo/clip steps.
+  - Resolution: Check browser permissions, ensure 500ms delay isn't interrupted by navigation, and verify camera availability.
+
+- **Enhanced**: Unified Interface Problems
+  - Symptoms: Inconsistent camera controls or visual feedback across steps.
+  - Resolution: Clear browser cache, ensure JavaScript is enabled, and check for CSS conflicts.
+
 **Section sources**
 - [verification-journey.tsx:401-438](file://meetzo/src/components/verification-journey.tsx#L401-L438)
 - [verification-runner.tsx:291-325](file://meetzo/src/components/verification-runner.tsx#L291-L325)
 - [face-verification.ts:85-87](file://meetzo/src/lib/face-verification.ts#L85-L87)
 
 ## Conclusion
-The verification system provides a robust, privacy-focused workflow spanning secure session creation, guided multi-step capture, and backend-driven finalization. Optional local face verification enhances user feedback, while careful resource management ensures responsive UX across devices. The modular architecture supports incremental improvements and future enhancements.
-
-[No sources needed since this section summarizes without analyzing specific files]
+The verification system provides a robust, privacy-focused workflow spanning secure session creation, guided multi-step capture, and backend-driven finalization. The enhanced VerificationJourney component now features camera auto-start functionality, unified interface design, face guides, and integrated controls that significantly improve user experience. Optional local face verification enhances user feedback, while careful resource management ensures responsive UX across devices. The modular architecture supports incremental improvements and future enhancements.
 
 ## Appendices
 
@@ -427,7 +463,19 @@ The verification system provides a robust, privacy-focused workflow spanning sec
 - Screen Reader Support: Status messages and errors are announced via accessible text.
 - Visual Feedback: Busy indicators, progress cards, and color-coded states communicate status clearly.
 - Camera Mirroring: Mirrors front camera preview to improve usability and reduce confusion.
+- **Enhanced**: Face Guides: Visual circular guides help users position their face correctly during capture.
+- **Enhanced**: Unified Controls: Consistent camera controls across all verification steps improve learnability.
 
 **Section sources**
 - [verification-journey.tsx:718-725](file://meetzo/src/components/verification-journey.tsx#L718-L725)
 - [verification-runner.tsx:799-806](file://meetzo/src/components/verification-runner.tsx#L799-L806)
+
+### Camera Auto-Start Implementation Details
+- **Trigger Conditions**: Camera auto-start activates when users enter photo or clip verification steps
+- **Delay Mechanism**: 500ms delay prevents premature camera initialization during quick navigation
+- **Safety Checks**: Camera only starts if browser has camera access, camera is not already active, and no preview is currently displayed
+- **Cleanup**: Auto-start timers are properly cleaned up when components unmount
+- **User Experience**: Seamless camera activation without manual intervention improves verification flow
+
+**Section sources**
+- [verification-journey.tsx:440-448](file://meetzo/src/components/verification-journey.tsx#L440-L448)
