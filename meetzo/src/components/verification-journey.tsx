@@ -710,32 +710,32 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
     if (step === "photo") {
       return (
-        <div className="px-4 py-6 sm:px-6">
-          {/* Unified Camera Interface */}
-          <div className="mx-auto max-w-2xl">
+        <div className="px-4 py-4 sm:px-6">
+          {/* Unified Camera Interface - Optimized for Desktop */}
+          <div className="mx-auto max-w-lg">
             {/* Header */}
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-foreground">Take a photo</h2>
-                <p className="text-sm text-muted">Position your face clearly in the frame</p>
+                <h2 className="text-base font-semibold text-foreground">Take a photo</h2>
+                <p className="text-xs text-muted">Position your face in the frame</p>
               </div>
               <span className={cn(
-                "rounded-full px-3 py-1 text-xs font-medium",
+                "rounded-full px-2 py-0.5 text-xs font-medium",
                 cameraReady ? "bg-secondary/10 text-secondary" : "bg-muted/10 text-muted"
               )}>
-                {cameraReady ? "Camera ready" : "Camera off"}
+                {cameraReady ? "Ready" : "Off"}
               </span>
             </div>
 
-            {/* Camera Preview / Photo Preview - Unified Container */}
-            <div className="relative overflow-hidden rounded-2xl border border-border bg-black shadow-lg">
+            {/* Camera Preview / Photo Preview - Compact Container */}
+            <div className="relative overflow-hidden rounded-xl border border-border bg-black shadow-lg">
               {photoPreview ? (
-                <div className="relative aspect-[3/4]">
+                <div className="relative aspect-[4/3] max-h-[400px]">
                   <Image
                     src={photoPreview}
                     alt="Verification photo preview"
-                    width={820}
-                    height={1080}
+                    width={640}
+                    height={480}
                     unoptimized
                     className={cn("h-full w-full object-cover", photoPreviewMirrored && "[transform:scaleX(-1)]")}
                   />
@@ -756,19 +756,19 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                   </div>
                 </div>
               ) : (
-                <div className="relative aspect-[3/4] bg-surface-2">
+                <div className="relative aspect-[4/3] max-h-[400px] bg-surface-2">
                   {!cameraReady ? (
                     /* Camera Off State - Show Start Button */
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-1">
-                        <Camera className="h-10 w-10 text-muted" />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-1">
+                        <Camera className="h-8 w-8 text-muted" />
                       </div>
-                      <p className="text-sm text-muted">Camera is off</p>
+                      <p className="text-xs text-muted">Camera is off</p>
                       <button
                         type="button"
                         onClick={() => void startCamera()}
                         disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                        className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
                       >
                         <Camera className="h-4 w-4" />
                         Start Camera
@@ -793,11 +793,11 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                       />
                       {/* Camera Overlay - Face Guide */}
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <div className="h-48 w-48 rounded-full border-2 border-white/40" />
+                        <div className="h-32 w-32 rounded-full border-2 border-white/40" />
                       </div>
                       {/* Camera Controls Overlay */}
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-                        <div className="flex items-center justify-center gap-4">
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3">
+                        <div className="flex items-center justify-center gap-3">
                           {/* Switch Camera Button */}
                           <button
                             type="button"
@@ -809,9 +809,9 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                               }
                             }}
                             disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                            className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
+                            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
                           >
-                            <SwitchCamera className="h-5 w-5" />
+                            <SwitchCamera className="h-4 w-4" />
                           </button>
                           
                           {/* Capture Button */}
@@ -819,13 +819,13 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                             type="button"
                             onClick={() => void captureLivePhoto()}
                             disabled={!sessionActive || !cameraReady || Boolean(busyLabel)}
-                            className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-foreground shadow-lg transition hover:scale-105 disabled:opacity-50"
+                            className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-foreground shadow-lg transition hover:scale-105 disabled:opacity-50"
                           >
-                            <div className="h-12 w-12 rounded-full border-4 border-foreground" />
+                            <div className="h-10 w-10 rounded-full border-4 border-foreground" />
                           </button>
                           
                           {/* Placeholder for symmetry */}
-                          <div className="h-12 w-12" />
+                          <div className="h-10 w-10" />
                         </div>
                       </div>
                     </>
@@ -836,10 +836,10 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
             {/* Alternative: Upload Option */}
             {!photoPreview && (
-              <div className="mt-4 text-center">
-                <p className="text-sm text-muted">Or upload from device</p>
-                <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-1 px-4 py-2 text-sm font-medium text-foreground transition hover:bg-surface-2">
-                  <Camera className="h-4 w-4" />
+              <div className="mt-3 text-center">
+                <p className="text-xs text-muted">Or upload from device</p>
+                <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface-1 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-surface-2">
+                  <Camera className="h-3.5 w-3.5" />
                   Choose photo
                   <input
                     type="file"
@@ -853,18 +853,18 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             )}
 
             {/* Continue Button */}
-            <div className="mt-6">
+            <div className="mt-4">
               <button
                 type="button"
                 onClick={() => router.push(getStepPath("clip", sessionId, token))}
                 disabled={!draft.photoReady}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-4 text-base font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
               >
                 Continue to video clip
-                <ArrowLeft className="h-5 w-5 rotate-180" />
+                <ArrowLeft className="h-4 w-4 rotate-180" />
               </button>
               {!draft.photoReady && (
-                <p className="mt-2 text-center text-xs text-muted">Take or upload a photo to continue</p>
+                <p className="mt-1.5 text-center text-xs text-muted">Take or upload a photo to continue</p>
               )}
             </div>
           </div>
@@ -874,41 +874,41 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
     if (step === "clip") {
       return (
-        <div className="px-4 py-6 sm:px-6">
-          {/* Unified Video Recording Interface */}
-          <div className="mx-auto max-w-2xl">
+        <div className="px-4 py-4 sm:px-6">
+          {/* Unified Video Recording Interface - Optimized for Desktop */}
+          <div className="mx-auto max-w-lg">
             {/* Header */}
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-foreground">Record a video clip</h2>
-                <p className="text-sm text-muted">Record a short selfie video</p>
+                <h2 className="text-base font-semibold text-foreground">Record a video clip</h2>
+                <p className="text-xs text-muted">Record a short selfie video</p>
               </div>
               <span className={cn(
-                "rounded-full px-3 py-1 text-xs font-medium",
+                "rounded-full px-2 py-0.5 text-xs font-medium",
                 cameraReady ? "bg-secondary/10 text-secondary" : "bg-muted/10 text-muted"
               )}>
-                {recording ? "Recording..." : cameraReady ? "Camera ready" : "Camera off"}
+                {recording ? "Rec..." : cameraReady ? "Ready" : "Off"}
               </span>
             </div>
 
             {/* Warning if photo not ready */}
             {!draft.photoReady && (
-              <div className="mb-4 rounded-xl border border-amber-200 bg-amber-500/10 p-4 text-sm text-amber-800">
+              <div className="mb-3 rounded-lg border border-amber-200 bg-amber-500/10 p-3 text-xs text-amber-800">
                 Complete the photo step first, then record or upload a clip.
               </div>
             )}
 
-            {/* Video Preview / Recording Preview - Unified Container */}
-            <div className="relative overflow-hidden rounded-2xl border border-border bg-black shadow-lg">
+            {/* Video Preview / Recording Preview - Compact Container */}
+            <div className="relative overflow-hidden rounded-xl border border-border bg-black shadow-lg">
               {videoPreviewUrl ? (
-                <div className="relative aspect-[3/4]">
+                <div className="relative aspect-[4/3] max-h-[400px]">
                   <video
                     src={videoPreviewUrl}
                     controls
                     className={cn("h-full w-full object-cover", videoPreviewMirrored && "[transform:scaleX(-1)]")}
                   />
                   {/* Preview Overlay Controls */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3">
                     <button
                       type="button"
                       onClick={() => {
@@ -916,27 +916,27 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                         setDraft((prev) => ({ ...prev, videoReady: false }));
                         void startCamera();
                       }}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/30"
+                      className="inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition hover:bg-white/30"
                     >
-                      <RefreshCw className="h-4 w-4" />
+                      <RefreshCw className="h-3.5 w-3.5" />
                       Record again
                     </button>
                   </div>
                 </div>
               ) : (
-                <div className="relative aspect-[3/4] bg-surface-2">
+                <div className="relative aspect-[4/3] max-h-[400px] bg-surface-2">
                   {!cameraReady ? (
                     /* Camera Off State - Show Start Button */
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-1">
-                        <Video className="h-10 w-10 text-muted" />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-surface-1">
+                        <Video className="h-8 w-8 text-muted" />
                       </div>
-                      <p className="text-sm text-muted">Camera is off</p>
+                      <p className="text-xs text-muted">Camera is off</p>
                       <button
                         type="button"
                         onClick={() => void startCamera()}
                         disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess}
-                        className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
                       >
                         <Video className="h-4 w-4" />
                         Start Camera
@@ -961,14 +961,14 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                       />
                       {/* Recording Overlay */}
                       {recording && (
-                        <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-red-500 px-3 py-1 text-xs font-medium text-white">
-                          <div className="h-2 w-2 animate-pulse rounded-full bg-white" />
-                          Recording...
+                        <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-0.5 text-xs font-medium text-white">
+                          <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                          Rec...
                         </div>
                       )}
                       {/* Camera Controls Overlay */}
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-                        <div className="flex items-center justify-center gap-4">
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3">
+                        <div className="flex items-center justify-center gap-3">
                           {/* Switch Camera Button */}
                           <button
                             type="button"
@@ -980,9 +980,9 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                               }
                             }}
                             disabled={!sessionActive || Boolean(busyLabel) || !browserHasCameraAccess || recording}
-                            className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
+                            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-50"
                           >
-                            <SwitchCamera className="h-5 w-5" />
+                            <SwitchCamera className="h-4 w-4" />
                           </button>
                           
                           {/* Record Button */}
@@ -991,19 +991,19 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                             onClick={recordClip}
                             disabled={!draft.photoReady || !sessionActive || !cameraReady || !browserHasRecorder || recording || Boolean(busyLabel)}
                             className={cn(
-                              "flex h-16 w-16 items-center justify-center rounded-full shadow-lg transition hover:scale-105 disabled:opacity-50",
+                              "flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition hover:scale-105 disabled:opacity-50",
                               recording ? "bg-red-500" : "bg-red-500"
                             )}
                           >
                             {recording ? (
-                              <div className="h-6 w-6 rounded-sm bg-white" />
+                              <div className="h-5 w-5 rounded-sm bg-white" />
                             ) : (
-                              <div className="h-12 w-12 rounded-full border-4 border-white bg-red-500" />
+                              <div className="h-10 w-10 rounded-full border-4 border-white bg-red-500" />
                             )}
                           </button>
                           
                           {/* Placeholder for symmetry */}
-                          <div className="h-12 w-12" />
+                          <div className="h-10 w-10" />
                         </div>
                       </div>
                     </>
@@ -1014,10 +1014,10 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
             {/* Alternative: Upload Option */}
             {!videoPreviewUrl && (
-              <div className="mt-4 text-center">
-                <p className="text-sm text-muted">Or upload from device</p>
-                <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-1 px-4 py-2 text-sm font-medium text-foreground transition hover:bg-surface-2 disabled:opacity-50">
-                  <Video className="h-4 w-4" />
+              <div className="mt-3 text-center">
+                <p className="text-xs text-muted">Or upload from device</p>
+                <label className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-surface-1 px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-surface-2 disabled:opacity-50">
+                  <Video className="h-3.5 w-3.5" />
                   Choose video
                   <input
                     type="file"
@@ -1031,26 +1031,26 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             )}
 
             {/* Navigation Buttons */}
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <Link 
                 href={getStepPath("photo", sessionId, token)} 
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-1 px-6 py-4 text-base font-semibold text-foreground transition hover:bg-surface-2"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2"
               >
-                <ArrowLeft className="h-5 w-5" />
+                <ArrowLeft className="h-4 w-4" />
                 Back to photo
               </Link>
               <button
                 type="button"
                 onClick={() => router.push(getStepPath("result", sessionId, token))}
                 disabled={!draft.videoReady}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-4 text-base font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary/90 disabled:opacity-50"
               >
                 Continue to result
-                <ArrowLeft className="h-5 w-5 rotate-180" />
+                <ArrowLeft className="h-4 w-4 rotate-180" />
               </button>
             </div>
             {!draft.videoReady && (
-              <p className="mt-2 text-center text-xs text-muted">Record or upload a video to continue</p>
+              <p className="mt-1.5 text-center text-xs text-muted">Record or upload a video to continue</p>
             )}
           </div>
         </div>
