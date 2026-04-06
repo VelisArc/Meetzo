@@ -19,11 +19,12 @@
 
 ## Update Summary
 **Changes Made**
-- Enhanced VerificationJourney component documentation with camera auto-start functionality
-- Added unified interface design details for consistent camera experiences
-- Documented face guides and integrated control overlays
+- Enhanced VerificationJourney component documentation with camera auto-start functionality (500ms delay)
+- Added unified interface design details for consistent camera experiences across photo and clip steps
+- Documented face guides and integrated control overlays for better user positioning
 - Updated error handling improvements and user feedback mechanisms
 - Added camera auto-start feature with 500ms delay implementation details
+- Documented face positioning guides and visual feedback systems
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -121,7 +122,7 @@ FIN --> SUB
 
 **Section sources**
 - [identity-verification-studio.tsx:66-400](file://meetzo/src/components/identity-verification-studio.tsx#L66-L400)
-- [verification-journey.tsx:248-991](file://meetzo/src/components/verification-journey.tsx#L248-L991)
+- [verification-journey.tsx:248-1144](file://meetzo/src/components/verification-journey.tsx#L248-L1144)
 - [verification-runner.tsx:164-905](file://meetzo/src/components/verification-runner.tsx#L164-L905)
 - [face-verification.ts:28-179](file://meetzo/src/lib/face-verification.ts#L28-L179)
 
@@ -253,12 +254,12 @@ API-->>J : "{session : pending/verified/failed}"
 ```
 
 **Diagram sources**
-- [verification-journey.tsx:440-448](file://meetzo/src/components/verification-journey.tsx#L440-L448)
+- [verification-journey.tsx:446-454](file://meetzo/src/components/verification-journey.tsx#L446-L454)
 - [verification-journey.tsx:440-466](file://meetzo/src/components/verification-journey.tsx#L440-L466)
 - [verification-journey.tsx:351-388](file://meetzo/src/components/verification-journey.tsx#L351-L388)
 
 **Section sources**
-- [verification-journey.tsx:248-991](file://meetzo/src/components/verification-journey.tsx#L248-L991)
+- [verification-journey.tsx:248-1144](file://meetzo/src/components/verification-journey.tsx#L248-L1144)
 - [verification.ts:5-21](file://meetzo/src/types/verification.ts#L5-L21)
 
 ### VerificationRunner
@@ -478,4 +479,15 @@ The verification system provides a robust, privacy-focused workflow spanning sec
 - **User Experience**: Seamless camera activation without manual intervention improves verification flow
 
 **Section sources**
-- [verification-journey.tsx:440-448](file://meetzo/src/components/verification-journey.tsx#L440-L448)
+- [verification-journey.tsx:446-454](file://meetzo/src/components/verification-journey.tsx#L446-L454)
+
+### Unified Interface Design Features
+- **Consistent Layout**: Both photo and clip steps use identical preview containers with standardized dimensions
+- **Integrated Controls**: Camera switching, capture/recording, and preview controls are positioned consistently across steps
+- **Visual Guides**: Circular face positioning guides provide clear targeting instructions during photo capture
+- **Control Overlays**: Non-intrusive overlays provide essential controls while maintaining focus on the preview area
+- **Symmetrical Design**: Control buttons are arranged symmetrically for intuitive interaction patterns
+
+**Section sources**
+- [verification-journey.tsx:714-835](file://meetzo/src/components/verification-journey.tsx#L714-L835)
+- [verification-journey.tsx:878-1057](file://meetzo/src/components/verification-journey.tsx#L878-L1057)

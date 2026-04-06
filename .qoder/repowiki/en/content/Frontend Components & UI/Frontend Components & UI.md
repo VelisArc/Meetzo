@@ -17,7 +17,15 @@
 - [report-dialog.tsx](file://meetzo/src/components/report-dialog.tsx)
 - [profile.ts](file://meetzo/src/types/profile.ts)
 - [verification.ts](file://meetzo/src/types/verification.ts)
+- [page.tsx](file://meetzo/src/app/page.tsx)
 </cite>
+
+## Update Summary
+**Changes Made**
+- Updated homepage content sections to include trust indicators, testimonials, blog/articles, and enhanced call-to-action
+- Enhanced animation system with framer-motion for improved user experience
+- Added comprehensive FAQ section with interactive accordion functionality
+- Expanded content strategy with educational resources and social proof elements
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -25,17 +33,19 @@
 3. [Core Components](#core-components)
 4. [Architecture Overview](#architecture-overview)
 5. [Detailed Component Analysis](#detailed-component-analysis)
-6. [Dependency Analysis](#dependency-analysis)
-7. [Performance Considerations](#performance-considerations)
-8. [Troubleshooting Guide](#troubleshooting-guide)
-9. [Conclusion](#conclusion)
-10. [Appendices](#appendices)
+6. [Homepage Content Expansion](#homepage-content-expansion)
+7. [Animation and Interaction Systems](#animation-and-interaction-systems)
+8. [Dependency Analysis](#dependency-analysis)
+9. [Performance Considerations](#performance-considerations)
+10. [Troubleshooting Guide](#troubleshooting-guide)
+11. [Conclusion](#conclusion)
+12. [Appendices](#appendices)
 
 ## Introduction
-This document describes the frontend components and UI system built with Next.js, focusing on the component hierarchy, design system, and reusable UI elements. It covers the main layout, header navigation, and footer, along with brand elements, authentication gates, and identity verification interfaces. Styling is implemented with Tailwind CSS and global CSS variables, emphasizing glassmorphism, gradients, and responsive patterns. Practical guidance is included for composing components, integrating state management, accessibility, responsive design, cross-browser compatibility, and performance optimization.
+This document describes the frontend components and UI system built with Next.js, focusing on the component hierarchy, design system, and reusable UI elements. It covers the main layout, header navigation, and footer, along with brand elements, authentication gates, and identity verification interfaces. Styling is implemented with Tailwind CSS and global CSS variables, emphasizing glassmorphism, gradients, and responsive patterns. The homepage has been expanded with comprehensive content sections including trust indicators, testimonials, educational blog content, and enhanced call-to-action elements. Practical guidance is included for composing components, integrating state management, accessibility, responsive design, cross-browser compatibility, and performance optimization.
 
 ## Project Structure
-The UI system centers around a root layout that initializes fonts, theme variables, and the global authentication provider. Site-wide components (header, footer) are composed with brand assets and navigation helpers. Verification flows span studio, journey, and runner components, integrated with profile and verification types.
+The UI system centers around a root layout that initializes fonts, theme variables, and the global authentication provider. Site-wide components (header, footer) are composed with brand assets and navigation helpers. Verification flows span studio, journey, and runner components, integrated with profile and verification types. The homepage now includes four major content sections: trust indicators, testimonials, blog/articles, and enhanced call-to-action.
 
 ```mermaid
 graph TB
@@ -53,6 +63,11 @@ K["Verification Journey<br/>verification-journey.tsx"] --> I
 L["Verification Runner<br/>verification-runner.tsx"] --> I
 M["Chat Access Gate<br/>chat-access-gate.tsx"] --> C
 N["Report Dialog<br/>report-dialog.tsx"] --> H
+O["Homepage<br/>page.tsx"] --> D
+O --> E
+O --> P["Trust Indicators<br/>stats data"]
+O --> Q["Testimonials<br/>testimonials data"]
+O --> R["Blog Articles<br/>blogPosts data"]
 ```
 
 **Diagram sources**
@@ -70,6 +85,7 @@ N["Report Dialog<br/>report-dialog.tsx"] --> H
 - [report-dialog.tsx:19-90](file://meetzo/src/components/report-dialog.tsx#L19-L90)
 - [profile.ts:11-42](file://meetzo/src/types/profile.ts#L11-L42)
 - [verification.ts:5-20](file://meetzo/src/types/verification.ts#L5-L20)
+- [page.tsx:28-125](file://meetzo/src/app/page.tsx#L28-L125)
 
 **Section sources**
 - [layout.tsx:118-131](file://meetzo/src/app/layout.tsx#L118-L131)
@@ -86,6 +102,7 @@ N["Report Dialog<br/>report-dialog.tsx"] --> H
 - Identity verification components: Studio (workspace), Journey (step-based flow), and Runner (self-contained verification).
 - Profile avatar: Avatar with fallback icon and responsive sizing.
 - Report dialog: Modal for premium reporting with reasons and context.
+- **Homepage content sections**: Comprehensive content expansion with trust indicators, testimonials, blog articles, and enhanced call-to-action.
 
 **Section sources**
 - [layout.tsx:9-131](file://meetzo/src/app/layout.tsx#L9-L131)
@@ -107,6 +124,7 @@ The UI architecture follows a layered pattern:
 - Providers: AuthProvider supplies user and profile state to the app.
 - Site shell: SiteHeader and SiteFooter wrap pages and provide navigation and branding.
 - Feature components: Verification studio/journey/runner, chat access gate, report dialog, and profile avatar.
+- Content sections: Homepage sections with trust indicators, testimonials, blog articles, and enhanced call-to-action.
 
 ```mermaid
 graph TB
@@ -114,6 +132,7 @@ subgraph "Application Shell"
 R["Root Layout<br/>layout.tsx"]
 S["Site Header<br/>site-header.tsx"]
 T["Site Footer<br/>site-footer.tsx"]
+H["Homepage<br/>page.tsx"]
 end
 subgraph "Providers"
 P["Auth Provider<br/>auth-provider.tsx"]
@@ -126,8 +145,15 @@ G["Chat Access Gate<br/>chat-access-gate.tsx"]
 D["Report Dialog<br/>report-dialog.tsx"]
 A["Profile Avatar<br/>profile-avatar.tsx"]
 end
+subgraph "Content Sections"
+TI["Trust Indicators<br/>stats data"]
+TE["Testimonials<br/>testimonials data"]
+BA["Blog Articles<br/>blogPosts data"]
+CTA["Call-to-Action<br/>enhanced styling"]
+end
 R --> S
 R --> T
+R --> H
 R --> P
 P --> V1
 P --> V2
@@ -135,6 +161,10 @@ P --> V3
 P --> G
 P --> D
 P --> A
+H --> TI
+H --> TE
+H --> BA
+H --> CTA
 ```
 
 **Diagram sources**
@@ -148,6 +178,7 @@ P --> A
 - [chat-access-gate.tsx:11-39](file://meetzo/src/components/chat-access-gate.tsx#L11-L39)
 - [report-dialog.tsx:19-191](file://meetzo/src/components/report-dialog.tsx#L19-L191)
 - [profile-avatar.tsx:13-31](file://meetzo/src/components/profile-avatar.tsx#L13-L31)
+- [page.tsx:28-125](file://meetzo/src/app/page.tsx#L28-L125)
 
 ## Detailed Component Analysis
 
@@ -279,7 +310,7 @@ Props:
 - description: explanatory text
 
 Behavior:
-- Renders a shield icon and two action buttons: “Open account” and “Back to home”.
+- Renders a shield icon and two action buttons: "Open account" and "Back to home".
 
 **Section sources**
 - [chat-access-gate.tsx:11-39](file://meetzo/src/components/chat-access-gate.tsx#L11-L39)
@@ -364,12 +395,214 @@ Behavior:
 **Section sources**
 - [report-dialog.tsx:19-191](file://meetzo/src/components/report-dialog.tsx#L19-L191)
 
+## Homepage Content Expansion
+
+### Trust Indicators Section
+The trust indicators section presents key platform metrics and user statistics in a responsive grid layout. This section builds credibility through quantifiable data points.
+
+**Updated** Added comprehensive trust indicators section with four key metrics: active users, chats completed, uptime percentage, and support availability.
+
+```mermaid
+flowchart TD
+TI["Trust Indicators Section"] --> Grid["Responsive Grid Layout"]
+Grid --> ActiveUsers["50K+ Active Users"]
+Grid --> ChatsCompleted["1M+ Chats Completed"]
+Grid --> Uptime["99.9% Uptime"]
+Grid --> Support["24/7 Support"]
+ActiveUsers --> Animation["Animated Entrance"]
+ChatsCompleted --> Animation
+Uptime --> Animation
+Support --> Animation
+```
+
+**Diagram sources**
+- [page.tsx:438-457](file://meetzo/src/app/page.tsx#L438-L457)
+- [page.tsx:99-104](file://meetzo/src/app/page.tsx#L99-L104)
+
+Key features:
+- Four-column layout on large screens, two-column on medium screens
+- Animated entrance with staggered delays for each indicator
+- Primary color highlighting for numerical values
+- Subtle hover effects and smooth transitions
+
+**Section sources**
+- [page.tsx:438-457](file://meetzo/src/app/page.tsx#L438-L457)
+- [page.tsx:99-104](file://meetzo/src/app/page.tsx#L99-L104)
+
+### Testimonials Section
+The testimonials section showcases user feedback with animated entrance effects and star ratings. Each testimonial card includes user avatar, rating, and social proof elements.
+
+**Updated** Added testimonials section with three curated user reviews featuring animated entrance effects and star rating systems.
+
+```mermaid
+sequenceDiagram
+participant U as "User"
+participant TS as "Testimonials Section"
+participant T1 as "Testimonial Card 1"
+participant T2 as "Testimonial Card 2"
+participant T3 as "Testimonial Card 3"
+U->>TS : View Page
+TS->>T1 : Initial opacity : 0
+TS->>T2 : Initial opacity : 0
+TS->>T3 : Initial opacity : 0
+TS->>T1 : Animate : opacity 1, y 0
+TS->>T2 : Animate : opacity 1, y 0 (delay 0.1s)
+TS->>T3 : Animate : opacity 1, y 0 (delay 0.2s)
+```
+
+**Diagram sources**
+- [page.tsx:459-513](file://meetzo/src/app/page.tsx#L459-L513)
+- [page.tsx:78-97](file://meetzo/src/app/page.tsx#L78-L97)
+
+Key features:
+- Three testimonial cards with staggered animations
+- Star rating system with filled yellow stars
+- Quote icons for visual emphasis
+- User avatars with initials
+- Hover effects and shadow enhancements
+
+**Section sources**
+- [page.tsx:459-513](file://meetzo/src/app/page.tsx#L459-L513)
+- [page.tsx:78-97](file://meetzo/src/app/page.tsx#L78-L97)
+
+### Blog/Articles Section
+The blog/articles section provides educational content and tips for users. This section includes article cards with categories, dates, and excerpts to drive engagement and provide value.
+
+**Updated** Added blog/articles section featuring three expert articles covering safety, communication modes, and conversation tips.
+
+```mermaid
+flowchart TD
+BA["Blog Articles Section"] --> Header["Section Header"]
+Header --> CategoryBadge["Category Badges"]
+Header --> Title["Section Title"]
+Header --> Description["Section Description"]
+BA --> Cards["Article Cards Grid"]
+Cards --> Article1["Article 1"]
+Cards --> Article2["Article 2"]
+Cards --> Article3["Article 3"]
+Article1 --> Category1["Category Badge"]
+Article1 --> Title1["Article Title"]
+Article1 --> Excerpt1["Excerpt Text"]
+Article1 --> Date1["Publication Date"]
+Article1 --> ReadMore1["Read More Link"]
+```
+
+**Diagram sources**
+- [page.tsx:515-568](file://meetzo/src/app/page.tsx#L515-L568)
+- [page.tsx:106-125](file://meetzo/src/app/page.tsx#L106-L125)
+
+Key features:
+- Three article cards in a responsive grid
+- Category badges with color coding
+- Publication dates for freshness
+- Hover effects with color transitions
+- Read more links with arrow indicators
+
+**Section sources**
+- [page.tsx:515-568](file://meetzo/src/app/page.tsx#L515-L568)
+- [page.tsx:106-125](file://meetzo/src/app/page.tsx#L106-L125)
+
+### Enhanced Call-to-Action Section
+The call-to-action section has been significantly improved with better styling, contrast, and visual hierarchy. This section drives conversions through compelling messaging and prominent buttons.
+
+**Updated** Enhanced call-to-action section with improved styling, better contrast ratios, and more compelling visual hierarchy.
+
+```mermaid
+flowchart TD
+CTA["Enhanced CTA Section"] --> Background["Background Pattern"]
+Background --> GlobeIcon["Globe Icon"]
+Background --> Title["Compelling Headline"]
+Background --> Description["Clear Value Proposition"]
+Background --> Buttons["Dual Action Buttons"]
+Buttons --> PrimaryButton["Primary CTA Button"]
+Buttons --> SecondaryButton["Secondary CTA Button"]
+PrimaryButton --> ArrowIcon["Arrow Icon"]
+SecondaryButton --> VideoIcon["Video Icon"]
+```
+
+**Diagram sources**
+- [page.tsx:570-604](file://meetzo/src/app/page.tsx#L570-L604)
+
+Key improvements:
+- Enhanced background with improved visual appeal
+- Better contrast ratios for accessibility compliance
+- Dual-button strategy for different user preferences
+- Consistent styling with brand colors
+- Improved hover states and shadow effects
+
+**Section sources**
+- [page.tsx:570-604](file://meetzo/src/app/page.tsx#L570-L604)
+
+## Animation and Interaction Systems
+
+### Motion System with Framer Motion
+The homepage extensively uses framer-motion for smooth animations and micro-interactions. The animation system includes entrance effects, hover states, and interactive elements.
+
+**Updated** Comprehensive animation system implementation with framer-motion for entrance effects, hover states, and interactive elements.
+
+```mermaid
+sequenceDiagram
+participant U as "User"
+participant M as "Motion System"
+participant S as "Sections"
+U->>M : Load Page
+M->>S : Initial State : opacity 0, y 20
+M->>S : Animate : opacity 1, y 0
+S->>S : Transition Duration : 0.5s
+S->>S : Staggered Delays : 0.1s increments
+U->>M : Hover Over Element
+M->>S : Scale Transform Effects
+M->>S : Shadow Enhancements
+```
+
+**Diagram sources**
+- [page.tsx:20-21](file://meetzo/src/app/page.tsx#L20-L21)
+- [page.tsx:175-247](file://meetzo/src/app/page.tsx#L175-L247)
+
+Key animation features:
+- Entrance animations with fade and slide effects
+- Staggered animations for sequential content reveal
+- Hover effects with scale transforms and shadow enhancements
+- Smooth transitions for interactive elements
+- Reduced-motion safe defaults for accessibility
+
+**Section sources**
+- [page.tsx:20-21](file://meetzo/src/app/page.tsx#L20-L21)
+- [page.tsx:175-247](file://meetzo/src/app/page.tsx#L175-L247)
+
+### Interactive FAQ System
+The FAQ section includes an interactive accordion system with smooth expand/collapse animations and state management.
+
+**Updated** Added interactive FAQ section with animated accordion functionality and state management.
+
+```mermaid
+sequenceDiagram
+participant U as "User"
+participant FAQ as "FAQ Section"
+participant Item as "FAQ Item"
+U->>FAQ : Click Question
+FAQ->>Item : setActiveFaq(index)
+Item->>Item : isOpen = true/false
+Item->>Item : Animate Height Change
+Item->>Item : Rotate Chevron Icon
+Item->>Item : Show/Hide Answer Content
+```
+
+**Diagram sources**
+- [page.tsx:127-128](file://meetzo/src/app/page.tsx#L127-L128)
+- [page.tsx:394-433](file://meetzo/src/app/page.tsx#L394-L433)
+
+**Section sources**
+- [page.tsx:127-128](file://meetzo/src/app/page.tsx#L127-L128)
+- [page.tsx:394-433](file://meetzo/src/app/page.tsx#L394-L433)
+
 ## Dependency Analysis
-The UI system exhibits clear separation of concerns:
+The UI system exhibits clear separation of concerns with enhanced homepage content sections:
 - Root layout depends on site configuration and global styles.
 - SiteHeader depends on AuthProvider and site navigation config.
 - Verification components depend on profile and verification types.
 - Global styles define theme tokens consumed by all components.
+- Homepage sections depend on data arrays and animation libraries.
 
 ```mermaid
 graph LR
@@ -377,6 +610,7 @@ L["layout.tsx"] --> G["globals.css"]
 L --> AP["auth-provider.tsx"]
 L --> SH["site-header.tsx"]
 L --> SF["site-footer.tsx"]
+L --> HP["page.tsx"]
 SH --> BL["brand-logo.tsx"]
 SH --> ST["site.ts"]
 AP --> PT["profile.ts"]
@@ -387,6 +621,10 @@ VJ["verification-journey.tsx"] --> VT
 VR["verification-runner.tsx"] --> VT
 CG["chat-access-gate.tsx"] --> AP
 RD["report-dialog.tsx"] --> PT
+HP --> TI["Trust Indicators Data"]
+HP --> TE["Testimonials Data"]
+HP --> BA["Blog Posts Data"]
+HP --> AN["Framer Motion Library"]
 ```
 
 **Diagram sources**
@@ -404,6 +642,8 @@ RD["report-dialog.tsx"] --> PT
 - [report-dialog.tsx:19-191](file://meetzo/src/components/report-dialog.tsx#L19-L191)
 - [profile.ts:11-42](file://meetzo/src/types/profile.ts#L11-L42)
 - [verification.ts:5-20](file://meetzo/src/types/verification.ts#L5-L20)
+- [page.tsx:20-21](file://meetzo/src/app/page.tsx#L20-L21)
+- [page.tsx:28-125](file://meetzo/src/app/page.tsx#L28-L125)
 
 **Section sources**
 - [layout.tsx:118-131](file://meetzo/src/app/layout.tsx#L118-L131)
@@ -416,6 +656,8 @@ RD["report-dialog.tsx"] --> PT
 - Animations: Prefer hardware-accelerated transforms and avoid layout thrashing; reduced-motion queries prevent excessive motion.
 - Polling: Verification components poll only when visible and session is pending; cancel timers on unmount.
 - CSS variables: Centralized theme tokens reduce repaint costs and enable runtime theme switching.
+- **Animation optimization**: Framer Motion animations are optimized with viewport-based triggering and reduced-motion safe defaults.
+- **Content sections**: Homepage sections use viewport intersection observers for lazy loading animations.
 
 [No sources needed since this section provides general guidance]
 
@@ -426,15 +668,18 @@ Common issues and resolutions:
 - Camera/recorder errors: Gracefully disable camera-dependent controls and show actionable messages.
 - Large media uploads: Normalize images and limit video sizes; provide user feedback during optimization.
 - Session timeouts: Implement abort controllers and user-friendly timeout messages.
+- **Animation issues**: Ensure framer-motion is properly installed and configured; check for viewport intersection observer compatibility.
+- **Content section rendering**: Verify data arrays are properly typed and accessible; check for hydration mismatches in client-side components.
 
 **Section sources**
 - [auth-provider.tsx:158-204](file://meetzo/src/components/auth-provider.tsx#L158-L204)
 - [verification-runner.tsx:291-325](file://meetzo/src/components/verification-runner.tsx#L291-L325)
 - [verification-journey.tsx:467-510](file://meetzo/src/components/verification-journey.tsx#L467-L510)
 - [identity-verification-studio.tsx:323-400](file://meetzo/src/components/identity-verification-studio.tsx#L323-L400)
+- [page.tsx:20-21](file://meetzo/src/app/page.tsx#L20-L21)
 
 ## Conclusion
-The frontend components and UI system emphasize a cohesive design language with glassmorphism, gradients, and responsive layouts. The root layout and global styles establish a consistent theme, while SiteHeader and SiteFooter provide navigational anchors. The authentication provider integrates tightly with profile and verification types to power identity workflows. Verification components are modular and resilient, with clear state transitions and accessibility considerations. Following the guidelines herein ensures maintainable, performant, and accessible UI extensions.
+The frontend components and UI system emphasize a cohesive design language with glassmorphism, gradients, and responsive layouts. The root layout and global styles establish a consistent theme, while SiteHeader and SiteFooter provide navigational anchors. The authentication provider integrates tightly with profile and verification types to power identity workflows. Verification components are modular and resilient, with clear state transitions and accessibility considerations. The homepage content expansion adds comprehensive trust indicators, testimonials, educational blog content, and enhanced call-to-action sections with sophisticated animation systems. Following the guidelines herein ensures maintainable, performant, and accessible UI extensions with modern interaction patterns.
 
 [No sources needed since this section summarizes without analyzing specific files]
 
@@ -456,6 +701,7 @@ The frontend components and UI system emphasize a cohesive design language with 
 - Wrap protected routes with ChatAccessGate when user is not authenticated.
 - Use ReportDialog within chat contexts to collect premium reports.
 - Integrate Verification Studio with profile updates and refresh callbacks.
+- **Compose homepage sections with data-driven content arrays and animation libraries.**
 
 **Section sources**
 - [site-header.tsx:13-228](file://meetzo/src/components/site-header.tsx#L13-L228)
@@ -463,6 +709,7 @@ The frontend components and UI system emphasize a cohesive design language with 
 - [chat-access-gate.tsx:11-39](file://meetzo/src/components/chat-access-gate.tsx#L11-L39)
 - [report-dialog.tsx:19-191](file://meetzo/src/components/report-dialog.tsx#L19-L191)
 - [identity-verification-studio.tsx:66-800](file://meetzo/src/components/identity-verification-studio.tsx#L66-L800)
+- [page.tsx:28-125](file://meetzo/src/app/page.tsx#L28-L125)
 
 ### Accessibility Checklist
 - Keyboard navigation: Ensure focus order aligns with visual layout.
@@ -470,7 +717,22 @@ The frontend components and UI system emphasize a cohesive design language with 
 - Reduced motion: Respect prefers-reduced-motion; animations are already scoped.
 - Contrast: Maintain sufficient contrast for text and interactive elements.
 - Semantic markup: Use headings, lists, and landmarks appropriately.
+- **Animation accessibility**: Ensure reduced-motion safe defaults for all animated elements.
 
 **Section sources**
 - [globals.css:161-173](file://meetzo/src/app/globals.css#L161-L173)
 - [report-dialog.tsx:112-119](file://meetzo/src/components/report-dialog.tsx#L112-L119)
+- [page.tsx:20-21](file://meetzo/src/app/page.tsx#L20-L21)
+
+### Content Strategy Guidelines
+- **Trust indicators**: Use quantifiable metrics to build credibility and social proof.
+- **Testimonials**: Include diverse user perspectives with star ratings and authentic quotes.
+- **Blog content**: Provide educational value with categorized articles and clear publication dates.
+- **Call-to-action**: Focus on clear value propositions with contrasting colors and prominent placement.
+- **Animation consistency**: Maintain consistent timing and easing functions across all interactive elements.
+
+**Section sources**
+- [page.tsx:438-457](file://meetzo/src/app/page.tsx#L438-L457)
+- [page.tsx:459-513](file://meetzo/src/app/page.tsx#L459-L513)
+- [page.tsx:515-568](file://meetzo/src/app/page.tsx#L515-L568)
+- [page.tsx:570-604](file://meetzo/src/app/page.tsx#L570-L604)

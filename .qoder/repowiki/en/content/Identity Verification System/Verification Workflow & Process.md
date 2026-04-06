@@ -14,6 +14,13 @@
 - [verification.ts](file://meetzo/src/types/verification.ts)
 </cite>
 
+## Update Summary
+**Changes Made**
+- Enhanced camera initialization documentation to reflect the new two-step initialization flow
+- Updated camera preview rendering consistency improvements
+- Added detailed explanation of timing issues resolution in camera preview display
+- Updated troubleshooting guide with camera-related issues
+
 ## Table of Contents
 1. [Introduction](#introduction)
 2. [Project Structure](#project-structure)
@@ -27,6 +34,8 @@
 
 ## Introduction
 This document explains the complete identity verification workflow and process in Meetzo. It covers the multi-step journey from gender selection through secure session creation, photo and live video capture, backend verification, and final review. It also documents the available verification routes (same-device flow, phone handoff, direct upload), the implementation of the verification studio and runner components, user interface interactions, state management, and integration with backend APIs. Practical examples, failure points, retry mechanisms, and troubleshooting guidance are included to help users and developers navigate the system effectively.
+
+**Updated** Enhanced camera initialization process with improved video element rendering consistency and two-step initialization flow to resolve timing issues in camera preview display during identity verification.
 
 ## Project Structure
 The verification system spans frontend components and backend APIs:
@@ -269,6 +278,8 @@ API_Submit-->>Runner : {session, patch}
 - Backend integration:
   - Saves drafts via draft API and finalizes via finalize API.
 
+**Enhanced** The camera initialization process now uses a two-step flow to resolve timing issues in camera preview display. The system first sets the camera as ready, then waits for the next render cycle before playing the video, ensuring consistent video element rendering across different browsers and devices.
+
 ```mermaid
 flowchart TD
 Photo["Photo Step"] --> Clip["Clip Step"]
@@ -276,15 +287,23 @@ Clip --> Ready{"Both drafts ready?"}
 Ready --> |Yes| Finalize["Auto-finalize via Finalize API"]
 Ready --> |No| Wait["Wait for drafts"]
 Finalize --> Result["Show result and next steps"]
+subgraph "Enhanced Camera Initialization Flow"
+StartCam["startCamera() called"] --> SetReady["Set cameraReady = true"]
+SetReady --> SchedulePlay["Schedule video play in next render cycle"]
+SchedulePlay --> PlayVideo["Play video with srcObject"]
+PlayVideo --> Ready["Camera ready with consistent preview"]
+end
 ```
 
 **Diagram sources**
 - [verification-journey.tsx:248-990](file://meetzo/src/components/verification-journey.tsx#L248-L990)
+- [verification-journey.tsx:401-444](file://meetzo/src/components/verification-journey.tsx#L401-L444)
 - [draft/route.ts:28-97](file://meetzo/src/app/api/verification/draft/route.ts#L28-L97)
 - [finalize/route.ts:20-113](file://meetzo/src/app/api/verification/finalize/route.ts#L20-L113)
 
 **Section sources**
 - [verification-journey.tsx:248-990](file://meetzo/src/components/verification-journey.tsx#L248-L990)
+- [verification-journey.tsx:401-444](file://meetzo/src/components/verification-journey.tsx#L401-L444)
 - [draft/route.ts:28-97](file://meetzo/src/app/api/verification/draft/route.ts#L28-L97)
 - [finalize/route.ts:20-113](file://meetzo/src/app/api/verification/finalize/route.ts#L20-L113)
 
@@ -404,8 +423,7 @@ API_Submit --> Engine
 - Browser capabilities: Detect camera and recorder availability to avoid unnecessary errors.
 - Polling intervals: Status polling avoids redundant requests and reduces server load.
 - Local normalization: Photos are normalized to reduce upload sizes and improve comparison performance.
-
-[No sources needed since this section provides general guidance]
+- **Enhanced** Camera initialization optimization: Two-step initialization flow ensures consistent video element rendering, reducing timing issues and improving user experience across different browsers and devices.
 
 ## Troubleshooting Guide
 Common issues and resolutions:
@@ -418,6 +436,9 @@ Common issues and resolutions:
 - Camera access denied
   - Cause: Browser permissions or unsupported environment.
   - Resolution: Allow camera access or use a supported browser/device.
+- **Enhanced** Camera preview timing issues
+  - Cause: Browser timing inconsistencies in video element rendering.
+  - Resolution: The system now uses a two-step initialization flow - first setting camera ready, then scheduling video playback in the next render cycle to ensure consistent preview display.
 - Recording failures
   - Cause: Recorder not supported or empty clip.
   - Resolution: Use a supported browser or upload a saved clip.
@@ -438,6 +459,9 @@ Common issues and resolutions:
 - [verification-runner.tsx:447-487](file://meetzo/src/components/verification-runner.tsx#L447-L487)
 - [verification-runner.tsx:529-598](file://meetzo/src/components/verification-runner.tsx#L529-L598)
 - [verification-engine.ts:179-187](file://meetzo/src/lib/server/verification-engine.ts#L179-L187)
+- [verification-journey.tsx:424-437](file://meetzo/src/components/verification-journey.tsx#L424-L437)
 
 ## Conclusion
 The verification workflow in Meetzo combines a user-friendly frontend with robust backend APIs and a flexible verification engine. Users can choose between same-device and phone-handoff flows, capture or upload photos and clips, and receive immediate feedback through status updates and final results. The system enforces clear boundaries around session lifetimes, file sizes, and browser capabilities, while providing resilient retry mechanisms and comprehensive error handling.
+
+**Enhanced** The recent camera initialization improvements ensure more reliable and consistent video preview display across different browsers and devices, resolving timing issues that could previously cause inconsistent camera preview behavior during identity verification processes.

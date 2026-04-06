@@ -4,6 +4,7 @@
 **Referenced Files in This Document**
 - [face-verification.ts](file://meetzo/src/lib/face-verification.ts)
 - [verification-runner.tsx](file://meetzo/src/components/verification-runner.tsx)
+- [verification-journey.tsx](file://meetzo/src/components/verification-journey.tsx)
 - [identity-verification-studio.tsx](file://meetzo/src/components/identity-verification-studio.tsx)
 - [verification.ts](file://meetzo/src/types/verification.ts)
 - [meetzo-governance.mjs](file://meetzo/src/shared/meetzo-governance.mjs)
@@ -16,24 +17,33 @@
 - [verification-draft-store.ts](file://meetzo/src/lib/server/verification-draft-store.ts)
 </cite>
 
+## Update Summary
+**Changes Made**
+- Enhanced camera interface optimization documentation for desktop with unified camera interface
+- Added detailed coverage of improved aspect ratios and mirroring controls
+- Documented streamlined controls for switching between front and rear cameras
+- Updated error handling and loading states documentation
+- Improved user feedback mechanisms during verification process
+
 ## Table of Contents
 1. [Introduction](#introduction)
 2. [Project Structure](#project-structure)
 3. [Core Components](#core-components)
 4. [Architecture Overview](#architecture-overview)
 5. [Detailed Component Analysis](#detailed-component-analysis)
-6. [Dependency Analysis](#dependency-analysis)
-7. [Performance Considerations](#performance-considerations)
-8. [Troubleshooting Guide](#troubleshooting-guide)
-9. [Privacy and Compliance](#privacy-and-compliance)
-10. [Conclusion](#conclusion)
+6. [Enhanced Camera Interface Optimization](#enhanced-camera-interface-optimization)
+7. [Dependency Analysis](#dependency-analysis)
+8. [Performance Considerations](#performance-considerations)
+9. [Troubleshooting Guide](#troubleshooting-guide)
+10. [Privacy and Compliance](#privacy-and-compliance)
+11. [Conclusion](#conclusion)
 
 ## Introduction
-This document explains the identity verification system with a focus on the multi-factor verification workflow and face recognition implementation. It covers the complete journey from gender selection through photo upload, live video recording, and face analysis using face-api.js models. It also documents verification session management (creation, state tracking, and timeout handling), face recognition technology integration (model loading, caching, and accuracy optimization), the verification runner component (real-time camera access and image processing pipeline), practical verification scenarios, error handling for poor lighting conditions, retry mechanisms, governance integration for verification status updates and feature access control, privacy considerations, and troubleshooting guides.
+This document explains the identity verification system with a focus on the multi-factor verification workflow and face recognition implementation. It covers the complete journey from gender selection through photo upload, live video recording, and face analysis using face-api.js models. The system now features enhanced camera interface optimizations for desktop environments with unified camera interfaces, better aspect ratios, improved mirroring controls, and streamlined controls for switching between front and rear cameras. It also documents verification session management (creation, state tracking, and timeout handling), face recognition technology integration (model loading, caching, and accuracy optimization), the verification runner component (real-time camera access and image processing pipeline), practical verification scenarios, error handling for poor lighting conditions, retry mechanisms, governance integration for verification status updates and feature access control, privacy considerations, and troubleshooting guides.
 
 ## Project Structure
 The verification system spans client-side React components, Next.js API routes, and server-side verification logic. Key areas:
-- Client-side UI and camera/video pipeline: verification-runner.tsx, identity-verification-studio.tsx
+- Client-side UI and camera/video pipeline: verification-runner.tsx, verification-journey.tsx, identity-verification-studio.tsx
 - Face recognition and image processing: face-verification.ts
 - Session management and governance: meetzo-store.mjs, meetzo-governance.mjs
 - API endpoints: session, submit, draft, finalize routes
@@ -44,6 +54,7 @@ The verification system spans client-side React components, Next.js API routes, 
 graph TB
 subgraph "Client"
 VR["Verification Runner<br/>verification-runner.tsx"]
+VJ["Verification Journey<br/>verification-journey.tsx"]
 IVS["Verification Studio<br/>identity-verification-studio.tsx"]
 FV["Face Utils<br/>face-verification.ts"]
 end
@@ -62,9 +73,9 @@ end
 VR --> SES
 VR --> SUB
 VR --> FV
-IVS --> SES
-IVS --> DRA
-IVS --> FIN
+VJ --> SES
+VJ --> DRA
+VJ --> FIN
 SUB --> VE
 DRA --> VDS
 FIN --> VE
@@ -77,6 +88,7 @@ MS --> MG
 
 **Diagram sources**
 - [verification-runner.tsx:164-905](file://meetzo/src/components/verification-runner.tsx#L164-L905)
+- [verification-journey.tsx:248-1144](file://meetzo/src/components/verification-journey.tsx#L248-L1144)
 - [identity-verification-studio.tsx:66-400](file://meetzo/src/components/identity-verification-studio.tsx#L66-L400)
 - [face-verification.ts:1-180](file://meetzo/src/lib/face-verification.ts#L1-L180)
 - [session/route.ts:1-131](file://meetzo/src/app/api/verification/session/route.ts#L1-L131)
@@ -90,6 +102,7 @@ MS --> MG
 
 **Section sources**
 - [verification-runner.tsx:164-905](file://meetzo/src/components/verification-runner.tsx#L164-L905)
+- [verification-journey.tsx:248-1144](file://meetzo/src/components/verification-journey.tsx#L248-L1144)
 - [identity-verification-studio.tsx:66-400](file://meetzo/src/components/identity-verification-studio.tsx#L66-L400)
 - [face-verification.ts:1-180](file://meetzo/src/lib/face-verification.ts#L1-L180)
 - [session/route.ts:1-131](file://meetzo/src/app/api/verification/session/route.ts#L1-L131)
@@ -103,6 +116,7 @@ MS --> MG
 
 ## Core Components
 - Verification Runner: Manages the end-to-end verification flow, camera access, photo normalization, live clip capture/upload, and submission to backend.
+- Verification Journey: Provides a step-by-step guided experience with unified camera interface optimized for desktop with enhanced aspect ratios and mirroring controls.
 - Face Recognition Utilities: Handles face-api.js model loading, descriptor extraction, and frame analysis for local verification.
 - Session Management: Creates, validates, and tracks verification sessions with expiration and governance checks.
 - Governance Integration: Enforces access control and moderation status during session creation and verification.
@@ -111,6 +125,7 @@ MS --> MG
 
 **Section sources**
 - [verification-runner.tsx:164-905](file://meetzo/src/components/verification-runner.tsx#L164-L905)
+- [verification-journey.tsx:248-1144](file://meetzo/src/components/verification-journey.tsx#L248-L1144)
 - [face-verification.ts:1-180](file://meetzo/src/lib/face-verification.ts#L1-L180)
 - [meetzo-store.mjs:290-379](file://meetzo/src/shared/meetzo-store.mjs#L290-L379)
 - [meetzo-governance.mjs:106-154](file://meetzo/src/shared/meetzo-governance.mjs#L106-L154)
@@ -118,13 +133,14 @@ MS --> MG
 - [verification-draft-store.ts:56-116](file://meetzo/src/lib/server/verification-draft-store.ts#L56-L116)
 
 ## Architecture Overview
-The system follows a client-first approach with secure session links and server-side verification. The client handles camera/video capture and preprocessing, while the server performs robust verification using either external providers or local media similarity.
+The system follows a client-first approach with secure session links and server-side verification. The client handles camera/video capture and preprocessing, while the server performs robust verification using either external providers or local media similarity. The enhanced camera interface provides a unified experience across different verification steps with optimized desktop support.
 
 ```mermaid
 sequenceDiagram
 participant U as "User"
 participant IVS as "Verification Studio"
 participant VR as "Verification Runner"
+participant VJ as "Verification Journey"
 participant API as "API Routes"
 participant ENG as "Verification Engine"
 participant STORE as "Meetzo Store"
@@ -150,6 +166,7 @@ VR-->>U : Verification result and next steps
 - [identity-verification-studio.tsx:323-400](file://meetzo/src/components/identity-verification-studio.tsx#L323-L400)
 - [session/route.ts:36-107](file://meetzo/src/app/api/verification/session/route.ts#L36-L107)
 - [verification-runner.tsx:219-248](file://meetzo/src/components/verification-runner.tsx#L219-L248)
+- [verification-journey.tsx:279-299](file://meetzo/src/components/verification-journey.tsx#L279-L299)
 - [submit/route.ts:20-113](file://meetzo/src/app/api/verification/submit/route.ts#L20-L113)
 - [verification-engine.ts:234-365](file://meetzo/src/lib/server/verification-engine.ts#L234-L365)
 - [meetzo-store.mjs:390-509](file://meetzo/src/shared/meetzo-store.mjs#L390-L509)
@@ -160,7 +177,7 @@ VR-->>U : Verification result and next steps
 The runner orchestrates the entire verification journey:
 - Session loading via secure token
 - Gender selection synchronization
-- Camera initialization and live photo capture
+- Camera initialization and live photo capture with enhanced desktop interface
 - Live clip recording with MediaRecorder and preview
 - Photo normalization and upload preparation
 - Submission with timeouts and error handling
@@ -172,6 +189,7 @@ Key capabilities:
 - Photo normalization to JPEG with constrained dimensions
 - Video MIME type detection and extension mapping
 - Submission timeout (45 seconds) and graceful error messaging
+- Enhanced desktop camera interface with unified controls
 
 ```mermaid
 flowchart TD
@@ -193,6 +211,25 @@ Failed --> End
 
 **Section sources**
 - [verification-runner.tsx:164-905](file://meetzo/src/components/verification-runner.tsx#L164-L905)
+
+### Verification Journey Component
+The journey component provides a step-by-step guided experience with enhanced desktop optimization:
+- Unified camera interface with consistent aspect ratios (3:4)
+- Streamlined controls for front/rear camera switching
+- Enhanced mirroring controls for front camera preview
+- Improved loading states and error handling
+- Better user feedback during verification process
+- Progressive disclosure of controls based on session state
+
+Key enhancements:
+- Aspect ratio optimization to 3:4 for consistent desktop experience
+- Front camera mirroring with automatic transformation
+- Unified control layout across photo and clip steps
+- Enhanced error states with actionable feedback
+- Improved loading indicators and busy states
+
+**Section sources**
+- [verification-journey.tsx:248-1144](file://meetzo/src/components/verification-journey.tsx#L248-L1144)
 
 ### Face Recognition and Image Processing
 The face recognition utilities provide:
@@ -294,6 +331,59 @@ The system integrates with governance to:
 - [session/route.ts:52-64](file://meetzo/src/app/api/verification/session/route.ts#L52-L64)
 - [meetzo-store.mjs:602-665](file://meetzo/src/shared/meetzo-store.mjs#L602-L665)
 
+## Enhanced Camera Interface Optimization
+
+### Desktop-First Camera Experience
+The system now features a unified camera interface optimized specifically for desktop environments:
+
+#### Aspect Ratio Optimization
+- **Consistent 3:4 aspect ratio**: Both photo and clip steps maintain a 3:4 aspect ratio for optimal desktop display
+- **Responsive container sizing**: Max-height constraints ensure consistent preview sizing across different screen sizes
+- **Aspect ratio enforcement**: Video elements maintain consistent proportions regardless of camera orientation
+
+#### Enhanced Mirroring Controls
+- **Automatic front camera mirroring**: Front camera previews automatically mirror horizontally for natural viewing
+- **Back camera non-mirroring**: Rear camera maintains natural orientation for recording
+- **Transform-based mirroring**: CSS scaleX(-1) transformation ensures seamless mirroring without re-rendering
+
+#### Streamlined Camera Controls
+- **Unified control layout**: Consistent button placement across photo and clip steps
+- **Intuitive camera switching**: One-tap switching between front and rear cameras
+- **Enhanced restart functionality**: Camera restart button with contextual labeling
+- **Progressive disclosure**: Controls appear based on camera state and session progress
+
+#### Improved User Feedback
+- **Real-time camera status**: Visual indicators show camera readiness and recording state
+- **Enhanced error states**: More descriptive error messages with actionable solutions
+- **Loading states**: Improved loading indicators during camera initialization and processing
+- **Status notifications**: Contextual status messages guide users through the verification process
+
+#### Desktop-Specific Features
+- **Auto-start camera**: Cameras automatically start when entering photo or clip steps
+- **Keyboard accessibility**: Tab navigation and keyboard shortcuts for camera controls
+- **Touch-friendly controls**: Large touch targets optimized for desktop mouse interaction
+- **Cross-browser compatibility**: Enhanced support for different browser camera implementations
+
+```mermaid
+flowchart TD
+Desktop["Desktop Camera Interface"] --> Aspect["3:4 Aspect Ratio"]
+Aspect --> Mirror["Front Camera Mirroring"]
+Mirror --> Controls["Unified Controls"]
+Controls --> Feedback["Enhanced Feedback"]
+Feedback --> AutoStart["Auto-start Camera"]
+AutoStart --> Accessibility["Accessibility Features"]
+```
+
+**Diagram sources**
+- [verification-runner.tsx:798-842](file://meetzo/src/components/verification-runner.tsx#L798-L842)
+- [verification-journey.tsx:730-835](file://meetzo/src/components/verification-journey.tsx#L730-L835)
+
+**Section sources**
+- [verification-runner.tsx:291-325](file://meetzo/src/components/verification-runner.tsx#L291-L325)
+- [verification-runner.tsx:804-823](file://meetzo/src/components/verification-runner.tsx#L804-L823)
+- [verification-journey.tsx:730-835](file://meetzo/src/components/verification-journey.tsx#L730-L835)
+- [verification-journey.tsx:952-1010](file://meetzo/src/components/verification-journey.tsx#L952-L1010)
+
 ## Dependency Analysis
 The verification system exhibits layered dependencies:
 - Client components depend on API routes and face utilities
@@ -304,8 +394,10 @@ The verification system exhibits layered dependencies:
 ```mermaid
 graph LR
 VR["verification-runner.tsx"] --> API["API routes"]
+VJ["verification-journey.tsx"] --> API
 IVS["identity-verification-studio.tsx"] --> API
 FV["face-verification.ts"] --> VR
+FV --> VJ
 API --> VE["verification-engine.ts"]
 API --> MS["meetzo-store.mjs"]
 MS --> MG["meetzo-governance.mjs"]
@@ -314,6 +406,7 @@ VE --> VDS["verification-draft-store.ts"]
 
 **Diagram sources**
 - [verification-runner.tsx:164-905](file://meetzo/src/components/verification-runner.tsx#L164-L905)
+- [verification-journey.tsx:248-1144](file://meetzo/src/components/verification-journey.tsx#L248-L1144)
 - [identity-verification-studio.tsx:66-400](file://meetzo/src/components/identity-verification-studio.tsx#L66-L400)
 - [face-verification.ts:1-180](file://meetzo/src/lib/face-verification.ts#L1-L180)
 - [session/route.ts:1-131](file://meetzo/src/app/api/verification/session/route.ts#L1-L131)
@@ -325,6 +418,7 @@ VE --> VDS["verification-draft-store.ts"]
 
 **Section sources**
 - [verification-runner.tsx:164-905](file://meetzo/src/components/verification-runner.tsx#L164-L905)
+- [verification-journey.tsx:248-1144](file://meetzo/src/components/verification-journey.tsx#L248-L1144)
 - [verification-engine.ts:1-365](file://meetzo/src/lib/server/verification-engine.ts#L1-L365)
 - [meetzo-store.mjs:1-666](file://meetzo/src/shared/meetzo-store.mjs#L1-L666)
 
@@ -334,8 +428,7 @@ VE --> VDS["verification-draft-store.ts"]
 - Video frame extraction: FFmpeg extracts a fixed number of frames at controlled resolution and FPS.
 - Caching: In-memory cache for store reads reduces disk I/O.
 - Timeouts: Client submission timeout prevents hanging requests; server-side external provider timeout avoids resource starvation.
-
-[No sources needed since this section provides general guidance]
+- Camera optimization: Enhanced desktop interface reduces unnecessary re-renders and improves camera switching performance.
 
 ## Troubleshooting Guide
 Common issues and resolutions:
@@ -346,9 +439,13 @@ Common issues and resolutions:
 - Model loading failures: Verify model URLs and network connectivity; ensure models are served from /models.
 - Network connectivity problems: Retry submission; check external provider endpoint availability.
 - Session expired: Create a new secure link; sessions expire after 30 minutes.
+- Camera switching issues: Use the unified camera switch button; ensure camera is restarted after switching modes.
+- Aspect ratio problems: The system automatically handles aspect ratios; ensure browser supports required camera features.
+- Mirroring issues: Front camera automatically mirrors; if not, check browser camera permissions and try restarting the camera.
 
 **Section sources**
 - [verification-runner.tsx:291-405](file://meetzo/src/components/verification-runner.tsx#L291-L405)
+- [verification-journey.tsx:401-444](file://meetzo/src/components/verification-journey.tsx#L401-L444)
 - [verification-engine.ts:119-187](file://meetzo/src/lib/server/verification-engine.ts#L119-L187)
 
 ## Privacy and Compliance
@@ -356,6 +453,7 @@ Common issues and resolutions:
 - Access control: Sessions require secure tokens; governance blocks suspended/banned accounts.
 - Data retention: Profiles and sessions are persisted in a JSON store; governance governs moderation and feature access.
 - Biometric handling: The system emphasizes photo and live clip matching without explicit biometric template persistence in the shown code paths.
+- Camera privacy: Camera access is only used for verification purposes and immediately stopped when not needed.
 
 **Section sources**
 - [identity-verification-studio.tsx:792-796](file://meetzo/src/components/identity-verification-studio.tsx#L792-L796)
@@ -363,4 +461,4 @@ Common issues and resolutions:
 - [meetzo-store.mjs:106-188](file://meetzo/src/shared/meetzo-store.mjs#L106-L188)
 
 ## Conclusion
-The identity verification system combines a robust client-side workflow with secure session management and a flexible server-side verification engine. It supports both external provider verification and local similarity checks, with strong governance integration and clear privacy practices. The modular design enables scalability, maintainability, and compliance with moderation and access control requirements.
+The identity verification system combines a robust client-side workflow with secure session management and a flexible server-side verification engine. The enhanced camera interface optimization provides a superior desktop experience with unified controls, improved aspect ratios, and better mirroring capabilities. It supports both external provider verification and local similarity checks, with strong governance integration and clear privacy practices. The modular design enables scalability, maintainability, and compliance with moderation and access control requirements while providing an intuitive verification experience across devices.

@@ -7,8 +7,12 @@ import {
   CircleAlert,
   LoaderCircle,
   RefreshCw,
+  Scan,
+  ScanFace,
+  Shield,
   SwitchCamera,
   Video,
+  XCircle,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -1058,60 +1062,178 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     }
 
     return (
-      <div className="grid gap-5 px-4 py-4 lg:grid-cols-[1fr_0.95fr] sm:px-5">
-        <div className="border border-border bg-surface-1  p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Result</p>
-          <h2 className="mt-3 font-heading text-xl font-semibold text-foreground font-medium">Verification result</h2>
-          <div className="mt-5 border border-border bg-surface-2 p-5">
-            {busyLabel ? (
-              <div className="flex items-center gap-3 text-sm text-foreground/80">
-                <LoaderCircle className="h-5 w-5 animate-spin" />
-                {busyLabel}
+      <div className="px-4 py-4 sm:px-6">
+        <div className="mx-auto max-w-2xl">
+          {/* Verification Status Card */}
+          <div className="rounded-2xl border border-border bg-surface-1 p-6 shadow-sm">
+            <div className="flex items-center gap-3 mb-4">
+              <div className={cn(
+                "flex h-12 w-12 items-center justify-center rounded-full",
+                session?.status === "verified" ? "bg-emerald-500/10" :
+                session?.status === "failed" || session?.status === "expired" ? "bg-red-500/10" :
+                busyLabel ? "bg-primary/10" : "bg-amber-500/10"
+              )}>
+                {busyLabel ? (
+                  <ScanFace className="h-6 w-6 text-primary animate-pulse" />
+                ) : session?.status === "verified" ? (
+                  <Shield className="h-6 w-6 text-emerald-500" />
+                ) : session?.status === "failed" || session?.status === "expired" ? (
+                  <XCircle className="h-6 w-6 text-red-500" />
+                ) : (
+                  <Scan className="h-6 w-6 text-amber-500" />
+                )}
               </div>
-            ) : session?.status === "verified" ? (
-              <div className="flex items-start gap-3 text-emerald-400">
-                <CheckCircle2 className="mt-0.5 h-5 w-5" />
-                <div>
-                  <p className="text-lg font-semibold">Verification complete</p>
-                  <p className="mt-2 text-sm leading-6">{session.resultMessage || "Your account is now verified."}</p>
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">
+                  {busyLabel ? "Verifying your identity..." :
+                   session?.status === "verified" ? "Identity Verified" :
+                   session?.status === "failed" ? "Verification Failed" :
+                   session?.status === "expired" ? "Session Expired" :
+                   "Ready to Verify"}
+                </h2>
+                <p className="text-sm text-muted">
+                  {busyLabel ? "Please wait while we analyze your submission" :
+                   session?.status === "verified" ? "Your account is now verified" :
+                   session?.status === "failed" ? "We could not verify your identity" :
+                   session?.status === "expired" ? "Session expired, please restart" :
+                   "Submit photo and clip to start"}
+                </p>
+              </div>
+            </div>
+
+            {/* Scanning Animation */}
+            {busyLabel && (
+              <div className="mb-6 overflow-hidden rounded-xl bg-surface-2 p-8">
+                <div className="relative h-32 w-full">
+                  {/* Scanning Line Animation */}
+                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent animate-scan" />
+                  <div className="flex h-full items-center justify-center">
+                    <div className="text-center">
+                      <ScanFace className="mx-auto h-16 w-16 text-primary/30" />
+                      <p className="mt-2 text-sm font-medium text-foreground">{busyLabel}</p>
+                      <p className="text-xs text-muted">Comparing photo with live clip...</p>
+                    </div>
+                  </div>
+                  {/* Progress Dots */}
+                  <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
+                    <div className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:0ms]" />
+                    <div className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:150ms]" />
+                    <div className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:300ms]" />
+                  </div>
                 </div>
-              </div>
-            ) : session?.status === "failed" || session?.status === "expired" ? (
-              <div className="flex items-start gap-3 text-red-400">
-                <CircleAlert className="mt-0.5 h-5 w-5" />
-                <div>
-                  <p className="text-lg font-semibold">Verification did not pass</p>
-                  <p className="mt-2 text-sm leading-6">{error || session.failureReason || "Start a fresh session from account."}</p>
-                </div>
-              </div>
-            ) : (
-              <div className="text-sm leading-6 text-muted">
-                {draft.photoReady && draft.videoReady ? "Server verification has started." : "Both the photo and clip must be ready."}
               </div>
             )}
-          </div>
-        </div>
 
-        <div className="space-y-4">
-          <div className="border border-border bg-surface-1  p-4">
-            <p className="text-sm font-semibold text-foreground font-medium">Checklist</p>
-            <div className="mt-4 grid gap-3">
-              <div className={cn("border px-4 py-3 text-sm", draft.photoReady ? "border-emerald-200 bg-emerald-500/10 text-emerald-400" : "border-border bg-surface-2 text-muted")}>Photo {draft.photoReady ? "ready" : "missing"}</div>
-              <div className={cn("border px-4 py-3 text-sm", draft.videoReady ? "border-emerald-200 bg-emerald-500/10 text-emerald-400" : "border-border bg-surface-2 text-muted")}>Clip {draft.videoReady ? "ready" : "missing"}</div>
+            {/* Result Message */}
+            {!busyLabel && (
+              <div className={cn(
+                "mb-6 rounded-xl p-4",
+                session?.status === "verified" ? "bg-emerald-500/10 border border-emerald-200" :
+                session?.status === "failed" || session?.status === "expired" ? "bg-red-500/10 border border-red-200" :
+                "bg-surface-2 border border-border"
+              )}>
+                <div className="flex items-start gap-3">
+                  {session?.status === "verified" ? (
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-500" />
+                  ) : session?.status === "failed" || session?.status === "expired" ? (
+                    <CircleAlert className="mt-0.5 h-5 w-5 text-red-500" />
+                  ) : (
+                    <LoaderCircle className="mt-0.5 h-5 w-5 text-muted" />
+                  )}
+                  <div>
+                    <p className="font-medium text-foreground">
+                      {session?.status === "verified" ? "Success!" :
+                       session?.status === "failed" ? "Verification Unsuccessful" :
+                       session?.status === "expired" ? "Session Expired" :
+                       "Pending Submission"}
+                    </p>
+                    <p className="mt-1 text-sm text-muted">
+                      {session?.resultMessage || error || session?.failureReason ||
+                       (draft.photoReady && draft.videoReady ? "Ready for verification. Click verify below." : "Upload both photo and clip to proceed.")}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Verification Report */}
+            <div className="mb-6 rounded-xl border border-border bg-surface-2 p-4">
+              <h3 className="mb-3 text-sm font-semibold text-foreground">Verification Report</h3>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between rounded-lg bg-surface-1 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <div className={cn("h-2 w-2 rounded-full", draft.photoReady ? "bg-emerald-500" : "bg-amber-500")} />
+                    <span className="text-sm text-foreground">Photo Submitted</span>
+                  </div>
+                  <span className={cn("text-xs font-medium", draft.photoReady ? "text-emerald-500" : "text-amber-500")}>
+                    {draft.photoReady ? "✓ Ready" : "Pending"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-surface-1 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <div className={cn("h-2 w-2 rounded-full", draft.videoReady ? "bg-emerald-500" : "bg-amber-500")} />
+                    <span className="text-sm text-foreground">Live Clip Submitted</span>
+                  </div>
+                  <span className={cn("text-xs font-medium", draft.videoReady ? "text-emerald-500" : "text-amber-500")}>
+                    {draft.videoReady ? "✓ Ready" : "Pending"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-surface-1 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <div className={cn("h-2 w-2 rounded-full", session?.status === "verified" ? "bg-emerald-500" : session?.status === "failed" ? "bg-red-500" : "bg-muted")} />
+                    <span className="text-sm text-foreground">Face Match Analysis</span>
+                  </div>
+                  <span className={cn("text-xs font-medium",
+                    session?.status === "verified" ? "text-emerald-500" :
+                    session?.status === "failed" ? "text-red-500" :
+                    "text-muted"
+                  )}>
+                    {session?.status === "verified" ? "✓ Matched" :
+                     session?.status === "failed" ? "✗ Failed" :
+                     "Waiting"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-surface-1 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <div className={cn("h-2 w-2 rounded-full", session?.status === "verified" ? "bg-emerald-500" : "bg-muted")} />
+                    <span className="text-sm text-foreground">Account Status</span>
+                  </div>
+                  <span className={cn("text-xs font-medium",
+                    session?.status === "verified" ? "text-emerald-500" : "text-muted"
+                  )}>
+                    {session?.status === "verified" ? "✓ Verified" : "Not Verified"}
+                  </span>
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Link href={getStepPath("photo", sessionId, token)} className="inline-flex items-center justify-center border border-border bg-surface-1  px-4 py-3 text-sm font-semibold text-foreground">
-              Edit photo
+
+            {/* Action Buttons */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Link
+                href={getStepPath("photo", sessionId, token)}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-1"
+              >
+                <Camera className="h-4 w-4" />
+                {draft.photoReady ? "Edit Photo" : "Add Photo"}
+              </Link>
+              <Link
+                href={getStepPath("clip", sessionId, token)}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-1"
+              >
+                <Video className="h-4 w-4" />
+                {draft.videoReady ? "Edit Clip" : "Add Clip"}
+              </Link>
+            </div>
+
+            {/* Back Link */}
+            <Link
+              href="/account/identity"
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-surface-1 px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Identity Workspace
             </Link>
-            <Link href={getStepPath("clip", sessionId, token)} className="inline-flex items-center justify-center border border-border bg-surface-1  px-4 py-3 text-sm font-semibold text-foreground">
-              Edit clip
-            </Link>
           </div>
-          <Link href="/account/identity" className="inline-flex w-full items-center justify-center gap-2 bg-surface-1 border-border px-4 py-3 text-sm font-semibold text-foreground">
-            <RefreshCw className="h-4 w-4" />
-            Back to identity workspace
-          </Link>
         </div>
       </div>
     );
