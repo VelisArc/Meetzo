@@ -108,8 +108,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
-  colorScheme: "light",
+  themeColor: "#0a0a0f",
+  colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -122,7 +122,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} ${outfit.variable} antialiased`}>
-      <body className="min-h-screen overflow-x-hidden font-sans selection:bg-brand-pink/30 selection:text-white">
+      <body className="min-h-screen overflow-x-hidden font-sans selection:bg-brand-violet/40 selection:text-white bg-background text-foreground">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

@@ -11,18 +11,16 @@ import {
   MessageSquare,
   ScanFace,
   Settings2,
-  ShieldCheck,
   Sparkles,
   Video,
   WalletCards,
   User,
-  CreditCard,
   QrCode
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useAppAuth } from "@/components/auth-provider";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -341,7 +339,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         },
         theme: { color: "#E94560" },
         modal: { ondismiss: () => setBillingPlanId(null) },
-        handler: async (paymentResponse: any) => {
+        handler: async (paymentResponse: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {
             const verifyResponse = await fetch("/api/billing/verify-payment", {
               method: "POST",
