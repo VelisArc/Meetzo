@@ -314,18 +314,18 @@ export default function TextChat() {
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-background  text-white">
-        <header className="border-b border-glass-border bg-glass backdrop-blur-xl">
+      <div className="flex h-dvh flex-col bg-background text-foreground">
+        <header className="border-b border-border bg-surface-1">
           <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2.5">
             <div className="flex min-w-0 items-center gap-3">
               <Link
                 href="/account"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-glass-border bg-glass backdrop-blur-md text-white transition hover:bg-glass/10/10 sm:h-10 sm:w-10"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground transition hover:bg-surface-1 sm:h-10 sm:w-10"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white font-medium">Text chat</p>
+                <p className="truncate text-sm font-semibold text-foreground">Text chat</p>
                 <p className="hidden truncate text-xs text-muted sm:block">
                   {verificationLane === "verified" ? "Verified lane" : "Pending lane"}
                 </p>
@@ -333,20 +333,20 @@ export default function TextChat() {
             </div>
 
             <div className="order-3 flex basis-full items-center gap-2 overflow-x-auto pt-0.5 sm:order-2 sm:min-w-0 sm:flex-1 sm:basis-auto sm:flex-wrap sm:overflow-visible sm:pt-0">
-              <div className="rounded-full border border-brand-pink/20 bg-glass px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] whitespace-nowrap text-brand-cyan sm:px-3 sm:py-2 sm:text-[10px]">
+              <div className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] whitespace-nowrap text-secondary sm:px-3 sm:py-2 sm:text-[10px]">
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   {verificationLane === "verified" ? "Verified only" : "Pending only"}
                 </div>
               </div>
-              <div className="rounded-full border border-glass-border bg-glass backdrop-blur-md px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-muted sm:min-w-[180px] sm:flex-1 sm:px-4 sm:py-2 sm:text-xs">
+              <div className="rounded-full border border-border bg-surface-2 px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-muted sm:min-w-[180px] sm:flex-1 sm:px-4 sm:py-2 sm:text-xs">
                 <span className="sm:hidden">{compactStatusLabel}</span>
                 <span className="hidden sm:inline">{status === "connected" ? "Live match active" : statusText}</span>
               </div>
-              <div className="flex min-w-[148px] items-center gap-2 rounded-full border border-glass-border bg-glass backdrop-blur-xl px-2 py-1.5 sm:min-w-[190px] sm:max-w-full sm:gap-3">
+              <div className="flex min-w-[148px] items-center gap-2 rounded-full border border-border bg-surface-2 px-2 py-1.5 sm:min-w-[190px] sm:max-w-full sm:gap-3">
                 <ProfileAvatar src={activeMatch?.avatarUrl} alt="Matched profile" className="h-8 w-8 sm:h-9 sm:w-9" />
                 <div className="min-w-0">
-                  <p className="truncate text-[13px] font-semibold text-white font-medium sm:text-sm">{matchName}</p>
+                  <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">{matchName}</p>
                   <p className="hidden truncate text-xs text-muted sm:block">{matchMeta}</p>
                 </div>
               </div>
@@ -357,7 +357,7 @@ export default function TextChat() {
                 value={effectiveMatchPreference}
                 onChange={handlePreferenceChange}
                 disabled={!canUseGenderFilter}
-                className="h-9 w-[112px] rounded-full border border-glass-border bg-slate-900 shadow-xl border-glass-border backdrop-blur-md px-3 text-sm font-medium text-white outline-none disabled:cursor-not-allowed disabled:bg-glass/10 disabled:text-muted/70 sm:h-10 sm:w-[124px] sm:px-4"
+                className="h-9 w-[112px] rounded-full border border-border bg-surface-2 px-3 text-sm font-medium text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-[124px] sm:px-4"
               >
                 {matchPreferenceOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -368,13 +368,13 @@ export default function TextChat() {
               {canSubmitReports && status === "connected" && activeMatch?.uid ? (
                 <button
                   onClick={() => setReportOpen(true)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-glass-border bg-glass backdrop-blur-xl text-muted transition hover:border-red-200 hover:bg-red-500/10 hover:text-red-500 sm:h-10 sm:w-10"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-2 text-muted transition hover:border-accent hover:bg-accent/10 hover:text-accent sm:h-10 sm:w-10"
                   title="Report user"
                 >
                   <AlertTriangle className="h-4 w-4" />
                 </button>
               ) : null}
-              <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-9 w-9 border-white bg-glass sm:h-10 sm:w-10" />
+              <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-9 w-9 border-border bg-surface-2 sm:h-10 sm:w-10" />
             </div>
           </div>
         </header>

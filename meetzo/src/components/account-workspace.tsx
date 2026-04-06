@@ -381,8 +381,8 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   if (!isConfigured) {
     return (
       <div className="flex min-h-[80vh] items-center justify-center p-6">
-        <div className="rounded-3xl border border-glass-border bg-glass p-8 text-center backdrop-blur-xl">
-           <h1 className="text-xl font-semibold text-white">Missing Configuration</h1>
+        <div className="rounded-3xl border border-border bg-surface-1 p-8 text-center ">
+           <h1 className="text-xl font-semibold text-foreground">Missing Configuration</h1>
            <p className="mt-2 text-muted">Add valid Firebase credentials to `.env.local` to continue.</p>
         </div>
       </div>
@@ -392,7 +392,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   if (loading) {
     return (
       <div className="flex min-h-[80vh] items-center justify-center p-6">
-        <LoaderCircle className="h-8 w-8 animate-spin text-brand-pink" />
+        <LoaderCircle className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
@@ -403,15 +403,15 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         <motion.div 
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md overflow-hidden rounded-[2.5rem] border border-glass-border bg-glass backdrop-blur-xl shadow-2xl"
+          className="w-full max-w-md overflow-hidden rounded-[2.5rem] border border-border bg-surface-1  shadow-2xl"
         >
           <div className="p-8 pb-6">
             <div className="mb-8 flex justify-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-pink/20 text-brand-pink shadow-[0_0_30px_rgba(233,69,96,0.2)]">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/20 text-primary shadow-[0_0_30px_rgba(233,69,96,0.2)]">
                 <User className="h-8 w-8" />
               </div>
             </div>
-            <h1 className="text-center font-heading text-2xl font-semibold text-white">
+            <h1 className="text-center font-heading text-2xl font-semibold text-foreground">
               {authMode === "register" ? "Create an Account" : "Welcome Back"}
             </h1>
             <p className="mt-2 text-center text-sm text-muted">
@@ -427,7 +427,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                   placeholder="Full Name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full rounded-2xl border border-glass-border bg-slate-900/50 px-5 py-4 text-sm text-white placeholder-white/40 outline-none transition focus:border-brand-pink focus:bg-slate-900"
+                  className="w-full rounded-2xl border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder-muted outline-none transition focus:border-primary focus:bg-surface-1"
                 />
               </div>
             )}
@@ -437,7 +437,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                 placeholder="Email Address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-2xl border border-glass-border bg-slate-900/50 px-5 py-4 text-sm text-white placeholder-white/40 outline-none transition focus:border-brand-pink focus:bg-slate-900"
+                className="w-full rounded-2xl border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder-muted outline-none transition focus:border-primary focus:bg-surface-1"
               />
             </div>
             <div>
@@ -446,7 +446,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-2xl border border-glass-border bg-slate-900/50 px-5 py-4 text-sm text-white placeholder-white/40 outline-none transition focus:border-brand-pink focus:bg-slate-900"
+                className="w-full rounded-2xl border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder-muted outline-none transition focus:border-primary focus:bg-surface-1"
               />
             </div>
 
@@ -455,7 +455,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             <button
               type="submit"
               disabled={submittingAuth}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-pink px-5 py-4 text-sm font-semibold text-white transition hover:bg-brand-pink/80 disabled:opacity-50"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-4 text-sm font-semibold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
             >
               {submittingAuth && <LoaderCircle className="h-4 w-4 animate-spin" />}
               {authMode === "register" ? "Create Account" : "Sign In securely"}
@@ -464,7 +464,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             <button
               type="button"
               onClick={() => setAuthMode(authMode === "register" ? "signin" : "register")}
-              className="mt-2 w-full text-center text-sm font-medium text-muted hover:text-white"
+              className="mt-2 w-full text-center text-sm font-medium text-muted hover:text-foreground"
             >
               {authMode === "register" ? "Already have an account? Sign in" : "New to Meetzo? Create account"}
             </button>
@@ -489,17 +489,17 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
       {/* LEFT SIDEBAR NAVIGATION */}
       <aside className="shrink-0 lg:w-64">
         <div className="sticky top-24 flex flex-col gap-6">
-           <div className="flex items-center gap-4 rounded-3xl border border-glass-border bg-glass p-5 backdrop-blur-md shadow-xl">
-             <ProfileAvatar src={profile.avatarUrl} alt="Avatar" className="h-12 w-12 border-2 border-brand-pink/30 shadow-lg" />
+           <div className="flex items-center gap-4 rounded-3xl border border-border bg-surface-1 p-5  shadow-xl">
+             <ProfileAvatar src={profile.avatarUrl} alt="Avatar" className="h-12 w-12 border-2 border-primary/30 shadow-lg" />
              <div className="min-w-0 flex-1">
-               <h2 className="truncate font-heading text-lg font-bold text-white">{profile.fullName || "User"}</h2>
+               <h2 className="truncate font-heading text-lg font-bold text-foreground">{profile.fullName || "User"}</h2>
                <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
                  {profile.isVerified ? "Verified" : "Pending"}
                </div>
              </div>
            </div>
 
-           <nav className="flex flex-row gap-2 overflow-x-auto rounded-3xl border border-glass-border bg-glass p-3 backdrop-blur-md lg:flex-col lg:overflow-visible">
+           <nav className="flex flex-row gap-2 overflow-x-auto rounded-3xl border border-border bg-surface-1 p-3  lg:flex-col lg:overflow-visible">
               {SIDEBAR_NAV.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTabId === tab.id;
@@ -512,13 +512,13 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     {active && (
                        <motion.div 
                          layoutId="active-sidebar-tab"
-                         className="absolute inset-0 rounded-2xl bg-brand-pink/15 shadow-[0_0_15px_rgba(233,69,96,0.15)]"
+                         className="absolute inset-0 rounded-2xl bg-primary/15 shadow-[0_0_15px_rgba(233,69,96,0.15)]"
                          initial={false}
                          transition={{ type: "spring", stiffness: 300, damping: 30 }}
                        />
                     )}
-                    <Icon className={cn("relative z-10 h-5 w-5", active ? "text-brand-pink" : "text-muted")} />
-                    <span className={cn("relative z-10 whitespace-nowrap", active ? "text-white font-bold" : "text-muted hover:text-white")}>
+                    <Icon className={cn("relative z-10 h-5 w-5", active ? "text-primary" : "text-muted")} />
+                    <span className={cn("relative z-10 whitespace-nowrap", active ? "text-foreground font-bold" : "text-muted hover:text-foreground")}>
                       {tab.label}
                     </span>
                   </Link>
@@ -529,7 +529,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
            <div className="hidden lg:block">
              <button
                 onClick={() => confirmSignOut ? signOutUser() : setConfirmSignOut(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-glass-border bg-glass px-4 py-3 text-sm font-medium text-muted transition hover:bg-red-500/10 hover:text-red-400"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface-1 px-4 py-3 text-sm font-medium text-muted transition hover:bg-red-500/10 hover:text-red-400"
               >
                 <LogOut className="h-4 w-4" />
                 {confirmSignOut ? "Click again to confirm" : "Sign Out"}
@@ -553,44 +553,44 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             {section === "overview" && (
               <>
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                   <div className="rounded-3xl border border-glass-border bg-glass p-5 backdrop-blur-md">
-                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-cyan/20 text-brand-cyan">
+                   <div className="rounded-3xl border border-border bg-surface-1 p-5 ">
+                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-cyan/20 text-secondary">
                        <ScanFace className="h-5 w-5" />
                      </div>
                      <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Identity</p>
-                     <p className="mt-1 text-xl font-bold text-white">{profile.isVerified ? "Secured" : "Pending"}</p>
+                     <p className="mt-1 text-xl font-bold text-foreground">{profile.isVerified ? "Secured" : "Pending"}</p>
                    </div>
-                   <div className="rounded-3xl border border-glass-border bg-glass p-5 backdrop-blur-md">
+                   <div className="rounded-3xl border border-border bg-surface-1 p-5 ">
                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-500">
                        <Crown className="h-5 w-5" />
                      </div>
                      <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Plan Status</p>
-                     <p className="mt-1 text-xl font-bold text-white">{profile.planTier === "free" ? "Free Tier" : "Premium"}</p>
+                     <p className="mt-1 text-xl font-bold text-foreground">{profile.planTier === "free" ? "Free Tier" : "Premium"}</p>
                    </div>
-                   <div className="col-span-2 rounded-3xl border border-glass-border bg-glass p-5 backdrop-blur-md md:col-span-1">
+                   <div className="col-span-2 rounded-3xl border border-border bg-surface-1 p-5  md:col-span-1">
                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/20 text-purple-400">
                        <BadgeCheck className="h-5 w-5" />
                      </div>
                      <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Profile Score</p>
-                     <p className="mt-1 text-xl font-bold text-white">{readinessScore}% Complete</p>
+                     <p className="mt-1 text-xl font-bold text-foreground">{readinessScore}% Complete</p>
                    </div>
                 </div>
 
-                <div className="rounded-3xl border border-glass-border bg-glass p-6 backdrop-blur-md sm:p-8">
-                  <h3 className="font-heading text-xl font-bold text-white">Enter Matchmaking</h3>
+                <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
+                  <h3 className="font-heading text-xl font-bold text-foreground">Enter Matchmaking</h3>
                   <p className="mt-2 text-sm text-muted">Interact with users globally through our secure real-time nodes.</p>
                   
                   <div className="mt-6 grid gap-4 md:grid-cols-2">
-                    <Link href="/chat/text" className="group relative overflow-hidden rounded-2xl border border-glass-border bg-slate-900 p-6 transition-all hover:border-brand-pink/50 hover:shadow-[0_0_30px_rgba(233,69,96,0.1)]">
+                    <Link href="/chat/text" className="group relative overflow-hidden rounded-2xl border border-border bg-surface-1 p-6 transition-all hover:border-primary/50 hover:shadow-[0_0_30px_rgba(233,69,96,0.1)]">
                       <div className="absolute right-0 top-0 -mr-4 -mt-4 h-24 w-24 rounded-full bg-brand-cyan/10 blur-2xl transition-all group-hover:bg-brand-cyan/20" />
-                      <MessageSquare className="h-8 w-8 text-brand-cyan" />
-                      <p className="mt-4 text-lg font-bold text-white">Text Chat</p>
+                      <MessageSquare className="h-8 w-8 text-secondary" />
+                      <p className="mt-4 text-lg font-bold text-foreground">Text Chat</p>
                       <p className="mt-2 text-sm text-muted">Private, instant messaging with verified & pending lanes.</p>
                     </Link>
-                    <Link href="/chat/video" className="group relative overflow-hidden rounded-2xl border border-glass-border bg-slate-900 p-6 transition-all hover:border-brand-pink/50 hover:shadow-[0_0_30px_rgba(233,69,96,0.1)]">
-                       <div className="absolute right-0 top-0 -mr-4 -mt-4 h-24 w-24 rounded-full bg-brand-pink/10 blur-2xl transition-all group-hover:bg-brand-pink/20" />
-                       <Video className="h-8 w-8 text-brand-pink" />
-                       <p className="mt-4 text-lg font-bold text-white">Video Chat</p>
+                    <Link href="/chat/video" className="group relative overflow-hidden rounded-2xl border border-border bg-surface-1 p-6 transition-all hover:border-primary/50 hover:shadow-[0_0_30px_rgba(233,69,96,0.1)]">
+                       <div className="absolute right-0 top-0 -mr-4 -mt-4 h-24 w-24 rounded-full bg-primary/10 blur-2xl transition-all group-hover:bg-primary/20" />
+                       <Video className="h-8 w-8 text-primary" />
+                       <p className="mt-4 text-lg font-bold text-foreground">Video Chat</p>
                        <p className="mt-2 text-sm text-muted">Face-to-face secure connections exclusively for members.</p>
                     </Link>
                   </div>
@@ -606,23 +606,23 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
             {/* IDENTITY SECTION */}
             {section === "identity" && (
-              <div className="rounded-3xl border border-glass-border bg-glass p-6 backdrop-blur-md sm:p-8">
-                 <h2 className="font-heading text-2xl font-bold text-white">Secure Identity Setup</h2>
+              <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
+                 <h2 className="font-heading text-2xl font-bold text-foreground">Secure Identity Setup</h2>
                  <p className="mt-2 text-sm text-muted">We require verification to keep the platform free of bots. Pick a flow below.</p>
                  
                  <div className="mt-8 space-y-6">
                     <div>
-                      <label className="text-sm font-bold text-white uppercase tracking-wider">Target Identity</label>
+                      <label className="text-sm font-bold text-foreground uppercase tracking-wider">Target Identity</label>
                       <select
                         value={selectedGender}
                         onChange={(e) => setSelectedGender((e.target.value || "") as ProfileGender | "")}
-                        className="mt-3 block w-full rounded-2xl border border-glass-border bg-slate-900 px-5 py-4 text-sm text-white outline-none focus:border-brand-pink focus:ring-1 focus:ring-brand-pink"
+                        className="mt-3 block w-full rounded-2xl border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-brand-pink"
                       >
-                         <option className="bg-slate-900 text-white" value="">Select gender profile...</option>
-                         <option className="bg-slate-900 text-white" value="man">Man</option>
-                         <option className="bg-slate-900 text-white" value="woman">Woman</option>
-                         <option className="bg-slate-900 text-white" value="non_binary">Non-binary</option>
-                         <option className="bg-slate-900 text-white" value="prefer_not_to_say">Prefer not to say</option>
+                         <option className="bg-surface-1 text-foreground" value="">Select gender profile...</option>
+                         <option className="bg-surface-1 text-foreground" value="man">Man</option>
+                         <option className="bg-surface-1 text-foreground" value="woman">Woman</option>
+                         <option className="bg-surface-1 text-foreground" value="non_binary">Non-binary</option>
+                         <option className="bg-surface-1 text-foreground" value="prefer_not_to_say">Prefer not to say</option>
                       </select>
                     </div>
 
@@ -636,11 +636,11 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                              onClick={() => setVerificationMode(mode.value)}
                              className={cn(
                                "relative overflow-hidden rounded-2xl border p-5 text-left transition-all",
-                               active ? "border-brand-pink bg-brand-pink/10 shadow-[0_0_20px_rgba(233,69,96,0.15)]" : "border-glass-border bg-slate-900 hover:border-glass-border/80"
+                               active ? "border-primary bg-primary/10 shadow-[0_0_20px_rgba(233,69,96,0.15)]" : "border-border bg-surface-1 hover:border-border/80"
                              )}
                            >
-                             <Icon className={cn("h-6 w-6", active ? "text-brand-pink" : "text-muted")} />
-                             <p className={cn("mt-4 font-bold", active ? "text-white" : "text-white/80")}>{mode.title}</p>
+                             <Icon className={cn("h-6 w-6", active ? "text-primary" : "text-muted")} />
+                             <p className={cn("mt-4 font-bold", active ? "text-foreground" : "text-foreground/80")}>{mode.title}</p>
                              <p className="mt-2 text-sm text-muted">{mode.detail}</p>
                            </button>
                          )
@@ -648,12 +648,12 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     </div>
 
                     {identityError && <p className="text-sm font-medium text-red-500 bg-red-500/10 p-3 rounded-xl border border-red-500/20">{identityError}</p>}
-                    {identityMessage && <p className="text-sm font-medium text-brand-cyan">{identityMessage}</p>}
+                    {identityMessage && <p className="text-sm font-medium text-secondary">{identityMessage}</p>}
 
                     <button
                       onClick={startIdentityFlow}
                       disabled={startingVerification || !selectedGender || profile.moderationStatus !== "clear"}
-                      className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-pink px-6 py-4 font-bold text-white transition hover:bg-brand-pink/80 disabled:opacity-50"
+                      className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-4 font-bold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
                     >
                       {startingVerification ? <LoaderCircle className="h-5 w-5 animate-spin" /> : null}
                       Launch Verification Engine
@@ -664,12 +664,12 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
             {/* IDENTITY QR SECTION */}
             {section === "identity-qr" && (
-              <div className="rounded-3xl border border-glass-border bg-glass p-6 backdrop-blur-md sm:p-8">
-                 <h2 className="font-heading text-2xl font-bold text-white">QR Sync Active</h2>
+              <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
+                 <h2 className="font-heading text-2xl font-bold text-foreground">QR Sync Active</h2>
                  <p className="mt-2 text-sm text-muted">Scan the QR with your mobile device to complete verification.</p>
 
                  <div className="mt-8 grid gap-8 md:grid-cols-[auto_1fr]">
-                    <div className="flex h-64 w-64 items-center justify-center rounded-3xl border border-glass-border bg-white p-4 shadow-2xl">
+                    <div className="flex h-64 w-64 items-center justify-center rounded-3xl border border-border bg-white p-4 shadow-2xl">
                       {qrSession?.qrCodeDataUrl ? (
                          <Image src={qrSession.qrCodeDataUrl} alt="QR Code" width={240} height={240} className="rounded-xl" unoptimized />
                       ) : (
@@ -678,9 +678,9 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     </div>
                     
                     <div className="space-y-4">
-                      <div className="rounded-2xl border border-glass-border bg-slate-900 p-5">
+                      <div className="rounded-2xl border border-border bg-surface-1 p-5">
                          <p className="text-xs font-bold uppercase tracking-wider text-muted">Live Sync Status</p>
-                         <p className="mt-2 text-sm text-brand-cyan">{qrStatus || "Awaiting connection from mobile..."}</p>
+                         <p className="mt-2 text-sm text-secondary">{qrStatus || "Awaiting connection from mobile..."}</p>
                          {qrError && <p className="mt-2 text-sm text-red-400">{qrError}</p>}
                       </div>
 
@@ -688,14 +688,14 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                          <button
                            onClick={() => runnerUrl && window.open(runnerUrl, "_blank")}
                            disabled={!runnerUrl}
-                           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-pink px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-pink/80 disabled:opacity-50"
+                           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
                          >
                            <ExternalLink className="h-4 w-4" /> Open Link
                          </button>
                          <button
                            onClick={copyRunnerLink}
                            disabled={!runnerUrl}
-                           className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-glass-border bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                           className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-surface-1 px-5 py-3 text-sm font-bold text-foreground transition hover:bg-slate-800 disabled:opacity-50"
                          >
                            <Copy className="h-4 w-4" /> {copyState === "copied" ? "Copied!" : "Copy"}
                          </button>
@@ -708,13 +708,13 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             {/* MEMBERSHIP SECTION */}
             {section === "membership" && (
               <div className="space-y-6">
-                 <div className="rounded-3xl border border-glass-border bg-glass p-6 backdrop-blur-md sm:p-8">
+                 <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
                    <div className="flex items-center gap-4">
                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-300 shadow-lg shadow-amber-500/20">
                        <Crown className="h-6 w-6 text-amber-950" />
                      </div>
                      <div>
-                       <h2 className="font-heading text-2xl font-bold text-white">Premium Access</h2>
+                       <h2 className="font-heading text-2xl font-bold text-foreground">Premium Access</h2>
                        <p className="text-sm text-muted">Unlock advanced gender filters and zero-wait queues.</p>
                      </div>
                    </div>
@@ -725,9 +725,9 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                       const planId = plan.id as "premium_monthly" | "premium_yearly";
                       const isBusy = billingPlanId === planId;
                       return (
-                         <div key={plan.id} className="flex flex-col rounded-3xl border border-glass-border bg-slate-900 p-6 shadow-xl transition hover:border-amber-500/50 hover:shadow-[0_0_30px_rgba(245,158,11,0.1)]">
-                           <h3 className="text-lg font-bold text-white">{plan.label}</h3>
-                           <p className="mt-4 text-3xl font-extrabold text-brand-pink">{plan.priceLabel}</p>
+                         <div key={plan.id} className="flex flex-col rounded-3xl border border-border bg-surface-1 p-6 shadow-xl transition hover:border-amber-500/50 hover:shadow-[0_0_30px_rgba(245,158,11,0.1)]">
+                           <h3 className="text-lg font-bold text-foreground">{plan.label}</h3>
+                           <p className="mt-4 text-3xl font-extrabold text-primary">{plan.priceLabel}</p>
                            <p className="mt-4 min-h-[48px] text-sm leading-relaxed text-muted">{plan.description}</p>
                            
                            <div className="mt-auto pt-8">
@@ -751,8 +751,8 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
             {/* SETTINGS SECTION */}
             {section === "settings" && (
-              <div className="rounded-3xl border border-glass-border bg-glass p-6 backdrop-blur-md sm:p-8">
-                 <h2 className="font-heading text-2xl font-bold text-white">Account Settings</h2>
+              <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
+                 <h2 className="font-heading text-2xl font-bold text-foreground">Account Settings</h2>
                  <p className="mt-2 text-sm text-muted">Manage your profile details and private matching filters.</p>
                  
                  <div className="mt-8 space-y-6">
@@ -762,7 +762,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                         type="text"
                         value={editableName}
                         onChange={(e) => setEditableName(e.target.value)}
-                        className="mt-3 w-full rounded-2xl border border-glass-border bg-slate-900 px-5 py-4 text-sm text-white outline-none focus:border-brand-pink"
+                        className="mt-3 w-full rounded-2xl border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none focus:border-primary"
                       />
                     </div>
                     
@@ -775,20 +775,20 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                         value={profile.canUseGenderFilter ? editableMatchPreference : "everyone"}
                         onChange={(e) => setEditableMatchPreference(e.target.value as MatchPreference)}
                         disabled={!profile.canUseGenderFilter}
-                        className="mt-3 w-full rounded-2xl border border-glass-border bg-slate-900 px-5 py-4 text-sm text-white outline-none disabled:opacity-50"
+                        className="mt-3 w-full rounded-2xl border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none disabled:opacity-50"
                       >
                          {matchPreferenceOptions.map((opt) => (
-                           <option className="bg-slate-900" key={opt.value} value={opt.value}>{opt.label}</option>
+                           <option className="bg-surface-1" key={opt.value} value={opt.value}>{opt.label}</option>
                          ))}
                       </select>
                     </div>
 
-                    {settingsMessage && <p className="text-sm font-medium text-brand-cyan">{settingsMessage}</p>}
+                    {settingsMessage && <p className="text-sm font-medium text-secondary">{settingsMessage}</p>}
 
                     <button
                       onClick={handleSaveSettings}
                       disabled={savingSettings}
-                      className="mt-2 inline-flex items-center gap-2 rounded-2xl bg-brand-pink px-6 py-4 text-sm font-bold text-white transition hover:bg-brand-pink/80 disabled:opacity-50"
+                      className="mt-2 inline-flex items-center gap-2 rounded-2xl bg-primary px-6 py-4 text-sm font-bold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
                     >
                       {savingSettings && <LoaderCircle className="h-4 w-4 animate-spin" />} Save Configuration
                     </button>

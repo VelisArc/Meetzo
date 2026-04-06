@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0a0a0f;
-  --surface-1: #12121a;
-  --surface-2: #1a1a2e;
-  --primary: #7c3aed;
-  --secondary: #06d6a0;
-  --accent: #f72585;
-  --tertiary: #4cc9f0;
-  --text-primary: #f0f0f5;
-  --text-secondary: #8b8b9e;
-  --border: rgba(124, 58, 237, 0.15);
-  --glass: rgba(18, 18, 26, 0.7);
-  --glass-strong: rgba(18, 18, 26, 0.9);
-  --glow-primary: rgba(124, 58, 237, 0.4);
-  --glow-accent: rgba(247, 37, 133, 0.3);
-  --radius: 1.5rem;
+  --background: #fafafa;
+  --surface-1: #ffffff;
+  --surface-2: #f5f5f5;
+  --primary: #6366f1;
+  --secondary: #10b981;
+  --accent: #f43f5e;
+  --tertiary: #8b5cf6;
+  --text-primary: #171717;
+  --text-secondary: #525252;
+  --border: rgba(0, 0, 0, 0.08);
+  --glass: rgba(255, 255, 255, 0.8);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --glow-primary: rgba(99, 102, 241, 0.2);
+  --glow-accent: rgba(244, 63, 94, 0.15);
+  --radius: 1rem;
 }
 
 @theme inline {
@@ -53,19 +53,19 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
   min-height: 100vh;
   background-color: var(--background);
   color: var(--text-primary);
-  line-height: 1.5;
+  line-height: 1.6;
   overflow-x: hidden;
   background-image: 
-    radial-gradient(circle at 10% 20%, rgba(124, 58, 237, 0.12) 0%, transparent 40%),
-    radial-gradient(circle at 90% 80%, rgba(247, 37, 133, 0.08) 0%, transparent 40%),
-    radial-gradient(circle at 50% 50%, rgba(6, 214, 160, 0.05) 0%, transparent 60%);
+    radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.04) 0%, transparent 40%),
+    radial-gradient(circle at 90% 80%, rgba(244, 63, 94, 0.03) 0%, transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.02) 0%, transparent 60%);
   background-attachment: fixed;
   font-size: 16px;
   position: relative;
@@ -76,7 +76,7 @@ body::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.03'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.015'/%3E%3C/svg%3E");
   pointer-events: none;
 }
 
@@ -93,53 +93,52 @@ textarea {
 
 ::selection {
   background: var(--glow-primary);
-  color: #ffffff;
+  color: var(--primary);
 }
 
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--background);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--surface-2);
-  border-radius: 5px;
-  border: 2px solid var(--background);
+  background: #d4d4d4;
+  border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--primary);
+  background: #a3a3a3;
 }
 
 .glass-panel {
   background: var(--glass);
   backdrop-filter: blur(20px);
   border: 1px solid var(--border);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
 }
 
 .glass-panel:hover {
   background: var(--glass-strong);
-  border-color: rgba(124, 58, 237, 0.3);
+  border-color: rgba(99, 102, 241, 0.2);
 }
 
 @keyframes float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
+  50% { transform: translateY(-6px); }
 }
 
 .animate-float {
-  animation: float 6s ease-in-out infinite;
+  animation: float 5s ease-in-out infinite;
 }
 
 @keyframes float-slow {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-20px); }
+  50% { transform: translateY(-12px); }
 }
 
 .animate-float-slow {
-  animation: float-slow 10s ease-in-out infinite;
+  animation: float-slow 8s ease-in-out infinite;
 }
 
 @keyframes pulse-glow {
@@ -154,8 +153,8 @@ textarea {
 @media (max-width: 768px) {
   body {
     background-image: 
-      radial-gradient(circle at 50% 10%, rgba(124, 58, 237, 0.1), transparent 60%),
-      radial-gradient(circle at 50% 90%, rgba(247, 37, 133, 0.08), transparent 60%);
+      radial-gradient(circle at 50% 10%, rgba(99, 102, 241, 0.03), transparent 60%),
+      radial-gradient(circle at 50% 90%, rgba(244, 63, 94, 0.02), transparent 60%);
   }
 }
 
