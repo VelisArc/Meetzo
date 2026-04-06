@@ -424,16 +424,17 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       // Set camera ready first so video element renders
       setCameraReady(true);
       setCameraFacingMode(nextFacingMode);
+      setStatusMessage(nextFacingMode === "user" ? "Front camera ready." : "Rear camera ready.");
 
       // Wait for next render cycle then play video
-      setTimeout(() => {
-        if (liveVideoRef.current) {
-          liveVideoRef.current.srcObject = stream;
-          void liveVideoRef.current.play().catch(() => null);
-        }
-      }, 100);
-
-      setStatusMessage(nextFacingMode === "user" ? "Front camera ready." : "Rear camera ready.");
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (liveVideoRef.current) {
+            liveVideoRef.current.srcObject = stream;
+            void liveVideoRef.current.play().catch(() => null);
+          }
+        });
+      });
     } catch {
       setError("Allow camera access and try again.");
       setCameraReady(false);
@@ -447,7 +448,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     if ((step === "photo" || step === "clip") && browserHasCameraAccess && !cameraReady && !photoPreview && !videoPreviewUrl) {
       const timer = setTimeout(() => {
         void startCamera();
-      }, 500);
+      }, 300);
       return () => clearTimeout(timer);
     }
   }, [step, browserHasCameraAccess, cameraReady, photoPreview, videoPreviewUrl, startCamera]);

@@ -14,24 +14,46 @@ const securityHeaders = [
     value: "DENY",
   },
   {
+    key: "X-DNS-Prefetch-Control",
+    value: "on",
+  },
+  {
     key: "Permissions-Policy",
-    value: "camera=(self), microphone=(self), geolocation=()",
+    value: "camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()",
   },
   {
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",
+  },
+  {
+    key: "Content-Security-Policy",
+    value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.render.com wss://*.render.com; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
   },
 ];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
+  productionBrowserSourceMaps: false,
   serverExternalPackages: ["ffmpeg-static", "sharp"],
+  images: {
+    formats: ['image/webp', 'image/avif'],
+    minimumCacheTTL: 60,
+  },
   async headers() {
     return [
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        source: '/:all*(svg|jpg|png|webp|avif)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
       },
     ];
   },

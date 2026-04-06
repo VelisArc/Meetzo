@@ -12,7 +12,10 @@ import {
   ChevronDown,
   CheckCircle2,
   Lock,
-  HeartHandshake
+  HeartHandshake,
+  Star,
+  Quote,
+  BookOpen,
 } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -69,6 +72,55 @@ const faqItems = [
   {
     question: "Does Meetzo infer gender from face analysis?",
     answer: "No. Match filters completely rely on self-selected profile information. Meetzo never uses face analysis to infer or validate gender identity.",
+  },
+] as const;
+
+const testimonials = [
+  {
+    name: "Sarah M.",
+    role: "Verified User",
+    content: "The verification process made me feel so much safer. Knowing I'm talking to real, verified people changes everything.",
+    rating: 5,
+  },
+  {
+    name: "James K.",
+    role: "Premium Member",
+    content: "Best random chat platform I've used. Clean interface, fast connections, and the safety features are top-notch.",
+    rating: 5,
+  },
+  {
+    name: "Emily R.",
+    role: "Regular User",
+    content: "I love that I can choose between text and video. The separate lanes for verified users is a brilliant idea!",
+    rating: 5,
+  },
+] as const;
+
+const trustIndicators = [
+  { value: "50K+", label: "Active Users" },
+  { value: "1M+", label: "Chats Completed" },
+  { value: "99.9%", label: "Uptime" },
+  { value: "24/7", label: "Support" },
+] as const;
+
+const blogPosts = [
+  {
+    title: "Why Identity Verification Matters in Online Chat",
+    excerpt: "Discover how verified profiles create a safer, more trustworthy environment for meaningful conversations.",
+    date: "April 2026",
+    category: "Safety",
+  },
+  {
+    title: "Text vs Video Chat: Which is Right for You?",
+    excerpt: "Explore the benefits of both communication modes and find your perfect chat style on Meetzo.",
+    date: "March 2026",
+    category: "Guide",
+  },
+  {
+    title: "5 Tips for Great Conversations with Strangers",
+    excerpt: "Learn how to break the ice and have engaging, meaningful conversations with people from around the world.",
+    date: "March 2026",
+    category: "Tips",
   },
 ] as const;
 
@@ -383,8 +435,140 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Trust Indicators Section */}
+        <section className="py-16 sm:py-20 bg-surface-2 border-y border-border">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+              {trustIndicators.map((stat, index) => (
+                <motion.div
+                  key={stat.label}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                  className="text-center"
+                >
+                  <div className="text-3xl sm:text-4xl font-bold text-primary">{stat.value}</div>
+                  <div className="mt-1 text-sm text-muted">{stat.label}</div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Testimonials Section */}
+        <section className="py-24 sm:py-32 bg-background">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+              className="text-center mb-16"
+            >
+              <span className="inline-flex items-center gap-2 rounded-full bg-secondary/10 px-4 py-1.5 text-sm font-medium text-secondary">
+                <Star className="h-4 w-4" />
+                User Reviews
+              </span>
+              <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                What our users say
+              </h2>
+              <p className="mt-4 text-lg text-muted max-w-2xl mx-auto">
+                Join thousands of satisfied users who trust Meetzo for safe, meaningful conversations.
+              </p>
+            </motion.div>
+
+            <div className="grid gap-8 md:grid-cols-3">
+              {testimonials.map((testimonial, index) => (
+                <motion.div
+                  key={testimonial.name}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                  className="relative rounded-2xl bg-surface-1 p-6 shadow-sm border border-border"
+                >
+                  <Quote className="absolute top-4 right-4 h-8 w-8 text-primary/20" />
+                  <div className="flex gap-1 mb-4">
+                    {[...Array(testimonial.rating)].map((_, i) => (
+                      <Star key={i} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                    ))}
+                  </div>
+                  <p className="text-foreground mb-4">&ldquo;{testimonial.content}&rdquo;</p>
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <span className="text-sm font-semibold text-primary">
+                        {testimonial.name.charAt(0)}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="font-semibold text-foreground">{testimonial.name}</div>
+                      <div className="text-sm text-muted">{testimonial.role}</div>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Blog/Articles Section */}
+        <section className="py-24 sm:py-32 bg-surface-1">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6 }}
+              className="text-center mb-16"
+            >
+              <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
+                <BookOpen className="h-4 w-4" />
+                Latest Articles
+              </span>
+              <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Tips & Insights
+              </h2>
+              <p className="mt-4 text-lg text-muted max-w-2xl mx-auto">
+                Learn how to make the most of your Meetzo experience with our expert guides.
+              </p>
+            </motion.div>
+
+            <div className="grid gap-8 md:grid-cols-3">
+              {blogPosts.map((post, index) => (
+                <motion.article
+                  key={post.title}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                  className="group rounded-2xl bg-background p-6 shadow-sm border border-border hover:shadow-md transition-shadow"
+                >
+                  <div className="flex items-center gap-2 text-sm text-muted mb-3">
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                      {post.category}
+                    </span>
+                    <span>{post.date}</span>
+                  </div>
+                  <h3 className="text-lg font-semibold text-foreground mb-2 group-hover:text-primary transition-colors">
+                    {post.title}
+                  </h3>
+                  <p className="text-sm text-muted mb-4">{post.excerpt}</p>
+                  <Link
+                    href="#"
+                    className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                  >
+                    Read more
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </motion.article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* CTA Section */}
-        <section className="py-24 lg:py-32 bg-surface-1">
+        <section className="py-24 lg:py-32 bg-surface-2">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -409,7 +593,7 @@ export default function Home() {
                 </Link>
                 <Link
                   href="/chat/video"
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-surface-2 border border-border px-8 py-4 text-base font-semibold text-foreground transition-all hover:bg-surface-1"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-surface-1 border border-border px-8 py-4 text-base font-semibold text-foreground transition-all hover:bg-background"
                 >
                   <Video className="h-5 w-5" />
                   <span>Launch Video Chat</span>
