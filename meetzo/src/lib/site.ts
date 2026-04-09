@@ -1,9 +1,21 @@
+function normalizeSiteUrl(rawUrl: string): string {
+  const url = new URL(rawUrl);
+
+  if (url.hostname === "meetzo.online") {
+    url.hostname = "www.meetzo.online";
+  }
+
+  url.pathname = url.pathname.replace(/\/+$/, "");
+
+  return url.toString().replace(/\/$/, "");
+}
+
 export const siteConfig = {
   name: "Meetzo",
   title: "Meetzo | Verified random chat for adults with text chat, video chat, and identity verification.",
   description:
     "Meetzo is a verified random chat platform for adults with account-based text chat, video chat, optional identity verification, premium filters, safer matching lanes, and privacy-focused controls.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://meetzo.online",
+  url: normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.meetzo.online"),
   socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "wss://ws.meetzo.online/realtime",
   supportEmail: "support@meetzo.online",
   privacyEmail: "privacy@meetzo.online",
