@@ -1,8 +1,8 @@
 export const siteConfig = {
   name: "Meetzo",
-  title: "Meetzo | Account-based random chat for text, video, and identity verification.",
+  title: "Meetzo | Verified random chat for adults with text chat, video chat, and identity verification.",
   description:
-    "Meetzo is an account-based random chat platform with separate text and video lanes, optional identity verification, locked profile photos after successful verification, and cleaner safety controls for adults.",
+    "Meetzo is a verified random chat platform for adults with account-based text chat, video chat, optional identity verification, premium filters, safer matching lanes, and privacy-focused controls.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://meetzo.online",
   socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "wss://ws.meetzo.online/realtime",
   supportEmail: "support@meetzo.online",
@@ -10,12 +10,12 @@ export const siteConfig = {
   abuseEmail: "abuse@meetzo.online",
   ageRequirement: "18+",
   foundedYear: 2026,
-  legalLastUpdated: "March 30, 2026",
+  legalLastUpdated: "April 9, 2026",
 } as const;
 
 export const primaryNav = [
   { href: "/#features", label: "Features" },
-  { href: "/#flow", label: "How it works" },
+  { href: "/#how-it-works", label: "How it works" },
   { href: "/#faq", label: "FAQ" },
   { href: "/account", label: "Account" },
   { href: "/safety", label: "Safety" },
@@ -30,4 +30,5 @@ export const policyNav = [
   { href: "/data-requests", label: "Data requests" },
   { href: "/accessibility", label: "Accessibility" },
   { href: "/cookies", label: "Cookies" },
+  { href: "/billing-policy", label: "Billing policy" },
 ] as const;

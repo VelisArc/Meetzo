@@ -97,7 +97,7 @@ const sections: LegalSection[] = [
     title: "How we share information",
     items: [
       "With infrastructure, hosting, monitoring, communications, or support providers that help us operate Meetzo under appropriate contractual or technical restrictions.",
-      "With payment providers and related financial service providers where needed to process memberships or confirm payment status.",
+      "With payment providers and related financial service providers where needed to process memberships or confirm payment status, including providers used for checkout or transaction verification.",
       "With moderators, contractors, or trusted reviewers on a need-to-know basis when a safety report, abuse pattern, or legal issue requires investigation.",
       "With law enforcement, regulators, courts, emergency responders, or other parties when required by law or when reasonably necessary to prevent serious harm, fraud, child exploitation, or security incidents.",
       "In connection with a merger, financing, acquisition, restructuring, or asset transfer where personal information is relevant and permitted by law.",

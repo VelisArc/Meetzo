@@ -50,10 +50,29 @@ const features = [
   },
 ] as const;
 
+const detailBlocks = [
+  {
+    title: "Verified random chat for adults",
+    description:
+      "Meetzo is designed for adults who want a cleaner random chat platform with stronger identity controls, account-linked safety tools, and a better separation between verified and pending traffic.",
+  },
+  {
+    title: "Text chat and video chat in one account",
+    description:
+      "Instead of juggling multiple products, users can sign in once and move between stranger text chat, random video chat, account settings, premium filters, and identity verification without rebuilding their profile.",
+  },
+  {
+    title: "Built for real people, not disposable spam",
+    description:
+      "By tying access to a real account and moderation state, Meetzo aims to reduce low-quality traffic, repeat abuse, and fake session hopping that often hurts older random chat alternatives.",
+  },
+] as const;
+
 const steps = [
-  { number: "01", title: "Create Account", description: "Sign up with zero hassle and get started instantly." },
-  { number: "02", title: "Choose Mode", description: "Select text chat or video chat based on your preference." },
-  { number: "03", title: "Start Chatting", description: "Jump into conversations immediately, no waiting required." },
+  { number: "01", title: "Create Account", description: "Sign up once so moderation, premium controls, and profile settings stay attached to a stable identity." },
+  { number: "02", title: "Choose Mode", description: "Pick between random text chat and random video chat based on how you want to meet new people online." },
+  { number: "03", title: "Verify If Needed", description: "Use the optional identity workflow if you want access to cleaner verified matching lanes and a locked profile image." },
+  { number: "04", title: "Upgrade When Ready", description: "Premium plans unlock stronger filters, faster control over your experience, and a smoother route into high-intent conversations." },
 ] as const;
 
 const faqItems = [
@@ -72,6 +91,18 @@ const faqItems = [
   {
     question: "Does Meetzo infer gender from face analysis?",
     answer: "No. Match filters completely rely on self-selected profile information. Meetzo never uses face analysis to infer or validate gender identity.",
+  },
+  {
+    question: "Is Meetzo a replacement for older random chat sites?",
+    answer: "Meetzo is built as a modern alternative to classic stranger chat products by adding account access, optional verification, stronger moderation hooks, and cleaner text and video workflows.",
+  },
+  {
+    question: "How do premium payments work on Meetzo?",
+    answer: "Premium checkout uses a secure payment flow and transaction verification before activation. You can read the full payment terms on our billing policy page.",
+  },
+  {
+    question: "Can I use Meetzo on mobile and desktop?",
+    answer: "Yes. The site is designed to work across desktop and mobile browsers, including account pages, text chat, video chat, and the identity-verification flow.",
   },
 ] as const;
 
@@ -109,18 +140,71 @@ const blogPosts = [
     excerpt: "Discover how verified profiles create a safer, more trustworthy environment for meaningful conversations.",
     date: "April 2026",
     category: "Safety",
+    href: "/trust-center",
   },
   {
     title: "Text vs Video Chat: Which is Right for You?",
     excerpt: "Explore the benefits of both communication modes and find your perfect chat style on Meetzo.",
     date: "March 2026",
     category: "Guide",
+    href: "/safety",
   },
   {
-    title: "5 Tips for Great Conversations with Strangers",
-    excerpt: "Learn how to break the ice and have engaging, meaningful conversations with people from around the world.",
+    title: "Premium, Payments, and Safer Membership Controls",
+    excerpt: "Understand how premium filters, payment verification, Razorpay checkout, and account-level billing controls work.",
     date: "March 2026",
-    category: "Tips",
+    category: "Billing",
+    href: "/billing-policy",
+  },
+] as const;
+
+const seoTopics = [
+  "verified random chat",
+  "random text chat for adults",
+  "random video chat with safer matching",
+  "omegle alternative with accounts",
+  "chatroulette alternative with verification",
+  "premium stranger chat filters",
+  "identity-checked profile chat",
+  "safe adult video call platform",
+] as const;
+
+const useCases = [
+  {
+    title: "Meet new people online without starting from zero each time",
+    description:
+      "Because your account, moderation history, and profile settings stay connected, you get a more consistent experience than disposable stranger-chat systems.",
+  },
+  {
+    title: "Move from casual text chat to richer video conversations",
+    description:
+      "Start with low-pressure text chat, then switch to video chat when you want a more direct, face-to-face conversation with better context and matching controls.",
+  },
+  {
+    title: "Use verification only when it helps your goals",
+    description:
+      "Some users want instant pending-lane access, while others want a stronger verified lane. Meetzo supports both paths without forcing the same workflow on everyone.",
+  },
+] as const;
+
+const policyHighlights = [
+  {
+    title: "Privacy built for real-time communication",
+    body:
+      "Our policy pages explain how Meetzo handles account data, session metadata, moderation signals, temporary verification drafts, and support requests in a plain-language format.",
+    href: "/privacy",
+  },
+  {
+    title: "Clear payment and Razorpay information",
+    body:
+      "The billing policy now covers premium plans, Razorpay-based checkout, transaction verification, duplicate-charge support, cancellations, and refund expectations.",
+    href: "/billing-policy",
+  },
+  {
+    title: "Trust, safety, and moderation visibility",
+    body:
+      "Users can review our safety center, trust center, accessibility page, cookie policy, and data-request guidance without leaving the public website.",
+    href: "/trust-center",
   },
 ] as const;
 
@@ -274,6 +358,43 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="py-20 lg:py-24">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:px-8">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wide text-primary">Why Meetzo exists</p>
+              <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                A modern random chat platform with clearer trust signals.
+              </h2>
+              <div className="mt-6 space-y-5 text-base leading-8 text-muted">
+                {detailBlocks.map((block) => (
+                  <div key={block.title}>
+                    <h3 className="text-lg font-semibold text-foreground">{block.title}</h3>
+                    <p className="mt-2">{block.description}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-border bg-surface-1 p-6 shadow-sm">
+              <p className="text-sm font-semibold uppercase tracking-wide text-primary">Popular search topics</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                {seoTopics.map((topic) => (
+                  <span
+                    key={topic}
+                    className="rounded-full border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-foreground"
+                  >
+                    {topic}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-5 text-sm leading-7 text-muted">
+                Meetzo is built for people searching for safer stranger chat, verified random chat, adult text chat,
+                random video call alternatives, and more privacy-conscious ways to meet new people online.
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* Features Section */}
         <section id="features" className="py-24 lg:py-32">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -322,6 +443,32 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="py-20 lg:py-24 border-y border-border bg-surface-2/60">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-3xl">
+              <p className="text-sm font-semibold uppercase tracking-wide text-primary">Use cases</p>
+              <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Built for people who want more than disposable stranger chat.
+              </h2>
+            </div>
+            <div className="mt-12 grid gap-6 lg:grid-cols-3">
+              {useCases.map((item, index) => (
+                <motion.div
+                  key={item.title}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.45, delay: index * 0.08 }}
+                  className="rounded-2xl border border-border bg-background p-6"
+                >
+                  <h3 className="text-xl font-semibold text-foreground">{item.title}</h3>
+                  <p className="mt-3 text-sm leading-7 text-muted">{item.description}</p>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* How It Works Section */}
         <section id="how-it-works" className="py-24 lg:py-32 bg-surface-1">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -345,7 +492,7 @@ export default function Home() {
               </motion.h2>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-8">
+            <div className="grid md:grid-cols-4 gap-8">
               {steps.map((step, index) => (
                 <motion.div
                   key={step.number}
@@ -431,6 +578,47 @@ export default function Home() {
                   </motion.div>
                 );
               })}
+            </div>
+          </div>
+        </section>
+
+        <section className="py-24 sm:py-28">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="text-center mb-14">
+              <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
+                <ShieldCheck className="h-4 w-4" />
+                Policy hub
+              </span>
+              <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                More trust content. More crawlable pages. More clarity for users.
+              </h2>
+              <p className="mt-4 text-lg text-muted max-w-3xl mx-auto">
+                Meetzo now includes stronger public-facing policy content for privacy, billing, moderation,
+                accessibility, cookies, and data requests so users and search engines can understand how the platform works.
+              </p>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-3">
+              {policyHighlights.map((item, index) => (
+                <motion.div
+                  key={item.title}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.45, delay: index * 0.08 }}
+                  className="rounded-2xl border border-border bg-surface-1 p-6 shadow-sm"
+                >
+                  <h3 className="text-xl font-semibold text-foreground">{item.title}</h3>
+                  <p className="mt-3 text-sm leading-7 text-muted">{item.body}</p>
+                  <Link
+                    href={item.href}
+                    className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+                  >
+                    Explore page
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </motion.div>
+              ))}
             </div>
           </div>
         </section>
@@ -555,7 +743,7 @@ export default function Home() {
                   </h3>
                   <p className="text-sm text-muted mb-4">{post.excerpt}</p>
                   <Link
-                    href="#"
+                    href={post.href}
                     className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                   >
                     Read more

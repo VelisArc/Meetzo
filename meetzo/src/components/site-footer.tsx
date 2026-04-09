@@ -15,6 +15,7 @@ const trustLinks = [
   { href: "/trust-center", label: "Trust center" },
   { href: "/data-requests", label: "Data requests" },
   { href: "/accessibility", label: "Accessibility" },
+  { href: "/billing-policy", label: "Billing policy" },
 ] as const;
 
 export function SiteFooter() {
@@ -136,6 +137,7 @@ export function SiteFooter() {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted">
             <Link href="/privacy" className="transition-colors hover:text-foreground">Privacy</Link>
             <Link href="/terms" className="transition-colors hover:text-foreground">Terms</Link>
+            <Link href="/billing-policy" className="transition-colors hover:text-foreground">Billing policy</Link>
             <Link href="/community-guidelines" className="transition-colors hover:text-foreground">Guidelines</Link>
             <Link href="/trust-center" className="transition-colors hover:text-foreground">Trust</Link>
           </div>

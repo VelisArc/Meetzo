@@ -7,6 +7,7 @@ const pages = [
   "/account",
   "/privacy",
   "/terms",
+  "/billing-policy",
   "/safety",
   "/community-guidelines",
   "/trust-center",

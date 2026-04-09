@@ -79,6 +79,7 @@ const sections: LegalSection[] = [
     body: [
       "If Meetzo offers paid memberships, you agree to the displayed pricing, billing terms, and renewal structure presented at checkout. Paid features may include filters, reporting tools, or other account controls described in the product.",
       "Where recurring billing applies, Meetzo aims to provide cancellation and account-management information in a clear manner. Refund availability, if any, may depend on applicable law, the payment provider, and the specific plan terms shown at purchase time.",
+      "For additional details about payment processor handling, transaction verification, duplicate-charge support, and premium activation flow, review the Meetzo Billing Policy.",
     ],
   },
   {

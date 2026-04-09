@@ -51,6 +51,33 @@ const nextConfig: NextConfig = {
         headers: securityHeaders,
       },
       {
+        source: "/",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/(privacy|terms|safety|community-guidelines|trust-center|data-requests|accessibility|cookies|billing-policy)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=21600, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/(robots.txt|sitemap.xml|manifest.webmanifest|opengraph-image|twitter-image)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
         source: '/:all*(svg|jpg|png|webp|avif)',
         headers: [
           {

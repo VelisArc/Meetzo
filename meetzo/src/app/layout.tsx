@@ -56,6 +56,11 @@ export const metadata: Metadata = {
   referrer: "origin-when-cross-origin",
   keywords: [
     "account based random chat",
+    "verified random chat",
+    "adult random chat",
+    "random video call",
+    "verified stranger chat",
+    "safe stranger chat",
     "text chat",
     "video chat",
     "identity verification",
@@ -75,6 +80,10 @@ export const metadata: Metadata = {
     "omegle alternative",
     "chatroulette alternative",
     "meet new people online",
+    "premium random chat",
+    "real people chat app",
+    "identity checked chat",
+    "safe online conversation platform",
   ],
   robots: {
     index: true,
@@ -141,21 +150,12 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-// Structured Data for SEO
 const structuredData = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: siteConfig.name,
   url: siteConfig.url,
   description: siteConfig.description,
-  potentialAction: {
-    "@type": "SearchAction",
-    target: {
-      "@type": "EntryPoint",
-      urlTemplate: `${siteConfig.url}/search?q={search_term_string}`,
-    },
-    "query-input": "required name=search_term_string",
-  },
 };
 
 const organizationData = {
@@ -175,6 +175,14 @@ const organizationData = {
     contactType: "customer support",
     availableLanguage: ["English"],
   },
+  knowsAbout: [
+    "random chat",
+    "video chat",
+    "text chat",
+    "identity verification",
+    "online safety",
+    "privacy-focused chat",
+  ],
 };
 
 const softwareAppData = {
@@ -193,6 +201,14 @@ const softwareAppData = {
     ratingValue: "4.5",
     ratingCount: "1000",
   },
+  featureList: [
+    "Account-based text chat",
+    "Account-based video chat",
+    "Optional identity verification",
+    "Premium gender filters",
+    "Verified and pending lanes",
+    "Moderation and reporting controls",
+  ],
 };
 
 export default function RootLayout({
