@@ -459,14 +459,25 @@ export default function TextChat() {
                             {message.text}
                           </div>
                         ) : (
-                          <div
-                            className={`max-w-[88%] rounded-[22px] px-3.5 py-2.5 shadow-sm sm:max-w-[min(42rem,84%)] sm:px-4 sm:py-3 ${
-                              mine
-                                ? "rounded-br-md bg-primary hover:bg-primary/80 text-foreground"
-                                : "rounded-bl-md border border-border bg-surface-1  text-foreground"
-                            }`}
-                          >
-                            <p className="break-words text-sm leading-6">{message.text}</p>
+                          <div className={`flex max-w-[92%] items-end gap-2 sm:max-w-[min(46rem,88%)] ${mine ? "flex-row-reverse" : "flex-row"}`}>
+                            <ProfileAvatar
+                              src={mine ? profile.avatarUrl : activeMatch?.avatarUrl}
+                              alt={mine ? profile.fullName : matchName}
+                              seed={mine ? profile.uid : activeMatch?.uid}
+                              className="h-8 w-8 border border-border bg-surface-2 text-foreground/70"
+                            />
+                            <div
+                              className={`rounded-[22px] px-3.5 py-2.5 shadow-sm sm:px-4 sm:py-3 ${
+                                mine
+                                  ? "rounded-br-md bg-primary text-foreground"
+                                  : "rounded-bl-md border border-border bg-surface-1 text-foreground"
+                              }`}
+                            >
+                              <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/80">
+                                {mine ? "You" : matchName}
+                              </p>
+                              <p className="break-words text-sm leading-6">{message.text}</p>
+                            </div>
                           </div>
                         )}
                     </div>
@@ -475,10 +486,18 @@ export default function TextChat() {
 
                 {isTyping ? (
                   <div className="flex w-full justify-start">
-                    <div className="flex w-fit gap-2 rounded-full border border-border bg-surface-1  px-4 py-3.5 sm:px-5 sm:py-4">
-                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
-                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
-                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
+                    <div className="flex items-end gap-2">
+                      <ProfileAvatar
+                        src={activeMatch?.avatarUrl}
+                        alt={matchName}
+                        seed={activeMatch?.uid}
+                        className="h-8 w-8 border border-border bg-surface-2 text-foreground/70"
+                      />
+                      <div className="flex w-fit gap-2 rounded-full border border-border bg-surface-1 px-4 py-3.5 sm:px-5 sm:py-4">
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:150ms]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-slate-400 animate-bounce [animation-delay:300ms]" />
+                      </div>
                     </div>
                   </div>
                 ) : null}

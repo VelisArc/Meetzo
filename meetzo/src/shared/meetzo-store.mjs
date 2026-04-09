@@ -1,4 +1,4 @@
-import { randomUUID } from "crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { promises as fs } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -16,6 +16,10 @@ const __dirname = path.dirname(__filename);
 const storePath = path.join(__dirname, "../../.meetzo-governance.json");
 const verificationSessionLifetimeMs = 1000 * 60 * 30;
 const storeCacheTtlMs = 1000 * 2;
+const verificationTokenSecret =
+  process.env.MEETZO_VERIFICATION_SECRET?.trim() ||
+  process.env.RAZORPAY_KEY_SECRET?.trim() ||
+  "meetzo-release-secret";
 
 const defaultStore = Object.freeze({
   users: {},
@@ -30,6 +34,58 @@ let writeQueue = Promise.resolve();
 let storeCache = null;
 let storeCacheLoadedAt = 0;
 let storePersistenceMode = "filesystem";
+
+function encodeBase64Url(value) {
+  return Buffer.from(value, "utf8").toString("base64url");
+}
+
+function decodeBase64Url(value) {
+  return Buffer.from(value, "base64url").toString("utf8");
+}
+
+function signVerificationTokenPayload(payload) {
+  const encodedPayload = encodeBase64Url(JSON.stringify(payload));
+  const signature = createHmac("sha256", verificationTokenSecret).update(encodedPayload).digest("base64url");
+  return `${encodedPayload}.${signature}`;
+}
+
+function readSignedVerificationToken(token) {
+  if (typeof token !== "string" || !token.includes(".")) {
+    return null;
+  }
+
+  const [encodedPayload, signature] = token.split(".", 2);
+
+  if (!encodedPayload || !signature) {
+    return null;
+  }
+
+  const expectedSignature = createHmac("sha256", verificationTokenSecret).update(encodedPayload).digest("base64url");
+
+  if (
+    signature.length !== expectedSignature.length ||
+    !timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))
+  ) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(decodeBase64Url(encodedPayload));
+
+    if (
+      typeof parsed?.sid !== "string" ||
+      typeof parsed?.uid !== "string" ||
+      typeof parsed?.iat !== "number" ||
+      typeof parsed?.exp !== "number"
+    ) {
+      return null;
+    }
+
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 function getMemoryStore() {
   const globalKey = "__MEETZO_MEMORY_STORE__";
@@ -337,7 +393,7 @@ export async function createVerificationSession({ uid, requestedGender, startedF
     const session = normalizeVerificationSession({
       id: randomUUID(),
       uid,
-      token: randomUUID(),
+      token: "",
       requestedGender,
       status: "pending",
       createdAt: now,
@@ -349,6 +405,15 @@ export async function createVerificationSession({ uid, requestedGender, startedF
       verificationMethod: null,
       verificationConfidence: null,
       startedFrom,
+    });
+
+    session.token = signVerificationTokenPayload({
+      sid: session.id,
+      uid,
+      rg: session.requestedGender,
+      sf: startedFrom,
+      iat: Date.now(),
+      exp: Date.now() + verificationSessionLifetimeMs,
     });
 
     store.verificationSessions[session.id] = session;
@@ -396,7 +461,41 @@ export async function getVerificationSessionForToken(sessionId, token) {
   const current = store.verificationSessions[sessionId];
 
   if (!current || current.token !== token) {
-    return null;
+    const payload = readSignedVerificationToken(token);
+
+    if (!payload || payload.sid !== sessionId) {
+      return null;
+    }
+
+    const fallbackSession = ensureSessionFresh(
+      normalizeVerificationSession({
+        id: payload.sid,
+        uid: payload.uid,
+        token,
+        requestedGender: payload.rg,
+        status: "pending",
+        createdAt: new Date(payload.iat).toISOString(),
+        updatedAt: new Date(payload.iat).toISOString(),
+        expiresAt: new Date(payload.exp).toISOString(),
+        completedAt: null,
+        failureReason: null,
+        resultMessage: "Verification session ready.",
+        verificationMethod: null,
+        verificationConfidence: null,
+        startedFrom: payload.sf ?? "account",
+      }),
+    );
+
+    return withStore((mutableStore) => {
+      const latest = mutableStore.verificationSessions[sessionId];
+
+      if (latest?.token === token) {
+        return sanitizeVerificationSession(ensureSessionFresh(latest), { includeToken: true });
+      }
+
+      mutableStore.verificationSessions[sessionId] = fallbackSession;
+      return sanitizeVerificationSession(fallbackSession, { includeToken: true });
+    });
   }
 
   const nextSession = ensureSessionFresh(current);

@@ -732,7 +732,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             </div>
 
             {/* Camera Preview / Photo Preview - Compact Container */}
-            <div className="relative overflow-hidden rounded-xl border border-border bg-black shadow-lg">
+            <div className="relative overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg">
               {photoPreview ? (
                 <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
                   <Image
@@ -792,8 +792,10 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                         playsInline
                         disablePictureInPicture
                         controls={false}
-                        style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                        className={cn("absolute inset-0", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+                        className={cn(
+                          "absolute inset-0 h-full w-full bg-black object-contain object-center",
+                          cameraFacingMode === "user" && "[transform:scaleX(-1)]",
+                        )}
                       />
                       {/* Camera Overlay - Face Guide */}
                       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -903,7 +905,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             )}
 
             {/* Video Preview / Recording Preview - Compact Container */}
-            <div className="relative overflow-hidden rounded-xl border border-border bg-black shadow-lg">
+            <div className="relative overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg">
               {videoPreviewUrl ? (
                 <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
                   <video
@@ -960,8 +962,10 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                         playsInline
                         disablePictureInPicture
                         controls={false}
-                        style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                        className={cn("absolute inset-0", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
+                        className={cn(
+                          "absolute inset-0 h-full w-full bg-black object-contain object-center",
+                          cameraFacingMode === "user" && "[transform:scaleX(-1)]",
+                        )}
                       />
                       {/* Recording Overlay */}
                       {recording && (

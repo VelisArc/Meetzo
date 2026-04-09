@@ -194,7 +194,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
     const interval = window.setInterval(async () => {
       try {
         const response = await fetch(
-          `/api/verification/session?sessionId=${encodeURIComponent(sessionId)}&uid=${encodeURIComponent(user.uid)}`,
+          `/api/verification/session?sessionId=${encodeURIComponent(sessionId)}&token=${encodeURIComponent(token)}`,
           { cache: "no-store" }
         );
         const data = (await response.json().catch(() => null)) as { session?: { status?: string; resultMessage?: string; failureReason?: string } } | null;
@@ -214,6 +214,14 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
     return () => window.clearInterval(interval);
   }, [refreshProfile, searchParams, section, user]);
+
+  useEffect(() => {
+    if (section !== "membership") {
+      return;
+    }
+
+    void loadRazorpayCheckout().catch(() => undefined);
+  }, [section]);
 
   const moderationMessage = useMemo(() => {
     if (!profile) return null;
@@ -388,7 +396,11 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
       });
       razorpay.open();
     } catch (error) {
-      setBillingError(error instanceof Error ? error.message : "Unable to initiate payment portal.");
+      setBillingError(
+        error instanceof Error
+          ? error.message
+          : "Unable to initiate payment portal. Check the Razorpay key setup and site security rules.",
+      );
       setBillingPlanId(null);
     }
   }
