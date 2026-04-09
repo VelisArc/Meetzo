@@ -4,7 +4,7 @@ export const siteConfig = {
   description:
     "Meetzo is an account-based random chat platform with separate text and video lanes, optional identity verification, locked profile photos after successful verification, and cleaner safety controls for adults.",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://meetzo.online",
-  socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "https://meetzo-realtime.onrender.com",
+  socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "wss://ws.meetzo.online/realtime",
   supportEmail: "support@meetzo.online",
   privacyEmail: "privacy@meetzo.online",
   abuseEmail: "abuse@meetzo.online",

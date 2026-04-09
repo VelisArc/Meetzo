@@ -1,6 +1,6 @@
 {
   "name": "meetzo",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "engines": {
     "node": "22.x"
@@ -27,7 +27,6 @@
     "react-dom": "19.2.4",
     "sharp": "^0.34.5",
     "simple-peer": "^9.11.1",
-    "socket.io-client": "^4.8.3",
     "zustand": "^5.0.12"
   },
   "devDependencies": {

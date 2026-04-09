@@ -734,14 +734,14 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             {/* Camera Preview / Photo Preview - Compact Container */}
             <div className="relative overflow-hidden rounded-xl border border-border bg-black shadow-lg">
               {photoPreview ? (
-                <div className="relative aspect-[4/3] max-h-[400px]">
+                <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
                   <Image
                     src={photoPreview}
                     alt="Verification photo preview"
                     width={640}
                     height={480}
                     unoptimized
-                    className={cn("h-full w-full object-cover", photoPreviewMirrored && "[transform:scaleX(-1)]")}
+                    className={cn("h-full w-full object-contain", photoPreviewMirrored && "[transform:scaleX(-1)]")}
                   />
                   {/* Preview Overlay Controls */}
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
@@ -760,7 +760,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                   </div>
                 </div>
               ) : (
-                <div className="relative aspect-[4/3] max-h-[400px] bg-surface-2">
+                <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
                   {!cameraReady ? (
                     /* Camera Off State - Show Start Button */
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
@@ -792,7 +792,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                         playsInline
                         disablePictureInPicture
                         controls={false}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        style={{ width: "100%", height: "100%", objectFit: "contain" }}
                         className={cn("absolute inset-0", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
                       />
                       {/* Camera Overlay - Face Guide */}
@@ -905,11 +905,11 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             {/* Video Preview / Recording Preview - Compact Container */}
             <div className="relative overflow-hidden rounded-xl border border-border bg-black shadow-lg">
               {videoPreviewUrl ? (
-                <div className="relative aspect-[4/3] max-h-[400px]">
+                <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
                   <video
                     src={videoPreviewUrl}
                     controls
-                    className={cn("h-full w-full object-cover", videoPreviewMirrored && "[transform:scaleX(-1)]")}
+                    className={cn("h-full w-full object-contain", videoPreviewMirrored && "[transform:scaleX(-1)]")}
                   />
                   {/* Preview Overlay Controls */}
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3">
@@ -928,7 +928,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                   </div>
                 </div>
               ) : (
-                <div className="relative aspect-[4/3] max-h-[400px] bg-surface-2">
+                <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
                   {!cameraReady ? (
                     /* Camera Off State - Show Start Button */
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
@@ -960,7 +960,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                         playsInline
                         disablePictureInPicture
                         controls={false}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        style={{ width: "100%", height: "100%", objectFit: "contain" }}
                         className={cn("absolute inset-0", cameraFacingMode === "user" && "[transform:scaleX(-1)]")}
                       />
                       {/* Recording Overlay */}

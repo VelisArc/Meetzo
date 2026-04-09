@@ -169,4 +169,4 @@ To achieve the "fast, instant, and real-time" requirements, the tech stack must 
 4.  **Phase 4: Safety & Polish 🛡️**
     *   Add reporting endpoints and database schema via Prisma.
     *   Refine responsive design for mobile (making sure bottom docks don't overlap system keyboards).
-    *   Deploy (Frontend on Vercel, Node/Socket Backend on Railway/Render, Redis via Upstash).
+    *   Deploy with Cloudflare in front: Cloudflare Worker for realtime, and a Node-capable host for verification-heavy backend workloads.

@@ -1,0 +1,13 @@
+{
+  "name": "meetzo-release",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:realtime": "npx wrangler dev",
+    "deploy:realtime": "npx wrangler deploy",
+    "tail:realtime": "npx wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^4.81.0"
+  }
+}

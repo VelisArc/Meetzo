@@ -27,7 +27,8 @@ const securityHeaders = [
   },
   {
     key: "Content-Security-Policy",
-    value: "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.render.com wss://*.render.com; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
+    value:
+      "default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.meetzo.online https://*.workers.dev wss://*.meetzo.online wss://*.workers.dev; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
   },
 ];
 

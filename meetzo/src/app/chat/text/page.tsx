@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Activity, AlertTriangle, ArrowLeft, FastForward, Send, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
@@ -43,6 +43,7 @@ export default function TextChat() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
+  const resumeOnReconnectRef = useRef(true);
   const matchPreference = draftMatchPreference ?? profile?.matchPreference ?? "everyone";
   const canUseGenderFilter = Boolean(profile?.canUseGenderFilter);
   const canSubmitReports = Boolean(profile?.canUseSpecialReports);
@@ -67,8 +68,8 @@ export default function TextChat() {
     setIsTyping(false);
   }
 
-  function queuePayload(nextPreference = effectiveMatchPreference) {
-    return {
+  const queuePayload = useCallback(
+    (nextPreference = effectiveMatchPreference) => ({
       mode: "text" as const,
       filters: { preferredGender: canUseGenderFilter ? nextPreference : "everyone" },
       profile: {
@@ -76,11 +77,13 @@ export default function TextChat() {
         gender: profile?.gender ?? "prefer_not_to_say",
         verified: Boolean(profile?.isVerified),
       },
-    };
-  }
+    }),
+    [canUseGenderFilter, effectiveMatchPreference, profile?.gender, profile?.isVerified, user?.uid],
+  );
 
   function startNewSearch(message = searchingCopy, nextPreference = effectiveMatchPreference) {
     clearTypingIndicator();
+    resumeOnReconnectRef.current = true;
     setStatus("searching");
     setStatusText(message);
     setMessages([]);
@@ -101,6 +104,16 @@ export default function TextChat() {
     }
 
     const initialPreference = profile.canUseGenderFilter ? profile.matchPreference ?? "everyone" : "everyone";
+
+    function handleConnect() {
+      if (!resumeOnReconnectRef.current) {
+        return;
+      }
+
+      setStatus("searching");
+      setStatusText("Realtime connection restored. Finding a match...");
+      socket.emit("join_queue", queuePayload());
+    }
 
     function handleWaiting(data: { message?: string }) {
       setStatus("searching");
@@ -148,6 +161,7 @@ export default function TextChat() {
 
     function handleStrangerDisconnected() {
       clearTypingIndicator();
+      resumeOnReconnectRef.current = false;
       setActiveMatch(null);
       setStatus("idle");
       setStatusText("Match ended. Choose Next to continue.");
@@ -175,12 +189,13 @@ export default function TextChat() {
     function handleConnectError() {
       clearTypingIndicator();
       setActiveMatch(null);
-      setStatus("idle");
-      setStatusText("The realtime server could not be reached. Tap Next to retry.");
+      setStatus("searching");
+      setStatusText("The realtime server is reconnecting. Hold on for a moment...");
     }
 
     function handleQueueError(data: { message?: string }) {
       clearTypingIndicator();
+      resumeOnReconnectRef.current = false;
       setActiveMatch(null);
       setStatus("idle");
       setStatusText(data.message || "We could not place you into the queue.");
@@ -193,8 +208,8 @@ export default function TextChat() {
 
       clearTypingIndicator();
       setActiveMatch(null);
-      setStatus("idle");
-      setStatusText("Connection lost. Tap Next to reconnect.");
+      setStatus("searching");
+      setStatusText("Connection lost. Reconnecting you to the queue...");
     }
 
     if (!socket.connected) {
@@ -211,6 +226,7 @@ export default function TextChat() {
       },
     });
 
+    socket.on("connect", handleConnect);
     socket.on("waiting", handleWaiting);
     socket.on("match_found", handleMatchFound);
     socket.on("receive_message", handleReceiveMessage);
@@ -222,6 +238,8 @@ export default function TextChat() {
 
     return () => {
       clearTypingIndicator();
+      resumeOnReconnectRef.current = false;
+      socket.off("connect", handleConnect);
       socket.off("waiting", handleWaiting);
       socket.off("match_found", handleMatchFound);
       socket.off("receive_message", handleReceiveMessage);
@@ -232,7 +250,7 @@ export default function TextChat() {
       socket.off("queue_error", handleQueueError);
       socket.disconnect();
     };
-  }, [profile, searchingCopy, user, verificationLane]);
+  }, [profile, queuePayload, searchingCopy, user, verificationLane]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });

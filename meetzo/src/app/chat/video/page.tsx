@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ChangeEvent } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -53,14 +53,15 @@ export default function VideoChat() {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const peerRef = useRef<Peer.Instance | null>(null);
+  const resumeOnReconnectRef = useRef(false);
 
   const matchPreference = draftMatchPreference ?? profile?.matchPreference ?? "everyone";
   const canUseGenderFilter = Boolean(profile?.canUseGenderFilter);
   const canSubmitReports = Boolean(profile?.canUseSpecialReports);
   const effectiveMatchPreference = canUseGenderFilter ? matchPreference : "everyone";
 
-  function queuePayload(nextPreference = effectiveMatchPreference) {
-    return {
+  const queuePayload = useCallback(
+    (nextPreference = effectiveMatchPreference) => ({
       mode: "video" as const,
       filters: { preferredGender: canUseGenderFilter ? nextPreference : "everyone" },
       profile: {
@@ -68,8 +69,9 @@ export default function VideoChat() {
         gender: profile?.gender ?? "prefer_not_to_say",
         verified: Boolean(profile?.isVerified),
       },
-    };
-  }
+    }),
+    [canUseGenderFilter, effectiveMatchPreference, profile?.gender, profile?.isVerified, user?.uid],
+  );
 
   function attachLocalStream(stream: MediaStream) {
     if (localVideoRef.current) {
@@ -139,6 +141,7 @@ export default function VideoChat() {
 
   async function startMediaAndMatch(nextPreference = effectiveMatchPreference) {
     try {
+      resumeOnReconnectRef.current = true;
       setStatus("requesting");
       setStatusText("Requesting camera and microphone access...");
       setActiveMatch(null);
@@ -170,6 +173,7 @@ export default function VideoChat() {
     nextPreference = effectiveMatchPreference,
   ) {
     if (!localStreamRef.current) {
+      resumeOnReconnectRef.current = false;
       setStatus("idle");
       setStatusText("Allow camera and microphone access to start.");
       return;
@@ -177,6 +181,7 @@ export default function VideoChat() {
 
     destroyPeer();
     setActiveMatch(null);
+    resumeOnReconnectRef.current = true;
 
     if (!socket.connected) {
       socket.connect();
@@ -235,6 +240,7 @@ export default function VideoChat() {
     }
 
     function handleWaiting(data: { message?: string }) {
+      resumeOnReconnectRef.current = true;
       setStatus("searching");
       setStatusText(
         data.message ||
@@ -274,14 +280,25 @@ export default function VideoChat() {
       setupPeer(Boolean(data.initiator), stream);
     }
 
-    function handleSignal(data: Peer.SignalData) {
+    function handleConnect() {
+      if (!resumeOnReconnectRef.current || !localStreamRef.current) {
+        return;
+      }
+
+      setStatus("searching");
+      setStatusText("Realtime connection restored. Finding a video match...");
+      socket.emit("join_queue", queuePayload());
+    }
+
+    function handleSignal(data: unknown) {
       if (peerRef.current && !peerRef.current.destroyed) {
-        peerRef.current.signal(data);
+        peerRef.current.signal(data as Peer.SignalData);
       }
     }
 
     function handleStrangerDisconnected() {
       destroyPeer();
+      resumeOnReconnectRef.current = false;
       setActiveMatch(null);
       setStatus("idle");
       setStatusText("The other person left. Tap Next to meet someone new.");
@@ -290,12 +307,13 @@ export default function VideoChat() {
     function handleConnectError() {
       destroyPeer();
       setActiveMatch(null);
-      setStatus("idle");
-      setStatusText("We could not reach the realtime server. Try again in a moment.");
+      setStatus("searching");
+      setStatusText("Realtime server is reconnecting. Hold on...");
     }
 
     function handleQueueError(data: { message?: string }) {
       destroyPeer();
+      resumeOnReconnectRef.current = false;
       setActiveMatch(null);
       setStatus("idle");
       setStatusText(data.message || "We could not place you into the video queue.");
@@ -308,10 +326,11 @@ export default function VideoChat() {
 
       destroyPeer();
       setActiveMatch(null);
-      setStatus("idle");
-      setStatusText("Connection lost. Tap Next to reconnect.");
+      setStatus("searching");
+      setStatusText("Connection lost. Reconnecting you to the video queue...");
     }
 
+    socket.on("connect", handleConnect);
     socket.on("waiting", handleWaiting);
     socket.on("match_found", handleMatchFound);
     socket.on("webrtc_signal", handleSignal);
@@ -322,6 +341,7 @@ export default function VideoChat() {
 
     return () => {
       socket.off("waiting", handleWaiting);
+      socket.off("connect", handleConnect);
       socket.off("match_found", handleMatchFound);
       socket.off("webrtc_signal", handleSignal);
       socket.off("stranger_disconnected", handleStrangerDisconnected);
@@ -332,9 +352,10 @@ export default function VideoChat() {
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
       setLocalStream(null);
+      resumeOnReconnectRef.current = false;
       socket.disconnect();
     };
-  }, [profile, user, verificationLane]);
+  }, [profile, queuePayload, user, verificationLane]);
 
   useEffect(() => {
     if (status === "idle" && !localStreamRef.current) {
