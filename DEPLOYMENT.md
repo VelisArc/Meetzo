@@ -32,18 +32,11 @@ Those are used in [`verification-engine.ts`](/c:/Users/Mangal/Downloads/Meetzo/m
 
 ## Step 1: Prepare the repo
 
-From the repo root:
-
-```powershell
-npm install
-```
-
 From the app folder:
 
 ```powershell
 cd meetzo
 npm install
-cd ..
 ```
 
 ## Step 2: Login to Cloudflare
@@ -59,7 +52,7 @@ After login, confirm you can access the correct account in the browser.
 From the repo root:
 
 ```powershell
-npm run deploy:realtime
+npx wrangler deploy
 ```
 
 This deploys:
@@ -143,7 +136,7 @@ Run these checks after production deploy:
 Realtime worker logs:
 
 ```powershell
-npm run tail:realtime
+npx wrangler tail
 ```
 
 ## Rollback
