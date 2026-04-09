@@ -21,6 +21,7 @@ type RealtimePayloads = {
   stranger_disconnected: void;
   stranger_typing: void;
   queue_error: { message?: string };
+  session_replaced: { message?: string };
   webrtc_signal: unknown;
 };
 

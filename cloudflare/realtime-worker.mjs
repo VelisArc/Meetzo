@@ -356,6 +356,18 @@ export class RealtimeHub {
       return;
     }
 
+    for (const [existingSocketId, existingUser] of this.connectedUsers) {
+      if (existingSocketId !== socketId && existingUser.profile?.uid === uid) {
+        this.send(existingSocketId, "session_replaced", {
+          message: "This account joined from another device, so the older session was removed.",
+        });
+        this.leaveChat(existingSocketId);
+        this.connections.get(existingSocketId)?.close(4001, "session replaced");
+        this.connections.delete(existingSocketId);
+        this.connectedUsers.delete(existingSocketId);
+      }
+    }
+
     user.profile = {
       uid,
       fullName: typeof payload?.profile?.fullName === "string" ? payload.profile.fullName.trim() : null,

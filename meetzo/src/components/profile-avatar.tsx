@@ -8,9 +8,41 @@ type ProfileAvatarProps = {
   alt: string;
   className?: string;
   iconClassName?: string;
+  seed?: string | null;
 };
 
-export function ProfileAvatar({ src, alt, className = "", iconClassName = "" }: ProfileAvatarProps) {
+function buildFallbackPalette(seed: string) {
+  let hash = 0;
+
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) % 360;
+  }
+
+  const hue = Math.abs(hash);
+  return {
+    background: `hsl(${hue} 82% 95%)`,
+    border: `hsl(${hue} 55% 82%)`,
+    foreground: `hsl(${hue} 52% 38%)`,
+  };
+}
+
+function getFallbackText(label: string) {
+  const parts = label
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2);
+
+  if (parts.length === 0) {
+    return "G";
+  }
+
+  return parts.map((part) => part[0]?.toUpperCase() ?? "").join("");
+}
+
+export function ProfileAvatar({ src, alt, className = "", iconClassName = "", seed }: ProfileAvatarProps) {
+  const fallbackSeed = seed?.trim() || alt || "guest";
+  const palette = buildFallbackPalette(fallbackSeed);
   const wrapperClassName = [
     "relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-glass-border bg-[#f3efe8] text-muted",
     className,
@@ -19,11 +51,19 @@ export function ProfileAvatar({ src, alt, className = "", iconClassName = "" }: 
     .join(" ");
 
   return (
-    <div className={wrapperClassName}>
+    <div
+      className={wrapperClassName}
+      style={!src ? { backgroundColor: palette.background, borderColor: palette.border, color: palette.foreground } : undefined}
+    >
       {src ? (
         <Image src={src} alt={alt} fill unoptimized sizes="160px" className="object-cover" />
       ) : (
-        <UserRound className={["h-1/2 w-1/2", iconClassName].filter(Boolean).join(" ")} />
+        <div className="flex h-full w-full items-center justify-center">
+          <span className={["text-[0.42em] font-semibold tracking-[0.08em]", iconClassName].filter(Boolean).join(" ")}>
+            {getFallbackText(alt)}
+          </span>
+          <UserRound className="sr-only" />
+        </div>
       )}
     </div>
   );

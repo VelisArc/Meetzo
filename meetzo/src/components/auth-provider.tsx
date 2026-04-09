@@ -4,6 +4,7 @@ import {
   browserLocalPersistence,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
   signOut,
@@ -40,6 +41,7 @@ type AuthContextValue = {
   isConfigured: boolean;
   register: (input: RegisterInput) => Promise<void>;
   signIn: (input: SignInInput) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   refreshProfile: () => Promise<UserProfile | null>;
   updateUserProfile: (changes: Partial<UserProfile>) => Promise<UserProfile | null>;
@@ -292,6 +294,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await signInWithEmailAndPassword(auth, input.email, input.password);
   }
 
+  async function resetPassword(email: string) {
+    if (!auth) {
+      throw new Error("Firebase auth is not configured yet.");
+    }
+
+    await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+  }
+
   async function signOutUser() {
     if (!auth) {
       return;
@@ -309,6 +319,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     isConfigured: isFirebaseConfigured,
     register,
     signIn,
+    resetPassword,
     signOutUser,
     refreshProfile,
     updateUserProfile,

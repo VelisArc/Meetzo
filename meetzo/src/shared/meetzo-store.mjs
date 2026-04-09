@@ -29,6 +29,18 @@ const defaultStore = Object.freeze({
 let writeQueue = Promise.resolve();
 let storeCache = null;
 let storeCacheLoadedAt = 0;
+let storePersistenceMode = "filesystem";
+
+function getMemoryStore() {
+  const globalKey = "__MEETZO_MEMORY_STORE__";
+  const scope = globalThis;
+
+  if (!scope[globalKey]) {
+    scope[globalKey] = cloneStore(defaultStore);
+  }
+
+  return scope[globalKey];
+}
 
 function cloneStore(store) {
   return structuredClone(store);
@@ -188,17 +200,34 @@ function ensureSessionFresh(session) {
 }
 
 async function ensureStoreFile() {
+  if (storePersistenceMode === "memory") {
+    return;
+  }
+
   try {
     await fs.access(storePath);
   } catch {
-    await fs.writeFile(storePath, JSON.stringify(defaultStore, null, 2), "utf8");
-    storeCache = cloneStore(defaultStore);
-    storeCacheLoadedAt = Date.now();
+    try {
+      await fs.writeFile(storePath, JSON.stringify(defaultStore, null, 2), "utf8");
+      storeCache = cloneStore(defaultStore);
+      storeCacheLoadedAt = Date.now();
+    } catch {
+      storePersistenceMode = "memory";
+      storeCache = cloneStore(getMemoryStore());
+      storeCacheLoadedAt = Date.now();
+    }
   }
 }
 
 async function readStore({ fresh = false } = {}) {
   await ensureStoreFile();
+
+  if (storePersistenceMode === "memory") {
+    const memoryStore = cloneStore(getMemoryStore());
+    storeCache = cloneStore(memoryStore);
+    storeCacheLoadedAt = Date.now();
+    return memoryStore;
+  }
 
   if (!fresh && storeCache && Date.now() - storeCacheLoadedAt < storeCacheTtlMs) {
     return cloneStore(storeCache);
@@ -234,7 +263,18 @@ async function readStore({ fresh = false } = {}) {
 async function writeStore(nextStore) {
   storeCache = cloneStore(nextStore);
   storeCacheLoadedAt = Date.now();
-  await fs.writeFile(storePath, JSON.stringify(nextStore, null, 2), "utf8");
+
+  if (storePersistenceMode === "memory") {
+    globalThis.__MEETZO_MEMORY_STORE__ = cloneStore(nextStore);
+    return;
+  }
+
+  try {
+    await fs.writeFile(storePath, JSON.stringify(nextStore, null, 2), "utf8");
+  } catch {
+    storePersistenceMode = "memory";
+    globalThis.__MEETZO_MEMORY_STORE__ = cloneStore(nextStore);
+  }
 }
 
 async function withStore(mutator) {

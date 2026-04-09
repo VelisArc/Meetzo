@@ -66,11 +66,23 @@ export default function VideoChat() {
       filters: { preferredGender: canUseGenderFilter ? nextPreference : "everyone" },
       profile: {
         uid: user?.uid ?? null,
+        fullName: profile?.fullName ?? null,
+        avatarUrl: profile?.avatarUrl ?? null,
+        planTier: profile?.planTier ?? "free",
         gender: profile?.gender ?? "prefer_not_to_say",
         verified: Boolean(profile?.isVerified),
       },
     }),
-    [canUseGenderFilter, effectiveMatchPreference, profile?.gender, profile?.isVerified, user?.uid],
+    [
+      canUseGenderFilter,
+      effectiveMatchPreference,
+      profile?.avatarUrl,
+      profile?.fullName,
+      profile?.gender,
+      profile?.isVerified,
+      profile?.planTier,
+      user?.uid,
+    ],
   );
 
   function attachLocalStream(stream: MediaStream) {
@@ -319,6 +331,15 @@ export default function VideoChat() {
       setStatusText(data.message || "We could not place you into the video queue.");
     }
 
+    function handleSessionReplaced(data: { message?: string }) {
+      destroyPeer();
+      resumeOnReconnectRef.current = false;
+      setActiveMatch(null);
+      setStatus("idle");
+      setStatusText(data.message || "This account joined from another device. You were removed from video chat.");
+      socket.disconnect();
+    }
+
     function handleDisconnect(reason: string) {
       if (reason === "io client disconnect") {
         return;
@@ -338,6 +359,7 @@ export default function VideoChat() {
     socket.on("connect_error", handleConnectError);
     socket.on("disconnect", handleDisconnect);
     socket.on("queue_error", handleQueueError);
+    socket.on("session_replaced", handleSessionReplaced);
 
     return () => {
       socket.off("waiting", handleWaiting);
@@ -348,6 +370,7 @@ export default function VideoChat() {
       socket.off("connect_error", handleConnectError);
       socket.off("disconnect", handleDisconnect);
       socket.off("queue_error", handleQueueError);
+      socket.off("session_replaced", handleSessionReplaced);
       destroyPeer();
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
@@ -405,7 +428,7 @@ export default function VideoChat() {
     <>
       <div className="flex h-dvh flex-col bg-background  text-foreground">
         <div className="relative flex-1 overflow-hidden">
-          <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />
+          <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full bg-black object-contain" />
           <div className="absolute inset-0 bg-gradient-to-b from-surface-1/50 to-background" />
 
           <header className="absolute inset-x-0 top-0 z-20 border-b border-border bg-surface-1/80 ">
@@ -437,7 +460,7 @@ export default function VideoChat() {
                   <span className="hidden sm:inline">{status === "connected" ? "Live match active" : statusText}</span>
                 </div>
                 <div className="flex min-w-[148px] items-center gap-2 rounded-full border border-border bg-surface-1  px-2 py-1.5 sm:min-w-[190px] sm:max-w-full sm:gap-3">
-                  <ProfileAvatar src={activeMatch?.avatarUrl} alt="Matched profile" className="h-8 w-8 border-border bg-surface-1  text-foreground/70 sm:h-9 sm:w-9" />
+                  <ProfileAvatar src={activeMatch?.avatarUrl} alt={matchName} seed={activeMatch?.uid} className="h-8 w-8 border-border bg-surface-1  text-foreground/70 sm:h-9 sm:w-9" />
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">{matchName}</p>
                     <p className="hidden truncate text-xs text-foreground/65 sm:block">{matchMeta}</p>
@@ -467,7 +490,7 @@ export default function VideoChat() {
                     <AlertTriangle className="h-4 w-4" />
                   </button>
                 ) : null}
-                <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-9 w-9 border-border bg-surface-1  text-foreground/70 sm:h-10 sm:w-10" />
+                <ProfileAvatar src={profile.avatarUrl} alt={profile.fullName} seed={profile.uid} className="h-9 w-9 border-border bg-surface-1  text-foreground/70 sm:h-10 sm:w-10" />
               </div>
             </div>
           </header>
@@ -480,7 +503,7 @@ export default function VideoChat() {
                   autoPlay
                   playsInline
                   muted
-                  className={`aspect-[3/4] w-full object-cover transition-opacity duration-300 ${isVideoOff ? "opacity-0" : "opacity-100"}`}
+                  className={`aspect-[3/4] w-full bg-black object-contain transition-opacity duration-300 ${isVideoOff ? "opacity-0" : "opacity-100"}`}
                   style={{ transform: "scaleX(-1)" }}
                 />
                 {isVideoOff ? (

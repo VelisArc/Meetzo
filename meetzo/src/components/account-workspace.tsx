@@ -121,7 +121,7 @@ function makeRunnerUrl(sessionId: string, token: string) {
 export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, profile, loading, isConfigured, register, signIn, signOutUser, refreshProfile, updateUserProfile } = useAppAuth();
+  const { user, profile, loading, isConfigured, register, signIn, resetPassword, signOutUser, refreshProfile, updateUserProfile } = useAppAuth();
 
   // AUTH STATE
   const [authMode, setAuthMode] = useState<"signin" | "register">("register");
@@ -129,6 +129,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [submittingAuth, setSubmittingAuth] = useState(false);
   
   // WORKSPACE STATE
@@ -196,7 +197,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
           `/api/verification/session?sessionId=${encodeURIComponent(sessionId)}&uid=${encodeURIComponent(user.uid)}`,
           { cache: "no-store" }
         );
-        const data = await response.json();
+        const data = (await response.json().catch(() => null)) as { session?: { status?: string; resultMessage?: string; failureReason?: string } } | null;
         if (!response.ok || !data?.session) return;
 
         if (data.session.status === "verified") {
@@ -227,6 +228,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
     event.preventDefault();
     setSubmittingAuth(true);
     setAuthError(null);
+    setAuthMessage(null);
     try {
       if (authMode === "register") {
         await register({ fullName: fullName.trim(), email: email.trim().toLowerCase(), password });
@@ -234,6 +236,29 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         await signIn({ email: email.trim().toLowerCase(), password });
       }
       setPassword("");
+    } catch (error) {
+      setAuthError(formatAuthError(error));
+    } finally {
+      setSubmittingAuth(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    const trimmedEmail = email.trim().toLowerCase();
+
+    if (!trimmedEmail) {
+      setAuthError("Enter your email address first, then use forgot password.");
+      setAuthMessage(null);
+      return;
+    }
+
+    setSubmittingAuth(true);
+    setAuthError(null);
+    setAuthMessage(null);
+
+    try {
+      await resetPassword(trimmedEmail);
+      setAuthMessage("Password reset email sent. Check your inbox and spam folder.");
     } catch (error) {
       setAuthError(formatAuthError(error));
     } finally {
@@ -282,7 +307,9 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         }),
       });
 
-      const data = await response.json();
+      const data = (await response.json().catch(() => null)) as
+        | { error?: string; session?: { id?: string; token?: string }; qrCodeDataUrl?: string | null }
+        | null;
       if (!response.ok || !data?.session?.id || !data.session.token) {
         throw new Error(data?.error || "Verification session could not be created.");
       }
@@ -320,7 +347,9 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uid: user.uid, planId }),
       });
-      const orderData = await orderResponse.json();
+      const orderData = (await orderResponse.json().catch(() => null)) as
+        | { error?: string; order?: { id?: string; amount?: number; currency?: string }; keyId?: string; plan?: { description?: string } }
+        | null;
 
       if (!orderResponse.ok || !orderData?.order || !orderData.keyId) {
         throw new Error(orderData?.error || "Unable to start secure checkout.");
@@ -346,7 +375,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ uid: user.uid, ...paymentResponse }),
             });
-            const verifyData = await verifyResponse.json();
+            const verifyData = (await verifyResponse.json().catch(() => null)) as { error?: string; message?: string } | null;
             if (!verifyResponse.ok) throw new Error(verifyData?.error || "Payment verification failed.");
             await refreshProfile();
             setBillingMessage(verifyData?.message || "Premium strictly activated. Enjoy!");
@@ -451,6 +480,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             </div>
 
             {authError && <p className="rounded-xl bg-red-500/10 p-3 text-center text-sm font-medium text-red-400">{authError}</p>}
+            {authMessage && <p className="rounded-xl bg-emerald-500/10 p-3 text-center text-sm font-medium text-emerald-500">{authMessage}</p>}
             
             <button
               type="submit"
@@ -468,6 +498,16 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             >
               {authMode === "register" ? "Already have an account? Sign in" : "New to Meetzo? Create account"}
             </button>
+            {authMode === "signin" ? (
+              <button
+                type="button"
+                onClick={handleForgotPassword}
+                disabled={submittingAuth}
+                className="w-full text-center text-sm font-medium text-primary hover:text-primary/80 disabled:opacity-50"
+              >
+                Forgot password?
+              </button>
+            ) : null}
           </form>
         </motion.div>
       </div>

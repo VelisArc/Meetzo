@@ -47,13 +47,33 @@ type AuthSeed = {
   displayName?: string | null;
 };
 
+const defaultProfileAdjectives = ["Bright", "Calm", "Swift", "Kind", "Nova", "Echo", "Sunny", "Bold"] as const;
+const defaultProfileNouns = ["Fox", "River", "Panda", "Falcon", "Maple", "Comet", "Harbor", "Cedar"] as const;
+
+function getSeedIndex(seed: string, modulo: number, offset = 0) {
+  let hash = offset;
+
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 33 + seed.charCodeAt(index)) % 1_000_003;
+  }
+
+  return Math.abs(hash) % modulo;
+}
+
+export function createDefaultDisplayName(user: AuthSeed) {
+  const seed = user.uid || user.email || "guest";
+  const adjective = defaultProfileAdjectives[getSeedIndex(seed, defaultProfileAdjectives.length)];
+  const noun = defaultProfileNouns[getSeedIndex(seed, defaultProfileNouns.length, 17)];
+  return `${adjective} ${noun}`;
+}
+
 export function createDefaultProfile(user: AuthSeed): UserProfile {
   const now = new Date().toISOString();
 
   return {
     uid: user.uid,
     email: user.email,
-    fullName: user.displayName?.trim() || "",
+    fullName: user.displayName?.trim() || createDefaultDisplayName(user),
     gender: null,
     matchPreference: "everyone",
     isVerified: false,
@@ -92,7 +112,12 @@ export function normalizeProfile(data: Partial<UserProfile> | undefined, user: A
     ...data,
     uid: user.uid,
     email: user.email,
-    fullName: typeof data?.fullName === "string" ? data.fullName : base.fullName,
+    fullName:
+      typeof data?.fullName === "string" && data.fullName.trim()
+        ? data.fullName.trim()
+        : typeof user.displayName === "string" && user.displayName.trim()
+          ? user.displayName.trim()
+          : base.fullName,
     gender: profileGenders.includes(data?.gender as ProfileGender) ? (data?.gender as ProfileGender) : base.gender,
     matchPreference: matchPreferences.includes(data?.matchPreference as MatchPreference)
       ? (data?.matchPreference as MatchPreference)

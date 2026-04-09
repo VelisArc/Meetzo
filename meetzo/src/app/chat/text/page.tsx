@@ -74,11 +74,23 @@ export default function TextChat() {
       filters: { preferredGender: canUseGenderFilter ? nextPreference : "everyone" },
       profile: {
         uid: user?.uid ?? null,
+        fullName: profile?.fullName ?? null,
+        avatarUrl: profile?.avatarUrl ?? null,
+        planTier: profile?.planTier ?? "free",
         gender: profile?.gender ?? "prefer_not_to_say",
         verified: Boolean(profile?.isVerified),
       },
     }),
-    [canUseGenderFilter, effectiveMatchPreference, profile?.gender, profile?.isVerified, user?.uid],
+    [
+      canUseGenderFilter,
+      effectiveMatchPreference,
+      profile?.avatarUrl,
+      profile?.fullName,
+      profile?.gender,
+      profile?.isVerified,
+      profile?.planTier,
+      user?.uid,
+    ],
   );
 
   function startNewSearch(message = searchingCopy, nextPreference = effectiveMatchPreference) {
@@ -201,6 +213,21 @@ export default function TextChat() {
       setStatusText(data.message || "We could not place you into the queue.");
     }
 
+    function handleSessionReplaced(data: { message?: string }) {
+      clearTypingIndicator();
+      resumeOnReconnectRef.current = false;
+      setActiveMatch(null);
+      setStatus("idle");
+      setStatusText(data.message || "This account joined from another device. You were removed from chat.");
+      setMessages([
+        {
+          text: data.message || "This account joined from another device. You were removed from chat.",
+          sender: "system",
+        },
+      ]);
+      socket.disconnect();
+    }
+
     function handleDisconnect(reason: string) {
       if (reason === "io client disconnect") {
         return;
@@ -221,6 +248,9 @@ export default function TextChat() {
       filters: { preferredGender: initialPreference },
       profile: {
         uid: user.uid,
+        fullName: profile.fullName,
+        avatarUrl: profile.avatarUrl,
+        planTier: profile.planTier,
         gender: profile.gender ?? "prefer_not_to_say",
         verified: Boolean(profile.isVerified),
       },
@@ -235,6 +265,7 @@ export default function TextChat() {
     socket.on("connect_error", handleConnectError);
     socket.on("disconnect", handleDisconnect);
     socket.on("queue_error", handleQueueError);
+    socket.on("session_replaced", handleSessionReplaced);
 
     return () => {
       clearTypingIndicator();
@@ -248,6 +279,7 @@ export default function TextChat() {
       socket.off("connect_error", handleConnectError);
       socket.off("disconnect", handleDisconnect);
       socket.off("queue_error", handleQueueError);
+      socket.off("session_replaced", handleSessionReplaced);
       socket.disconnect();
     };
   }, [profile, queuePayload, searchingCopy, user, verificationLane]);
@@ -362,7 +394,7 @@ export default function TextChat() {
                 <span className="hidden sm:inline">{status === "connected" ? "Live match active" : statusText}</span>
               </div>
               <div className="flex min-w-[148px] items-center gap-2 rounded-full border border-border bg-surface-2 px-2 py-1.5 sm:min-w-[190px] sm:max-w-full sm:gap-3">
-                <ProfileAvatar src={activeMatch?.avatarUrl} alt="Matched profile" className="h-8 w-8 sm:h-9 sm:w-9" />
+                <ProfileAvatar src={activeMatch?.avatarUrl} alt={matchName} seed={activeMatch?.uid} className="h-8 w-8 sm:h-9 sm:w-9" />
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-semibold text-foreground sm:text-sm">{matchName}</p>
                   <p className="hidden truncate text-xs text-muted sm:block">{matchMeta}</p>
@@ -392,7 +424,7 @@ export default function TextChat() {
                   <AlertTriangle className="h-4 w-4" />
                 </button>
               ) : null}
-              <ProfileAvatar src={profile.avatarUrl} alt="Your profile" className="h-9 w-9 border-border bg-surface-2 sm:h-10 sm:w-10" />
+              <ProfileAvatar src={profile.avatarUrl} alt={profile.fullName} seed={profile.uid} className="h-9 w-9 border-border bg-surface-2 sm:h-10 sm:w-10" />
             </div>
           </div>
         </header>
