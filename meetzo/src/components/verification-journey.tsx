@@ -238,7 +238,7 @@ function Shell({
   navigationLocked: boolean;
 }) {
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-5xl items-center px-3 py-3 text-[92%] sm:px-5 sm:py-4 lg:px-6">
+    <div className="mx-auto w-full max-w-4xl px-3 py-3 text-[92%] sm:px-5 sm:py-4 lg:px-6 lg:py-6">
       <div className="w-full overflow-hidden rounded-[28px] border border-border bg-surface-1 shadow-lg">
         <div className="border-b border-border px-4 py-4 sm:px-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -303,22 +303,6 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     Boolean(navigator.mediaDevices?.getUserMedia);
   const browserHasRecorder = typeof window !== "undefined" && typeof MediaRecorder !== "undefined";
   const sessionActive = session?.status === "pending";
-
-  useEffect(() => {
-    if (typeof document === "undefined") {
-      return;
-    }
-
-    const previousHtmlOverflow = document.documentElement.style.overflow;
-    const previousBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.documentElement.style.overflow = previousHtmlOverflow;
-      document.body.style.overflow = previousBodyOverflow;
-    };
-  }, []);
 
   const fetchSessionState = useCallback(async () => {
     if (!token) {
@@ -440,7 +424,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
   }, [session?.status, session?.uid]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || session?.status !== "pending") {
+    if (typeof window === "undefined" || step !== "result" || session?.status !== "pending") {
       return;
     }
 
@@ -499,7 +483,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       window.removeEventListener("popstate", handlePopState);
       document.removeEventListener("click", handleDocumentClick, true);
     };
-  }, [session?.status, sessionId, token]);
+  }, [session?.status, sessionId, step, token]);
 
   function stopCamera() {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -826,7 +810,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       return (
         <div className="px-4 py-4 sm:px-6">
           {/* Unified Camera Interface - Optimized for Desktop */}
-          <div className="mx-auto max-w-md">
+          <div className="mx-auto max-w-[28rem]">
             {/* Header */}
             <div className="mb-3 flex items-center justify-between">
               <div>
@@ -992,7 +976,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       return (
         <div className="px-4 py-4 sm:px-6">
           {/* Unified Video Recording Interface - Optimized for Desktop */}
-          <div className="mx-auto max-w-md">
+          <div className="mx-auto max-w-[28rem]">
             {/* Header */}
             <div className="mb-3 flex items-center justify-between">
               <div>
@@ -1177,7 +1161,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
 
     return (
       <div className="px-4 py-4 sm:px-6">
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto max-w-[42rem]">
           {/* Verification Status Card */}
           <div className="rounded-2xl border border-border bg-surface-1 p-6 shadow-sm">
             <div className="flex items-center gap-3 mb-4">
@@ -1368,7 +1352,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       sessionId={sessionId}
       token={token}
       step={step}
-      navigationLocked={sessionActive}
+      navigationLocked={step === "result" && sessionActive}
     >
       {content}
       {(statusMessage || error) && session ? (
