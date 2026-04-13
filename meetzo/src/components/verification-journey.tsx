@@ -39,6 +39,7 @@ const maxPhotoInputBytes = 20 * 1024 * 1024;
 const maxVideoBytes = 20 * 1024 * 1024;
 const normalizedPhotoEdge = 1600;
 const submitRequestTimeoutMs = 45_000;
+const verificationLockMessage = "Finish this verification flow before leaving this secure screen.";
 
 function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -47,6 +48,20 @@ function cn(...classes: Array<string | false | null | undefined>) {
 function getStepPath(step: VerificationJourneyProps["step"], sessionId: string, token: string) {
   const query = token ? `?token=${encodeURIComponent(token)}` : "";
   return `/verify/${sessionId}/${step}${query}`;
+}
+
+function rememberVerificationCompletion(uid: string | null | undefined, status: VerificationSessionSnapshot["status"]) {
+  if (typeof window === "undefined" || !uid || (status !== "verified" && status !== "failed" && status !== "expired")) {
+    return;
+  }
+
+  window.localStorage.setItem(
+    `meetzo:verification-sync:${uid}`,
+    JSON.stringify({
+      status,
+      updatedAt: new Date().toISOString(),
+    }),
+  );
 }
 
 function getSupportedRecorderMimeType() {
@@ -212,6 +227,7 @@ function Shell({
   sessionId,
   token,
   step,
+  navigationLocked,
 }: {
   title: string;
   description: string;
@@ -219,10 +235,11 @@ function Shell({
   sessionId: string;
   token: string;
   step: VerificationJourneyProps["step"];
+  navigationLocked: boolean;
 }) {
   return (
-    <div className="mx-auto max-w-6xl px-3 py-5 text-[92%] sm:px-5 lg:px-6 lg:py-6">
-      <div className="border border-border bg-surface-1  shadow-lg">
+    <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-5xl items-center px-3 py-3 text-[92%] sm:px-5 sm:py-4 lg:px-6">
+      <div className="w-full overflow-hidden rounded-[28px] border border-border bg-surface-1 shadow-lg">
         <div className="border-b border-border px-4 py-4 sm:px-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
@@ -230,10 +247,17 @@ function Shell({
               <h1 className="mt-2 font-heading text-lg font-semibold text-foreground font-medium sm:text-xl">{title}</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{description}</p>
             </div>
-            <Link href="/account/identity" className="inline-flex items-center gap-2 border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground">
-              <ArrowLeft className="h-4 w-4" />
-              Back to identity
-            </Link>
+            {navigationLocked ? (
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-muted">
+                <Shield className="h-4 w-4" />
+                Locked until finished
+              </div>
+            ) : (
+              <Link href="/account/identity" className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground">
+                <ArrowLeft className="h-4 w-4" />
+                Back to identity
+              </Link>
+            )}
           </div>
         </div>
         <div className="border-b border-border px-4 py-3 sm:px-5">
@@ -279,6 +303,22 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
     Boolean(navigator.mediaDevices?.getUserMedia);
   const browserHasRecorder = typeof window !== "undefined" && typeof MediaRecorder !== "undefined";
   const sessionActive = session?.status === "pending";
+
+  useEffect(() => {
+    if (typeof document === "undefined") {
+      return;
+    }
+
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+    };
+  }, []);
 
   const fetchSessionState = useCallback(async () => {
     if (!token) {
@@ -390,6 +430,76 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       }
     })();
   }, [draft.photoReady, draft.videoReady, session?.requestedGender, sessionActive, sessionId, step, token]);
+
+  useEffect(() => {
+    if (!session?.uid || !session?.status) {
+      return;
+    }
+
+    rememberVerificationCompletion(session.uid, session.status);
+  }, [session?.status, session?.uid]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || session?.status !== "pending") {
+      return;
+    }
+
+    const sessionPathPrefix = `/verify/${sessionId}/`;
+    const pushLockedHistoryState = () => {
+      window.history.pushState({ meetzoVerificationLock: true }, "", window.location.href);
+    };
+
+    pushLockedHistoryState();
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = verificationLockMessage;
+    };
+
+    const handlePopState = () => {
+      pushLockedHistoryState();
+      setStatusMessage(null);
+      setError(verificationLockMessage);
+    };
+
+    const handleDocumentClick = (event: MouseEvent) => {
+      const target = event.target instanceof Element ? event.target.closest("a") : null;
+
+      if (!target) {
+        return;
+      }
+
+      const href = target.getAttribute("href");
+
+      if (!href) {
+        return;
+      }
+
+      const nextUrl = new URL(href, window.location.href);
+      const isSameLockedSession =
+        nextUrl.pathname.startsWith(sessionPathPrefix) &&
+        nextUrl.searchParams.get("token") === token;
+
+      if (isSameLockedSession) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      setStatusMessage(null);
+      setError(verificationLockMessage);
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("popstate", handlePopState);
+    document.addEventListener("click", handleDocumentClick, true);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("popstate", handlePopState);
+      document.removeEventListener("click", handleDocumentClick, true);
+    };
+  }, [session?.status, sessionId, token]);
 
   function stopCamera() {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -716,7 +826,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       return (
         <div className="px-4 py-4 sm:px-6">
           {/* Unified Camera Interface - Optimized for Desktop */}
-          <div className="mx-auto max-w-lg">
+          <div className="mx-auto max-w-md">
             {/* Header */}
             <div className="mb-3 flex items-center justify-between">
               <div>
@@ -734,7 +844,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             {/* Camera Preview / Photo Preview - Compact Container */}
             <div className="relative overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg">
               {photoPreview ? (
-                <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
+                <div className="relative aspect-[3/4] max-h-[440px] bg-surface-2 sm:aspect-[4/5]">
                   <Image
                     src={photoPreview}
                     alt="Verification photo preview"
@@ -760,7 +870,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                   </div>
                 </div>
               ) : (
-                <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
+                <div className="relative aspect-[3/4] max-h-[440px] bg-surface-2 sm:aspect-[4/5]">
                   {!cameraReady ? (
                     /* Camera Off State - Show Start Button */
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
@@ -882,7 +992,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       return (
         <div className="px-4 py-4 sm:px-6">
           {/* Unified Video Recording Interface - Optimized for Desktop */}
-          <div className="mx-auto max-w-lg">
+          <div className="mx-auto max-w-md">
             {/* Header */}
             <div className="mb-3 flex items-center justify-between">
               <div>
@@ -907,7 +1017,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             {/* Video Preview / Recording Preview - Compact Container */}
             <div className="relative overflow-hidden rounded-xl border border-border bg-surface-2 shadow-lg">
               {videoPreviewUrl ? (
-                <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
+                <div className="relative aspect-[3/4] max-h-[440px] bg-surface-2 sm:aspect-[4/5]">
                   <video
                     src={videoPreviewUrl}
                     controls
@@ -930,7 +1040,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
                   </div>
                 </div>
               ) : (
-                <div className="relative aspect-[3/4] max-h-[520px] bg-surface-2 sm:aspect-[4/5]">
+                <div className="relative aspect-[3/4] max-h-[440px] bg-surface-2 sm:aspect-[4/5]">
                   {!cameraReady ? (
                     /* Camera Off State - Show Start Button */
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
@@ -1105,24 +1215,19 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
               </div>
             </div>
 
-            {/* Scanning Animation */}
+            {/* Verification Progress */}
             {busyLabel && (
-              <div className="mb-6 overflow-hidden rounded-xl bg-surface-2 p-8">
-                <div className="relative h-32 w-full">
-                  {/* Scanning Line Animation */}
-                  <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent animate-scan" />
-                  <div className="flex h-full items-center justify-center">
-                    <div className="text-center">
-                      <ScanFace className="mx-auto h-16 w-16 text-primary/30" />
-                      <p className="mt-2 text-sm font-medium text-foreground">{busyLabel}</p>
-                      <p className="text-xs text-muted">Comparing photo with live clip...</p>
-                    </div>
+              <div className="mb-6 rounded-xl border border-border bg-surface-2 p-5">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                    <LoaderCircle className="h-6 w-6 animate-spin text-primary" />
                   </div>
-                  {/* Progress Dots */}
-                  <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
-                    <div className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:0ms]" />
-                    <div className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:150ms]" />
-                    <div className="h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:300ms]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">{busyLabel}</p>
+                    <p className="mt-1 text-xs text-muted">Photo, clip, and account state are being checked in one pass.</p>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-1">
+                      <div className="h-full w-2/3 animate-[pulse_1.6s_ease-in-out_infinite] rounded-full bg-primary/70" />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1230,13 +1335,20 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
             </div>
 
             {/* Back Link */}
-            <Link
-              href="/account/identity"
-              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-surface-1 px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-2"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Identity Workspace
-            </Link>
+            {sessionActive ? (
+              <div className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-4 py-2.5 text-sm font-medium text-muted">
+                <Shield className="h-4 w-4" />
+                Locked until review completes
+              </div>
+            ) : (
+              <Link
+                href="/account/identity"
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-surface-1 px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-surface-2"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to Identity Workspace
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -1256,6 +1368,7 @@ export function VerificationJourney({ sessionId, step }: VerificationJourneyProp
       sessionId={sessionId}
       token={token}
       step={step}
+      navigationLocked={sessionActive}
     >
       {content}
       {(statusMessage || error) && session ? (

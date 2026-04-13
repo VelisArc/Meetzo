@@ -163,6 +163,37 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   }, [profile]);
 
   useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    const syncKey = `meetzo:verification-sync:${user.uid}`;
+
+    const refreshFromVerification = () => {
+      if (typeof window === "undefined") {
+        return;
+      }
+
+      const raw = window.localStorage.getItem(syncKey);
+
+      if (!raw) {
+        return;
+      }
+
+      void refreshProfile();
+    };
+
+    refreshFromVerification();
+    window.addEventListener("focus", refreshFromVerification);
+    window.addEventListener("storage", refreshFromVerification);
+
+    return () => {
+      window.removeEventListener("focus", refreshFromVerification);
+      window.removeEventListener("storage", refreshFromVerification);
+    };
+  }, [refreshProfile, user]);
+
+  useEffect(() => {
     if (typeof window === "undefined" || !profileStorageKey) return;
     const raw = window.localStorage.getItem(profileStorageKey);
     if (!raw) return;
@@ -203,10 +234,12 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         if (data.session.status === "verified") {
           setQrStatus(data.session.resultMessage || "Verification completed.");
           setQrError(null);
+          setQrSession(null);
           void refreshProfile();
         } else if (data.session.status === "failed" || data.session.status === "expired") {
           setQrError(data.session.failureReason || "Verification did not complete.");
           setQrStatus(null);
+          setQrSession(null);
           void refreshProfile();
         }
       } catch {}
@@ -545,8 +578,11 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
              <ProfileAvatar src={profile.avatarUrl} alt="Avatar" className="h-12 w-12 border-2 border-primary/30 shadow-lg" />
              <div className="min-w-0 flex-1">
                <h2 className="truncate font-heading text-lg font-bold text-foreground">{profile.fullName || "User"}</h2>
-               <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                 {profile.isVerified ? "Verified" : "Pending"}
+               <div className={cn(
+                 "mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                 profile.isVerified ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-500"
+               )}>
+                 {profile.isVerified ? "Verified" : profile.verificationStatus === "failed" ? "Not verified" : "Pending"}
                </div>
              </div>
            </div>
@@ -610,7 +646,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                        <ScanFace className="h-5 w-5" />
                      </div>
                      <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Identity</p>
-                     <p className="mt-1 text-xl font-bold text-foreground">{profile.isVerified ? "Secured" : "Pending"}</p>
+                     <p className="mt-1 text-xl font-bold text-foreground">{profile.isVerified ? "Verified" : profile.verificationStatus === "failed" ? "Retry needed" : "Pending"}</p>
                    </div>
                    <div className="rounded-3xl border border-border bg-surface-1 p-5 ">
                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-500">
@@ -660,56 +696,85 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             {section === "identity" && (
               <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
                  <h2 className="font-heading text-2xl font-bold text-foreground">Secure Identity Setup</h2>
-                 <p className="mt-2 text-sm text-muted">We require verification to keep the platform free of bots. Pick a flow below.</p>
+                 <p className="mt-2 text-sm text-muted">
+                   {profile.isVerified
+                     ? "Your identity is already approved. Verified lanes are now active on this account."
+                     : "We require verification to keep the platform free of bots. Pick a flow below."}
+                 </p>
                  
                  <div className="mt-8 space-y-6">
-                    <div>
-                      <label className="text-sm font-bold text-foreground uppercase tracking-wider">Target Identity</label>
-                      <select
-                        value={selectedGender}
-                        onChange={(e) => setSelectedGender((e.target.value || "") as ProfileGender | "")}
-                        className="mt-3 block w-full rounded-2xl border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-brand-pink"
-                      >
-                         <option className="bg-surface-1 text-foreground" value="">Select gender profile...</option>
-                         <option className="bg-surface-1 text-foreground" value="man">Man</option>
-                         <option className="bg-surface-1 text-foreground" value="woman">Woman</option>
-                         <option className="bg-surface-1 text-foreground" value="non_binary">Non-binary</option>
-                         <option className="bg-surface-1 text-foreground" value="prefer_not_to_say">Prefer not to say</option>
-                      </select>
-                    </div>
+                    {profile.isVerified ? (
+                      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5">
+                        <div className="flex items-start gap-3">
+                          <BadgeCheck className="mt-0.5 h-5 w-5 text-emerald-500" />
+                          <div>
+                            <p className="font-semibold text-foreground">Verified account active</p>
+                            <p className="mt-1 text-sm text-muted">
+                              Pending-only identity prompts are hidden now. You will stay inside the verified lane for matching.
+                            </p>
+                            <p className="mt-3 text-xs uppercase tracking-[0.18em] text-emerald-500">
+                              {profile.verificationCompletedAt ? `Completed ${new Date(profile.verificationCompletedAt).toLocaleString()}` : "Verification synced"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <label className="text-sm font-bold text-foreground uppercase tracking-wider">Target Identity</label>
+                          <select
+                            value={selectedGender}
+                            onChange={(e) => setSelectedGender((e.target.value || "") as ProfileGender | "")}
+                            className="mt-3 block w-full rounded-2xl border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-brand-pink"
+                          >
+                             <option className="bg-surface-1 text-foreground" value="">Select gender profile...</option>
+                             <option className="bg-surface-1 text-foreground" value="man">Man</option>
+                             <option className="bg-surface-1 text-foreground" value="woman">Woman</option>
+                             <option className="bg-surface-1 text-foreground" value="non_binary">Non-binary</option>
+                             <option className="bg-surface-1 text-foreground" value="prefer_not_to_say">Prefer not to say</option>
+                          </select>
+                        </div>
 
-                    <div className="grid gap-4 md:grid-cols-2">
-                       {IDENTITY_MODES.map((mode) => {
-                         const active = verificationMode === mode.value;
-                         const Icon = mode.icon;
-                         return (
-                           <button
-                             key={mode.value}
-                             onClick={() => setVerificationMode(mode.value)}
-                             className={cn(
-                               "relative overflow-hidden rounded-2xl border p-5 text-left transition-all",
-                               active ? "border-primary bg-primary/10 shadow-[0_0_20px_rgba(233,69,96,0.15)]" : "border-border bg-surface-1 hover:border-border/80"
-                             )}
-                           >
-                             <Icon className={cn("h-6 w-6", active ? "text-primary" : "text-muted")} />
-                             <p className={cn("mt-4 font-bold", active ? "text-foreground" : "text-foreground/80")}>{mode.title}</p>
-                             <p className="mt-2 text-sm text-muted">{mode.detail}</p>
-                           </button>
-                         )
-                       })}
-                    </div>
+                        <div className="grid gap-4 md:grid-cols-2">
+                           {IDENTITY_MODES.map((mode) => {
+                             const active = verificationMode === mode.value;
+                             const Icon = mode.icon;
+                             return (
+                               <button
+                                 key={mode.value}
+                                 onClick={() => setVerificationMode(mode.value)}
+                                 className={cn(
+                                   "relative overflow-hidden rounded-2xl border p-5 text-left transition-all",
+                                   active ? "border-primary bg-primary/10 shadow-[0_0_20px_rgba(233,69,96,0.15)]" : "border-border bg-surface-1 hover:border-border/80"
+                                 )}
+                               >
+                                 <Icon className={cn("h-6 w-6", active ? "text-primary" : "text-muted")} />
+                                 <p className={cn("mt-4 font-bold", active ? "text-foreground" : "text-foreground/80")}>{mode.title}</p>
+                                 <p className="mt-2 text-sm text-muted">{mode.detail}</p>
+                               </button>
+                             );
+                           })}
+                        </div>
 
-                    {identityError && <p className="text-sm font-medium text-red-500 bg-red-500/10 p-3 rounded-xl border border-red-500/20">{identityError}</p>}
-                    {identityMessage && <p className="text-sm font-medium text-secondary">{identityMessage}</p>}
+                        {profile.verificationStatus === "failed" ? (
+                          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-600">
+                            Last review was not accepted. Start a fresh verification to unlock verified matching.
+                          </div>
+                        ) : null}
 
-                    <button
-                      onClick={startIdentityFlow}
-                      disabled={startingVerification || !selectedGender || profile.moderationStatus !== "clear"}
-                      className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-4 font-bold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
-                    >
-                      {startingVerification ? <LoaderCircle className="h-5 w-5 animate-spin" /> : null}
-                      Launch Verification Engine
-                    </button>
+                        {identityError && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-medium text-red-500">{identityError}</p>}
+                        {identityMessage && <p className="text-sm font-medium text-secondary">{identityMessage}</p>}
+
+                        <button
+                          onClick={startIdentityFlow}
+                          disabled={startingVerification || !selectedGender || profile.moderationStatus !== "clear"}
+                          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-4 font-bold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
+                        >
+                          {startingVerification ? <LoaderCircle className="h-5 w-5 animate-spin" /> : null}
+                          Launch Verification Engine
+                        </button>
+                      </>
+                    )}
                  </div>
               </div>
             )}

@@ -59,6 +59,22 @@ export default function TextChat() {
     [messages],
   );
 
+  useEffect(() => {
+    if (typeof document === "undefined") {
+      return;
+    }
+
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+    };
+  }, []);
+
   function clearTypingIndicator() {
     if (typingTimeoutRef.current !== null) {
       window.clearTimeout(typingTimeoutRef.current);
@@ -364,7 +380,7 @@ export default function TextChat() {
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-background text-foreground">
+      <div className="flex h-dvh overflow-hidden overscroll-none flex-col bg-background text-foreground">
         <header className="border-b border-border bg-surface-1">
           <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -429,7 +445,7 @@ export default function TextChat() {
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2.5 sm:px-4 sm:py-3">
+        <main className="min-h-0 flex-1 overflow-hidden px-2.5 py-2.5 sm:px-4 sm:py-3">
           <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col">
             {status === "searching" && messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
@@ -444,7 +460,7 @@ export default function TextChat() {
                 </p>
               </div>
             ) : (
-              <div className="flex-1 space-y-3">
+              <div className="flex-1 space-y-3 overflow-y-auto pr-1">
                 {messages.map((message, index) => {
                   const isSystem = message.sender === "system";
                   const mine = message.sender === "me";

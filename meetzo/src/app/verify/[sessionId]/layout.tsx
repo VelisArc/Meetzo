@@ -25,7 +25,7 @@ export default function VerificationLayout({ children }: { children: ReactNode }
             />
           </Link>
 
-          <Link href="/account/identity" className="border border-glass-border bg-[#f6f4ef] px-4 py-2 text-sm font-semibold text-white">
+          <Link href="/account/identity" className="rounded-full border border-glass-border bg-surface-1 px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-surface-2">
             Account
           </Link>
         </div>

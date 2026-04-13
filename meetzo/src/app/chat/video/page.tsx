@@ -60,6 +60,22 @@ export default function VideoChat() {
   const canSubmitReports = Boolean(profile?.canUseSpecialReports);
   const effectiveMatchPreference = canUseGenderFilter ? matchPreference : "everyone";
 
+  useEffect(() => {
+    if (typeof document === "undefined") {
+      return;
+    }
+
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+    };
+  }, []);
+
   const queuePayload = useCallback(
     (nextPreference = effectiveMatchPreference) => ({
       mode: "video" as const,
@@ -426,7 +442,7 @@ export default function VideoChat() {
 
   return (
     <>
-      <div className="flex h-dvh flex-col bg-background  text-foreground">
+      <div className="flex h-dvh overflow-hidden overscroll-none flex-col bg-background text-foreground">
         <div className="relative flex-1 overflow-hidden">
           <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full bg-black object-contain" />
           <div className="absolute inset-0 bg-gradient-to-b from-surface-1/50 to-background" />
@@ -496,7 +512,7 @@ export default function VideoChat() {
           </header>
 
           {localStream ? (
-            <div className="absolute bottom-[4.4rem] right-2.5 z-20 w-20 overflow-hidden rounded-[20px] border border-white/15 bg-brand-pink hover:bg-brand-pink/80 shadow-[0_18px_50px_rgba(15,23,42,0.42)] sm:bottom-22 sm:right-4 sm:w-36 sm:rounded-[24px]">
+            <div className="absolute bottom-[4.4rem] right-2.5 z-20 w-20 overflow-hidden rounded-[20px] border border-white/15 bg-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.42)] sm:bottom-22 sm:right-4 sm:w-36 sm:rounded-[24px]">
               <div className="relative">
                 <video
                   ref={localVideoRef}
@@ -507,7 +523,7 @@ export default function VideoChat() {
                   style={{ transform: "scaleX(-1)" }}
                 />
                 {isVideoOff ? (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-brand-pink hover:bg-brand-pink/80">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/95">
                     <VideoOff className="h-5 w-5 text-foreground/50" />
                     <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground/50">Off</span>
                   </div>
