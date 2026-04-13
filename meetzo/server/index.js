@@ -215,6 +215,20 @@ function touchUser(socketId) {
   }
 }
 
+function getSocketIdForUid(uid, exceptSocketId = null) {
+  if (!uid) {
+    return null;
+  }
+
+  for (const [socketId, user] of connectedUsers.entries()) {
+    if (socketId !== exceptSocketId && user?.profile?.uid === uid) {
+      return socketId;
+    }
+  }
+
+  return null;
+}
+
 app.get('/', (_request, response) => {
   const stats = buildStatsPayload();
 
@@ -408,13 +422,24 @@ io.on('connection', (socket) => {
 
       const [governance, profilePatch] = await Promise.all([getUserGovernancePatch(uid), getUserProfilePatch(uid)]);
       const moderationBlockMessage = getModerationBlockMessage(governance);
-      const verified = Boolean(profile?.verified) && governance.moderationStatus === 'clear';
+      const verified = Boolean(profilePatch?.isVerified) && governance.moderationStatus === 'clear';
+      const duplicateSocketId = getSocketIdForUid(uid, socket.id);
+
+      if (duplicateSocketId) {
+        const duplicateSocket = io.sockets.sockets.get(duplicateSocketId);
+        leaveChat(duplicateSocketId);
+        duplicateSocket?.emit('session_replaced', {
+          message: 'This account joined from another tab or device. You were removed from the active chat session.',
+        });
+        duplicateSocket?.disconnect(true);
+        connectedUsers.delete(duplicateSocketId);
+      }
 
       user.profile = {
         uid,
         fullName: typeof profilePatch.fullName === 'string' && profilePatch.fullName.trim() ? profilePatch.fullName.trim() : null,
         avatarUrl: typeof profilePatch.avatarUrl === 'string' ? profilePatch.avatarUrl : null,
-        gender: normalizeGender(profile?.gender),
+        gender: normalizeGender(profilePatch?.gender || profile?.gender),
         verified,
         planTier: governance.planTier,
         moderationStatus: governance.moderationStatus,
