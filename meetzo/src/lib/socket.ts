@@ -32,6 +32,7 @@ type SocketStatus = "idle" | "connecting" | "connected";
 const cloudflareRealtimeUrl = "wss://ws.meetzo.online/realtime";
 const localRealtimeUrl = "ws://127.0.0.1:8787/realtime";
 const maxReconnectDelayMs = 5000;
+const noReconnectCloseCode = 4001;
 
 function resolveSocketUrl() {
   const configuredUrl = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
@@ -119,11 +120,21 @@ class MeetzoRealtimeClient {
       this.ws = null;
       this.stopHeartbeat();
 
-      const reason = this.manualDisconnect ? "io client disconnect" : event.reason || "transport close";
+      const shouldReconnect = !this.manualDisconnect && event.code !== noReconnectCloseCode;
+      const reason = this.manualDisconnect
+        ? "io client disconnect"
+        : event.reason || (event.code === noReconnectCloseCode ? "session replaced" : "transport close");
       this.status = "idle";
+
+      if (event.code === noReconnectCloseCode) {
+        this.emitLocal("session_replaced", {
+          message: event.reason || "This account joined from another tab or device. You were removed from chat.",
+        });
+      }
+
       this.emitLocal("disconnect", reason);
 
-      if (!this.manualDisconnect) {
+      if (shouldReconnect) {
         this.scheduleReconnect();
       }
     });

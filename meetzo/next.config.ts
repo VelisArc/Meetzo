@@ -36,9 +36,6 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
-  turbopack: {
-    root: __dirname,
-  },
   serverExternalPackages: ["ffmpeg-static", "sharp"],
   images: {
     formats: ['image/webp', 'image/avif'],

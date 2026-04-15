@@ -3,9 +3,6 @@ import os from "os";
 import path from "path";
 import { spawn } from "child_process";
 
-import ffmpegPath from "ffmpeg-static";
-import sharp from "sharp";
-
 type VerificationProcessResult = {
   success: boolean;
   message: string;
@@ -62,7 +59,19 @@ function createVerificationMethodLabel(fallback: string) {
   return process.env.FACE_VERIFICATION_PROVIDER?.trim() || fallback;
 }
 
+async function loadSharp() {
+  const sharpModule = await import("sharp");
+  return sharpModule.default;
+}
+
+async function loadFfmpegPath() {
+  const ffmpegModule = await import("ffmpeg-static");
+  return ffmpegModule.default ?? "";
+}
+
 async function normalizeStillImageBuffer(input: Buffer) {
+  const sharp = await loadSharp();
+
   return sharp(input, { animated: true, failOn: "none" })
     .rotate()
     .flatten({ background: "#ffffff" })
@@ -75,6 +84,7 @@ async function normalizeStillImageBuffer(input: Buffer) {
 }
 
 async function buildSignature(input: Buffer) {
+  const sharp = await loadSharp();
   const raw = await sharp(input)
     .resize(signatureSize, signatureSize, {
       fit: "cover",
@@ -104,6 +114,7 @@ function calculateDistance(a: Buffer, b: Buffer) {
 }
 
 async function createAvatarDataUrl(photoBuffer: Buffer) {
+  const sharp = await loadSharp();
   const avatarBuffer = await sharp(photoBuffer)
     .rotate()
     .resize(520, 520, {
@@ -187,7 +198,7 @@ async function verifyWithConfiguredProvider(photoFile: File, videoFile: File): P
 }
 
 async function extractVideoFrames(videoPath: string, outputDirectory: string) {
-  const executablePath = ffmpegPath ?? "";
+  const executablePath = await loadFfmpegPath();
 
   if (!executablePath) {
     throw new Error("FFmpeg binary is unavailable on this server.");

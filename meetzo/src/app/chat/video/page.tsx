@@ -33,6 +33,26 @@ type ActiveMatch = {
   verified?: boolean;
 };
 
+function syncVideoElementStream(video: HTMLVideoElement | null, stream: MediaStream | null) {
+  if (!video) {
+    return;
+  }
+
+  if (video.srcObject !== stream) {
+    video.srcObject = stream;
+  }
+
+  if (!stream) {
+    return;
+  }
+
+  const playPromise = video.play();
+
+  if (playPromise && typeof playPromise.catch === "function") {
+    playPromise.catch(() => undefined);
+  }
+}
+
 export default function VideoChat() {
   const { user, profile, loading, updateUserProfile } = useAppAuth();
   const verificationLane = profile?.isVerified ? "verified" : "pending";
@@ -54,11 +74,19 @@ export default function VideoChat() {
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const peerRef = useRef<Peer.Instance | null>(null);
   const resumeOnReconnectRef = useRef(false);
-
   const matchPreference = draftMatchPreference ?? profile?.matchPreference ?? "everyone";
   const canUseGenderFilter = Boolean(profile?.canUseGenderFilter);
   const canSubmitReports = Boolean(profile?.canUseSpecialReports);
   const effectiveMatchPreference = canUseGenderFilter ? matchPreference : "everyone";
+  const userRef = useRef(user);
+  const profileRef = useRef(profile);
+  const verificationLaneRef = useRef(verificationLane);
+  const reconnectPreferenceRef = useRef<MatchPreference>(effectiveMatchPreference);
+
+  userRef.current = user;
+  profileRef.current = profile;
+  verificationLaneRef.current = verificationLane;
+  reconnectPreferenceRef.current = effectiveMatchPreference;
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -76,35 +104,47 @@ export default function VideoChat() {
     };
   }, []);
 
-  const queuePayload = useCallback(
-    (nextPreference = effectiveMatchPreference) => ({
+  const buildQueuePayload = useCallback((nextPreference = reconnectPreferenceRef.current) => {
+    const currentUser = userRef.current;
+    const currentProfile = profileRef.current;
+
+    if (!currentUser || !currentProfile) {
+      return null;
+    }
+
+    return {
       mode: "video" as const,
-      filters: { preferredGender: canUseGenderFilter ? nextPreference : "everyone" },
-      profile: {
-        uid: user?.uid ?? null,
-        fullName: profile?.fullName ?? null,
-        avatarUrl: profile?.avatarUrl ?? null,
-        planTier: profile?.planTier ?? "free",
-        gender: profile?.gender ?? "prefer_not_to_say",
-        verified: Boolean(profile?.isVerified),
+      filters: {
+        preferredGender: currentProfile.canUseGenderFilter ? nextPreference : "everyone",
       },
-    }),
-    [
-      canUseGenderFilter,
-      effectiveMatchPreference,
-      profile?.avatarUrl,
-      profile?.fullName,
-      profile?.gender,
-      profile?.isVerified,
-      profile?.planTier,
-      user?.uid,
-    ],
+      profile: {
+        uid: currentUser.uid,
+        fullName: currentProfile.fullName ?? null,
+        avatarUrl: currentProfile.avatarUrl ?? null,
+        planTier: currentProfile.planTier ?? "free",
+        gender: currentProfile.gender ?? "prefer_not_to_say",
+        verified: Boolean(currentProfile.isVerified),
+      },
+    };
+  }, []);
+
+  const emitJoinQueue = useCallback(
+    (nextPreference = reconnectPreferenceRef.current) => {
+      reconnectPreferenceRef.current = nextPreference;
+
+      const payload = buildQueuePayload(nextPreference);
+
+      if (!payload || !socket.connected) {
+        return;
+      }
+
+      socket.emit("join_queue", payload);
+    },
+    [buildQueuePayload],
   );
 
   function attachLocalStream(stream: MediaStream) {
-    if (localVideoRef.current) {
-      localVideoRef.current.srcObject = stream;
-    }
+    syncVideoElementStream(localVideoRef.current, stream);
   }
 
   function destroyPeer() {
@@ -114,7 +154,7 @@ export default function VideoChat() {
     }
 
     if (remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = null;
+      syncVideoElementStream(remoteVideoRef.current, null);
     }
   }
 
@@ -132,15 +172,11 @@ export default function VideoChat() {
     });
 
     peer.on("stream", (remoteStream) => {
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStream;
-      }
+      syncVideoElementStream(remoteVideoRef.current, remoteStream);
     });
 
     peer.on("close", () => {
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = null;
-      }
+      syncVideoElementStream(remoteVideoRef.current, null);
     });
 
     peer.on("error", () => {
@@ -167,9 +203,14 @@ export default function VideoChat() {
     return stream;
   }
 
+  useEffect(() => {
+    syncVideoElementStream(localVideoRef.current, localStream);
+  }, [localStream]);
+
   async function startMediaAndMatch(nextPreference = effectiveMatchPreference) {
     try {
       resumeOnReconnectRef.current = true;
+      reconnectPreferenceRef.current = nextPreference;
       setStatus("requesting");
       setStatusText("Requesting camera and microphone access...");
       setActiveMatch(null);
@@ -178,6 +219,8 @@ export default function VideoChat() {
 
       if (!socket.connected) {
         socket.connect();
+      } else {
+        emitJoinQueue(nextPreference);
       }
 
       setStatus("searching");
@@ -186,7 +229,6 @@ export default function VideoChat() {
           ? "Searching for a verified video match..."
           : "Searching for another pending video match...",
       );
-      socket.emit("join_queue", queuePayload(nextPreference));
     } catch {
       setStatus("idle");
       setStatusText("Camera or microphone permission was denied. Allow access and try again.");
@@ -210,15 +252,17 @@ export default function VideoChat() {
     destroyPeer();
     setActiveMatch(null);
     resumeOnReconnectRef.current = true;
+    reconnectPreferenceRef.current = nextPreference;
 
     if (!socket.connected) {
       socket.connect();
+    } else {
+      socket.emit("next");
+      emitJoinQueue(nextPreference);
     }
 
     setStatus("searching");
     setStatusText(message);
-    socket.emit("next");
-    socket.emit("join_queue", queuePayload(nextPreference));
   }
 
   function toggleMute() {
@@ -263,7 +307,10 @@ export default function VideoChat() {
   }
 
   useEffect(() => {
-    if (!user || !profile || profile.moderationStatus !== "clear") {
+    const currentUser = userRef.current;
+    const currentProfile = profileRef.current;
+
+    if (!currentUser || !currentProfile || currentProfile.moderationStatus !== "clear") {
       return;
     }
 
@@ -272,7 +319,7 @@ export default function VideoChat() {
       setStatus("searching");
       setStatusText(
         data.message ||
-          (verificationLane === "verified"
+          (verificationLaneRef.current === "verified"
             ? "Searching for a verified video match..."
             : "Searching for another pending video match..."),
       );
@@ -315,7 +362,7 @@ export default function VideoChat() {
 
       setStatus("searching");
       setStatusText("Realtime connection restored. Finding a video match...");
-      socket.emit("join_queue", queuePayload());
+      emitJoinQueue(reconnectPreferenceRef.current);
     }
 
     function handleSignal(data: unknown) {
@@ -394,7 +441,7 @@ export default function VideoChat() {
       resumeOnReconnectRef.current = false;
       socket.disconnect();
     };
-  }, [profile, queuePayload, user, verificationLane]);
+  }, [emitJoinQueue, profile?.moderationStatus, user?.uid]);
 
   useEffect(() => {
     if (status === "idle" && !localStreamRef.current) {
@@ -444,8 +491,9 @@ export default function VideoChat() {
     <>
       <div className="flex h-dvh overflow-hidden overscroll-none flex-col bg-background text-foreground">
         <div className="relative flex-1 overflow-hidden">
-          <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full bg-black object-contain" />
-          <div className="absolute inset-0 bg-gradient-to-b from-surface-1/50 to-background" />
+          <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 h-full w-full bg-black object-cover" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-slate-950/72 via-slate-950/22 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-slate-950/70 via-slate-950/18 to-transparent" />
 
           <header className="absolute inset-x-0 top-0 z-20 border-b border-border bg-surface-1/80 ">
             <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-2 px-2.5 py-2 sm:px-4 sm:py-2.5">
@@ -489,7 +537,7 @@ export default function VideoChat() {
                   value={effectiveMatchPreference}
                   onChange={handlePreferenceChange}
                   disabled={!canUseGenderFilter}
-                  className="h-9 w-[112px] rounded-full border border-border bg-surface-1 shadow-xl border-border  px-3 text-sm font-medium text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-[124px] sm:px-4"
+                  className="h-9 w-[112px] rounded-full border border-border bg-surface-1 px-3 text-sm font-medium text-foreground shadow-xl outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-[124px] sm:px-4"
                 >
                   {matchPreferenceOptions.map((option) => (
                     <option key={option.value} value={option.value} className="text-foreground font-medium">
@@ -511,7 +559,7 @@ export default function VideoChat() {
             </div>
           </header>
 
-          {localStream ? (
+              {localStream ? (
             <div className="absolute bottom-[4.4rem] right-2.5 z-20 w-20 overflow-hidden rounded-[20px] border border-white/15 bg-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.42)] sm:bottom-22 sm:right-4 sm:w-36 sm:rounded-[24px]">
               <div className="relative">
                 <video
@@ -519,7 +567,7 @@ export default function VideoChat() {
                   autoPlay
                   playsInline
                   muted
-                  className={`aspect-[3/4] w-full bg-black object-contain transition-opacity duration-300 ${isVideoOff ? "opacity-0" : "opacity-100"}`}
+                  className={`aspect-[3/4] w-full bg-black object-cover transition-opacity duration-300 ${isVideoOff ? "opacity-0" : "opacity-100"}`}
                   style={{ transform: "scaleX(-1)" }}
                 />
                 {isVideoOff ? (
@@ -537,7 +585,7 @@ export default function VideoChat() {
               {status === "idle" && !localStream ? (
                 <button
                   onClick={() => startMediaAndMatch()}
-                  className="flex max-w-[19rem] flex-col items-center gap-4 rounded-[28px] border border-white/[0.12] bg-surface-1 backdrop-blur-xl/[0.07] px-6 py-7 transition hover:border-white/20 hover:bg-surface-1  sm:max-w-md sm:rounded-[30px] sm:px-8 sm:py-8"
+                  className="flex max-w-[19rem] flex-col items-center gap-4 rounded-[28px] border border-white/12 bg-surface-1 px-6 py-7 backdrop-blur-xl transition hover:border-white/20 hover:bg-surface-1 sm:max-w-md sm:rounded-[30px] sm:px-8 sm:py-8"
                 >
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-1  text-foreground sm:h-16 sm:w-16">
                     <Camera className="h-8 w-8" />
@@ -551,7 +599,7 @@ export default function VideoChat() {
                 </button>
               ) : status === "searching" || status === "requesting" ? (
                 <div className="flex flex-col items-center">
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-border bg-surface-1 backdrop-blur-xl/[0.08] sm:mb-5 sm:h-16 sm:w-16">
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-border bg-surface-1 backdrop-blur-xl sm:mb-5 sm:h-16 sm:w-16">
                     <Activity className="h-7 w-7 animate-spin text-foreground" />
                   </div>
                   <p className="font-heading text-xl font-semibold tracking-wide text-foreground sm:text-lg">{statusText}</p>
@@ -567,7 +615,7 @@ export default function VideoChat() {
                   <button
                     onClick={() => moveToNextMatch()}
                     disabled={!localStream}
-                    className="rounded-full border border-white bg-surface-1 backdrop-blur-xl px-6 py-3 text-sm font-semibold text-foreground font-medium transition hover:bg-surface-1/10/10 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="rounded-full border border-white/20 bg-surface-1 px-6 py-3 text-sm font-semibold text-foreground backdrop-blur-xl transition hover:bg-surface-1 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Match new person
                   </button>
@@ -611,7 +659,7 @@ export default function VideoChat() {
                 <button
                   onClick={() => moveToNextMatch()}
                   disabled={status === "requesting" || !localStream}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white bg-surface-1 backdrop-blur-xl px-4 text-sm font-semibold text-foreground font-medium transition hover:bg-surface-1/10/10 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:gap-2 sm:px-5"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-surface-1 px-4 text-sm font-semibold text-foreground backdrop-blur-xl transition hover:bg-surface-1 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:gap-2 sm:px-5"
                 >
                   <FastForward className="h-4 w-4" />
                   Next

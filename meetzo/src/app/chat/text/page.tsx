@@ -48,6 +48,17 @@ export default function TextChat() {
   const canUseGenderFilter = Boolean(profile?.canUseGenderFilter);
   const canSubmitReports = Boolean(profile?.canUseSpecialReports);
   const effectiveMatchPreference = canUseGenderFilter ? matchPreference : "everyone";
+  const userRef = useRef(user);
+  const profileRef = useRef(profile);
+  const verificationLaneRef = useRef(verificationLane);
+  const searchingCopyRef = useRef(searchingCopy);
+  const reconnectPreferenceRef = useRef<MatchPreference>(effectiveMatchPreference);
+
+  userRef.current = user;
+  profileRef.current = profile;
+  verificationLaneRef.current = verificationLane;
+  searchingCopyRef.current = searchingCopy;
+  reconnectPreferenceRef.current = effectiveMatchPreference;
 
   const reportContext = useMemo(
     () =>
@@ -84,34 +95,49 @@ export default function TextChat() {
     setIsTyping(false);
   }
 
-  const queuePayload = useCallback(
-    (nextPreference = effectiveMatchPreference) => ({
+  const buildQueuePayload = useCallback((nextPreference = reconnectPreferenceRef.current) => {
+    const currentUser = userRef.current;
+    const currentProfile = profileRef.current;
+
+    if (!currentUser || !currentProfile) {
+      return null;
+    }
+
+    return {
       mode: "text" as const,
-      filters: { preferredGender: canUseGenderFilter ? nextPreference : "everyone" },
-      profile: {
-        uid: user?.uid ?? null,
-        fullName: profile?.fullName ?? null,
-        avatarUrl: profile?.avatarUrl ?? null,
-        planTier: profile?.planTier ?? "free",
-        gender: profile?.gender ?? "prefer_not_to_say",
-        verified: Boolean(profile?.isVerified),
+      filters: {
+        preferredGender: currentProfile.canUseGenderFilter ? nextPreference : "everyone",
       },
-    }),
-    [
-      canUseGenderFilter,
-      effectiveMatchPreference,
-      profile?.avatarUrl,
-      profile?.fullName,
-      profile?.gender,
-      profile?.isVerified,
-      profile?.planTier,
-      user?.uid,
-    ],
+      profile: {
+        uid: currentUser.uid,
+        fullName: currentProfile.fullName ?? null,
+        avatarUrl: currentProfile.avatarUrl ?? null,
+        planTier: currentProfile.planTier ?? "free",
+        gender: currentProfile.gender ?? "prefer_not_to_say",
+        verified: Boolean(currentProfile.isVerified),
+      },
+    };
+  }, []);
+
+  const emitJoinQueue = useCallback(
+    (nextPreference = reconnectPreferenceRef.current) => {
+      reconnectPreferenceRef.current = nextPreference;
+
+      const payload = buildQueuePayload(nextPreference);
+
+      if (!payload || !socket.connected) {
+        return;
+      }
+
+      socket.emit("join_queue", payload);
+    },
+    [buildQueuePayload],
   );
 
   function startNewSearch(message = searchingCopy, nextPreference = effectiveMatchPreference) {
     clearTypingIndicator();
     resumeOnReconnectRef.current = true;
+    reconnectPreferenceRef.current = nextPreference;
     setStatus("searching");
     setStatusText(message);
     setMessages([]);
@@ -120,18 +146,22 @@ export default function TextChat() {
 
     if (!socket.connected) {
       socket.connect();
-    }
-
-    socket.emit("next");
-    socket.emit("join_queue", queuePayload(nextPreference));
-  }
-
-  useEffect(() => {
-    if (!user || !profile || profile.moderationStatus !== "clear") {
       return;
     }
 
-    const initialPreference = profile.canUseGenderFilter ? profile.matchPreference ?? "everyone" : "everyone";
+    socket.emit("next");
+    emitJoinQueue(nextPreference);
+  }
+
+  useEffect(() => {
+    const currentUser = userRef.current;
+    const currentProfile = profileRef.current;
+
+    if (!currentUser || !currentProfile || currentProfile.moderationStatus !== "clear") {
+      return;
+    }
+
+    const initialPreference = currentProfile.canUseGenderFilter ? currentProfile.matchPreference ?? "everyone" : "everyone";
 
     function handleConnect() {
       if (!resumeOnReconnectRef.current) {
@@ -140,12 +170,12 @@ export default function TextChat() {
 
       setStatus("searching");
       setStatusText("Realtime connection restored. Finding a match...");
-      socket.emit("join_queue", queuePayload());
+      emitJoinQueue(reconnectPreferenceRef.current);
     }
 
     function handleWaiting(data: { message?: string }) {
       setStatus("searching");
-      setStatusText(data.message || searchingCopy);
+      setStatusText(data.message || searchingCopyRef.current);
     }
 
     function handleMatchFound(data: {
@@ -197,7 +227,7 @@ export default function TextChat() {
         ...previous,
         {
           text:
-            verificationLane === "verified"
+            verificationLaneRef.current === "verified"
               ? "The other person left. You can jump into the next verified match whenever you are ready."
               : "The other person left. Press Next to find another pending-lane match.",
           sender: "system",
@@ -255,23 +285,6 @@ export default function TextChat() {
       setStatusText("Connection lost. Reconnecting you to the queue...");
     }
 
-    if (!socket.connected) {
-      socket.connect();
-    }
-
-    socket.emit("join_queue", {
-      mode: "text",
-      filters: { preferredGender: initialPreference },
-      profile: {
-        uid: user.uid,
-        fullName: profile.fullName,
-        avatarUrl: profile.avatarUrl,
-        planTier: profile.planTier,
-        gender: profile.gender ?? "prefer_not_to_say",
-        verified: Boolean(profile.isVerified),
-      },
-    });
-
     socket.on("connect", handleConnect);
     socket.on("waiting", handleWaiting);
     socket.on("match_found", handleMatchFound);
@@ -282,6 +295,14 @@ export default function TextChat() {
     socket.on("disconnect", handleDisconnect);
     socket.on("queue_error", handleQueueError);
     socket.on("session_replaced", handleSessionReplaced);
+
+    reconnectPreferenceRef.current = initialPreference;
+
+    if (!socket.connected) {
+      socket.connect();
+    } else {
+      emitJoinQueue(initialPreference);
+    }
 
     return () => {
       clearTypingIndicator();
@@ -298,7 +319,7 @@ export default function TextChat() {
       socket.off("session_replaced", handleSessionReplaced);
       socket.disconnect();
     };
-  }, [profile, queuePayload, searchingCopy, user, verificationLane]);
+  }, [emitJoinQueue, profile?.moderationStatus, user?.uid]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
