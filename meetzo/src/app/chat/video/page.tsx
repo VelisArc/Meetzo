@@ -20,6 +20,7 @@ import { useAppAuth } from "@/components/auth-provider";
 import { ChatAccessGate } from "@/components/chat-access-gate";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ReportDialog } from "@/components/report-dialog";
+import { showToast } from "@/components/toast";
 import { socket } from "@/lib/socket";
 import { matchPreferenceOptions, type MatchPreference } from "@/types/profile";
 
@@ -65,6 +66,7 @@ export default function VideoChat() {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
+  const [videoQuality, setVideoQuality] = useState<"hd" | "sd">("hd");
   const [reportOpen, setReportOpen] = useState(false);
   const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
   const [activeMatch, setActiveMatch] = useState<ActiveMatch | null>(null);
@@ -165,6 +167,12 @@ export default function VideoChat() {
       initiator,
       trickle: true,
       stream,
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:global.stun.twilio.com:3478" },
+        ],
+      },
     });
 
     peer.on("signal", (data) => {
@@ -188,15 +196,30 @@ export default function VideoChat() {
     peerRef.current = peer;
   });
 
-  async function ensureLocalStream() {
-    if (localStreamRef.current) {
+  const currentQualityRef = useRef<"hd" | "sd">(videoQuality);
+
+  async function ensureLocalStream(quality: "hd" | "sd" = videoQuality) {
+    if (localStreamRef.current && currentQualityRef.current === quality) {
       attachLocalStream(localStreamRef.current);
       return localStreamRef.current;
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach(track => track.stop());
+      localStreamRef.current = null;
+    }
+
+    const videoConstraints = quality === "hd"
+      ? { width: { ideal: 1280 }, height: { ideal: 720 } }
+      : { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } };
+
+    const stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: true });
+
+    if (isMuted) stream.getAudioTracks().forEach(track => track.enabled = false);
+    if (isVideoOff) stream.getVideoTracks().forEach(track => track.enabled = false);
 
     localStreamRef.current = stream;
+    currentQualityRef.current = quality;
     setLocalStream(stream);
     attachLocalStream(stream);
 
@@ -283,6 +306,33 @@ export default function VideoChat() {
     });
 
     setIsVideoOff(nextVideoOff);
+  }
+
+  async function toggleVideoQuality() {
+    const nextQuality = videoQuality === "hd" ? "sd" : "hd";
+    setVideoQuality(nextQuality);
+
+    if (localStreamRef.current) {
+      const oldStream = localStreamRef.current;
+      const newStream = await ensureLocalStream(nextQuality);
+
+      if (peerRef.current) {
+        const peer = peerRef.current;
+        const oldVideoTrack = oldStream.getVideoTracks()[0];
+        const newVideoTrack = newStream.getVideoTracks()[0];
+
+        if (oldVideoTrack && newVideoTrack) {
+          peer.replaceTrack(oldVideoTrack, newVideoTrack, oldStream);
+        }
+
+        const oldAudioTrack = oldStream.getAudioTracks()[0];
+        const newAudioTrack = newStream.getAudioTracks()[0];
+
+        if (oldAudioTrack && newAudioTrack) {
+          peer.replaceTrack(oldAudioTrack, newAudioTrack, oldStream);
+        }
+      }
+    }
   }
 
   async function handlePreferenceChange(event: ChangeEvent<HTMLSelectElement>) {
@@ -377,6 +427,7 @@ export default function VideoChat() {
       setActiveMatch(null);
       setStatus("idle");
       setStatusText("The other person left. Tap Next to meet someone new.");
+      showToast("Match left the chat", "info");
     }
 
     function handleConnectError() {
@@ -384,6 +435,7 @@ export default function VideoChat() {
       setActiveMatch(null);
       setStatus("searching");
       setStatusText("Realtime server is reconnecting. Hold on...");
+      showToast("Connection error. Reconnecting...", "error");
     }
 
     function handleQueueError(data: { message?: string }) {
@@ -392,6 +444,7 @@ export default function VideoChat() {
       setActiveMatch(null);
       setStatus("idle");
       setStatusText(data.message || "We could not place you into the video queue.");
+      showToast(data.message || "Queue error", "error");
     }
 
     function handleSessionReplaced(data: { message?: string }) {
@@ -641,6 +694,15 @@ export default function VideoChat() {
                   title={isMuted ? "Unmute" : "Mute"}
                 >
                   {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+
+                <button
+                  onClick={toggleVideoQuality}
+                  disabled={!localStream}
+                  className="inline-flex h-10 w-12 items-center justify-center rounded-full border border-border bg-surface-1 text-[10px] font-bold uppercase tracking-wider text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:w-14"
+                  title={`Switch to ${videoQuality === "hd" ? "SD" : "HD"} quality`}
+                >
+                  {videoQuality}
                 </button>
 
                 <button

@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 
 import { AuthProvider } from "@/components/auth-provider";
 import { siteConfig } from "@/lib/site";
+import { ToastProvider } from "@/components/toast";
 
 import "./globals.css";
 
@@ -233,7 +234,10 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen overflow-x-hidden font-sans selection:bg-primary/20 selection:text-primary bg-background text-foreground">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {children}
+          <ToastProvider />
+        </AuthProvider>
       </body>
     </html>
   );
