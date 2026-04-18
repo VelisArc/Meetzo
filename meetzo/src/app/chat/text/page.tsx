@@ -8,6 +8,7 @@ import { useAppAuth } from "@/components/auth-provider";
 import { ChatAccessGate } from "@/components/chat-access-gate";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ReportDialog } from "@/components/report-dialog";
+import { showToast } from "@/components/toast";
 import { socket } from "@/lib/socket";
 import { matchPreferenceOptions, type MatchPreference } from "@/types/profile";
 
@@ -233,6 +234,7 @@ export default function TextChat() {
           sender: "system",
         },
       ]);
+      showToast("Match left the chat", "info");
     }
 
     function handleStrangerTyping() {
@@ -249,6 +251,7 @@ export default function TextChat() {
       setActiveMatch(null);
       setStatus("searching");
       setStatusText("The realtime server is reconnecting. Hold on for a moment...");
+      showToast("Connection error. Reconnecting...", "error");
     }
 
     function handleQueueError(data: { message?: string }) {
@@ -257,6 +260,7 @@ export default function TextChat() {
       setActiveMatch(null);
       setStatus("idle");
       setStatusText(data.message || "We could not place you into the queue.");
+      showToast(data.message || "Queue error", "error");
     }
 
     function handleSessionReplaced(data: { message?: string }) {

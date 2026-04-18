@@ -664,6 +664,15 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                    </div>
                 </div>
 
+                {profile.moderationStatus !== "clear" && (
+                  <div className="rounded-3xl border border-red-500/20 bg-red-500/10 p-6 sm:p-8">
+                    <h3 className="font-heading text-xl font-bold text-red-400">Moderation Action Required</h3>
+                    <p className="mt-2 text-sm text-red-300">
+                      Your account has been flagged by our moderation team. You cannot join chats until this is resolved.
+                    </p>
+                  </div>
+                )}
+
                 <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
                   <h3 className="font-heading text-xl font-bold text-foreground">Enter Matchmaking</h3>
                   <p className="mt-2 text-sm text-muted">Interact with users globally through our secure real-time nodes.</p>
