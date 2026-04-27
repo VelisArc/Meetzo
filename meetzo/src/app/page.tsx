@@ -31,16 +31,6 @@ const stats = [
   { value: "Separate lanes", label: "verified and pending" },
   { value: "Step-based", label: "identity workflow" },
 
-  { value: "Account", label: "required before chat 2" },
-  { value: "Two modes", label: "text and video 2" },
-  { value: "Separate lanes", label: "verified and pending 2" },
-  { value: "Step-based", label: "identity workflow 2" },
-
-  { value: "Account", label: "required before chat 3" },
-  { value: "Two modes", label: "text and video 3" },
-  { value: "Separate lanes", label: "verified and pending 3" },
-  { value: "Step-based", label: "identity workflow 3" },
-
 ] as const;
 
 const features = [
@@ -56,38 +46,6 @@ const features = [
   },
   {
     title: "Cleaner Matching",
-    description: "Verified users stay with verified users. Pending users remain in separate text and video lanes for a precise experience.",
-    icon: Users,
-  },
-
-  {
-    title: "Account-backed Access 2",
-    description: "Text chat, video chat, moderation, and identity tools stay flawlessly connected to one account from the first session.",
-    icon: ShieldCheck,
-  },
-  {
-    title: "Separate Workflows 2",
-    description: "Verification doesn't crowd the landing page. Start chat first, then open identity tools seamlessly from your workspace.",
-    icon: Zap,
-  },
-  {
-    title: "Cleaner Matching 2",
-    description: "Verified users stay with verified users. Pending users remain in separate text and video lanes for a precise experience.",
-    icon: Users,
-  },
-
-  {
-    title: "Account-backed Access 3",
-    description: "Text chat, video chat, moderation, and identity tools stay flawlessly connected to one account from the first session.",
-    icon: ShieldCheck,
-  },
-  {
-    title: "Separate Workflows 3",
-    description: "Verification doesn't crowd the landing page. Start chat first, then open identity tools seamlessly from your workspace.",
-    icon: Zap,
-  },
-  {
-    title: "Cleaner Matching 3",
     description: "Verified users stay with verified users. Pending users remain in separate text and video lanes for a precise experience.",
     icon: Users,
   },
@@ -111,38 +69,6 @@ const detailBlocks = [
       "By tying access to a real account and moderation state, Meetzo aims to reduce low-quality traffic, repeat abuse, and fake session hopping that often hurts older random chat alternatives.",
   },
 
-  {
-    title: "Verified random chat for adults 2",
-    description:
-      "Meetzo is designed for adults who want a cleaner random chat platform with stronger identity controls, account-linked safety tools, and a better separation between verified and pending traffic.",
-  },
-  {
-    title: "Text chat and video chat in one account 2",
-    description:
-      "Instead of juggling multiple products, users can sign in once and move between stranger text chat, random video chat, account settings, premium filters, and identity verification without rebuilding their profile.",
-  },
-  {
-    title: "Built for real people, not disposable spam 2",
-    description:
-      "By tying access to a real account and moderation state, Meetzo aims to reduce low-quality traffic, repeat abuse, and fake session hopping that often hurts older random chat alternatives.",
-  },
-
-  {
-    title: "Verified random chat for adults 3",
-    description:
-      "Meetzo is designed for adults who want a cleaner random chat platform with stronger identity controls, account-linked safety tools, and a better separation between verified and pending traffic.",
-  },
-  {
-    title: "Text chat and video chat in one account 3",
-    description:
-      "Instead of juggling multiple products, users can sign in once and move between stranger text chat, random video chat, account settings, premium filters, and identity verification without rebuilding their profile.",
-  },
-  {
-    title: "Built for real people, not disposable spam 3",
-    description:
-      "By tying access to a real account and moderation state, Meetzo aims to reduce low-quality traffic, repeat abuse, and fake session hopping that often hurts older random chat alternatives.",
-  },
-
 ] as const;
 
 const steps = [
@@ -150,16 +76,6 @@ const steps = [
   { number: "02", title: "Choose Mode", description: "Pick between random text chat and random video chat based on how you want to meet new people online." },
   { number: "03", title: "Verify If Needed", description: "Use the optional identity workflow if you want access to cleaner verified matching lanes and a locked profile image." },
   { number: "04", title: "Upgrade When Ready", description: "Premium plans unlock stronger filters, faster control over your experience, and a smoother route into high-intent conversations." },
-
-  { number: "01 2", title: "Create Account", description: "Sign up once so moderation, premium controls, and profile settings stay attached to a stable identity." },
-  { number: "02 2", title: "Choose Mode", description: "Pick between random text chat and random video chat based on how you want to meet new people online." },
-  { number: "03 2", title: "Verify If Needed", description: "Use the optional identity workflow if you want access to cleaner verified matching lanes and a locked profile image." },
-  { number: "04 2", title: "Upgrade When Ready", description: "Premium plans unlock stronger filters, faster control over your experience, and a smoother route into high-intent conversations." },
-
-  { number: "01 3", title: "Create Account", description: "Sign up once so moderation, premium controls, and profile settings stay attached to a stable identity." },
-  { number: "02 3", title: "Choose Mode", description: "Pick between random text chat and random video chat based on how you want to meet new people online." },
-  { number: "03 3", title: "Verify If Needed", description: "Use the optional identity workflow if you want access to cleaner verified matching lanes and a locked profile image." },
-  { number: "04 3", title: "Upgrade When Ready", description: "Premium plans unlock stronger filters, faster control over your experience, and a smoother route into high-intent conversations." },
 
 ] as const;
 
@@ -190,64 +106,6 @@ const faqItems = [
   },
   {
     question: "Can I use Meetzo on mobile and desktop?",
-    answer: "Yes. The site is designed to work across desktop and mobile browsers, including account pages, text chat, video chat, and the identity-verification flow.",
-  },
-
-  {
-    question: "Do I need an account before I can chat? 2",
-    answer: "Yes. Meetzo requires an account before entering text or video chat so reports, moderation, and access rules stay securely connected to one profile.",
-  },
-  {
-    question: "Can I chat without completing identity verification? 2",
-    answer: "Absolutely. Signed-in users can use the pending text and video lanes. Verification is purely optional unless you specifically want the verified lane.",
-  },
-  {
-    question: "What happens after identity verification succeeds? 2",
-    answer: "Your account is immediately upgraded to enter verified matching lanes, and your profile photo is locked to the verified result ensuring trust.",
-  },
-  {
-    question: "Does Meetzo infer gender from face analysis? 2",
-    answer: "No. Match filters completely rely on self-selected profile information. Meetzo never uses face analysis to infer or validate gender identity.",
-  },
-  {
-    question: "Is Meetzo a replacement for older random chat sites? 2",
-    answer: "Meetzo is built as a modern alternative to classic stranger chat products by adding account access, optional verification, stronger moderation hooks, and cleaner text and video workflows.",
-  },
-  {
-    question: "How do premium payments work on Meetzo? 2",
-    answer: "Premium checkout uses a secure payment flow and transaction verification before activation. You can read the full payment terms on our billing policy page.",
-  },
-  {
-    question: "Can I use Meetzo on mobile and desktop? 2",
-    answer: "Yes. The site is designed to work across desktop and mobile browsers, including account pages, text chat, video chat, and the identity-verification flow.",
-  },
-
-  {
-    question: "Do I need an account before I can chat? 3",
-    answer: "Yes. Meetzo requires an account before entering text or video chat so reports, moderation, and access rules stay securely connected to one profile.",
-  },
-  {
-    question: "Can I chat without completing identity verification? 3",
-    answer: "Absolutely. Signed-in users can use the pending text and video lanes. Verification is purely optional unless you specifically want the verified lane.",
-  },
-  {
-    question: "What happens after identity verification succeeds? 3",
-    answer: "Your account is immediately upgraded to enter verified matching lanes, and your profile photo is locked to the verified result ensuring trust.",
-  },
-  {
-    question: "Does Meetzo infer gender from face analysis? 3",
-    answer: "No. Match filters completely rely on self-selected profile information. Meetzo never uses face analysis to infer or validate gender identity.",
-  },
-  {
-    question: "Is Meetzo a replacement for older random chat sites? 3",
-    answer: "Meetzo is built as a modern alternative to classic stranger chat products by adding account access, optional verification, stronger moderation hooks, and cleaner text and video workflows.",
-  },
-  {
-    question: "How do premium payments work on Meetzo? 3",
-    answer: "Premium checkout uses a secure payment flow and transaction verification before activation. You can read the full payment terms on our billing policy page.",
-  },
-  {
-    question: "Can I use Meetzo on mobile and desktop? 3",
     answer: "Yes. The site is designed to work across desktop and mobile browsers, including account pages, text chat, video chat, and the identity-verification flow.",
   },
 
