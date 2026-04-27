@@ -222,15 +222,15 @@ export default function RootLayout({
       <head>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationData) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationData).replace(/</g, '\\u003c') }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareAppData) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareAppData).replace(/</g, '\\u003c') }}
         />
       </head>
       <body className="min-h-screen overflow-x-hidden font-sans selection:bg-primary/20 selection:text-primary bg-background text-foreground">
