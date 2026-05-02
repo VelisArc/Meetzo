@@ -59,9 +59,10 @@ const sections: LegalSection[] = [
     ],
   },
   {
-    title: "Security and operational controls",
+    title: "Security, Trust, and Operational Controls",
     body: [
-      "We use reasonable safeguards and infrastructure controls designed to reduce misuse, protect the product, and support incident response. Security is an ongoing practice rather than a static promise, so controls may evolve as risk, scale, or technology changes.",
+      "Meetzo is backed by a dedicated Trust & Safety team. We use strict safeguards and infrastructure controls designed to reduce misuse, protect the product, and support incident response.",
+      "All payments are securely processed by Stripe, an industry standard, and we stand by a strict 7-day money-back guarantee for all premium services.",
     ],
   },
   {

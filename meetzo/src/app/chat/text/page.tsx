@@ -6,6 +6,8 @@ import Link from "next/link";
 
 import { useAppAuth } from "@/components/auth-provider";
 import { ChatAccessGate } from "@/components/chat-access-gate";
+import { SafetyAgreementModal } from "@/components/safety-agreement-modal";
+
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ReportDialog } from "@/components/report-dialog";
 import { showToast } from "@/components/toast";
@@ -37,6 +39,7 @@ export default function TextChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [agreedToSafety, setAgreedToSafety] = useState(false);
   const [statusText, setStatusText] = useState(searchingCopy);
   const [reportOpen, setReportOpen] = useState(false);
   const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
@@ -382,6 +385,15 @@ export default function TextChat() {
     );
   }
 
+  if (profile.verificationStatus !== "verified") {
+    return (
+      <ChatAccessGate
+        title="Mandatory Identity Verification Required"
+        description="Meetzo has a strict zero-tolerance policy. You must complete identity verification before you can access the chat."
+      />
+    );
+  }
+
   if (profile.moderationStatus !== "clear") {
     return (
       <ChatAccessGate
@@ -401,6 +413,10 @@ export default function TextChat() {
       : status === "searching"
         ? "Searching for the next person"
         : "Waiting for a new connection";
+
+  if (!agreedToSafety) {
+    return <SafetyAgreementModal onAgree={() => setAgreedToSafety(true)} />;
+  }
   const compactStatusLabel = status === "connected" ? "Live match active" : status === "searching" ? "Searching" : "Ready";
 
   return (

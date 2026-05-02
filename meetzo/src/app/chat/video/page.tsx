@@ -18,6 +18,8 @@ import Peer from "simple-peer";
 
 import { useAppAuth } from "@/components/auth-provider";
 import { ChatAccessGate } from "@/components/chat-access-gate";
+import { SafetyAgreementModal } from "@/components/safety-agreement-modal";
+
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ReportDialog } from "@/components/report-dialog";
 import { showToast } from "@/components/toast";
@@ -66,6 +68,7 @@ export default function VideoChat() {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
+  const [agreedToSafety, setAgreedToSafety] = useState(false);
   const [videoQuality, setVideoQuality] = useState<"hd" | "sd">("hd");
   const [reportOpen, setReportOpen] = useState(false);
   const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
@@ -519,6 +522,15 @@ export default function VideoChat() {
     );
   }
 
+  if (profile.verificationStatus !== "verified") {
+    return (
+      <ChatAccessGate
+        title="Mandatory Identity Verification Required"
+        description="Meetzo has a strict zero-tolerance policy. You must complete identity verification before you can access the chat."
+      />
+    );
+  }
+
   if (profile.moderationStatus !== "clear") {
     return (
       <ChatAccessGate
@@ -538,6 +550,10 @@ export default function VideoChat() {
       : status === "searching" || status === "requesting"
         ? "Searching for the next person"
         : "Ready when you are";
+
+  if (!agreedToSafety) {
+    return <SafetyAgreementModal onAgree={() => setAgreedToSafety(true)} />;
+  }
   const compactStatusLabel = status === "connected" ? "Live match active" : status === "searching" || status === "requesting" ? "Searching" : "Ready";
 
   return (
