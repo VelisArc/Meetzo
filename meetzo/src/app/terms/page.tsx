@@ -29,14 +29,14 @@ const sections: LegalSection[] = [
   {
     title: "What Meetzo provides",
     body: [
-      "Meetzo offers account-based random text and video chat tools that connect users in real time, plus optional identity verification and membership features. Features may be modified, limited, suspended, or discontinued at any time for maintenance, experimentation, legal compliance, abuse prevention, safety, or operational reasons.",
+      "Meetzo offers account-based random text and video chat tools that connect users in real time. Identity verification is mandatory for all users, plus optional membership features. Features may be modified, limited, suspended, or discontinued at any time for maintenance, experimentation, legal compliance, abuse prevention, safety, or operational reasons.",
       "Some features may be unavailable in certain browsers, devices, regions, or network environments. We do not guarantee uninterrupted or identical service availability everywhere.",
     ],
   },
   {
     title: "Identity verification and profile locks",
     body: [
-      "Meetzo may offer optional identity verification through a step-based workflow that includes a photo, a live clip, and backend review. Successful verification may unlock verified matching lanes and may lock your account profile photo to the verification result.",
+      "Meetzo requires mandatory identity verification through a step-based workflow that includes a photo, a live clip, and backend review. Successful verification may unlock verified matching lanes and may lock your account profile photo to the verification result.",
       "If you later request a new profile image or if Meetzo invalidates a verification result for safety or integrity reasons, a new identity review may be required before verified status is restored.",
     ],
   },
@@ -83,9 +83,9 @@ const sections: LegalSection[] = [
     ],
   },
   {
-    title: "No guarantee of identity, behavior, or suitability",
+    title: "Zero-tolerance policy on fake identity and behavior",
     body: [
-      "Meetzo does not verify every user's identity, age, location, or intent in real time. You should assume that strangers may misrepresent themselves and should rely on your own judgment before continuing a conversation or sharing any information.",
+      "Meetzo strictly requires identity verification for all users. We maintain a zero-tolerance policy against fake accounts, impersonation, scams, and catfishing. Any violation will result in an immediate, permanent ban.",
     ],
   },
   {

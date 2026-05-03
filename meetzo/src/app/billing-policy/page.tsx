@@ -6,7 +6,7 @@ import { siteConfig } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Billing, Payments, and Refund Policy",
   description:
-    "Learn how Meetzo handles premium memberships, Razorpay checkout, payment verification, renewals, cancellations, pricing transparency, and refund requests.",
+    "Learn how Meetzo handles premium memberships, Stripe checkout, payment verification, renewals, cancellations, pricing transparency, and refund requests.",
 };
 
 const sections: LegalSection[] = [
@@ -27,12 +27,12 @@ const sections: LegalSection[] = [
     ],
   },
   {
-    title: "Payment processor and Razorpay",
+    title: "Payment processor and Stripe",
     body: [
-      "Meetzo may use Razorpay or a comparable payment service provider to create secure payment orders, display checkout interfaces, confirm transaction status, and return payment identifiers needed for membership activation.",
-      "When Razorpay is used, your card, UPI, wallet, banking, or other supported payment details are handled through the payment provider's secure flow rather than being stored directly by Meetzo. Meetzo may still receive transaction metadata such as order identifiers, payment identifiers, currency, amount, status, and timestamps for billing operations, support, fraud prevention, and compliance.",
+      "Meetzo uses Stripe or a comparable payment service provider to create secure payment orders, display checkout interfaces, confirm transaction status, and return payment identifiers needed for membership activation.",
+      "When Stripe is used, your card, UPI, wallet, banking, or other supported payment details are handled through the payment provider's secure flow rather than being stored directly by Meetzo. Meetzo may still receive transaction metadata such as order identifiers, payment identifiers, currency, amount, status, and timestamps for billing operations, support, fraud prevention, and compliance.",
     ],
-    note: "Where Razorpay or another provider applies its own customer-facing terms, privacy notice, dispute handling rules, or supported payment-method requirements, those provider terms may also apply to the transaction.",
+    note: "Where Stripe or another provider applies its own customer-facing terms, privacy notice, dispute handling rules, or supported payment-method requirements, those provider terms may also apply to the transaction.",
   },
   {
     title: "How checkout works",
@@ -68,7 +68,7 @@ const sections: LegalSection[] = [
   {
     title: "Refunds and non-delivery situations",
     body: [
-      "Refund availability may depend on applicable law, payment-provider rules, the type of plan purchased, whether premium benefits were delivered, and whether a payment was reversed or disputed.",
+      "Meetzo offers a strict 7-day money-back guarantee. If you are not satisfied with your premium membership or have not used the premium features, you may request a full refund within 7 days of purchase. Otherwise, refund availability may depend on applicable law, payment-provider rules, the type of plan purchased, whether premium benefits were delivered, and whether a payment was reversed or disputed.",
       "Meetzo may consider refunds, credits, or corrective action where a technical issue caused a charge without successful activation, where duplicate charges occurred, or where law requires a refund right. We may decline refund requests where premium access was correctly delivered and materially used, subject to applicable consumer law.",
     ],
     items: [
@@ -121,7 +121,7 @@ export default function BillingPolicyPage() {
     <LegalPage
       eyebrow="Billing Policy"
       title="A clearer billing and payments policy for Meetzo premium memberships."
-      description="This policy explains how Meetzo premium plans, Razorpay checkout, payment verification, refunds, cancellations, and support handling work."
+      description="This policy explains how Meetzo premium plans, Stripe checkout, payment verification, refunds, cancellations, and support handling work."
       lastUpdated={siteConfig.legalLastUpdated}
       sections={sections}
     />
