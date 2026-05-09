@@ -1,5 +1,6 @@
 "use client";
 
+import React, { useMemo } from "react";
 import Image from "next/image";
 import { UserRound } from "lucide-react";
 
@@ -40,15 +41,19 @@ function getFallbackText(label: string) {
   return parts.map((part) => part[0]?.toUpperCase() ?? "").join("");
 }
 
-export function ProfileAvatar({ src, alt, className = "", iconClassName = "", seed }: ProfileAvatarProps) {
+export const ProfileAvatar = React.memo(function ProfileAvatar({ src, alt, className = "", iconClassName = "", seed }: ProfileAvatarProps) {
   const fallbackSeed = seed?.trim() || alt || "guest";
-  const palette = buildFallbackPalette(fallbackSeed);
-  const wrapperClassName = [
+
+  // Memoize the palette and fallback text generation to prevent expensive hash calculation and string manipulation on every render
+  const palette = useMemo(() => buildFallbackPalette(fallbackSeed), [fallbackSeed]);
+  const fallbackText = useMemo(() => getFallbackText(alt), [alt]);
+
+  const wrapperClassName = useMemo(() => [
     "relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-glass-border bg-[#f3efe8] text-muted",
     className,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].filter(Boolean).join(" "), [className]);
+
+  const iconClasses = useMemo(() => ["text-[0.42em] font-semibold tracking-[0.08em]", iconClassName].filter(Boolean).join(" "), [iconClassName]);
 
   return (
     <div
@@ -59,12 +64,12 @@ export function ProfileAvatar({ src, alt, className = "", iconClassName = "", se
         <Image src={src} alt={alt} fill unoptimized sizes="160px" className="object-cover" />
       ) : (
         <div className="flex h-full w-full items-center justify-center">
-          <span className={["text-[0.42em] font-semibold tracking-[0.08em]", iconClassName].filter(Boolean).join(" ")}>
-            {getFallbackText(alt)}
+          <span className={iconClasses}>
+            {fallbackText}
           </span>
           <UserRound className="sr-only" />
         </div>
       )}
     </div>
   );
-}
+});
