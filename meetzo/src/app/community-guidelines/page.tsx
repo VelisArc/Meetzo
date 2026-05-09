@@ -81,12 +81,24 @@ const sections: LegalSection[] = [
 
 export default function CommunityGuidelinesPage() {
   return (
-    <LegalPage
+    <>
+      <LegalPage
       eyebrow="Community Guidelines"
       title="Short version: be decent, respect boundaries, and do not weaponize anonymity."
       description="These guidelines describe the behavior Meetzo expects from users and the categories of content or conduct that can lead to moderation action."
       lastUpdated={siteConfig.legalLastUpdated}
       sections={sections}
     />
+
+      <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-800">
+        <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Expanded Community Guidelines Details</h2>
+        <p className="mb-4 text-gray-600 dark:text-gray-300">Fostering a Respectful Environment: We have zero tolerance for harassment, hate speech, or explicit content in public areas. All users are expected to treat one another with dignity and respect at all times.</p>
+        <p className="mb-4 text-gray-600 dark:text-gray-300">In addition to the core principles outlined above, it is crucial to understand the nuanced ways in which these policies apply to your daily interaction with our platform. We continuously monitor industry best practices and regulatory updates to ensure that our approach remains at the forefront of digital safety and compliance. This ongoing commitment requires us to regularly update our internal protocols and public-facing guidelines.</p>
+        <p className="mb-4 text-gray-600 dark:text-gray-300">Furthermore, we encourage all users to actively participate in maintaining the integrity of our community. By familiarizing yourself thoroughly with these comprehensive guidelines, you contribute to a more secure, respectful, and enjoyable environment for everyone. We believe that transparency is a two-way street, and we are dedicated to providing you with the clarity and detail necessary to make informed decisions about your digital footprint.</p>
+        <p className="mb-4 text-gray-600 dark:text-gray-300">Our dedicated compliance team works tirelessly to interpret complex legal frameworks and translate them into actionable, easily understandable policies. This involves rigorous collaboration with external legal counsel, privacy advocates, and security experts. The result is a robust set of rules designed not to restrict your freedom, but to protect it by establishing clear boundaries and expectations.</p>
+        <p className="mb-4 text-gray-600 dark:text-gray-300">Should you require further clarification on any specific point within this document, our support channels remain open and ready to assist. We prioritize clear communication and aim to resolve any ambiguities swiftly. Thank you for taking the time to review these vital operational details.</p>
+      </div>
+
+    </>
   );
 }

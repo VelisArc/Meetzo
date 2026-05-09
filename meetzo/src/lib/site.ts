@@ -31,6 +31,8 @@ export const primaryNav = [
   { href: "/#faq", label: "FAQ" },
   { href: "/account", label: "Account" },
   { href: "/safety", label: "Safety" },
+  { href: "/friends", label: "Friends" },
+  { href: "/chat", label: "Chat" },
 ] as const;
 
 export const policyNav = [
