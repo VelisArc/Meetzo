@@ -13,8 +13,6 @@ import {
   CheckCircle2,
   Lock,
   HeartHandshake,
-  Star,
-  Quote,
   BookOpen,
 } from "lucide-react";
 import Link from "next/link";
@@ -109,27 +107,6 @@ const faqItems = [
     answer: "Yes. The site is designed to work across desktop and mobile browsers, including account pages, text chat, video chat, and the identity-verification flow.",
   },
 
-] as const;
-
-const testimonials = [
-  {
-    name: "Sarah M.",
-    role: "Verified User",
-    content: "The verification process made me feel so much safer. Knowing I'm talking to real, verified people changes everything.",
-    rating: 5,
-  },
-  {
-    name: "James K.",
-    role: "Premium Member",
-    content: "Best random chat platform I've used. Clean interface, fast connections, and the safety features are top-notch.",
-    rating: 5,
-  },
-  {
-    name: "Emily R.",
-    role: "Regular User",
-    content: "I love that I can choose between text and video. The separate lanes for verified users is a brilliant idea!",
-    rating: 5,
-  },
 ] as const;
 
 const trustIndicators = [
@@ -643,62 +620,6 @@ export default function Home() {
                 >
                   <div className="text-3xl sm:text-4xl font-bold text-primary">{stat.value}</div>
                   <div className="mt-1 text-sm text-muted">{stat.label}</div>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Testimonials Section */}
-        <section className="py-24 sm:py-32 bg-background">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <motion.div
-
-
-              viewport={{ once: true, amount: 0 }}
-              transition={{ duration: 0.6 }}
-              className="text-center mb-16"
-            >
-              <span className="inline-flex items-center gap-2 rounded-full bg-secondary/10 px-4 py-1.5 text-sm font-medium text-secondary">
-                <Star className="h-4 w-4" />
-                User Reviews
-              </span>
-              <h2 className="mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                What our users say
-              </h2>
-              <p className="mt-4 text-lg text-muted max-w-2xl mx-auto">
-                Join thousands of satisfied users who trust Meetzo for safe, meaningful conversations.
-              </p>
-            </motion.div>
-
-            <div className="grid gap-8 md:grid-cols-3">
-              {testimonials.map((testimonial, index) => (
-                <motion.div
-                  key={testimonial.name}
-
-
-                  viewport={{ once: true, amount: 0 }}
-                  transition={{ duration: 0.5, delay: index * 0.1 }}
-                  className="relative rounded-2xl bg-surface-1 p-6 shadow-sm border border-border"
-                >
-                  <Quote className="absolute top-4 right-4 h-8 w-8 text-primary/20" />
-                  <div className="flex gap-1 mb-4">
-                    {[...Array(testimonial.rating)].map((_, i) => (
-                      <Star key={i} className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                    ))}
-                  </div>
-                  <p className="text-foreground mb-4">&ldquo;{testimonial.content}&rdquo;</p>
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                      <span className="text-sm font-semibold text-primary">
-                        {testimonial.name.charAt(0)}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="font-semibold text-foreground">{testimonial.name}</div>
-                      <div className="text-sm text-muted">{testimonial.role}</div>
-                    </div>
-                  </div>
                 </motion.div>
               ))}
             </div>
