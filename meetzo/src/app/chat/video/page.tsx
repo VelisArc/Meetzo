@@ -522,15 +522,6 @@ export default function VideoChat() {
     );
   }
 
-  if (profile.verificationStatus !== "verified") {
-    return (
-      <ChatAccessGate
-        title="Mandatory Identity Verification Required"
-        description="Meetzo has a strict zero-tolerance policy. You must complete identity verification before you can access the chat."
-      />
-    );
-  }
-
   if (profile.moderationStatus !== "clear") {
     return (
       <ChatAccessGate
