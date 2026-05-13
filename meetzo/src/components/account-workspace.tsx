@@ -587,7 +587,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
              </div>
            </div>
 
-           <nav className="flex flex-row gap-2 overflow-x-auto rounded-3xl border border-border bg-surface-1 p-3  lg:flex-col lg:overflow-visible">
+           <nav className="flex flex-row gap-2 overflow-x-auto rounded-3xl border border-border bg-surface-1 p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:overflow-visible">
               {SIDEBAR_NAV.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTabId === tab.id;
