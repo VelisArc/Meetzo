@@ -407,7 +407,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
           name: profile.fullName || user.displayName || "",
           email: user.email ?? profile.email ?? "",
         },
-        theme: { color: "#E94560" },
+        theme: { color: "#245F73" },
         modal: { ondismiss: () => setBillingPlanId(null) },
         handler: async (paymentResponse: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {
@@ -419,7 +419,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             const verifyData = (await verifyResponse.json().catch(() => null)) as { error?: string; message?: string } | null;
             if (!verifyResponse.ok) throw new Error(verifyData?.error || "Payment verification failed.");
             await refreshProfile();
-            setBillingMessage(verifyData?.message || "Premium strictly activated. Enjoy!");
+            setBillingMessage(verifyData?.message || "Premium activated.");
           } catch (error) {
             setBillingError(error instanceof Error ? error.message : "Payment verification failed.");
           } finally {
@@ -455,7 +455,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
   if (!isConfigured) {
     return (
       <div className="flex min-h-[80vh] items-center justify-center p-6">
-        <div className="rounded-3xl border border-border bg-surface-1 p-8 text-center ">
+        <div className="rounded-lg border border-border bg-surface-1 p-8 text-center shadow-[0_18px_50px_rgba(20,32,38,0.08)]">
            <h1 className="text-xl font-semibold text-foreground">Missing Configuration</h1>
            <p className="mt-2 text-muted">Add valid Firebase credentials to `.env.local` to continue.</p>
         </div>
@@ -477,19 +477,19 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
         <motion.div 
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md overflow-hidden rounded-[2.5rem] border border-border bg-surface-1  shadow-2xl"
+          className="w-full max-w-md overflow-hidden rounded-lg border border-border bg-surface-1 shadow-[0_24px_70px_rgba(20,32,38,0.1)]"
         >
           <div className="p-8 pb-6">
             <div className="mb-8 flex justify-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/20 text-primary shadow-[0_0_30px_rgba(233,69,96,0.2)]">
+              <div className="flex h-14 w-14 items-center justify-center rounded-md bg-primary/12 text-primary">
                 <User className="h-8 w-8" />
               </div>
             </div>
             <h1 className="text-center font-heading text-2xl font-semibold text-foreground">
-              {authMode === "register" ? "Create an Account" : "Welcome Back"}
+              {authMode === "register" ? "Create account" : "Welcome back"}
             </h1>
             <p className="mt-2 text-center text-sm text-muted">
-              {authMode === "register" ? "Join Meetzo to unlock global matched chat." : "Sign into your existing Meetzo hub."}
+              {authMode === "register" ? "Create your Meetzo profile for text and video chat." : "Sign into your existing Meetzo account."}
             </p>
           </div>
 
@@ -501,7 +501,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                   placeholder="Full Name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full rounded-2xl border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder-muted outline-none transition focus:border-primary focus:bg-surface-1"
+                  className="w-full rounded-md border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder:text-muted outline-none transition focus:border-primary focus:bg-surface-1"
                 />
               </div>
             )}
@@ -511,7 +511,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                 placeholder="Email Address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-2xl border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder-muted outline-none transition focus:border-primary focus:bg-surface-1"
+                className="w-full rounded-md border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder:text-muted outline-none transition focus:border-primary focus:bg-surface-1"
               />
             </div>
             <div>
@@ -520,20 +520,20 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-2xl border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder-muted outline-none transition focus:border-primary focus:bg-surface-1"
+                className="w-full rounded-md border border-border bg-surface-2 px-5 py-4 text-sm text-foreground placeholder:text-muted outline-none transition focus:border-primary focus:bg-surface-1"
               />
             </div>
 
-            {authError && <p className="rounded-xl bg-red-500/10 p-3 text-center text-sm font-medium text-red-400">{authError}</p>}
-            {authMessage && <p className="rounded-xl bg-emerald-500/10 p-3 text-center text-sm font-medium text-emerald-500">{authMessage}</p>}
+            {authError && <p className="rounded-md bg-red-500/10 p-3 text-center text-sm font-medium text-red-500">{authError}</p>}
+            {authMessage && <p className="rounded-md bg-emerald-500/10 p-3 text-center text-sm font-medium text-emerald-600">{authMessage}</p>}
             
             <button
               type="submit"
               disabled={submittingAuth}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-4 text-sm font-semibold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-md bg-primary px-5 py-4 text-sm font-semibold text-white transition hover:bg-[var(--primary-strong)] disabled:opacity-50"
             >
               {submittingAuth && <LoaderCircle className="h-4 w-4 animate-spin" />}
-              {authMode === "register" ? "Create Account" : "Sign In securely"}
+              {authMode === "register" ? "Create account" : "Sign in securely"}
             </button>
 
             <button
@@ -574,20 +574,20 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
       {/* LEFT SIDEBAR NAVIGATION */}
       <aside className="shrink-0 lg:w-64">
         <div className="sticky top-24 flex flex-col gap-6">
-           <div className="flex items-center gap-4 rounded-3xl border border-border bg-surface-1 p-5  shadow-xl">
-             <ProfileAvatar src={profile.avatarUrl} alt="Avatar" className="h-12 w-12 border-2 border-primary/30 shadow-lg" />
+           <div className="flex items-center gap-4 rounded-lg border border-border bg-surface-1 p-5 shadow-[0_16px_42px_rgba(20,32,38,0.08)]">
+             <ProfileAvatar src={profile.avatarUrl} alt="Avatar" className="h-12 w-12 border-2 border-primary/25 shadow-sm" />
              <div className="min-w-0 flex-1">
                <h2 className="truncate font-heading text-lg font-bold text-foreground">{profile.fullName || "User"}</h2>
                <div className={cn(
-                 "mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
-                 profile.isVerified ? "bg-emerald-500/10 text-emerald-400" : "bg-amber-500/10 text-amber-500"
+                 "mt-1 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase",
+                 profile.isVerified ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-600"
                )}>
                  {profile.isVerified ? "Verified" : profile.verificationStatus === "failed" ? "Not verified" : "Pending"}
                </div>
              </div>
            </div>
 
-           <nav className="flex flex-row gap-2 overflow-x-auto rounded-3xl border border-border bg-surface-1 p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:overflow-visible">
+           <nav className="flex flex-row gap-2 overflow-x-auto rounded-lg border border-border bg-surface-1 p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col lg:overflow-visible">
               {SIDEBAR_NAV.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTabId === tab.id;
@@ -595,12 +595,12 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                   <Link
                     key={tab.id}
                     href={tab.href}
-                    className="relative flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium transition-colors"
+                    className="relative flex items-center gap-3 rounded-md px-4 py-3 text-sm font-medium transition-colors"
                   >
                     {active && (
                        <motion.div 
                          layoutId="active-sidebar-tab"
-                         className="absolute inset-0 rounded-2xl bg-primary/15 shadow-[0_0_15px_rgba(233,69,96,0.15)]"
+                         className="absolute inset-0 rounded-md bg-primary/12"
                          initial={false}
                          transition={{ type: "spring", stiffness: 300, damping: 30 }}
                        />
@@ -617,7 +617,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
            <div className="hidden lg:block">
              <button
                 onClick={() => confirmSignOut ? signOutUser() : setConfirmSignOut(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface-1 px-4 py-3 text-sm font-medium text-muted transition hover:bg-red-500/10 hover:text-red-400"
+                className="flex w-full items-center justify-center gap-2 rounded-md border border-border bg-surface-1 px-4 py-3 text-sm font-medium text-muted transition hover:bg-red-500/10 hover:text-red-500"
               >
                 <LogOut className="h-4 w-4" />
                 {confirmSignOut ? "Click again to confirm" : "Sign Out"}
@@ -641,51 +641,49 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             {section === "overview" && (
               <>
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-                   <div className="rounded-3xl border border-border bg-surface-1 p-5 ">
-                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-cyan/20 text-secondary">
+                   <div className="rounded-lg border border-border bg-surface-1 p-5 shadow-sm">
+                     <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/12 text-primary">
                        <ScanFace className="h-5 w-5" />
                      </div>
-                     <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Identity</p>
+                     <p className="mt-4 text-xs font-semibold uppercase text-muted">Identity</p>
                      <p className="mt-1 text-xl font-bold text-foreground">{profile.isVerified ? "Verified" : profile.verificationStatus === "failed" ? "Retry needed" : "Pending"}</p>
                    </div>
-                   <div className="rounded-3xl border border-border bg-surface-1 p-5 ">
-                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-500">
+                   <div className="rounded-lg border border-border bg-surface-1 p-5 shadow-sm">
+                     <div className="flex h-10 w-10 items-center justify-center rounded-md bg-amber-500/12 text-amber-600">
                        <Crown className="h-5 w-5" />
                      </div>
-                     <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Plan Status</p>
+                     <p className="mt-4 text-xs font-semibold uppercase text-muted">Plan status</p>
                      <p className="mt-1 text-xl font-bold text-foreground">{profile.planTier === "free" ? "Free Tier" : "Premium"}</p>
                    </div>
-                   <div className="col-span-2 rounded-3xl border border-border bg-surface-1 p-5  md:col-span-1">
-                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/20 text-purple-400">
+                   <div className="col-span-2 rounded-lg border border-border bg-surface-1 p-5 shadow-sm md:col-span-1">
+                     <div className="flex h-10 w-10 items-center justify-center rounded-md bg-tertiary/12 text-tertiary">
                        <BadgeCheck className="h-5 w-5" />
                      </div>
-                     <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Profile Score</p>
+                     <p className="mt-4 text-xs font-semibold uppercase text-muted">Profile readiness</p>
                      <p className="mt-1 text-xl font-bold text-foreground">{readinessScore}% Complete</p>
                    </div>
                 </div>
 
                 {profile.moderationStatus !== "clear" && (
-                  <div className="rounded-3xl border border-red-500/20 bg-red-500/10 p-6 sm:p-8">
-                    <h3 className="font-heading text-xl font-bold text-red-400">Moderation Action Required</h3>
-                    <p className="mt-2 text-sm text-red-300">
+                  <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-6 sm:p-8">
+                    <h3 className="font-heading text-xl font-bold text-red-600">Moderation action required</h3>
+                    <p className="mt-2 text-sm text-red-600">
                       Your account has been flagged by our moderation team. You cannot join chats until this is resolved.
                     </p>
                   </div>
                 )}
 
-                <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
-                  <h3 className="font-heading text-xl font-bold text-foreground">Enter Matchmaking</h3>
-                  <p className="mt-2 text-sm text-muted">Interact with users globally through our secure real-time nodes.</p>
+                <div className="rounded-lg border border-border bg-surface-1 p-6 shadow-sm sm:p-8">
+                  <h3 className="font-heading text-xl font-bold text-foreground">Enter chat</h3>
+                  <p className="mt-2 text-sm text-muted">Choose the text or video lane attached to this account.</p>
                   
                   <div className="mt-6 grid gap-4 md:grid-cols-2">
-                    <Link href="/chat/text" className="group relative overflow-hidden rounded-2xl border border-border bg-surface-1 p-6 transition-all hover:border-primary/50 hover:shadow-[0_0_30px_rgba(233,69,96,0.1)]">
-                      <div className="absolute right-0 top-0 -mr-4 -mt-4 h-24 w-24 rounded-full bg-brand-cyan/10 blur-2xl transition-all group-hover:bg-brand-cyan/20" />
+                    <Link href="/chat/text" className="group relative overflow-hidden rounded-lg border border-border bg-background p-6 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_16px_36px_rgba(20,32,38,0.08)]">
                       <MessageSquare className="h-8 w-8 text-secondary" />
                       <p className="mt-4 text-lg font-bold text-foreground">Text Chat</p>
                       <p className="mt-2 text-sm text-muted">Private, instant messaging with verified & pending lanes.</p>
                     </Link>
-                    <Link href="/chat/video" className="group relative overflow-hidden rounded-2xl border border-border bg-surface-1 p-6 transition-all hover:border-primary/50 hover:shadow-[0_0_30px_rgba(233,69,96,0.1)]">
-                       <div className="absolute right-0 top-0 -mr-4 -mt-4 h-24 w-24 rounded-full bg-primary/10 blur-2xl transition-all group-hover:bg-primary/20" />
+                    <Link href="/chat/video" className="group relative overflow-hidden rounded-lg border border-border bg-background p-6 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_16px_36px_rgba(20,32,38,0.08)]">
                        <Video className="h-8 w-8 text-primary" />
                        <p className="mt-4 text-lg font-bold text-foreground">Video Chat</p>
                        <p className="mt-2 text-sm text-muted">Face-to-face secure connections exclusively for members.</p>
@@ -693,7 +691,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                   </div>
                 </div>
                 {moderationMessage && (
-                  <div className="rounded-2xl bg-red-500/10 p-5 border border-red-500/20">
+                  <div className="rounded-lg bg-red-500/10 p-5 border border-red-500/20">
                      <p className="font-semibold text-red-500">Moderation Alert</p>
                      <p className="mt-1 text-sm text-red-400">{moderationMessage}</p>
                   </div>
@@ -703,17 +701,17 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
             {/* IDENTITY SECTION */}
             {section === "identity" && (
-              <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
-                 <h2 className="font-heading text-2xl font-bold text-foreground">Secure Identity Setup</h2>
+              <div className="rounded-lg border border-border bg-surface-1 p-6 shadow-sm sm:p-8">
+                 <h2 className="font-heading text-2xl font-bold text-foreground">Identity setup</h2>
                  <p className="mt-2 text-sm text-muted">
                    {profile.isVerified
                      ? "Your identity is already approved. Verified lanes are now active on this account."
-                     : "We require verification to keep the platform free of bots. Pick a flow below."}
+                     : "Verification is optional and helps unlock verified matching. Pick a flow below when you are ready."}
                  </p>
                  
                  <div className="mt-8 space-y-6">
                     {profile.isVerified ? (
-                      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5">
+                      <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-5">
                         <div className="flex items-start gap-3">
                           <BadgeCheck className="mt-0.5 h-5 w-5 text-emerald-500" />
                           <div>
@@ -721,7 +719,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                             <p className="mt-1 text-sm text-muted">
                               Pending-only identity prompts are hidden now. You will stay inside the verified lane for matching.
                             </p>
-                            <p className="mt-3 text-xs uppercase tracking-[0.18em] text-emerald-500">
+                            <p className="mt-3 text-xs uppercase text-emerald-600">
                               {profile.verificationCompletedAt ? `Completed ${new Date(profile.verificationCompletedAt).toLocaleString()}` : "Verification synced"}
                             </p>
                           </div>
@@ -730,11 +728,11 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     ) : (
                       <>
                         <div>
-                          <label className="text-sm font-bold text-foreground uppercase tracking-wider">Target Identity</label>
+                          <label className="text-sm font-bold uppercase text-foreground">Profile gender</label>
                           <select
                             value={selectedGender}
                             onChange={(e) => setSelectedGender((e.target.value || "") as ProfileGender | "")}
-                            className="mt-3 block w-full rounded-2xl border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-brand-pink"
+                            className="mt-3 block w-full rounded-md border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary/25"
                           >
                              <option className="bg-surface-1 text-foreground" value="">Select gender profile...</option>
                              <option className="bg-surface-1 text-foreground" value="man">Man</option>
@@ -753,8 +751,8 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                                  key={mode.value}
                                  onClick={() => setVerificationMode(mode.value)}
                                  className={cn(
-                                   "relative overflow-hidden rounded-2xl border p-5 text-left transition-all",
-                                   active ? "border-primary bg-primary/10 shadow-[0_0_20px_rgba(233,69,96,0.15)]" : "border-border bg-surface-1 hover:border-border/80"
+                                   "relative overflow-hidden rounded-lg border p-5 text-left transition-all",
+                                   active ? "border-primary bg-primary/10 shadow-sm" : "border-border bg-background hover:border-primary/25"
                                  )}
                                >
                                  <Icon className={cn("h-6 w-6", active ? "text-primary" : "text-muted")} />
@@ -766,21 +764,21 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                         </div>
 
                         {profile.verificationStatus === "failed" ? (
-                          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-600">
+                          <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-600">
                             Last review was not accepted. Start a fresh verification to unlock verified matching.
                           </div>
                         ) : null}
 
-                        {identityError && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm font-medium text-red-500">{identityError}</p>}
+                        {identityError && <p className="rounded-md border border-red-500/20 bg-red-500/10 p-3 text-sm font-medium text-red-500">{identityError}</p>}
                         {identityMessage && <p className="text-sm font-medium text-secondary">{identityMessage}</p>}
 
                         <button
                           onClick={startIdentityFlow}
                           disabled={startingVerification || !selectedGender || profile.moderationStatus !== "clear"}
-                          className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-4 font-bold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
+                          className="mt-4 flex w-full items-center justify-center gap-2 rounded-md bg-primary px-6 py-4 font-bold text-white transition hover:bg-[var(--primary-strong)] disabled:opacity-50"
                         >
                           {startingVerification ? <LoaderCircle className="h-5 w-5 animate-spin" /> : null}
-                          Launch Verification Engine
+                          Start verification
                         </button>
                       </>
                     )}
@@ -790,12 +788,12 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
 
             {/* IDENTITY QR SECTION */}
             {section === "identity-qr" && (
-              <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
-                 <h2 className="font-heading text-2xl font-bold text-foreground">QR Sync Active</h2>
+              <div className="rounded-lg border border-border bg-surface-1 p-6 shadow-sm sm:p-8">
+                 <h2 className="font-heading text-2xl font-bold text-foreground">QR verification</h2>
                  <p className="mt-2 text-sm text-muted">Scan the QR with your mobile device to complete verification.</p>
 
                  <div className="mt-8 grid gap-8 md:grid-cols-[auto_1fr]">
-                    <div className="flex h-64 w-64 items-center justify-center rounded-3xl border border-border bg-white p-4 shadow-2xl">
+                    <div className="flex h-64 w-64 items-center justify-center rounded-lg border border-border bg-white p-4 shadow-[0_18px_55px_rgba(20,32,38,0.12)]">
                       {qrSession?.qrCodeDataUrl ? (
                          <Image src={qrSession.qrCodeDataUrl} alt="QR Code" width={240} height={240} className="rounded-xl" unoptimized />
                       ) : (
@@ -804,8 +802,8 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     </div>
                     
                     <div className="space-y-4">
-                      <div className="rounded-2xl border border-border bg-surface-1 p-5">
-                         <p className="text-xs font-bold uppercase tracking-wider text-muted">Live Sync Status</p>
+                      <div className="rounded-lg border border-border bg-background p-5">
+                         <p className="text-xs font-bold uppercase text-muted">Live sync status</p>
                          <p className="mt-2 text-sm text-secondary">{qrStatus || "Awaiting connection from mobile..."}</p>
                          {qrError && <p className="mt-2 text-sm text-red-400">{qrError}</p>}
                       </div>
@@ -814,14 +812,14 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                          <button
                            onClick={() => runnerUrl && window.open(runnerUrl, "_blank")}
                            disabled={!runnerUrl}
-                           className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
+                           className="flex flex-1 items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-[var(--primary-strong)] disabled:opacity-50"
                          >
                            <ExternalLink className="h-4 w-4" /> Open Link
                          </button>
                          <button
                            onClick={copyRunnerLink}
                            disabled={!runnerUrl}
-                           className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-surface-1 px-5 py-3 text-sm font-bold text-foreground transition hover:bg-slate-800 disabled:opacity-50"
+                           className="flex flex-1 items-center justify-center gap-2 rounded-md border border-border bg-surface-1 px-5 py-3 text-sm font-bold text-foreground transition hover:border-primary/35 disabled:opacity-50"
                          >
                            <Copy className="h-4 w-4" /> {copyState === "copied" ? "Copied!" : "Copy"}
                          </button>
@@ -834,14 +832,14 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
             {/* MEMBERSHIP SECTION */}
             {section === "membership" && (
               <div className="space-y-6">
-                 <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
+                 <div className="rounded-lg border border-border bg-surface-1 p-6 shadow-sm sm:p-8">
                    <div className="flex items-center gap-4">
-                     <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-300 shadow-lg shadow-amber-500/20">
-                       <Crown className="h-6 w-6 text-amber-950" />
+                     <div className="flex h-12 w-12 items-center justify-center rounded-md bg-amber-500/14 text-amber-700">
+                       <Crown className="h-6 w-6" />
                      </div>
                      <div>
                        <h2 className="font-heading text-2xl font-bold text-foreground">Premium Access</h2>
-                       <p className="text-sm text-muted">Unlock advanced gender filters and zero-wait queues.</p>
+                       <p className="text-sm text-muted">Unlock gender filters and premium reporting controls.</p>
                      </div>
                    </div>
                  </div>
@@ -851,7 +849,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                       const planId = plan.id as "premium_monthly" | "premium_yearly";
                       const isBusy = billingPlanId === planId;
                       return (
-                         <div key={plan.id} className="flex flex-col rounded-3xl border border-border bg-surface-1 p-6 shadow-xl transition hover:border-amber-500/50 hover:shadow-[0_0_30px_rgba(245,158,11,0.1)]">
+                         <div key={plan.id} className="flex flex-col rounded-lg border border-border bg-surface-1 p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-amber-500/45 hover:shadow-[0_16px_38px_rgba(20,32,38,0.08)]">
                            <h3 className="text-lg font-bold text-foreground">{plan.label}</h3>
                            <p className="mt-4 text-3xl font-extrabold text-primary">{plan.priceLabel}</p>
                            <p className="mt-4 min-h-[48px] text-sm leading-relaxed text-muted">{plan.description}</p>
@@ -860,7 +858,7 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                              <button
                                onClick={() => startPremiumCheckout(planId)}
                                disabled={isBusy}
-                               className="w-full rounded-2xl bg-white px-6 py-4 font-bold text-slate-900 transition hover:bg-white/90 disabled:opacity-50"
+                               className="w-full rounded-md bg-primary px-6 py-4 font-bold text-white transition hover:bg-[var(--primary-strong)] disabled:opacity-50"
                              >
                                {isBusy ? "Processing Secure Checkout..." : `Subscribe ${plan.shortLabel}`}
                              </button>
@@ -870,38 +868,38 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     })}
                  </div>
 
-                 {billingMessage && <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5 text-emerald-400">{billingMessage}</div>}
-                 {billingError && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-5 text-red-400">{billingError}</div>}
+                 {billingMessage && <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-5 text-emerald-600">{billingMessage}</div>}
+                 {billingError && <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-5 text-red-500">{billingError}</div>}
               </div>
             )}
 
             {/* SETTINGS SECTION */}
             {section === "settings" && (
-              <div className="rounded-3xl border border-border bg-surface-1 p-6  sm:p-8">
+              <div className="rounded-lg border border-border bg-surface-1 p-6 shadow-sm sm:p-8">
                  <h2 className="font-heading text-2xl font-bold text-foreground">Account Settings</h2>
                  <p className="mt-2 text-sm text-muted">Manage your profile details and private matching filters.</p>
                  
                  <div className="mt-8 space-y-6">
                     <div>
-                      <label className="text-xs font-bold text-muted uppercase tracking-wider">Display Name</label>
+                      <label className="text-xs font-bold uppercase text-muted">Display name</label>
                       <input
                         type="text"
                         value={editableName}
                         onChange={(e) => setEditableName(e.target.value)}
-                        className="mt-3 w-full rounded-2xl border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none focus:border-primary"
+                        className="mt-3 w-full rounded-md border border-border bg-background px-5 py-4 text-sm text-foreground outline-none focus:border-primary"
                       />
                     </div>
                     
                     <div>
                       <div className="flex items-center justify-between">
-                         <label className="text-xs font-bold text-muted uppercase tracking-wider">Target Match Preference</label>
-                         {!profile.canUseGenderFilter && <span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-500">Premium Only</span>}
+                         <label className="text-xs font-bold uppercase text-muted">Match preference</label>
+                         {!profile.canUseGenderFilter && <span className="rounded-md bg-amber-500/10 px-2 py-1 text-[10px] font-bold text-amber-600">Premium only</span>}
                       </div>
                       <select
                         value={profile.canUseGenderFilter ? editableMatchPreference : "everyone"}
                         onChange={(e) => setEditableMatchPreference(e.target.value as MatchPreference)}
                         disabled={!profile.canUseGenderFilter}
-                        className="mt-3 w-full rounded-2xl border border-border bg-surface-1 px-5 py-4 text-sm text-foreground outline-none disabled:opacity-50"
+                        className="mt-3 w-full rounded-md border border-border bg-background px-5 py-4 text-sm text-foreground outline-none disabled:opacity-50"
                       >
                          {matchPreferenceOptions.map((opt) => (
                            <option className="bg-surface-1" key={opt.value} value={opt.value}>{opt.label}</option>
@@ -914,9 +912,9 @@ export function AccountWorkspace({ section }: { section: WorkspaceSection }) {
                     <button
                       onClick={handleSaveSettings}
                       disabled={savingSettings}
-                      className="mt-2 inline-flex items-center gap-2 rounded-2xl bg-primary px-6 py-4 text-sm font-bold text-foreground transition hover:bg-primary/80 disabled:opacity-50"
+                      className="mt-2 inline-flex items-center gap-2 rounded-md bg-primary px-6 py-4 text-sm font-bold text-white transition hover:bg-[var(--primary-strong)] disabled:opacity-50"
                     >
-                      {savingSettings && <LoaderCircle className="h-4 w-4 animate-spin" />} Save Configuration
+                      {savingSettings && <LoaderCircle className="h-4 w-4 animate-spin" />} Save settings
                     </button>
                  </div>
               </div>

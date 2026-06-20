@@ -517,7 +517,7 @@ export default function TextChat() {
                             <div
                               className={`rounded-[22px] px-3.5 py-2.5 shadow-sm sm:px-4 sm:py-3 ${
                                 mine
-                                  ? "rounded-br-md bg-primary text-foreground"
+                                  ? "rounded-br-md bg-primary text-white"
                                   : "rounded-bl-md border border-border bg-surface-1 text-foreground"
                               }`}
                             >
@@ -590,7 +590,7 @@ export default function TextChat() {
               <button
                 type="submit"
                 disabled={!input.trim() || status !== "connected"}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-primary hover:bg-primary/80 text-foreground transition hover:bg-primary/80 disabled:opacity-50 sm:h-11 sm:w-11"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white transition hover:bg-[var(--primary-strong)] disabled:opacity-50 sm:h-11 sm:w-11"
               >
                 <Send className="h-4 w-4" />
               </button>

@@ -1,145 +1,114 @@
+import { ArrowUpRight, Mail, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+
 import { BrandLogo } from "@/components/brand-logo";
 import { policyNav, siteConfig } from "@/lib/site";
-import { ShieldCheck, Mail, ArrowUpRight } from "lucide-react";
 
 const productLinks = [
-  { href: "/account", label: "Account" },
+  { href: "/chat", label: "Chat hub" },
   { href: "/chat/text", label: "Text chat" },
   { href: "/chat/video", label: "Video chat" },
-  { href: "/account/identity", label: "Identity verification" },
+  { href: "/account/identity", label: "Identity" },
+  { href: "/account/membership", label: "Premium" },
 ] as const;
 
 const trustLinks = [
   { href: "/safety", label: "Safety center" },
   { href: "/trust-center", label: "Trust center" },
+  { href: "/community-guidelines", label: "Guidelines" },
   { href: "/data-requests", label: "Data requests" },
-  { href: "/accessibility", label: "Accessibility" },
-  { href: "/billing-policy", label: "Billing policy" },
 ] as const;
+
+function FooterLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="group inline-flex w-fit items-center gap-1 text-sm text-muted transition hover:text-foreground">
+      {label}
+      <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
+    </Link>
+  );
+}
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-surface-1 pt-16 pb-8">
-      <div className="mx-auto max-w-7xl px-6">
-        <div className="grid gap-12 lg:grid-cols-[1.5fr_0.8fr_0.8fr_1.2fr]">
-          {/* Brand Column */}
-          <div className="space-y-6">
-            <BrandLogo markClassName="h-12 w-12" titleClassName="text-2xl" taglineClassName="tracking-[0.2em]" />
-            <p className="max-w-md text-sm leading-7 text-muted">
-              Account-based random chat re-engineered. Experience separate text and video lanes, 
-              optional robust identity verification, and a completely transparent trust workflow 
-              designed exclusively for adults.
+    <footer className="border-t border-border bg-surface-1">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-14">
+        <div className="grid gap-10 lg:grid-cols-[1.25fr_0.7fr_0.7fr_0.9fr]">
+          <div>
+            <BrandLogo markClassName="h-10 w-10" titleClassName="text-xl" />
+            <p className="mt-5 max-w-md text-sm leading-7 text-muted">
+              Account-based text and video chat for adults, with optional identity verification, premium filters,
+              reporting, and policy pages that match the product flow.
             </p>
-            <div className="space-y-3 pt-2">
-              <a 
-                href={`mailto:${siteConfig.supportEmail}`} 
-                className="flex items-center gap-3 text-sm text-muted transition-colors hover:text-primary group"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 border border-border group-hover:border-primary/30 transition-colors">
+            <div className="mt-6 grid gap-3 text-sm">
+              <a href={`mailto:${siteConfig.supportEmail}`} className="group inline-flex items-center gap-3 text-muted transition hover:text-foreground">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface-2 text-primary">
                   <Mail className="h-4 w-4" />
-                </div>
-                <span>{siteConfig.supportEmail}</span>
+                </span>
+                {siteConfig.supportEmail}
               </a>
-              <a 
-                href={`mailto:${siteConfig.abuseEmail}`} 
-                className="flex items-center gap-3 text-sm text-muted transition-colors hover:text-primary group"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 border border-border group-hover:border-primary/30 transition-colors">
+              <a href={`mailto:${siteConfig.abuseEmail}`} className="group inline-flex items-center gap-3 text-muted transition hover:text-foreground">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface-2 text-accent">
                   <ShieldCheck className="h-4 w-4" />
-                </div>
-                <span>{siteConfig.abuseEmail}</span>
+                </span>
+                {siteConfig.abuseEmail}
               </a>
             </div>
           </div>
 
-          {/* Product Links */}
-          <div className="space-y-6">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">Product</h2>
-            <div className="flex flex-col gap-3 text-sm text-muted">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Product</h2>
+            <div className="mt-4 flex flex-col gap-3">
               {productLinks.map((link) => (
-                <Link 
-                  key={link.href} 
-                  href={link.href} 
-                  className="w-fit transition-colors hover:text-foreground flex items-center gap-1 group"
-                >
-                  {link.label}
-                  <span className="opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0">
-                    <ArrowUpRight className="h-3 w-3 text-primary" />
-                  </span>
-                </Link>
+                <FooterLink key={link.href} {...link} />
               ))}
             </div>
           </div>
 
-          {/* Policy Links */}
-          <div className="space-y-6">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">Policies</h2>
-            <div className="flex flex-col gap-3 text-sm text-muted">
-              {policyNav.map((link) => (
-                <Link 
-                  key={link.href} 
-                  href={link.href} 
-                  className="w-fit transition-colors hover:text-foreground flex items-center gap-1 group"
-                >
-                  {link.label}
-                  <span className="opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0">
-                    <ArrowUpRight className="h-3 w-3 text-secondary" />
-                  </span>
-                </Link>
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Policies</h2>
+            <div className="mt-4 flex flex-col gap-3">
+              {policyNav.slice(0, 6).map((link) => (
+                <FooterLink key={link.href} {...link} />
               ))}
             </div>
           </div>
 
-          {/* Trust Banner Links */}
-          <div className="space-y-6">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">Trust Ecosystem</h2>
-            <div className="flex flex-wrap gap-2 text-sm text-muted">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">Trust</h2>
+            <div className="mt-4 grid gap-2">
               {trustLinks.map((link) => (
-                <Link 
-                  key={link.href} 
-                  href={link.href} 
-                  className="rounded-full border border-border bg-surface-2 px-4 py-2 transition-all hover:bg-surface-1 hover:text-foreground hover:border-primary/30"
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm font-medium text-muted transition hover:border-primary/30 hover:bg-surface-1 hover:text-foreground"
                 >
                   {link.label}
                 </Link>
               ))}
             </div>
-            
-            <div className="mt-6 flex flex-col gap-3">
-              <div className="rounded-xl border border-border bg-surface-2 p-4 relative overflow-hidden group hover:border-primary/20 transition-colors">
-                <div className="absolute top-0 left-0 w-1 h-full bg-primary transition-all group-hover:w-1.5" />
-                <p className="text-xs leading-relaxed text-muted">
-                  <strong className="text-foreground">Adults Only.</strong> Verified status significantly 
-                  reduces risk, but prioritize personal boundaries. Never share private financial or 
-                  sensitive contact data.
-                </p>
-              </div>
-              <div className="rounded-xl border border-border bg-surface-2 p-4 relative overflow-hidden group hover:border-secondary/20 transition-colors">
-                <div className="absolute top-0 left-0 w-1 h-full bg-secondary transition-all group-hover:w-1.5" />
-                <p className="text-xs leading-relaxed text-muted">
-                  <strong className="text-foreground">Self-Identified.</strong> Gender filters rely 
-                  completely on your self-selected profile data. We never use arbitrary facial analysis 
-                  to determine identity.
-                </p>
-              </div>
-            </div>
+            <p className="mt-5 rounded-md border border-border bg-background p-4 text-xs leading-6 text-muted">
+              Adults only. Keep personal, financial, and sensitive contact details out of stranger conversations.
+            </p>
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="mt-16 flex flex-col gap-6 border-t border-border pt-8 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted">
-            &copy; {new Date().getFullYear()} Meetzo Network. 
-            <span className="hidden sm:inline text-border mx-2">|</span> 
-            <span className="block sm:inline mt-1 sm:mt-0">Policy update: {siteConfig.legalLastUpdated}</span>
+        <div className="mt-10 flex flex-col gap-4 border-t border-border pt-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            &copy; {new Date().getFullYear()} Meetzo. Policy update: {siteConfig.legalLastUpdated}.
           </p>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted">
-            <Link href="/privacy" className="transition-colors hover:text-foreground">Privacy</Link>
-            <Link href="/terms" className="transition-colors hover:text-foreground">Terms</Link>
-            <Link href="/billing-policy" className="transition-colors hover:text-foreground">Billing policy</Link>
-            <Link href="/community-guidelines" className="transition-colors hover:text-foreground">Guidelines</Link>
-            <Link href="/trust-center" className="transition-colors hover:text-foreground">Trust</Link>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <Link href="/privacy" className="transition hover:text-foreground">
+              Privacy
+            </Link>
+            <Link href="/terms" className="transition hover:text-foreground">
+              Terms
+            </Link>
+            <Link href="/billing-policy" className="transition hover:text-foreground">
+              Billing
+            </Link>
+            <Link href="/cookies" className="transition hover:text-foreground">
+              Cookies
+            </Link>
           </div>
         </div>
       </div>

@@ -57,10 +57,8 @@ export const metadata: Metadata = {
   referrer: "origin-when-cross-origin",
   keywords: [
     "account based random chat",
-    "verified random chat",
     "adult random chat",
     "random video call",
-    "verified stranger chat",
     "safe stranger chat",
     "text chat",
     "video chat",
@@ -70,21 +68,12 @@ export const metadata: Metadata = {
     "safety-focused chat",
     "random text chat",
     "random video chat",
-    "anonymous chat",
     "secure video chat",
     "face verification",
     "adult chat platform",
-    "safe online dating",
-    "verified profiles",
-    "private video call",
-    "random stranger chat",
-    "omegle alternative",
-    "chatroulette alternative",
     "meet new people online",
     "premium random chat",
     "real people chat app",
-    "identity checked chat",
-    "safe online conversation platform",
   ],
   robots: {
     index: true,
@@ -138,13 +127,10 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  verification: {
-    google: "your-google-verification-code",
-  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fafafa",
+  themeColor: "#f7f9fb",
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,
@@ -165,11 +151,6 @@ const organizationData = {
   name: siteConfig.name,
   url: siteConfig.url,
   logo: `${siteConfig.url}/brand/meetzo-mark.png`,
-  sameAs: [
-    "https://twitter.com/meetzo",
-    "https://facebook.com/meetzo",
-    "https://instagram.com/meetzo",
-  ],
   contactPoint: {
     "@type": "ContactPoint",
     email: siteConfig.supportEmail,
@@ -195,12 +176,7 @@ const softwareAppData = {
   offers: {
     "@type": "Offer",
     price: "0",
-    priceCurrency: "USD",
-  },
-  aggregateRating: {
-    "@type": "AggregateRating",
-    ratingValue: "4.5",
-    ratingCount: "1000",
+    priceCurrency: "INR",
   },
   featureList: [
     "Account-based text chat",

@@ -620,7 +620,7 @@ export default function VideoChat() {
           </header>
 
               {localStream ? (
-            <div className="absolute bottom-[4.4rem] right-2.5 z-20 w-20 overflow-hidden rounded-[20px] border border-white/15 bg-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.42)] sm:bottom-22 sm:right-4 sm:w-36 sm:rounded-[24px]">
+            <div className="absolute bottom-[4.4rem] right-2.5 z-20 w-20 overflow-hidden rounded-lg border border-white/15 bg-slate-950 shadow-[0_18px_50px_rgba(15,23,42,0.42)] sm:bottom-24 sm:right-4 sm:w-36">
               <div className="relative">
                 <video
                   ref={localVideoRef}
@@ -632,8 +632,8 @@ export default function VideoChat() {
                 />
                 {isVideoOff ? (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/95">
-                    <VideoOff className="h-5 w-5 text-foreground/50" />
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground/50">Off</span>
+                    <VideoOff className="h-5 w-5 text-white/60" />
+                    <span className="text-[10px] font-semibold uppercase text-white/60">Off</span>
                   </div>
                 ) : null}
               </div>
@@ -645,14 +645,14 @@ export default function VideoChat() {
               {status === "idle" && !localStream ? (
                 <button
                   onClick={() => startMediaAndMatch()}
-                  className="flex max-w-[19rem] flex-col items-center gap-4 rounded-[28px] border border-white/12 bg-surface-1 px-6 py-7 backdrop-blur-xl transition hover:border-white/20 hover:bg-surface-1 sm:max-w-md sm:rounded-[30px] sm:px-8 sm:py-8"
+                className="flex max-w-[19rem] flex-col items-center gap-4 rounded-lg border border-white/18 bg-white/90 px-6 py-7 text-foreground shadow-[0_22px_70px_rgba(15,23,42,0.22)] backdrop-blur-xl transition hover:border-white/30 hover:bg-white sm:max-w-md sm:px-8 sm:py-8"
                 >
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-1  text-foreground sm:h-16 sm:w-16">
                     <Camera className="h-8 w-8" />
                   </div>
                   <div className="space-y-2">
                     <span className="block text-xl font-semibold sm:text-lg">Allow camera and start</span>
-                    <p className="text-sm leading-6 text-foreground/70">
+                    <p className="text-sm leading-6 text-muted">
                       Grant access once and the rest of the screen stays focused on the live stage.
                     </p>
                   </div>
@@ -662,8 +662,8 @@ export default function VideoChat() {
                   <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-border bg-surface-1 backdrop-blur-xl sm:mb-5 sm:h-16 sm:w-16">
                     <Activity className="h-7 w-7 animate-spin text-foreground" />
                   </div>
-                  <p className="font-heading text-xl font-semibold tracking-wide text-foreground sm:text-lg">{statusText}</p>
-                  <p className="mt-2 max-w-md text-sm leading-6 text-foreground/70 sm:mt-3">
+                  <p className="font-heading text-xl font-semibold text-white sm:text-lg">{statusText}</p>
+                  <p className="mt-2 max-w-md text-sm leading-6 text-white/75 sm:mt-3">
                     {verificationLane === "verified"
                       ? "Only verified video users are searched here."
                       : "Only pending signed-in video users are searched here."}
@@ -671,7 +671,7 @@ export default function VideoChat() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-5">
-                  <p className="font-heading text-lg font-semibold text-foreground">{statusText}</p>
+                  <p className="font-heading text-lg font-semibold text-white">{statusText}</p>
                   <button
                     onClick={() => moveToNextMatch()}
                     disabled={!localStream}

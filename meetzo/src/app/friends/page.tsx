@@ -1,28 +1,44 @@
-import FriendsList from '@/components/friends/FriendsList';
-import Link from 'next/link';
+import { ArrowRight, MessageSquare, Users } from "lucide-react";
+import Link from "next/link";
+
+import FriendsList from "@/components/friends/FriendsList";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
 
 export default function FriendsPage() {
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pt-24 pb-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto flex flex-col md:flex-row gap-8 items-start justify-center">
-        <div className="w-full md:w-auto flex-shrink-0 flex justify-center">
-          <FriendsList />
-        </div>
-        <div className="flex-1 w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl p-8 shadow-xl border border-gray-200 dark:border-gray-800 flex flex-col items-center justify-center text-center h-[600px]">
-          <div className="w-20 h-20 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-full flex items-center justify-center mb-6">
-             <svg className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-             </svg>
+    <div className="min-h-screen bg-background text-foreground">
+      <SiteHeader />
+      <main className="mx-auto grid max-w-7xl gap-6 px-4 pb-16 pt-28 sm:px-6 lg:grid-cols-[0.48fr_1fr] lg:pt-32">
+        <FriendsList />
+        <section className="rounded-lg border border-border bg-surface-1 p-6 shadow-[0_18px_50px_rgba(20,32,38,0.08)]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-md bg-surface-2 text-primary">
+            <Users className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Connect with People</h2>
-          <p className="text-gray-500 dark:text-gray-400 mb-8 max-w-sm">
-            Find your friends, make new connections, and start chatting securely with End-to-End Encryption.
+          <h1 className="mt-6 font-heading text-3xl font-semibold text-foreground">Saved connections are being kept honest.</h1>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-muted">
+            The old static list has been removed. Meetzo will show real saved contacts here only when the product has live
+            contact storage and user controls connected.
           </p>
-          <Link href="/chat" className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl transition-all shadow-md hover:shadow-lg">
-            Go to Chat
-          </Link>
-        </div>
-      </div>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <Link
+              href="/chat"
+              className="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--primary-strong)]"
+            >
+              Open chat hub
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/chat/text"
+              className="focus-ring inline-flex items-center justify-center gap-2 rounded-md border border-border bg-background px-5 py-3 text-sm font-semibold text-foreground transition hover:border-primary/35"
+            >
+              Text chat
+              <MessageSquare className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

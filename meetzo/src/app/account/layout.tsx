@@ -10,7 +10,7 @@ export default function AccountLayout({ children }: { children: ReactNode }) {
         <Suspense
           fallback={
             <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-8">
-              <div className="border border-glass-border bg-glass backdrop-blur-xl px-5 py-6 text-sm text-muted shadow-[0_18px_50px_rgba(15,23,42,0.05)]">
+              <div className="rounded-lg border border-border bg-surface-1 px-5 py-6 text-sm text-muted shadow-[0_18px_50px_rgba(20,32,38,0.08)]">
                 Loading workspace...
               </div>
             </div>

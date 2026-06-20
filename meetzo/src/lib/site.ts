@@ -12,9 +12,9 @@ function normalizeSiteUrl(rawUrl: string): string {
 
 export const siteConfig = {
   name: "Meetzo",
-  title: "Meetzo | Verified random chat for adults with text chat, video chat, and identity verification.",
+  title: "Meetzo | Account-based text and video chat for adults.",
   description:
-    "Meetzo is a verified random chat platform for adults with account-based text chat, video chat, optional identity verification, premium filters, safer matching lanes, and privacy-focused controls.",
+    "Meetzo is an account-based real-time chat platform for adults with text chat, video chat, optional identity verification, premium filters, reporting, and privacy-focused controls.",
   url: normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.meetzo.online"),
   socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "wss://ws.meetzo.online/realtime",
   supportEmail: "support@meetzo.online",
@@ -26,13 +26,11 @@ export const siteConfig = {
 } as const;
 
 export const primaryNav = [
-  { href: "/#features", label: "Features" },
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#faq", label: "FAQ" },
-  { href: "/account", label: "Account" },
-  { href: "/safety", label: "Safety" },
-  { href: "/friends", label: "Friends" },
+  { href: "/#experience", label: "Experience" },
+  { href: "/#safety-model", label: "Safety" },
+  { href: "/#plans", label: "Premium" },
   { href: "/chat", label: "Chat" },
+  { href: "/account", label: "Account" },
 ] as const;
 
 export const policyNav = [

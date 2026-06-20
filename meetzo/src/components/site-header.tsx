@@ -1,14 +1,13 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
+import { LogIn, Menu, MessageSquare, ShieldCheck, Sparkles, Video, X } from "lucide-react";
 import Link from "next/link";
-import { ShieldCheck, Sparkles, LogIn, MessageSquare, Video } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState } from "react";
 
 import { useAppAuth } from "@/components/auth-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { primaryNav } from "@/lib/site";
-import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
 
 export function SiteHeader() {
   const { user } = useAppAuth();
@@ -16,211 +15,187 @@ export function SiteHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    window.addEventListener("scroll", handleScroll);
+    const handleScroll = () => setScrolled(window.scrollY > 12);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const primaryAction = user
+    ? { href: "/chat/text", label: "Text chat", icon: MessageSquare }
+    : { href: "/account", label: "Create account", icon: Sparkles };
+  const PrimaryIcon = primaryAction.icon;
+
   return (
     <>
-      <header 
-        className={`fixed inset-x-0 top-0 z-[60] transition-all duration-300 ${
-          scrolled 
-            ? "border-b border-border bg-background/80 backdrop-blur-xl py-3 shadow-sm" 
-            : "border-b border-transparent bg-transparent py-5"
+      <header
+        className={`fixed inset-x-0 top-0 z-[60] border-b transition-all duration-300 ${
+          scrolled
+            ? "border-border bg-background/88 py-3 shadow-[0_10px_35px_rgba(20,32,38,0.08)] backdrop-blur-xl"
+            : "border-transparent bg-background/55 py-4 backdrop-blur-md"
         }`}
       >
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 sm:px-6">
-          <motion.div 
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <Link href="/" className="transition-opacity hover:opacity-80 block">
-              <BrandLogo markClassName="h-10 w-10 sm:h-12 sm:w-12 transition-transform hover:scale-105" titleClassName="sm:text-xl" taglineClassName="tracking-[0.2em]" />
-            </Link>
-          </motion.div>
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link href="/" className="focus-ring rounded-md">
+            <BrandLogo markClassName="h-9 w-9" titleClassName="text-lg" showTagline={false} />
+          </Link>
 
-          {/* Desktop Nav */}
-          <motion.nav 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="hidden items-center gap-8 text-sm font-medium lg:flex"
-          >
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
             {primaryNav.map((item) => (
-              <Link 
-                key={item.href} 
-                href={item.href} 
-                className="text-muted transition-colors hover:text-foreground relative group"
+              <Link
+                key={item.href}
+                href={item.href}
+                className="focus-ring rounded-md px-3 py-2 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-foreground"
               >
                 {item.label}
-                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full rounded-full"></span>
               </Link>
             ))}
-          </motion.nav>
+          </nav>
 
-          {/* User Actions & Mobile Toggle */}
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="flex items-center gap-3 lg:gap-4"
-          >
+          <div className="flex items-center gap-2">
             <Link
               href="/safety"
-              className="hidden items-center gap-2 rounded-full border border-border bg-surface-1 px-4 py-2 text-sm font-medium text-muted transition-all hover:bg-surface-2 hover:text-foreground sm:inline-flex"
+              className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-sm font-medium text-muted transition hover:border-[var(--border-strong)] hover:text-foreground sm:inline-flex"
             >
               <ShieldCheck className="h-4 w-4 text-secondary" />
-              <span>Safety</span>
+              Safety
             </Link>
-            
+
             {user ? (
-              <>
-                <Link
-                  href="/chat/video"
-                  className="hidden items-center gap-2 rounded-full border border-accent/20 bg-accent/10 px-4 py-2 text-sm font-semibold text-accent transition-all hover:bg-accent/20 sm:inline-flex"
-                >
-                  <Video className="h-4 w-4" />
-                  <span>Video</span>
-                </Link>
-                <Link
-                  href="/chat/text"
-                  className="hidden sm:inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white transition-all hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  <span>Text Chat</span>
-                </Link>
-              </>
+              <Link
+                href="/chat/video"
+                className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-accent/40 hover:text-accent sm:inline-flex"
+              >
+                <Video className="h-4 w-4" />
+                Video
+              </Link>
             ) : (
-              <>
-                <Link
-                  href="/account"
-                  className="hidden items-center gap-2 rounded-full border border-border bg-surface-1 px-4 py-2 text-sm font-semibold text-muted transition-all hover:bg-surface-2 hover:text-foreground lg:inline-flex"
-                >
-                  <LogIn className="h-4 w-4" />
-                  <span>Sign in</span>
-                </Link>
-                <Link
-                  href="/account"
-                  className="hidden sm:inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white transition-all hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  <span>Get Started</span>
-                </Link>
-              </>
+              <Link
+                href="/account"
+                className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-primary/35 hover:text-primary md:inline-flex"
+              >
+                <LogIn className="h-4 w-4" />
+                Sign in
+              </Link>
             )}
 
-            {/* Mobile menu button */}
+            <Link
+              href={primaryAction.href}
+              className="focus-ring hidden items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-[0_12px_26px_rgba(36,95,115,0.22)] transition hover:bg-[var(--primary-strong)] sm:inline-flex"
+            >
+              <PrimaryIcon className="h-4 w-4" />
+              {primaryAction.label}
+            </Link>
+
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden rounded-full p-2 text-foreground bg-surface-1 border border-border hover:bg-surface-2 transition-colors"
+              className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface-1 text-foreground transition hover:bg-surface-2 lg:hidden"
+              aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-          </motion.div>
+          </div>
         </div>
       </header>
 
-      {/* Mobile Menu Panel */}
       <AnimatePresence>
-        {mobileMenuOpen && (
+        {mobileMenuOpen ? (
           <>
-            <motion.div
+            <motion.button
+              type="button"
+              aria-label="Close menu overlay"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-[60] bg-background/60 backdrop-blur-sm lg:hidden"
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 z-[70] bg-slate-950/20 backdrop-blur-sm lg:hidden"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <motion.div
+            <motion.aside
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
-              transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="fixed inset-y-0 right-0 z-[70] w-full max-w-sm border-l border-border bg-surface-1 p-6 shadow-xl lg:hidden flex flex-col"
+              transition={{ duration: 0.28, ease: "easeOut" }}
+              className="fixed inset-y-0 right-0 z-[80] flex w-full max-w-sm flex-col border-l border-border bg-surface-1 p-5 shadow-2xl lg:hidden"
             >
-              <div className="flex items-center justify-between pb-4 border-b border-border">
-                <BrandLogo markClassName="h-8 w-8" titleClassName="text-lg" showTagline={false} />
+              <div className="flex items-center justify-between border-b border-border pb-4">
+                <BrandLogo markClassName="h-9 w-9" titleClassName="text-lg" showTagline={false} />
                 <button
+                  type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-full bg-surface-2 p-2 text-muted hover:text-foreground transition-colors"
+                  className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface-2 text-foreground"
+                  aria-label="Close menu"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="mt-8 flex flex-col gap-6 flex-1">
-                <nav className="flex flex-col gap-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted">Navigation</p>
-                  {primaryNav.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="text-lg font-medium text-foreground hover:text-primary transition-colors"
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
+              <nav className="mt-6 flex flex-col gap-2" aria-label="Mobile navigation">
+                {primaryNav.map((item) => (
                   <Link
-                    href="/safety"
+                    key={item.href}
+                    href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-lg font-medium text-foreground hover:text-primary transition-colors flex items-center gap-2 mt-4"
+                    className="focus-ring rounded-md px-3 py-3 text-base font-semibold text-foreground transition hover:bg-surface-2"
                   >
-                    <ShieldCheck className="h-5 w-5 text-secondary" />
-                    Safety Center
+                    {item.label}
                   </Link>
-                </nav>
+                ))}
+                <Link
+                  href="/safety"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="focus-ring mt-2 inline-flex items-center gap-2 rounded-md px-3 py-3 text-base font-semibold text-foreground transition hover:bg-surface-2"
+                >
+                  <ShieldCheck className="h-5 w-5 text-secondary" />
+                  Safety center
+                </Link>
+              </nav>
 
-                <div className="mt-auto flex flex-col gap-3 pb-4">
-                   {user ? (
-                    <>
-                      <Link
-                        href="/chat/video"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center justify-center gap-2 rounded-xl border border-accent/20 bg-accent/10 px-4 py-4 text-sm font-semibold text-accent transition-all hover:bg-accent/20"
-                      >
-                        <Video className="h-4 w-4" />
-                        <span>Video Chat</span>
-                      </Link>
-                      <Link
-                        href="/chat/text"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-4 text-sm font-semibold text-white transition-all hover:bg-primary/90"
-                      >
-                        <MessageSquare className="h-4 w-4" />
-                        <span>Text Chat</span>
-                      </Link>
-                    </>
-                  ) : (
-                    <>
-                      <Link
-                        href="/account"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-4 py-4 text-sm font-semibold text-foreground transition-all hover:bg-surface-1"
-                      >
-                        <LogIn className="h-4 w-4" />
-                        <span>Sign in</span>
-                      </Link>
-                      <Link
-                        href="/account"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-4 text-sm font-semibold text-white transition-all hover:bg-primary/90"
-                      >
-                        <Sparkles className="h-4 w-4" />
-                        <span>Create Account</span>
-                      </Link>
-                    </>
-                  )}
-                </div>
+              <div className="mt-auto grid gap-3 border-t border-border pt-5">
+                {user ? (
+                  <>
+                    <Link
+                      href="/chat/video"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="focus-ring inline-flex items-center justify-center gap-2 rounded-md border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground"
+                    >
+                      <Video className="h-4 w-4" />
+                      Video chat
+                    </Link>
+                    <Link
+                      href="/chat/text"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-white"
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                      Text chat
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/account"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="focus-ring inline-flex items-center justify-center gap-2 rounded-md border border-border bg-surface-2 px-4 py-3 text-sm font-semibold text-foreground"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      Sign in
+                    </Link>
+                    <Link
+                      href="/account"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-white"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                      Create account
+                    </Link>
+                  </>
+                )}
               </div>
-            </motion.div>
+            </motion.aside>
           </>
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );

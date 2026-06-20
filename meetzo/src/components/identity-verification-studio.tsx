@@ -550,7 +550,7 @@ export function IdentityVerificationStudio({
                   type="button"
                   onClick={saveIdentityDetails}
                   disabled={verificationBlocked || savingIdentity || !selectedGender}
-                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-4 inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {savingIdentity ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
                   {savingIdentity ? "Saving..." : "Save details"}
@@ -639,7 +639,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={refreshSessionStatus}
                     disabled={!session || refreshingSession}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {refreshingSession ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
                     Refresh status
@@ -648,7 +648,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={copyPrivateLink}
                     disabled={!sessionLink}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Copy className="h-4 w-4" />
                     {copyState === "copied" ? "Copied" : copyState === "failed" ? "Copy failed" : "Copy link"}
@@ -657,7 +657,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={clearSessionWorkspace}
                     disabled={!session && !sessionLink && !qrCodeDataUrl}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RotateCcw className="h-4 w-4" />
                     Clear workspace
@@ -685,7 +685,7 @@ export function IdentityVerificationStudio({
                     type="button"
                     onClick={openPrivateLink}
                     disabled={!sessionLink}
-                    className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ExternalLink className="h-4 w-4" />
                     Open in new tab

@@ -6,7 +6,7 @@ import { siteConfig } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Billing, Payments, and Refund Policy",
   description:
-    "Learn how Meetzo handles premium memberships, Stripe checkout, payment verification, renewals, cancellations, pricing transparency, and refund requests.",
+    "Learn how Meetzo handles premium memberships, Razorpay checkout, payment verification, renewals, cancellations, pricing transparency, and refund requests.",
 };
 
 const sections: LegalSection[] = [
@@ -27,12 +27,12 @@ const sections: LegalSection[] = [
     ],
   },
   {
-    title: "Payment processor and Stripe",
+    title: "Payment processor and Razorpay",
     body: [
-      "Meetzo uses Stripe or a comparable payment service provider to create secure payment orders, display checkout interfaces, confirm transaction status, and return payment identifiers needed for membership activation.",
-      "When Stripe is used, your card, UPI, wallet, banking, or other supported payment details are handled through the payment provider's secure flow rather than being stored directly by Meetzo. Meetzo may still receive transaction metadata such as order identifiers, payment identifiers, currency, amount, status, and timestamps for billing operations, support, fraud prevention, and compliance.",
+      "Meetzo uses Razorpay or a comparable payment service provider to create secure payment orders, display checkout interfaces, confirm transaction status, and return payment identifiers needed for membership activation.",
+      "When Razorpay is used, your card, UPI, wallet, banking, or other supported payment details are handled through the payment provider's secure flow rather than being stored directly by Meetzo. Meetzo may still receive transaction metadata such as order identifiers, payment identifiers, currency, amount, status, and timestamps for billing operations, support, fraud prevention, and compliance.",
     ],
-    note: "Where Stripe or another provider applies its own customer-facing terms, privacy notice, dispute handling rules, or supported payment-method requirements, those provider terms may also apply to the transaction.",
+    note: "Where Razorpay or another provider applies its own customer-facing terms, privacy notice, dispute handling rules, or supported payment-method requirements, those provider terms may also apply to the transaction.",
   },
   {
     title: "How checkout works",
@@ -118,24 +118,12 @@ const sections: LegalSection[] = [
 
 export default function BillingPolicyPage() {
   return (
-    <>
-      <LegalPage
+    <LegalPage
       eyebrow="Billing Policy"
       title="A clearer billing and payments policy for Meetzo premium memberships."
-      description="This policy explains how Meetzo premium plans, Stripe checkout, payment verification, refunds, cancellations, and support handling work."
+      description="This policy explains how Meetzo premium plans, Razorpay checkout, payment verification, refunds, cancellations, and support handling work."
       lastUpdated={siteConfig.legalLastUpdated}
       sections={sections}
     />
-
-      <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-800">
-        <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Expanded Billing Policy Details</h2>
-        <p className="mb-4 text-gray-600 dark:text-gray-300">Transparent Subscription and Payment Terms: All transactions are securely processed through our certified payment gateways. Subscriptions automatically renew unless canceled, and refund requests are handled on a case-by-case basis.</p>
-        <p className="mb-4 text-gray-600 dark:text-gray-300">In addition to the core principles outlined above, it is crucial to understand the nuanced ways in which these policies apply to your daily interaction with our platform. We continuously monitor industry best practices and regulatory updates to ensure that our approach remains at the forefront of digital safety and compliance. This ongoing commitment requires us to regularly update our internal protocols and public-facing guidelines.</p>
-        <p className="mb-4 text-gray-600 dark:text-gray-300">Furthermore, we encourage all users to actively participate in maintaining the integrity of our community. By familiarizing yourself thoroughly with these comprehensive guidelines, you contribute to a more secure, respectful, and enjoyable environment for everyone. We believe that transparency is a two-way street, and we are dedicated to providing you with the clarity and detail necessary to make informed decisions about your digital footprint.</p>
-        <p className="mb-4 text-gray-600 dark:text-gray-300">Our dedicated compliance team works tirelessly to interpret complex legal frameworks and translate them into actionable, easily understandable policies. This involves rigorous collaboration with external legal counsel, privacy advocates, and security experts. The result is a robust set of rules designed not to restrict your freedom, but to protect it by establishing clear boundaries and expectations.</p>
-        <p className="mb-4 text-gray-600 dark:text-gray-300">Should you require further clarification on any specific point within this document, our support channels remain open and ready to assist. We prioritize clear communication and aim to resolve any ambiguities swiftly. Thank you for taking the time to review these vital operational details.</p>
-      </div>
-
-    </>
   );
 }

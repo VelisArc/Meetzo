@@ -10,25 +10,25 @@ type ChatAccessGateProps = {
 
 export function ChatAccessGate({ title, description }: ChatAccessGateProps) {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#f7f3ee] px-4 py-12 text-slate-900">
-      <div className="w-full max-w-xl rounded-[2rem] border border-glass-border bg-glass backdrop-blur-xl p-5 shadow-[0_24px_70px_rgba(15,23,42,0.08)] md:p-10">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#f1d9cf] bg-[#fff4ef] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#ad4f37]">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-12 text-foreground">
+      <div className="w-full max-w-xl rounded-lg border border-border bg-surface-1 p-6 shadow-[0_18px_55px_rgba(20,32,38,0.09)] md:p-9">
+        <div className="inline-flex items-center gap-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm font-semibold text-primary">
           <ShieldCheck className="h-4 w-4" />
-          Access Restricted
+          Access restricted
         </div>
-        <h1 className="mt-6 font-heading text-xl font-semibold tracking-tight text-slate-900 font-medium md:text-lg">{title}</h1>
+        <h1 className="mt-6 font-heading text-2xl font-semibold text-foreground">{title}</h1>
         <p className="mt-4 text-sm leading-7 text-muted">{description}</p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <Link
             href="/account"
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-pink hover:bg-brand-pink/80 px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-pink/80"
+            className="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-semibold text-white transition hover:bg-[var(--primary-strong)]"
           >
             Open account
             <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
             href="/"
-            className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-glass backdrop-blur-xl px-6 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-100"
+            className="focus-ring inline-flex items-center justify-center rounded-md border border-border bg-background px-6 py-3 text-sm font-semibold text-foreground transition hover:border-primary/35"
           >
             Back to home
           </Link>

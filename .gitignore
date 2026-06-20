@@ -1,6 +1,8 @@
 rzp-key.local.csv
 *.log
 gcm-diagnose.log
+.jules/
+.qoder/
 meetzo/node_modules/
 meetzo/server/node_modules/
 meetzo/.next/

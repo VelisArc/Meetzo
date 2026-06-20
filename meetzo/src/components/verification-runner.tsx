@@ -746,7 +746,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                      void startCamera();
                    }}
                    disabled={!sessionReady || submitting || preparingPhoto || !browserHasCameraAccess}
-                   className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                   className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                  >
                    <Camera className="h-4 w-4" />
                    {cameraReady ? "Capture live photo" : "Start camera for live photo"}
@@ -817,7 +817,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                     }
                   }}
                 disabled={!sessionReady || submitting || !browserHasCameraAccess}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {cameraFacingMode === "user" ? "Use rear camera" : "Use front camera"}
               </button>
@@ -825,7 +825,7 @@ export function VerificationRunner({ sessionId }: VerificationRunnerProps) {
                 type="button"
                 onClick={() => void startCamera()}
                 disabled={!sessionReady || submitting || !browserHasCameraAccess}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1  px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-white/10/5 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-1 px-5 py-3 text-sm font-semibold text-foreground transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Camera className="h-4 w-4" />
                 {cameraReady ? "Restart camera" : "Start camera"}

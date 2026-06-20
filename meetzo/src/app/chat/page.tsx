@@ -1,17 +1,17 @@
-import ChatSystem from '@/components/chat/ChatSystem';
-import FriendsList from '@/components/friends/FriendsList';
+import ChatSystem from "@/components/chat/ChatSystem";
+import FriendsList from "@/components/friends/FriendsList";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
 
 export default function ChatPage() {
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] pt-24 pb-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-6 items-start justify-center">
-        <div className="hidden md:block w-full max-w-[320px] flex-shrink-0">
-          <FriendsList />
-        </div>
-        <div className="flex-1 w-full flex justify-center">
-          <ChatSystem />
-        </div>
-      </div>
+    <div className="min-h-screen bg-background text-foreground">
+      <SiteHeader />
+      <main className="mx-auto grid max-w-7xl gap-6 px-4 pb-16 pt-28 sm:px-6 lg:grid-cols-[1fr_0.46fr] lg:pt-32">
+        <ChatSystem />
+        <FriendsList />
+      </main>
+      <SiteFooter />
     </div>
   );
 }
