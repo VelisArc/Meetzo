@@ -108,73 +108,112 @@ const faqItems = [
 function HeroBackdrop() {
   return (
     <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
-      <div className="absolute inset-x-0 top-0 h-full bg-[linear-gradient(180deg,rgba(247,249,251,0.68),rgba(247,249,251,0.9)_62%,rgba(247,249,251,1))]" />
-      <div className="absolute left-1/2 top-28 hidden w-[64rem] -translate-x-1/2 gap-4 opacity-55 blur-[0.2px] md:grid md:grid-cols-[1fr_0.82fr]">
-        <div className="premium-panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border bg-surface-1/80 px-4 py-3">
-            <div className="flex items-center gap-3">
-              <Image src="/brand/meetzo-mark.png" alt="" width={36} height={36} className="h-9 w-9 object-contain" />
-              <div>
-                <div className="h-3 w-28 rounded-sm bg-foreground/18" />
-                <div className="mt-2 h-2 w-20 rounded-sm bg-foreground/10" />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <span className="h-8 w-8 rounded-md bg-surface-2" />
-              <span className="h-8 w-8 rounded-md bg-surface-2" />
-              <span className="h-8 w-8 rounded-md bg-primary/18" />
-            </div>
+      <div className="absolute inset-x-0 top-0 h-full bg-[linear-gradient(180deg,rgba(255,255,255,0.62),rgba(247,249,251,0.96)_56%,rgba(247,249,251,1))]" />
+      <div className="absolute inset-x-0 top-24 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-border to-transparent" />
+    </div>
+  );
+}
+
+function HeroShowcase() {
+  const accountStates = [
+    { label: "Identity", value: "Pending lane", tone: "bg-secondary/18 text-secondary" },
+    { label: "Text chat", value: "Ready", tone: "bg-primary/14 text-primary" },
+    { label: "Premium", value: "Inactive", tone: "bg-surface-2 text-muted" },
+  ] as const;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 22 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.55, delay: 0.24 }}
+      className="mt-12 w-full overflow-hidden rounded-lg border border-border bg-surface-1/95 text-left shadow-[0_22px_60px_rgba(20,32,38,0.09)] backdrop-blur"
+    >
+      <div className="flex flex-col gap-4 border-b border-border bg-surface-1 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex items-center gap-3">
+          <Image src="/brand/meetzo-mark.png" alt="" width={40} height={40} className="h-10 w-10 object-contain" />
+          <div>
+            <p className="text-sm font-semibold text-foreground">Meetzo workspace</p>
+            <p className="text-xs text-muted">Account, chat, safety, and plan state in one place</p>
           </div>
-          <div className="grid min-h-[330px] grid-cols-[0.86fr_1fr] gap-4 p-4">
-            <div className="space-y-3">
-              {["Identity pending", "Text lane ready", "Premium inactive"].map((item, index) => (
-                <div key={item} className="rounded-md border border-border bg-surface-1 p-3 shadow-sm">
-                  <div className="flex items-center gap-2">
-                    <span className={`h-8 w-8 rounded-md ${index === 1 ? "bg-primary/16" : "bg-surface-2"}`} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-foreground">{item}</p>
-                      <div className="mt-2 h-2 w-full rounded-sm bg-surface-3" />
-                    </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <span className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold text-muted">
+            18+ access
+          </span>
+          <span className="rounded-md border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+            Live lanes
+          </span>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-[0.42fr_0.58fr]">
+        <div className="border-b border-border bg-background p-4 sm:p-5 lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase text-muted">Account state</p>
+              <p className="mt-1 text-lg font-semibold text-foreground">Clean access control</p>
+            </div>
+            <ShieldCheck className="h-5 w-5 text-primary" />
+          </div>
+
+          <div className="mt-5 grid gap-3">
+            {accountStates.map((item) => (
+              <div key={item.label} className="rounded-md border border-border bg-surface-1 p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{item.label}</p>
+                    <p className="text-xs text-muted">{item.value}</p>
                   </div>
+                  <span className={`rounded-md px-2.5 py-1 text-xs font-semibold ${item.tone}`}>Active</span>
                 </div>
-              ))}
-            </div>
-            <div className="rounded-md border border-border bg-background p-4">
-              <div className="mb-5 flex items-center justify-between">
-                <div>
-                  <div className="h-3 w-24 rounded-sm bg-foreground/18" />
-                  <div className="mt-2 h-2 w-32 rounded-sm bg-foreground/10" />
-                </div>
-                <span className="h-9 w-9 rounded-md bg-secondary/22" />
               </div>
-              <div className="space-y-3">
-                <div className="ml-auto h-10 w-52 rounded-md bg-primary/18" />
-                <div className="h-10 w-44 rounded-md bg-surface-1 shadow-sm" />
-                <div className="ml-auto h-10 w-48 rounded-md bg-primary/16" />
-                <div className="h-10 w-56 rounded-md bg-surface-1 shadow-sm" />
-              </div>
-            </div>
+            ))}
           </div>
         </div>
 
-        <div className="premium-panel mt-16 overflow-hidden">
-          <div className="aspect-[4/5] bg-slate-950">
-            <div className="flex h-full flex-col justify-between p-4">
-              <div className="flex items-center justify-between rounded-md border border-white/12 bg-white/10 px-3 py-2 text-white backdrop-blur">
+        <div className="grid md:grid-cols-[1.05fr_0.95fr]">
+          <div className="min-h-[310px] border-b border-border bg-surface-1 p-4 sm:p-5 md:border-b-0 md:border-r">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase text-muted">Text lane</p>
+                <p className="mt-1 text-lg font-semibold text-foreground">Conversation controls</p>
+              </div>
+              <MessageSquare className="h-5 w-5 text-primary" />
+            </div>
+
+            <div className="mt-6 space-y-3">
+              <div className="ml-auto max-w-[78%] rounded-md bg-primary px-4 py-3 text-sm font-medium text-white">
+                Match opened from signed-in account.
+              </div>
+              <div className="max-w-[82%] rounded-md border border-border bg-background px-4 py-3 text-sm font-medium text-muted">
+                Report and plan controls stay attached.
+              </div>
+              <div className="ml-auto max-w-[72%] rounded-md bg-primary/12 px-4 py-3 text-sm font-semibold text-primary">
+                Ready for next chat.
+              </div>
+            </div>
+          </div>
+
+          <div className="min-h-[310px] bg-[#111a22] p-4 text-white sm:p-5">
+            <div className="flex h-full flex-col justify-between gap-6">
+              <div className="flex items-center justify-between rounded-md border border-white/14 bg-white/10 px-3 py-2 backdrop-blur">
                 <span className="text-xs font-semibold">Video lane</span>
                 <Camera className="h-4 w-4" />
               </div>
               <div className="ml-auto h-28 w-20 rounded-md border border-white/20 bg-white/14" />
               <div className="grid grid-cols-4 gap-2">
-                {["", "", "", ""].map((_, index) => (
-                  <span key={index} className="h-10 rounded-md bg-white/12" />
+                {["Mic", "Cam", "Next", "Report"].map((item) => (
+                  <span key={item} className="rounded-md bg-white/10 px-2 py-2 text-center text-[11px] font-semibold text-white/78">
+                    {item}
+                  </span>
                 ))}
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -212,9 +251,9 @@ export default function Home() {
           <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }} />
         ))}
 
-        <section className="relative min-h-[720px] overflow-hidden px-4 pb-16 pt-32 sm:px-6 lg:pt-36">
+        <section className="relative overflow-hidden px-4 pb-14 pt-28 sm:px-6 lg:pt-32">
           <HeroBackdrop />
-          <div className="relative mx-auto flex max-w-5xl flex-col items-center text-center">
+          <div className="relative mx-auto flex max-w-7xl flex-col items-center text-center">
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -229,7 +268,7 @@ export default function Home() {
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.06 }}
-              className="mt-7 max-w-4xl font-heading text-5xl font-semibold leading-[1.05] text-foreground sm:text-6xl lg:text-7xl"
+              className="mt-7 max-w-4xl font-heading text-5xl font-semibold leading-[1.05] text-foreground sm:text-6xl"
             >
               Meetzo
             </motion.h1>
@@ -266,7 +305,9 @@ export default function Home() {
               </Link>
             </motion.div>
 
-            <div className="mt-12 grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <HeroShowcase />
+
+            <div className="mt-5 grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {proofPoints.map((item) => {
                 const Icon = item.icon;
                 return (
