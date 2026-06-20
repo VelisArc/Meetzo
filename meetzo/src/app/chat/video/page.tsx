@@ -6,10 +6,13 @@ import {
   AlertTriangle,
   ArrowLeft,
   Camera,
+  Clock3,
   FastForward,
+  LogOut,
   Mic,
   MicOff,
   ShieldCheck,
+  TimerReset,
   Video as VideoIcon,
   VideoOff,
 } from "lucide-react";
@@ -23,6 +26,7 @@ import { SafetyAgreementModal } from "@/components/safety-agreement-modal";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { ReportDialog } from "@/components/report-dialog";
 import { showToast } from "@/components/toast";
+import { formatElapsedTime, formatWaitTime, getElapsedSeconds, normalizeTimestamp } from "@/lib/chat-session";
 import { socket } from "@/lib/socket";
 import { matchPreferenceOptions, type MatchPreference } from "@/types/profile";
 
@@ -30,10 +34,23 @@ type VideoStatus = "idle" | "requesting" | "searching" | "connected";
 
 type ActiveMatch = {
   uid: string | null;
+  roomId?: string;
   fullName?: string | null;
   avatarUrl?: string | null;
   planTier?: string | null;
   verified?: boolean;
+  matchedAt?: number;
+  waitMs?: number;
+  lane?: "verified" | "pending";
+  preference?: MatchPreference;
+};
+
+type LastVideoSession = {
+  matchName: string;
+  endedReason: string;
+  endedAt: number;
+  durationSeconds: number;
+  waitMs?: number;
 };
 
 function syncVideoElementStream(video: HTMLVideoElement | null, stream: MediaStream | null) {
@@ -73,12 +90,18 @@ export default function VideoChat() {
   const [reportOpen, setReportOpen] = useState(false);
   const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
   const [activeMatch, setActiveMatch] = useState<ActiveMatch | null>(null);
+  const [queuedAt, setQueuedAt] = useState<number | null>(null);
+  const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
+  const [lastSession, setLastSession] = useState<LastVideoSession | null>(null);
 
   const localStreamRef = useRef<MediaStream | null>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const peerRef = useRef<Peer.Instance | null>(null);
   const resumeOnReconnectRef = useRef(false);
+  const activeMatchRef = useRef<ActiveMatch | null>(activeMatch);
+  const sessionStartedAtRef = useRef<number | null>(sessionStartedAt);
   const matchPreference = draftMatchPreference ?? profile?.matchPreference ?? "everyone";
   const canUseGenderFilter = Boolean(profile?.canUseGenderFilter);
   const canSubmitReports = Boolean(profile?.canUseSpecialReports);
@@ -92,6 +115,8 @@ export default function VideoChat() {
   profileRef.current = profile;
   verificationLaneRef.current = verificationLane;
   reconnectPreferenceRef.current = effectiveMatchPreference;
+  activeMatchRef.current = activeMatch;
+  sessionStartedAtRef.current = sessionStartedAt;
 
   useEffect(() => {
     if (typeof document === "undefined") {
@@ -107,6 +132,35 @@ export default function VideoChat() {
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overflow = previousBodyOverflow;
     };
+  }, []);
+
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const finalizeActiveSession = useCallback((endedReason: string, endedAt = Date.now(), durationMs?: number) => {
+    const startedAt = sessionStartedAtRef.current;
+    const currentMatch = activeMatchRef.current;
+
+    if (startedAt && currentMatch) {
+      setLastSession({
+        matchName:
+          currentMatch.fullName?.trim() ||
+          (currentMatch.verified ? "Verified match" : "Pending match"),
+        endedReason,
+        endedAt,
+        durationSeconds:
+          typeof durationMs === "number" && Number.isFinite(durationMs)
+            ? Math.max(0, Math.floor(durationMs / 1000))
+            : getElapsedSeconds(startedAt, endedAt),
+        waitMs: currentMatch.waitMs,
+      });
+    }
+
+    sessionStartedAtRef.current = null;
+    setSessionStartedAt(null);
   }, []);
 
   const buildQueuePayload = useCallback((nextPreference = reconnectPreferenceRef.current) => {
@@ -235,11 +289,15 @@ export default function VideoChat() {
 
   async function startMediaAndMatch(nextPreference = effectiveMatchPreference) {
     try {
+      finalizeActiveSession("You started a new video search.");
       resumeOnReconnectRef.current = true;
       reconnectPreferenceRef.current = nextPreference;
+      const nextQueuedAt = Date.now();
       setStatus("requesting");
       setStatusText("Requesting camera and microphone access...");
       setActiveMatch(null);
+      activeMatchRef.current = null;
+      setQueuedAt(nextQueuedAt);
 
       await ensureLocalStream();
 
@@ -268,6 +326,8 @@ export default function VideoChat() {
         : "Searching for another pending video match...",
     nextPreference = effectiveMatchPreference,
   ) {
+    finalizeActiveSession("You moved to the next match.");
+
     if (!localStreamRef.current) {
       resumeOnReconnectRef.current = false;
       setStatus("idle");
@@ -277,8 +337,10 @@ export default function VideoChat() {
 
     destroyPeer();
     setActiveMatch(null);
+    activeMatchRef.current = null;
     resumeOnReconnectRef.current = true;
     reconnectPreferenceRef.current = nextPreference;
+    setQueuedAt(Date.now());
 
     if (!socket.connected) {
       socket.connect();
@@ -289,6 +351,26 @@ export default function VideoChat() {
 
     setStatus("searching");
     setStatusText(message);
+  }
+
+  function endVideoSession() {
+    finalizeActiveSession("You ended the video chat.");
+    destroyPeer();
+    resumeOnReconnectRef.current = false;
+    socket.emit("next");
+    socket.disconnect();
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    localStreamRef.current = null;
+    setLocalStream(null);
+    setActiveMatch(null);
+    activeMatchRef.current = null;
+    setQueuedAt(null);
+    setStatus("idle");
+    setStatusText(
+      verificationLane === "verified"
+        ? "Video chat ended. Allow camera access to start another verified lane session."
+        : "Video chat ended. Allow camera access to start another pending lane session.",
+    );
   }
 
   function toggleMute() {
@@ -367,9 +449,10 @@ export default function VideoChat() {
       return;
     }
 
-    function handleWaiting(data: { message?: string }) {
+    function handleWaiting(data: { message?: string; queuedAt?: number }) {
       resumeOnReconnectRef.current = true;
       setStatus("searching");
+      setQueuedAt(normalizeTimestamp(data.queuedAt));
       setStatusText(
         data.message ||
           (verificationLaneRef.current === "verified"
@@ -379,7 +462,12 @@ export default function VideoChat() {
     }
 
     function handleMatchFound(data: {
+      roomId?: string;
       initiator?: boolean;
+      matchedAt?: number;
+      waitMs?: number;
+      lane?: "verified" | "pending";
+      preference?: MatchPreference;
       stranger?: {
         uid?: string | null;
         fullName?: string | null;
@@ -396,15 +484,28 @@ export default function VideoChat() {
         return;
       }
 
-      setStatus("connected");
-      setStatusText(data.stranger?.verified ? "Verified live match connected" : "Pending live match connected");
-      setActiveMatch({
+      const matchedAt = normalizeTimestamp(data.matchedAt);
+      const nextMatch = {
         uid: data.stranger?.uid ?? null,
+        roomId: data.roomId,
         fullName: data.stranger?.fullName ?? null,
         avatarUrl: data.stranger?.avatarUrl ?? null,
         planTier: data.stranger?.planTier ?? null,
         verified: Boolean(data.stranger?.verified),
-      });
+        matchedAt,
+        waitMs: typeof data.waitMs === "number" ? data.waitMs : undefined,
+        lane: data.lane,
+        preference: data.preference,
+      } satisfies ActiveMatch;
+
+      setStatus("connected");
+      setStatusText(data.stranger?.verified ? "Verified live match connected" : "Pending live match connected");
+      setQueuedAt(null);
+      setSessionStartedAt(matchedAt);
+      setLastSession(null);
+      setActiveMatch(nextMatch);
+      sessionStartedAtRef.current = matchedAt;
+      activeMatchRef.current = nextMatch;
       setupPeer(Boolean(data.initiator), stream);
     }
 
@@ -415,6 +516,7 @@ export default function VideoChat() {
 
       setStatus("searching");
       setStatusText("Realtime connection restored. Finding a video match...");
+      setQueuedAt(Date.now());
       emitJoinQueue(reconnectPreferenceRef.current);
     }
 
@@ -424,10 +526,12 @@ export default function VideoChat() {
       }
     }
 
-    function handleStrangerDisconnected() {
+    function handleStrangerDisconnected(data?: { endedAt?: number; durationMs?: number }) {
       destroyPeer();
+      finalizeActiveSession("The other person left.", normalizeTimestamp(data?.endedAt), data?.durationMs);
       resumeOnReconnectRef.current = false;
       setActiveMatch(null);
+      activeMatchRef.current = null;
       setStatus("idle");
       setStatusText("The other person left. Tap Next to meet someone new.");
       showToast("Match left the chat", "info");
@@ -443,8 +547,11 @@ export default function VideoChat() {
 
     function handleQueueError(data: { message?: string }) {
       destroyPeer();
+      finalizeActiveSession("Queue closed the session.");
       resumeOnReconnectRef.current = false;
       setActiveMatch(null);
+      activeMatchRef.current = null;
+      setQueuedAt(null);
       setStatus("idle");
       setStatusText(data.message || "We could not place you into the video queue.");
       showToast(data.message || "Queue error", "error");
@@ -452,8 +559,11 @@ export default function VideoChat() {
 
     function handleSessionReplaced(data: { message?: string }) {
       destroyPeer();
+      finalizeActiveSession("Session replaced on another device.");
       resumeOnReconnectRef.current = false;
       setActiveMatch(null);
+      activeMatchRef.current = null;
+      setQueuedAt(null);
       setStatus("idle");
       setStatusText(data.message || "This account joined from another device. You were removed from video chat.");
       socket.disconnect();
@@ -465,7 +575,10 @@ export default function VideoChat() {
       }
 
       destroyPeer();
+      finalizeActiveSession("Realtime connection dropped.");
       setActiveMatch(null);
+      activeMatchRef.current = null;
+      setQueuedAt(Date.now());
       setStatus("searching");
       setStatusText("Connection lost. Reconnecting you to the video queue...");
     }
@@ -490,6 +603,7 @@ export default function VideoChat() {
       socket.off("disconnect", handleDisconnect);
       socket.off("queue_error", handleQueueError);
       socket.off("session_replaced", handleSessionReplaced);
+      finalizeActiveSession("Video page closed.");
       destroyPeer();
       localStreamRef.current?.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
@@ -497,7 +611,7 @@ export default function VideoChat() {
       resumeOnReconnectRef.current = false;
       socket.disconnect();
     };
-  }, [emitJoinQueue, profile?.moderationStatus, user?.uid]);
+  }, [emitJoinQueue, finalizeActiveSession, profile?.moderationStatus, user?.uid]);
 
   useEffect(() => {
     if (status === "idle" && !localStreamRef.current) {
@@ -541,6 +655,18 @@ export default function VideoChat() {
       : status === "searching" || status === "requesting"
         ? "Searching for the next person"
         : "Ready when you are";
+  const liveDuration = getElapsedSeconds(sessionStartedAt, now);
+  const waitingDuration = status === "searching" || status === "requesting" ? getElapsedSeconds(queuedAt, now) : 0;
+  const reportContext = [
+    "mode: video",
+    `room: ${activeMatch?.roomId ?? "unknown"}`,
+    `lane: ${activeMatch?.lane ?? verificationLane}`,
+    `call_time: ${formatElapsedTime(liveDuration)}`,
+    `queue_wait: ${formatWaitTime(activeMatch?.waitMs)}`,
+    `quality: ${videoQuality}`,
+    `mic: ${isMuted ? "muted" : "on"}`,
+    `camera: ${isVideoOff ? "off" : "on"}`,
+  ].join("\n");
 
   if (!agreedToSafety) {
     return <SafetyAgreementModal onAgree={() => setAgreedToSafety(true)} />;
@@ -582,6 +708,14 @@ export default function VideoChat() {
                 <div className="rounded-full border border-border bg-surface-1  px-3 py-1.5 text-[11px] font-medium whitespace-nowrap text-foreground/70 sm:min-w-[180px] sm:flex-1 sm:px-4 sm:py-2 sm:text-xs">
                   <span className="sm:hidden">{compactStatusLabel}</span>
                   <span className="hidden sm:inline">{status === "connected" ? "Live match active" : statusText}</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-1 px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap text-foreground sm:py-2 sm:text-xs">
+                  <Clock3 className="h-3.5 w-3.5 text-primary" />
+                  {status === "connected" ? formatElapsedTime(liveDuration) : `Wait ${formatElapsedTime(waitingDuration)}`}
+                </div>
+                <div className="hidden items-center gap-1.5 rounded-full border border-border bg-surface-1 px-3 py-2 text-xs font-semibold whitespace-nowrap text-foreground md:inline-flex">
+                  <TimerReset className="h-3.5 w-3.5 text-secondary" />
+                  {formatWaitTime(activeMatch?.waitMs ?? lastSession?.waitMs)}
                 </div>
                 <div className="flex min-w-[148px] items-center gap-2 rounded-full border border-border bg-surface-1  px-2 py-1.5 sm:min-w-[190px] sm:max-w-full sm:gap-3">
                   <ProfileAvatar src={activeMatch?.avatarUrl} alt={matchName} seed={activeMatch?.uid} className="h-8 w-8 border-border bg-surface-1  text-foreground/70 sm:h-9 sm:w-9" />
@@ -640,6 +774,15 @@ export default function VideoChat() {
             </div>
           ) : null}
 
+          {lastSession && status !== "connected" ? (
+            <div className="absolute inset-x-2.5 top-28 z-20 mx-auto max-w-2xl rounded-md border border-white/20 bg-surface-1/92 px-4 py-3 text-sm text-muted shadow-[0_18px_50px_rgba(15,23,42,0.24)] backdrop-blur sm:inset-x-4 sm:top-24">
+              Last call with <span className="font-semibold text-foreground">{lastSession.matchName}</span> lasted{" "}
+              <span className="font-semibold text-foreground">{formatElapsedTime(lastSession.durationSeconds)}</span>, waited{" "}
+              <span className="font-semibold text-foreground">{formatWaitTime(lastSession.waitMs)}</span>, and ended because{" "}
+              {lastSession.endedReason.toLowerCase()}
+            </div>
+          ) : null}
+
           {status !== "connected" ? (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-5 text-center text-foreground sm:px-6">
               {status === "idle" && !localStream ? (
@@ -686,9 +829,14 @@ export default function VideoChat() {
 
           <footer className="absolute inset-x-0 bottom-0 z-20 border-t border-border bg-surface-1/80 ">
             <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-2.5 py-2 sm:px-4 sm:py-3">
-              <Link href="/community-guidelines" className="text-xs font-medium text-foreground/70 transition hover:text-foreground">
-                Rules
-              </Link>
+              <div className="min-w-0">
+                <Link href="/community-guidelines" className="text-xs font-medium text-foreground/70 transition hover:text-foreground">
+                  Rules
+                </Link>
+                <p className="hidden text-xs font-semibold text-foreground sm:block">
+                  {status === "connected" ? `Call ${formatElapsedTime(liveDuration)}` : `Wait ${formatElapsedTime(waitingDuration)}`}
+                </p>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={toggleMute}
@@ -733,6 +881,15 @@ export default function VideoChat() {
                   <FastForward className="h-4 w-4" />
                   Next
                 </button>
+
+                <button
+                  onClick={endVideoSession}
+                  disabled={status === "idle" && !localStream}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-surface-1 px-4 text-sm font-semibold text-muted transition hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:gap-2 sm:px-5"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span className="hidden sm:inline">End</span>
+                </button>
               </div>
             </div>
           </footer>
@@ -745,6 +902,7 @@ export default function VideoChat() {
         targetUid={activeMatch?.uid ?? null}
         isPremium={canSubmitReports}
         mode="video"
+        context={reportContext}
         onClose={() => setReportOpen(false)}
         onSubmitted={() => moveToNextMatch("Report submitted. Finding someone new...")}
       />

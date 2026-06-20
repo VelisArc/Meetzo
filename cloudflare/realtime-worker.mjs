@@ -40,6 +40,10 @@ function areUsersCompatible(requester, candidate) {
   );
 }
 
+function getLane(user) {
+  return user?.profile?.verified ? "verified" : "pending";
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -103,6 +107,8 @@ export class RealtimeHub {
       id: socketId,
       room: null,
       mode: null,
+      queuedAt: null,
+      sessionStartedAt: null,
       connectedAt: Date.now(),
       lastSeenAt: Date.now(),
       profile: {
@@ -158,6 +164,7 @@ export class RealtimeHub {
           ? {
               ...data,
               text: typeof data.text === "string" ? data.text.slice(0, 2000) : data.text,
+              sentAt: Date.now(),
             }
           : data,
       );
@@ -304,25 +311,37 @@ export class RealtimeHub {
 
     if (!user.room) {
       user.mode = null;
+      user.queuedAt = null;
+      user.sessionStartedAt = null;
       return;
     }
 
     const roomId = user.room;
+    const endedAt = Date.now();
 
     for (const [clientId, client] of this.connectedUsers) {
       if (client.room !== roomId) {
         continue;
       }
 
+      const durationMs = client.sessionStartedAt ? Math.max(0, endedAt - client.sessionStartedAt) : 0;
       client.room = null;
+      client.mode = null;
+      client.queuedAt = null;
+      client.sessionStartedAt = null;
 
       if (clientId !== socketId) {
-        this.send(clientId, "stranger_disconnected");
+        this.send(clientId, "stranger_disconnected", {
+          endedAt,
+          durationMs,
+        });
       }
     }
 
     user.room = null;
     user.mode = null;
+    user.queuedAt = null;
+    user.sessionStartedAt = null;
   }
 
   handleRelayToRoom(socketId, event, payload, transform) {
@@ -382,6 +401,7 @@ export class RealtimeHub {
 
     this.leaveChat(socketId);
     user.mode = mode;
+    user.queuedAt = Date.now();
 
     const queue = this.getQueue(mode);
 
@@ -397,6 +417,12 @@ export class RealtimeHub {
     if (!stranger) {
       queue.add(socketId);
       this.send(socketId, "waiting", {
+        queuedAt: user.queuedAt,
+        queueSize: queue.size,
+        position: queue.size,
+        lane: getLane(user),
+        mode,
+        preference: user.filters.preferredGender,
         message:
           mode === "video"
             ? user.profile.verified
@@ -417,17 +443,35 @@ export class RealtimeHub {
       return;
     }
 
+    const matchedAt = Date.now();
+    const userWaitMs = user.queuedAt ? Math.max(0, matchedAt - user.queuedAt) : 0;
+    const strangerWaitMs = stranger.queuedAt ? Math.max(0, matchedAt - stranger.queuedAt) : 0;
+
     user.room = roomId;
     stranger.room = roomId;
+    user.sessionStartedAt = matchedAt;
+    stranger.sessionStartedAt = matchedAt;
+    user.queuedAt = null;
+    stranger.queuedAt = null;
 
     this.send(socketId, "match_found", {
       roomId,
       initiator: true,
+      matchedAt,
+      waitMs: userWaitMs,
+      lane: getLane(user),
+      mode,
+      preference: user.filters.preferredGender,
       stranger: stranger.profile,
     });
     this.send(stranger.id, "match_found", {
       roomId,
       initiator: false,
+      matchedAt,
+      waitMs: strangerWaitMs,
+      lane: getLane(stranger),
+      mode,
+      preference: stranger.filters.preferredGender,
       stranger: user.profile,
     });
   }

@@ -87,6 +87,10 @@ function areUsersCompatible(requester, candidate) {
   );
 }
 
+function getLane(user) {
+  return user?.profile?.verified ? 'verified' : 'pending';
+}
+
 function getMemorySnapshot() {
   const usage = process.memoryUsage();
 
@@ -180,31 +184,43 @@ function leaveChat(socketId) {
 
   if (!user.room) {
     user.mode = null;
+    user.queuedAt = null;
+    user.sessionStartedAt = null;
     return;
   }
 
   const roomId = user.room;
   const socketsInRoom = io.sockets.adapter.rooms.get(roomId);
+  const endedAt = Date.now();
 
   if (socketsInRoom) {
     for (const clientId of [...socketsInRoom]) {
       const client = connectedUsers.get(clientId);
       const clientSocket = io.sockets.sockets.get(clientId);
+      const durationMs = client?.sessionStartedAt ? Math.max(0, endedAt - client.sessionStartedAt) : 0;
 
       if (client) {
         client.room = null;
+        client.mode = null;
+        client.queuedAt = null;
+        client.sessionStartedAt = null;
       }
 
       clientSocket?.leave(roomId);
 
       if (clientId !== socketId) {
-        clientSocket?.emit('stranger_disconnected');
+        clientSocket?.emit('stranger_disconnected', {
+          endedAt,
+          durationMs,
+        });
       }
     }
   }
 
   user.room = null;
   user.mode = null;
+  user.queuedAt = null;
+  user.sessionStartedAt = null;
 }
 
 function touchUser(socketId) {
@@ -382,6 +398,8 @@ io.on('connection', (socket) => {
     id: socket.id,
     room: null,
     mode: null,
+    queuedAt: null,
+    sessionStartedAt: null,
     connectedAt: Date.now(),
     lastSeenAt: Date.now(),
     profile: {
@@ -455,6 +473,7 @@ io.on('connection', (socket) => {
 
       leaveChat(socket.id);
       user.mode = mode;
+      user.queuedAt = Date.now();
 
       const queue = getQueue(mode);
 
@@ -469,6 +488,12 @@ io.on('connection', (socket) => {
         queue.add(socket.id);
 
         socket.emit('waiting', {
+          queuedAt: user.queuedAt,
+          queueSize: queue.size,
+          position: queue.size,
+          lane: getLane(user),
+          mode,
+          preference: user.filters.preferredGender,
           message:
             mode === 'video'
               ? user.profile.verified
@@ -493,8 +518,16 @@ io.on('connection', (socket) => {
         return;
       }
 
+      const matchedAt = Date.now();
+      const userWaitMs = user.queuedAt ? Math.max(0, matchedAt - user.queuedAt) : 0;
+      const strangerWaitMs = stranger.queuedAt ? Math.max(0, matchedAt - stranger.queuedAt) : 0;
+
       user.room = roomId;
       stranger.room = roomId;
+      user.sessionStartedAt = matchedAt;
+      stranger.sessionStartedAt = matchedAt;
+      user.queuedAt = null;
+      stranger.queuedAt = null;
 
       socket.join(roomId);
       strangerSocket.join(roomId);
@@ -502,6 +535,11 @@ io.on('connection', (socket) => {
       socket.emit('match_found', {
         roomId,
         initiator: true,
+        matchedAt,
+        waitMs: userWaitMs,
+        lane: getLane(user),
+        mode,
+        preference: user.filters.preferredGender,
         stranger: {
           uid: stranger.profile.uid,
           fullName: stranger.profile.fullName,
@@ -514,6 +552,11 @@ io.on('connection', (socket) => {
       strangerSocket.emit('match_found', {
         roomId,
         initiator: false,
+        matchedAt,
+        waitMs: strangerWaitMs,
+        lane: getLane(stranger),
+        mode,
+        preference: stranger.filters.preferredGender,
         stranger: {
           uid: user.profile.uid,
           fullName: user.profile.fullName,
@@ -538,6 +581,7 @@ io.on('connection', (socket) => {
           ? {
               ...data,
               text: typeof data.text === 'string' ? data.text.slice(0, 2000) : data.text,
+              sentAt: Date.now(),
             }
           : data;
 

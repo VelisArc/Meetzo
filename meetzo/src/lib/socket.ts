@@ -4,10 +4,23 @@ type RealtimePayloads = {
   connect: void;
   connect_error: Event | Error | unknown;
   disconnect: string;
-  waiting: { message?: string };
+  waiting: {
+    message?: string;
+    queuedAt?: number;
+    queueSize?: number;
+    position?: number;
+    lane?: "verified" | "pending";
+    mode?: "text" | "video";
+    preference?: "everyone" | "women" | "men";
+  };
   match_found: {
     roomId?: string;
     initiator?: boolean;
+    matchedAt?: number;
+    waitMs?: number;
+    lane?: "verified" | "pending";
+    mode?: "text" | "video";
+    preference?: "everyone" | "women" | "men";
     stranger?: {
       uid?: string | null;
       fullName?: string | null;
@@ -17,8 +30,8 @@ type RealtimePayloads = {
       gender?: string | null;
     };
   };
-  receive_message: { text?: string };
-  stranger_disconnected: void;
+  receive_message: { text?: string; sentAt?: number };
+  stranger_disconnected: { endedAt?: number; durationMs?: number } | undefined;
   stranger_typing: void;
   queue_error: { message?: string };
   session_replaced: { message?: string };
