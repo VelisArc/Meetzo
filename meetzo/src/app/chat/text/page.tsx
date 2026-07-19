@@ -138,9 +138,10 @@ export default function TextChat() {
     setIsTyping(false);
   }
 
-  const finalizeActiveSession = useCallback((endedReason: string, endedAt = Date.now(), durationMs?: number) => {
-    const startedAt = sessionStartedAtRef.current;
-    const currentMatch = activeMatchRef.current;
+const finalizeActiveSession = useCallback((endedReason: string, endedAt Date.now(), durationMs?: number) => {
+  sessionStartedAtRef.current = null;
+  setSessionStartedAt(null);
+}, []);
 
     if (startedAt && currentMatch) {
       const messageCount = messagesRef.current.filter((message) => message.sender !== "system").length;
