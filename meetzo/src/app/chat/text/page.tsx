@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
-  Activity,
-  AlertTriangle,
   ArrowLeft,
   Clock3,
   FastForward,
@@ -11,7 +9,7 @@ import {
   MessageCircle,
   Send,
   ShieldCheck,
-  TimerReset,
+  User,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -46,35 +44,23 @@ type ActiveMatch = {
   preference?: MatchPreference;
 };
 
-type LastSessionSummary = {
-  matchName: string;
-  endedReason: string;
-  endedAt: number;
-  durationSeconds: number;
-  messageCount: number;
-  waitMs?: number;
-};
-
 export default function TextChat() {
   const { user, profile, loading, updateUserProfile } = useAppAuth();
   const verificationLane = profile?.isVerified ? "verified" : "pending";
   const searchingCopy =
     verificationLane === "verified"
       ? "Finding a verified match..."
-      : "Finding another signed-in user in the pending lane...";
+      : "Finding another signed-in user...";
   const [status, setStatus] = useState<ChatStatus>("searching");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [agreedToSafety, setAgreedToSafety] = useState(false);
-  const [statusText, setStatusText] = useState(searchingCopy);
   const [reportOpen, setReportOpen] = useState(false);
-  const [draftMatchPreference, setDraftMatchPreference] = useState<MatchPreference | null>(null);
   const [activeMatch, setActiveMatch] = useState<ActiveMatch | null>(null);
   const [queuedAt, setQueuedAt] = useState<number | null>(null);
   const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
-  const [lastSession, setLastSession] = useState<LastSessionSummary | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -82,7 +68,7 @@ export default function TextChat() {
   const messagesRef = useRef<ChatMessage[]>(messages);
   const activeMatchRef = useRef<ActiveMatch | null>(activeMatch);
   const sessionStartedAtRef = useRef<number | null>(sessionStartedAt);
-  const matchPreference = draftMatchPreference ?? profile?.matchPreference ?? "everyone";
+  const matchPreference = profile?.matchPreference ?? "everyone";
   const canUseGenderFilter = Boolean(profile?.canUseGenderFilter);
   const canSubmitReports = Boolean(profile?.canUseSpecialReports);
   const effectiveMatchPreference = canUseGenderFilter ? matchPreference : "everyone";
@@ -223,7 +209,6 @@ export default function TextChat() {
     reconnectPreferenceRef.current = nextPreference;
     const nextQueuedAt = Date.now();
     setStatus("searching");
-    setStatusText(message);
     setMessages([]);
     setInput("");
     setActiveMatch(null);
