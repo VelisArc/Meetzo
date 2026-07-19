@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
+  Activity,
+  AlertTriangle,
   ArrowLeft,
   Clock3,
   FastForward,
@@ -9,7 +11,7 @@ import {
   MessageCircle,
   Send,
   ShieldCheck,
-  User,
+  TimerReset,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -61,6 +63,15 @@ export default function TextChat() {
   const [queuedAt, setQueuedAt] = useState<number | null>(null);
   const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
+  const [lastSession, setLastSession] = useState<{
+    matchName: string;
+    endedReason: string;
+    endedAt: number;
+    durationSeconds: number;
+    messageCount: number;
+    waitMs?: number;
+  } | null>(null);
+  const [statusText, setStatusText] = useState(searchingCopy);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -138,10 +149,9 @@ export default function TextChat() {
     setIsTyping(false);
   }
 
-const finalizeActiveSession = useCallback((endedReason: string, endedAt Date.now(), durationMs?: number) => {
-  sessionStartedAtRef.current = null;
-  setSessionStartedAt(null);
-}, []);
+  const finalizeActiveSession = useCallback((endedReason: string, endedAt = Date.now(), durationMs?: number) => {
+    const startedAt = sessionStartedAtRef.current;
+    const currentMatch = activeMatchRef.current;
 
     if (startedAt && currentMatch) {
       const messageCount = messagesRef.current.filter((message) => message.sender !== "system").length;
@@ -203,7 +213,7 @@ const finalizeActiveSession = useCallback((endedReason: string, endedAt Date.now
     [buildQueuePayload],
   );
 
-  function startNewSearch(message = searchingCopy, nextPreference = effectiveMatchPreference) {
+  function startNewSearch(nextPreference = effectiveMatchPreference) {
     finalizeActiveSession("You moved to the next match.");
     clearTypingIndicator();
     resumeOnReconnectRef.current = true;
@@ -491,16 +501,8 @@ const finalizeActiveSession = useCallback((endedReason: string, endedAt Date.now
     }
 
     const nextPreference = event.target.value as MatchPreference;
-    setDraftMatchPreference(nextPreference);
     await updateUserProfile({ matchPreference: nextPreference });
-    startNewSearch(
-      nextPreference === "everyone"
-        ? "Finding the best next match..."
-        : verificationLane === "verified"
-          ? `Finding verified ${nextPreference} for you...`
-          : `Finding pending-lane ${nextPreference} for you...`,
-      nextPreference,
-    );
+    startNewSearch(nextPreference);
   }
 
   if (loading) {
@@ -803,7 +805,7 @@ const finalizeActiveSession = useCallback((endedReason: string, endedAt Date.now
         mode="text"
         context={reportContext}
         onClose={() => setReportOpen(false)}
-        onSubmitted={() => startNewSearch("Report submitted. Finding someone new...")}
+        onSubmitted={() => startNewSearch()}
       />
     </>
   );
