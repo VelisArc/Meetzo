@@ -31,8 +31,8 @@ export function SiteHeader() {
       <header
         className={`fixed inset-x-0 top-0 z-[60] border-b transition-all duration-300 ${
           scrolled
-            ? "border-border bg-background/88 py-3 shadow-[0_10px_35px_rgba(20,32,38,0.08)] backdrop-blur-xl"
-            : "border-transparent bg-background/55 py-4 backdrop-blur-md"
+            ? "border-border bg-glass/95 py-3 shadow-lg backdrop-blur-xl"
+            : "border-transparent bg-transparent py-4 backdrop-blur-md"
         }`}
       >
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -55,16 +55,16 @@ export function SiteHeader() {
           <div className="flex items-center gap-2">
             <Link
               href="/safety"
-              className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-sm font-medium text-muted transition hover:border-[var(--border-strong)] hover:text-foreground sm:inline-flex"
+              className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1/80 px-3 py-2 text-sm font-medium text-muted transition hover:border-primary/30 hover:text-primary sm:inline-flex backdrop-blur-sm"
             >
-              <ShieldCheck className="h-4 w-4 text-secondary" />
+              <ShieldCheck className="h-4 w-4 text-primary-500" />
               Safety
             </Link>
 
             {user ? (
               <Link
                 href="/chat/video"
-                className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-accent/40 hover:text-accent sm:inline-flex"
+                className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1/80 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-accent/40 hover:text-accent sm:inline-flex backdrop-blur-sm"
               >
                 <Video className="h-4 w-4" />
                 Video
@@ -72,7 +72,7 @@ export function SiteHeader() {
             ) : (
               <Link
                 href="/account"
-                className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-primary/35 hover:text-primary md:inline-flex"
+                className="focus-ring hidden items-center gap-2 rounded-md border border-border bg-surface-1/80 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-primary/35 hover:text-primary md:inline-flex backdrop-blur-sm"
               >
                 <LogIn className="h-4 w-4" />
                 Sign in
@@ -81,7 +81,7 @@ export function SiteHeader() {
 
             <Link
               href={primaryAction.href}
-              className="focus-ring hidden items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white shadow-[0_12px_26px_rgba(36,95,115,0.22)] transition hover:bg-[var(--primary-strong)] sm:inline-flex"
+              className="focus-ring hidden items-center gap-2 rounded-md bg-gradient-to-r from-primary-500 to-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-md transition hover:shadow-lg hover:from-primary-600 hover:to-primary-700 sm:inline-flex"
             >
               <PrimaryIcon className="h-4 w-4" />
               {primaryAction.label}
@@ -90,7 +90,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface-1 text-foreground transition hover:bg-surface-2 lg:hidden"
+              className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface-1/80 text-foreground transition hover:bg-surface-2 lg:hidden backdrop-blur-sm"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -147,7 +147,7 @@ export function SiteHeader() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="focus-ring mt-2 inline-flex items-center gap-2 rounded-md px-3 py-3 text-base font-semibold text-foreground transition hover:bg-surface-2"
                 >
-                  <ShieldCheck className="h-5 w-5 text-secondary" />
+                  <ShieldCheck className="h-5 w-5 text-primary-500" />
                   Safety center
                 </Link>
               </nav>
@@ -166,7 +166,7 @@ export function SiteHeader() {
                     <Link
                       href="/chat/text"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-white"
+                      className="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-gradient-to-r from-primary-500 to-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-md"
                     >
                       <MessageSquare className="h-4 w-4" />
                       Text chat
@@ -185,7 +185,7 @@ export function SiteHeader() {
                     <Link
                       href="/account"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-white"
+                      className="focus-ring inline-flex items-center justify-center gap-2 rounded-md bg-gradient-to-r from-primary-500 to-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-md"
                     >
                       <Sparkles className="h-4 w-4" />
                       Create account
