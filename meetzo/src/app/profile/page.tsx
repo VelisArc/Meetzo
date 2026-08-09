@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { updateProfile, resetDailyLikes } from "@/lib/firestore";
+import { updateProfile, resetDailyLikes } from "@/lib/database";
 import {
   Camera, MapPin, Briefcase, GraduationCap, Ruler, Wine, Cigarette,
   Heart, LogOut, CheckCircle, Crown, Plus, X
@@ -38,7 +38,7 @@ export default function ProfilePage() {
     if (!user || !profile) return;
     setSaving(true);
     try {
-      await updateProfile(user.uid, form);
+      await updateProfile(user.id, form);
       updateStore(form);
       setEditing(false);
     } catch (err) {
@@ -63,7 +63,7 @@ export default function ProfilePage() {
 
   const handleResetLikes = async () => {
     if (!user) return;
-    await resetDailyLikes(user.uid);
+    await resetDailyLikes(user.id);
     updateStore({ likesRemaining: 10 });
   };
 

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { discoverProfiles, recordSwipe } from "@/lib/firestore";
+import { discoverProfiles, recordSwipe } from "@/lib/database";
 import BrowseGrid from "@/components/BrowseGrid";
 import { SlidersHorizontal, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
@@ -36,7 +36,7 @@ export default function BrowsePage() {
   const loadProfiles = async () => {
     setLoading(true);
     try {
-      const results = await discoverProfiles(user!.uid, filters);
+      const results = await discoverProfiles(user!.id, filters);
       setProfiles(results);
     } catch (err) {
       console.error(err);
@@ -48,7 +48,7 @@ export default function BrowsePage() {
     if (!user) return;
     try {
       await recordSwipe({
-        swiperUid: user.uid,
+        swiperUid: user.id,
         targetUid,
         action,
         createdAt: new Date().toISOString(),

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { discoverProfiles, recordSwipe } from "@/lib/firestore";
+import { discoverProfiles, recordSwipe } from "@/lib/database";
 import SwipeCard from "@/components/SwipeCard";
 import { Heart, Flame, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
@@ -37,7 +37,7 @@ export default function DiscoverPage() {
         minAge: 18,
         maxAge: 65,
       };
-      const results = await discoverProfiles(user!.uid, filters);
+      const results = await discoverProfiles(user!.id, filters);
       setProfiles(results);
     } catch (err) {
       console.error("Failed to load profiles:", err);
@@ -51,7 +51,7 @@ export default function DiscoverPage() {
 
     try {
       await recordSwipe({
-        swiperUid: user.uid,
+        swiperUid: user.id,
         targetUid: target.uid,
         action,
         createdAt: new Date().toISOString(),

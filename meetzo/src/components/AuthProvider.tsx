@@ -1,21 +1,11 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut as firebaseSignOut,
-  GoogleAuthProvider,
-  signInWithPopup,
-  updateProfile,
-  type User,
-} from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
+import { supabase, type User, type Session } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { createDefaultProfile } from "@/types/profile";
 import { generateKeyPair, storePrivateKey } from "@/lib/crypto";
+import { getProfile, createProfile } from "@/lib/database";
 
 interface AuthContextType {
   user: User | null;
@@ -34,65 +24,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { setProfile, setAuthenticated, reset } = useAppStore();
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth) {
-      setLoading(false);
-      return;
-    }
-
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setUser(firebaseUser);
-      setAuthenticated(!!firebaseUser);
-
-      if (firebaseUser && db) {
-        const profileRef = doc(db, "profiles", firebaseUser.uid);
-        const profileSnap = await getDoc(profileRef);
-
-        if (profileSnap.exists()) {
-          setProfile(profileSnap.data() as any);
-        } else {
-          const keyPair = await generateKeyPair();
-          const newProfile = createDefaultProfile(
-            firebaseUser.uid,
-            firebaseUser.email,
-            firebaseUser.displayName
-          );
-          newProfile.publicKey = keyPair.publicKey;
-          await setDoc(profileRef, { ...newProfile, publicKey: keyPair.publicKey });
-          storePrivateKey(keyPair.privateKey);
-          setProfile(newProfile);
-        }
-      } else {
-        setProfile(null);
-      }
-
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      handleSession(session);
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      handleSession(session);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
+  const handleSession = async (session: Session | null) => {
+    const currentUser = session?.user || null;
+    setUser(currentUser);
+    setAuthenticated(!!currentUser);
+
+    if (currentUser) {
+      let profile = await getProfile(currentUser.id);
+      if (!profile) {
+        const keyPair = await generateKeyPair();
+        const newProfile = createDefaultProfile(
+          currentUser.id,
+          currentUser.email || null,
+          currentUser.user_metadata?.full_name || currentUser.user_metadata?.name
+        );
+        newProfile.publicKey = keyPair.publicKey;
+        await createProfile(newProfile);
+        storePrivateKey(keyPair.privateKey);
+        profile = newProfile;
+      }
+      setProfile(profile);
+    } else {
+      setProfile(null);
+    }
+  };
+
   const signIn = async (email: string, password: string) => {
-    if (!auth) throw new Error("Auth not configured");
-    await signInWithEmailAndPassword(auth, email, password);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
   };
 
   const signUp = async (email: string, password: string, name: string) => {
-    if (!auth) throw new Error("Auth not configured");
-    const cred = await createUserWithEmailAndPassword(auth, email, password);
-    await updateProfile(cred.user, { displayName: name });
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: name } },
+    });
+    if (error) throw error;
     const keyPair = await generateKeyPair();
     storePrivateKey(keyPair.privateKey);
   };
 
   const signInWithGoogle = async () => {
-    if (!auth) throw new Error("Auth not configured");
-    const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}` },
+    });
+    if (error) throw error;
   };
 
   const signOutUser = async () => {
-    if (!auth) return;
-    await firebaseSignOut(auth);
+    await supabase.auth.signOut();
     reset();
   };
 
