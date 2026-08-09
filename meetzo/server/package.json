@@ -1,0 +1,16 @@
+{
+  "name": "meetzo-server",
+  "version": "2.0.0",
+  "description": "Meetzo Encrypted Chat & Matching Server",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^4.22.1",
+    "socket.io": "^4.8.3"
+  }
+}
