@@ -91,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
-    if (!auth) throw new Error("Auth not configured");
+    if (!auth || !googleProvider) throw new Error("Auth not configured");
     await signInWithPopup(auth, googleProvider);
   };
 

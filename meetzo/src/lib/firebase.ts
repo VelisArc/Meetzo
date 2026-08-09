@@ -16,7 +16,7 @@ export const isFirebaseConfigured = Boolean(
 const firebaseApp = isFirebaseConfigured ? (getApps().length ? getApp() : initializeApp(firebaseConfig)) : null;
 
 export const auth = firebaseApp ? getAuth(firebaseApp) : null;
-export const googleProvider = new GoogleAuthProvider();
+export const googleProvider = auth ? new GoogleAuthProvider() : null;
 
 export { signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, firebaseSignOut, updateProfile };
 export type { User };
