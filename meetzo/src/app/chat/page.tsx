@@ -40,7 +40,7 @@ function ChatContent() {
         subscribeToMessages(selectedMatchId, (msgs: ChatMessage[]) => {
           setMessages(selectedMatchId, msgs);
         });
-        markMessagesRead(selectedMatchId, user.id);
+        markMessagesRead(selectedMatchId, user.uid);
       }
     }
   }, [selectedMatchId, user, matches]);
@@ -49,7 +49,7 @@ function ChatContent() {
     setLoading(true);
     const map = new Map<string, UserProfile>();
     for (const match of matches) {
-      const partnerUid = match.users.find((uid) => uid !== user!.id);
+      const partnerUid = match.users.find((uid) => uid !== user!.uid);
       if (partnerUid && !map.has(partnerUid)) {
         const profile = await getProfile(partnerUid);
         if (profile) map.set(partnerUid, profile);
@@ -70,7 +70,7 @@ function ChatContent() {
   if (!user) return null;
 
   const currentMatch = selectedMatchId ? matches.find((m) => m.id === selectedMatchId) : null;
-  const currentPartnerUid = currentMatch?.users.find((uid) => uid !== user!.id);
+  const currentPartnerUid = currentMatch?.users.find((uid) => uid !== user!.uid);
   const currentPartner = currentPartnerUid ? partnerProfiles.get(currentPartnerUid) : null;
 
   return (
@@ -88,7 +88,7 @@ function ChatContent() {
             </div>
           ) : (
             matches.map((match) => {
-              const partnerUid = match.users.find((uid) => uid !== user!.id);
+              const partnerUid = match.users.find((uid) => uid !== user!.uid);
               const partner = partnerUid ? partnerProfiles.get(partnerUid) : null;
               const isActive = match.id === selectedMatchId;
 
@@ -113,7 +113,7 @@ function ChatContent() {
                       {match.lastMessage || "New match!"}
                     </p>
                   </div>
-                  {match.unreadBy.includes(user!.id) && (
+                  {match.unreadBy.includes(user!.uid) && (
                     <div className="h-2.5 w-2.5 rounded-full bg-primary-500" />
                   )}
                 </div>
@@ -128,7 +128,7 @@ function ChatContent() {
         {currentMatch && currentPartner ? (
           <ChatWindow
             match={currentMatch}
-            currentUid={user.id}
+            currentUid={user.uid}
             partner={currentPartner}
             onBack={() => setSelectedMatchId(null)}
             onNewMessage={(msg) => addMessage(currentMatch.id, msg)}

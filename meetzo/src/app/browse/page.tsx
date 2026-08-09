@@ -36,7 +36,7 @@ export default function BrowsePage() {
   const loadProfiles = async () => {
     setLoading(true);
     try {
-      const results = await discoverProfiles(user!.id, filters);
+      const results = await discoverProfiles(user!.uid, filters);
       setProfiles(results);
     } catch (err) {
       console.error(err);
@@ -48,7 +48,7 @@ export default function BrowsePage() {
     if (!user) return;
     try {
       await recordSwipe({
-        swiperUid: user.id,
+        swiperUid: user.uid,
         targetUid,
         action,
         createdAt: new Date().toISOString(),

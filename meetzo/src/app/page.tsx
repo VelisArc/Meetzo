@@ -37,7 +37,7 @@ export default function DiscoverPage() {
         minAge: 18,
         maxAge: 65,
       };
-      const results = await discoverProfiles(user!.id, filters);
+      const results = await discoverProfiles(user!.uid, filters);
       setProfiles(results);
     } catch (err) {
       console.error("Failed to load profiles:", err);
@@ -51,7 +51,7 @@ export default function DiscoverPage() {
 
     try {
       await recordSwipe({
-        swiperUid: user.id,
+        swiperUid: user.uid,
         targetUid: target.uid,
         action,
         createdAt: new Date().toISOString(),

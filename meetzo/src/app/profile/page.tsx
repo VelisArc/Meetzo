@@ -38,7 +38,7 @@ export default function ProfilePage() {
     if (!user || !profile) return;
     setSaving(true);
     try {
-      await updateProfile(user.id, form);
+      await updateProfile(user.uid, form);
       updateStore(form);
       setEditing(false);
     } catch (err) {
@@ -63,7 +63,7 @@ export default function ProfilePage() {
 
   const handleResetLikes = async () => {
     if (!user) return;
-    await resetDailyLikes(user.id);
+    await resetDailyLikes(user.uid);
     updateStore({ likesRemaining: 10 });
   };
 

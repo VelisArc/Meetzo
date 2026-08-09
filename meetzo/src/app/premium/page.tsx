@@ -41,7 +41,7 @@ export default function PremiumPage() {
       const res = await fetch("/api/billing/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: selectedPlan, uid: user.id }),
+        body: JSON.stringify({ planId: selectedPlan, uid: user.uid }),
       });
       const data = await res.json();
 
@@ -62,7 +62,7 @@ export default function PremiumPage() {
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
-              uid: user.id,
+              uid: user.uid,
               planId: selectedPlan,
             }),
           });

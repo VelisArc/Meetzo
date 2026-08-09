@@ -31,7 +31,7 @@ export default function MatchesPage() {
       setLoading(true);
       const profileMap = new Map<string, UserProfile>();
       for (const match of matches) {
-        const partnerUid = match.users.find((uid) => uid !== user!.id);
+        const partnerUid = match.users.find((uid) => uid !== user!.uid);
         if (partnerUid && !profileMap.has(partnerUid)) {
           const profile = await getProfile(partnerUid);
           if (profile) profileMap.set(partnerUid, profile);
@@ -77,7 +77,7 @@ export default function MatchesPage() {
         ) : (
           <div className="space-y-3">
             {matches.map((match) => {
-        const partnerUid = match.users.find((uid) => uid !== user!.id);
+        const partnerUid = match.users.find((uid) => uid !== user!.uid);
               const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
 
               return (
@@ -106,7 +106,7 @@ export default function MatchesPage() {
                       <p className="text-sm text-primary-400">New match! Say hello</p>
                     )}
                   </div>
-                  {match.unreadBy.includes(user!.id) && (
+                  {match.unreadBy.includes(user!.uid) && (
                     <div className="h-3 w-3 rounded-full bg-primary-500" />
                   )}
                 </div>
