@@ -15,6 +15,8 @@ const navItems = [
 export default function Navigation() {
   const pathname = usePathname();
 
+  if (pathname === "/auth") return null;
+
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 md:top-0 md:bottom-auto">
       <div className="mx-auto max-w-lg md:max-w-2xl">
