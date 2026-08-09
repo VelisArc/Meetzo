@@ -6,7 +6,6 @@ import { useAppStore } from "@/lib/store";
 import { createDefaultProfile } from "@/types/profile";
 import { generateKeyPair, storePrivateKey } from "@/lib/crypto";
 import { getProfile, createProfile } from "@/lib/database";
-import { supabase } from "@/lib/supabase";
 
 interface AuthContextType {
   user: User | null;
