@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Send, Lock, ArrowLeft } from "lucide-react";
+import { Send, Lock, ArrowLeft, CheckCircle } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { connectSocket, getChatSocket } from "@/lib/socket";
 import { encryptMessage, decryptMessage, getStoredPrivateKey } from "@/lib/crypto";
@@ -161,49 +161,65 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
   };
 
   return (
-    <div className="flex h-full flex-col bg-surface">
-      <div className="flex items-center gap-3 border-b border-surface-border px-4 py-3">
-        <button onClick={onBack} className="text-slate-400 hover:text-white">
+    <div className="flex h-full flex-col bg-surface/50">
+      <div className="flex items-center gap-3 glass-strong px-4 py-3 border-b border-white/5">
+        <button onClick={onBack} className="text-slate-400 hover:text-white transition-colors md:hidden">
           <ArrowLeft size={22} />
         </button>
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-500/20 text-primary-400">
-          {partner.photos[0] ? (
-            <img src={partner.photos[0]} alt="" className="h-full w-full rounded-full object-cover" />
-          ) : (
-            partner.fullName[0]
-          )}
+        <div className="relative">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden bg-surface-card">
+            {partner.photos[0] ? (
+              <img src={partner.photos[0]} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="font-bold text-primary-400">{partner.fullName[0]}</span>
+            )}
+          </div>
+          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-surface-elevated bg-emerald-400" />
         </div>
         <div className="flex-1">
-          <h3 className="font-semibold text-white">{partner.fullName}</h3>
+          <div className="flex items-center gap-1.5">
+            <h3 className="font-semibold text-white">{partner.fullName}</h3>
+            {partner.verified === "verified" && (
+              <div className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-500">
+                <CheckCircle size={10} className="text-white" strokeWidth={3} />
+              </div>
+            )}
+          </div>
           <p className="text-xs text-slate-400">
-            {partner.verified === "verified" ? "Verified" : "Active"} | End-to-end encrypted
+            {isPartnerTyping ? (
+              <span className="text-primary-400">typing...</span>
+            ) : (
+              <span className="flex items-center gap-1">
+                <Lock size={10} className="text-emerald-400" /> End-to-end encrypted
+              </span>
+            )}
           </p>
         </div>
-        <Lock size={16} className="text-green-400" />
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="mb-4 rounded-lg bg-green-500/10 px-3 py-2 text-center text-xs text-green-400">
-          <Lock size={12} className="mr-1 inline" />
-          Messages are end-to-end encrypted. Only you and {partner.fullName} can read them.
+        <div className="mb-4 flex items-center justify-center gap-2 rounded-full bg-emerald-500/10 px-4 py-2 text-center text-xs text-emerald-400 border border-emerald-500/10">
+          <Lock size={12} />
+          Messages are end-to-end encrypted
         </div>
 
         <div className="flex flex-col gap-2">
           {messages.map((msg) => {
             const isMine = msg.senderUid === currentUid;
             const text = decryptedMessages.get(msg.id) || "Decrypting...";
+            const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
             return (
               <div key={msg.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[75%] rounded-2xl px-4 py-2 ${
+                  className={`max-w-[78%] rounded-2xl px-4 py-2.5 ${
                     isMine
-                      ? "rounded-br-sm bg-primary-600 text-white"
-                      : "rounded-bl-sm bg-surface-card text-slate-200"
+                      ? "rounded-br-md gradient-bg text-white shadow-md shadow-primary-500/10"
+                      : "rounded-bl-md glass-card text-slate-200"
                   }`}
                 >
-                  <p className="text-sm">{text}</p>
-                  <p className={`mt-1 text-[10px] ${isMine ? "text-primary-200" : "text-slate-500"}`}>
-                    {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  <p className="text-sm leading-relaxed">{text}</p>
+                  <p className={`mt-1 text-[10px] ${isMine ? "text-white/60" : "text-slate-500"}`}>
+                    {time}
                   </p>
                 </div>
               </div>
@@ -212,8 +228,8 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
 
           {isPartnerTyping && (
             <div className="flex justify-start">
-              <div className="rounded-2xl rounded-bl-sm bg-surface-card px-4 py-3">
-                <div className="flex gap-1">
+              <div className="rounded-2xl rounded-bl-md glass-card px-4 py-3">
+                <div className="flex gap-1.5">
                   <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" style={{ animationDelay: "0ms" }} />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" style={{ animationDelay: "150ms" }} />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400" style={{ animationDelay: "300ms" }} />
@@ -225,8 +241,8 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="border-t border-surface-border px-4 py-3">
-        <div className="flex items-center gap-2 rounded-full bg-surface-card px-4 py-2">
+      <div className="glass-strong border-t border-white/5 px-4 py-3">
+        <div className="flex items-center gap-2 rounded-2xl bg-surface/80 px-4 py-2 ring-1 ring-white/5 focus-within:ring-2 focus-within:ring-primary-500/50 transition-all">
           <input
             type="text"
             value={input}
@@ -243,7 +259,7 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
           <button
             onClick={handleSend}
             disabled={!input.trim() || !partnerPublicKey}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-500 text-white transition-opacity disabled:opacity-40"
+            className="flex h-9 w-9 items-center justify-center rounded-xl gradient-bg text-white transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-110 active:scale-90 shadow-md shadow-primary-500/20"
           >
             <Send size={16} />
           </button>

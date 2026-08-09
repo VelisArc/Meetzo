@@ -5,7 +5,7 @@ import { auth, isFirebaseConfigured, signInWithEmailAndPassword, createUserWithE
 import { useAppStore } from "@/lib/store";
 import { createDefaultProfile } from "@/types/profile";
 import { generateKeyPair, storePrivateKey } from "@/lib/crypto";
-import { getProfile, createProfile } from "@/lib/database";
+import { getProfile, createProfile, getMatches, subscribeToMatches } from "@/lib/database";
 
 interface AuthContextType {
   user: User | null;
@@ -21,7 +21,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const { setProfile, setAuthenticated, reset } = useAppStore();
+  const { setProfile, setAuthenticated, setMatches, reset } = useAppStore();
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -29,9 +29,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    let unsubscribeMatches: (() => void) | null = null;
+
     const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
       setUser(firebaseUser);
       setAuthenticated(!!firebaseUser);
+
+      if (unsubscribeMatches) {
+        unsubscribeMatches();
+        unsubscribeMatches = null;
+      }
 
       if (firebaseUser) {
         let profile = await getProfile(firebaseUser.uid);
@@ -48,14 +55,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           profile = newProfile;
         }
         setProfile(profile);
+
+        const initialMatches = await getMatches(firebaseUser.uid);
+        setMatches(initialMatches);
+        unsubscribeMatches = subscribeToMatches(firebaseUser.uid, (matches) => {
+          setMatches(matches);
+        });
       } else {
         setProfile(null);
+        setMatches([]);
       }
 
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      if (unsubscribeMatches) unsubscribeMatches();
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {

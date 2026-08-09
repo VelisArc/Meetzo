@@ -3,12 +3,12 @@
 import { useState, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { Mail, Lock, User, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Flame } from "lucide-react";
 
 export default function AuthPage() {
   return (
     <Suspense fallback={
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center hero-gradient">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
       </div>
     }>
@@ -57,30 +57,30 @@ function AuthForm() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 pb-24 pt-12 md:pb-12 md:pt-24">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 pb-24 pt-12 md:pb-12 md:pt-20 hero-gradient">
       <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-accent-500">
-            <span className="text-3xl font-black text-white">M</span>
+        <div className="mb-10 text-center">
+          <div className="mb-5 inline-flex h-20 w-20 items-center justify-center rounded-3xl gradient-bg shadow-lg shadow-primary-500/30 animate-float">
+            <Flame size={40} className="text-white" strokeWidth={2.5} />
           </div>
-          <h1 className="text-4xl font-black gradient-text">Meetzo</h1>
-          <p className="mt-2 text-slate-400">Find your perfect match</p>
+          <h1 className="text-5xl font-black gradient-text">Meetzo</h1>
+          <p className="mt-3 text-base text-slate-400">Find your perfect match</p>
         </div>
 
-        <div className="rounded-3xl border border-surface-border bg-surface-card p-6 shadow-xl">
-          <div className="mb-6 flex rounded-full bg-surface p-1">
+        <div className="glass-card rounded-3xl p-6 md:p-8">
+          <div className="mb-6 flex rounded-2xl bg-surface/80 p-1">
             <button
-              onClick={() => setMode("signin")}
-              className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition-all ${
-                mode === "signin" ? "gradient-bg text-white shadow-lg" : "text-slate-400 hover:text-slate-300"
+              onClick={() => { setMode("signin"); setError(""); }}
+              className={`flex-1 rounded-xl py-3 text-sm font-semibold transition-all duration-200 ${
+                mode === "signin" ? "gradient-bg text-white shadow-lg shadow-primary-500/20" : "text-slate-400 hover:text-slate-300"
               }`}
             >
               Sign In
             </button>
             <button
-              onClick={() => setMode("signup")}
-              className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition-all ${
-                mode === "signup" ? "gradient-bg text-white shadow-lg" : "text-slate-400 hover:text-slate-300"
+              onClick={() => { setMode("signup"); setError(""); }}
+              className={`flex-1 rounded-xl py-3 text-sm font-semibold transition-all duration-200 ${
+                mode === "signup" ? "gradient-bg text-white shadow-lg shadow-primary-500/20" : "text-slate-400 hover:text-slate-300"
               }`}
             >
               Sign Up
@@ -93,35 +93,35 @@ function AuthForm() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-3">
             {mode === "signup" && (
-              <div className="relative">
-                <User size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+              <div className="relative group">
+                <User size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary-400 transition-colors" />
                 <input
                   type="text"
                   placeholder="Full Name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
-                  className="w-full rounded-xl bg-surface py-3.5 pl-11 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border transition-all focus:ring-2 focus:ring-primary-500"
+                  className="w-full rounded-xl bg-surface/80 py-3.5 pl-12 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50 focus:bg-surface"
                 />
               </div>
             )}
 
-            <div className="relative">
-              <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+            <div className="relative group">
+              <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary-400 transition-colors" />
               <input
                 type="email"
                 placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full rounded-xl bg-surface py-3.5 pl-11 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border transition-all focus:ring-2 focus:ring-primary-500"
+                className="w-full rounded-xl bg-surface/80 py-3.5 pl-12 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50 focus:bg-surface"
               />
             </div>
 
-            <div className="relative">
-              <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+            <div className="relative group">
+              <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-primary-400 transition-colors" />
               <input
                 type={showPassword ? "text" : "password"}
                 placeholder="Password"
@@ -129,12 +129,12 @@ function AuthForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
-                className="w-full rounded-xl bg-surface py-3.5 pl-11 pr-12 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border transition-all focus:ring-2 focus:ring-primary-500"
+                className="w-full rounded-xl bg-surface/80 py-3.5 pl-12 pr-12 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50 focus:bg-surface"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -143,26 +143,28 @@ function AuthForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl gradient-bg py-3.5 font-semibold text-white shadow-lg transition-all hover:opacity-90 hover:shadow-xl disabled:opacity-50"
+              className="w-full rounded-xl gradient-bg py-3.5 font-semibold text-white shadow-lg shadow-primary-500/20 transition-all duration-200 hover:shadow-xl hover:shadow-primary-500/30 hover:brightness-110 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {loading ? (
-                <span className="inline-flex items-center gap-2">
-                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
-                  Please wait...
-                </span>
-              ) : mode === "signin" ? "Sign In" : "Create Account"}
+                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+              ) : (
+                <>
+                  {mode === "signin" ? "Sign In" : "Create Account"}
+                  <ArrowRight size={16} />
+                </>
+              )}
             </button>
           </form>
 
           <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-surface-border" />
+            <div className="h-px flex-1 bg-white/5" />
             <span className="text-xs font-medium text-slate-500">or continue with</span>
-            <div className="h-px flex-1 bg-surface-border" />
+            <div className="h-px flex-1 bg-white/5" />
           </div>
 
           <button
             onClick={handleGoogle}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-surface-border bg-white py-3.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md"
+            className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/10 bg-white/5 py-3.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-white/10 hover:border-white/15"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>

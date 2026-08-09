@@ -112,12 +112,33 @@ export async function recordSwipe(swipe: SwipeAction): Promise<boolean> {
   return false;
 }
 
+function mapMatch(row: any): Match {
+  return {
+    id: row.id,
+    users: row.users,
+    createdAt: row.created_at,
+    lastMessageAt: row.last_message_at,
+    lastMessage: row.last_message,
+    unreadBy: row.unread_by || [],
+  };
+}
+
+export async function getMatches(uid: string): Promise<Match[]> {
+  const { data, error } = await supabase
+    .from("matches")
+    .select("*")
+    .contains("users", [uid])
+    .order("last_message_at", { ascending: false, nullsFirst: false });
+  if (error) throw error;
+  return (data || []).map(mapMatch);
+}
+
 export function subscribeToMatches(uid: string, callback: (matches: Match[]) => void) {
   const channel = supabase
     .channel(`matches-${uid}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "matches", filter: `users=cs.{${uid}}` }, async () => {
       const { data } = await supabase.from("matches").select("*").contains("users", [uid]).order("last_message_at", { ascending: false, nullsFirst: false });
-      callback((data || []) as Match[]);
+      callback((data || []).map(mapMatch));
     })
     .subscribe();
   return () => { supabase.removeChannel(channel); };

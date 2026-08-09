@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { Crown, Check, Zap, Heart, Eye, Shield, Sparkles } from "lucide-react";
+import { Crown, Check, Zap, Heart, Eye, Shield, Sparkles, Star, ArrowRight } from "lucide-react";
 
 const plans = [
   {
@@ -91,69 +91,73 @@ export default function PremiumPage() {
   }
 
   return (
-    <div className="min-h-screen px-4 pb-24 pt-6 md:pb-8 md:pt-20">
+    <div className="min-h-screen px-4 pb-24 pt-6 md:pb-8 md:pt-20 hero-gradient">
       <div className="mx-auto max-w-2xl">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <Crown size={40} className="mx-auto mb-3 text-accent-400" />
-          <h1 className="text-3xl font-black text-white">Go Premium</h1>
+        <div className="mb-10 text-center">
+          <div className="relative mx-auto mb-4 inline-block">
+            <div className="absolute inset-0 animate-pulse rounded-full bg-accent-500/20 blur-xl" />
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl gradient-bg shadow-lg shadow-accent-500/30">
+              <Crown size={32} className="text-white" />
+            </div>
+          </div>
+          <h1 className="text-3xl font-black gradient-text">Go Premium</h1>
           <p className="mt-2 text-slate-400">Unlock all features and find matches faster</p>
         </div>
 
-        {/* Premium features */}
         <div className="mb-8 grid gap-3 sm:grid-cols-3">
           {[
             { icon: Heart, label: "Unlimited Likes", desc: "No daily limits" },
             { icon: Eye, label: "See Who Liked", desc: "Know your admirers" },
             { icon: Shield, label: "Verified Badge", desc: "Build trust" },
           ].map((item) => (
-            <div key={item.label} className="rounded-2xl border border-surface-border bg-surface-card p-4 text-center">
-              <item.icon size={24} className="mx-auto mb-2 text-primary-400" />
-              <h3 className="text-sm font-semibold text-white">{item.label}</h3>
-              <p className="text-xs text-slate-500">{item.desc}</p>
+            <div key={item.label} className="glass-card rounded-2xl p-5 text-center card-shine">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl gradient-bg shadow-md shadow-primary-500/20">
+                <item.icon size={22} className="text-white" />
+              </div>
+              <h3 className="text-sm font-bold text-white">{item.label}</h3>
+              <p className="mt-1 text-xs text-slate-500">{item.desc}</p>
             </div>
           ))}
         </div>
 
-        {/* Plans */}
         <div className="mb-6 space-y-3">
           {plans.map((plan) => (
             <button
               key={plan.id}
               onClick={() => setSelectedPlan(plan.id)}
-              className={`relative w-full rounded-2xl border p-4 text-left transition-all ${
+              className={`relative w-full rounded-2xl p-5 text-left transition-all duration-200 ${
                 selectedPlan === plan.id
-                  ? "border-primary-500 bg-primary-500/10"
-                  : "border-surface-border bg-surface-card hover:border-surface-border"
+                  ? "glass-card border-primary-500/40 shadow-lg shadow-primary-500/10"
+                  : "glass-card hover:border-white/10"
               }`}
             >
               {plan.popular && (
-                <span className="absolute -top-2 right-4 rounded-full bg-accent-500 px-3 py-0.5 text-[10px] font-bold text-white">
+                <span className="absolute -top-2.5 right-4 rounded-full gradient-bg px-3 py-1 text-[10px] font-bold text-white shadow-md shadow-primary-500/20">
                   BEST VALUE
                 </span>
               )}
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-bold text-white">{plan.label}</h3>
-                  <div className="mt-1">
-                    <span className="text-2xl font-black text-white">{plan.price}</span>
+                  <div className="mt-1.5 flex items-baseline gap-1">
+                    <span className="text-3xl font-black gradient-text">{plan.price}</span>
                     <span className="text-sm text-slate-400">{plan.period}</span>
                   </div>
                 </div>
                 <div
-                  className={`flex h-6 w-6 items-center justify-center rounded-full border-2 ${
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-all duration-200 ${
                     selectedPlan === plan.id
-                      ? "border-primary-500 bg-primary-500"
+                      ? "border-primary-500 bg-primary-500 shadow-md shadow-primary-500/30"
                       : "border-slate-600"
                   }`}
                 >
-                  {selectedPlan === plan.id && <Check size={14} className="text-white" />}
+                  {selectedPlan === plan.id && <Check size={14} className="text-white" strokeWidth={3} />}
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {plan.features.map((f) => (
                   <span key={f} className="flex items-center gap-1 text-xs text-slate-400">
-                    <Check size={10} className="text-green-400" /> {f}
+                    <Check size={10} className="text-emerald-400" /> {f}
                   </span>
                 ))}
               </div>
@@ -161,13 +165,19 @@ export default function PremiumPage() {
           ))}
         </div>
 
-        {/* Subscribe button */}
         <button
           onClick={handleSubscribe}
           disabled={processing}
-          className="w-full rounded-xl gradient-bg py-4 text-lg font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="w-full rounded-xl gradient-bg py-4 text-lg font-bold text-white shadow-lg shadow-primary-500/20 transition-all duration-200 hover:brightness-110 hover:shadow-xl hover:shadow-primary-500/30 disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98]"
         >
-          {processing ? "Processing..." : `Subscribe Now - ${plans.find((p) => p.id === selectedPlan)?.price}`}
+          {processing ? (
+            "Processing..."
+          ) : (
+            <>
+              Subscribe Now — {plans.find((p) => p.id === selectedPlan)?.price}
+              <ArrowRight size={20} />
+            </>
+          )}
         </button>
 
         <p className="mt-3 text-center text-xs text-slate-500">
