@@ -154,7 +154,7 @@ function AuthForm() {
               </p>
             </div>
 
-            {/* Tab Switcher */}
+            {/* Tab Switcher - TOP SLOT */}
             <div className="mb-6 flex bg-gray-100 p-1 rounded-xl">
               <button
                 type="button"
@@ -193,9 +193,12 @@ function AuthForm() {
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Name field (signup only) */}
               {mode === "signup" && (
-                <div className="relative">
-                  <User size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <div style={{ position: "relative" }}>
+                  <div style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", zIndex: 10 }}>
+                    <User size={18} />
+                  </div>
                   <input
                     type="text"
                     placeholder="Full Name"
@@ -203,13 +206,25 @@ function AuthForm() {
                     onChange={(e) => setName(e.target.value)}
                     required
                     autoComplete="name"
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-11 pr-4 text-sm text-gray-900 placeholder-gray-400 outline-none transition-all focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500"
+                    style={{
+                      width: "100%",
+                      padding: "12px 16px 12px 40px",
+                      fontSize: "14px",
+                      backgroundColor: "#f9fafb",
+                      border: "1px solid #e5e7eb",
+                      borderRadius: "12px",
+                      color: "#111827",
+                      outline: "none"
+                    }}
                   />
                 </div>
               )}
 
-              <div className="relative">
-                <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              {/* Email field */}
+              <div style={{ position: "relative" }}>
+                <div style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", zIndex: 10 }}>
+                  <Mail size={18} />
+                </div>
                 <input
                   type="email"
                   placeholder="Email address"
@@ -217,12 +232,24 @@ function AuthForm() {
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   autoComplete="email"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-11 pr-4 text-sm text-gray-900 placeholder-gray-400 outline-none transition-all focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500"
+                  style={{
+                    width: "100%",
+                    padding: "12px 16px 12px 40px",
+                    fontSize: "14px",
+                    backgroundColor: "#f9fafb",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "12px",
+                    color: "#111827",
+                    outline: "none"
+                  }}
                 />
               </div>
 
-              <div className="relative">
-                <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              {/* Password field */}
+              <div style={{ position: "relative" }}>
+                <div style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", zIndex: 10 }}>
+                  <Lock size={18} />
+                </div>
                 <input
                   type={showPassword ? "text" : "password"}
                   placeholder="Password"
@@ -231,21 +258,57 @@ function AuthForm() {
                   required
                   minLength={6}
                   autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                  className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-11 pr-11 text-sm text-gray-900 placeholder-gray-400 outline-none transition-all focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500"
+                  style={{
+                    width: "100%",
+                    padding: "12px 40px 12px 40px",
+                    fontSize: "14px",
+                    backgroundColor: "#f9fafb",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "12px",
+                    color: "#111827",
+                    outline: "none"
+                  }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  style={{
+                    position: "absolute",
+                    right: "12px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "#9ca3af",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    zIndex: 10
+                  }}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
 
+              {/* Submit button */}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-purple-500 text-white font-semibold text-sm shadow-lg shadow-pink-500/25 transition-all hover:shadow-xl hover:shadow-pink-500/30 hover:brightness-105 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                style={{
+                  width: "100%",
+                  padding: "14px",
+                  fontSize: "14px",
+                  fontWeight: 600,
+                  color: "white",
+                  background: "linear-gradient(to right, #ec4899, #8b5cf6)",
+                  border: "none",
+                  borderRadius: "12px",
+                  cursor: loading ? "not-allowed" : "pointer",
+                  opacity: loading ? 0.5 : 1,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                  boxShadow: "0 4px 12px rgba(236, 72, 153, 0.25)"
+                }}
               >
                 {loading ? (
                   <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24">
@@ -264,9 +327,9 @@ function AuthForm() {
             {/* Footer */}
             <p className="mt-5 text-center text-xs text-gray-400">
               By continuing, you agree to our{" "}
-              <span className="text-pink-500 font-medium cursor-pointer hover:underline">Terms</span>
+              <span style={{ color: "#ec4899", fontWeight: 500, cursor: "pointer" }}>Terms</span>
               {" "}&{" "}
-              <span className="text-pink-500 font-medium cursor-pointer hover:underline">Privacy Policy</span>
+              <span style={{ color: "#ec4899", fontWeight: 500, cursor: "pointer" }}>Privacy Policy</span>
             </p>
           </div>
 
