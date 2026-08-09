@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { auth, isFirebaseConfigured, signInWithEmailAndPassword, createUserWithEmailAndPassword, firebaseSignOut, signInWithPopup, googleProvider, updateProfile, type User } from "@/lib/firebase";
 import { useAppStore } from "@/lib/store";
 import { createDefaultProfile } from "@/types/profile";
@@ -22,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const { setProfile, setAuthenticated, setMatches, reset } = useAppStore();
+  const pendingSignUpName = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
@@ -44,14 +45,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let profile = await getProfile(firebaseUser.uid);
         if (!profile) {
           const keyPair = await generateKeyPair();
+          const displayName = pendingSignUpName.current || firebaseUser.displayName;
           const newProfile = createDefaultProfile(
             firebaseUser.uid,
             firebaseUser.email,
-            firebaseUser.displayName
+            displayName
           );
           newProfile.publicKey = keyPair.publicKey;
           await createProfile(newProfile);
           storePrivateKey(keyPair.privateKey);
+          pendingSignUpName.current = null;
           profile = newProfile;
         }
         setProfile(profile);
@@ -82,10 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, name: string) => {
     if (!auth) throw new Error("Auth not configured");
+    pendingSignUpName.current = name;
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name });
-    const keyPair = await generateKeyPair();
-    storePrivateKey(keyPair.privateKey);
   };
 
   const signInWithGoogle = async () => {
