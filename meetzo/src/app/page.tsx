@@ -6,7 +6,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { discoverProfiles, recordSwipe } from "@/lib/database";
 import SwipeCard from "@/components/SwipeCard";
-import { Heart, Flame, Loader2 } from "lucide-react";
+import { Heart, Flame, Loader2, RefreshCw } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
 export default function DiscoverPage() {
@@ -71,7 +71,7 @@ export default function DiscoverPage() {
   }, [user, profiles]);
 
   useEffect(() => {
-    const handler = (e: Event) => {
+    const handler = () => {
       setMatchAnimation(true);
       setTimeout(() => setMatchAnimation(false), 3000);
     };
@@ -81,8 +81,11 @@ export default function DiscoverPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 size={40} className="animate-spin text-primary-400" />
+      <div className="flex min-h-screen items-center justify-center pb-20 md:pt-16">
+        <div className="text-center">
+          <Loader2 size={40} className="mx-auto animate-spin text-primary-400" />
+          <p className="mt-3 text-sm text-slate-400">Finding people near you...</p>
+        </div>
       </div>
     );
   }
@@ -90,28 +93,28 @@ export default function DiscoverPage() {
   if (!user) return null;
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center px-4 pb-20 pt-6 md:pb-6">
-      {/* Header */}
-      <div className="mb-6 text-center">
-        <h1 className="flex items-center justify-center gap-2 text-3xl font-black">
-          <Flame className="text-primary-400" size={28} />
+    <div className="relative flex min-h-screen flex-col items-center justify-center px-4 pb-24 pt-8 md:pb-8 md:pt-24">
+      <div className="mb-5 text-center md:mb-8">
+        <h1 className="flex items-center justify-center gap-2 text-3xl font-black md:text-4xl">
+          <Flame className="text-primary-400" size={32} />
           <span className="gradient-text">Meetzo</span>
         </h1>
         <p className="mt-1 text-sm text-slate-400">Swipe to find your match</p>
       </div>
 
-      {/* Card stack */}
-      <div className="relative h-[70vh] w-full max-w-sm" style={{ perspective: "1000px" }}>
+      <div className="relative h-[65vh] w-full max-w-sm md:h-[70vh]" style={{ perspective: "1000px" }}>
         {profiles.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
-            <Heart size={48} className="mb-4 text-slate-600" />
+            <div className="mb-4 rounded-full bg-surface-card p-6">
+              <Heart size={40} className="text-slate-600" />
+            </div>
             <h3 className="text-lg font-semibold text-slate-400">No more profiles</h3>
             <p className="mt-2 text-sm text-slate-500">Check back later for new people</p>
             <button
               onClick={loadProfiles}
-              className="mt-4 rounded-full bg-primary-500/20 px-6 py-2 text-sm font-medium text-primary-400 hover:bg-primary-500/30"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-primary-500/20 px-6 py-2.5 text-sm font-medium text-primary-400 transition-colors hover:bg-primary-500/30"
             >
-              Refresh
+              <RefreshCw size={16} /> Refresh
             </button>
           </div>
         ) : (
@@ -129,12 +132,13 @@ export default function DiscoverPage() {
         )}
       </div>
 
-      {/* Match animation overlay */}
       {matchAnimation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
           <div className="animate-bounce text-center">
-            <Heart size={80} className="mx-auto text-primary-400" fill="currentColor" />
-            <h2 className="mt-4 text-4xl font-black gradient-text">It&apos;s a Match!</h2>
+            <div className="mx-auto mb-4 rounded-full bg-primary-500/20 p-6">
+              <Heart size={60} className="text-primary-400" fill="currentColor" />
+            </div>
+            <h2 className="text-4xl font-black gradient-text">It&apos;s a Match!</h2>
             <p className="mt-2 text-slate-300">You liked each other</p>
           </div>
         </div>

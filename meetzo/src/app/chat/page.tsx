@@ -61,7 +61,7 @@ function ChatContent() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex h-screen items-center justify-center pb-20 md:pt-16">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     );
@@ -74,17 +74,20 @@ function ChatContent() {
   const currentPartner = currentPartnerUid ? partnerProfiles.get(currentPartnerUid) : null;
 
   return (
-    <div className="flex h-screen flex-col md:flex-row">
-      {/* Sidebar */}
+    <div className="flex h-[100dvh] flex-col md:flex-row md:h-screen">
       <div className={`w-full shrink-0 border-surface-border bg-surface-elevated md:w-80 md:border-r ${selectedMatchId ? "hidden md:block" : ""}`}>
         <div className="border-b border-surface-border px-4 py-4">
           <h2 className="text-lg font-bold text-white">Messages</h2>
+          <p className="text-xs text-slate-500">{matches.length} conversation{matches.length !== 1 ? "s" : ""}</p>
         </div>
-        <div className="overflow-y-auto">
+        <div className="overflow-y-auto md:h-[calc(100vh-73px)]">
           {matches.length === 0 ? (
-            <div className="flex flex-col items-center py-12 text-center">
-              <MessageCircle size={40} className="mb-3 text-slate-600" />
-              <p className="text-sm text-slate-500">No conversations yet</p>
+            <div className="flex flex-col items-center py-16 px-4 text-center">
+              <div className="mb-3 rounded-full bg-surface-card p-4">
+                <MessageCircle size={32} className="text-slate-600" />
+              </div>
+              <p className="text-sm font-medium text-slate-400">No conversations yet</p>
+              <p className="mt-1 text-xs text-slate-500">Match with people to start chatting</p>
             </div>
           ) : (
             matches.map((match) => {
@@ -96,15 +99,18 @@ function ChatContent() {
                 <div
                   key={match.id}
                   onClick={() => setSelectedMatchId(match.id)}
-                  className={`flex cursor-pointer items-center gap-3 border-b border-surface-border px-4 py-3 transition-colors ${
-                    isActive ? "bg-primary-500/10" : "hover:bg-surface-card"
+                  className={`flex cursor-pointer items-center gap-3 px-4 py-3.5 transition-colors ${
+                    isActive ? "bg-primary-500/10 border-l-2 border-primary-500" : "hover:bg-surface-card border-l-2 border-transparent"
                   }`}
                 >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-500/20">
+                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500/20 to-accent-500/20">
                     {partner?.photos[0] ? (
                       <img src={partner.photos[0]} alt="" className="h-full w-full rounded-full object-cover" />
                     ) : (
                       <span className="font-bold text-primary-400">{partner?.fullName?.[0] || "?"}</span>
+                    )}
+                    {match.unreadBy.includes(user!.uid) && (
+                      <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-surface-elevated bg-primary-500" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -113,9 +119,6 @@ function ChatContent() {
                       {match.lastMessage || "New match!"}
                     </p>
                   </div>
-                  {match.unreadBy.includes(user!.uid) && (
-                    <div className="h-2.5 w-2.5 rounded-full bg-primary-500" />
-                  )}
                 </div>
               );
             })
@@ -123,7 +126,6 @@ function ChatContent() {
         </div>
       </div>
 
-      {/* Chat area */}
       <div className={`flex-1 ${!selectedMatchId ? "hidden md:flex" : "flex"}`}>
         {currentMatch && currentPartner ? (
           <ChatWindow
@@ -134,8 +136,10 @@ function ChatContent() {
             onNewMessage={(msg) => addMessage(currentMatch.id, msg)}
           />
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <MessageCircle size={48} className="mb-4 text-slate-600" />
+          <div className="flex flex-1 flex-col items-center justify-center text-center px-4">
+            <div className="mb-4 rounded-full bg-surface-card p-5">
+              <MessageCircle size={40} className="text-slate-600" />
+            </div>
             <h3 className="text-lg font-semibold text-slate-400">Select a conversation</h3>
             <p className="mt-1 text-sm text-slate-500">Choose a match to start chatting</p>
           </div>

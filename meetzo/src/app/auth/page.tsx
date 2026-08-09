@@ -49,38 +49,38 @@ function AuthForm() {
 
   const handleGoogle = async () => {
     try {
+      setError("");
       await signInWithGoogle();
-      router.push("/");
     } catch (err: any) {
       setError(err.message || "Google sign-in failed");
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-screen items-center justify-center px-4 pb-24 pt-12 md:pb-12 md:pt-24">
       <div className="w-full max-w-md">
-        {/* Logo */}
         <div className="mb-8 text-center">
+          <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-accent-500">
+            <span className="text-3xl font-black text-white">M</span>
+          </div>
           <h1 className="text-4xl font-black gradient-text">Meetzo</h1>
           <p className="mt-2 text-slate-400">Find your perfect match</p>
         </div>
 
-        {/* Form */}
-        <div className="rounded-3xl border border-surface-border bg-surface-card p-6">
-          {/* Toggle */}
+        <div className="rounded-3xl border border-surface-border bg-surface-card p-6 shadow-xl">
           <div className="mb-6 flex rounded-full bg-surface p-1">
             <button
               onClick={() => setMode("signin")}
-              className={`flex-1 rounded-full py-2 text-sm font-semibold transition-all ${
-                mode === "signin" ? "bg-primary-500 text-white" : "text-slate-400"
+              className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition-all ${
+                mode === "signin" ? "gradient-bg text-white shadow-lg" : "text-slate-400 hover:text-slate-300"
               }`}
             >
               Sign In
             </button>
             <button
               onClick={() => setMode("signup")}
-              className={`flex-1 rounded-full py-2 text-sm font-semibold transition-all ${
-                mode === "signup" ? "bg-primary-500 text-white" : "text-slate-400"
+              className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition-all ${
+                mode === "signup" ? "gradient-bg text-white shadow-lg" : "text-slate-400 hover:text-slate-300"
               }`}
             >
               Sign Up
@@ -88,38 +88,40 @@ function AuthForm() {
           </div>
 
           {error && (
-            <div className="mb-4 rounded-lg bg-red-500/10 px-4 py-2 text-sm text-red-400">{error}</div>
+            <div className="mb-4 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-400 border border-red-500/20">
+              {error}
+            </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && (
               <div className="relative">
-                <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <User size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type="text"
                   placeholder="Full Name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
-                  className="w-full rounded-xl bg-surface py-3 pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border focus:ring-primary-500"
+                  className="w-full rounded-xl bg-surface py-3.5 pl-11 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border transition-all focus:ring-2 focus:ring-primary-500"
                 />
               </div>
             )}
 
             <div className="relative">
-              <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <Mail size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 type="email"
                 placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full rounded-xl bg-surface py-3 pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border focus:ring-primary-500"
+                className="w-full rounded-xl bg-surface py-3.5 pl-11 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border transition-all focus:ring-2 focus:ring-primary-500"
               />
             </div>
 
             <div className="relative">
-              <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <Lock size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
               <input
                 type={showPassword ? "text" : "password"}
                 placeholder="Password"
@@ -127,12 +129,12 @@ function AuthForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
-                className="w-full rounded-xl bg-surface py-3 pl-10 pr-12 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border focus:ring-primary-500"
+                className="w-full rounded-xl bg-surface py-3.5 pl-11 pr-12 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-surface-border transition-all focus:ring-2 focus:ring-primary-500"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -141,21 +143,26 @@ function AuthForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-xl gradient-bg py-3 font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              className="w-full rounded-xl gradient-bg py-3.5 font-semibold text-white shadow-lg transition-all hover:opacity-90 hover:shadow-xl disabled:opacity-50"
             >
-              {loading ? "Please wait..." : mode === "signin" ? "Sign In" : "Create Account"}
+              {loading ? (
+                <span className="inline-flex items-center gap-2">
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                  Please wait...
+                </span>
+              ) : mode === "signin" ? "Sign In" : "Create Account"}
             </button>
           </form>
 
-          <div className="my-4 flex items-center gap-3">
+          <div className="my-5 flex items-center gap-3">
             <div className="h-px flex-1 bg-surface-border" />
-            <span className="text-xs text-slate-500">or</span>
+            <span className="text-xs font-medium text-slate-500">or continue with</span>
             <div className="h-px flex-1 bg-surface-border" />
           </div>
 
           <button
             onClick={handleGoogle}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-surface-border bg-surface py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-surface-elevated"
+            className="flex w-full items-center justify-center gap-3 rounded-xl border border-surface-border bg-white py-3.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:bg-gray-50 hover:shadow-md"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -166,6 +173,10 @@ function AuthForm() {
             Continue with Google
           </button>
         </div>
+
+        <p className="mt-6 text-center text-xs text-slate-500">
+          By continuing, you agree to Meetzo&apos;s Terms of Service and Privacy Policy
+        </p>
       </div>
     </div>
   );
