@@ -6,6 +6,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Meetzo - Find Your Match",
   description: "Discover meaningful connections on Meetzo. Swipe, match, and chat with people who share your interests.",
+  icons: {
+    icon: "/icon.png",
+  },
 };
 
 export default function RootLayout({

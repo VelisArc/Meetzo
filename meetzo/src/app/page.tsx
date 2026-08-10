@@ -88,9 +88,7 @@ export default function DiscoverPage() {
       {/* Header */}
       <div className="mb-3 text-center md:mb-5">
         <h1 className="flex items-center justify-center gap-2 text-2xl font-black md:text-3xl">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg gradient-bg shadow-lg shadow-primary-500/30 md:h-10 md:w-10 md:rounded-xl">
-            <Flame className="text-white" size={18} strokeWidth={2.5} />
-          </div>
+          <img src="/icon.png" alt="" className="h-8 w-8 rounded-lg shadow-lg shadow-primary-500/30 md:h-10 md:w-10 md:rounded-xl" />
           <span className="gradient-text">Meetzo</span>
         </h1>
         <p className="mt-1 text-xs text-gray-500 md:text-sm">Swipe to find your match</p>

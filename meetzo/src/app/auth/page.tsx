@@ -99,9 +99,7 @@ function AuthForm() {
             transition={{ duration: 0.6 }}
           >
             <div className="flex items-center gap-3 mb-6">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
-                <Heart size={24} className="text-white" fill="currentColor" />
-              </div>
+              <img src="/icon.png" alt="" className="h-12 w-12 rounded-xl backdrop-blur-sm shadow-md" />
               <span className="text-2xl font-black tracking-tight">Meetzo</span>
             </div>
           </motion.div>
@@ -156,9 +154,7 @@ function AuthForm() {
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:px-6 lg:px-12 xl:px-20 overflow-y-auto hero-gradient">
         {/* Mobile Logo */}
         <div className="lg:hidden mb-8 text-center">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl gradient-bg shadow-lg shadow-primary-500/30 mb-4">
-            <Heart size={26} className="text-white" fill="currentColor" />
-          </div>
+          <img src="/icon.png" alt="" className="inline-block h-14 w-14 rounded-2xl shadow-lg shadow-primary-500/30 mb-4" />
           <h1 className="text-3xl font-black text-gray-900">Meetzo</h1>
         </div>
 

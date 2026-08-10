@@ -22,9 +22,7 @@ export default function Navigation() {
       <div className="w-full h-full flex flex-col">
         {/* Desktop Logo */}
         <div className="hidden md:flex items-center gap-3 px-8 pt-8 pb-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl gradient-bg shadow-md shadow-primary-500/30">
-            <Heart size={20} className="text-white" fill="currentColor" />
-          </div>
+          <img src="/icon.png" alt="Meetzo" className="h-10 w-10 rounded-xl shadow-md" />
           <span className="text-2xl font-black text-gray-900 tracking-tight">Meetzo</span>
         </div>
 
