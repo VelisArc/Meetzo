@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { discoverProfiles, recordSwipe } from "@/lib/database";
-import BrowseGrid from "@/components/BrowseGrid";
-import { SlidersHorizontal, Loader2 } from "lucide-react";
+import { Heart, Loader2, SlidersHorizontal, X, Star, CheckCircle, MapPin } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
 export default function BrowsePage() {
@@ -23,9 +22,7 @@ export default function BrowsePage() {
   });
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push("/auth");
-    }
+    if (!authLoading && !user) router.push("/auth");
   }, [authLoading, user, router]);
 
   useEffect(() => {
@@ -47,12 +44,7 @@ export default function BrowsePage() {
   const handleAction = async (targetUid: string, action: "like" | "pass" | "super_like") => {
     if (!user) return;
     try {
-      await recordSwipe({
-        swiperUid: user.uid,
-        targetUid,
-        action,
-        createdAt: new Date().toISOString(),
-      });
+      await recordSwipe({ swiperUid: user.uid, targetUid, action, createdAt: new Date().toISOString() });
       setProfiles((prev) => prev.filter((p) => p.uid !== targetUid));
     } catch (err) {
       console.error(err);
@@ -61,8 +53,8 @@ export default function BrowsePage() {
 
   if (authLoading) {
     return (
-      <div className="flex h-full w-full items-center justify-center hero-gradient-bg">
-        <Loader2 size={40} className="animate-spin text-primary-400" />
+      <div className="flex min-h-screen items-center justify-center md:pl-20 lg:pl-64 bg-gray-50">
+        <Loader2 size={40} className="animate-spin text-primary-500" />
       </div>
     );
   }
@@ -70,36 +62,34 @@ export default function BrowsePage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-full px-4 py-8 md:p-10 hero-gradient-bg">
-      <div className="mx-auto max-w-5xl">
+    <div className="min-h-screen bg-gray-50 pb-20 md:pb-0 md:pl-20 lg:pl-64">
+      <div className="max-w-5xl mx-auto px-4 py-6">
         {/* Header */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-5 flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-black text-gray-900 md:text-3xl tracking-tight">Browse</h1>
-            <p className="mt-1 text-sm font-medium text-gray-500">Find people near you</p>
+            <h1 className="text-xl font-black text-gray-900">Browse</h1>
+            <p className="text-xs text-gray-500">Find people near you</p>
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition-all ${
-              showFilters
-                ? "bg-gradient-primary text-white shadow-lg shadow-primary-500/25"
-                : "bg-white text-gray-700 shadow-sm border border-gray-200 hover:bg-gray-50 hover:text-gray-900"
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all ${
+              showFilters ? "bg-primary-500 text-white" : "bg-white border border-gray-200 text-gray-700 hover:border-gray-300"
             }`}
           >
-            <SlidersHorizontal size={18} /> Filters
+            <SlidersHorizontal size={16} /> Filters
           </button>
         </div>
 
-        {/* Filters Panel */}
+        {/* Filters */}
         {showFilters && (
-          <div className="mb-8 premium-glass rounded-2xl p-5 md:p-6 shadow-sm border border-gray-100/50">
-            <div className="grid gap-5 sm:grid-cols-3">
+          <div className="mb-5 bg-white border border-gray-200 p-4">
+            <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Show me</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-500 uppercase">Show me</label>
                 <select
                   value={filters.gender}
-                  onChange={(e) => setFilters({ ...filters, gender: e.target.value as "woman" | "man" | "everyone" })}
-                  className="w-full rounded-xl bg-white border border-gray-200 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all cursor-pointer hover:border-gray-300"
+                  onChange={(e) => setFilters({ ...filters, gender: e.target.value as any })}
+                  className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-sm text-gray-900"
                 >
                   <option value="everyone">Everyone</option>
                   <option value="woman">Women</option>
@@ -107,25 +97,25 @@ export default function BrowsePage() {
                 </select>
               </div>
               <div>
-                <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Min Age</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-500 uppercase">Min Age</label>
                 <input
                   type="number"
                   value={filters.minAge}
                   onChange={(e) => setFilters({ ...filters, minAge: Number(e.target.value) })}
                   min={18}
                   max={99}
-                  className="w-full rounded-xl bg-white border border-gray-200 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all hover:border-gray-300"
+                  className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-sm text-gray-900"
                 />
               </div>
               <div>
-                <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Max Age</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-500 uppercase">Max Age</label>
                 <input
                   type="number"
                   value={filters.maxAge}
                   onChange={(e) => setFilters({ ...filters, maxAge: Number(e.target.value) })}
                   min={18}
                   max={99}
-                  className="w-full rounded-xl bg-white border border-gray-200 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all hover:border-gray-300"
+                  className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-sm text-gray-900"
                 />
               </div>
             </div>
@@ -134,11 +124,57 @@ export default function BrowsePage() {
 
         {/* Grid */}
         {loading ? (
-          <div className="flex justify-center py-24">
-            <Loader2 size={36} className="animate-spin text-primary-400" />
+          <div className="flex justify-center py-20">
+            <Loader2 size={32} className="animate-spin text-primary-500" />
+          </div>
+        ) : profiles.length === 0 ? (
+          <div className="flex flex-col items-center py-20 text-center">
+            <div className="mb-5 bg-gray-100 p-8">
+              <Heart size={44} className="text-gray-300" />
+            </div>
+            <h3 className="text-lg font-bold text-gray-700">No more profiles</h3>
+            <p className="mt-2 text-sm text-gray-400">Check back later or adjust your filters</p>
           </div>
         ) : (
-          <BrowseGrid profiles={profiles} onAction={handleAction} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {profiles.map((p) => (
+              <div key={p.uid} className="group relative overflow-hidden bg-white border border-gray-200 hover:border-primary-300 transition-all">
+                <div className="relative aspect-[3/4] overflow-hidden">
+                  <div
+                    className="h-full w-full bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
+                    style={{ backgroundImage: p.photos[0] ? `url(${p.photos[0]})` : "linear-gradient(135deg, #ec4899, #8b5cf6)" }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                  {p.verified === "verified" && (
+                    <div className="absolute top-2 right-2">
+                      <div className="flex h-5 w-5 items-center justify-center bg-blue-500">
+                        <CheckCircle size={12} className="text-white" strokeWidth={3} />
+                      </div>
+                    </div>
+                  )}
+                  <div className="absolute bottom-0 left-0 right-0 p-3">
+                    <h3 className="text-sm font-bold text-white">{p.fullName}{p.age ? `, ${p.age}` : ""}</h3>
+                    {p.location && (
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-white/70">
+                        <MapPin size={10} /> {p.location}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/50 opacity-0 group-hover:opacity-100 transition-all">
+                  <button onClick={() => handleAction(p.uid, "pass")} className="flex h-10 w-10 items-center justify-center bg-red-500 text-white">
+                    <X size={18} strokeWidth={2.5} />
+                  </button>
+                  <button onClick={() => handleAction(p.uid, "super_like")} className="flex h-9 w-9 items-center justify-center bg-blue-500 text-white">
+                    <Star size={16} strokeWidth={2.5} />
+                  </button>
+                  <button onClick={() => handleAction(p.uid, "like")} className="flex h-10 w-10 items-center justify-center bg-emerald-500 text-white">
+                    <Heart size={18} strokeWidth={2.5} fill="currentColor" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

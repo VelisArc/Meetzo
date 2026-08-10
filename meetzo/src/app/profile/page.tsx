@@ -4,245 +4,271 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { updateProfile, uploadPhoto, removePhoto } from "@/lib/database";
-import { auth } from "@/lib/firebase";
-import { LogOut, Camera, X, Loader2, Sparkles, Check, ChevronRight } from "lucide-react";
+import { updateProfile, resetDailyLikes } from "@/lib/database";
+import { Camera, MapPin, Briefcase, GraduationCap, Ruler, Wine, Cigarette, Heart, LogOut, CheckCircle, Crown, Plus, Edit3 } from "lucide-react";
+import { genderLabels, lookingForLabels, smokingLabels, drinkingLabels, defaultInterests, type UserProfile, type ProfileGender, type LookingFor } from "@/types/profile";
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
-  const { profile, setProfile } = useAppStore();
-  const [loading, setLoading] = useState(false);
+  const { user, loading: authLoading, signOut } = useAuth();
+  const { profile, updateProfile: updateStore } = useAppStore();
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [formData, setFormData] = useState({
-    fullName: "",
-    bio: "",
-    gender: "prefer_not_to_say",
-    lookingFor: "everyone",
-  });
+  const [form, setForm] = useState<Partial<UserProfile>>({});
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push("/auth");
-    }
+    if (!authLoading && !user) router.push("/auth");
   }, [authLoading, user, router]);
 
   useEffect(() => {
-    if (profile) {
-      setFormData({
-        fullName: profile.fullName || "",
-        bio: profile.bio || "",
-        gender: profile.gender || "prefer_not_to_say",
-        lookingFor: profile.lookingFor || "everyone",
-      });
-    }
+    if (profile) setForm(profile);
   }, [profile]);
 
   const handleSave = async () => {
     if (!user || !profile) return;
     setSaving(true);
     try {
-      await updateProfile(user.uid, formData as any);
-      setProfile({ ...profile, ...formData } as any);
+      await updateProfile(user.uid, form);
+      updateStore(form);
+      setEditing(false);
     } catch (err) {
       console.error(err);
     }
     setSaving(false);
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files?.[0] || !user || !profile) return;
-    setLoading(true);
-    try {
-      const url = await uploadPhoto(user.uid, e.target.files[0]);
-      if (url) {
-        const newPhotos = [...profile.photos, url];
-        await updateProfile(user.uid, { photos: newPhotos });
-        setProfile({ ...profile, photos: newPhotos });
-      }
-    } catch (err) {
-      console.error(err);
-    }
-    setLoading(false);
-  };
-
-  const handlePhotoRemove = async (photoUrl: string) => {
-    if (!user || !profile) return;
-    try {
-      await removePhoto(photoUrl);
-      const newPhotos = profile.photos.filter((p) => p !== photoUrl);
-      await updateProfile(user.uid, { photos: newPhotos });
-      setProfile({ ...profile, photos: newPhotos });
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleSignOut = () => {
-    auth?.signOut();
+  const handleSignOut = async () => {
+    await signOut();
     router.push("/auth");
+  };
+
+  const toggleInterest = (interest: string) => {
+    const current = form.interests || [];
+    if (current.includes(interest)) {
+      setForm({ ...form, interests: current.filter((i) => i !== interest) });
+    } else {
+      setForm({ ...form, interests: [...current, interest] });
+    }
+  };
+
+  const handleResetLikes = async () => {
+    if (!user) return;
+    await resetDailyLikes(user.uid);
+    updateStore({ likesRemaining: 10 });
   };
 
   if (authLoading || !profile) {
     return (
-      <div className="flex h-full w-full items-center justify-center hero-gradient-bg">
-        <Loader2 size={40} className="animate-spin text-primary-400" />
+      <div className="flex min-h-screen items-center justify-center md:pl-20 lg:pl-64 bg-gray-50">
+        <div className="h-8 w-8 animate-spin border-2 border-primary-500 border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-full px-4 py-8 md:p-10 hero-gradient-bg">
-      <div className="mx-auto max-w-5xl">
-        <h1 className="text-3xl font-black text-gray-900 mb-8 tracking-tight">Your Profile</h1>
-
-        <div className="grid gap-8 lg:grid-cols-[320px_1fr]">
-          {/* Left Column: Quick Actions & Avatar */}
-          <div className="space-y-6">
-            <div className="premium-card rounded-3xl p-6 text-center">
-              <div className="relative mx-auto mb-4 h-32 w-32 overflow-hidden rounded-full border-4 border-white shadow-lg bg-gray-100">
-                {profile.photos[0] ? (
-                  <img src={profile.photos[0]} alt="Avatar" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center justify-center bg-primary-50 text-3xl font-bold text-primary-500">
-                    {profile.fullName?.[0] || "?"}
-                  </div>
-                )}
-              </div>
-              <h2 className="text-xl font-bold text-gray-900">{profile.fullName}</h2>
-              <p className="text-sm font-medium text-gray-500 mb-6">Member since {new Date(profile.createdAt).getFullYear()}</p>
-
-              <button
-                onClick={() => router.push("/premium")}
-                className="group relative flex w-full items-center justify-between overflow-hidden rounded-2xl bg-gradient-primary px-5 py-4 text-left shadow-lg shadow-primary-500/25 transition-all hover:brightness-110 active:scale-95"
-              >
-                <div className="relative z-10 flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20 backdrop-blur-md">
-                    <Sparkles size={20} className="text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-white text-sm">Get Premium</h3>
-                    <p className="text-xs text-white/80 font-medium">Unlock all features</p>
-                  </div>
-                </div>
-                <ChevronRight size={20} className="text-white/70 relative z-10 group-hover:translate-x-1 transition-transform" />
-              </button>
-
-              <button
-                onClick={handleSignOut}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-gray-100 px-5 py-4 text-sm font-bold text-gray-700 transition-all hover:bg-gray-200 active:scale-95"
-              >
-                <LogOut size={18} /> Sign Out
-              </button>
-            </div>
+    <div className="min-h-screen bg-gray-50 pb-20 md:pb-0 md:pl-20 lg:pl-64">
+      <div className="max-w-2xl mx-auto px-4 py-6">
+        <div className="mb-6 flex items-center justify-between">
+          <h1 className="text-2xl font-black text-gray-900">My Profile</h1>
+          <div className="flex gap-2">
+            {profile.planTier !== "free" && (
+              <span className="flex items-center gap-1 bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-semibold text-amber-700">
+                <Crown size={12} /> Premium
+              </span>
+            )}
+            {profile.verified === "verified" && (
+              <span className="flex items-center gap-1 bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-semibold text-blue-700">
+                <CheckCircle size={12} /> Verified
+              </span>
+            )}
           </div>
+        </div>
 
-          {/* Right Column: Settings */}
-          <div className="space-y-6">
-            {/* Photos Section */}
-            <div className="premium-card rounded-3xl p-6 md:p-8">
-              <h3 className="mb-5 text-lg font-bold text-gray-900 flex items-center gap-2">
-                <Camera size={20} className="text-primary-500" />
-                Gallery
-              </h3>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {profile.photos.map((url, index) => (
-                  <div key={index} className="group relative aspect-[3/4] overflow-hidden rounded-2xl bg-gray-100 shadow-sm">
-                    <img src={url} alt={`Photo ${index + 1}`} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                    <button
-                      onClick={() => handlePhotoRemove(url)}
-                      className="absolute right-2 top-2 rounded-full bg-black/50 p-1.5 text-white backdrop-blur-md transition-all hover:bg-red-500 opacity-0 group-hover:opacity-100"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ))}
-                {profile.photos.length < 6 && (
-                  <label className="relative flex aspect-[3/4] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 transition-all hover:border-primary-300 hover:bg-primary-50/50">
-                    {loading ? (
-                      <Loader2 size={24} className="animate-spin text-primary-400" />
-                    ) : (
-                      <>
-                        <div className="rounded-full bg-white p-3 shadow-sm mb-2 text-gray-400">
-                          <Camera size={20} />
-                        </div>
-                        <span className="text-xs font-bold text-gray-500">Add Photo</span>
-                      </>
-                    )}
-                    <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} disabled={loading} />
-                  </label>
+        <div className="mb-5 bg-white border border-gray-200 p-5">
+          <div className="flex items-center gap-4">
+            <div className="relative">
+              <div className="h-20 w-20 flex items-center justify-center" style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)" }}>
+                {profile.photos[0] ? (
+                  <img src={profile.photos[0]} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <Camera size={28} className="text-white/70" />
                 )}
               </div>
-            </div>
-
-            {/* Profile Info Section */}
-            <div className="premium-card rounded-3xl p-6 md:p-8">
-              <div className="mb-6 flex items-center justify-between">
-                <h3 className="text-lg font-bold text-gray-900">Basic Info</h3>
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="flex items-center gap-1.5 rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white transition-all hover:bg-gray-800 disabled:opacity-50 active:scale-95"
-                >
-                  {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
-                  Save
+              {editing && (
+                <button className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center bg-primary-500 text-white">
+                  <Plus size={14} />
                 </button>
-              </div>
-
-              <div className="space-y-5">
-                <div>
-                  <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Full Name</label>
-                  <input
-                    type="text"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                    className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all focus:bg-white focus:ring-2 focus:ring-primary-500/20 border border-transparent focus:border-primary-300"
-                  />
-                </div>
-                
-                <div>
-                  <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Bio</label>
-                  <textarea
-                    value={formData.bio}
-                    onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                    rows={4}
-                    className="w-full resize-none rounded-xl bg-gray-50 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all focus:bg-white focus:ring-2 focus:ring-primary-500/20 border border-transparent focus:border-primary-300"
-                    placeholder="Tell people about yourself..."
-                  />
-                </div>
-
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">I am a</label>
-                    <select
-                      value={formData.gender}
-                      onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all cursor-pointer border border-transparent focus:border-primary-300"
-                    >
-                      <option value="man">Man</option>
-                      <option value="woman">Woman</option>
-                      <option value="non_binary">Non Binary</option>
-                      <option value="prefer_not_to_say">Prefer not to say</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Looking for</label>
-                    <select
-                      value={formData.lookingFor}
-                      onChange={(e) => setFormData({ ...formData, lookingFor: e.target.value })}
-                      className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all cursor-pointer border border-transparent focus:border-primary-300"
-                    >
-                      <option value="woman">Women</option>
-                      <option value="man">Men</option>
-                      <option value="everyone">Everyone</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
+              )}
+            </div>
+            <div className="flex-1">
+              <h2 className="text-xl font-bold text-gray-900">
+                {profile.fullName}{profile.age ? `, ${profile.age}` : ""}
+              </h2>
+              {profile.location && (
+                <p className="flex items-center gap-1.5 text-sm text-gray-500">
+                  <MapPin size={14} /> {profile.location}
+                </p>
+              )}
+              <p className="mt-1 text-xs text-gray-400">
+                {profile.likesRemaining} likes remaining today
+              </p>
             </div>
           </div>
         </div>
+
+        <div className="mb-5 bg-white border border-gray-200 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Daily Likes</p>
+              <div className="mt-1 flex items-baseline gap-1">
+                <span className="text-3xl font-black" style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+                  {profile.likesRemaining}
+                </span>
+                <span className="text-sm text-gray-400">/10</span>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={handleResetLikes} className="px-4 py-2 text-xs font-medium text-gray-600 bg-gray-50 border border-gray-200 hover:border-gray-300 transition-all">
+                Reset
+              </button>
+              <button onClick={() => router.push("/premium")} className="px-4 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)" }}>
+                Get Unlimited
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {!editing ? (
+          <div className="space-y-4">
+            <div className="bg-white border border-gray-200 p-5">
+              <div className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-400">About</div>
+              <p className="text-sm text-gray-700 leading-relaxed">{profile.bio || "No bio yet. Tell people about yourself!"}</p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <InfoItem icon={<UserIcon />} label="Gender" value={profile.gender ? genderLabels[profile.gender] : "Not set"} />
+              <InfoItem icon={<Heart size={16} />} label="Looking for" value={profile.lookingFor ? lookingForLabels[profile.lookingFor] : "Not set"} />
+              <InfoItem icon={<Ruler size={16} />} label="Height" value={profile.height ? `${profile.height} cm` : "Not set"} />
+              <InfoItem icon={<Briefcase size={16} />} label="Occupation" value={profile.occupation || "Not set"} />
+              <InfoItem icon={<GraduationCap size={16} />} label="Education" value={profile.education || "Not set"} />
+              <InfoItem icon={<Cigarette size={16} />} label="Smoking" value={smokingLabels[profile.smoking]} />
+              <InfoItem icon={<Wine size={16} />} label="Drinking" value={drinkingLabels[profile.drinking]} />
+            </div>
+
+            {profile.interests.length > 0 && (
+              <div className="bg-white border border-gray-200 p-5">
+                <div className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-400">Interests</div>
+                <div className="flex flex-wrap gap-2">
+                  {profile.interests.map((interest) => (
+                    <span key={interest} className="bg-primary-50 border border-primary-200 px-3 py-1.5 text-xs font-medium text-primary-700">
+                      {interest}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <button onClick={() => setEditing(true)} className="w-full py-3.5 font-semibold text-white text-sm flex items-center justify-center gap-2" style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)" }}>
+              <Edit3 size={16} /> Edit Profile
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase">Full Name</label>
+              <input value={form.fullName || ""} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="w-full bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-900" />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase">Age</label>
+                <input type="number" value={form.age || ""} onChange={(e) => setForm({ ...form, age: Number(e.target.value) || null })} min={18} max={99} className="w-full bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-900" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase">Height (cm)</label>
+                <input type="number" value={form.height || ""} onChange={(e) => setForm({ ...form, height: Number(e.target.value) || null })} className="w-full bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-900" />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase">Bio</label>
+              <textarea value={form.bio || ""} onChange={(e) => setForm({ ...form, bio: e.target.value })} rows={3} maxLength={500} className="w-full bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-900" />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase">Gender</label>
+                <select value={form.gender || ""} onChange={(e) => setForm({ ...form, gender: e.target.value as ProfileGender })} className="w-full bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-900">
+                  <option value="">Select...</option>
+                  {Object.entries(genderLabels).map(([val, label]) => (<option key={val} value={val}>{label}</option>))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase">Looking for</label>
+                <select value={form.lookingFor || "everyone"} onChange={(e) => setForm({ ...form, lookingFor: e.target.value as LookingFor })} className="w-full bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-900">
+                  {Object.entries(lookingForLabels).map(([val, label]) => (<option key={val} value={val}>{label}</option>))}
+                </select>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase">Location</label>
+                <input value={form.location || ""} onChange={(e) => setForm({ ...form, location: e.target.value })} className="w-full bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-900" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase">Occupation</label>
+                <input value={form.occupation || ""} onChange={(e) => setForm({ ...form, occupation: e.target.value })} className="w-full bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-900" />
+              </div>
+            </div>
+            <div>
+              <label className="mb-2 block text-xs font-bold text-gray-500 uppercase">Interests</label>
+              <div className="flex flex-wrap gap-2">
+                {defaultInterests.map((interest) => {
+                  const selected = (form.interests || []).includes(interest);
+                  return (
+                    <button key={interest} onClick={() => toggleInterest(interest)} className={`px-3 py-1.5 text-xs font-medium transition-all ${selected ? "text-white" : "bg-gray-50 border border-gray-200 text-gray-500 hover:text-gray-700"}`}
+                      style={selected ? { background: "linear-gradient(135deg, #ec4899, #8b5cf6)" } : {}}
+                    >
+                      {interest}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button onClick={() => { setEditing(false); setForm(profile); }} className="flex-1 py-3.5 font-semibold text-gray-500 bg-white border border-gray-200 hover:text-gray-700 transition-all">
+                Cancel
+              </button>
+              <button onClick={handleSave} disabled={saving} className="flex-1 py-3.5 font-semibold text-white text-sm disabled:opacity-50 transition-all" style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)" }}>
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <button onClick={handleSignOut} className="mt-6 flex w-full items-center justify-center gap-2 border border-rose-200 py-3.5 text-sm font-medium text-rose-500 hover:bg-rose-50 transition-all">
+          <LogOut size={16} /> Sign Out
+        </button>
       </div>
     </div>
+  );
+}
+
+function InfoItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 bg-white border border-gray-200 p-4">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center bg-primary-50 text-primary-500">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <div className="text-xs text-gray-400">{label}</div>
+        <div className="truncate text-sm font-medium text-gray-700">{value}</div>
+      </div>
+    </div>
+  );
+}
+
+function UserIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+    </svg>
   );
 }

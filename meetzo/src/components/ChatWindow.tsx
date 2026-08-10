@@ -168,25 +168,25 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
   return (
     <div className="flex h-full flex-col bg-white">
       {/* Header */}
-      <div className="flex items-center gap-3 glass-strong px-4 py-3 border-b border-gray-100">
-        <button onClick={onBack} className="text-gray-400 hover:text-gray-600 transition-colors md:hidden">
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-200 bg-white">
+        <button onClick={onBack} className="text-gray-400 hover:text-gray-600 md:hidden">
           <ArrowLeft size={22} />
         </button>
         <div className="relative">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden bg-gray-200">
+          <div className="flex h-10 w-10 items-center justify-center overflow-hidden bg-gray-200">
             {partner.photos[0] ? (
               <img src={partner.photos[0]} alt="" className="h-full w-full object-cover" />
             ) : (
               <span className="font-bold text-primary-500">{partner.fullName[0]}</span>
             )}
           </div>
-          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-400" />
+          <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 border-2 border-white bg-emerald-400" />
         </div>
         <div className="flex-1">
           <div className="flex items-center gap-1.5">
             <h3 className="font-semibold text-gray-900">{partner.fullName}</h3>
             {partner.verified === "verified" && (
-              <div className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-500">
+              <div className="flex h-4 w-4 items-center justify-center bg-blue-500">
                 <CheckCircle size={10} className="text-white" strokeWidth={3} />
               </div>
             )}
@@ -204,8 +204,8 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 bg-gray-50/50">
-        <div className="mb-4 flex items-center justify-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-center text-xs text-emerald-600 border border-emerald-100">
+      <div className="flex-1 overflow-y-auto px-4 py-4 bg-gray-50">
+        <div className="mb-4 flex items-center justify-center gap-2 bg-emerald-50 border border-emerald-200 px-4 py-2 text-xs text-emerald-700">
           <Lock size={12} />
           Messages are end-to-end encrypted
         </div>
@@ -218,11 +218,12 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
             return (
               <div key={msg.id} className={`flex ${isMine ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[78%] rounded-2xl px-4 py-2.5 ${
+                  className={`max-w-[78%] px-4 py-2.5 ${
                     isMine
-                      ? "rounded-br-md gradient-bg text-white shadow-md shadow-primary-500/10"
-                      : "rounded-bl-md bg-white text-gray-800 border border-gray-100 shadow-sm"
+                      ? "text-white"
+                      : "bg-white text-gray-800 border border-gray-200"
                   }`}
+                  style={isMine ? { background: "linear-gradient(135deg, #ec4899, #8b5cf6)" } : {}}
                 >
                   <p className="text-sm leading-relaxed">{text}</p>
                   <p className={`mt-1 text-[10px] ${isMine ? "text-white/60" : "text-gray-400"}`}>
@@ -235,11 +236,11 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
 
           {isPartnerTyping && (
             <div className="flex justify-start">
-              <div className="rounded-2xl rounded-bl-md bg-white border border-gray-100 shadow-sm px-4 py-3">
+              <div className="bg-white border border-gray-200 px-4 py-3">
                 <div className="flex gap-1.5">
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-gray-400" style={{ animationDelay: "0ms" }} />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-gray-400" style={{ animationDelay: "150ms" }} />
-                  <span className="h-2 w-2 animate-bounce rounded-full bg-gray-400" style={{ animationDelay: "300ms" }} />
+                  <span className="h-2 w-2 animate-bounce bg-gray-400" style={{ animationDelay: "0ms" }} />
+                  <span className="h-2 w-2 animate-bounce bg-gray-400" style={{ animationDelay: "150ms" }} />
+                  <span className="h-2 w-2 animate-bounce bg-gray-400" style={{ animationDelay: "300ms" }} />
                 </div>
               </div>
             </div>
@@ -249,8 +250,8 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
       </div>
 
       {/* Input */}
-      <div className="glass-strong border-t border-gray-100 px-4 py-3">
-        <div className="flex items-center gap-2 rounded-2xl bg-gray-50 px-4 py-2 ring-1 ring-gray-200 focus-within:ring-2 focus-within:ring-primary-500/30 transition-all">
+      <div className="border-t border-gray-200 px-4 py-3 bg-white">
+        <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 px-4 py-2">
           <input
             type="text"
             value={input}
@@ -267,7 +268,8 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
           <button
             onClick={handleSend}
             disabled={!input.trim() || !partnerPublicKey}
-            className="flex h-9 w-9 items-center justify-center rounded-xl gradient-bg text-white transition-all duration-200 disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-110 active:scale-90 shadow-md shadow-primary-500/20"
+            className="flex h-9 w-9 items-center justify-center text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+            style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)" }}
           >
             <Send size={16} />
           </button>
