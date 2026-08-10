@@ -7,6 +7,7 @@ import { useAppStore } from "@/lib/store";
 import { discoverProfiles, recordSwipe } from "@/lib/database";
 import SwipeCard from "@/components/SwipeCard";
 import { Heart, Loader2, RefreshCw, MapPin, Briefcase } from "lucide-react";
+import { motion } from "framer-motion";
 import type { UserProfile } from "@/types/profile";
 
 export default function DiscoverPage() {
@@ -117,53 +118,34 @@ export default function DiscoverPage() {
           )}
         </div>
 
-        {/* Action Buttons */}
-        {profiles.length > 0 && (
-          <div className="flex items-center justify-center gap-6 mt-6">
-            <button
-              onClick={() => handleSwipe("pass")}
-              className="flex h-14 w-14 items-center justify-center border-2 border-gray-300 bg-white text-gray-500 hover:border-red-400 hover:text-red-500 transition-all"
-            >
-              <span className="text-2xl font-bold">✕</span>
-            </button>
-            <button
-              onClick={() => handleSwipe("super_like")}
-              className="flex h-12 w-12 items-center justify-center border-2 border-blue-300 bg-white text-blue-500 hover:bg-blue-50 transition-all"
-            >
-              <span className="text-lg">⭐</span>
-            </button>
-            <button
-              onClick={() => handleSwipe("like")}
-              className="flex h-14 w-14 items-center justify-center border-2 border-emerald-400 bg-white text-emerald-500 hover:bg-emerald-50 transition-all"
-            >
-              <Heart size={24} fill="currentColor" />
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Match Animation */}
       {matchAnimation && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="text-center bg-white p-10 max-w-sm mx-4">
-            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center" style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)" }}>
-              <Heart size={40} className="text-white" fill="currentColor" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <motion.div
+            initial={{ scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", damping: 15 }}
+            className="text-center bg-gradient-to-br from-pink-500 to-purple-600 rounded-3xl p-10 max-w-sm mx-4 shadow-2xl text-white"
+          >
+            <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-white/20 backdrop-blur-md shadow-inner border border-white/30">
+              <Heart size={48} className="text-white drop-shadow-md" fill="currentColor" />
             </div>
-            <h2 className="text-3xl font-black mb-2" style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+            <h2 className="text-4xl font-black mb-2 tracking-tight drop-shadow-sm">
               It&apos;s a Match!
             </h2>
-            <p className="text-gray-600">You liked each other</p>
+            <p className="text-white/90 text-lg font-medium mb-1">You liked each other</p>
             {matchedProfile && (
-              <p className="mt-1 text-sm text-gray-400">You and {matchedProfile.fullName} matched</p>
+              <p className="text-sm text-white/70">You and {matchedProfile.fullName} matched</p>
             )}
             <button
               onClick={() => setMatchAnimation(false)}
-              className="mt-6 px-8 py-3 font-semibold text-white text-sm"
-              style={{ background: "linear-gradient(135deg, #ec4899, #8b5cf6)" }}
+              className="mt-8 px-10 py-4 font-bold text-pink-600 text-sm bg-white rounded-full shadow-lg hover:bg-slate-50 hover:scale-105 active:scale-95 transition-all w-full"
             >
               Keep Swiping
             </button>
-          </div>
+          </motion.div>
         </div>
       )}
     </div>
