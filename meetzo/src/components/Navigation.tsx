@@ -19,7 +19,7 @@ export default function Navigation() {
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 md:top-0 md:bottom-auto">
-      <div className="mx-auto max-w-lg md:max-w-2xl">
+      <div className="w-full">
         <div className="mx-3 mb-3 rounded-2xl glass-strong shadow-lg shadow-black/5 md:mx-0 md:mb-0 md:rounded-none md:shadow-none md:border-b md:border-gray-100">
           <div className="flex items-center justify-around px-1 py-1.5 md:justify-center md:gap-1 md:py-2">
             {navItems.map((item) => {
