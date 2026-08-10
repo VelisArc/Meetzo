@@ -255,3 +255,19 @@ export async function resetDailyLikes(uid: string): Promise<void> {
     .eq("uid", uid);
   if (error) throw error;
 }
+
+export async function uploadPhoto(uid: string, file: File): Promise<string | null> {
+  const ext = file.name.split('.').pop();
+  const path = `${uid}/${Date.now()}.${ext}`;
+  const { data, error } = await supabase.storage.from('photos').upload(path, file);
+  if (error) throw error;
+  const { data: { publicUrl } } = supabase.storage.from('photos').getPublicUrl(path);
+  return publicUrl;
+}
+
+export async function removePhoto(url: string): Promise<void> {
+  const path = url.split('/photos/')[1];
+  if (path) {
+    await supabase.storage.from('photos').remove([path]);
+  }
+}

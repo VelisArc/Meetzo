@@ -6,7 +6,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { discoverProfiles, recordSwipe } from "@/lib/database";
 import SwipeCard from "@/components/SwipeCard";
-import { Heart, Flame, Loader2, RefreshCw } from "lucide-react";
+import { Heart, Loader2, RefreshCw } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
 export default function DiscoverPage() {
@@ -72,10 +72,10 @@ export default function DiscoverPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex min-h-[calc(100vh-64px)] md:min-h-screen items-center justify-center md:pl-64 md:pt-0 hero-gradient">
+      <div className="flex h-full w-full items-center justify-center hero-gradient-bg">
         <div className="text-center">
           <Loader2 size={48} className="mx-auto animate-spin text-primary-400" />
-          <p className="mt-3 text-sm text-gray-500">Finding people near you...</p>
+          <p className="mt-3 text-sm text-gray-500 font-medium">Finding people near you...</p>
         </div>
       </div>
     );
@@ -84,30 +84,30 @@ export default function DiscoverPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-[calc(100vh-64px)] md:min-h-screen w-full flex flex-col items-center justify-center px-4 pb-24 pt-2 md:pl-64 md:pb-8 md:pt-8 hero-gradient overflow-x-hidden">
+    <div className="flex min-h-full w-full flex-col items-center justify-center px-4 py-8 hero-gradient-bg">
       {/* Header */}
-      <div className="mb-3 text-center md:mb-5">
+      <div className="mb-6 text-center">
         <h1 className="flex items-center justify-center gap-2 text-2xl font-black md:text-3xl">
-          <img src="/icon.png" alt="" className="h-8 w-8 rounded-lg shadow-lg shadow-primary-500/30 md:h-10 md:w-10 md:rounded-xl" />
-          <span className="gradient-text">Meetzo</span>
+          <img src="/icon.png" alt="" className="h-8 w-8 rounded-xl shadow-lg shadow-primary-500/30 md:h-10 md:w-10" />
+          <span className="text-gradient-primary">Meetzo</span>
         </h1>
-        <p className="mt-1 text-xs text-gray-500 md:text-sm">Swipe to find your match</p>
+        <p className="mt-2 text-sm text-gray-500 font-medium">Swipe to find your match</p>
       </div>
 
       {/* Card Stack */}
-      <div className="relative w-full max-w-[360px] h-[55vh] md:h-[62vh] md:max-w-[400px]" style={{ perspective: "1000px" }}>
+      <div className="relative w-full max-w-[360px] h-[60vh] md:h-[65vh] md:max-w-[400px]" style={{ perspective: "1000px" }}>
         {profiles.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center text-center">
-            <div className="mb-4 rounded-full bg-gray-100 p-8">
-              <Heart size={44} className="text-gray-300" />
+          <div className="flex h-full flex-col items-center justify-center text-center premium-glass rounded-3xl p-8 shadow-xl shadow-black/5">
+            <div className="mb-5 rounded-full bg-primary-50 p-6 shadow-inner">
+              <Heart size={44} className="text-primary-300" />
             </div>
-            <h3 className="text-lg font-bold text-gray-600">No more profiles</h3>
-            <p className="mt-2 text-sm text-gray-400 max-w-xs">Check back later for new people in your area</p>
+            <h3 className="text-xl font-black text-gray-800">No more profiles</h3>
+            <p className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed">Check back later for new people in your area</p>
             <button
               onClick={loadProfiles}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl gradient-bg px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-500/20 transition-all hover:brightness-110 active:scale-95"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-primary px-8 py-3.5 text-sm font-bold text-white shadow-lg shadow-primary-500/25 transition-all hover:brightness-110 active:scale-95"
             >
-              <RefreshCw size={16} /> Refresh
+              <RefreshCw size={18} /> Refresh
             </button>
           </div>
         ) : (
@@ -127,22 +127,22 @@ export default function DiscoverPage() {
 
       {/* Match Animation */}
       {matchAnimation && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md">
-          <div className="text-center bg-white rounded-3xl p-8 shadow-2xl max-w-sm mx-4">
-            <div className="relative mx-auto mb-6">
-              <div className="absolute inset-0 animate-ping rounded-full bg-primary-500/20" />
-              <div className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full gradient-bg shadow-2xl shadow-primary-500/40">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="text-center bg-white rounded-3xl p-10 shadow-2xl max-w-sm mx-4 transform animate-float">
+            <div className="relative mx-auto mb-8">
+              <div className="absolute inset-0 animate-ping rounded-full bg-primary-500/30 blur-md" />
+              <div className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-gradient-primary shadow-2xl shadow-primary-500/50">
                 <Heart size={48} className="text-white" fill="currentColor" />
               </div>
             </div>
-            <h2 className="text-4xl font-black gradient-text mb-2">It&apos;s a Match!</h2>
-            <p className="text-gray-600 text-lg">You liked each other</p>
+            <h2 className="text-4xl font-black text-gradient-primary mb-3">It&apos;s a Match!</h2>
+            <p className="text-gray-600 font-medium text-lg">You liked each other</p>
             {matchedProfile && (
               <p className="mt-2 text-gray-500">You and {matchedProfile.fullName} matched</p>
             )}
             <button
               onClick={() => setMatchAnimation(false)}
-              className="mt-6 rounded-xl gradient-bg px-8 py-3 font-semibold text-white shadow-lg transition-all hover:brightness-110"
+              className="mt-8 rounded-xl bg-gradient-primary px-8 py-3.5 font-bold text-white shadow-lg shadow-primary-500/25 transition-all hover:brightness-110 active:scale-95 w-full"
             >
               Keep Swiping
             </button>

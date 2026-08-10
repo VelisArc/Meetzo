@@ -61,7 +61,7 @@ export default function BrowsePage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-[calc(100vh-64px)] md:min-h-screen items-center justify-center md:pl-64 hero-gradient">
+      <div className="flex h-full w-full items-center justify-center hero-gradient-bg">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     );
@@ -70,36 +70,36 @@ export default function BrowsePage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-[calc(100vh-64px)] md:min-h-screen px-4 pb-24 pt-2 md:pl-64 md:pb-12 md:pt-12 hero-gradient">
+    <div className="min-h-full px-4 py-8 md:p-10 hero-gradient-bg">
       <div className="mx-auto max-w-5xl">
         {/* Header */}
-        <div className="mb-4 flex items-center justify-between md:mb-5">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-xl font-bold text-gray-900 md:text-2xl">Browse</h1>
-            <p className="text-xs text-gray-500 md:text-sm">Find people near you</p>
+            <h1 className="text-2xl font-black text-gray-900 md:text-3xl tracking-tight">Browse</h1>
+            <p className="mt-1 text-sm font-medium text-gray-500">Find people near you</p>
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all ${
+            className={`flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition-all ${
               showFilters
-                ? "gradient-bg text-white shadow-lg shadow-primary-500/20"
-                : "glass-card text-gray-600 hover:text-gray-900"
+                ? "bg-gradient-primary text-white shadow-lg shadow-primary-500/25"
+                : "bg-white text-gray-700 shadow-sm border border-gray-200 hover:bg-gray-50 hover:text-gray-900"
             }`}
           >
-            <SlidersHorizontal size={16} /> Filters
+            <SlidersHorizontal size={18} /> Filters
           </button>
         </div>
 
         {/* Filters Panel */}
         {showFilters && (
-          <div className="mb-4 glass-card rounded-2xl p-4 md:mb-5 md:p-5">
-            <div className="grid gap-4 sm:grid-cols-3">
+          <div className="mb-8 premium-glass rounded-2xl p-5 md:p-6 shadow-sm border border-gray-100/50">
+            <div className="grid gap-5 sm:grid-cols-3">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-gray-500">Show me</label>
+                <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Show me</label>
                 <select
                   value={filters.gender}
                   onChange={(e) => setFilters({ ...filters, gender: e.target.value as "woman" | "man" | "everyone" })}
-                  className="w-full rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-900 outline-none ring-1 ring-gray-200 focus:ring-2 focus:ring-primary-500/30 transition-all"
+                  className="w-full rounded-xl bg-white border border-gray-200 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all cursor-pointer hover:border-gray-300"
                 >
                   <option value="everyone">Everyone</option>
                   <option value="woman">Women</option>
@@ -107,25 +107,25 @@ export default function BrowsePage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-gray-500">Min Age</label>
+                <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Min Age</label>
                 <input
                   type="number"
                   value={filters.minAge}
                   onChange={(e) => setFilters({ ...filters, minAge: Number(e.target.value) })}
                   min={18}
                   max={99}
-                  className="w-full rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-900 outline-none ring-1 ring-gray-200 focus:ring-2 focus:ring-primary-500/30 transition-all"
+                  className="w-full rounded-xl bg-white border border-gray-200 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all hover:border-gray-300"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-gray-500">Max Age</label>
+                <label className="mb-2 block text-xs font-bold text-gray-700 uppercase tracking-wider">Max Age</label>
                 <input
                   type="number"
                   value={filters.maxAge}
                   onChange={(e) => setFilters({ ...filters, maxAge: Number(e.target.value) })}
                   min={18}
                   max={99}
-                  className="w-full rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-900 outline-none ring-1 ring-gray-200 focus:ring-2 focus:ring-primary-500/30 transition-all"
+                  className="w-full rounded-xl bg-white border border-gray-200 px-4 py-3 text-sm font-medium text-gray-900 outline-none transition-all hover:border-gray-300"
                 />
               </div>
             </div>
@@ -134,8 +134,8 @@ export default function BrowsePage() {
 
         {/* Grid */}
         {loading ? (
-          <div className="flex justify-center py-20">
-            <Loader2 size={32} className="animate-spin text-primary-400" />
+          <div className="flex justify-center py-24">
+            <Loader2 size={36} className="animate-spin text-primary-400" />
           </div>
         ) : (
           <BrowseGrid profiles={profiles} onAction={handleAction} />

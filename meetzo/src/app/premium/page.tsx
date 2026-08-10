@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { Crown, Check, Zap, Heart, Eye, Shield, Sparkles, Star, ArrowRight } from "lucide-react";
+import { Crown, Check, Shield, Eye, Heart, ArrowRight } from "lucide-react";
 
 const plans = [
   {
@@ -93,80 +93,78 @@ export default function PremiumPage() {
     setProcessing(false);
   };
 
-  if (authLoading) return null;
-  if (!user) {
-    router.push("/auth");
-    return null;
-  }
+  if (authLoading || !user) return null;
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center px-4 pb-24 pt-6 md:pl-64 md:pb-12 md:pt-12 hero-gradient overflow-x-hidden">
-      <div className="w-full max-w-4xl">
-        <div className="mb-10 text-center">
-          <div className="relative mx-auto mb-4 inline-block">
-            <div className="absolute inset-0 animate-pulse rounded-full bg-accent-500/10 blur-xl" />
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl gradient-bg shadow-lg shadow-accent-500/30">
-              <Crown size={32} className="text-white" />
+    <div className="min-h-full px-4 py-10 md:py-16 hero-gradient-bg">
+      <div className="mx-auto max-w-4xl">
+        <div className="mb-12 text-center">
+          <div className="relative mx-auto mb-6 inline-block">
+            <div className="absolute inset-0 animate-pulse rounded-full bg-accent-500/20 blur-2xl" />
+            <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-primary shadow-2xl shadow-primary-500/30">
+              <Crown size={40} className="text-white" />
             </div>
           </div>
-          <h1 className="text-3xl font-black gradient-text">Go Premium</h1>
-          <p className="mt-2 text-gray-500">Unlock all features and find matches faster</p>
+          <h1 className="text-4xl font-black text-gray-900 tracking-tight md:text-5xl mb-3">Get Meetzo <span className="text-gradient-primary">Premium</span></h1>
+          <p className="text-lg text-gray-500 font-medium max-w-lg mx-auto">Unlock all features, see who likes you, and find your perfect match faster.</p>
         </div>
 
-        <div className="mb-8 grid gap-3 sm:grid-cols-3">
+        {/* Feature Highlights */}
+        <div className="mb-12 grid gap-4 sm:grid-cols-3">
           {[
             { icon: Heart, label: "Unlimited Likes", desc: "No daily limits" },
             { icon: Eye, label: "See Who Liked", desc: "Know your admirers" },
-            { icon: Shield, label: "Verified Badge", desc: "Build trust" },
+            { icon: Shield, label: "Verified Badge", desc: "Build trust instantly" },
           ].map((item) => (
-            <div key={item.label} className="glass-card rounded-2xl p-5 text-center card-shine">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl gradient-bg shadow-md shadow-primary-500/20">
-                <item.icon size={22} className="text-white" />
+            <div key={item.label} className="premium-card rounded-3xl p-6 text-center">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-500">
+                <item.icon size={24} />
               </div>
-              <h3 className="text-sm font-bold text-gray-900">{item.label}</h3>
-              <p className="mt-1 text-xs text-gray-400">{item.desc}</p>
+              <h3 className="text-base font-bold text-gray-900">{item.label}</h3>
+              <p className="mt-1 text-sm font-medium text-gray-500">{item.desc}</p>
             </div>
           ))}
         </div>
 
-        <div className="mb-8 grid gap-4 lg:grid-cols-2">
+        {/* Pricing Grid */}
+        <div className="mb-10 grid gap-6 md:grid-cols-2">
           {plans.map((plan) => (
             <button
               key={plan.id}
               onClick={() => setSelectedPlan(plan.id)}
-              className={`relative flex flex-col w-full min-w-0 h-full rounded-2xl p-5 text-left transition-all duration-200 ${
+              className={`relative flex flex-col w-full min-w-0 rounded-3xl p-8 text-left transition-all duration-300 ${
                 selectedPlan === plan.id
-                  ? "glass-card border-primary-300 shadow-lg shadow-primary-500/10"
-                  : "glass-card hover:border-gray-200"
+                  ? "bg-white border-2 border-primary-500 shadow-xl shadow-primary-500/10 scale-[1.02]"
+                  : "premium-card hover:border-primary-200"
               }`}
             >
               {plan.popular && (
-                <span className="absolute -top-2.5 right-4 rounded-full gradient-bg px-3 py-1 text-[10px] font-bold text-white shadow-md shadow-primary-500/20">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-primary px-4 py-1.5 text-xs font-bold text-white shadow-lg shadow-primary-500/30">
                   BEST VALUE
                 </span>
               )}
-              <div className="flex items-center justify-between w-full">
+              <div className="flex items-center justify-between w-full mb-6">
                 <div>
-                  <h3 className="font-bold text-gray-900">{plan.label}</h3>
-                  <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="text-3xl font-black gradient-text">{plan.price}</span>
-                    <span className="text-sm text-gray-400">{plan.period}</span>
+                  <h3 className="text-lg font-bold text-gray-500 uppercase tracking-wider">{plan.label}</h3>
+                  <div className="mt-2 flex items-baseline gap-1">
+                    <span className="text-4xl font-black text-gray-900">{plan.price}</span>
+                    <span className="text-base font-medium text-gray-500">{plan.period}</span>
                   </div>
                 </div>
                 <div
-                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-all duration-200 ${
+                  className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-300 ${
                     selectedPlan === plan.id
-                      ? "border-primary-500 bg-primary-500 shadow-md shadow-primary-500/30"
-                      : "border-gray-300"
+                      ? "bg-primary-500 shadow-md shadow-primary-500/30"
+                      : "bg-gray-100"
                   }`}
                 >
-                  {selectedPlan === plan.id && <Check size={14} className="text-white" strokeWidth={3} />}
+                  {selectedPlan === plan.id && <Check size={18} className="text-white" strokeWidth={3} />}
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap gap-2 w-full">
+              <div className="mt-2 flex flex-col gap-3 w-full border-t border-gray-100 pt-6">
                 {plan.features.map((f) => (
-                  <span key={f} className="flex items-center gap-1 text-xs text-gray-500">
-                    <Check size={10} className="text-emerald-500" /> {f}
+                  <span key={f} className="flex items-center gap-3 text-sm font-medium text-gray-700">
+                    <Check size={16} className="text-primary-500 shrink-0" strokeWidth={3} /> {f}
                   </span>
                 ))}
               </div>
@@ -174,24 +172,25 @@ export default function PremiumPage() {
           ))}
         </div>
 
-        <button
-          onClick={handleSubscribe}
-          disabled={processing}
-          className="w-full rounded-xl gradient-bg py-4 text-lg font-bold text-white shadow-lg shadow-primary-500/20 transition-all duration-200 hover:brightness-110 hover:shadow-xl hover:shadow-primary-500/30 disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98]"
-        >
-          {processing ? (
-            "Processing..."
-          ) : (
-            <>
-              Subscribe Now — {plans.find((p) => p.id === selectedPlan)?.price}
-              <ArrowRight size={20} />
-            </>
-          )}
-        </button>
-
-        <p className="mt-3 text-center text-xs text-gray-400">
-          Secure payment via Razorpay. Cancel anytime.
-        </p>
+        <div className="max-w-md mx-auto">
+          <button
+            onClick={handleSubscribe}
+            disabled={processing}
+            className="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-primary py-5 text-lg font-bold text-white shadow-xl shadow-primary-500/30 transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
+          >
+            {processing ? (
+              "Processing..."
+            ) : (
+              <>
+                Subscribe for {plans.find((p) => p.id === selectedPlan)?.price}
+                <ArrowRight size={20} />
+              </>
+            )}
+          </button>
+          <p className="mt-4 text-center text-xs font-medium text-gray-400">
+            Secure payment via Razorpay. Cancel anytime in your account settings.
+          </p>
+        </div>
       </div>
     </div>
   );
