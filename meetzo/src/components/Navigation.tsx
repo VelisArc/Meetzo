@@ -27,8 +27,8 @@ export default function Navigation() {
           <span className="hidden lg:block text-xl font-black text-white tracking-tight">Meetzo</span>
         </div>
 
-        {/* Nav Items - Centered */}
-        <div className="flex-1 flex flex-col justify-center gap-1 px-3">
+        {/* Nav Items - Top Aligned */}
+        <div className="flex-1 flex flex-col justify-start gap-2 px-3 mt-6">
           {navItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             const Icon = item.icon;
@@ -36,14 +36,14 @@ export default function Navigation() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center justify-center lg:justify-start lg:gap-3 px-3 py-3 transition-all ${
+                className={`flex items-center justify-center lg:justify-start lg:gap-4 px-4 py-3.5 rounded-xl transition-all duration-200 ${
                   isActive
-                    ? "bg-primary-500 text-white font-semibold"
-                    : "text-gray-400 hover:text-white hover:bg-white/5"
+                    ? "bg-white/10 text-white font-bold shadow-sm"
+                    : "text-gray-400 hover:text-white hover:bg-white/5 font-medium"
                 }`}
               >
-                <Icon size={20} strokeWidth={isActive ? 2.2 : 1.6} />
-                <span className="hidden lg:block text-sm">{item.label}</span>
+                <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+                <span className="hidden lg:block text-[15px]">{item.label}</span>
               </Link>
             );
           })}

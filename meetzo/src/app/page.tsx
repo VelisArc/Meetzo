@@ -23,12 +23,8 @@ export default function DiscoverPage() {
     if (!authLoading && !user) router.push("/auth");
   }, [authLoading, user, router]);
 
-  useEffect(() => {
-    if (!user) return;
-    loadProfiles();
-  }, [user, profile?.gender, profile?.lookingFor]);
 
-  const loadProfiles = async () => {
+  const loadProfiles = useCallback(async () => {
     setLoading(true);
     try {
       const results = await discoverProfiles(user!.uid, {
@@ -41,7 +37,12 @@ export default function DiscoverPage() {
       console.error("Failed to load profiles:", err);
     }
     setLoading(false);
-  };
+  }, [user, profile]);
+
+  useEffect(() => {
+    if (!user) return;
+    loadProfiles();
+  }, [user, loadProfiles]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like") => {
     if (!user || profiles.length === 0) return;
