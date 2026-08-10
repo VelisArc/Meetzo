@@ -6,7 +6,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { discoverProfiles, recordSwipe } from "@/lib/database";
 import BrowseGrid from "@/components/BrowseGrid";
-import { SlidersHorizontal, Loader2, Search, X } from "lucide-react";
+import { SlidersHorizontal, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
 export default function BrowsePage() {
@@ -61,7 +61,7 @@ export default function BrowsePage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center hero-gradient">
+      <div className="flex min-h-[calc(100vh-80px)] items-center justify-center hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     );
@@ -70,28 +70,29 @@ export default function BrowsePage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen px-4 pb-28 pt-6 md:pb-8 md:pt-20 hero-gradient">
+    <div className="min-h-[calc(100vh-80px)] px-4 pb-24 pt-4 md:pb-8 md:pt-20 hero-gradient">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-6 flex items-center justify-between">
+        {/* Header */}
+        <div className="mb-5 flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-white">Browse</h1>
+            <h1 className="text-xl font-bold text-white md:text-2xl">Browse</h1>
             <p className="text-sm text-slate-400">Find people near you</p>
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all ${
               showFilters
                 ? "gradient-bg text-white shadow-lg shadow-primary-500/20"
                 : "glass-card text-slate-300 hover:text-white"
             }`}
           >
-            {showFilters ? <X size={16} /> : <SlidersHorizontal size={16} />}
-            Filters
+            <SlidersHorizontal size={16} /> Filters
           </button>
         </div>
 
+        {/* Filters Panel */}
         {showFilters && (
-          <div className="mb-6 glass-card rounded-2xl p-5 animate-in slide-in-from-top duration-200">
+          <div className="mb-5 glass-card rounded-2xl p-5">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-400">Show me</label>
@@ -131,6 +132,7 @@ export default function BrowsePage() {
           </div>
         )}
 
+        {/* Grid */}
         {loading ? (
           <div className="flex justify-center py-20">
             <Loader2 size={32} className="animate-spin text-primary-400" />

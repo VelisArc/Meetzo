@@ -46,7 +46,7 @@ export default function MatchesPage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center pb-24 md:pb-8 md:pt-16 hero-gradient">
+      <div className="flex min-h-[calc(100vh-80px)] items-center justify-center hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     );
@@ -58,10 +58,11 @@ export default function MatchesPage() {
   const conversations = matches.filter(m => m.lastMessageAt);
 
   return (
-    <div className="min-h-screen px-4 pb-28 pt-6 md:pb-8 md:pt-20 hero-gradient">
+    <div className="min-h-[calc(100vh-80px)] px-4 pb-24 pt-4 md:pb-8 md:pt-20 hero-gradient">
       <div className="mx-auto max-w-2xl">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">Matches</h1>
+        {/* Header */}
+        <div className="mb-5">
+          <h1 className="text-xl font-bold text-white md:text-2xl">Matches</h1>
           <p className="text-sm text-slate-400">People who liked you back</p>
         </div>
 
@@ -74,20 +75,21 @@ export default function MatchesPage() {
             <div className="mb-5 rounded-full bg-surface/50 p-6 glass-card">
               <Sparkles size={36} className="text-slate-600" />
             </div>
-            <h3 className="text-xl font-bold text-slate-300">No matches yet</h3>
+            <h3 className="text-lg font-bold text-slate-300">No matches yet</h3>
             <p className="mt-2 text-sm text-slate-500 max-w-xs">Keep swiping to find your match!</p>
             <button
               onClick={() => router.push("/")}
-              className="mt-6 rounded-xl gradient-bg px-8 py-3 text-sm font-semibold text-white shadow-lg shadow-primary-500/20 transition-all hover:brightness-110 active:scale-95"
+              className="mt-5 rounded-xl gradient-bg px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-500/20 transition-all hover:brightness-110 active:scale-95"
             >
               Start Swiping
             </button>
           </div>
         ) : (
           <>
+            {/* New Matches */}
             {recentMatches.length > 0 && (
               <div className="mb-8">
-                <h2 className="mb-3 text-sm font-semibold text-slate-400 uppercase tracking-wider">New Matches</h2>
+                <h2 className="mb-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">New Matches</h2>
                 <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-hide">
                   {recentMatches.map((match) => {
                     const partnerUid = match.users.find((uid) => uid !== user!.uid);
@@ -99,12 +101,12 @@ export default function MatchesPage() {
                         className="flex flex-col items-center gap-2 cursor-pointer group shrink-0"
                       >
                         <div className="relative">
-                          <div className="h-18 w-18 rounded-full p-[2px] gradient-bg group-hover:shadow-lg group-hover:shadow-primary-500/30 transition-all duration-200">
+                          <div className="h-[72px] w-[72px] rounded-full p-[2px] gradient-bg group-hover:shadow-lg group-hover:shadow-primary-500/30 transition-all duration-200">
                             <div className="h-full w-full rounded-full overflow-hidden bg-surface-card">
                               {partner?.photos[0] ? (
                                 <img src={partner.photos[0]} alt="" className="h-full w-full object-cover" />
                               ) : (
-                                <div className="flex h-full w-full items-center justify-center gradient-bg text-xl font-bold text-white">
+                                <div className="flex h-full w-full items-center justify-center gradient-bg text-lg font-bold text-white">
                                   {partner?.fullName?.[0] || "?"}
                                 </div>
                               )}
@@ -126,8 +128,9 @@ export default function MatchesPage() {
               </div>
             )}
 
+            {/* Conversations */}
             <div>
-              <h2 className="mb-3 text-sm font-semibold text-slate-400 uppercase tracking-wider">Conversations</h2>
+              <h2 className="mb-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">Conversations</h2>
               <div className="space-y-2">
                 {conversations.map((match) => {
                   const partnerUid = match.users.find((uid) => uid !== user!.uid);
@@ -145,17 +148,17 @@ export default function MatchesPage() {
                       }`}
                     >
                       <div className="relative shrink-0">
-                        <div className="flex h-14 w-14 items-center justify-center rounded-full overflow-hidden bg-surface-card">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full overflow-hidden bg-surface-card">
                           {partner?.photos[0] ? (
                             <img src={partner.photos[0]} alt="" className="h-full w-full object-cover" />
                           ) : (
-                            <span className="text-lg font-bold text-primary-400">
+                            <span className="text-base font-bold text-primary-400">
                               {partner?.fullName?.[0] || "?"}
                             </span>
                           )}
                         </div>
                         {hasUnread && (
-                          <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-surface bg-primary-500" />
+                          <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-surface bg-primary-500" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">

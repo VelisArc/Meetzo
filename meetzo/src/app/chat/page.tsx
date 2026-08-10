@@ -6,7 +6,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { getProfile, subscribeToMessages, markMessagesRead } from "@/lib/database";
 import ChatWindow from "@/components/ChatWindow";
-import { MessageCircle, Loader2, ArrowLeft, Search } from "lucide-react";
+import { MessageCircle, Loader2, Search } from "lucide-react";
 import type { UserProfile, ChatMessage } from "@/types";
 
 function ChatContent() {
@@ -87,6 +87,7 @@ function ChatContent() {
 
   return (
     <div className="flex h-[100dvh] flex-col md:flex-row md:h-screen hero-gradient">
+      {/* Sidebar */}
       <div className={`w-full shrink-0 bg-surface-elevated/80 backdrop-blur-xl md:w-80 md:border-r md:border-white/5 ${selectedMatchId ? "hidden md:block" : ""}`}>
         <div className="border-b border-white/5 px-5 py-4">
           <div className="flex items-center justify-between mb-3">
@@ -137,11 +138,11 @@ function ChatContent() {
                   }`}
                 >
                   <div className="relative shrink-0">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full overflow-hidden bg-surface-card">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full overflow-hidden bg-surface-card">
                       {partner?.photos[0] ? (
                         <img src={partner.photos[0]} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <span className="font-bold text-primary-400 text-lg">{partner?.fullName?.[0] || "?"}</span>
+                        <span className="font-bold text-primary-400">{partner?.fullName?.[0] || "?"}</span>
                       )}
                     </div>
                     {hasUnread && (
@@ -165,6 +166,7 @@ function ChatContent() {
         </div>
       </div>
 
+      {/* Chat Area */}
       <div className={`flex-1 ${!selectedMatchId ? "hidden md:flex" : "flex"}`}>
         {currentMatch && currentPartner ? (
           <ChatWindow
@@ -179,7 +181,7 @@ function ChatContent() {
             <div className="mb-5 rounded-full bg-surface-card/50 p-6 glass-card animate-float">
               <MessageCircle size={40} className="text-slate-600" />
             </div>
-            <h3 className="text-xl font-bold text-slate-300">Select a conversation</h3>
+            <h3 className="text-lg font-bold text-slate-300">Select a conversation</h3>
             <p className="mt-2 text-sm text-slate-500">Choose a match to start chatting</p>
           </div>
         )}

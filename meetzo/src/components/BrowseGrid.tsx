@@ -15,7 +15,7 @@ export default function BrowseGrid({ profiles, onAction }: BrowseGridProps) {
         <div className="mb-5 rounded-full bg-surface-card/50 p-8 glass-card">
           <Heart size={44} className="text-slate-600" />
         </div>
-        <h3 className="text-xl font-bold text-slate-300">No more profiles</h3>
+        <h3 className="text-lg font-bold text-slate-300">No more profiles</h3>
         <p className="mt-2 text-sm text-slate-500">Check back later or adjust your filters</p>
       </div>
     );
@@ -28,6 +28,7 @@ export default function BrowseGrid({ profiles, onAction }: BrowseGridProps) {
           key={profile.uid}
           className="group relative overflow-hidden rounded-2xl glass-card transition-all duration-300 hover:border-primary-500/30 hover:shadow-lg hover:shadow-primary-500/10 hover:scale-[1.02]"
         >
+          {/* Photo */}
           <div className="relative aspect-[3/4] overflow-hidden">
             <div
               className="h-full w-full bg-cover bg-center transition-transform duration-500 group-hover:scale-110"
@@ -47,6 +48,7 @@ export default function BrowseGrid({ profiles, onAction }: BrowseGridProps) {
               </div>
             )}
 
+            {/* Quick info */}
             <div className="absolute bottom-0 left-0 right-0 p-3">
               <h3 className="text-sm font-bold text-white text-shadow">
                 {profile.fullName}{profile.age ? `, ${profile.age}` : ""}
@@ -59,6 +61,7 @@ export default function BrowseGrid({ profiles, onAction }: BrowseGridProps) {
             </div>
           </div>
 
+          {/* Quick actions on hover */}
           <div className="absolute inset-0 flex items-center justify-center gap-3 bg-black/50 opacity-0 backdrop-blur-sm transition-all duration-300 group-hover:opacity-100">
             <button
               onClick={() => onAction(profile.uid, "pass")}

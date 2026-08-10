@@ -162,6 +162,7 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
 
   return (
     <div className="flex h-full flex-col bg-surface/50">
+      {/* Header */}
       <div className="flex items-center gap-3 glass-strong px-4 py-3 border-b border-white/5">
         <button onClick={onBack} className="text-slate-400 hover:text-white transition-colors md:hidden">
           <ArrowLeft size={22} />
@@ -197,6 +198,7 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
         </div>
       </div>
 
+      {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className="mb-4 flex items-center justify-center gap-2 rounded-full bg-emerald-500/10 px-4 py-2 text-center text-xs text-emerald-400 border border-emerald-500/10">
           <Lock size={12} />
@@ -241,6 +243,7 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Input */}
       <div className="glass-strong border-t border-white/5 px-4 py-3">
         <div className="flex items-center gap-2 rounded-2xl bg-surface/80 px-4 py-2 ring-1 ring-white/5 focus-within:ring-2 focus-within:ring-primary-500/50 transition-all">
           <input
