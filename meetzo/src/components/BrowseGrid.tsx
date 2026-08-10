@@ -12,11 +12,11 @@ export default function BrowseGrid({ profiles, onAction }: BrowseGridProps) {
   if (profiles.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
-        <div className="mb-5 rounded-full bg-surface-card/50 p-8 glass-card">
-          <Heart size={44} className="text-slate-600" />
+        <div className="mb-5 rounded-full bg-gray-100 p-8">
+          <Heart size={44} className="text-gray-300" />
         </div>
-        <h3 className="text-lg font-bold text-slate-300">No more profiles</h3>
-        <p className="mt-2 text-sm text-slate-500">Check back later or adjust your filters</p>
+        <h3 className="text-lg font-bold text-gray-600">No more profiles</h3>
+        <p className="mt-2 text-sm text-gray-400">Check back later or adjust your filters</p>
       </div>
     );
   }
@@ -26,7 +26,7 @@ export default function BrowseGrid({ profiles, onAction }: BrowseGridProps) {
       {profiles.map((profile) => (
         <div
           key={profile.uid}
-          className="group relative overflow-hidden rounded-2xl glass-card transition-all duration-300 hover:border-primary-500/30 hover:shadow-lg hover:shadow-primary-500/10 hover:scale-[1.02]"
+          className="group relative overflow-hidden rounded-2xl glass-card transition-all duration-300 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-500/10 hover:scale-[1.02]"
         >
           {/* Photo */}
           <div className="relative aspect-[3/4] overflow-hidden">

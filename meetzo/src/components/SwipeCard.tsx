@@ -48,7 +48,7 @@ export default function SwipeCard({ profile, onSwipe, isTop }: SwipeCardProps) {
       animate={{ x: exitX }}
       transition={{ type: "spring", damping: 25, stiffness: 300 }}
     >
-      <div className="relative h-full w-full overflow-hidden rounded-3xl bg-surface-card shadow-2xl shadow-black/40">
+      <div className="relative h-full w-full overflow-hidden rounded-3xl bg-white shadow-2xl shadow-black/10">
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{

@@ -75,15 +75,15 @@ export default function BrowsePage() {
         {/* Header */}
         <div className="mb-4 flex items-center justify-between md:mb-5">
           <div>
-            <h1 className="text-xl font-bold text-white md:text-2xl">Browse</h1>
-            <p className="text-xs text-slate-400 md:text-sm">Find people near you</p>
+            <h1 className="text-xl font-bold text-gray-900 md:text-2xl">Browse</h1>
+            <p className="text-xs text-gray-500 md:text-sm">Find people near you</p>
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
             className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all ${
               showFilters
                 ? "gradient-bg text-white shadow-lg shadow-primary-500/20"
-                : "glass-card text-slate-300 hover:text-white"
+                : "glass-card text-gray-600 hover:text-gray-900"
             }`}
           >
             <SlidersHorizontal size={16} /> Filters
@@ -95,11 +95,11 @@ export default function BrowsePage() {
           <div className="mb-4 glass-card rounded-2xl p-4 md:mb-5 md:p-5">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Show me</label>
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Show me</label>
                 <select
                   value={filters.gender}
                   onChange={(e) => setFilters({ ...filters, gender: e.target.value as "woman" | "man" | "everyone" })}
-                  className="w-full rounded-xl bg-surface/80 px-4 py-2.5 text-sm text-white outline-none ring-1 ring-white/5 focus:ring-2 focus:ring-primary-500/50 transition-all"
+                  className="w-full rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-900 outline-none ring-1 ring-gray-200 focus:ring-2 focus:ring-primary-500/30 transition-all"
                 >
                   <option value="everyone">Everyone</option>
                   <option value="woman">Women</option>
@@ -107,25 +107,25 @@ export default function BrowsePage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Min Age</label>
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Min Age</label>
                 <input
                   type="number"
                   value={filters.minAge}
                   onChange={(e) => setFilters({ ...filters, minAge: Number(e.target.value) })}
                   min={18}
                   max={99}
-                  className="w-full rounded-xl bg-surface/80 px-4 py-2.5 text-sm text-white outline-none ring-1 ring-white/5 focus:ring-2 focus:ring-primary-500/50 transition-all"
+                  className="w-full rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-900 outline-none ring-1 ring-gray-200 focus:ring-2 focus:ring-primary-500/30 transition-all"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Max Age</label>
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Max Age</label>
                 <input
                   type="number"
                   value={filters.maxAge}
                   onChange={(e) => setFilters({ ...filters, maxAge: Number(e.target.value) })}
                   min={18}
                   max={99}
-                  className="w-full rounded-xl bg-surface/80 px-4 py-2.5 text-sm text-white outline-none ring-1 ring-white/5 focus:ring-2 focus:ring-primary-500/50 transition-all"
+                  className="w-full rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-900 outline-none ring-1 ring-gray-200 focus:ring-2 focus:ring-primary-500/30 transition-all"
                 />
               </div>
             </div>

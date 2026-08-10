@@ -95,13 +95,13 @@ export default function PremiumPage() {
       <div className="mx-auto max-w-2xl">
         <div className="mb-10 text-center">
           <div className="relative mx-auto mb-4 inline-block">
-            <div className="absolute inset-0 animate-pulse rounded-full bg-accent-500/20 blur-xl" />
+            <div className="absolute inset-0 animate-pulse rounded-full bg-accent-500/10 blur-xl" />
             <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl gradient-bg shadow-lg shadow-accent-500/30">
               <Crown size={32} className="text-white" />
             </div>
           </div>
           <h1 className="text-3xl font-black gradient-text">Go Premium</h1>
-          <p className="mt-2 text-slate-400">Unlock all features and find matches faster</p>
+          <p className="mt-2 text-gray-500">Unlock all features and find matches faster</p>
         </div>
 
         <div className="mb-8 grid gap-3 sm:grid-cols-3">
@@ -114,8 +114,8 @@ export default function PremiumPage() {
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl gradient-bg shadow-md shadow-primary-500/20">
                 <item.icon size={22} className="text-white" />
               </div>
-              <h3 className="text-sm font-bold text-white">{item.label}</h3>
-              <p className="mt-1 text-xs text-slate-500">{item.desc}</p>
+              <h3 className="text-sm font-bold text-gray-900">{item.label}</h3>
+              <p className="mt-1 text-xs text-gray-400">{item.desc}</p>
             </div>
           ))}
         </div>
@@ -127,8 +127,8 @@ export default function PremiumPage() {
               onClick={() => setSelectedPlan(plan.id)}
               className={`relative w-full rounded-2xl p-5 text-left transition-all duration-200 ${
                 selectedPlan === plan.id
-                  ? "glass-card border-primary-500/40 shadow-lg shadow-primary-500/10"
-                  : "glass-card hover:border-white/10"
+                  ? "glass-card border-primary-300 shadow-lg shadow-primary-500/10"
+                  : "glass-card hover:border-gray-200"
               }`}
             >
               {plan.popular && (
@@ -138,17 +138,17 @@ export default function PremiumPage() {
               )}
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-bold text-white">{plan.label}</h3>
+                  <h3 className="font-bold text-gray-900">{plan.label}</h3>
                   <div className="mt-1.5 flex items-baseline gap-1">
                     <span className="text-3xl font-black gradient-text">{plan.price}</span>
-                    <span className="text-sm text-slate-400">{plan.period}</span>
+                    <span className="text-sm text-gray-400">{plan.period}</span>
                   </div>
                 </div>
                 <div
                   className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-all duration-200 ${
                     selectedPlan === plan.id
                       ? "border-primary-500 bg-primary-500 shadow-md shadow-primary-500/30"
-                      : "border-slate-600"
+                      : "border-gray-300"
                   }`}
                 >
                   {selectedPlan === plan.id && <Check size={14} className="text-white" strokeWidth={3} />}
@@ -156,8 +156,8 @@ export default function PremiumPage() {
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {plan.features.map((f) => (
-                  <span key={f} className="flex items-center gap-1 text-xs text-slate-400">
-                    <Check size={10} className="text-emerald-400" /> {f}
+                  <span key={f} className="flex items-center gap-1 text-xs text-gray-500">
+                    <Check size={10} className="text-emerald-500" /> {f}
                   </span>
                 ))}
               </div>
@@ -180,7 +180,7 @@ export default function PremiumPage() {
           )}
         </button>
 
-        <p className="mt-3 text-center text-xs text-slate-500">
+        <p className="mt-3 text-center text-xs text-gray-400">
           Secure payment via Razorpay. Cancel anytime.
         </p>
       </div>

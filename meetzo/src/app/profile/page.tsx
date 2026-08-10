@@ -73,15 +73,15 @@ export default function ProfilePage() {
     <div className="min-h-screen px-4 pb-28 pt-6 md:pb-8 md:pt-20 hero-gradient">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-white">My Profile</h1>
+          <h1 className="text-2xl font-bold text-gray-900">My Profile</h1>
           <div className="flex gap-2">
             {profile.planTier !== "free" && (
-              <span className="flex items-center gap-1 rounded-full bg-accent-500/15 px-3 py-1 text-xs font-semibold text-accent-400 border border-accent-500/20">
+              <span className="flex items-center gap-1 rounded-full bg-accent-50 px-3 py-1 text-xs font-semibold text-accent-600 border border-accent-100">
                 <Crown size={12} /> Premium
               </span>
             )}
             {profile.verified === "verified" && (
-              <span className="flex items-center gap-1 rounded-full bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-400 border border-blue-500/20">
+              <span className="flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 border border-blue-100">
                 <CheckCircle size={12} /> Verified
               </span>
             )}
@@ -105,15 +105,15 @@ export default function ProfilePage() {
               )}
             </div>
             <div className="flex-1">
-              <h2 className="text-xl font-bold text-white">
+              <h2 className="text-xl font-bold text-gray-900">
                 {profile.fullName}{profile.age ? `, ${profile.age}` : ""}
               </h2>
               {profile.location && (
-                <p className="flex items-center gap-1.5 text-sm text-slate-400">
+                <p className="flex items-center gap-1.5 text-sm text-gray-500">
                   <MapPin size={14} /> {profile.location}
                 </p>
               )}
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-gray-400">
                 {profile.likesRemaining} likes remaining today
               </p>
             </div>
@@ -123,14 +123,14 @@ export default function ProfilePage() {
         <div className="mb-6 glass-card rounded-2xl p-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Daily Likes</p>
+              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Daily Likes</p>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="text-3xl font-black gradient-text">{profile.likesRemaining}</span>
-                <span className="text-sm text-slate-500">/10</span>
+                <span className="text-sm text-gray-400">/10</span>
               </div>
             </div>
             <div className="flex gap-2">
-              <button onClick={handleResetLikes} className="rounded-xl glass-card px-4 py-2 text-xs font-medium text-slate-300 hover:text-white transition-all">
+              <button onClick={handleResetLikes} className="rounded-xl glass-card px-4 py-2 text-xs font-medium text-gray-600 hover:text-gray-900 transition-all">
                 Reset
               </button>
               <button onClick={() => router.push("/premium")} className="rounded-xl gradient-bg px-4 py-2 text-xs font-semibold text-white shadow-md shadow-primary-500/20 hover:brightness-110 transition-all">
@@ -143,8 +143,8 @@ export default function ProfilePage() {
         {!editing ? (
           <div className="space-y-4">
             <div className="glass-card rounded-2xl p-5">
-              <div className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-500">About</div>
-              <p className="text-sm text-slate-300 leading-relaxed">{profile.bio || "No bio yet. Tell people about yourself!"}</p>
+              <div className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">About</div>
+              <p className="text-sm text-gray-700 leading-relaxed">{profile.bio || "No bio yet. Tell people about yourself!"}</p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -159,10 +159,10 @@ export default function ProfilePage() {
 
             {profile.interests.length > 0 && (
               <div className="glass-card rounded-2xl p-5">
-                <div className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-500">Interests</div>
+                <div className="mb-3 text-xs font-medium uppercase tracking-wider text-gray-400">Interests</div>
                 <div className="flex flex-wrap gap-2">
                   {profile.interests.map((interest) => (
-                    <span key={interest} className="rounded-full bg-primary-500/15 px-3 py-1.5 text-xs font-medium text-primary-300 border border-primary-500/10">
+                    <span key={interest} className="rounded-full bg-primary-50 px-3 py-1.5 text-xs font-medium text-primary-600 border border-primary-100">
                       {interest}
                     </span>
                   ))}
@@ -177,38 +177,38 @@ export default function ProfilePage() {
         ) : (
           <div className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-400">Full Name</label>
-              <input value={form.fullName || ""} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50" />
+              <label className="mb-1.5 block text-xs font-medium text-gray-500">Full Name</label>
+              <input value={form.fullName || ""} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30" />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Age</label>
-                <input type="number" value={form.age || ""} onChange={(e) => setForm({ ...form, age: Number(e.target.value) || null })} min={18} max={99} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50" />
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Age</label>
+                <input type="number" value={form.age || ""} onChange={(e) => setForm({ ...form, age: Number(e.target.value) || null })} min={18} max={99} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30" />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Height (cm)</label>
-                <input type="number" value={form.height || ""} onChange={(e) => setForm({ ...form, height: Number(e.target.value) || null })} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50" />
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Height (cm)</label>
+                <input type="number" value={form.height || ""} onChange={(e) => setForm({ ...form, height: Number(e.target.value) || null })} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30" />
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-400">Bio</label>
-              <textarea value={form.bio || ""} onChange={(e) => setForm({ ...form, bio: e.target.value })} rows={3} maxLength={500} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50" />
-              <p className="mt-1 text-right text-xs text-slate-500">{(form.bio || "").length}/500</p>
+              <label className="mb-1.5 block text-xs font-medium text-gray-500">Bio</label>
+              <textarea value={form.bio || ""} onChange={(e) => setForm({ ...form, bio: e.target.value })} rows={3} maxLength={500} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30" />
+              <p className="mt-1 text-right text-xs text-gray-400">{(form.bio || "").length}/500</p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Gender</label>
-                <select value={form.gender || ""} onChange={(e) => setForm({ ...form, gender: e.target.value as ProfileGender })} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50">
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Gender</label>
+                <select value={form.gender || ""} onChange={(e) => setForm({ ...form, gender: e.target.value as ProfileGender })} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30">
                   <option value="">Select...</option>
                   {Object.entries(genderLabels).map(([val, label]) => (<option key={val} value={val}>{label}</option>))}
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Looking for</label>
-                <select value={form.lookingFor || "everyone"} onChange={(e) => setForm({ ...form, lookingFor: e.target.value as LookingFor })} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50">
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Looking for</label>
+                <select value={form.lookingFor || "everyone"} onChange={(e) => setForm({ ...form, lookingFor: e.target.value as LookingFor })} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30">
                   {Object.entries(lookingForLabels).map(([val, label]) => (<option key={val} value={val}>{label}</option>))}
                 </select>
               </div>
@@ -216,22 +216,22 @@ export default function ProfilePage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Location</label>
-                <input value={form.location || ""} onChange={(e) => setForm({ ...form, location: e.target.value })} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50" />
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Location</label>
+                <input value={form.location || ""} onChange={(e) => setForm({ ...form, location: e.target.value })} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30" />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-slate-400">Occupation</label>
-                <input value={form.occupation || ""} onChange={(e) => setForm({ ...form, occupation: e.target.value })} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50" />
+                <label className="mb-1.5 block text-xs font-medium text-gray-500">Occupation</label>
+                <input value={form.occupation || ""} onChange={(e) => setForm({ ...form, occupation: e.target.value })} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30" />
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-slate-400">Education</label>
-              <input value={form.education || ""} onChange={(e) => setForm({ ...form, education: e.target.value })} className="w-full rounded-xl bg-surface-card px-4 py-3 text-sm text-white outline-none ring-1 ring-white/5 transition-all focus:ring-2 focus:ring-primary-500/50" />
+              <label className="mb-1.5 block text-xs font-medium text-gray-500">Education</label>
+              <input value={form.education || ""} onChange={(e) => setForm({ ...form, education: e.target.value })} className="w-full rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none ring-1 ring-gray-200 transition-all focus:ring-2 focus:ring-primary-500/30" />
             </div>
 
             <div>
-              <label className="mb-2 block text-xs font-medium text-slate-400">Interests</label>
+              <label className="mb-2 block text-xs font-medium text-gray-500">Interests</label>
               <div className="flex flex-wrap gap-2">
                 {defaultInterests.map((interest) => {
                   const selected = (form.interests || []).includes(interest);
@@ -239,7 +239,7 @@ export default function ProfilePage() {
                     <button key={interest} onClick={() => toggleInterest(interest)} className={`rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-200 ${
                       selected
                         ? "gradient-bg text-white shadow-md shadow-primary-500/20"
-                        : "glass-card text-slate-400 hover:text-slate-300 hover:border-white/10"
+                        : "glass-card text-gray-500 hover:text-gray-700 hover:border-gray-200"
                     }`}>
                       {interest}
                     </button>
@@ -249,7 +249,7 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex gap-3 pt-2">
-              <button onClick={() => { setEditing(false); setForm(profile); }} className="flex-1 rounded-xl glass-card py-3.5 font-semibold text-slate-400 transition-all hover:text-white hover:border-white/10">
+              <button onClick={() => { setEditing(false); setForm(profile); }} className="flex-1 rounded-xl glass-card py-3.5 font-semibold text-gray-500 transition-all hover:text-gray-700 hover:border-gray-200">
                 Cancel
               </button>
               <button onClick={handleSave} disabled={saving} className="flex-1 rounded-xl gradient-bg py-3.5 font-semibold text-white shadow-lg shadow-primary-500/20 disabled:opacity-50 transition-all hover:brightness-110">
@@ -259,7 +259,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        <button onClick={handleSignOut} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/20 py-3.5 text-sm font-medium text-rose-400 transition-all duration-200 hover:bg-rose-500/10 hover:border-rose-500/30">
+        <button onClick={handleSignOut} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 py-3.5 text-sm font-medium text-rose-500 transition-all duration-200 hover:bg-rose-50 hover:border-rose-300">
           <LogOut size={16} /> Sign Out
         </button>
       </div>
@@ -270,12 +270,12 @@ export default function ProfilePage() {
 function InfoItem({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="flex items-center gap-3 rounded-xl glass-card p-4">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-500/10 text-primary-400">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-500">
         {icon}
       </div>
       <div className="min-w-0">
-        <div className="text-xs text-slate-500">{label}</div>
-        <div className="truncate text-sm font-medium text-slate-200">{value}</div>
+        <div className="text-xs text-gray-400">{label}</div>
+        <div className="truncate text-sm font-medium text-gray-700">{value}</div>
       </div>
     </div>
   );
