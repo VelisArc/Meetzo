@@ -81,9 +81,9 @@ function AuthForm() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
+    <div className="fixed inset-0 flex flex-col lg:flex-row">
       {/* Left Side - Branding (Desktop only) */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+      <div className="hidden lg:block lg:w-[45%] xl:w-[50%] relative overflow-hidden shrink-0">
         <div className="absolute inset-0 bg-gradient-to-br from-pink-500 via-rose-500 to-purple-600">
           <div className="absolute inset-0 opacity-20">
             <div className="absolute top-20 left-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
@@ -92,17 +92,17 @@ function AuthForm() {
           </div>
         </div>
 
-        <div className="relative z-10 flex flex-col justify-center px-12 xl:px-20 text-white">
+        <div className="relative z-10 flex flex-col justify-center h-full px-12 xl:px-16 text-white">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <div className="flex items-center gap-3 mb-8">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
-                <Heart size={28} className="text-white" fill="currentColor" />
+            <div className="flex items-center gap-3 mb-6">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
+                <Heart size={24} className="text-white" fill="currentColor" />
               </div>
-              <span className="text-3xl font-black tracking-tight">Meetzo</span>
+              <span className="text-2xl font-black tracking-tight">Meetzo</span>
             </div>
           </motion.div>
 
@@ -110,7 +110,7 @@ function AuthForm() {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1 }}
-            className="text-4xl xl:text-5xl font-black leading-tight mb-6"
+            className="text-3xl xl:text-4xl font-black leading-tight mb-4"
           >
             Find Your
             <br />
@@ -121,7 +121,7 @@ function AuthForm() {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="text-lg text-white/80 mb-12 max-w-md"
+            className="text-base text-white/80 mb-10 max-w-sm"
           >
             Join thousands of people finding meaningful connections every day.
           </motion.p>
@@ -130,34 +130,30 @@ function AuthForm() {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.3 }}
-            className="space-y-4"
+            className="space-y-3"
           >
             {[
               { icon: Users, text: "10,000+ active members" },
               { icon: Shield, text: "Verified & secure profiles" },
               { icon: MessageCircle, text: "End-to-end encrypted chat" },
             ].map((item, i) => (
-              <div key={i} className="flex items-center gap-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm">
-                  <item.icon size={18} />
+              <div key={i} className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15 backdrop-blur-sm">
+                  <item.icon size={16} />
                 </div>
-                <span className="text-white/90 font-medium">{item.text}</span>
+                <span className="text-white/90 font-medium text-sm">{item.text}</span>
               </div>
             ))}
           </motion.div>
         </div>
 
-        {/* Floating hearts */}
-        <div className="absolute top-16 right-16 opacity-20">
-          <Heart size={60} className="text-white animate-float" />
-        </div>
-        <div className="absolute bottom-32 left-12 opacity-15">
-          <Heart size={40} className="text-white animate-float" style={{ animationDelay: "1s" }} />
+        <div className="absolute top-12 right-12 opacity-20">
+          <Heart size={50} className="text-white animate-float" />
         </div>
       </div>
 
       {/* Right Side - Form */}
-      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:px-6 lg:px-8 bg-gradient-to-br from-pink-50 via-white to-purple-50">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:px-6 lg:px-12 xl:px-20 overflow-y-auto bg-gradient-to-br from-pink-50 via-white to-purple-50">
         {/* Mobile Logo */}
         <div className="lg:hidden mb-8 text-center">
           <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-500 to-purple-500 shadow-lg shadow-pink-500/30 mb-4">
@@ -171,12 +167,12 @@ function AuthForm() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="w-full max-w-sm"
+          className="w-full max-w-[400px]"
         >
           <div className="bg-white rounded-2xl shadow-xl shadow-gray-200/60 border border-gray-100 p-6 sm:p-8">
             {/* Header */}
-            <div className="mb-6 text-center lg:text-left">
-              <h2 className="text-2xl font-bold text-gray-900">
+            <div className="mb-6 text-center">
+              <h2 className="text-xl font-bold text-gray-900">
                 {mode === "signin" ? "Welcome back" : "Create account"}
               </h2>
               <p className="mt-1 text-sm text-gray-500">
@@ -186,8 +182,8 @@ function AuthForm() {
               </p>
             </div>
 
-            {/* Tab Switcher - TOP SLOT */}
-            <div className="mb-6 flex bg-gray-100 p-1 rounded-xl">
+            {/* Tab Switcher */}
+            <div className="mb-5 flex bg-gray-100 p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => { setMode("signin"); setError(""); }}
@@ -228,25 +224,7 @@ function AuthForm() {
               type="button"
               onClick={handleGoogleSignIn}
               disabled={loading}
-              style={{
-                width: "100%",
-                padding: "12px 16px",
-                fontSize: "14px",
-                fontWeight: 500,
-                color: "#374151",
-                backgroundColor: "white",
-                border: "1px solid #e5e7eb",
-                borderRadius: "12px",
-                cursor: loading ? "not-allowed" : "pointer",
-                opacity: loading ? 0.5 : 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "10px",
-                marginBottom: "20px",
-                transition: "all 0.2s ease",
-                boxShadow: "0 1px 2px rgba(0,0,0,0.05)"
-              }}
+              className="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border border-gray-200 bg-white text-gray-700 text-sm font-medium shadow-sm hover:bg-gray-50 hover:border-gray-300 transition-all disabled:opacity-50 disabled:cursor-not-allowed mb-5"
             >
               <svg width="18" height="18" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -266,66 +244,31 @@ function AuthForm() {
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Name field (signup only) */}
               {mode === "signup" && (
-                <div style={{ position: "relative" }}>
-                  <div style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", zIndex: 10, display: "flex", alignItems: "center" }}>
-                    <User size={18} />
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Full Name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                    autoComplete="name"
-                    style={{
-                      width: "100%",
-                      padding: "12px 16px 12px 40px",
-                      fontSize: "14px",
-                      backgroundColor: "#f9fafb",
-                      border: "1px solid #e5e7eb",
-                      borderRadius: "12px",
-                      color: "#111827",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
+                <InputField
+                  icon={<User size={18} />}
+                  type="text"
+                  placeholder="Full Name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  autoComplete="name"
+                />
               )}
 
-              {/* Email field */}
-              <div style={{ position: "relative" }}>
-                <div style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", zIndex: 10, display: "flex", alignItems: "center" }}>
-                  <Mail size={18} />
-                </div>
-                <input
-                  type="email"
-                  placeholder="Email address"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  autoComplete="email"
-                  style={{
-                    width: "100%",
-                    padding: "12px 16px 12px 40px",
-                    fontSize: "14px",
-                    backgroundColor: "#f9fafb",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "12px",
-                    color: "#111827",
-                    outline: "none",
-                    boxSizing: "border-box"
-                  }}
-                />
-              </div>
+              <InputField
+                icon={<Mail size={18} />}
+                type="email"
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+              />
 
-              {/* Password field */}
-              <div style={{ position: "relative" }}>
-                <div style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#9ca3af", zIndex: 10, display: "flex", alignItems: "center" }}>
-                  <Lock size={18} />
-                </div>
-                <input
+              <div className="relative">
+                <InputField
+                  icon={<Lock size={18} />}
                   type={showPassword ? "text" : "password"}
                   placeholder="Password"
                   value={password}
@@ -333,61 +276,20 @@ function AuthForm() {
                   required
                   minLength={6}
                   autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                  style={{
-                    width: "100%",
-                    padding: "12px 40px 12px 40px",
-                    fontSize: "14px",
-                    backgroundColor: "#f9fafb",
-                    border: "1px solid #e5e7eb",
-                    borderRadius: "12px",
-                    color: "#111827",
-                    outline: "none",
-                    boxSizing: "border-box"
-                  }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  style={{
-                    position: "absolute",
-                    right: "12px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "#9ca3af",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    zIndex: 10,
-                    display: "flex",
-                    alignItems: "center"
-                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
 
-              {/* Submit button */}
               <button
                 type="submit"
                 disabled={loading}
-                style={{
-                  width: "100%",
-                  padding: "14px",
-                  fontSize: "14px",
-                  fontWeight: 600,
-                  color: "white",
-                  background: "linear-gradient(to right, #ec4899, #8b5cf6)",
-                  border: "none",
-                  borderRadius: "12px",
-                  cursor: loading ? "not-allowed" : "pointer",
-                  opacity: loading ? 0.5 : 1,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                  boxShadow: "0 4px 12px rgba(236, 72, 153, 0.25)",
-                  marginTop: "8px"
-                }}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-purple-500 text-white font-semibold text-sm shadow-lg shadow-pink-500/25 transition-all hover:shadow-xl hover:brightness-105 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24">
@@ -403,21 +305,33 @@ function AuthForm() {
               </button>
             </form>
 
-            {/* Footer */}
             <p className="mt-5 text-center text-xs text-gray-400">
               By continuing, you agree to our{" "}
-              <span style={{ color: "#ec4899", fontWeight: 500, cursor: "pointer" }}>Terms</span>
+              <span className="text-pink-500 font-medium cursor-pointer hover:underline">Terms</span>
               {" "}&{" "}
-              <span style={{ color: "#ec4899", fontWeight: 500, cursor: "pointer" }}>Privacy Policy</span>
+              <span className="text-pink-500 font-medium cursor-pointer hover:underline">Privacy Policy</span>
             </p>
           </div>
 
-          {/* Bottom tagline */}
           <p className="mt-6 text-center text-xs text-gray-400">
             Made with love for meaningful connections
           </p>
         </motion.div>
       </div>
+    </div>
+  );
+}
+
+function InputField({ icon, ...props }: { icon: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className="relative">
+      <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 flex items-center z-10">
+        {icon}
+      </div>
+      <input
+        {...props}
+        className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-11 pr-4 text-sm text-gray-900 placeholder-gray-400 outline-none transition-all focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500"
+      />
     </div>
   );
 }

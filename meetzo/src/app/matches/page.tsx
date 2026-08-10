@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { getProfile } from "@/lib/database";
-import { Heart, Loader2, Sparkles, MessageCircle, ArrowRight } from "lucide-react";
+import { Heart, Loader2, Sparkles, ArrowRight } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
 export default function MatchesPage() {
@@ -46,7 +46,7 @@ export default function MatchesPage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-[calc(100vh-80px)] items-center justify-center hero-gradient">
+      <div className="flex min-h-[calc(100vh-64px)] items-center justify-center hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     );
@@ -58,12 +58,12 @@ export default function MatchesPage() {
   const conversations = matches.filter(m => m.lastMessageAt);
 
   return (
-    <div className="min-h-[calc(100vh-80px)] px-4 pb-24 pt-4 md:pb-8 md:pt-20 hero-gradient">
+    <div className="min-h-[calc(100vh-64px)] px-4 pb-24 pt-2 md:pb-4 md:pt-20 hero-gradient">
       <div className="mx-auto max-w-2xl">
         {/* Header */}
-        <div className="mb-5">
+        <div className="mb-4 md:mb-5">
           <h1 className="text-xl font-bold text-white md:text-2xl">Matches</h1>
-          <p className="text-sm text-slate-400">People who liked you back</p>
+          <p className="text-xs text-slate-400 md:text-sm">People who liked you back</p>
         </div>
 
         {loading ? (
@@ -71,8 +71,8 @@ export default function MatchesPage() {
             <Loader2 size={32} className="animate-spin text-primary-400" />
           </div>
         ) : matches.length === 0 ? (
-          <div className="flex flex-col items-center glass-card rounded-3xl py-20 text-center">
-            <div className="mb-5 rounded-full bg-surface/50 p-6 glass-card">
+          <div className="flex flex-col items-center glass-card rounded-2xl py-16 text-center md:py-20">
+            <div className="mb-4 rounded-full bg-surface/50 p-6 glass-card">
               <Sparkles size={36} className="text-slate-600" />
             </div>
             <h3 className="text-lg font-bold text-slate-300">No matches yet</h3>
@@ -88,7 +88,7 @@ export default function MatchesPage() {
           <>
             {/* New Matches */}
             {recentMatches.length > 0 && (
-              <div className="mb-8">
+              <div className="mb-6 md:mb-8">
                 <h2 className="mb-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">New Matches</h2>
                 <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-hide">
                   {recentMatches.map((match) => {
@@ -101,24 +101,24 @@ export default function MatchesPage() {
                         className="flex flex-col items-center gap-2 cursor-pointer group shrink-0"
                       >
                         <div className="relative">
-                          <div className="h-[72px] w-[72px] rounded-full p-[2px] gradient-bg group-hover:shadow-lg group-hover:shadow-primary-500/30 transition-all duration-200">
+                          <div className="h-[68px] w-[68px] rounded-full p-[2px] gradient-bg group-hover:shadow-lg group-hover:shadow-primary-500/30 transition-all duration-200">
                             <div className="h-full w-full rounded-full overflow-hidden bg-surface-card">
                               {partner?.photos[0] ? (
                                 <img src={partner.photos[0]} alt="" className="h-full w-full object-cover" />
                               ) : (
-                                <div className="flex h-full w-full items-center justify-center gradient-bg text-lg font-bold text-white">
+                                <div className="flex h-full w-full items-center justify-center gradient-bg text-base font-bold text-white">
                                   {partner?.fullName?.[0] || "?"}
                                 </div>
                               )}
                             </div>
                           </div>
                           {match.unreadBy.includes(user!.uid) && (
-                            <span className="absolute -top-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary-500 text-[10px] font-bold text-white shadow-sm">
+                            <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-500 text-[9px] font-bold text-white shadow-sm">
                               !
                             </span>
                           )}
                         </div>
-                        <span className="text-xs text-slate-300 font-medium max-w-[72px] truncate">
+                        <span className="text-[11px] text-slate-300 font-medium max-w-[68px] truncate">
                           {partner?.fullName?.split(" ")[0] || "Unknown"}
                         </span>
                       </div>
@@ -152,7 +152,7 @@ export default function MatchesPage() {
                           {partner?.photos[0] ? (
                             <img src={partner.photos[0]} alt="" className="h-full w-full object-cover" />
                           ) : (
-                            <span className="text-base font-bold text-primary-400">
+                            <span className="text-sm font-bold text-primary-400">
                               {partner?.fullName?.[0] || "?"}
                             </span>
                           )}
@@ -163,12 +163,12 @@ export default function MatchesPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <h3 className={`font-semibold text-white ${hasUnread ? "text-white" : "text-slate-200"}`}>
+                          <h3 className={`text-sm font-semibold ${hasUnread ? "text-white" : "text-slate-200"}`}>
                             {partner?.fullName || "Unknown"}
                             {partner?.age && <span className="text-slate-400 font-normal">, {partner.age}</span>}
                           </h3>
                         </div>
-                        <p className={`truncate text-sm ${hasUnread ? "text-slate-200 font-medium" : "text-slate-400"}`}>
+                        <p className={`truncate text-xs ${hasUnread ? "text-slate-200 font-medium" : "text-slate-400"}`}>
                           {match.lastMessage || "New match! Say hello"}
                         </p>
                       </div>

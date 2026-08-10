@@ -61,7 +61,7 @@ export default function BrowsePage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-[calc(100vh-80px)] items-center justify-center hero-gradient">
+      <div className="flex min-h-[calc(100vh-64px)] items-center justify-center hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     );
@@ -70,13 +70,13 @@ export default function BrowsePage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-[calc(100vh-80px)] px-4 pb-24 pt-4 md:pb-8 md:pt-20 hero-gradient">
-      <div className="mx-auto max-w-6xl">
+    <div className="min-h-[calc(100vh-64px)] px-4 pb-24 pt-2 md:pb-4 md:pt-20 hero-gradient">
+      <div className="mx-auto max-w-5xl">
         {/* Header */}
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between md:mb-5">
           <div>
             <h1 className="text-xl font-bold text-white md:text-2xl">Browse</h1>
-            <p className="text-sm text-slate-400">Find people near you</p>
+            <p className="text-xs text-slate-400 md:text-sm">Find people near you</p>
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
@@ -92,7 +92,7 @@ export default function BrowsePage() {
 
         {/* Filters Panel */}
         {showFilters && (
-          <div className="mb-5 glass-card rounded-2xl p-5">
+          <div className="mb-4 glass-card rounded-2xl p-4 md:mb-5 md:p-5">
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-slate-400">Show me</label>

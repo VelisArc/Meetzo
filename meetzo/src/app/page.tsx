@@ -72,12 +72,10 @@ export default function DiscoverPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex min-h-[calc(100vh-80px)] items-center justify-center md:pt-16 hero-gradient">
+      <div className="flex min-h-[calc(100vh-64px)] items-center justify-center md:pt-16 hero-gradient">
         <div className="text-center">
-          <div className="relative mx-auto mb-4 w-12 h-12">
-            <Loader2 size={48} className="animate-spin text-primary-400" />
-          </div>
-          <p className="text-sm text-slate-400">Finding people near you...</p>
+          <Loader2 size={48} className="mx-auto animate-spin text-primary-400" />
+          <p className="mt-3 text-sm text-slate-400">Finding people near you...</p>
         </div>
       </div>
     );
@@ -86,20 +84,20 @@ export default function DiscoverPage() {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-[calc(100vh-80px)] flex-col items-center justify-center px-4 pb-24 pt-4 md:pb-8 md:pt-20 hero-gradient">
+    <div className="min-h-[calc(100vh-64px)] flex flex-col items-center justify-center px-4 pb-24 pt-2 md:pb-4 md:pt-20 hero-gradient">
       {/* Header */}
-      <div className="mb-4 text-center md:mb-6">
+      <div className="mb-3 text-center md:mb-5">
         <h1 className="flex items-center justify-center gap-2 text-2xl font-black md:text-3xl">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl gradient-bg shadow-lg shadow-primary-500/30">
-            <Flame className="text-white" size={20} strokeWidth={2.5} />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg gradient-bg shadow-lg shadow-primary-500/30 md:h-10 md:w-10 md:rounded-xl">
+            <Flame className="text-white" size={18} strokeWidth={2.5} />
           </div>
           <span className="gradient-text">Meetzo</span>
         </h1>
-        <p className="mt-1 text-sm text-slate-400">Swipe to find your match</p>
+        <p className="mt-1 text-xs text-slate-400 md:text-sm">Swipe to find your match</p>
       </div>
 
       {/* Card Stack */}
-      <div className="relative h-[58vh] w-full max-w-sm md:h-[65vh]" style={{ perspective: "1000px" }}>
+      <div className="relative w-full max-w-[360px] h-[55vh] md:h-[62vh] md:max-w-[400px]" style={{ perspective: "1000px" }}>
         {profiles.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center">
             <div className="mb-4 rounded-full bg-surface-card/50 p-8 glass-card">

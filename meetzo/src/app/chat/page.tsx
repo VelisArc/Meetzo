@@ -63,7 +63,7 @@ function ChatContent() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex h-screen items-center justify-center pb-20 md:pt-16 hero-gradient">
+      <div className="flex h-[calc(100vh-64px)] items-center justify-center pb-20 md:pt-16 hero-gradient">
         <div className="text-center">
           <Loader2 size={40} className="mx-auto animate-spin text-primary-400" />
           <p className="mt-3 text-sm text-slate-400">Loading conversations...</p>
@@ -86,13 +86,13 @@ function ChatContent() {
   });
 
   return (
-    <div className="flex h-[100dvh] flex-col md:flex-row md:h-screen hero-gradient">
+    <div className="flex h-[calc(100vh-64px)] md:h-[calc(100vh-64px)] hero-gradient">
       {/* Sidebar */}
-      <div className={`w-full shrink-0 bg-surface-elevated/80 backdrop-blur-xl md:w-80 md:border-r md:border-white/5 ${selectedMatchId ? "hidden md:block" : ""}`}>
-        <div className="border-b border-white/5 px-5 py-4">
+      <div className={`w-full shrink-0 bg-surface-elevated/90 backdrop-blur-xl md:w-80 md:border-r md:border-white/5 ${selectedMatchId ? "hidden md:block" : ""}`}>
+        <div className="border-b border-white/5 px-4 py-3 md:px-5 md:py-4">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-bold text-white">Messages</h2>
-            <span className="rounded-full bg-primary-500/15 px-3 py-1 text-xs font-semibold text-primary-400">
+            <h2 className="text-base font-bold text-white md:text-lg">Messages</h2>
+            <span className="rounded-full bg-primary-500/15 px-2.5 py-0.5 text-xs font-semibold text-primary-400">
               {matches.length}
             </span>
           </div>
@@ -100,24 +100,24 @@ function ChatContent() {
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
-              placeholder="Search conversations..."
+              placeholder="Search..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl bg-surface/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-white/5 focus:ring-2 focus:ring-primary-500/50 transition-all"
+              className="w-full rounded-xl bg-surface/80 py-2 pl-9 pr-3 text-sm text-white placeholder-slate-500 outline-none ring-1 ring-white/5 focus:ring-2 focus:ring-primary-500/50 transition-all"
             />
           </div>
         </div>
-        <div className="overflow-y-auto md:h-[calc(100vh-120px)]">
+        <div className="overflow-y-auto h-[calc(100vh-64px-72px)]">
           {filteredMatches.length === 0 ? (
             <div className="flex flex-col items-center py-16 px-4 text-center">
               <div className="mb-4 rounded-full bg-surface-card/50 p-5 glass-card">
-                <MessageCircle size={32} className="text-slate-600" />
+                <MessageCircle size={28} className="text-slate-600" />
               </div>
               <p className="text-sm font-medium text-slate-400">
-                {matches.length === 0 ? "No conversations yet" : "No results found"}
+                {matches.length === 0 ? "No conversations yet" : "No results"}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                {matches.length === 0 ? "Match with people to start chatting" : "Try a different search"}
+                {matches.length === 0 ? "Match with people to start chatting" : "Try different search"}
               </p>
             </div>
           ) : (
@@ -131,27 +131,27 @@ function ChatContent() {
                 <div
                   key={match.id}
                   onClick={() => setSelectedMatchId(match.id)}
-                  className={`flex cursor-pointer items-center gap-3 px-4 py-3.5 transition-all duration-200 ${
+                  className={`flex cursor-pointer items-center gap-3 px-4 py-3 transition-all duration-200 ${
                     isActive
                       ? "bg-primary-500/10 border-l-2 border-primary-500"
                       : "hover:bg-white/3 border-l-2 border-transparent"
                   }`}
                 >
                   <div className="relative shrink-0">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full overflow-hidden bg-surface-card">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden bg-surface-card md:h-11 md:w-11">
                       {partner?.photos[0] ? (
                         <img src={partner.photos[0]} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <span className="font-bold text-primary-400">{partner?.fullName?.[0] || "?"}</span>
+                        <span className="font-bold text-primary-400 text-sm">{partner?.fullName?.[0] || "?"}</span>
                       )}
                     </div>
                     {hasUnread && (
-                      <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-surface-elevated bg-primary-500" />
+                      <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface-elevated bg-primary-500" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
-                      <h4 className={`text-sm font-semibold ${hasUnread ? "text-white" : "text-slate-200"}`}>
+                      <h4 className={`text-sm font-semibold truncate ${hasUnread ? "text-white" : "text-slate-200"}`}>
                         {partner?.fullName || "Unknown"}
                       </h4>
                     </div>
@@ -193,7 +193,7 @@ function ChatContent() {
 export default function ChatPage() {
   return (
     <Suspense fallback={
-      <div className="flex h-screen items-center justify-center hero-gradient">
+      <div className="flex h-[calc(100vh-64px)] items-center justify-center hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     }>
