@@ -63,7 +63,7 @@ function ChatContent() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex h-[calc(100vh-64px)] items-center justify-center pb-20 md:pt-16 hero-gradient">
+      <div className="flex h-[100dvh] items-center justify-center pt-2 pb-24 md:pt-[72px] md:pb-0 hero-gradient">
         <div className="text-center">
           <Loader2 size={40} className="mx-auto animate-spin text-primary-400" />
           <p className="mt-3 text-sm text-gray-500">Loading conversations...</p>
@@ -86,10 +86,10 @@ function ChatContent() {
   });
 
   return (
-    <div className="flex h-[calc(100vh-64px)] md:h-[calc(100vh-64px)] hero-gradient">
+    <div className="flex h-[100dvh] pt-2 pb-24 md:pt-[73px] md:pb-0 hero-gradient overflow-hidden">
       {/* Sidebar */}
-      <div className={`w-full shrink-0 bg-white/90 backdrop-blur-xl md:w-80 md:border-r md:border-gray-100 ${selectedMatchId ? "hidden md:block" : ""}`}>
-        <div className="border-b border-gray-100 px-4 py-3 md:px-5 md:py-4">
+      <div className={`flex flex-col w-full shrink-0 bg-white/90 backdrop-blur-xl md:w-80 md:border-r md:border-gray-100 ${selectedMatchId ? "hidden md:block" : ""}`}>
+        <div className="border-b border-gray-100 px-4 py-3 md:px-5 md:py-4 shrink-0">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-base font-bold text-gray-900 md:text-lg">Messages</h2>
             <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-xs font-semibold text-primary-600">
@@ -107,7 +107,7 @@ function ChatContent() {
             />
           </div>
         </div>
-        <div className="overflow-y-auto h-[calc(100vh-64px-72px)]">
+        <div className="flex-1 overflow-y-auto">
           {filteredMatches.length === 0 ? (
             <div className="flex flex-col items-center py-16 px-4 text-center">
               <div className="mb-4 rounded-full bg-gray-100 p-5">
@@ -193,7 +193,7 @@ function ChatContent() {
 export default function ChatPage() {
   return (
     <Suspense fallback={
-      <div className="flex h-[calc(100vh-64px)] items-center justify-center hero-gradient">
+      <div className="flex h-[100dvh] items-center justify-center pt-2 pb-24 md:pt-[72px] md:pb-0 hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     }>

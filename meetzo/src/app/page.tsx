@@ -84,7 +84,7 @@ export default function DiscoverPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex flex-col items-center justify-center px-4 pb-24 pt-2 md:pb-8 md:pt-20 hero-gradient">
+    <div className="min-h-[calc(100vh-64px)] w-full flex flex-col items-center justify-center px-4 pb-24 pt-2 md:pb-8 md:pt-20 hero-gradient overflow-x-hidden">
       {/* Header */}
       <div className="mb-3 text-center md:mb-5">
         <h1 className="flex items-center justify-center gap-2 text-2xl font-black md:text-3xl">

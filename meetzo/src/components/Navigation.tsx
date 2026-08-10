@@ -18,10 +18,10 @@ export default function Navigation() {
   if (pathname === "/auth") return null;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 md:top-0 md:bottom-auto">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 md:top-0 md:bottom-auto w-full">
       <div className="w-full">
-        <div className="mx-3 mb-3 rounded-2xl glass-strong shadow-lg shadow-black/5 md:mx-0 md:mb-0 md:rounded-none md:shadow-none md:border-b md:border-gray-100">
-          <div className="flex items-center justify-around px-1 py-1.5 md:justify-center md:gap-1 md:py-2">
+        <div className="mx-3 mb-3 rounded-2xl glass-strong shadow-lg shadow-black/5 md:mx-0 md:mb-0 md:rounded-none md:shadow-sm md:border-b md:border-gray-100 md:bg-white/95 md:backdrop-blur-md">
+          <div className="flex items-center justify-around px-1 py-1.5 md:justify-center md:gap-4 md:py-3">
             {navItems.map((item) => {
               const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
               const Icon = item.icon;

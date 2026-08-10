@@ -100,8 +100,8 @@ export default function PremiumPage() {
   }
 
   return (
-    <div className="min-h-screen px-4 pb-24 pt-6 md:pb-8 md:pt-20 hero-gradient">
-      <div className="mx-auto max-w-2xl">
+    <div className="min-h-screen w-full flex flex-col items-center px-4 pb-24 pt-6 md:pb-8 md:pt-24 hero-gradient overflow-x-hidden">
+      <div className="w-full max-w-2xl">
         <div className="mb-10 text-center">
           <div className="relative mx-auto mb-4 inline-block">
             <div className="absolute inset-0 animate-pulse rounded-full bg-accent-500/10 blur-xl" />

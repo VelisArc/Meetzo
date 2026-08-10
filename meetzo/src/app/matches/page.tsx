@@ -58,8 +58,8 @@ export default function MatchesPage() {
   const conversations = matches.filter(m => m.lastMessageAt);
 
   return (
-    <div className="min-h-[calc(100vh-64px)] px-4 pb-24 pt-2 md:pb-4 md:pt-20 hero-gradient">
-      <div className="mx-auto max-w-2xl">
+    <div className="min-h-[calc(100vh-64px)] w-full flex flex-col items-center px-4 pb-24 pt-2 md:pb-8 md:pt-24 hero-gradient overflow-x-hidden">
+      <div className="w-full max-w-2xl">
         {/* Header */}
         <div className="mb-4 md:mb-5">
           <h1 className="text-xl font-bold text-gray-900 md:text-2xl">Matches</h1>

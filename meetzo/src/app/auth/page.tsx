@@ -9,8 +9,8 @@ import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Heart, Shield, Users, Messag
 export default function AuthPage() {
   return (
     <Suspense fallback={
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-pink-50 via-white to-purple-50">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+      <div className="flex min-h-[100dvh] items-center justify-center hero-gradient">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary-500 border-t-transparent" />
       </div>
     }>
       <AuthForm />
@@ -84,11 +84,11 @@ function AuthForm() {
     <div className="fixed inset-0 flex flex-col lg:flex-row">
       {/* Left Side - Branding (Desktop only) */}
       <div className="hidden lg:block lg:w-[45%] xl:w-[50%] relative overflow-hidden shrink-0">
-        <div className="absolute inset-0 bg-gradient-to-br from-pink-500 via-rose-500 to-purple-600">
+        <div className="absolute inset-0 gradient-bg">
           <div className="absolute inset-0 opacity-20">
             <div className="absolute top-20 left-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
-            <div className="absolute bottom-20 right-20 h-80 w-80 rounded-full bg-purple-400/20 blur-3xl" />
-            <div className="absolute top-1/2 left-1/3 h-48 w-48 rounded-full bg-pink-300/20 blur-2xl" />
+            <div className="absolute bottom-20 right-20 h-80 w-80 rounded-full bg-accent-400/20 blur-3xl" />
+            <div className="absolute top-1/2 left-1/3 h-48 w-48 rounded-full bg-primary-300/20 blur-2xl" />
           </div>
         </div>
 
@@ -153,10 +153,10 @@ function AuthForm() {
       </div>
 
       {/* Right Side - Form */}
-      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:px-6 lg:px-12 xl:px-20 overflow-y-auto bg-gradient-to-br from-pink-50 via-white to-purple-50">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:px-6 lg:px-12 xl:px-20 overflow-y-auto hero-gradient">
         {/* Mobile Logo */}
         <div className="lg:hidden mb-8 text-center">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-500 to-purple-500 shadow-lg shadow-pink-500/30 mb-4">
+          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl gradient-bg shadow-lg shadow-primary-500/30 mb-4">
             <Heart size={26} className="text-white" fill="currentColor" />
           </div>
           <h1 className="text-3xl font-black text-gray-900">Meetzo</h1>
@@ -169,7 +169,7 @@ function AuthForm() {
           transition={{ duration: 0.2 }}
           className="w-full max-w-[400px]"
         >
-          <div className="bg-white rounded-2xl shadow-xl shadow-gray-200/60 border border-gray-100 p-6 sm:p-8">
+          <div className="glass-card rounded-2xl p-6 sm:p-8">
             {/* Header */}
             <div className="mb-6 text-center">
               <h2 className="text-xl font-bold text-gray-900">
@@ -289,7 +289,7 @@ function AuthForm() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 to-purple-500 text-white font-semibold text-sm shadow-lg shadow-pink-500/25 transition-all hover:shadow-xl hover:brightness-105 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-xl gradient-bg text-white font-semibold text-sm shadow-lg shadow-primary-500/25 transition-all hover:shadow-xl hover:brightness-105 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24">
@@ -307,9 +307,9 @@ function AuthForm() {
 
             <p className="mt-5 text-center text-xs text-gray-400">
               By continuing, you agree to our{" "}
-              <span className="text-pink-500 font-medium cursor-pointer hover:underline">Terms</span>
+              <span className="text-primary-500 font-medium cursor-pointer hover:underline">Terms</span>
               {" "}&{" "}
-              <span className="text-pink-500 font-medium cursor-pointer hover:underline">Privacy Policy</span>
+              <span className="text-primary-500 font-medium cursor-pointer hover:underline">Privacy Policy</span>
             </p>
           </div>
 
@@ -330,7 +330,7 @@ function InputField({ icon, ...props }: { icon: React.ReactNode } & React.InputH
       </div>
       <input
         {...props}
-        className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-11 pr-4 text-sm text-gray-900 placeholder-gray-400 outline-none transition-all focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500"
+        className="w-full bg-gray-50 border border-gray-200 rounded-xl py-3 pl-11 pr-4 text-sm text-gray-900 placeholder-gray-400 outline-none transition-all focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500"
       />
     </div>
   );

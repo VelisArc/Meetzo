@@ -70,8 +70,8 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen px-4 pb-28 pt-6 md:pb-8 md:pt-20 hero-gradient">
-      <div className="mx-auto max-w-2xl">
+    <div className="min-h-screen w-full flex flex-col items-center px-4 pb-24 pt-10 md:pb-8 md:pt-24 hero-gradient overflow-x-hidden">
+      <div className="w-full max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
           <h1 className="text-2xl font-bold text-gray-900">My Profile</h1>
           <div className="flex gap-2">
@@ -90,8 +90,8 @@ export default function ProfilePage() {
 
         <div className="mb-6 glass-card rounded-3xl p-5">
           <div className="flex items-center gap-4">
-            <div className="relative">
-              <div className="h-22 w-22 rounded-full gradient-bg flex items-center justify-center shadow-lg shadow-primary-500/20">
+            <div className="relative shrink-0">
+              <div className="h-24 w-24 rounded-full gradient-bg flex items-center justify-center shadow-lg shadow-primary-500/20">
                 {profile.photos[0] ? (
                   <img src={profile.photos[0]} alt="" className="h-full w-full rounded-full object-cover" />
                 ) : (
@@ -129,11 +129,11 @@ export default function ProfilePage() {
                 <span className="text-sm text-gray-400">/10</span>
               </div>
             </div>
-            <div className="flex gap-2">
-              <button onClick={handleResetLikes} className="rounded-xl glass-card px-4 py-2 text-xs font-medium text-gray-600 hover:text-gray-900 transition-all">
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={handleResetLikes} className="rounded-xl glass-card px-4 py-2 text-xs font-medium text-gray-600 hover:text-gray-900 transition-all shrink-0">
                 Reset
               </button>
-              <button onClick={() => router.push("/premium")} className="rounded-xl gradient-bg px-4 py-2 text-xs font-semibold text-white shadow-md shadow-primary-500/20 hover:brightness-110 transition-all">
+              <button onClick={() => router.push("/premium")} className="rounded-xl gradient-bg px-4 py-2 text-xs font-semibold text-white shadow-md shadow-primary-500/20 hover:brightness-110 transition-all shrink-0">
                 Get Unlimited
               </button>
             </div>
