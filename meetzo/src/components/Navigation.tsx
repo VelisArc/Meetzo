@@ -23,7 +23,7 @@ export default function Navigation() {
       <nav className="hidden md:flex fixed left-0 top-0 bottom-0 w-20 lg:w-64 bg-gray-900 flex-col z-50">
         {/* Logo */}
         <div className="flex items-center justify-center lg:justify-start lg:gap-3 px-5 py-6 border-b border-white/10">
-          <img src="/icon.png" alt="" className="h-9 w-9 shrink-0" />
+          <img src="/icon.png" alt="" className="h-9 w-9 object-contain shrink-0" />
           <span className="hidden lg:block text-xl font-black text-white tracking-tight">Meetzo</span>
         </div>
 
