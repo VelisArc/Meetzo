@@ -42,28 +42,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (firebaseUser) {
-        let profile = await getProfile(firebaseUser.uid);
-        if (!profile) {
-          const keyPair = await generateKeyPair();
-          const displayName = pendingSignUpName.current || firebaseUser.displayName;
-          const newProfile = createDefaultProfile(
-            firebaseUser.uid,
-            firebaseUser.email,
-            displayName
-          );
-          newProfile.publicKey = keyPair.publicKey;
-          await createProfile(newProfile);
-          storePrivateKey(keyPair.privateKey);
-          pendingSignUpName.current = null;
-          profile = newProfile;
-        }
-        setProfile(profile);
+        try {
+          let profile = await getProfile(firebaseUser.uid);
+          if (!profile) {
+            const keyPair = await generateKeyPair();
+            const displayName = pendingSignUpName.current || firebaseUser.displayName;
+            const newProfile = createDefaultProfile(
+              firebaseUser.uid,
+              firebaseUser.email,
+              displayName
+            );
+            newProfile.publicKey = keyPair.publicKey;
+            await createProfile(newProfile);
+            storePrivateKey(keyPair.privateKey);
+            pendingSignUpName.current = null;
+            profile = newProfile;
+          }
+          setProfile(profile);
 
-        const initialMatches = await getMatches(firebaseUser.uid);
-        setMatches(initialMatches);
-        unsubscribeMatches = subscribeToMatches(firebaseUser.uid, (matches) => {
-          setMatches(matches);
-        });
+          const initialMatches = await getMatches(firebaseUser.uid);
+          setMatches(initialMatches);
+          unsubscribeMatches = subscribeToMatches(firebaseUser.uid, (matches) => {
+            setMatches(matches);
+          });
+        } catch (err) {
+          console.error("Auth state initialization error:", err);
+          setProfile(null);
+          setMatches([]);
+        }
       } else {
         setProfile(null);
         setMatches([]);

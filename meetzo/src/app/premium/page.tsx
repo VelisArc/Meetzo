@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
@@ -32,6 +32,15 @@ export default function PremiumPage() {
   const { profile } = useAppStore();
   const [selectedPlan, setSelectedPlan] = useState("premium_yearly");
   const [processing, setProcessing] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && !(window as any).Razorpay) {
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      document.body.appendChild(script);
+    }
+  }, []);
 
   const handleSubscribe = async () => {
     if (!user) return;

@@ -51,14 +51,14 @@ export default function DiscoverPage() {
     const target = profiles[profiles.length - 1];
 
     try {
-      await recordSwipe({
+      const isMatch = await recordSwipe({
         swiperUid: user.uid,
         targetUid: target.uid,
         action,
         createdAt: new Date().toISOString(),
       });
 
-      if (action === "like" || action === "super_like") {
+      if (isMatch) {
         setMatchedProfile(target);
         setMatchAnimation(true);
         setTimeout(() => setMatchAnimation(false), 3000);
@@ -84,7 +84,7 @@ export default function DiscoverPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex flex-col items-center justify-center px-4 pb-24 pt-2 md:pb-4 md:pt-20 hero-gradient">
+    <div className="min-h-[calc(100vh-64px)] flex flex-col items-center justify-center px-4 pb-24 pt-2 md:pb-8 md:pt-20 hero-gradient">
       {/* Header */}
       <div className="mb-3 text-center md:mb-5">
         <h1 className="flex items-center justify-center gap-2 text-2xl font-black md:text-3xl">

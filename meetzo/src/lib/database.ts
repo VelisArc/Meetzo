@@ -1,27 +1,70 @@
 import { supabase } from "./supabase";
-import type { UserProfile, ProfileGender, LookingFor } from "@/types/profile";
+import type { UserProfile } from "@/types/profile";
 import type { Match, Like, ChatMessage, SwipeAction } from "@/types";
 
+function toSnakeCase(obj: Record<string, any>): Record<string, any> {
+  const result: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value === undefined) continue;
+    const snakeKey = key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+    result[snakeKey] = value;
+  }
+  return result;
+}
+
+function mapProfileRow(row: any): UserProfile {
+  if (!row) return row;
+  return {
+    uid: row.uid,
+    email: row.email,
+    fullName: row.full_name ?? "",
+    age: row.age,
+    gender: row.gender,
+    lookingFor: row.looking_for ?? "everyone",
+    bio: row.bio ?? "",
+    location: row.location ?? "",
+    latitude: row.latitude,
+    longitude: row.longitude,
+    height: row.height,
+    occupation: row.occupation ?? "",
+    education: row.education ?? "",
+    interests: row.interests ?? [],
+    photos: row.photos ?? [],
+    verified: row.verified ?? "unverified",
+    smoking: row.smoking ?? "prefer_not_to_say",
+    drinking: row.drinking ?? "prefer_not_to_say",
+    planTier: row.plan_tier ?? "free",
+    premiumStatus: row.premium_status ?? "inactive",
+    premiumExpiresAt: row.premium_expires_at,
+    boostActive: row.boost_active ?? false,
+    boostExpiresAt: row.boost_expires_at,
+    moderationStatus: row.moderation_status ?? "clear",
+    likesRemaining: row.likes_remaining ?? 10,
+    dailyLikesReset: row.daily_likes_reset,
+    publicKey: row.public_key,
+    createdAt: row.created_at ?? new Date().toISOString(),
+    updatedAt: row.updated_at ?? new Date().toISOString(),
+  };
+}
+
 export async function createProfile(profile: UserProfile): Promise<void> {
-  const { error } = await supabase.from("profiles").insert({
-    ...profile,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  });
+  const row = toSnakeCase(profile as unknown as Record<string, any>);
+  row.created_at = new Date().toISOString();
+  row.updated_at = new Date().toISOString();
+  const { error } = await supabase.from("profiles").insert(row);
   if (error) throw error;
 }
 
 export async function getProfile(uid: string): Promise<UserProfile | null> {
   const { data, error } = await supabase.from("profiles").select("*").eq("uid", uid).single();
   if (error && error.code !== "PGRST116") throw error;
-  return data as UserProfile | null;
+  return data ? mapProfileRow(data) : null;
 }
 
 export async function updateProfile(uid: string, updates: Partial<UserProfile>): Promise<void> {
-  const { error } = await supabase
-    .from("profiles")
-    .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq("uid", uid);
+  const row = toSnakeCase(updates as unknown as Record<string, any>);
+  row.updated_at = new Date().toISOString();
+  const { error } = await supabase.from("profiles").update(row).eq("uid", uid);
   if (error) throw error;
 }
 
@@ -29,13 +72,17 @@ export function subscribeToProfile(uid: string, callback: (profile: UserProfile 
   const channel = supabase
     .channel(`profile-${uid}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `uid=eq.${uid}` }, (payload) => {
-      callback(payload.new as UserProfile);
+      callback(mapProfileRow(payload.new));
     })
     .subscribe();
   return () => { supabase.removeChannel(channel); };
 }
 
-export async function discoverProfiles(currentUid: string, filters: { gender?: string; minAge?: number; maxAge?: number }, limitCount: number = 20): Promise<UserProfile[]> {
+export async function discoverProfiles(
+  currentUid: string,
+  filters: { gender?: string; minAge?: number; maxAge?: number },
+  limitCount: number = 20
+): Promise<UserProfile[]> {
   const { data: swipes } = await supabase.from("swipes").select("target_uid").eq("swiper_uid", currentUid);
   const swipedIds = new Set((swipes || []).map((s: any) => s.target_uid));
   swipedIds.add(currentUid);
@@ -49,8 +96,7 @@ export async function discoverProfiles(currentUid: string, filters: { gender?: s
     .limit(limitCount * 3);
 
   if (filters.gender && filters.gender !== "everyone") {
-    const genderMap: Record<string, string> = { woman: "woman", man: "man" };
-    query = query.eq("gender", genderMap[filters.gender]);
+    query = query.eq("gender", filters.gender);
   }
   if (filters.minAge) query = query.gte("age", filters.minAge);
   if (filters.maxAge) query = query.lte("age", filters.maxAge);
@@ -62,7 +108,7 @@ export async function discoverProfiles(currentUid: string, filters: { gender?: s
     .filter((p: any) => !swipedIds.has(p.uid) && p.photos?.length > 0)
     .slice(0, limitCount);
 
-  return profiles as UserProfile[];
+  return profiles.map(mapProfileRow);
 }
 
 export async function recordSwipe(swipe: SwipeAction): Promise<boolean> {
@@ -102,13 +148,10 @@ export async function recordSwipe(swipe: SwipeAction): Promise<boolean> {
         unread_by: [u1, u2],
       });
       if (matchError && matchError.code !== "23505") throw matchError;
-
-      await supabase.from("profiles").update({ likes_remaining: 99999 }).eq("uid", swipe.swiperUid);
       return true;
     }
   }
 
-  await supabase.rpc("decrement_likes", { user_uid: swipe.swiperUid });
   return false;
 }
 
@@ -190,7 +233,7 @@ export async function markMessagesRead(matchId: string, uid: string): Promise<vo
   if (match) {
     await supabase
       .from("matches")
-      .update({ unread_by: (match as any).unread_by.filter((id: string) => id !== uid) })
+      .update({ unread_by: ((match as any).unread_by || []).filter((id: string) => id !== uid) })
       .eq("id", matchId);
   }
 }

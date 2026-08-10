@@ -31,12 +31,12 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
 
     const socket = connectSocket(currentUid, profile.publicKey);
 
-    socket.on("connected", async () => {
+    const handleConnected = async () => {
       const key = await socket.requestPublicKey(partner.uid);
       if (key) setPartnerPublicKey(key);
-    });
+    };
 
-    socket.on("new_encrypted_message", async (payload: any) => {
+    const handleNewMessage = async (payload: any) => {
       const message: ChatMessage = {
         id: payload.id,
         matchId: payload.matchId,
@@ -71,29 +71,34 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
           });
         }
       }
-    });
+    };
 
-    socket.on("partner_typing", (payload: any) => {
+    const handleTyping = (payload: any) => {
       if (payload.fromUid === partner.uid) {
         setIsPartnerTyping(true);
         if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
         typingTimeoutRef.current = setTimeout(() => setIsPartnerTyping(false), 3000);
       }
-    });
+    };
 
-    socket.on("partner_stop_typing", (payload: any) => {
+    const handleStopTyping = (payload: any) => {
       if (payload.fromUid === partner.uid) {
         setIsPartnerTyping(false);
       }
-    });
+    };
+
+    socket.on("connected", handleConnected);
+    socket.on("new_encrypted_message", handleNewMessage);
+    socket.on("partner_typing", handleTyping);
+    socket.on("partner_stop_typing", handleStopTyping);
 
     return () => {
-      socket.off("new_encrypted_message");
-      socket.off("partner_typing");
-      socket.off("partner_stop_typing");
-      socket.off("connected");
+      socket.off("connected", handleConnected);
+      socket.off("new_encrypted_message", handleNewMessage);
+      socket.off("partner_typing", handleTyping);
+      socket.off("partner_stop_typing", handleStopTyping);
     };
-  }, [match.id, partner.uid, profile?.publicKey]);
+  }, [match.id, partner.uid, profile?.publicKey, currentUid, onNewMessage]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -101,7 +106,7 @@ export default function ChatWindow({ match, currentUid, partner, onBack, onNewMe
 
   useEffect(() => {
     const privateKey = getStoredPrivateKey();
-    if (!privateKey) return;
+    if (!privateKey || messages.length === 0) return;
 
     messages.forEach(async (msg) => {
       if (decryptedMessages.has(msg.id)) return;
