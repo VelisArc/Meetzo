@@ -129,12 +129,12 @@ export default function PremiumPage() {
           ))}
         </div>
 
-        <div className="mb-8 grid gap-4 md:grid-cols-2">
+        <div className="mb-8 grid gap-4 lg:grid-cols-2">
           {plans.map((plan) => (
             <button
               key={plan.id}
               onClick={() => setSelectedPlan(plan.id)}
-              className={`relative w-full rounded-2xl p-5 text-left transition-all duration-200 ${
+              className={`relative flex flex-col w-full min-w-0 h-full rounded-2xl p-5 text-left transition-all duration-200 ${
                 selectedPlan === plan.id
                   ? "glass-card border-primary-300 shadow-lg shadow-primary-500/10"
                   : "glass-card hover:border-gray-200"
@@ -145,7 +145,7 @@ export default function PremiumPage() {
                   BEST VALUE
                 </span>
               )}
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between w-full">
                 <div>
                   <h3 className="font-bold text-gray-900">{plan.label}</h3>
                   <div className="mt-1.5 flex items-baseline gap-1">
@@ -163,7 +163,7 @@ export default function PremiumPage() {
                   {selectedPlan === plan.id && <Check size={14} className="text-white" strokeWidth={3} />}
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2 w-full">
                 {plan.features.map((f) => (
                   <span key={f} className="flex items-center gap-1 text-xs text-gray-500">
                     <Check size={10} className="text-emerald-500" /> {f}

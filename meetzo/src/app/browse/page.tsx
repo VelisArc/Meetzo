@@ -61,7 +61,7 @@ export default function BrowsePage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-[calc(100vh-64px)] items-center justify-center hero-gradient">
+      <div className="flex min-h-[calc(100vh-64px)] md:min-h-screen items-center justify-center md:pl-64 hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     );
@@ -70,7 +70,7 @@ export default function BrowsePage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-[calc(100vh-64px)] px-4 pb-24 pt-2 md:pb-4 md:pt-20 hero-gradient">
+    <div className="min-h-[calc(100vh-64px)] md:min-h-screen px-4 pb-24 pt-2 md:pl-64 md:pb-12 md:pt-12 hero-gradient">
       <div className="mx-auto max-w-5xl">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between md:mb-5">
