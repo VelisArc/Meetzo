@@ -64,7 +64,6 @@ export default function BrowsePage() {
   return (
     <div className="min-h-screen bg-gray-50 pb-20 md:pb-0 md:pl-20 lg:pl-64">
       <div className="max-w-5xl mx-auto px-4 py-6">
-        {/* Header */}
         <div className="mb-5 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-black text-gray-900">Browse</h1>
@@ -80,7 +79,6 @@ export default function BrowsePage() {
           </button>
         </div>
 
-        {/* Filters */}
         {showFilters && (
           <div className="mb-5 bg-white border border-gray-200 p-4">
             <div className="grid gap-4 sm:grid-cols-3">
@@ -122,7 +120,6 @@ export default function BrowsePage() {
           </div>
         )}
 
-        {/* Grid */}
         {loading ? (
           <div className="flex justify-center py-20">
             <Loader2 size={32} className="animate-spin text-primary-500" />

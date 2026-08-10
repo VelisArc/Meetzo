@@ -22,13 +22,13 @@ export default function Navigation() {
       {/* Desktop Sidebar */}
       <nav className="hidden md:flex fixed left-0 top-0 bottom-0 w-20 lg:w-64 bg-gray-900 flex-col z-50">
         {/* Logo */}
-        <div className="flex items-center gap-3 px-5 py-6 border-b border-white/10">
+        <div className="flex items-center justify-center lg:justify-start lg:gap-3 px-5 py-6 border-b border-white/10">
           <img src="/icon.png" alt="" className="h-9 w-9 shrink-0" />
           <span className="hidden lg:block text-xl font-black text-white tracking-tight">Meetzo</span>
         </div>
 
-        {/* Nav Items */}
-        <div className="flex-1 py-6 flex flex-col gap-1 px-3">
+        {/* Nav Items - Centered */}
+        <div className="flex-1 flex flex-col justify-center gap-1 px-3">
           {navItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             const Icon = item.icon;
@@ -36,7 +36,7 @@ export default function Navigation() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-3 py-3 transition-all ${
+                className={`flex items-center justify-center lg:justify-start lg:gap-3 px-3 py-3 transition-all ${
                   isActive
                     ? "bg-primary-500 text-white font-semibold"
                     : "text-gray-400 hover:text-white hover:bg-white/5"
@@ -53,7 +53,7 @@ export default function Navigation() {
         <div className="px-3 pb-5">
           <Link
             href="/premium"
-            className="flex items-center gap-3 px-3 py-3 text-amber-400 hover:bg-white/5 transition-all"
+            className="flex items-center justify-center lg:justify-start lg:gap-3 px-3 py-3 text-amber-400 hover:bg-white/5 transition-all"
           >
             <span className="text-lg">👑</span>
             <span className="hidden lg:block text-sm font-medium">Premium</span>
