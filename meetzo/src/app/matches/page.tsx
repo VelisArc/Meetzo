@@ -46,7 +46,7 @@ export default function MatchesPage() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-[calc(100vh-64px)] items-center justify-center hero-gradient">
+      <div className="flex min-h-[calc(100vh-64px)] md:min-h-screen items-center justify-center md:pl-64 hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     );
@@ -58,8 +58,8 @@ export default function MatchesPage() {
   const conversations = matches.filter(m => m.lastMessageAt);
 
   return (
-    <div className="min-h-[calc(100vh-64px)] w-full flex flex-col items-center px-4 pb-24 pt-2 md:pb-8 md:pt-24 hero-gradient overflow-x-hidden">
-      <div className="w-full max-w-2xl">
+    <div className="min-h-[calc(100vh-64px)] md:min-h-screen w-full flex flex-col items-center px-4 pb-24 pt-2 md:pl-64 md:pb-12 md:pt-12 hero-gradient overflow-x-hidden">
+      <div className="w-full max-w-5xl">
         {/* Header */}
         <div className="mb-4 md:mb-5">
           <h1 className="text-xl font-bold text-gray-900 md:text-2xl">Matches</h1>
@@ -131,7 +131,7 @@ export default function MatchesPage() {
             {/* Conversations */}
             <div>
               <h2 className="mb-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Conversations</h2>
-              <div className="space-y-2">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {conversations.map((match) => {
                   const partnerUid = match.users.find((uid) => uid !== user!.uid);
                   const partner = partnerUid ? matchProfiles.get(partnerUid) : null;

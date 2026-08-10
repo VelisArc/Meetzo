@@ -63,15 +63,15 @@ export default function ProfilePage() {
 
   if (authLoading || !profile) {
     return (
-      <div className="flex min-h-screen items-center justify-center pb-24 md:pb-8 md:pt-16 hero-gradient">
+      <div className="flex min-h-screen items-center justify-center pb-24 md:pl-64 hero-gradient">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center px-4 pb-24 pt-10 md:pb-8 md:pt-24 hero-gradient overflow-x-hidden">
-      <div className="w-full max-w-2xl">
+    <div className="min-h-screen w-full flex flex-col items-center px-4 pb-24 pt-10 md:pl-64 md:pb-12 md:pt-12 hero-gradient overflow-x-hidden">
+      <div className="w-full max-w-5xl">
         <div className="mb-6 flex items-center justify-between">
           <h1 className="text-2xl font-bold text-gray-900">My Profile</h1>
           <div className="flex gap-2">
@@ -88,59 +88,62 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="mb-6 glass-card rounded-3xl p-5">
-          <div className="flex items-center gap-4">
-            <div className="relative shrink-0">
-              <div className="h-24 w-24 rounded-full gradient-bg flex items-center justify-center shadow-lg shadow-primary-500/20">
-                {profile.photos[0] ? (
-                  <img src={profile.photos[0]} alt="" className="h-full w-full rounded-full object-cover" />
-                ) : (
-                  <Camera size={28} className="text-white/70" />
+        <div className="grid gap-6 md:grid-cols-[320px_1fr] lg:grid-cols-[360px_1fr] md:items-start">
+          {/* Left Column: Avatar & Actions */}
+          <div className="flex flex-col gap-6">
+            <div className="glass-card rounded-3xl p-6 text-center flex flex-col items-center">
+              <div className="relative shrink-0 mb-4">
+                <div className="h-32 w-32 md:h-40 md:w-40 rounded-full gradient-bg flex items-center justify-center shadow-xl shadow-primary-500/20">
+                  {profile.photos[0] ? (
+                    <img src={profile.photos[0]} alt="" className="h-full w-full rounded-full object-cover" />
+                  ) : (
+                    <Camera size={36} className="text-white/70" />
+                  )}
+                </div>
+                {editing && (
+                  <button className="absolute bottom-1 right-1 flex h-10 w-10 items-center justify-center rounded-full gradient-bg text-white shadow-lg shadow-primary-500/30 border-2 border-white">
+                    <Plus size={18} />
+                  </button>
                 )}
               </div>
-              {editing && (
-                <button className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full gradient-bg text-white shadow-lg shadow-primary-500/30">
-                  <Plus size={14} />
-                </button>
-              )}
-            </div>
-            <div className="flex-1">
-              <h2 className="text-xl font-bold text-gray-900">
+              <h2 className="text-2xl font-bold text-gray-900">
                 {profile.fullName}{profile.age ? `, ${profile.age}` : ""}
               </h2>
               {profile.location && (
-                <p className="flex items-center gap-1.5 text-sm text-gray-500">
+                <p className="flex items-center justify-center gap-1.5 text-sm text-gray-500 mt-1">
                   <MapPin size={14} /> {profile.location}
                 </p>
               )}
-              <p className="mt-1 text-xs text-gray-400">
-                {profile.likesRemaining} likes remaining today
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="mb-6 glass-card rounded-2xl p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Daily Likes</p>
-              <div className="mt-1 flex items-baseline gap-1">
-                <span className="text-3xl font-black gradient-text">{profile.likesRemaining}</span>
-                <span className="text-sm text-gray-400">/10</span>
+              <div className="mt-5 w-full h-px bg-gray-100" />
+              <div className="mt-5 w-full flex items-center justify-between">
+                <div className="text-left">
+                  <p className="text-xs font-medium text-gray-400 uppercase tracking-wider">Daily Likes</p>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-2xl font-black gradient-text">{profile.likesRemaining}</span>
+                    <span className="text-sm text-gray-400">/10</span>
+                  </div>
+                </div>
+                <button onClick={handleResetLikes} className="rounded-xl glass-card px-4 py-2 text-xs font-medium text-gray-600 hover:text-gray-900 transition-all shrink-0">
+                  Reset
+                </button>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button onClick={handleResetLikes} className="rounded-xl glass-card px-4 py-2 text-xs font-medium text-gray-600 hover:text-gray-900 transition-all shrink-0">
-                Reset
-              </button>
-              <button onClick={() => router.push("/premium")} className="rounded-xl gradient-bg px-4 py-2 text-xs font-semibold text-white shadow-md shadow-primary-500/20 hover:brightness-110 transition-all shrink-0">
-                Get Unlimited
-              </button>
+
+            <div className="glass-card rounded-2xl p-5">
+              <div className="flex flex-col gap-3">
+                <button onClick={() => router.push("/premium")} className="w-full rounded-xl gradient-bg py-3 text-sm font-semibold text-white shadow-md shadow-primary-500/20 hover:brightness-110 transition-all">
+                  Get Unlimited Likes
+                </button>
+                <button onClick={handleSignOut} className="w-full flex items-center justify-center gap-2 rounded-xl border border-rose-200 py-3 text-sm font-medium text-rose-500 transition-all duration-200 hover:bg-rose-50 hover:border-rose-300">
+                  <LogOut size={16} /> Sign Out
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        {!editing ? (
+          {/* Right Column: Details & Editing */}
+          <div className="flex flex-col gap-6">
+            {!editing ? (
           <div className="space-y-4">
             <div className="glass-card rounded-2xl p-5">
               <div className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-400">About</div>
@@ -258,10 +261,8 @@ export default function ProfilePage() {
             </div>
           </div>
         )}
-
-        <button onClick={handleSignOut} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 py-3.5 text-sm font-medium text-rose-500 transition-all duration-200 hover:bg-rose-50 hover:border-rose-300">
-          <LogOut size={16} /> Sign Out
-        </button>
+          </div>
+        </div>
       </div>
     </div>
   );

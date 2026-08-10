@@ -63,7 +63,7 @@ function ChatContent() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex h-[100dvh] items-center justify-center pt-2 pb-24 md:pt-[72px] md:pb-0 hero-gradient">
+      <div className="flex h-[100dvh] items-center justify-center pt-2 pb-24 md:pl-64 md:pt-0 md:pb-0 hero-gradient">
         <div className="text-center">
           <Loader2 size={40} className="mx-auto animate-spin text-primary-400" />
           <p className="mt-3 text-sm text-gray-500">Loading conversations...</p>
@@ -86,7 +86,7 @@ function ChatContent() {
   });
 
   return (
-    <div className="flex h-[100dvh] pt-2 pb-24 md:pt-[73px] md:pb-0 hero-gradient overflow-hidden">
+    <div className="flex h-[100dvh] pt-2 pb-24 md:pl-64 md:pt-0 md:pb-0 hero-gradient overflow-hidden">
       {/* Sidebar */}
       <div className={`flex flex-col w-full shrink-0 bg-white/90 backdrop-blur-xl md:w-80 md:border-r md:border-gray-100 ${selectedMatchId ? "hidden md:block" : ""}`}>
         <div className="border-b border-gray-100 px-4 py-3 md:px-5 md:py-4 shrink-0">
@@ -193,7 +193,7 @@ function ChatContent() {
 export default function ChatPage() {
   return (
     <Suspense fallback={
-      <div className="flex h-[100dvh] items-center justify-center pt-2 pb-24 md:pt-[72px] md:pb-0 hero-gradient">
+      <div className="flex h-[100dvh] items-center justify-center pt-2 pb-24 md:pl-64 md:pt-0 md:pb-0 hero-gradient">
         <Loader2 size={40} className="animate-spin text-primary-400" />
       </div>
     }>

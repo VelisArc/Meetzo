@@ -100,8 +100,8 @@ export default function PremiumPage() {
   }
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center px-4 pb-24 pt-6 md:pb-8 md:pt-24 hero-gradient overflow-x-hidden">
-      <div className="w-full max-w-2xl">
+    <div className="min-h-screen w-full flex flex-col items-center px-4 pb-24 pt-6 md:pl-64 md:pb-12 md:pt-12 hero-gradient overflow-x-hidden">
+      <div className="w-full max-w-4xl">
         <div className="mb-10 text-center">
           <div className="relative mx-auto mb-4 inline-block">
             <div className="absolute inset-0 animate-pulse rounded-full bg-accent-500/10 blur-xl" />
@@ -129,7 +129,7 @@ export default function PremiumPage() {
           ))}
         </div>
 
-        <div className="mb-6 space-y-3">
+        <div className="mb-8 grid gap-4 md:grid-cols-2">
           {plans.map((plan) => (
             <button
               key={plan.id}

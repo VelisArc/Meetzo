@@ -72,7 +72,7 @@ export default function DiscoverPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="flex min-h-[calc(100vh-64px)] items-center justify-center md:pt-16 hero-gradient">
+      <div className="flex min-h-[calc(100vh-64px)] md:min-h-screen items-center justify-center md:pl-64 md:pt-0 hero-gradient">
         <div className="text-center">
           <Loader2 size={48} className="mx-auto animate-spin text-primary-400" />
           <p className="mt-3 text-sm text-gray-500">Finding people near you...</p>
@@ -84,7 +84,7 @@ export default function DiscoverPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-[calc(100vh-64px)] w-full flex flex-col items-center justify-center px-4 pb-24 pt-2 md:pb-8 md:pt-20 hero-gradient overflow-x-hidden">
+    <div className="min-h-[calc(100vh-64px)] md:min-h-screen w-full flex flex-col items-center justify-center px-4 pb-24 pt-2 md:pl-64 md:pb-8 md:pt-8 hero-gradient overflow-x-hidden">
       {/* Header */}
       <div className="mb-3 text-center md:mb-5">
         <h1 className="flex items-center justify-center gap-2 text-2xl font-black md:text-3xl">
