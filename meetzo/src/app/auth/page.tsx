@@ -37,10 +37,8 @@ export default function AuthPage() {
           gender: "prefer_not_to_say",
           lookingFor: "everyone",
           bio: "",
-          likes: [],
-          matches: [],
           createdAt: new Date().toISOString(),
-        });
+        } as any);
         router.push("/profile");
       }
     } catch (err: any) {

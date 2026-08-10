@@ -42,8 +42,8 @@ export default function ProfilePage() {
     if (!user || !profile) return;
     setSaving(true);
     try {
-      await updateProfile(user.uid, formData);
-      setProfile({ ...profile, ...formData });
+      await updateProfile(user.uid, formData as any);
+      setProfile({ ...profile, ...formData } as any);
     } catch (err) {
       console.error(err);
     }
@@ -79,7 +79,7 @@ export default function ProfilePage() {
   };
 
   const handleSignOut = () => {
-    auth.signOut();
+    auth?.signOut();
     router.push("/auth");
   };
 
