@@ -2,13 +2,10 @@
   "name": "meetzo-monorepo",
   "private": true,
   "version": "1.0.0",
-  "workspaces": [
-    "meetzo"
-  ],
   "scripts": {
-    "dev": "npm run dev --workspace meetzo",
-    "build": "npm run build --workspace meetzo",
-    "start": "npm run start --workspace meetzo",
+    "dev": "npm run dev --prefix meetzo",
+    "build": "npm run build --prefix meetzo",
+    "start": "npm run start --prefix meetzo",
     "cleanup:storage": "npm --prefix meetzo run cleanup:storage",
     "cleanup:storage:confirm": "npm --prefix meetzo run cleanup:storage:confirm",
     "cleanup:auth": "npm --prefix meetzo run cleanup:auth",
@@ -22,9 +19,5 @@
   },
   "dependencies": {
     "web-push": "^3.6.7"
-  },
-  "overrides": {
-    "react": "19.0.0-rc-66855b96-20241106",
-    "react-dom": "19.0.0-rc-66855b96-20241106"
   }
 }
