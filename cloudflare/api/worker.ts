@@ -1,0 +1,1869 @@
+// Meetzo Cloudflare Worker — single API backend for D1 + R2
+// Run locally: npx wrangler dev cloudflare/api/worker.ts
+// Deploy:      npx wrangler deploy cloudflare/api/worker.ts
+
+export interface Env {
+  FIREBASE_PROJECT_ID: string;
+  INTERNAL_SECRET: string;
+  R2_PUBLIC_URL: string;
+  ADMIN_UIDS: string;
+  DB: D1Database;
+  PHOTOS: R2Bucket;
+  // Web Push (VAPID). PUBLIC_KEY = base64url uncompressed point (65 bytes),
+  // PRIVATE_KEY = base64url raw d (32 bytes) — the node web-push format.
+  VAPID_PUBLIC_KEY: string;
+  VAPID_PRIVATE_KEY: string;
+}
+
+// ---------------------------------------------------------------------------
+// CORS
+// ---------------------------------------------------------------------------
+
+const ALLOWED_ORIGINS = [
+  "https://meetzo.online",
+  "https://www.meetzo.online",
+  "http://localhost:3000",
+];
+
+// Free tier gets 3 matches per calendar month; premium is unlimited.
+const FREE_MATCHES_PER_MONTH = 3;
+// Free tier gets 10 likes per 24h rolling window; premium is unlimited.
+const FREE_DAILY_LIKES = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function monthStartIso(): string {
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
+// Resets a free user's daily like quota when the 24h rolling window lapses.
+// Persisted so the counter is authoritative even across devices.
+async function resetDailyLikesIfDue(db: D1Database, uid: string): Promise<void> {
+  const row = await db.prepare("SELECT daily_likes_reset FROM profiles WHERE uid = ?").bind(uid).first<{ daily_likes_reset: string | null }>();
+  const today = new Date().toISOString().slice(0, 10);
+  const resetDate = row?.daily_likes_reset ? row.daily_likes_reset.slice(0, 10) : "";
+  if (today !== resetDate) {
+    await db.prepare("UPDATE profiles SET likes_remaining = ?, daily_likes_reset = ? WHERE uid = ?")
+      .bind(FREE_DAILY_LIKES, new Date().toISOString(), uid).run();
+  }
+}
+
+async function consumeDailyLike(db: D1Database, uid: string): Promise<number> {
+  await db.prepare("UPDATE profiles SET likes_remaining = likes_remaining - 1 WHERE uid = ? AND likes_remaining > 0").bind(uid).run();
+  const row = await db.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(uid).first<{ likes_remaining: number | null }>();
+  return Math.max(0, row?.likes_remaining ?? 0);
+}
+
+function corsHeaders(origin: string | null): Record<string, string> {
+  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : "";
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-internal-secret",
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
+  };
+}
+
+function json(data: unknown, status = 200, origin: string | null = null): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders(origin) },
+  });
+}
+
+function err(message: string, status = 400, origin: string | null = null): Response {
+  return json({ error: message }, status, origin);
+}
+
+// ---------------------------------------------------------------------------
+// Firebase ID token verification — local RS256 verify using Google JWKS,
+// with Google tokeninfo fallback. No external dependency for normal operation.
+// ---------------------------------------------------------------------------
+
+let googleJwks: { keys: Map<string, CryptoKey>; ts: number } | null = null;
+const JWKS_TTL = 3600_000;
+
+async function getJwkKey(kid: string): Promise<CryptoKey | null> {
+  if (googleJwks && Date.now() - googleJwks.ts < JWKS_TTL) {
+    const k = googleJwks.keys.get(kid);
+    if (k) return k;
+  }
+  try {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeout = controller ? setTimeout(() => controller.abort(), 4000) : null;
+    const res = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com", {
+      signal: controller?.signal,
+    });
+    if (timeout) clearTimeout(timeout);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { keys: Array<{ kid: string; kty: string; n: string; e: string; alg: string }> };
+    const keys = new Map<string, CryptoKey>();
+    for (const jwk of data.keys) {
+      try {
+        const key = await crypto.subtle.importKey(
+          "jwk",
+          { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", use: "sig" },
+          { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+          true,
+          ["verify"]
+        );
+        keys.set(jwk.kid, key);
+      } catch { /* skip bad key */ }
+    }
+    googleJwks = { keys, ts: Date.now() };
+    return keys.get(kid) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function b64UrlDecode(b64url: string): Uint8Array {
+  let b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function verifyFirebaseToken(token: string, projectId: string): Promise<string | null> {
+  // Primary: local RS256 signature verification (no external call per request)
+  try {
+    const [h, p, s] = token.split(".");
+    if (!h || !p || !s) return null;
+    const header = JSON.parse(new TextDecoder().decode(b64UrlDecode(h))) as { kid?: string; alg?: string };
+    if (header.alg !== "RS256" || !header.kid) return null;
+    const key = await getJwkKey(header.kid);
+    if (!key) return null;
+    const valid = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5", key, b64UrlDecode(s), new TextEncoder().encode(`${h}.${p}`)
+    );
+    if (!valid) return null;
+    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; exp?: number; iat?: number };
+    if (payload.aud !== projectId) return null;
+    if (payload.exp && payload.exp * 1000 < Date.now()) return null;
+    if (payload.iat && payload.iat * 1000 > Date.now() + 60000) return null; // reject future-issued tokens
+    return payload.sub ?? null;
+  } catch {
+    // Fallback: Google tokeninfo
+    try {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timeout = controller ? setTimeout(() => controller.abort(), 4000) : null;
+      const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${token}`, {
+        signal: controller?.signal,
+      });
+      if (timeout) clearTimeout(timeout);
+      if (!res.ok) return null;
+      const data = (await res.json()) as { aud?: string; sub?: string };
+      if (data.aud !== projectId) return null;
+      return data.sub ?? null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+async function requireAuth(request: Request, env: Env): Promise<{ uid: string; origin: string } | Response> {
+  const origin = request.headers.get("origin");
+  const authHeader = request.headers.get("authorization") || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (!token) {
+    console.error("No auth token provided");
+    return err("Unauthorized — no token", 401, origin);
+  }
+  const uid = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+  if (!uid) {
+    console.error("Token verification failed");
+    return err("Invalid token", 401, origin);
+  }
+  return { uid, origin };
+}
+
+async function requireAdmin(request: Request, env: Env): Promise<{ uid: string; origin: string } | Response> {
+  const secret = request.headers.get("x-internal-secret");
+  const origin = request.headers.get("origin") || "*";
+  if (secret && env.INTERNAL_SECRET && secret === env.INTERNAL_SECRET) {
+    return { uid: "admin-internal", origin };
+  }
+  const auth = await requireAuth(request, env);
+  if (auth instanceof Response) return auth;
+  const admins = (env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!admins.includes(auth.uid)) return err("Forbidden — not an admin", 403, auth.origin);
+  return auth;
+}
+
+// ---------------------------------------------------------------------------
+// Web Push (VAPID JWT + aes128gcm payload encryption, WebCrypto only)
+// ---------------------------------------------------------------------------
+
+function b64urlEncode(input: string | Uint8Array): string {
+  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input;
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function b64urlDecodeRaw(s: string): Uint8Array {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function requireInternal(request: Request, env: Env): boolean {
+  const secret = request.headers.get("x-internal-secret");
+  return Boolean(secret && env.INTERNAL_SECRET && secret === env.INTERNAL_SECRET);
+}
+
+
+async function hkdf(ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8);
+  return new Uint8Array(bits);
+}
+
+interface VapidKeys { publicKey: string; privateKey: CryptoKey }
+
+async function importVapidKeys(env: Env): Promise<VapidKeys | null> {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return null;
+  try {
+    const pub = b64urlDecodeRaw(env.VAPID_PUBLIC_KEY);
+    if (pub.length !== 65 || pub[0] !== 4) return null;
+    const x = b64urlEncode(pub.slice(1, 33));
+    const y = b64urlEncode(pub.slice(33, 65));
+    const privateKey = await crypto.subtle.importKey(
+      "jwk", { kty: "EC", crv: "P-256", x, y, d: env.VAPID_PRIVATE_KEY },
+      { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]
+    );
+    return { publicKey: env.VAPID_PUBLIC_KEY, privateKey };
+  } catch {
+    return null;
+  }
+}
+
+async function signVapidJwt(privateKey: CryptoKey, audience: string): Promise<string> {
+  const header = b64urlEncode(JSON.stringify({ typ: "JWT", alg: "ES256" }));
+  const now = Math.floor(Date.now() / 1000);
+  const payload = b64urlEncode(JSON.stringify({ aud: audience, exp: now + 12 * 60 * 60, sub: "mailto:no-reply@meetzo.online" }));
+  const input = `${header}.${payload}`;
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, privateKey, new TextEncoder().encode(input));
+  return `${input}.${b64urlEncode(new Uint8Array(sig))}`;
+}
+
+async function encryptPushPayload(plaintext: string, p256dh: string, authSecret: string): Promise<Uint8Array> {
+  const clientPub = b64urlDecodeRaw(p256dh);
+  const auth = b64urlDecodeRaw(authSecret);
+  const ecdh = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const clientKey = await crypto.subtle.importKey(
+    "jwk",
+    { kty: "EC", crv: "P-256", x: b64urlEncode(clientPub.slice(1, 33)), y: b64urlEncode(clientPub.slice(33, 65)) },
+    { name: "ECDH", namedCurve: "P-256" }, false, []
+  );
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: clientKey }, ecdh.privateKey, 256));
+
+  const ephemeralPub = new Uint8Array(await crypto.subtle.exportKey("raw", ecdh.publicKey));
+
+  const prkInfo = new Uint8Array(13 + 1 + 65 + 65);
+  prkInfo.set(new TextEncoder().encode("WebPush: info\0"), 0);
+  prkInfo.set(clientPub, 14);
+  prkInfo.set(ephemeralPub, 14 + 65);
+
+  const ikm = await hkdf(shared, auth, prkInfo, 32);
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cekInfo = new TextEncoder().encode("Content-Encoding: aes128gcm\0");
+  const nonceInfo = new TextEncoder().encode("Content-Encoding: nonce\0");
+  
+  const cek = await hkdf(ikm, salt, cekInfo, 16);
+  const nonce = await hkdf(ikm, salt, nonceInfo, 12);
+
+
+  const rs = 4096;
+  const header = new Uint8Array(16 + 4 + 1 + ephemeralPub.length);
+  header.set(salt, 0);
+  header.set([(rs >> 24) & 0xff, (rs >> 16) & 0xff, (rs >> 8) & 0xff, rs & 0xff], 16);
+  header.set([ephemeralPub.length], 20);
+  header.set(ephemeralPub, 21);
+
+  const pt = new TextEncoder().encode(plaintext);
+  const pad = (16 - ((pt.length + 1) % 16)) % 16;
+  const padded = new Uint8Array(pt.length + 1 + pad);
+  padded.set(pt, 0);
+  padded[pt.length] = 2;
+
+  const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: header, tagLength: 128 }, aesKey, padded));
+  const body = new Uint8Array(header.length + ciphertext.length);
+  body.set(header, 0);
+  body.set(ciphertext, header.length);
+  return body;
+}
+
+interface PushSubscriptionLike { endpoint: string; keys: { p256dh: string; auth: string } }
+
+// Returns 200 on success, 404/410 when the subscription is dead, 0 on failure.
+async function sendWebPush(env: Env, sub: PushSubscriptionLike, title: string, body: string, url: string): Promise<number> {
+  try {
+    const keys = await importVapidKeys(env);
+    if (!keys) return 0;
+    const aud = new URL(sub.endpoint).origin;
+    const jwt = await signVapidJwt(keys.privateKey, aud);
+    const payload = await encryptPushPayload(JSON.stringify({ title, body, data: { url } }), sub.keys.p256dh, sub.keys.auth);
+    const res = await fetch(sub.endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        Authorization: `vapid t=${jwt}, k=${keys.publicKey}`,
+        TTL: "86400",
+        "Content-Encoding": "aes128gcm",
+      },
+      body: payload,
+    });
+    return res.status;
+  } catch {
+    return 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// D1 helpers
+// ---------------------------------------------------------------------------
+
+function row<T = Record<string, unknown>>(result: D1Result<T> | null | undefined): T | null {
+  return result?.results?.[0] ?? null;
+}
+
+function rows<T = Record<string, unknown>>(result: D1Result<T> | null | undefined): T[] {
+  return result?.results || [];
+}
+
+// ---------------------------------------------------------------------------
+// Profile helpers
+// ---------------------------------------------------------------------------
+
+interface ProfileRow {
+  uid: string; email: string | null; full_name: string | null; age: number | null;
+  gender: string | null; looking_for: string | null; age_min: number | null; age_max: number | null;
+  bio: string | null; location: string | null; city: string | null;
+  latitude: number | null; longitude: number | null; height: number | null;
+  occupation: string | null; education: string | null;
+  interests: string | null; photos: string | null;
+  verified: string | null; verified_photo_url: string | null;
+  incognito: number | null; referral_code: string | null; referred_by: string | null;
+  fcm_token: string | null; push_subscription: string | null;
+  smoking: string | null; drinking: string | null; exercise: string | null;
+  diet: string | null; chronotype: string | null; kids: string | null;
+  politics: string | null; religion: string | null; ethnicity: string | null;
+  languages: string | null; zodiac: string | null; favorites: string | null;
+  verified_photo: number | null; plan_tier: string | null;
+  premium_status: string | null; premium_expires_at: string | null;
+  boost_active: number | null; boost_expires_at: string | null;
+  moderation_status: string | null; likes_remaining: number | null;
+  daily_likes_reset: string | null;
+  super_likes_remaining: number | null; super_likes_reset: string | null;
+  compliments_remaining: number | null;
+  public_key: string | null; last_seen_at: string | null;
+  created_at: string | null; updated_at: string | null;
+  locale: string | null; notification_prefs: string | null;
+  icebreaker_question: string | null; icebreaker_answer: string | null;
+}
+
+function parseJsonArray(val: string | null): string[] {
+  if (!val) return [];
+  try { return JSON.parse(val); } catch { return []; }
+}
+
+// Whitelist of columns that exist in the D1 `profiles` table. Any other key
+// (distance_km, derived fields, unknown keys) is dropped on write.
+const PROFILE_COLUMNS = new Set([
+  "uid", "email", "full_name", "age", "gender", "looking_for", "age_min",
+  "age_max", "bio", "location", "city", "latitude", "longitude", "height",
+  "occupation", "education", "interests", "photos", "verified",
+  "verified_photo_url", "incognito", "referral_code", "referred_by",
+  "fcm_token", "push_subscription", "smoking", "drinking", "exercise",
+  "diet", "chronotype", "kids", "politics", "religion", "ethnicity",
+  "languages", "zodiac", "favorites", "verified_photo", "plan_tier",
+  "premium_status", "premium_expires_at", "boost_active", "boost_expires_at",
+  "moderation_status", "likes_remaining", "daily_likes_reset",
+  "super_likes_remaining", "super_likes_reset", "compliments_remaining", "public_key",
+  "last_seen_at", "created_at", "updated_at", "locale", "notification_prefs",
+  "icebreaker_question", "icebreaker_answer",
+]);
+
+// Protected fields that can ONLY be written by backend billing, admin, or internal operations
+const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
+  "plan_tier",
+  "premium_status",
+  "premium_expires_at",
+  "boost_active",
+  "boost_expires_at",
+  "moderation_status",
+  "likes_remaining",
+  "daily_likes_reset",
+  "super_likes_remaining",
+  "super_likes_reset",
+  "compliments_remaining",
+  "verified",
+]);
+
+function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
+  return {
+    uid: r.uid,
+    email: isOwnerOrAdmin ? r.email : null,
+    fullName: r.full_name ?? "",
+    age: r.age,
+    gender: r.gender,
+    lookingFor: r.looking_for ?? "everyone",
+    ageMin: r.age_min ?? 18,
+    ageMax: r.age_max ?? 60,
+    bio: r.bio ?? "",
+    location: r.location ?? "",
+    city: r.city ?? "",
+    latitude: r.latitude,
+    longitude: r.longitude,
+    height: r.height,
+    occupation: r.occupation ?? "",
+    education: r.education ?? "",
+    interests: parseJsonArray(r.interests),
+    photos: parseJsonArray(r.photos),
+    verified: r.verified ?? "unverified",
+    verifiedPhotoUrl: isOwnerOrAdmin ? r.verified_photo_url : null,
+    incognito: isOwnerOrAdmin ? Boolean(r.incognito) : false,
+    referralCode: isOwnerOrAdmin ? r.referral_code : null,
+    referredBy: isOwnerOrAdmin ? r.referred_by : null,
+    fcmToken: isOwnerOrAdmin ? r.fcm_token : null,
+    pushSubscription: isOwnerOrAdmin ? r.push_subscription : null,
+    smoking: r.smoking ?? "prefer_not_to_say",
+    drinking: r.drinking ?? "prefer_not_to_say",
+    exercise: r.exercise ?? "sometimes",
+    diet: r.diet ?? "omnivore",
+    chronotype: r.chronotype ?? "unsure",
+    kids: r.kids ?? "not_sure",
+    politics: r.politics ?? "not_political",
+    religion: r.religion ?? "prefer_not_to_say",
+    ethnicity: r.ethnicity ?? "prefer_not_to_say",
+    languages: parseJsonArray(r.languages),
+    zodiac: r.zodiac ?? "aries",
+    favorites: parseJsonArray(r.favorites),
+    verifiedPhoto: Boolean(r.verified_photo),
+    planTier: r.plan_tier ?? "free",
+    premiumStatus: r.premium_status ?? "inactive",
+    premiumExpiresAt: isOwnerOrAdmin ? r.premium_expires_at : null,
+    boostActive: Boolean(r.boost_active),
+    boostExpiresAt: isOwnerOrAdmin ? r.boost_expires_at : null,
+    moderationStatus: isOwnerOrAdmin ? (r.moderation_status ?? "clear") : "clear",
+    likesRemaining: isOwnerOrAdmin ? (r.likes_remaining ?? 10) : null,
+    dailyLikesReset: isOwnerOrAdmin ? r.daily_likes_reset : null,
+    superLikesRemaining: isOwnerOrAdmin ? (r.super_likes_remaining ?? (r.plan_tier && r.plan_tier !== "free" ? 5 : 1)) : null,
+    superLikesReset: isOwnerOrAdmin ? r.super_likes_reset : null,
+    complimentsRemaining: isOwnerOrAdmin ? (r.compliments_remaining ?? 0) : null,
+    distanceKm: null as number | null,
+    publicKey: r.public_key,
+    lastSeenAt: r.last_seen_at,
+    createdAt: r.created_at ?? new Date().toISOString(),
+    updatedAt: r.updated_at ?? new Date().toISOString(),
+    locale: isOwnerOrAdmin ? r.locale : null,
+    notificationPrefs: isOwnerOrAdmin && r.notification_prefs ? (() => { try { return JSON.parse(r.notification_prefs); } catch { return null; } })() : null,
+    icebreakerQuestion: r.icebreaker_question,
+    icebreakerAnswer: r.icebreaker_answer,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Haversine distance
+// ---------------------------------------------------------------------------
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(a)));
+}
+
+// ---------------------------------------------------------------------------
+// Route handler
+// ---------------------------------------------------------------------------
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) });
+
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+    const origin = request.headers.get("origin");
+
+    try {
+      // ── Health check ──────────────────────────────────────────────────
+      if (method === "GET" && (path === "/health" || path === "/")) {
+        return json({ ok: true, service: "meetzo-api", version: "2026.1" }, 200, origin);
+      }
+
+      // ── Profiles ──────────────────────────────────────────────────────
+      if (method === "GET" && path === "/api/profile") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        // ?uid= fetches another user's profile (activity likes/views,
+        // matches partners, chat); without it, own profile.
+        const targetUid = url.searchParams.get("uid") || auth.uid;
+        const isOwner = targetUid === auth.uid;
+        if (isOwner) {
+          // Only reset likes for non-premium users
+          const profile = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string; premium_status: string }>();
+          if (!(profile?.plan_tier !== "free" && profile?.premium_status === "active")) {
+            await resetDailyLikesIfDue(env.DB, auth.uid);
+          }
+        }
+        const r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(targetUid).first<ProfileRow>();
+        return r ? json(mapProfile(r, isOwner), 200, origin) : err("Profile not found", 404, origin);
+      }
+
+      if (method === "POST" && path === "/api/profile") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        // Fast reject for oversized bodies — D1 rows are limited to 2MB and
+        // huge payloads stall slow connections.
+        const contentLength = Number(request.headers.get("content-length") || 0);
+        if (contentLength > 3_000_000) return err("Payload too large", 413, origin);
+        const body = (await request.json()) as Record<string, unknown>;
+        const snake: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(body)) {
+          if (v === undefined || v === null) continue;
+          const sk = k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+          // Disallow write to protected columns or unknown keys
+          if (!PROFILE_COLUMNS.has(sk) || FORBIDDEN_PROFILE_WRITE_COLUMNS.has(sk)) continue;
+          if (sk === "verified" && v === "verified") continue; // Users cannot self-verify
+
+          if (sk === "photos" && Array.isArray(v)) {
+            // Never persist base64 data URLs or local blobs — they bloat D1 rows past the
+            // 2MB limit or result in broken images on reload.
+            snake[sk] = JSON.stringify((v as string[]).filter((p) => typeof p === "string" && !p.startsWith("data:") && !p.startsWith("blob:")));
+          } else if (sk === "verified_photo_url" && typeof v === "string" && (v.startsWith("data:") || v.startsWith("blob:"))) {
+            continue;
+          } else if (["interests", "languages", "favorites"].includes(sk) && Array.isArray(v)) {
+            snake[sk] = JSON.stringify(v);
+          } else if (sk === "notification_prefs" && typeof v === "object" && v !== null) {
+            snake[sk] = JSON.stringify(v);
+          } else if (typeof v === "boolean") {
+            snake[sk] = v ? 1 : 0;
+          } else {
+            snake[sk] = v;
+          }
+        }
+        snake.uid = auth.uid;
+        snake.updated_at = new Date().toISOString();
+        if (!snake.created_at) snake.created_at = snake.updated_at;
+
+        // Incognito is a premium-only feature: silently force it off for
+        // non-premium accounts instead of leaking the setting.
+        if (snake.incognito) {
+          const tier = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null }>();
+          const premium = tier && tier.plan_tier !== "free" && tier.premium_status === "active";
+          if (!premium) snake.incognito = 0;
+        }
+
+        let existing = await env.DB.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ uid: string; email: string | null }>();
+        if (!existing && snake.email) {
+          const byEmail = await env.DB.prepare("SELECT uid, email FROM profiles WHERE LOWER(email) = LOWER(?)").bind(snake.email).first<{ uid: string; email: string | null }>();
+          if (byEmail) {
+            await env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, byEmail.uid).run();
+            existing = { uid: auth.uid, email: byEmail.email };
+          }
+        }
+
+        if (existing) {
+          const keys = Object.keys(snake).filter((k) => k !== "uid");
+          const sets = keys.map((k) => `${k} = ?`);
+          const vals = keys.map((k) => snake[k]);
+          await env.DB.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...vals, auth.uid).run();
+        } else {
+          const cols = Object.keys(snake).join(", ");
+          const placeholders = Object.keys(snake).map(() => "?").join(", ");
+          await env.DB.prepare(`INSERT INTO profiles (${cols}) VALUES (${placeholders})`).bind(...Object.values(snake)).run();
+        }
+        const updated = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>();
+        return json(mapProfile(updated!, true), 200, origin);
+      }
+
+      // ── Photo Upload to R2 ───────────────────────────────────────────
+      if (method === "POST" && path === "/api/photo") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+
+        const ext = (url.searchParams.get("ext") || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase();
+        const contentType = request.headers.get("content-type") || "image/jpeg";
+        const body = await request.arrayBuffer();
+
+        if (body.byteLength === 0) return err("Empty file", 400, origin);
+        if (body.byteLength > 15_000_000) return err("File exceeds 15MB limit", 413, origin);
+
+        const ALLOWED_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+        if (!ALLOWED_CONTENT_TYPES.includes(contentType)) {
+          return err("Invalid file type", 400, origin);
+        }
+
+        const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
+        await env.PHOTOS.put(key, body, {
+          httpMetadata: { contentType },
+          customMetadata: { uid: auth.uid, uploadedAt: new Date().toISOString() },
+        });
+
+        const baseUrl = (env.R2_PUBLIC_URL || "https://pub-7bb9da87a52a46ff9b058c9269ee2d6b.r2.dev").replace(/\/+$/, "");
+        const photoUrl = `${baseUrl}/${key}`;
+
+        return json({ ok: true, url: photoUrl, key }, 200, origin);
+      }
+
+      // ── Discovery ─────────────────────────────────────────────────────
+      if (method === "GET" && path === "/api/discover") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const limit = Math.min(parseInt(url.searchParams.get("limit") || "20"), 50);
+
+        const swiped = rows<{ target_uid: string }>(await env.DB.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ?").bind(auth.uid).all());
+        const swipedIds = new Set(swiped.map((s) => s.target_uid));
+        swipedIds.add(auth.uid);
+
+        // Blocked users are invisible in both directions.
+        const [blockedByMe, blockedMe] = await Promise.all([
+          env.DB.prepare("SELECT blocked_uid FROM blocks WHERE blocker_uid = ?").bind(auth.uid).all<{ blocked_uid: string }>(),
+          env.DB.prepare("SELECT blocker_uid FROM blocks WHERE blocked_uid = ?").bind(auth.uid).all<{ blocker_uid: string }>(),
+        ]);
+        const blockedIds = new Set<string>([
+          ...rows(blockedByMe).map((r) => r.blocked_uid),
+          ...rows(blockedMe).map((r) => r.blocker_uid),
+        ]);
+
+        const me = await env.DB.prepare("SELECT latitude, longitude FROM profiles WHERE uid = ?").bind(auth.uid).first<{ latitude: number | null; longitude: number | null }>();
+        const myLat = me?.latitude, myLon = me?.longitude;
+
+        let query = "SELECT * FROM profiles WHERE moderation_status = 'clear' AND incognito = 0 AND age IS NOT NULL";
+        const params: unknown[] = [];
+
+        const gender = url.searchParams.get("gender");
+        if (gender && gender !== "everyone") { query += " AND gender = ?"; params.push(gender); }
+        const country = url.searchParams.get("country");
+        if (country) { query += " AND location LIKE ?"; params.push(`%${country}%`); }
+        const countries = url.searchParams.get("countries");
+        if (countries) {
+          const list = countries.split(",").map((c) => c.trim()).filter(Boolean).slice(0, 20);
+          if (list.length > 0) {
+            query += ` AND (${list.map(() => "location LIKE ?").join(" OR ")})`;
+            for (const c of list) params.push(`%${c}%`);
+          }
+        }
+        const minAge = url.searchParams.get("minAge");
+        if (minAge) { query += " AND age >= ?"; params.push(parseInt(minAge)); }
+        const maxAge = url.searchParams.get("maxAge");
+        if (maxAge) { query += " AND age <= ?"; params.push(parseInt(maxAge)); }
+        const verifiedOnly = url.searchParams.get("verifiedOnly");
+        if (verifiedOnly === "true") { query += " AND verified = 'verified'"; }
+        const education = url.searchParams.get("education");
+        if (education) { query += " AND education LIKE ?"; params.push(`%${education}%`); }
+
+        query += " LIMIT ?";
+        params.push(limit * 3);
+
+        const result = rows<ProfileRow>(await env.DB.prepare(query).bind(...params).all());
+        const PLACEHOLDER = new Set(["new user", "user", "unknown", "anonymous", "test", "test user", "demo", "demo user"]);
+
+        let profiles = result
+          .filter((p) => !swipedIds.has(p.uid) && !blockedIds.has(p.uid) && (p.photos ? parseJsonArray(p.photos).length > 0 : false))
+          .filter((p) => {
+            const name = (p.full_name || "").trim();
+            if (!name || PLACEHOLDER.has(name.toLowerCase())) return false;
+            if (!p.location || !p.location.trim()) return false;
+            if (p.age == null || p.age < 18 || p.age > 100) return false;
+            return true;
+          })
+          .map((p) => {
+            const mapped = mapProfile(p);
+            if (myLat != null && myLon != null && p.latitude != null && p.longitude != null) {
+              mapped.distanceKm = haversineKm(myLat, myLon, p.latitude, p.longitude);
+            }
+            return mapped;
+          });
+
+        const maxDist = url.searchParams.get("maxDistanceKm");
+        if (maxDist) profiles = profiles.filter((p) => p.distanceKm == null || p.distanceKm <= parseInt(maxDist));
+        profiles.sort((a, b) => {
+          const boost = (b.boostActive ? 1 : 0) - (a.boostActive ? 1 : 0);
+          if (boost !== 0) return boost;
+          if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm;
+          return 0;
+        });
+
+        // Deduplicate cards by email/identity so no duplicates appear
+        const seenEmails = new Set<string>();
+        const seenIdentities = new Set<string>();
+        const uniqueProfiles: typeof profiles = [];
+        for (const p of profiles) {
+          if (p.email && seenEmails.has(p.email.toLowerCase())) continue;
+          if (p.email) seenEmails.add(p.email.toLowerCase());
+          const ident = `${p.fullName?.toLowerCase()}_${p.age}_${p.location?.toLowerCase()}`;
+          if (seenIdentities.has(ident)) continue;
+          seenIdentities.add(ident);
+          uniqueProfiles.push(p);
+        }
+
+        return json(uniqueProfiles.slice(0, limit), 200, origin);
+      }
+
+      // ── Daily picks (algorithm): scored, seeded by uid+date ───────────
+      if (method === "GET" && path === "/api/discover/daily-picks") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const date = new Date().toISOString().slice(0, 10);
+        const seed = `${auth.uid}|${date}`;
+        const [swiped, blocks] = await Promise.all([
+          env.DB.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ?").bind(auth.uid).all<{ target_uid: string }>(),
+          env.DB.prepare("SELECT blocked_uid FROM blocks WHERE blocker_uid = ?").bind(auth.uid).all<{ blocked_uid: string }>(),
+        ]);
+        const excluded = new Set([...rows(swiped).map((s) => s.target_uid), auth.uid, ...rows(blocks).map((b) => b.blocked_uid)]);
+        const candidates = rows<ProfileRow>(await env.DB.prepare(
+          "SELECT * FROM profiles WHERE moderation_status = 'clear' AND incognito = 0 AND age IS NOT NULL ORDER BY last_seen_at DESC LIMIT 400"
+        ).all());
+
+        const now = Date.now();
+        const scored = candidates
+          .filter((p) => !excluded.has(p.uid) && p.photos && parseJsonArray(p.photos).length > 0)
+          .map((p) => {
+            let score = 0;
+            if (p.boost_active) score += 100;
+            if (p.verified === "verified") score += 20;
+            const seen = p.last_seen_at ? now - new Date(p.last_seen_at).getTime() : Infinity;
+            if (seen <= 6 * 3600_000) score += 30;
+            else if (seen <= 24 * 3600_000) score += 20;
+            else if (seen <= 7 * 24 * 3600_000) score += 10;
+            const photos = p.photos ? parseJsonArray(p.photos).length : 0;
+            score += Math.min(photos, 6) * 2;
+            const completeness = [p.full_name, p.bio, p.occupation, p.education, p.looking_for].filter((v) => v && v.trim()).length * 4;
+            score += completeness;
+            // Deterministic jitter so picks rotate daily, not by request.
+            let h = 0;
+            const key = seed + p.uid;
+            for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+            score += (h % 21) - 10;
+            return { p, score };
+          })
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 10)
+          .map(({ p }) => mapProfile(p));
+        return json({ date, picks: scored }, 200, origin);
+      }
+
+      // ── Swipe ─────────────────────────────────────────────────────────
+      if (method === "POST" && path === "/api/swipe") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { targetUid?: string; action?: string };
+        if (!body.targetUid || !body.action) return err("targetUid and action required", 400, origin);
+
+        if (!["like", "super_like", "pass"].includes(body.action)) {
+          return err("Invalid action", 400, origin);
+        }
+
+        // Blocked users can't be swiped in either direction.
+        const blocked = await env.DB.prepare(
+          "SELECT 1 AS x FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1"
+        ).bind(auth.uid, body.targetUid, body.targetUid, auth.uid).first();
+        if (blocked) return err("Cannot interact with this user", 403, origin);
+
+        if (body.action === "super_like") {
+          const tier = await env.DB.prepare("SELECT plan_tier, premium_status, super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; super_likes_remaining: number | null }>();
+          const premium = tier && tier.plan_tier !== "free" && tier.premium_status === "active";
+          
+          if ((tier?.super_likes_remaining ?? 0) > 0) {
+            await env.DB.prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining - 1 WHERE uid = ?").bind(auth.uid).run();
+          } else {
+            if (!premium) {
+              const today = new Date().toISOString().slice(0, 10);
+              const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, today).first<{ c: number }>();
+              if ((used?.c || 0) >= 1) return err("Free tier limit: 1 Super Like per day. Buy a pack or wait until tomorrow.", 403, origin);
+            } else {
+              const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+              const usedWeekly = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, weekAgo).first<{ c: number }>();
+              if ((usedWeekly?.c || 0) >= 5) return err("Weekly limit reached: 5 Super Likes per week. Buy a refill pack.", 403, origin);
+            }
+          }
+        }
+
+        // Free users have a finite daily like quota; premium is unlimited.
+        let isPremium = false;
+        if (body.action === "like" || body.action === "super_like") {
+          const tier = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null }>();
+          isPremium = !!(tier && tier.plan_tier !== "free" && tier.premium_status === "active");
+          if (!isPremium) {
+            await resetDailyLikesIfDue(env.DB, auth.uid);
+            const quota = await env.DB.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ likes_remaining: number | null }>();
+            if ((quota?.likes_remaining ?? 0) <= 0) {
+              return err("You're out of daily likes. Come back tomorrow or upgrade for unlimited likes.", 403, origin);
+            }
+          }
+          // Monthly free match cap: free users get 3 matches per calendar
+          // month. Checked only when the swipe would actually create a match.
+          const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
+          if (reciprocal && !isPremium) {
+            const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ?").bind(auth.uid, monthStartIso()).first<{ c: number }>();
+            if ((used?.c || 0) >= FREE_MATCHES_PER_MONTH) {
+              return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
+            }
+          }
+        }
+
+        await env.DB.prepare("INSERT OR IGNORE INTO swipes (swiper_uid, target_uid, action, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, body.action, new Date().toISOString()).run();
+
+        let matched = false;
+        let likesRemaining: number | null = null;
+        if (body.action === "like" || body.action === "super_like") {
+          await env.DB.prepare("INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, body.action === "super_like" ? 1 : 0, new Date().toISOString()).run();
+
+          const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
+          if (reciprocal) {
+            const [u1, u2] = [auth.uid, body.targetUid].sort();
+            const matchId = `${u1}_${u2}`;
+            await env.DB.prepare("INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)").bind(matchId, JSON.stringify([u1, u2]), new Date().toISOString(), JSON.stringify([u1, u2])).run();
+            // Consume both like rows — the matched user must leave the
+            // "who liked you" list (no stale accept buttons) and the like
+            // state flips to "matched".
+            await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
+            matched = true;
+          }
+          if (!isPremium) {
+            likesRemaining = await consumeDailyLike(env.DB, auth.uid);
+          }
+        }
+        return json({ matched, ...(likesRemaining !== null ? { likesRemaining } : {}) }, 200, origin);
+      }
+
+      // ── Rewind (undo last swipe, premium) ─────────────────────────────
+      if (method === "POST" && path === "/api/swipe/rewind") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const tier = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null }>();
+        const premium = tier && tier.plan_tier !== "free" && tier.premium_status === "active";
+        if (!premium) return err("Rewind is a premium feature", 403, origin);
+
+        const last = await env.DB.prepare("SELECT target_uid, action, created_at FROM swipes WHERE swiper_uid = ? ORDER BY created_at DESC LIMIT 1").bind(auth.uid).first<{ target_uid: string; action: string; created_at: string }>();
+        if (!last) return json({ ok: true, rewound: false }, 200, origin);
+
+        await env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? AND target_uid = ? AND created_at = ?").bind(auth.uid, last.target_uid, last.created_at).run();
+        if (last.action === "like" || last.action === "super_like") {
+          await env.DB.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ?").bind(auth.uid, last.target_uid).run();
+          const [u1, u2] = [auth.uid, last.target_uid].sort();
+          await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(`${u1}_${u2}`).run();
+        }
+        return json({ ok: true, rewound: true }, 200, origin);
+      }
+
+      // ── Compliments (super like + free-text note) ─────────────────────
+      if (method === "POST" && path === "/api/compliment") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { targetUid?: string; text?: string };
+        if (!body.targetUid || body.targetUid === auth.uid) return err("targetUid required", 400, origin);
+        const text = (body.text || "").trim().slice(0, 160);
+        if (!text) return err("Compliment text required", 400, origin);
+
+        const blocked = await env.DB.prepare(
+          "SELECT 1 AS x FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1"
+        ).bind(auth.uid, body.targetUid, body.targetUid, auth.uid).first();
+        if (blocked) return err("Cannot interact with this user", 403, origin);
+
+        const tier = await env.DB.prepare("SELECT plan_tier, premium_status, compliments_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; compliments_remaining: number | null }>();
+        const premium = tier && tier.plan_tier !== "free" && tier.premium_status === "active";
+        
+        if ((tier?.compliments_remaining ?? 0) > 0) {
+          await env.DB.prepare("UPDATE profiles SET compliments_remaining = compliments_remaining - 1 WHERE uid = ?").bind(auth.uid).run();
+        } else {
+          if (!premium) {
+            const today = new Date().toISOString().slice(0, 10);
+            const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, today).first<{ c: number }>();
+            if ((used?.c || 0) >= 1) return err("Upgrade to premium for unlimited super likes", 403, origin);
+
+            // A compliment consumes one daily like (same quota as swiping).
+            await resetDailyLikesIfDue(env.DB, auth.uid);
+            const quota = await env.DB.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ likes_remaining: number | null }>();
+            if ((quota?.likes_remaining ?? 0) <= 0) {
+              return err("You're out of daily likes. Come back tomorrow or upgrade for unlimited likes.", 403, origin);
+            }
+
+            // Monthly free match cap (same rule as swiping): blocks when this
+            // compliment would create a match beyond the free allowance.
+            const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
+            if (reciprocal) {
+              const usedMatches = await env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ?").bind(auth.uid, monthStartIso()).first<{ c: number }>();
+              if ((usedMatches?.c || 0) >= FREE_MATCHES_PER_MONTH) {
+                return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
+              }
+            }
+          }
+        }
+
+        const nowIso = new Date().toISOString();
+        const id = `c_${auth.uid.slice(0, 6)}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        await env.DB.prepare("INSERT INTO compliments (id, from_uid, to_uid, text, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, auth.uid, body.targetUid, text, nowIso).run();
+        await env.DB.prepare("INSERT OR IGNORE INTO swipes (swiper_uid, target_uid, action, created_at) VALUES (?, ?, 'super_like', ?)").bind(auth.uid, body.targetUid, nowIso).run();
+        await env.DB.prepare("INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at) VALUES (?, ?, 1, ?)").bind(auth.uid, body.targetUid, nowIso).run();
+
+        let matched = false;
+        const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
+        if (reciprocal) {
+          const [u1, u2] = [auth.uid, body.targetUid].sort();
+          const matchId = `${u1}_${u2}`;
+          await env.DB.prepare("INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)").bind(matchId, JSON.stringify([u1, u2]), nowIso, JSON.stringify([u1, u2])).run();
+          // Same as swipe: consume both like rows so no stale accept stays.
+          await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
+          matched = true;
+        }
+        let likesRemaining: number | null = null;
+        if (!premium) {
+          likesRemaining = await consumeDailyLike(env.DB, auth.uid);
+        }
+        return json({ matched, id, ...(likesRemaining !== null ? { likesRemaining } : {}) }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/compliments") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const result = rows(await env.DB.prepare(
+          "SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC LIMIT 100"
+        ).bind(auth.uid, auth.uid).all());
+        return json(result.map((r: Record<string, unknown>) => ({
+          id: r.id, fromUid: r.from_uid, toUid: r.to_uid,
+          text: r.text, createdAt: r.created_at,
+          sent: r.from_uid === auth.uid,
+        })), 200, origin);
+      }
+
+      // ── Matches ───────────────────────────────────────────────────────
+      if (method === "GET" && path === "/api/matches") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const blocked = rows(await env.DB.prepare("SELECT blocked_uid FROM blocks WHERE blocker_uid = ?").bind(auth.uid).all());
+        const blockedIds = new Set(blocked.map((b) => String(b.blocked_uid)));
+        const result = rows(await env.DB.prepare("SELECT * FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) ORDER BY last_message_at DESC NULLS LAST").bind(auth.uid).all());
+        const mapped = result
+          .map((r: Record<string, unknown>) => {
+            const users = JSON.parse(r.users as string) as string[];
+            return {
+              id: r.id, users, createdAt: r.created_at,
+              lastMessageAt: r.last_message_at, lastMessage: r.last_message,
+              unreadBy: parseJsonArray(r.unread_by as string), hiddenBy: parseJsonArray(r.hidden_by as string),
+              partner: users.find((u) => u !== auth.uid) ?? null,
+            };
+          })
+          .filter((m) => m.partner && !blockedIds.has(m.partner) && !(m.hiddenBy as string[]).includes(auth.uid));
+        return json(mapped, 200, origin);
+      }
+
+      if (method === "POST" && path.startsWith("/api/match/") && path.endsWith("/unmatch")) {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const matchId = path.replace(/^\/api\/match\//, "").replace(/\/unmatch$/, "");
+        if (!matchId) return err("matchId required", 400, origin);
+        const match = await env.DB.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
+        if (match) {
+          // Hard-delete the match and BOTH directions of likes so both sides
+          // can like each other again after unmatching (one like per user at
+          // a time is enforced by the likes rows — the activity lists and
+          // the accept/like buttons follow them).
+          await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(matchId).run();
+          const users = parseJsonArray(match.users);
+          if (users.length === 2) {
+            await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(users[0], users[1], users[1], users[0]).run();
+          }
+        }
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "POST" && path.startsWith("/api/match/") && path.endsWith("/read")) {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const matchId = path.replace(/^\/api\/match\//, "").replace(/\/read$/, "");
+        if (!matchId) return err("matchId required", 400, origin);
+        const match = await env.DB.prepare("SELECT unread_by FROM matches WHERE id = ?").bind(matchId).first<{ unread_by: string | null }>();
+        if (match) {
+          const unread = parseJsonArray(match.unread_by).filter((u) => u !== auth.uid);
+          await env.DB.prepare("UPDATE matches SET unread_by = ? WHERE id = ?").bind(JSON.stringify(unread), matchId).run();
+        }
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Blocks ────────────────────────────────────────────────────────
+      if (method === "POST" && path === "/api/block") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { targetUid?: string };
+        if (!body.targetUid || body.targetUid === auth.uid) return err("Invalid target", 400, origin);
+        await env.DB.prepare("INSERT OR IGNORE INTO blocks (blocker_uid, blocked_uid, created_at) VALUES (?, ?, ?)").bind(auth.uid, body.targetUid, new Date().toISOString()).run();
+        const [u1, u2] = [auth.uid, body.targetUid].sort();
+        await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(`${u1}_${u2}`).run();
+        await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "DELETE" && path === "/api/block") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const targetUid = url.searchParams.get("targetUid");
+        if (!targetUid) return err("targetUid required", 400, origin);
+        await env.DB.prepare("DELETE FROM blocks WHERE blocker_uid = ? AND blocked_uid = ?").bind(auth.uid, targetUid).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/blocked") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const result = rows(await env.DB.prepare("SELECT b.blocked_uid AS uid, p.full_name AS fullName, p.photos AS photos, b.created_at FROM blocks b LEFT JOIN profiles p ON p.uid = b.blocked_uid WHERE b.blocker_uid = ? ORDER BY b.created_at DESC").bind(auth.uid).all());
+        return json(result.map((r: Record<string, unknown>) => ({
+          uid: r.uid, fullName: r.fullName ?? "Deleted user", photo: parseJsonArray(String(r.photos ?? "[]"))[0] ?? null, blockedAt: r.created_at,
+        })), 200, origin);
+      }
+
+      // ── Referrals ─────────────────────────────────────────────────────
+      if (method === "POST" && path === "/api/referral/apply") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { code?: string };
+        const code = (body.code || "").trim().toUpperCase();
+        if (!code) return err("Referral code required", 400, origin);
+
+        const me = await env.DB.prepare("SELECT referral_code, referred_by FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null; referred_by: string | null }>();
+        if (me?.referred_by) {
+          return err("You have already used a referral code", 400, origin);
+        }
+        if (me?.referral_code === code) {
+          return err("You cannot use your own referral code", 400, origin);
+        }
+
+        const referrer = await env.DB.prepare("SELECT uid FROM profiles WHERE referral_code = ?").bind(code).first<{ uid: string }>();
+        if (!referrer || referrer.uid === auth.uid) {
+          return err("Invalid referral code", 404, origin);
+        }
+
+        await env.DB.batch([
+          env.DB.prepare("UPDATE profiles SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 10) + 5, updated_at = ? WHERE uid = ?").bind(referrer.uid, new Date().toISOString(), auth.uid),
+          env.DB.prepare("UPDATE profiles SET likes_remaining = COALESCE(likes_remaining, 10) + 5, updated_at = ? WHERE uid = ?").bind(new Date().toISOString(), referrer.uid),
+        ]);
+
+        return json({ ok: true, bonusLikes: 5 }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/referral/stats") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const r = await env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE referred_by = ?").bind(auth.uid).first<{ c: number }>();
+        const count = r?.c || 0;
+        return json({ referralsCount: count, likesEarned: count * 5 }, 200, origin);
+      }
+
+      // ── Likes (who liked me) ──────────────────────────────────────────
+      if (method === "GET" && path === "/api/likes") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        // One row per from_uid (latest wins) so the same profile can never
+        // appear twice in "who liked you" — legacy duplicates included.
+        const result = rows(await env.DB.prepare(
+          "SELECT * FROM likes WHERE id IN (SELECT MAX(id) FROM likes WHERE to_uid = ? AND from_uid != ? GROUP BY from_uid) ORDER BY created_at DESC"
+        ).bind(auth.uid, auth.uid).all());
+        return json(result.map((r: Record<string, unknown>) => ({
+          id: r.id, fromUid: r.from_uid, toUid: r.to_uid,
+          createdAt: r.created_at, isSuperLike: Boolean(r.is_super_like),
+        })), 200, origin);
+      }
+
+      // ── Like state for a single target (drives accept/like buttons) ──
+      if (method === "GET" && path === "/api/like-state") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const targetUid = url.searchParams.get("targetUid") || "";
+        if (!targetUid || targetUid === auth.uid) return json({ iLiked: false, likedMe: false }, 200, origin);
+        const [mine, theirs] = await Promise.all([
+          env.DB.prepare("SELECT 1 AS x FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(auth.uid, targetUid).first(),
+          env.DB.prepare("SELECT 1 AS x FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(targetUid, auth.uid).first(),
+        ]);
+        return json({ iLiked: Boolean(mine), likedMe: Boolean(theirs) }, 200, origin);
+      }
+
+      // ── Profile views ─────────────────────────────────────────────────
+      if (method === "POST" && path === "/api/profile-view") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { targetUid?: string };
+        if (!body.targetUid || body.targetUid === auth.uid) return json({ ok: true }, 200, origin);
+
+        const viewer = await env.DB.prepare("SELECT incognito FROM profiles WHERE uid = ?").bind(auth.uid).first<{ incognito: number | null }>();
+        if (viewer?.incognito) return json({ ok: true }, 200, origin);
+
+        await env.DB.prepare("INSERT OR REPLACE INTO profile_views (viewer_uid, target_uid, viewed_at) VALUES (?, ?, ?)").bind(auth.uid, body.targetUid, new Date().toISOString()).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/profile-views") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const result = rows(await env.DB.prepare("SELECT viewer_uid, viewed_at FROM profile_views WHERE target_uid = ? AND viewer_uid != ? ORDER BY viewed_at DESC LIMIT 50").bind(auth.uid, auth.uid).all());
+        return json(result.map((r: Record<string, unknown>) => ({ viewerUid: r.viewer_uid, viewedAt: r.viewed_at })), 200, origin);
+      }
+
+      if (method === "DELETE" && path === "/api/profile-views") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        await env.DB.prepare("DELETE FROM profile_views WHERE target_uid = ?").bind(auth.uid).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Reports ───────────────────────────────────────────────────────
+      if (method === "POST" && path === "/api/report") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { reportedUid?: string; reason?: string; details?: string };
+        if (!body.reportedUid || !body.reason) return err("reportedUid and reason required", 400, origin);
+        await env.DB.prepare("INSERT INTO reports (reporter_uid, reported_uid, reason, details) VALUES (?, ?, ?, ?)").bind(auth.uid, body.reportedUid, body.reason, body.details || "").run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Account deletion ──────────────────────────────────────────────
+      if (method === "DELETE" && path === "/api/account") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const uid = auth.uid;
+
+        const matchResult = rows<{ id: string }>(await env.DB.prepare("SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid).all());
+        const matchIds = matchResult.map((m) => m.id);
+
+        await env.DB.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid).run();
+        await env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(uid, uid).run();
+        await env.DB.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(uid, uid).run();
+        await env.DB.prepare("DELETE FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid).run();
+        for (const mid of matchIds) {
+          await env.DB.prepare("DELETE FROM messages WHERE match_id = ?").bind(mid).run();
+        }
+        await env.DB.prepare("DELETE FROM messages WHERE sender_uid = ?").bind(uid).run();
+        await env.DB.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(uid, uid).run();
+        await env.DB.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(uid, uid).run();
+        await env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid).run();
+
+        // Clean R2 photos
+        const listed = await env.PHOTOS.list({ prefix: `${uid}/` });
+        if (listed.objects.length) {
+          await env.PHOTOS.delete(listed.objects.map((o) => o.key));
+        }
+
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Photo delete ──────────────────────────────────────────────────
+      if (method === "DELETE" && path === "/api/photo") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        let key = url.searchParams.get("key") || "";
+        // Accept both a full R2 public URL and a bare key
+        if (key.startsWith("http")) {
+          key = decodeURIComponent(new URL(key).pathname).replace(/^\//, "");
+        }
+        if (!key || !key.startsWith(`${auth.uid}/`)) return err("Invalid key", 400, origin);
+        await env.PHOTOS.delete(key);
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Internal: plan tier (for chat worker, no auth needed) ─────────
+      if (method === "GET" && path.startsWith("/api/internal/plan-tier/")) {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const uid = path.split("/").pop();
+        if (!uid) return err("uid required", 400, origin);
+        const r = await env.DB.prepare("SELECT plan_tier FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null }>();
+        return json({ tier: r?.plan_tier || "free" }, 200, origin);
+      }
+
+      // ── Internal: touch match (for chat worker, no auth needed) ───────
+      if (method === "POST" && path === "/api/internal/touch-match") {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { matchId?: string; targetUid?: string };
+        if (!body.matchId) return err("matchId required", 400, origin);
+
+        if (body.targetUid) {
+          const matchRow = await env.DB.prepare("SELECT unread_by FROM matches WHERE id = ?").bind(body.matchId).first<{ unread_by: string | null }>();
+          let unreadSet = new Set<string>();
+          try {
+            if (matchRow?.unread_by) {
+              const parsed = JSON.parse(matchRow.unread_by);
+              if (Array.isArray(parsed)) unreadSet = new Set(parsed);
+            }
+          } catch {}
+          unreadSet.add(body.targetUid);
+          await env.DB.prepare("UPDATE matches SET last_message_at = ?, unread_by = ? WHERE id = ?")
+            .bind(new Date().toISOString(), JSON.stringify(Array.from(unreadSet)), body.matchId).run();
+        } else {
+          await env.DB.prepare("UPDATE matches SET last_message_at = ? WHERE id = ?").bind(new Date().toISOString(), body.matchId).run();
+        }
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Internal: push subscription lookup (for web push sender) ───────
+      if (method === "GET" && path.startsWith("/api/internal/push-subscription/")) {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const uid = path.split("/").pop();
+        if (!uid) return err("uid required", 400, origin);
+        const r = await env.DB.prepare("SELECT push_subscription FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null }>();
+        return json({ pushSubscription: r?.push_subscription || null }, 200, origin);
+      }
+
+      if (method === "DELETE" && path.startsWith("/api/internal/push-subscription/")) {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const uid = path.split("/").pop();
+        if (!uid) return err("uid required", 400, origin);
+        await env.DB.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(uid).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Internal: email OTP storage (for Vercel API routes) ──────────
+      if (method === "POST" && path === "/api/internal/otp") {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { email?: string; codeHash?: string; expiresAt?: string };
+        const email = (body.email || "").trim().toLowerCase();
+        if (!email || !body.codeHash || !body.expiresAt) return err("email, codeHash and expiresAt required", 400, origin);
+        await env.DB.prepare(
+          "INSERT INTO otps (email, code_hash, purpose, expires_at, attempts) VALUES (?, ?, 'delete', ?, 0) " +
+          "ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, purpose = excluded.purpose, expires_at = excluded.expires_at, attempts = 0"
+        ).bind(email, body.codeHash, body.expiresAt).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/internal/otp") {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const email = (url.searchParams.get("email") || "").trim().toLowerCase();
+        if (!email) return err("email required", 400, origin);
+        const r = await env.DB.prepare("SELECT code_hash, expires_at, attempts FROM otps WHERE email = ?").bind(email).first<{ code_hash: string; expires_at: string; attempts: number }>();
+        if (!r) return json({ found: false }, 200, origin);
+        return json({ found: true, codeHash: r.code_hash, expiresAt: r.expires_at, attempts: r.attempts }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/internal/otp/attempts") {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const email = (url.searchParams.get("email") || "").trim().toLowerCase();
+        if (!email) return err("email required", 400, origin);
+        await env.DB.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "DELETE" && path === "/api/internal/otp") {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const email = (url.searchParams.get("email") || "").trim().toLowerCase();
+        if (!email) return err("email required", 400, origin);
+        await env.DB.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Internal: sliding-window rate limit (for Vercel API routes) ────
+      if (method === "POST" && path === "/api/internal/rate-limit") {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { key?: string; max?: number; windowSeconds?: number };
+        const key = (body.key || "").toString().slice(0, 200);
+        const max = Math.max(1, Number(body.max) || 1);
+        const windowSeconds = Math.max(1, Number(body.windowSeconds) || 60);
+        if (!key) return err("key required", 400, origin);
+        const now = Date.now();
+        const r = await env.DB.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(key).first<{ count: number; window_start: string }>();
+        if (!r) {
+          await env.DB.prepare("INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?)").bind(key, new Date(now).toISOString()).run();
+          return json({ allowed: true, remaining: max - 1, resetAt: now + windowSeconds * 1000 }, 200, origin);
+        }
+        const start = new Date(r.window_start.includes("T") ? r.window_start : r.window_start.replace(" ", "T") + "Z").getTime();
+        if (now - start >= windowSeconds * 1000) {
+          await env.DB.prepare("UPDATE rate_limits SET count = 1, window_start = ? WHERE key = ?").bind(new Date(now).toISOString(), key).run();
+          return json({ allowed: true, remaining: max - 1, resetAt: now + windowSeconds * 1000 }, 200, origin);
+        }
+        if (r.count >= max) {
+          return json({ allowed: false, remaining: 0, resetAt: start + windowSeconds * 1000 }, 200, origin);
+        }
+        await env.DB.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ?").bind(key).run();
+        return json({ allowed: true, remaining: max - r.count - 1, resetAt: start + windowSeconds * 1000 }, 200, origin);
+      }
+
+      // ── Internal: send a web push (for chat worker / Vercel routes) ────
+      if (method === "POST" && path === "/api/internal/push-send") {
+        if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
+        const body = (await request.json()) as { uid?: string; title?: string; body?: string; url?: string; type?: string };
+        if (!body.uid) return err("uid required", 400, origin);
+        const prof = await env.DB.prepare("SELECT push_subscription, notification_prefs FROM profiles WHERE uid = ?").bind(body.uid).first<{ push_subscription: string | null; notification_prefs: string | null }>();
+        if (!prof?.push_subscription) return json({ ok: true, skipped: "no-subscription" }, 200, origin);
+        const prefs = prof.notification_prefs ? (() => { try { return JSON.parse(prof.notification_prefs) as Record<string, boolean>; } catch { return {} as Record<string, boolean>; } })() : {};
+        const type = body.type || "general";
+        if (prefs[type] === false) return json({ ok: true, skipped: "prefs" }, 200, origin);
+        const status = await sendWebPush(env, JSON.parse(prof.push_subscription) as PushSubscriptionLike, body.title || "Meetzo", body.body || "", body.url || "/");
+        if (status === 404 || status === 410) {
+          await env.DB.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(body.uid).run();
+        }
+        return json({ ok: true, status }, 200, origin);
+      }
+
+      // ── Internal: blocked check (for chat worker) ──────────────────────
+      if (method === "GET" && path === "/api/internal/block-check") {
+        const secret = request.headers.get("x-internal-secret");
+        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        const a = url.searchParams.get("a");
+        const b = url.searchParams.get("b");
+        if (!a || !b) return err("a and b required", 400, origin);
+        const r = await env.DB.prepare("SELECT 1 AS x FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1").bind(a, b, b, a).first();
+        return json({ blocked: Boolean(r) }, 200, origin);
+      }
+
+      // ── Appeal (banned users / support requests) ──────────────────────
+      if (method === "POST" && path === "/api/appeal") {
+        const body = (await request.json()) as { email?: string; reason?: string };
+        const email = (body.email || "").trim().toLowerCase();
+        const reason = (body.reason || "").toString().trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err("A valid email is required", 400, origin);
+        if (reason.length < 10 || reason.length > 2000) return err("Appeal must be between 10 and 2000 characters", 400, origin);
+        const authResult = await requireAuth(request, env).catch(() => null);
+        const uid = authResult && !(authResult instanceof Response) ? authResult.uid : null;
+        await env.DB.prepare("INSERT INTO appeals (id, uid, email, reason, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'open', ?, ?)")
+          .bind(crypto.randomUUID(), uid, email, reason, new Date().toISOString(), new Date().toISOString()).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Data export (GDPR-style; messages excluded — E2E encrypted) ───
+      if (method === "GET" && path === "/api/export") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const [profile, matches, likes, views, reports] = await Promise.all([
+          env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>(),
+          env.DB.prepare("SELECT * FROM matches WHERE users LIKE ?").bind(`%"${auth.uid}"%`).all(),
+          env.DB.prepare("SELECT * FROM likes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all(),
+          env.DB.prepare("SELECT * FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid).all(),
+          env.DB.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid).all(),
+        ]);
+        return json({
+          exportedAt: new Date().toISOString(),
+          profile: profile ? mapProfile(profile) : null,
+          matches: rows(matches),
+          likes: rows(likes),
+          profileViews: rows(views),
+          reports: rows(reports),
+          note: "Chat messages are end-to-end encrypted and cannot be exported.",
+        }, 200, origin);
+      }
+
+      // ── Analytics events (optional auth) ──────────────────────────────
+      if (method === "POST" && path === "/api/events") {
+        const body = (await request.json()) as { name?: string; page?: string; locale?: string; data?: Record<string, unknown> };
+        const name = (body.name || "").toString().slice(0, 100);
+        if (!name) return err("name required", 400, origin);
+        let uid: string | null = null;
+        const authResult = await requireAuth(request, env).catch(() => null);
+        if (authResult && !(authResult instanceof Response)) uid = authResult.uid;
+        await env.DB.prepare("INSERT INTO events (name, uid, page, locale, data, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+          .bind(name, uid, body.page?.slice(0, 100) || null, body.locale?.slice(0, 10) || null, body.data ? JSON.stringify(body.data).slice(0, 2000) : null, new Date().toISOString()).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Login activity log ────────────────────────────────────────────
+      if (method === "POST" && path === "/api/login-log") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { device?: string; ip?: string; country?: string };
+        await env.DB.prepare("INSERT INTO login_logs (uid, device, ip, country, created_at) VALUES (?, ?, ?, ?, ?)")
+          .bind(auth.uid, body.device?.slice(0, 200) || null, body.ip?.slice(0, 64) || null, body.country?.slice(0, 64) || null, new Date().toISOString()).run();
+        const [recent, prof] = await Promise.all([
+          env.DB.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 10").bind(auth.uid).all(),
+          env.DB.prepare("SELECT locale, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ locale: string | null; email: string | null }>(),
+        ]);
+        return json({ ok: true, locale: prof?.locale || null, email: prof?.email || null, recent: rows(recent) }, 200, origin);
+      }
+
+      // ── Feedback (user-facing) ────────────────────────────────────────
+      if (method === "POST" && path === "/api/feedback") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { subject?: string; message?: string; imageUrl?: string };
+        const subject = (body.subject || "").toString().trim().slice(0, 200);
+        const message = (body.message || "").toString().trim().slice(0, 5000);
+        if (!message) return err("message required", 400, origin);
+        const prof = await env.DB.prepare("SELECT email, full_name FROM profiles WHERE uid = ?").bind(auth.uid).first<{ email: string | null; full_name: string | null }>();
+        const id = crypto.randomUUID();
+        await env.DB.prepare(
+          "INSERT INTO feedback (id, uid, email, subject, message, image_url, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)"
+        ).bind(id, auth.uid, prof?.email || null, subject, message, body.imageUrl?.startsWith("http") ? body.imageUrl : null, new Date().toISOString()).run();
+        return json({ ok: true, id }, 200, origin);
+      }
+
+      // ── Admin: Cleanup dummy/test accounts ───────────────────────────────────
+      if (method === "POST" && path === "/api/admin/cleanup-dummy") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+
+        const body = (await request.json().catch(() => ({}))) as { keepUids?: string[]; keepEmails?: string[] };
+        const keepUids = new Set([
+          ...(env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean),
+          ...(body.keepUids || []),
+        ]);
+        const keepEmails = new Set(
+          (body.keepEmails || []).map((e) => e.trim().toLowerCase()).filter(Boolean)
+        );
+
+        const all = await env.DB.prepare("SELECT uid, full_name, email, photos, created_at FROM profiles").all<ProfileRow>();
+        const toDelete: Array<{ uid: string; name: string; email: string | null }> = [];
+
+        const DUMMY_NAMES = new Set(["test", "test user", "demo", "demo user", "sample", "sample user", "dummy", "fake", "anonymous", "new user"]);
+
+        for (const p of rows(all)) {
+          if (keepUids.has(p.uid)) continue;
+          if (p.email && keepEmails.has(p.email.toLowerCase())) continue;
+
+          const name = (p.full_name || "").trim().toLowerCase();
+          const email = (p.email || "").trim().toLowerCase();
+          const photos = p.photos ? parseJsonArray(p.photos) : [];
+
+          const isDummy =
+            DUMMY_NAMES.has(name) ||
+            email.includes("test") ||
+            email.includes("dummy") ||
+            email.includes("example.com") ||
+            email.endsWith("@fake.com") ||
+            (!p.full_name && photos.length === 0) ||
+            (name === "user" && photos.length === 0);
+
+          if (isDummy) {
+            toDelete.push({ uid: p.uid, name: p.full_name || "(empty)", email: p.email });
+          }
+        }
+
+        if (toDelete.length > 0) {
+          for (const item of toDelete) {
+            await env.DB.batch([
+              env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(item.uid),
+              env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(item.uid, item.uid),
+              env.DB.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(item.uid, item.uid),
+              env.DB.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(item.uid, item.uid),
+              env.DB.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(item.uid, item.uid),
+              env.DB.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(item.uid, item.uid),
+              env.DB.prepare("DELETE FROM feedback WHERE uid = ?").bind(item.uid),
+              env.DB.prepare("DELETE FROM login_logs WHERE uid = ?").bind(item.uid),
+              env.DB.prepare("DELETE FROM matches WHERE users LIKE ?").bind(`%"${item.uid}"%`),
+            ]);
+          }
+        }
+
+        return json({ ok: true, deletedCount: toDelete.length, deleted: toDelete }, 200, origin);
+      }
+
+      // ── Admin: full user report card (details + history) ─────────────
+      if (method === "GET" && path === "/api/admin/user-detail") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const uid = url.searchParams.get("uid") || "";
+        if (!uid) return err("uid required", 400, origin);
+
+        const safeAll = async (p: D1PreparedStatement) => {
+          try {
+            return await p.all();
+          } catch {
+            return { results: [], success: true, meta: {} } as unknown as D1Result<unknown>;
+          }
+        };
+
+        const [prof, swipes, likes, views, matches, compliments, reports, feedback, payments, appeals, messages, logins] = await Promise.all([
+          env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first<ProfileRow>().catch(() => null),
+          safeAll(env.DB.prepare("SELECT action, target_uid, created_at FROM swipes WHERE swiper_uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid)),
+          safeAll(env.DB.prepare("SELECT from_uid, is_super_like, created_at FROM likes WHERE to_uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid)),
+          safeAll(env.DB.prepare("SELECT viewer_uid, viewed_at FROM profile_views WHERE target_uid = ? ORDER BY viewed_at DESC LIMIT 20").bind(uid)),
+          safeAll(env.DB.prepare("SELECT users, created_at FROM matches WHERE users LIKE ? ORDER BY created_at DESC LIMIT 20").bind(`%"${uid}"%`)),
+          safeAll(env.DB.prepare("SELECT from_uid, to_uid, text, created_at FROM compliments WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid, uid)),
+          safeAll(env.DB.prepare("SELECT reporter_uid, reason, details, status, created_at FROM reports WHERE reported_uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid)),
+          safeAll(env.DB.prepare("SELECT subject, message, status, created_at FROM feedback WHERE uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid)),
+          safeAll(env.DB.prepare("SELECT plan_id, plan_name, amount, status, created_at, paid_at FROM payments WHERE uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid)),
+          safeAll(env.DB.prepare("SELECT reason, details, status, admin_reply, action, created_at FROM appeals WHERE uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid)),
+          safeAll(env.DB.prepare("SELECT sender_uid, timestamp FROM messages WHERE sender_uid = ? ORDER BY timestamp DESC LIMIT 20").bind(uid)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM login_logs WHERE uid = ?").bind(uid).first<{ c: number }>().catch(() => null),
+        ]);
+
+        const count = (r: D1Result<unknown> | null | undefined) => rows(r).length;
+        return json({
+          profile: prof ? mapProfile(prof) : null,
+          stats: {
+            swipesGiven: count(swipes),
+            likesReceived: count(likes),
+            viewsReceived: count(views),
+            matches: count(matches),
+            compliments: count(compliments),
+            reportsAgainst: count(reports),
+            feedbackCount: count(feedback),
+            paymentsCount: count(payments),
+            appealsCount: count(appeals),
+            messagesSent: count(messages),
+            logins: logins?.c || 0,
+          },
+          recent: {
+            swipes: rows(swipes),
+            likes: rows(likes),
+            views: rows(views),
+            matches: rows(matches),
+            compliments: rows(compliments),
+            reports: rows(reports),
+            feedback: rows(feedback),
+            payments: rows(payments),
+            appeals: rows(appeals),
+            messages: rows(messages),
+          },
+        }, 200, origin);
+      }
+
+      // ── Admin: check (lightweight runtime gate for the admin UI) ──────
+      if (method === "GET" && path === "/api/admin/check") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        return json({ admin: true }, 200, origin);
+      }
+
+      // ── Admin: stats ──────────────────────────────────────────────────
+      if (method === "GET" && path === "/api/admin/stats") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const today = new Date().toISOString().slice(0, 10);
+        const [users, newToday, matches, messages, openReports, openFeedback, feedback, openAppeals, revenue] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles").first<{ c: number }>(),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE created_at >= ?").bind(today).first<{ c: number }>(),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM matches").first<{ c: number }>(),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM messages").first<{ c: number }>(),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM reports WHERE status = 'open'").first<{ c: number }>(),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'").first<{ c: number }>(),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM feedback").first<{ c: number }>(),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM appeals WHERE status = 'open'").first<{ c: number }>(),
+          env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE status IN ('captured', 'authorized')").first<{ s: number }>(),
+        ]);
+        return json({
+          users: users?.c || 0,
+          newToday: newToday?.c || 0,
+          matches: matches?.c || 0,
+          messages: messages?.c || 0,
+          openReports: openReports?.c || 0,
+          openFeedback: openFeedback?.c || 0,
+          totalFeedback: feedback?.c || 0,
+          openAppeals: openAppeals?.c || 0,
+          totalRevenue: revenue?.s || 0,
+        }, 200, origin);
+      }
+
+      // ── Admin: reports ────────────────────────────────────────────────
+      if (method === "GET" && path === "/api/admin/reports") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const status = url.searchParams.get("status");
+        const where = status && status !== "all" ? "WHERE status = ?" : "";
+        const r = await env.DB.prepare(`SELECT * FROM reports ${where} ORDER BY created_at DESC LIMIT 200`).bind(...(status && status !== "all" ? [status] : [])).all();
+        return json(rows(r), 200, origin);
+      }
+
+      if (method === "PATCH" && path.startsWith("/api/admin/report/")) {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const id = path.split("/").pop();
+        const body = (await request.json()) as { status?: string; adminUid?: string };
+        const s = body.status;
+        if (!id || !s || !["open", "reviewing", "resolved", "dismissed"].includes(s)) return err("invalid status", 400, origin);
+        await env.DB.prepare("UPDATE reports SET status = ?, resolved_at = ?, resolved_by = ? WHERE id = ?")
+          .bind(s, s === "open" ? null : new Date().toISOString(), body.adminUid || null, id).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Admin: profiles / user moderation ─────────────────────────────
+      if (method === "GET" && path === "/api/admin/profiles") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const limit = Math.min(Number(url.searchParams.get("limit") || 100), 1000);
+        const search = (url.searchParams.get("search") || "").trim();
+        let query = "SELECT * FROM profiles";
+        const vals: unknown[] = [];
+        if (search) {
+          query += " WHERE full_name LIKE ? OR email LIKE ? OR uid LIKE ?";
+          vals.push(`%${search}%`, `%${search}%`, `%${search}%`);
+        }
+        query += " ORDER BY created_at DESC LIMIT ?";
+        vals.push(limit);
+        const r = await env.DB.prepare(query).bind(...vals).all<ProfileRow>();
+        return json(rows(r).map(mapProfile), 200, origin);
+      }
+
+      // ── Admin: payments (revenue overview) ────────────────────────────
+      if (method === "GET" && path === "/api/admin/payments") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+        const [total, month, recent] = await Promise.all([
+          env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS s, COUNT(*) AS c FROM payments WHERE status IN ('captured', 'authorized')").first<{ s: number; c: number }>(),
+          env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS s, COUNT(*) AS c FROM payments WHERE status IN ('captured', 'authorized') AND paid_at >= ?").bind(monthStart).first<{ s: number; c: number }>(),
+          env.DB.prepare("SELECT * FROM payments ORDER BY created_at DESC LIMIT 50").all<Record<string, unknown>>(),
+        ]);
+        return json({
+          totalRevenue: total?.s || 0,
+          totalPayments: total?.c || 0,
+          monthRevenue: month?.s || 0,
+          monthPayments: month?.c || 0,
+          recent: rows(recent),
+        }, 200, origin);
+      }
+
+      // ── Admin: appeals ────────────────────────────────────────────────
+      if (method === "GET" && path === "/api/admin/appeals") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const status = url.searchParams.get("status");
+        const where = status && status !== "all" ? "WHERE status = ?" : "";
+        const r = await env.DB.prepare(`SELECT * FROM appeals ${where} ORDER BY created_at DESC LIMIT 200`).bind(...(status && status !== "all" ? [status] : [])).all();
+        return json(rows(r), 200, origin);
+      }
+
+      if (method === "PATCH" && path.startsWith("/api/admin/appeal/")) {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const id = path.split("/").pop();
+        const body = (await request.json()) as { status?: string; adminReply?: string; action?: string };
+        if (!id || !body.status || !["open", "resolved", "dismissed"].includes(body.status)) return err("invalid status", 400, origin);
+        await env.DB.prepare("UPDATE appeals SET status = ?, admin_reply = ?, action = ?, resolved_at = ?, updated_at = ? WHERE id = ?")
+          .bind(body.status, body.adminReply || null, body.action || null, new Date().toISOString(), new Date().toISOString(), id).run();
+        if (body.action === "unban") {
+          await env.DB.prepare("UPDATE profiles SET moderation_status = 'clear', updated_at = ? WHERE uid = (SELECT uid FROM appeals WHERE id = ?)").bind(new Date().toISOString(), id).run();
+        }
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "PATCH" && path.startsWith("/api/admin/user/")) {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const uid = path.split("/").pop();
+        const body = (await request.json()) as { moderationStatus?: string; verified?: string };
+        const updates: string[] = [];
+        const vals: unknown[] = [];
+        if (body.moderationStatus && ["clear", "warned", "banned"].includes(body.moderationStatus)) {
+          updates.push("moderation_status = ?"); vals.push(body.moderationStatus);
+        }
+        if (body.verified && ["unverified", "pending", "verified", "rejected"].includes(body.verified)) {
+          updates.push("verified = ?"); vals.push(body.verified);
+        }
+        if (!uid || updates.length === 0) return err("no valid updates", 400, origin);
+        updates.push("updated_at = ?"); vals.push(new Date().toISOString());
+        await env.DB.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...vals, uid).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Admin: feedback ───────────────────────────────────────────────
+      if (method === "GET" && path === "/api/admin/feedback") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const status = url.searchParams.get("status");
+        const where = status && status !== "all" ? "WHERE status = ?" : "";
+        const r = await env.DB.prepare(`SELECT * FROM feedback ${where} ORDER BY created_at DESC LIMIT 200`).bind(...(status && status !== "all" ? [status] : [])).all();
+        return json(rows(r), 200, origin);
+      }
+
+      if (method === "PATCH" && path.startsWith("/api/admin/feedback/")) {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+        const id = path.split("/").pop();
+        const body = (await request.json()) as { status?: string; adminReply?: string };
+        if (!id || !body.status || !["open", "replied", "dismissed"].includes(body.status)) return err("invalid status", 400, origin);
+        await env.DB.prepare("UPDATE feedback SET status = ?, admin_reply = ?, updated_at = ? WHERE id = ?")
+          .bind(body.status, body.adminReply || null, new Date().toISOString(), id).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Internal: fulfill premium activation ─────────────────────────
+      if (method === "POST" && path === "/api/internal/user/premium") {
+        if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
+        const body = (await request.json()) as {
+          uid?: string;
+          planTier?: string;
+          expiresAt?: string;
+          likesRemaining?: number;
+          superLikesRemaining?: number;
+          addSuperLikes?: number;
+          addCompliments?: number;
+          superLikesReset?: string;
+          boostActive?: boolean;
+          boostExpiresAt?: string;
+        };
+        if (!body.uid) return err("uid required", 400, origin);
+
+        // Defaults for backward compatibility with billing webhook
+        const now = new Date();
+        if (body.planTier && body.expiresAt === undefined) {
+          const d = new Date(now);
+          d.setDate(d.getDate() + 30);
+          body.expiresAt = d.toISOString();
+        }
+        if (body.planTier && body.likesRemaining === undefined) {
+          body.likesRemaining = 99999;
+        }
+
+        const updates: string[] = ["updated_at = ?"];
+        const vals: unknown[] = [now.toISOString()];
+
+        if (body.planTier) { updates.push("plan_tier = ?"); vals.push(body.planTier); }
+        if (body.expiresAt !== undefined) {
+          updates.push("premium_expires_at = ?"); vals.push(body.expiresAt);
+          updates.push("premium_status = ?"); vals.push(body.expiresAt ? "active" : "inactive");
+        }
+        if (body.likesRemaining !== undefined) { updates.push("likes_remaining = ?"); vals.push(body.likesRemaining); }
+        if (body.superLikesRemaining !== undefined) { updates.push("super_likes_remaining = ?"); vals.push(body.superLikesRemaining); }
+        if (body.addSuperLikes !== undefined) { updates.push("super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?"); vals.push(body.addSuperLikes); }
+        if (body.addCompliments !== undefined) { updates.push("compliments_remaining = COALESCE(compliments_remaining, 0) + ?"); vals.push(body.addCompliments); }
+        if (body.superLikesReset !== undefined) { updates.push("super_likes_reset = ?"); vals.push(body.superLikesReset); }
+        if (body.boostActive !== undefined) { updates.push("boost_active = ?"); vals.push(body.boostActive ? 1 : 0); }
+        if (body.boostExpiresAt !== undefined) { updates.push("boost_expires_at = ?"); vals.push(body.boostExpiresAt); }
+
+        vals.push(body.uid);
+        await env.DB.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...vals).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Internal: record payment order for admin dashboard ───────────
+      if (method === "POST" && path === "/api/internal/payment") {
+        if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
+        const body = (await request.json()) as {
+          id?: string;
+          uid?: string;
+          orderId?: string;
+          rzpPaymentId?: string;
+          amount?: number;
+          currency?: string;
+          planId?: string;
+          planName?: string;
+          status?: string;
+        };
+        if (!body.uid || !body.amount) return err("uid and amount required", 400, origin);
+        const paymentId = body.id || `${body.orderId || "ord"}_${Date.now()}`;
+        const now = new Date().toISOString();
+        await env.DB.prepare(
+`INSERT INTO payments (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+              rzp_payment_id = excluded.rzp_payment_id, amount = excluded.amount, currency = excluded.currency,
+              status = excluded.status, paid_at = excluded.paid_at`
+        ).bind(
+          paymentId,
+          body.uid,
+          body.orderId || null,
+          body.rzpPaymentId || null,
+          body.amount,
+          body.currency || "INR",
+          body.planId || null,
+          body.planName || null,
+          body.status || "captured",
+          now,
+          body.status === "captured" ? now : null
+        ).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Billing Mocks (Industry Standard) ──────────────────────────────
+      if (method === "POST" && path === "/api/billing/create-order") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { planId: string; amount: number };
+        if (!body.planId || !body.amount) return err("Missing required fields", 400, origin);
+        const orderId = `order_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+        return json({
+          success: true,
+          orderId,
+          amount: body.amount,
+          currency: "INR"
+        }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/billing/verify-payment") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { planId: string; orderId: string; paymentId: string; signature: string };
+        if (!body.planId || !body.orderId || !body.paymentId) return err("Invalid payload", 400, origin);
+
+        const now = new Date();
+        const updates: string[] = ["updated_at = ?"];
+        const vals: unknown[] = [now.toISOString()];
+
+        if (body.planId.startsWith("premium_")) {
+          let days = 30;
+          if (body.planId.includes("weekly")) days = 7;
+          if (body.planId.includes("yearly")) days = 365;
+          const expiresAt = new Date(now);
+          expiresAt.setDate(expiresAt.getDate() + days);
+          updates.push("plan_tier = ?", "premium_expires_at = ?", "premium_status = ?", "likes_remaining = ?", "super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?");
+          vals.push("premium", expiresAt.toISOString(), "active", 99999, 5);
+        } else if (body.planId.startsWith("pack_superlikes_")) {
+          const num = parseInt(body.planId.split("_")[2] || "0", 10);
+          updates.push("super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?");
+          vals.push(num);
+        } else if (body.planId.startsWith("pack_boost_")) {
+          const num = parseInt(body.planId.split("_")[2] || "0", 10);
+          updates.push("boost_active = ?");
+          vals.push(1);
+        } else if (body.planId.startsWith("pack_compliments_")) {
+          const num = parseInt(body.planId.split("_")[2] || "0", 10);
+          updates.push("compliments_remaining = COALESCE(compliments_remaining, 0) + ?");
+          vals.push(num);
+        }
+
+        if (updates.length > 1) {
+          vals.push(auth.uid);
+          await env.DB.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...vals).run();
+        }
+
+        return json({ success: true, message: "Payment verified successfully" }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/billing/validate-coupon") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json()) as { code: string; planId: string };
+        
+        let discountType = "fixed";
+        let discountValue = 0;
+
+        if (body.code.toUpperCase() === "WELCOME50") {
+          discountType = "percentage";
+          discountValue = 50;
+        } else if (body.code.toUpperCase() === "FLAT100") {
+          discountType = "fixed";
+          discountValue = 10000;
+        } else {
+          return err("Invalid or expired coupon code", 400, origin);
+        }
+
+        return json({
+          success: true,
+          discountType,
+          discountValue,
+          code: body.code.toUpperCase()
+        }, 200, origin);
+      }
+
+      // ── Health ────────────────────────────────────────────────────────
+      if (method === "GET" && path === "/api/health") {
+        return json({ ok: true, timestamp: new Date().toISOString() }, 200, origin);
+      }
+
+      return err("Not found", 404, origin);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      const stack = e instanceof Error ? (e.stack || "") : "";
+      console.error(`[worker error] ${method} ${path} - ${msg}\n${stack}`);
+      return err("Internal error", 500, origin);
+    }
+  },
+};
+

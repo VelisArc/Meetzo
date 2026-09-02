@@ -1,0 +1,35 @@
+# Deploys the encrypted 1:1 chat edge (native WebSocket, Durable Objects).
+#
+# Architecture:
+#   ChatHub    — one global DO: authenticated sockets (Firebase ID tokens),
+#                presence, E2EE key exchange, typing, instant routing.
+#   MessageHub — one DO PER conversation: authoritative encrypted message
+#                storage, edit/unsend/delete-for-me, read state, TTL.
+#
+# Required vars (public values, safe to commit):
+#   FIREBASE_PROJECT_ID — enables token verification on every socket.
+
+name = "meetzo-chat-edge"
+main = "cloudflare/chat-worker.mjs"
+compatibility_date = "2026-04-09"
+
+[vars]
+FIREBASE_PROJECT_ID = "meetzo-21573"
+API_URL = "https://meetzo-api.gamermanoj1432.workers.dev"
+INTERNAL_SECRET = "meetzo-internal-2026"
+
+[[durable_objects.bindings]]
+name = "CHAT_HUB"
+class_name = "ChatHub"
+
+[[durable_objects.bindings]]
+name = "MESSAGE_HUB"
+class_name = "MessageHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChatHub"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["MessageHub"]

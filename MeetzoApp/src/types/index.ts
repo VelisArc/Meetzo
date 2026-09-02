@@ -1,0 +1,44 @@
+export * from "./profile";
+
+export interface Match {
+  id: string;
+  users: [string, string];
+  createdAt: string;
+  lastMessageAt: string | null;
+  lastMessage: string | null;
+  unreadBy: string[];
+  hiddenBy?: string[];
+}
+
+export interface Like {
+  id: string;
+  fromUid: string;
+  toUid: string;
+  createdAt: string;
+  isSuperLike: boolean;
+}
+
+// Client-side delivery lifecycle of an outgoing message. Persisted messages
+// loaded from the database carry no status and render as plain "sent".
+export type MessageDeliveryStatus = "sending" | "sent" | "delivered" | "failed";
+
+export interface ChatMessage {
+  id: string;
+  matchId: string;
+  senderUid: string;
+  content: string;
+  timestamp: string;
+  read: boolean;
+  status?: MessageDeliveryStatus;
+  edited?: boolean;
+  deletedBy?: string[];
+  replyTo?: string | null;
+  reactions?: Record<string, string>;
+}
+
+export interface SwipeAction {
+  swiperUid: string;
+  targetUid: string;
+  action: "like" | "pass" | "super_like";
+  createdAt: string;
+}

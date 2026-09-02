@@ -1,0 +1,20 @@
+name = "meetzo-chat-edge"
+main = "cloudflare/chat-worker.mjs"
+compatibility_date = "2024-04-01"
+
+[vars]
+API_URL = "https://meetzo-api.gamermanoj1432.workers.dev"
+INTERNAL_SECRET = "meetzo-internal-2026"
+FIREBASE_PROJECT_ID = "meetzo-21573"
+
+[[durable_objects.bindings]]
+name = "CHAT_HUB"
+class_name = "ChatHub"
+
+[[durable_objects.bindings]]
+name = "MESSAGE_HUB"
+class_name = "MessageHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ChatHub", "MessageHub"]

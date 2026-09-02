@@ -1,0 +1,423 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
+import { useRouter } from "@/i18n/navigation";
+import { auth, isFirebaseConfigured, signInWithEmailAndPassword, createUserWithEmailAndPassword, firebaseSignOut, signInWithPopup, googleProvider, updateProfile, sendEmailVerification, sendPasswordResetEmail, fetchSignInMethodsForEmail, signInWithCredential, linkWithCredential, EmailAuthProvider, reauthenticateWithCredential, updatePassword, GoogleAuthProvider, type User, type AuthCredential } from "@/lib/firebase";
+import { useAppStore } from "@/lib/store";
+import { createDefaultProfile } from "@/types/profile";
+
+import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos } from "@/lib/database";
+import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
+import { registerForPushNotifications } from "@/lib/push";
+import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
+import { playSound } from "@/lib/sound";
+import { Capacitor } from "@capacitor/core";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
+
+interface InAppNotification {
+  matchId: string;
+  senderName: string;
+  preview: string;
+}
+
+interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  needsOnboarding: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string, name: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  signOut: () => Promise<void>;
+  sendVerificationEmail: () => Promise<void>;
+  reloadUser: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  getSignInMethods: (email: string) => Promise<string[]>;
+  linkGoogleWithPassword: (email: string, password: string, googleCredential: AuthCredential) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
+  const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
+  const pendingSignUpName = useRef<string | null>(null);
+
+  // Update needsOnboarding when profile changes (e.g. after onboarding completes)
+  useEffect(() => {
+    if (storeProfile) {
+      const needsProfileSetup = !storeProfile.fullName || !storeProfile.age || !storeProfile.gender || !storeProfile.location || storeProfile.photos.length === 0 || !storeProfile.languages || storeProfile.languages.length === 0;
+      setNeedsOnboarding(needsProfileSetup);
+    }
+  }, [storeProfile]);
+
+  // Global chat socket: stays connected while signed in so real-time chat,
+  // typing indicators and online/offline presence work on every page.
+  useEffect(() => {
+    if (!user) {
+      disconnectSocket();
+      return;
+    }
+    const userUid = user.uid;
+    connectSocket(userUid, () => user.getIdToken());
+  }, [user]);
+
+  // Global real-time message listener: updates conversation preview, unread status, and plays chime
+  useEffect(() => {
+    if (!user) return;
+    const socket = getChatSocket();
+
+    const handleGlobalNewMessage = async (payload: unknown) => {
+      const data = payload as {
+        id?: string;
+        matchId?: string;
+        senderUid?: string;
+        content?: string;
+        timestamp?: string;
+      };
+      if (!data?.matchId || !data?.senderUid) return;
+
+      const activeMatch = useAppStore.getState().activeMatch;
+      const isViewingChat = activeMatch?.id === data.matchId;
+
+      let preview = "Sent a message";
+      if (data.content) {
+        if (data.content.startsWith('{"type":"image"')) preview = "📷 Photo";
+        else if (data.content.startsWith('{"type":"audio"')) preview = "🎤 Voice note";
+        else preview = data.content;
+      }
+
+      useAppStore.setState((state) => {
+        const updated = state.matches.map((m) => {
+          if (m.id !== data.matchId) return m;
+          const unreadSet = new Set(m.unreadBy || []);
+          if (!isViewingChat && data.senderUid !== user.uid) {
+            unreadSet.add(user.uid);
+          }
+          return {
+            ...m,
+            lastMessage: preview,
+            lastMessageAt: data.timestamp || new Date().toISOString(),
+            unreadBy: Array.from(unreadSet),
+          };
+        });
+
+        // Re-sort matches by most recent message
+        updated.sort((a, b) => {
+          const timeA = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
+          const timeB = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
+          return timeB - timeA;
+        });
+
+        return { matches: updated };
+      });
+
+      const matchId = data.matchId;
+      if (data.senderUid !== user.uid && !isViewingChat) {
+        playSound("message_send");
+        const logoUrl = typeof window !== "undefined" ? `${window.location.origin}/logo.png` : "/logo.png";
+        const badgeUrl = typeof window !== "undefined" ? `${window.location.origin}/badge-96x96.png` : "/badge-96x96.png";
+
+        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted" && document.hidden) {
+          navigator.serviceWorker.ready.then((reg) => {
+            reg.showNotification("Meetzo", {
+              body: preview,
+              icon: logoUrl,
+              badge: badgeUrl,
+              tag: "meetzo-chat",
+              data: { url: `/chat?match=${encodeURIComponent(matchId)}` }
+            });
+          }).catch(() => {});
+        } else if (typeof document !== "undefined" && !document.hidden) {
+          if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+          setInAppToast({
+            matchId,
+            senderName: "New Message",
+            preview,
+          });
+          toastTimerRef.current = setTimeout(() => {
+            setInAppToast(null);
+          }, 4500);
+        }
+      }
+    };
+
+    socket.on("new_message", handleGlobalNewMessage);
+    return () => {
+      socket.off("new_message", handleGlobalNewMessage);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, [user]);
+
+  // Online heartbeat: keeps profiles.last_seen_at fresh every 30 s while the
+  // app is open (skipped for incognito users). Backs the "Online" /
+  // "Last seen …" indicators even when the realtime worker is unreachable.
+  const incognito = storeProfile?.incognito ?? false;
+  const profileUid = storeProfile?.uid;
+  useEffect(() => {
+    if (!user || !profileUid || incognito) return;
+    const beat = () => {
+      updateProfileDb(user.uid, { lastSeenAt: new Date().toISOString() }).catch(() => {});
+    };
+    beat();
+    const interval = setInterval(beat, 30_000);
+    return () => clearInterval(interval);
+  }, [user, profileUid, incognito]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setLoading(false);
+      return;
+    }
+
+    let unsubscribeMatches: (() => void) | null = null;
+    let unsubscribeProfile: (() => void) | null = null;
+
+    const handleAuthStateChange = async (firebaseUser: User | null) => {
+      setUser(firebaseUser);
+      setAuthenticated(!!firebaseUser);
+
+      if (unsubscribeMatches) {
+        unsubscribeMatches();
+        unsubscribeMatches = null;
+      }
+      if (unsubscribeProfile) {
+        unsubscribeProfile();
+        unsubscribeProfile = null;
+      }
+
+      if (firebaseUser) {
+        try {
+          // Store ID token for API calls
+          const token = await firebaseUser.getIdToken();
+          setIdToken(token);
+
+          let profile = await getProfile(firebaseUser.uid);
+          if (!profile) {
+            const pending = loadPendingProfile(firebaseUser.uid);
+            const displayName = pending?.fullName || pendingSignUpName.current || firebaseUser.displayName;
+            const newProfile = createDefaultProfile(
+              firebaseUser.uid,
+              firebaseUser.email,
+              displayName
+            );
+            if (pending) {
+              Object.assign(newProfile, pending);
+            }
+            await createProfile(newProfile);
+            pendingSignUpName.current = null;
+            profile = newProfile;
+          }
+          setProfile(profile);
+
+          // Persist the Firebase email so the admin console can reach users.
+          if (firebaseUser.email && profile.email !== firebaseUser.email) {
+            updateProfileDb(firebaseUser.uid, { email: firebaseUser.email }).catch(() => {});
+          }
+
+          // Best-effort push notification registration (env-gated)
+          void registerForPushNotifications(firebaseUser.uid).catch(() => {});
+
+          // One-time cleanup: migrate legacy base64 photos into storage
+          if (profile.photos && profile.photos.some((p) => typeof p === "string" && p.startsWith("data:"))) {
+            void migrateBase64Photos(firebaseUser.uid, profile.photos).then((migrated) => {
+              if (migrated !== profile.photos) {
+                setProfile({ ...profile, photos: migrated });
+                updateProfileDb(firebaseUser.uid, { photos: migrated }).catch(() => {});
+              }
+            });
+          }
+
+          // If a completed onboarding backup exists locally (the database save
+          // may have failed before), restore it so the popup never returns on
+          // refresh, then retry the database save.
+          const pending = loadPendingProfile(firebaseUser.uid);
+          if (pending) {
+            const needsProfileSetup = !profile.fullName || !profile.age || !profile.gender || !profile.location || profile.photos.length === 0 || !profile.languages || profile.languages.length === 0;
+            if (needsProfileSetup) {
+              const merged = { ...profile, ...pending };
+              setProfile(merged);
+              updateProfileDb(firebaseUser.uid, pending)
+                .then(() => clearPendingProfile(firebaseUser.uid))
+                .catch(() => {});
+            } else {
+              clearPendingProfile(firebaseUser.uid);
+            }
+          }
+
+          // Check if user needs onboarding (missing mandatory fields)
+          const needsProfileSetup = !profile.fullName || !profile.age || !profile.gender || !profile.location || profile.photos.length === 0 || !profile.languages || profile.languages.length === 0;
+          setNeedsOnboarding(needsProfileSetup);
+
+          const initialMatches = await getMatches(firebaseUser.uid);
+          setMatches(initialMatches);
+          unsubscribeMatches = subscribeToMatches(firebaseUser.uid, (newMatches) => {
+            setMatches(newMatches);
+          });
+
+          // Keep the profile (and premium status) in sync with the database
+          unsubscribeProfile = subscribeToProfile(firebaseUser.uid, (freshProfile) => {
+            if (freshProfile) {
+              setProfile(freshProfile);
+              setNeedsOnboarding(!freshProfile.fullName || !freshProfile.age || !freshProfile.gender || !freshProfile.location || freshProfile.photos.length === 0 || !freshProfile.languages || freshProfile.languages.length === 0);
+            }
+          });
+        } catch (err) {
+          console.error("Auth state initialization error:", err);
+          setProfile(null);
+          setMatches([]);
+        }
+      } else {
+        setProfile(null);
+        setMatches([]);
+        setNeedsOnboarding(false);
+      }
+
+      setLoading(false);
+    };
+
+    const unsubscribe = auth.onAuthStateChanged(handleAuthStateChange);
+
+    return () => {
+      unsubscribe();
+      if (unsubscribeMatches) unsubscribeMatches();
+      if (unsubscribeProfile) unsubscribeProfile();
+    };
+  }, [setAuthenticated, setIdToken, setMatches, setProfile]);
+
+  const signIn = async (email: string, password: string) => {
+    if (!auth) throw new Error("Auth not configured");
+    await signInWithEmailAndPassword(auth, email, password);
+  };
+
+  const signUp = async (email: string, password: string, name: string) => {
+    if (!auth) throw new Error("Auth not configured");
+    pendingSignUpName.current = name;
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    await updateProfile(cred.user, { displayName: name });
+  };
+
+  const signInWithGoogle = async () => {
+    if (!auth || !googleProvider) throw new Error("Auth not configured");
+    if (Capacitor.isNativePlatform()) {
+      const result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+      if (!result.credential?.idToken) {
+        throw new Error("No ID token returned from Google Sign-In");
+      }
+      const credential = GoogleAuthProvider.credential(result.credential.idToken);
+      await signInWithCredential(auth, credential);
+    } else {
+      await signInWithPopup(auth, googleProvider);
+    }
+  };
+
+  const getSignInMethods = async (email: string) => {
+    if (!auth) return [];
+    try {
+      return await fetchSignInMethodsForEmail(auth, email);
+    } catch {
+      return [];
+    }
+  };
+
+  // Links a Google sign-in attempt to an existing password account so the
+  // same email never creates two separate accounts.
+  const linkGoogleWithPassword = async (email: string, password: string, googleCredential: AuthCredential) => {
+    if (!auth) throw new Error("Auth not configured");
+    const cred = await signInWithCredential(auth, EmailAuthProvider.credential(email, password));
+    await linkWithCredential(cred.user, googleCredential);
+  };
+
+  const sendVerificationEmail = async () => {
+    if (!auth?.currentUser) throw new Error("Not signed in");
+    await sendEmailVerification(auth.currentUser);
+  };
+
+  const resetPassword = async (email: string) => {
+    if (!auth) throw new Error("Auth not configured");
+    await sendPasswordResetEmail(auth, email);
+  };
+
+  const reloadUser = async () => {
+    if (!auth?.currentUser) return;
+    await auth.currentUser.reload();
+    setUser(auth.currentUser);
+  };
+
+  // Re-auths with the current password, then updates it. Required by
+  // Firebase for sensitive operations when the token is older than ~5 min.
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    if (!auth?.currentUser) throw new Error("Not signed in");
+    if (!auth.currentUser.email) throw new Error("No email on account");
+    await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, currentPassword));
+    await updatePassword(auth.currentUser, newPassword);
+  };
+
+  const signOutUser = async () => {
+    if (!auth) return;
+    await firebaseSignOut(auth);
+    reset();
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        needsOnboarding,
+        signIn,
+        signUp,
+        signInWithGoogle,
+        signOut: signOutUser,
+        sendVerificationEmail,
+        reloadUser,
+        resetPassword,
+        getSignInMethods,
+        linkGoogleWithPassword,
+        changePassword,
+      }}
+    >
+      {inAppToast && (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => {
+            router.push(`/chat?match=${encodeURIComponent(inAppToast.matchId)}`);
+            setInAppToast(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              router.push(`/chat?match=${encodeURIComponent(inAppToast.matchId)}`);
+              setInAppToast(null);
+            }
+          }}
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[92%] max-w-md bg-[#1A1A1A]/95 text-white backdrop-blur-xl border border-[#D4AF37]/50 shadow-2xl rounded-2xl p-3.5 flex items-center gap-3.5 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+        >
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#F3E0A8] to-[#AA820A] flex items-center justify-center shrink-0 shadow-md">
+            <Image src="/logo.png" alt="Meetzo" width={26} height={26} className="object-contain" priority />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-[#F3E0A8] tracking-wide">Meetzo • {inAppToast.senderName}</p>
+              <span className="text-[10px] text-white/50">Just now</span>
+            </div>
+            <p className="text-sm text-white/90 truncate font-medium mt-0.5">{inAppToast.preview}</p>
+          </div>
+        </div>
+      )}
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used within AuthProvider");
+  return context;
+}

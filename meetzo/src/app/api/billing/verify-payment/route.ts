@@ -1,0 +1,66 @@
+import { NextRequest, NextResponse } from "next/server";
+import { isRazorpayConfigured, verifyPaymentSignature, activatePremiumForOrder } from "@/lib/billing";
+import { isValidPlanId, PLANS_BY_ID } from "@/lib/plans";
+import { recordPayment } from "@/lib/server/workerInternal";
+
+interface VerifyPaymentBody {
+  razorpay_order_id?: unknown;
+  razorpay_payment_id?: unknown;
+  razorpay_signature?: unknown;
+  uid?: unknown;
+  planId?: unknown;
+}
+
+const MAX_LENGTH = 256;
+
+export async function POST(req: NextRequest) {
+  if (!isRazorpayConfigured()) {
+    return NextResponse.json({ error: "Billing is not configured." }, { status: 503 });
+  }
+
+  try {
+    const body = (await req.json().catch(() => null)) as VerifyPaymentBody | null;
+    const orderId = typeof body?.razorpay_order_id === "string" ? body.razorpay_order_id.trim() : "";
+    const paymentId = typeof body?.razorpay_payment_id === "string" ? body.razorpay_payment_id.trim() : "";
+    const signature = typeof body?.razorpay_signature === "string" ? body.razorpay_signature.trim() : "";
+    const uid = typeof body?.uid === "string" ? body.uid.trim() : "";
+    const planId = typeof body?.planId === "string" ? body.planId.trim() : "";
+
+    if (!orderId || orderId.length > MAX_LENGTH
+      || !paymentId || paymentId.length > MAX_LENGTH
+      || !signature || signature.length > MAX_LENGTH
+      || !uid || uid.length > MAX_LENGTH
+      || !isValidPlanId(planId)) {
+      return NextResponse.json({ error: "Missing or invalid fields" }, { status: 400 });
+    }
+
+    if (!verifyPaymentSignature(orderId, paymentId, signature)) {
+      return NextResponse.json({ error: "Invalid payment signature" }, { status: 400 });
+    }
+
+    const result = await activatePremiumForOrder(orderId);
+
+    if (result.uid !== uid || result.planId !== planId) {
+      return NextResponse.json({ error: "Payment does not match the request" }, { status: 403 });
+    }
+
+    const plan = PLANS_BY_ID[planId];
+    const amount = plan?.amount ?? 0;
+
+    void recordPayment({
+      uid,
+      orderId,
+      rzpPaymentId: paymentId,
+      amount,
+      currency: "INR",
+      planId,
+      planName: plan?.label || planId,
+      status: "captured",
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("Verify payment error:", err);
+    return NextResponse.json({ error: "Verification failed" }, { status: 500 });
+  }
+}

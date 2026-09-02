@@ -1,0 +1,177 @@
+import { NextResponse } from "next/server";
+import { verifyFirebaseToken } from "@/lib/server/verifyToken";
+
+const FIREBASE_PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "meetzo-21573";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+const RESEND_FROM = process.env.RESEND_FROM || "Meetzo <no-reply@meetzo.online>";
+
+export async function POST(req: Request) {
+  const authHeader = req.headers.get("authorization") || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (!token) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const uid = await verifyFirebaseToken(token, FIREBASE_PROJECT_ID);
+  // Enforce the env-based UID list only when configured; otherwise let the
+  // API worker's ADMIN_UIDS decide (it gates the profile fetch below).
+  const configuredAdmins = (process.env.ADMIN_UIDS || process.env.NEXT_PUBLIC_ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!uid || (configuredAdmins.length > 0 && !configuredAdmins.includes(uid))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  let body: { uids?: string[]; emails?: string[]; subject?: string; message?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const uids = Array.isArray(body.uids) ? body.uids.filter(Boolean) : [];
+  const customEmails = Array.isArray(body.emails)
+    ? body.emails
+        .map((e) => (e || "").trim().toLowerCase())
+        .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+    : [];
+  const subject = (body.subject || "").trim().slice(0, 200);
+  const message = (body.message || "").trim().slice(0, 10000);
+  if ((uids.length === 0 && customEmails.length === 0) || !subject || !message) {
+    return NextResponse.json({ error: "uids or emails, subject and message required" }, { status: 400 });
+  }
+  if (!RESEND_API_KEY) {
+    return NextResponse.json({ error: "Resend not configured (RESEND_API_KEY missing)" }, { status: 500 });
+  }
+
+  // Pull recipient emails from the API worker (server-side, admin-gated) for
+  // selected users, and merge with any custom emails provided directly.
+  let emails: string[] = [...customEmails];
+  if (uids.length > 0) {
+    const profilesRes = await fetch(`${API_URL}/api/admin/profiles?limit=1000`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!profilesRes.ok) {
+      return NextResponse.json({ error: "Failed to load users" }, { status: 502 });
+    }
+    const profiles = (await profilesRes.json()) as Array<{ uid: string; email: string | null }>;
+    emails = [
+      ...emails,
+      ...profiles
+        .filter((p) => uids.includes(p.uid) && p.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email))
+        .map((p) => p.email as string),
+    ];
+  }
+  emails = Array.from(new Set(emails));
+
+  if (emails.length === 0) {
+    return NextResponse.json({ error: "No valid recipient emails found (selected users may not have an email stored yet)" }, { status: 400 });
+  }
+
+  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#fff8f0;border-radius:16px">
+    <h2 style="color:#e11d48;margin:0 0 12px">${escapeHtml(subject)}</h2>
+    <p style="color:#333;line-height:1.6;white-space:pre-wrap">${escapeHtml(message)}</p>
+    <hr style="border:none;border-top:1px solid #eee;margin:24px 0" />
+    <p style="color:#999;font-size:12px;margin:0">— Meetzo Team</p>
+  </div>`;
+
+  // PRIVACY FIX: NEVER put multiple recipients into a single email's 'to' field.
+  // Instead, send isolated individual emails per user via Resend's batch endpoint
+  // (chunks of max 100 emails per request) so each user only sees their own email address.
+  const BATCH_SIZE = 100;
+  let totalSent = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < emails.length; i += BATCH_SIZE) {
+    const chunk = emails.slice(i, i + BATCH_SIZE);
+
+    if (chunk.length === 1) {
+      // Single email request
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${RESEND_API_KEY}`,
+        },
+        body: JSON.stringify({
+          from: RESEND_FROM,
+          to: chunk[0],
+          subject,
+          html,
+        }),
+      });
+
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        errors.push(`Failed to send to ${chunk[0]}: ${detail.slice(0, 150)}`);
+      } else {
+        totalSent += 1;
+      }
+    } else {
+      // Batch emails request (each item has its own separate isolated 'to')
+      const batchPayload = chunk.map((toEmail) => ({
+        from: RESEND_FROM,
+        to: toEmail,
+        subject,
+        html,
+      }));
+
+      const res = await fetch("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${RESEND_API_KEY}`,
+        },
+        body: JSON.stringify(batchPayload),
+      });
+
+      if (!res.ok) {
+        // If batch endpoint returns an error, fallback to individual concurrent requests
+        const detail = await res.text().catch(() => "");
+        console.warn("Resend batch API failed, falling back to individual sends:", detail);
+
+        const individualResults = await Promise.allSettled(
+          chunk.map(async (toEmail) => {
+            const singleRes = await fetch("https://api.resend.com/emails", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${RESEND_API_KEY}`,
+              },
+              body: JSON.stringify({
+                from: RESEND_FROM,
+                to: toEmail,
+                subject,
+                html,
+              }),
+            });
+            if (!singleRes.ok) {
+              const errTxt = await singleRes.text().catch(() => "");
+              throw new Error(`${toEmail}: ${errTxt.slice(0, 100)}`);
+            }
+            return true;
+          })
+        );
+
+        individualResults.forEach((r) => {
+          if (r.status === "fulfilled") totalSent += 1;
+          else errors.push(r.reason instanceof Error ? r.reason.message : "Failed single send");
+        });
+      } else {
+        totalSent += chunk.length;
+      }
+    }
+  }
+
+  if (totalSent === 0 && errors.length > 0) {
+    return NextResponse.json({ error: `Failed to send emails: ${errors[0]}` }, { status: 502 });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    sent: totalSent,
+    total: emails.length,
+    failed: errors.length > 0 ? errors.length : undefined,
+  });
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+}

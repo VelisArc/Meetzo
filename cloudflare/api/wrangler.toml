@@ -1,0 +1,30 @@
+# Meetzo API Worker — D1 + R2 backend
+# Deploy: cd cloudflare/api && npx wrangler deploy
+# Dev:    cd cloudflare/api && npx wrangler dev
+
+name = "meetzo-api"
+main = "worker.ts"
+compatibility_date = "2026-08-17"
+
+[vars]
+FIREBASE_PROJECT_ID = "meetzo-21573"
+R2_PUBLIC_URL = "https://pub-7bb9da87a52a46ff9b058c9269ee2d6b.r2.dev"
+# Comma-separated Firebase UIDs with admin access — only the owner
+ADMIN_UIDS = "LfskuLOhHPdFf0ujioomS9F4LZH2"
+
+# ⚠️  SECRETS — set these via `wrangler secret put`, NOT in this file!
+# Run the following commands to configure secrets:
+#   npx wrangler secret put INTERNAL_SECRET
+#   npx wrangler secret put VAPID_PUBLIC_KEY
+#   npx wrangler secret put VAPID_PRIVATE_KEY
+
+# D1 database binding — replace <placeholder> after creating the database
+[[d1_databases]]
+binding = "DB"
+database_name = "meetzo-db"
+database_id = "e350751c-e5e5-4ae8-9ede-532674e66174"
+
+# R2 bucket binding — replace <placeholder> after creating the bucket
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "meetzo-photos"

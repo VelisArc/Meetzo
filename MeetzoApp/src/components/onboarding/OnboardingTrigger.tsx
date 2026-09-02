@@ -1,0 +1,217 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { usePathname } from "@/i18n/navigation";
+import { useAuth } from "@/components/AuthProvider";
+import { useOnboarding } from "@/components/onboarding/OnboardingContext";
+import { useAppStore } from "@/lib/store";
+import { useFiltersStore } from "@/lib/filters";
+import { getProfile, updateProfile, uploadPhoto } from "@/lib/database";
+import { savePendingProfile, clearPendingProfile } from "@/lib/profileBackup";
+import { createDefaultProfile, type UserProfile } from "@/types/profile";
+
+function dataUrlToFile(dataUrl: string, filename = "photo.jpg"): File {
+  const arr = dataUrl.split(",");
+  const mime = arr[0].match(/:(.*?);/)?.[1] || "image/jpeg";
+  const bstr = atob(arr[1] || "");
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) {
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+  return new File([u8arr], filename, { type: mime });
+}
+
+export default function OnboardingTrigger() {
+  const pathname = usePathname();
+  const { user, needsOnboarding, loading } = useAuth();
+  const { isOpen, openOnboarding, closeOnboarding, data, setCompleteHandler } = useOnboarding();
+  const { setProfile } = useAppStore();
+  const { setOnboardingFilters } = useFiltersStore();
+  const dataRef = useRef(data);
+  const completingRef = useRef(false);
+
+  // Keep data ref updated
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+
+  // If user signs out or navigates to /auth, close onboarding immediately
+  useEffect(() => {
+    if (!user || pathname === "/auth") {
+      if (isOpen) {
+        closeOnboarding();
+      }
+    }
+  }, [user, pathname, isOpen, closeOnboarding]);
+
+  // Open onboarding whenever the user's profile is incomplete.
+  // Locked while completing to prevent race-condition reopens.
+  useEffect(() => {
+    if (loading || !user || pathname === "/auth" || completingRef.current) return;
+    if (needsOnboarding && !isOpen) {
+      openOnboarding();
+    }
+  }, [loading, needsOnboarding, isOpen, user, pathname, openOnboarding]);
+
+  // Register completion handler immediately and on every data/user change
+  useEffect(() => {
+    if (!user) return;
+
+    const handleComplete = async () => {
+      completingRef.current = true;
+      try {
+        const currentData = dataRef.current;
+        const age = currentData.age ? parseInt(currentData.age, 10) : NaN;
+        const fullName = (currentData.fullName || "").trim();
+        const gender = currentData.gender;
+        const location = (currentData.location || "").trim();
+        const photos = currentData.photos || [];
+        const languages = currentData.languages || [];
+
+        // NEVER save defaults when a mandatory field is missing. Stale or
+        // corrupted progress used to complete with blank data, persisting
+        // junk ("User", 18, man, India, no photos) and re-triggering the
+        // onboarding loop. Abort and keep the modal open with all filled
+        // data intact so the user can complete the missing step.
+        if (!fullName || !Number.isFinite(age) || age < 18 || age > 99 || !gender || !location || photos.length === 0 || languages.length === 0) {
+          console.error("Onboarding aborted: mandatory fields missing/invalid", {
+            fullName, age, gender, location, photoCount: photos.length, languageCount: languages.length
+          });
+          throw new Error("Please complete all required onboarding steps");
+        }
+
+        // Upload photos to R2 storage
+        const photoUrls: string[] = [];
+        for (let i = 0; i < photos.length; i++) {
+          const photo = photos[i];
+          if (photo.startsWith("http")) {
+            photoUrls.push(photo);
+          } else if (photo.startsWith("data:")) {
+            try {
+              const file = dataUrlToFile(photo, `photo-${Date.now()}-${i}.jpg`);
+              const url = await uploadPhoto(user.uid, file);
+              if (url && !url.startsWith("blob:")) {
+                photoUrls.push(url);
+              }
+            } catch (photoErr) {
+              console.error("Photo upload error:", photoErr);
+            }
+          }
+        }
+
+        // At least one real photo is mandatory — if every upload failed, keep the
+        // modal open instead of saving an empty gallery.
+        if (photoUrls.length === 0 && !photos.some((p) => p.startsWith("http"))) {
+          console.error("Onboarding aborted: photo upload failed");
+          throw new Error("Photo upload failed — please try again");
+        }
+
+        const finalPhotos = photoUrls.length > 0 ? photoUrls : photos;
+        const finalLanguages = languages;
+        const finalLookingFor = (currentData.lookingFor || "everyone") as UserProfile["lookingFor"];
+        const finalAgeMin = currentData.ageMin ?? 18;
+        const finalAgeMax = currentData.ageMax ?? 60;
+
+        // Build profile updates — mandatory fields are guaranteed non-empty
+        // by the guard above, so no fake defaults can ever reach the DB.
+        const updates: Partial<UserProfile> = {
+          fullName,
+          age,
+          gender: gender as UserProfile["gender"],
+          lookingFor: finalLookingFor,
+          ageMin: finalAgeMin,
+          ageMax: finalAgeMax,
+          location,
+          city: currentData.city || "",
+          latitude: currentData.latitude ?? null,
+          longitude: currentData.longitude ?? null,
+          photos: finalPhotos,
+          bio: currentData.bio || "",
+          height: currentData.height,
+          occupation: currentData.occupation || "",
+          education: currentData.education || "",
+          interests: currentData.interests || [],
+          favorites: currentData.favorites || [],
+          languages: finalLanguages as UserProfile["languages"],
+          smoking: (currentData.smoking || "prefer_not_to_say") as UserProfile["smoking"],
+          drinking: (currentData.drinking || "prefer_not_to_say") as UserProfile["drinking"],
+          exercise: (currentData.exercise || "sometimes") as UserProfile["exercise"],
+          diet: (currentData.diet || "omnivore") as UserProfile["diet"],
+          chronotype: (currentData.chronotype || "unsure") as UserProfile["chronotype"],
+          kids: (currentData.kids || "not_sure") as UserProfile["kids"],
+          politics: (currentData.politics || "not_political") as UserProfile["politics"],
+          religion: (currentData.religion || "prefer_not_to_say") as UserProfile["religion"],
+          ethnicity: (currentData.ethnicity || "prefer_not_to_say") as UserProfile["ethnicity"],
+          zodiac: (currentData.zodiac || "aries") as UserProfile["zodiac"],
+        };
+
+        // Construct full profile object and set it directly in Zustand store so
+        // needsOnboarding becomes false SYNCHRONOUSLY before modal closes!
+        const existing = useAppStore.getState().profile || createDefaultProfile(user.uid, user.email, user.displayName);
+        const mergedProfile: UserProfile = {
+          ...existing,
+          ...updates,
+          uid: user.uid,
+          updatedAt: new Date().toISOString(),
+        };
+
+        setProfile(mergedProfile);
+
+        // Keep local backup so popup never returns on refresh
+        savePendingProfile(user.uid, updates);
+
+        // Save default filter preferences
+        setOnboardingFilters(
+          user.uid,
+          finalLookingFor,
+          finalAgeMin,
+          finalAgeMax
+        );
+
+        // Save to Database. Only trust the server copy if the mandatory fields
+        // actually persisted — a stale/incomplete row must never overwrite the
+        // complete local profile, otherwise needsOnboarding flips back to true
+        // and the modal reopens (the "onboarding loop").
+        try {
+          await updateProfile(user.uid, updates);
+          const updatedProfile = await getProfile(user.uid, true);
+          const serverComplete = Boolean(
+            updatedProfile &&
+            updatedProfile.fullName &&
+            updatedProfile.age &&
+            updatedProfile.gender &&
+            updatedProfile.location &&
+            updatedProfile.photos.length > 0 &&
+            updatedProfile.languages &&
+            updatedProfile.languages.length > 0
+          );
+          if (serverComplete) {
+            setProfile(updatedProfile);
+            clearPendingProfile(user.uid);
+          } else {
+            savePendingProfile(user.uid, updates);
+          }
+        } catch (dbErr) {
+          console.error("DB save failed, but local store updated:", dbErr);
+          savePendingProfile(user.uid, updates);
+        }
+      } catch (err) {
+        console.error("Failed to save onboarding data:", err);
+        // Rethrow so completeOnboarding keeps the modal open (and the
+        // filled data intact) instead of closing and re-opening.
+        throw err;
+      } finally {
+        setTimeout(() => {
+          completingRef.current = false;
+        }, 1000);
+      }
+    };
+
+    // Safe to pass the handler directly: the context stores it in a ref, not
+    // useState, so it is never invoked as an updater.
+    setCompleteHandler(handleComplete);
+  }, [user, data, setCompleteHandler, setProfile, setOnboardingFilters]);
+
+  return null;
+}
