@@ -58,6 +58,7 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  experimental: { outputFileTracingRoot: require('path').join(__dirname, '../') },
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
