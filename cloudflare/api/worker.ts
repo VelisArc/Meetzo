@@ -551,6 +551,8 @@ export default {
             snake[sk] = JSON.stringify(v);
           } else if (typeof v === "boolean") {
             snake[sk] = v ? 1 : 0;
+          } else if (typeof v === "string") {
+            snake[sk] = v.substring(0, 1000); // Cap string fields at 1000 characters for safety
           } else {
             snake[sk] = v;
           }
@@ -1403,65 +1405,7 @@ export default {
         return json({ ok: true, id }, 200, origin);
       }
 
-      // ── Admin: Cleanup dummy/test accounts ───────────────────────────────────
-      if (method === "POST" && path === "/api/admin/cleanup-dummy") {
-        const auth = await requireAdmin(request, env);
-        if (auth instanceof Response) return auth;
 
-        const body = (await request.json().catch(() => ({}))) as { keepUids?: string[]; keepEmails?: string[] };
-        const keepUids = new Set([
-          ...(env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean),
-          ...(body.keepUids || []),
-        ]);
-        const keepEmails = new Set(
-          (body.keepEmails || []).map((e) => e.trim().toLowerCase()).filter(Boolean)
-        );
-
-        const all = await env.DB.prepare("SELECT uid, full_name, email, photos, created_at FROM profiles").all<ProfileRow>();
-        const toDelete: Array<{ uid: string; name: string; email: string | null }> = [];
-
-        const DUMMY_NAMES = new Set(["test", "test user", "demo", "demo user", "sample", "sample user", "dummy", "fake", "anonymous", "new user"]);
-
-        for (const p of rows(all)) {
-          if (keepUids.has(p.uid)) continue;
-          if (p.email && keepEmails.has(p.email.toLowerCase())) continue;
-
-          const name = (p.full_name || "").trim().toLowerCase();
-          const email = (p.email || "").trim().toLowerCase();
-          const photos = p.photos ? parseJsonArray(p.photos) : [];
-
-          const isDummy =
-            DUMMY_NAMES.has(name) ||
-            email.includes("test") ||
-            email.includes("dummy") ||
-            email.includes("example.com") ||
-            email.endsWith("@fake.com") ||
-            (!p.full_name && photos.length === 0) ||
-            (name === "user" && photos.length === 0);
-
-          if (isDummy) {
-            toDelete.push({ uid: p.uid, name: p.full_name || "(empty)", email: p.email });
-          }
-        }
-
-        if (toDelete.length > 0) {
-          for (const item of toDelete) {
-            await env.DB.batch([
-              env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(item.uid),
-              env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(item.uid, item.uid),
-              env.DB.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(item.uid, item.uid),
-              env.DB.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(item.uid, item.uid),
-              env.DB.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(item.uid, item.uid),
-              env.DB.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(item.uid, item.uid),
-              env.DB.prepare("DELETE FROM feedback WHERE uid = ?").bind(item.uid),
-              env.DB.prepare("DELETE FROM login_logs WHERE uid = ?").bind(item.uid),
-              env.DB.prepare("DELETE FROM matches WHERE users LIKE ?").bind(`%"${item.uid}"%`),
-            ]);
-          }
-        }
-
-        return json({ ok: true, deletedCount: toDelete.length, deleted: toDelete }, 200, origin);
-      }
 
       // ── Admin: full user report card (details + history) ─────────────
       if (method === "GET" && path === "/api/admin/user-detail") {
