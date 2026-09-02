@@ -1,47 +1,55 @@
 {
-    "name":  "meetzo",
-    "version":  "1.0.0",
-    "private":  true,
-    "engines":  {
-                    "node":  "22.x"
-                },
-    "scripts":  {
-                    "dev":  "next dev",
-                    "build":  "npx rimraf .next && next build",
-                    "start":  "next start",
-                    "lint":  "eslint",
-                    "cleanup:auth":  "node scripts/cleanup-firebase-auth.mjs",
-                    "cleanup:auth:confirm":  "node scripts/cleanup-firebase-auth.mjs --confirm",
-                    "cleanup:storage":  "node scripts/cleanup-storage.mjs",
-                    "cleanup:storage:confirm":  "node scripts/cleanup-storage.mjs --confirm",
-                    "scan:bots":  "node scripts/scan-bots.mjs",
-                    "cleanup:bots":  "node scripts/cleanup-bots.mjs"
-                },
-    "dependencies":  {
-                         "@tailwindcss/postcss":  "^4.3.0",
-                         "@vercel/analytics":  "^2.0.1",
-                         "firebase":  "^12.17.1",
-                         "firebase-admin":  "12.7.0",
-                         "framer-motion":  "^12.38.0",
-                         "lucide-react":  "^1.14.0",
-                         "next":  "15.2.6",
-                         "next-intl":  "^4.13.6",
-                         "razorpay":  "^2.9.6",
-                         "react":  "19.2.6",
-                         "react-dom":  "19.2.6",
-                         "sharp":  "^0.34.5",
-                         "tailwindcss":  "^4.3.0",
-                         "web-push":  "^3.6.7",
-                         "zustand":  "^5.0.12"
-                     },
-    "devDependencies":  {
-                            "@types/node":  "^20",
-                            "@types/react":  "^19",
-                            "@types/react-dom":  "^19",
-                            "@types/web-push":  "^3.6.4",
-                            "dotenv":  "^17.4.2",
-                            "eslint":  "^9",
-                            "eslint-config-next":  "15.2.6",
-                            "typescript":  "^5"
-                        }
+  "name": "meetzo",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "npx rimraf .next && next build",
+    "start": "next start",
+    "lint": "eslint",
+    "cleanup:auth": "node scripts/cleanup-firebase-auth.mjs",
+    "cleanup:auth:confirm": "node scripts/cleanup-firebase-auth.mjs --confirm",
+    "cleanup:storage": "node scripts/cleanup-storage.mjs",
+    "cleanup:storage:confirm": "node scripts/cleanup-storage.mjs --confirm",
+    "scan:bots": "node scripts/scan-bots.mjs",
+    "cleanup:bots": "node scripts/cleanup-bots.mjs",
+    "build:android": "cross-env CAPACITOR_BUILD=true npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/keyboard": "^7.0.0",
+    "@capacitor/push-notifications": "^7.0.7",
+    "@tailwindcss/postcss": "^4.3.0",
+    "@vercel/analytics": "^2.0.1",
+    "firebase": "^12.17.1",
+    "firebase-admin": "12.7.0",
+    "framer-motion": "^12.38.0",
+    "lucide-react": "^1.39.0",
+    "next": "15.2.6",
+    "next-intl": "^4.13.6",
+    "razorpay": "^2.9.6",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "sharp": "^0.34.5",
+    "tailwindcss": "^4.3.0",
+    "web-push": "^3.6.7",
+    "zustand": "^5.0.12"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
+    "cross-env": "^7.0.3",
+    "dotenv": "^17.4.2",
+    "eslint": "^9",
+    "eslint-config-next": "15.2.6",
+    "typescript": "^5"
+  }
 }

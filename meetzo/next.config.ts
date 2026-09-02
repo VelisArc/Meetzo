@@ -57,13 +57,18 @@ const securityHeaders = [
   },
 ];
 
+const isCapacitor = process.env.CAPACITOR_BUILD === "true";
+
 const nextConfig: NextConfig = {
+  output: isCapacitor ? "export" : undefined,
+  pageExtensions: isCapacitor ? ["tsx", "jsx"] : ["tsx", "ts", "jsx", "js"],
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
   eslint: { ignoreDuringBuilds: true },
   typescript: { ignoreBuildErrors: true },
   images: {
+    unoptimized: isCapacitor,
     formats: ['image/webp', 'image/avif'],
     minimumCacheTTL: 60,
     remotePatterns: [
