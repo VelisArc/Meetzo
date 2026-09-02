@@ -7,7 +7,7 @@
                 },
     "scripts":  {
                     "dev":  "next dev",
-                    "build":  "npx rimraf .next \u0026\u0026 next build",
+                    "build":  "npx rimraf .next && next build",
                     "start":  "next start",
                     "lint":  "eslint",
                     "cleanup:auth":  "node scripts/cleanup-firebase-auth.mjs",
