@@ -6,3 +6,5 @@ export default createMiddleware(routing);
 export const config = {
   matcher: ["/((?!api|_next|.*\\..*).*)"],
 };
+
+// Cache bust: Fix Vercel middleware.js.nft.json missing error
