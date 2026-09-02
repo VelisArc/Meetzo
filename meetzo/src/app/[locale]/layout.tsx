@@ -39,7 +39,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Meetzo — Find Your Match & Meaningful Connections",
+    default: "Meetzo â€” Find Your Match & Meaningful Connections",
     template: "%s | Meetzo",
   },
   description: "Discover genuine connections, verified profiles, and end-to-end encrypted chats on Meetzo. Swipe, match, and date on the luxury social discovery platform.",
@@ -86,7 +86,7 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
   },
   openGraph: {
-    title: "Meetzo — Find Your Match & Meaningful Connections",
+    title: "Meetzo â€” Find Your Match & Meaningful Connections",
     description: "Discover genuine connections, verified profiles, and end-to-end encrypted chats on Meetzo. Swipe, match, and date on the luxury social platform.",
     type: "website",
     siteName: "Meetzo",
@@ -102,13 +102,13 @@ export const metadata: Metadata = {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Meetzo — Find Your Match",
+        alt: "Meetzo â€” Find Your Match",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Meetzo — Find Your Match & Meaningful Connections",
+    title: "Meetzo â€” Find Your Match & Meaningful Connections",
     description: "Discover genuine connections, verified profiles, and end-to-end encrypted chats on Meetzo. Swipe, match, and date on the luxury social platform.",
     images: ["/logo.png", "/twitter-image"],
   },

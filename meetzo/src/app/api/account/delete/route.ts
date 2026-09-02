@@ -4,7 +4,7 @@ import { rateLimit } from "@/lib/server/rateLimit";
 
 // Permanently deletes the Firebase auth user.
 // The D1 profile data / R2 photos are removed by the client (deleteAccountData)
-// via the Cloudflare Worker API before this call — the Firebase auth record
+// via the Cloudflare Worker API before this call â€” the Firebase auth record
 // must be removed server-side, since the client SDK cannot delete users.
 
 const APP_NAME = "account-delete";
