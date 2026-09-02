@@ -111,7 +111,7 @@ export default function PremiumPage() {
         setProcessing(false);
         return;
       }
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ""}/api/billing/create-order`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || ""}/api/billing/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -134,7 +134,7 @@ export default function PremiumPage() {
         description: desc,
         order_id: data.orderId,
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-          const verifyRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ""}/api/billing/verify-payment`, {
+          const verifyRes = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || ""}/api/billing/verify-payment`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -182,7 +182,7 @@ export default function PremiumPage() {
     setCouponValidating(true);
     setCouponMsg(null);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ""}/api/billing/validate-coupon`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || ""}/api/billing/validate-coupon`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code, planId: selectedPlan }),
@@ -215,7 +215,7 @@ export default function PremiumPage() {
         return;
       }
 
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ""}/api/billing/create-order`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || ""}/api/billing/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId: packId, uid: user.uid }),
@@ -232,7 +232,7 @@ export default function PremiumPage() {
         description: pack ? pack.label : "Top-up pack",
         order_id: data.orderId,
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-          const verifyRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ""}/api/billing/verify-payment`, {
+          const verifyRes = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL || ""}/api/billing/verify-payment`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

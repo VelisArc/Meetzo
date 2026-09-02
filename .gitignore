@@ -14,3 +14,14 @@ next-env.d.ts
 **/.wrangler/
 .github/
 
+
+# Mobile Build Artifacts
+*.apk
+*.aab
+MeetzoApp/android/app/build/
+MeetzoApp/android/build/
+MeetzoApp/android/.gradle/
+MeetzoApp/ios/App/App/build/
+MeetzoApp/ios/DerivedData/
+*.jks
+*.keystore
