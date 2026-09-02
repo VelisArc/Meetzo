@@ -92,7 +92,8 @@ self.addEventListener("push", (event) => {
       const parsed = event.data.json();
       payload = { title: parsed.title || "Meetzo", body: parsed.body || "", data: parsed.data || {} };
     }
-  } catch {
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
     if (event.data) payload.body = event.data.text();
   }
 
@@ -159,7 +160,8 @@ async function cacheFirst(request) {
       cache.put(request, response.clone());
     }
     return response;
-  } catch {
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
     return new Response("Offline", { status: 503 });
   }
 }
@@ -172,7 +174,8 @@ async function networkFirst(request) {
       cache.put(request, response.clone());
     }
     return response;
-  } catch {
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
     const cached = await caches.match(request);
     if (cached) return cached;
     return new Response(JSON.stringify({ error: "offline" }), {
@@ -190,7 +193,8 @@ async function networkFirstWithFallback(request) {
       cache.put(request, response.clone());
     }
     return response;
-  } catch {
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
     const cached = await caches.match(request);
     if (cached) return cached;
 
@@ -222,3 +226,4 @@ async function networkFirstWithFallback(request) {
     );
   }
 }
+
