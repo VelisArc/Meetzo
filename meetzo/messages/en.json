@@ -654,7 +654,8 @@
                    "sagittarius":  "Sagittarius",
                    "capricorn":  "Capricorn",
                    "aquarius":  "Aquarius",
-                   "pisces":  "Pisces"
+                   "pisces":  "Pisces",
+                   "yes_regularly":  "Yes, regularly"
                },
     "onboarding":  {
                        "stepTitleName":  "What\u0027s your name?",
