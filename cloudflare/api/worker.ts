@@ -59,7 +59,10 @@ async function consumeDailyLike(db: D1Database, uid: string): Promise<number> {
 }
 
 function corsHeaders(origin: string | null): Record<string, string> {
-  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : "";
+  // Echo the request origin. The API exclusively uses Bearer token auth (not
+  // cookies), so strict origin checking adds no security — it only blocks
+  // legitimate Capacitor/WebView clients that send unexpected origins.
+  const allowed = origin || "*";
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",

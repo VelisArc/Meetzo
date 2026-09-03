@@ -86,7 +86,7 @@ export default function OnboardingTrigger() {
           throw new Error("Please add at least one photo.");
         }
 
-        // Upload photos to R2 storage or fallback to base64 data URLs
+        // Upload photos to R2 storage — NO data:URL fallback to keep payload small
         const photoUrls: string[] = [];
         for (let i = 0; i < photos.length; i++) {
           const photo = photos[i];
@@ -96,14 +96,12 @@ export default function OnboardingTrigger() {
             try {
               const file = dataUrlToFile(photo, `photo-${Date.now()}-${i}.jpg`);
               const url = await uploadPhoto(user.uid, file);
-              if (url && !url.startsWith("blob:")) {
+              if (url && url.startsWith("http")) {
                 photoUrls.push(url);
-              } else {
-                photoUrls.push(photo);
               }
+              // If upload returns null/blob/data — skip silently, don't bloat payload
             } catch (photoErr) {
-              console.warn("Photo upload warning, keeping local image:", photoErr);
-              photoUrls.push(photo);
+              console.warn("Photo upload failed, skipping:", photoErr);
             }
           } else if (photo.startsWith("blob:")) {
             try {
@@ -111,25 +109,18 @@ export default function OnboardingTrigger() {
               const blob = await blobRes.blob();
               const file = new File([blob], `photo-${Date.now()}-${i}.jpg`, { type: blob.type || "image/jpeg" });
               const url = await uploadPhoto(user.uid, file);
-              if (url && !url.startsWith("blob:")) {
+              if (url && url.startsWith("http")) {
                 photoUrls.push(url);
-              } else {
-                const dataUrl = await new Promise<string>((resolve) => {
-                  const reader = new FileReader();
-                  reader.onloadend = () => resolve((reader.result as string) || "");
-                  reader.readAsDataURL(blob);
-                });
-                if (dataUrl) photoUrls.push(dataUrl);
               }
             } catch (blobErr) {
-              console.warn("Blob photo conversion warning:", blobErr);
+              console.warn("Blob photo upload failed, skipping:", blobErr);
             }
           }
         }
 
-        const validPhotos = photoUrls.filter((p) => Boolean(p && typeof p === "string" && !p.startsWith("blob:")));
+        const validPhotos = photoUrls.filter((p) => Boolean(p && typeof p === "string" && p.startsWith("http")));
         if (validPhotos.length === 0) {
-          throw new Error("Please add at least one valid photo.");
+          throw new Error("Photo upload failed. Please check your internet and try again.");
         }
 
         const finalPhotos = validPhotos;
@@ -195,10 +186,8 @@ export default function OnboardingTrigger() {
           finalAgeMax
         );
 
-        // Save to Database. Only trust the server copy if the mandatory fields
-        // actually persisted — a stale/incomplete row must never overwrite the
-        // complete local profile, otherwise needsOnboarding flips back to true
-        // and the modal reopens (the "onboarding loop").
+        // Save to Database. If DB save fails, the user can still proceed —
+        // the pending profile backup will be retried on next app open.
         try {
           await updateProfile(user.uid, updates);
           const updatedProfile = await getProfile(user.uid, true);
@@ -219,9 +208,10 @@ export default function OnboardingTrigger() {
             savePendingProfile(user.uid, updates);
           }
         } catch (dbErr) {
-          console.error("DB save failed:", dbErr);
+          console.error("DB save failed, will retry on next app open:", dbErr);
           savePendingProfile(user.uid, updates);
-          throw dbErr;
+          // DO NOT re-throw — let the user proceed past onboarding.
+          // The pending profile will be synced on next app open.
         }
       } catch (err) {
         console.error("Failed to save onboarding data:", err);

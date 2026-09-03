@@ -671,20 +671,11 @@ export async function uploadPhoto(uid: string, file: File): Promise<string | nul
       clearTimeout(timer);
     }
   } catch (e) {
-    console.error("uploadPhoto API failed, using local fallback:", e);
+    console.error("uploadPhoto API failed:", e);
   }
-  // If remote upload failed, fallback to compressed Base64 data URL
-  // so the photo can still be displayed and saved in the database
-  try {
-    const small = await compressImage(file);
-    return await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve((reader.result as string) || "");
-      reader.readAsDataURL(small);
-    });
-  } catch {
-    return null;
-  }
+  // Return null — caller decides whether to retry or skip.
+  // NEVER fall back to data: URLs as they bloat profile payloads.
+  return null;
 }
 
 export async function uploadChatImage(_matchId: string, _messageId: string, file: File): Promise<string | null> {
