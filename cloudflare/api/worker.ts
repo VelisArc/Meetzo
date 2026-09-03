@@ -604,7 +604,14 @@ export default {
         if (body.byteLength === 0) return err("Empty file", 400, origin);
         if (body.byteLength > 15_000_000) return err("File exceeds 15MB limit", 413, origin);
 
-        const ALLOWED_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+        const ALLOWED_CONTENT_TYPES = [
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "image/gif",
+          "image/jpg",
+          "application/octet-stream",
+        ];
         if (!ALLOWED_CONTENT_TYPES.includes(contentType)) {
           return err("Invalid file type", 400, origin);
         }

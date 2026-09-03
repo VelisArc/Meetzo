@@ -1,6 +1,9 @@
 "use client";
 
-export type GpsErrorCode = "unsupported" | "permission" | "timeout" | "unavailable" | "low_accuracy";
+import { Capacitor } from "@capacitor/core";
+import { Geolocation } from "@capacitor/geolocation";
+
+export type GpsErrorCode = "unsupported" | "permission" | "timeout" | "unavailable" | "low_accuracy" | "gps_off";
 
 export class GpsError extends Error {
   code: GpsErrorCode;
@@ -34,6 +37,7 @@ const MAX_ACCURACY_METERS = 1000;
 const PINPOINT_ACCURACY_METERS = 100; // <= 100m is high precision GPS lock
 
 export function gpsSupported(): boolean {
+  if (Capacitor.isNativePlatform()) return true;
   return typeof navigator !== "undefined" && "geolocation" in navigator;
 }
 
@@ -47,9 +51,82 @@ export function formatAccuracy(meters: number): string {
 
 /**
  * Captures fresh, high-precision GPS position with maximum 1km accuracy limit.
- * Uses maximumAge: 0 to bypass stale/coarse IP caches and force real hardware GPS.
+ * Supports both Native Android/iOS via Capacitor Geolocation and Web Geolocation API.
+ * Accurately detects whether location permissions are granted and whether hardware GPS is turned ON.
  */
-export function getAccuratePosition(timeoutMs = 20000): Promise<GpsFix> {
+export async function getAccuratePosition(timeoutMs = 20000): Promise<GpsFix> {
+  // 1. Native Capacitor (Android / iOS)
+  if (Capacitor.isNativePlatform()) {
+    try {
+      // Step A: Check / Request Permissions
+      let permStatus: { location: string; coarseLocation?: string };
+      try {
+        permStatus = await Geolocation.checkPermissions();
+      } catch (checkErr: unknown) {
+        const msg = String(checkErr instanceof Error ? checkErr.message : checkErr || "").toLowerCase();
+        if (msg.includes("location services are not enabled") || msg.includes("disabled") || msg.includes("location service")) {
+          throw new GpsError("gps_off", "Device GPS / Location is turned OFF. Please turn ON Location in your phone's notification bar or Settings.");
+        }
+        permStatus = { location: "prompt" };
+      }
+
+      if (permStatus.location !== "granted" && permStatus.coarseLocation !== "granted") {
+        try {
+          const req = await Geolocation.requestPermissions({ permissions: ["location", "coarseLocation"] });
+          if (req.location === "denied" && req.coarseLocation === "denied") {
+            throw new GpsError("permission", "Location permission denied. Please allow location permissions for Meetzo in your device settings.");
+          }
+        } catch (reqErr: unknown) {
+          if (reqErr instanceof GpsError) throw reqErr;
+          const msg = String(reqErr instanceof Error ? reqErr.message : reqErr || "").toLowerCase();
+          if (msg.includes("location services are not enabled") || msg.includes("disabled") || msg.includes("location service")) {
+            throw new GpsError("gps_off", "Device GPS / Location is turned OFF. Please turn ON Location in your phone's notification bar or Settings.");
+          }
+          if (msg.includes("denied")) {
+            throw new GpsError("permission", "Location permission denied. Please allow location access in your device settings.");
+          }
+        }
+      }
+
+      // Step B: Fetch coordinates via native location provider
+      const pos = await Geolocation.getCurrentPosition({
+        enableHighAccuracy: true,
+        timeout: timeoutMs,
+        maximumAge: 0,
+      });
+
+      const acc = Math.round(pos.coords.accuracy || 0);
+      if (acc > MAX_ACCURACY_METERS) {
+        throw new GpsError(
+          "low_accuracy",
+          `Location accuracy is too low (${formatAccuracy(acc)}). Please ensure device GPS is turned ON for high precision.`,
+          acc
+        );
+      }
+
+      return {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: acc,
+        timestamp: pos.timestamp,
+      };
+    } catch (nativeErr: unknown) {
+      if (nativeErr instanceof GpsError) throw nativeErr;
+      const msg = String(nativeErr instanceof Error ? nativeErr.message : nativeErr || "").toLowerCase();
+      if (msg.includes("location services are not enabled") || msg.includes("disabled") || msg.includes("location service")) {
+        throw new GpsError("gps_off", "Device GPS / Location is turned OFF. Please turn ON Location in your phone's notification bar or Settings.");
+      }
+      if (msg.includes("denied") || msg.includes("permission")) {
+        throw new GpsError("permission", "Location permission denied. Please allow location access in settings.");
+      }
+      if (msg.includes("timeout")) {
+        throw new GpsError("timeout", "GPS signal timed out. Please check your GPS signal and try again.");
+      }
+      throw new GpsError("unavailable", nativeErr instanceof Error ? nativeErr.message : "Location unavailable on this device.");
+    }
+  }
+
+  // 2. Web Browser Geolocation
   return new Promise((resolve, reject) => {
     if (!gpsSupported()) {
       reject(new GpsError("unsupported", "Geolocation API not available"));
@@ -57,7 +134,7 @@ export function getAccuratePosition(timeoutMs = 20000): Promise<GpsFix> {
     }
 
     let bestFix: GpsFix | null = null;
-    let lastErrorCode: "permission" | "timeout" | "unavailable" | null = null;
+    let lastErrorCode: "permission" | "timeout" | "unavailable" | "gps_off" | null = null;
     let settled = false;
     let watchId: number | null = null;
     let deadline: ReturnType<typeof setTimeout> | null = null;
@@ -86,7 +163,7 @@ export function getAccuratePosition(timeoutMs = 20000): Promise<GpsFix> {
         bestFix = fix;
       }
 
-      // If we achieve pinpoint accuracy (<= 100m), resolve immediately
+      // If pinpoint accuracy (<= 100m) is achieved, resolve immediately
       if (fix.accuracy <= PINPOINT_ACCURACY_METERS) {
         settle(() => resolve(fix));
       }
@@ -97,59 +174,60 @@ export function getAccuratePosition(timeoutMs = 20000): Promise<GpsFix> {
         if (bestFix && bestFix.accuracy <= MAX_ACCURACY_METERS) {
           resolve(bestFix);
         } else if (bestFix) {
-          // Accuracy is worse than 1km (e.g. 5km, 50km, 100km IP estimate)
-          reject(new GpsError("low_accuracy", `Location accuracy too low (${formatAccuracy(bestFix.accuracy)}). Maximum 1km precision required. Please enable device GPS.`, bestFix.accuracy));
+          reject(new GpsError("low_accuracy", `Location accuracy too low (${formatAccuracy(bestFix.accuracy)}). Maximum 1km precision required. Please turn ON device GPS.`, bestFix.accuracy));
         } else if (lastErrorCode === "permission") {
-          reject(new GpsError("permission", "Location permission denied"));
-        } else if (lastErrorCode === "unavailable") {
-          reject(new GpsError("unavailable", "Location unavailable on this device"));
+          reject(new GpsError("permission", "Location permission denied. Please allow location access in your browser."));
+        } else if (lastErrorCode === "gps_off" || lastErrorCode === "unavailable") {
+          reject(new GpsError("gps_off", "Device GPS / Location is unavailable. Please turn ON Location in your device settings."));
         } else {
-          reject(new GpsError("timeout", "No high-accuracy GPS fix received in time"));
+          reject(new GpsError("timeout", "GPS signal timed out. Please check your GPS signal and try again."));
         }
       });
     };
 
     const geoOptions: PositionOptions = {
       enableHighAccuracy: true,
-      maximumAge: 0, // Force fresh real-time satellite/Wi-Fi fix; never use coarse cached IP
+      maximumAge: 0,
       timeout: Math.max(8000, Math.min(timeoutMs, 15000)),
     };
 
-    // 1. Single-shot immediate request
+    // Single-shot immediate request
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         recordFix(pos);
         if (pos.coords.accuracy <= MAX_ACCURACY_METERS && !watchId) {
-          // If within 1km, wait up to 3s for watchPosition to refine to pinpoint
           setTimeout(() => {
             if (!settled && bestFix && bestFix.accuracy <= MAX_ACCURACY_METERS) {
               settle(() => resolve(bestFix!));
             }
-          }, 3000);
+          }, 2500);
         }
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
           lastErrorCode = "permission";
-          settle(() => reject(new GpsError("permission", "Location permission denied")));
+          settle(() => reject(new GpsError("permission", "Location permission denied. Please allow location access.")));
           return;
         }
-        if (err.code === err.POSITION_UNAVAILABLE) lastErrorCode = "unavailable";
-        else lastErrorCode = "timeout";
+        if (err.code === err.POSITION_UNAVAILABLE) {
+          lastErrorCode = "gps_off";
+        } else {
+          lastErrorCode = "timeout";
+        }
       },
       geoOptions
     );
 
-    // 2. Continuous watch to allow GPS chip to refine coordinates
+    // Continuous watch to allow GPS hardware to refine fix
     try {
       watchId = navigator.geolocation.watchPosition(
         (pos) => { recordFix(pos); },
         (err) => {
           if (err.code === err.PERMISSION_DENIED) {
             lastErrorCode = "permission";
-            settle(() => reject(new GpsError("permission", "Location permission denied")));
+            settle(() => reject(new GpsError("permission", "Location permission denied. Please allow location access.")));
           } else if (err.code === err.POSITION_UNAVAILABLE) {
-            lastErrorCode = "unavailable";
+            lastErrorCode = "gps_off";
           }
         },
         geoOptions
@@ -163,13 +241,54 @@ export function getAccuratePosition(timeoutMs = 20000): Promise<GpsFix> {
 }
 
 /**
- * Reverse geocodes latitude/longitude to city, locality, and country
+ * Reverse geocodes latitude/longitude to city, locality, and country.
+ * Uses BigDataCloud with OpenStreetMap Nominatim fallback.
  */
 export async function reverseGeocode(lat: number, lng: number): Promise<GeoAddress | null> {
+  // Strategy 1: BigDataCloud Client API (fast, CORS-enabled, client-friendly)
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=en`, {
-      headers: { "Accept": "application/json" },
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        city?: string;
+        locality?: string;
+        countryName?: string;
+        principalSubdivision?: string;
+      };
+      const city = data.city || data.locality || data.principalSubdivision || "";
+      const country = data.countryName || "";
+      const state = data.principalSubdivision || "";
+      if (city || country) {
+        return {
+          city,
+          country,
+          state,
+          displayName: [city, state, country].filter(Boolean).join(", "),
+        };
+      }
+    }
+  } catch {
+    // Fallback to Nominatim
+  }
+
+  // Strategy 2: OpenStreetMap Nominatim
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=en`,
+      {
+        headers: { Accept: "application/json" },
+        signal: controller.signal,
+      }
+    );
+    clearTimeout(timer);
     if (!res.ok) return null;
     const data = (await res.json()) as {
       address?: {

@@ -38,7 +38,7 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 2): Prom
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 25000) : null;
       
       const res = await fetch(`${API_URL}${path}`, {
         ...init,

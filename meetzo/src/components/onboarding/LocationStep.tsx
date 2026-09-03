@@ -1,11 +1,10 @@
-﻿"use client";
+"use client";
 
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useOnboarding } from "./OnboardingContext";
-import { ArrowRight, ArrowLeft, MapPin, Loader2 } from "lucide-react";
-
-const MAX_ACCURACY = 1000;
+import { ArrowRight, ArrowLeft, MapPin, Loader2, CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
+import { getAccuratePosition, reverseGeocode, formatAccuracy, GpsError } from "@/lib/geo";
 
 export default function LocationStep() {
   const t = useTranslations("onboarding");
@@ -13,68 +12,89 @@ export default function LocationStep() {
   const [detecting, setDetecting] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
+  const [detectedCity, setDetectedCity] = useState<string>(data.city || "");
+  const [detectedCountry, setDetectedCountry] = useState<string>(data.location || "");
 
-  const handleDetectLocation = useCallback(() => {
-    if (!navigator.geolocation) {
-      setGpsError(t("location.notSupported"));
-      return;
-    }
+  const handleDetectLocation = useCallback(async () => {
     setDetecting(true);
     setGpsError(null);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const acc = position.coords.accuracy;
-        setAccuracy(acc);
-        updateData({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        });
-        if (acc <= MAX_ACCURACY) {
-          setGpsError(null);
+
+    try {
+      // Step 1: Capture accurate GPS fix (checks permissions & device GPS status)
+      const fix = await getAccuratePosition(18000);
+      setAccuracy(fix.accuracy);
+
+      // Step 2: Reverse geocode to find exact City & Country
+      let city = data.city || "";
+      let country = data.location || "";
+      try {
+        const addr = await reverseGeocode(fix.latitude, fix.longitude);
+        if (addr) {
+          if (addr.city) city = addr.city;
+          if (addr.country) country = addr.country;
+          setDetectedCity(city);
+          setDetectedCountry(country);
+        }
+      } catch (geocodeErr) {
+        console.warn("Reverse geocode fallback:", geocodeErr);
+      }
+
+      // Step 3: Update onboarding state with confirmed GPS + location
+      updateData({
+        latitude: fix.latitude,
+        longitude: fix.longitude,
+        location: country || data.location || "India",
+        city: city || data.city || "",
+      });
+
+      setGpsError(null);
+    } catch (err: unknown) {
+      console.error("GPS detection error:", err);
+      if (err instanceof GpsError) {
+        if (err.code === "gps_off") {
+          setGpsError("Device GPS is turned OFF. Please turn ON Location in your phone's notification bar / Settings and try again.");
+        } else if (err.code === "permission") {
+          setGpsError("Location permission denied. Please allow location access in your device settings.");
+        } else if (err.code === "timeout") {
+          setGpsError("GPS timed out while searching for satellites. Please ensure you have GPS signal and try again.");
+        } else if (err.code === "low_accuracy") {
+          setGpsError(err.message || "GPS accuracy is too low. Please turn ON device GPS.");
         } else {
-          setGpsError(t("locationLowAccuracy", { value: Math.round(acc) }));
+          setGpsError(err.message || "Unable to acquire GPS lock. Please check your settings.");
         }
-        setDetecting(false);
-      },
-      (err) => {
-        setDetecting(false);
-        switch (err.code) {
-          case err.PERMISSION_DENIED:
-            setGpsError(t("locationPermission"));
-            break;
-          case err.POSITION_UNAVAILABLE:
-            setGpsError(t("locationUnavailable"));
-            break;
-          case err.TIMEOUT:
-            setGpsError(t("locationTimeout"));
-            break;
-          default:
-            setGpsError(t("locationError"));
-        }
-      },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
-    );
-  }, [t, updateData]);
+      } else {
+        setGpsError("Unable to get accurate GPS location. Please ensure location services are enabled.");
+      }
+    } finally {
+      setDetecting(false);
+    }
+  }, [data.city, data.location, updateData]);
 
   const hasValidLocation = data.latitude !== null && data.longitude !== null;
-  const canContinue = hasValidLocation && data.location;
+  const canContinue = Boolean(hasValidLocation && data.location);
 
   return (
     <div className="space-y-5">
       {/* GPS Section */}
-      <div className="rounded-xl border border-primary/10 p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <MapPin size={18} className="text-primary" />
-          <h3 className="text-sm font-semibold text-primary">{t("location.liveGps")}</h3>
-          <span className="text-xs text-rose-500 font-medium">{t("location.mandatory")}</span>
+      <div className={`rounded-2xl border p-4 space-y-3 transition-all ${
+        hasValidLocation ? "border-emerald-500/20 bg-emerald-500/5" : "border-primary/10 bg-surface"
+      }`}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <MapPin size={18} className={hasValidLocation ? "text-emerald-600" : "text-primary"} />
+            <h3 className="text-sm font-semibold text-primary">{t("location.liveGps")}</h3>
+          </div>
+          <span className="text-[11px] text-rose-500 font-semibold uppercase tracking-wider">{t("location.mandatory")}</span>
         </div>
 
-        <p className="text-xs text-primary-muted">{t("location.mandatoryHint")}</p>
+        <p className="text-xs text-primary-muted leading-relaxed">{t("location.mandatoryHint")}</p>
 
+        {/* GPS Action / Status */}
         {!hasValidLocation && !detecting && (
           <button
+            type="button"
             onClick={handleDetectLocation}
-            className="w-full py-3 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-xl flex items-center justify-center gap-2 transition-all"
+            className="w-full py-3.5 px-4 text-sm font-semibold text-white bg-primary hover:bg-primary/90 active:scale-[0.99] rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
           >
             <MapPin size={16} />
             {t("location.share")}
@@ -82,35 +102,57 @@ export default function LocationStep() {
         )}
 
         {detecting && (
-          <div className="flex items-center justify-center gap-2 py-3">
-            <Loader2 size={16} className="animate-spin text-primary" />
-            <span className="text-sm text-primary">{t("location.detecting")}</span>
+          <div className="flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-xl bg-primary/5 border border-primary/10">
+            <Loader2 size={18} className="animate-spin text-primary" />
+            <span className="text-sm font-medium text-primary">{t("location.detecting")}</span>
           </div>
         )}
 
         {hasValidLocation && !detecting && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm text-emerald-600">
-              <span>{t("location.verified")}</span>
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm text-emerald-600 font-semibold">
+                <CheckCircle2 size={16} />
+                <span>{t("location.verified")}</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleDetectLocation}
+                className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
+              >
+                <RefreshCw size={12} />
+                {t("location.retry")}
+              </button>
             </div>
-            {accuracy && (
-              <p className="text-xs text-primary-muted">
-                {t("location.highAccuracy", { value: Math.round(accuracy) })}
+            {(detectedCity || detectedCountry) && (
+              <p className="text-xs font-medium text-primary">
+                📍 {[detectedCity, detectedCountry].filter(Boolean).join(", ")}
               </p>
             )}
-            <p className="text-xs text-emerald-600 font-medium">{t("location.confirmed")}</p>
+            {accuracy != null && (
+              <p className="text-[11px] text-primary-muted">
+                GPS Accuracy: <span className="font-semibold text-emerald-600">±{formatAccuracy(accuracy)}</span> (High Precision Lock)
+              </p>
+            )}
           </div>
         )}
 
+        {/* Error Alert Card */}
         {gpsError && (
-          <div className="space-y-2">
-            <p className="text-xs text-rose-500">{gpsError}</p>
-            <button
-              onClick={handleDetectLocation}
-              className="text-xs text-primary underline font-medium"
-            >
-              {t("location.retry")}
-            </button>
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 space-y-2 text-xs">
+            <div className="flex items-start gap-2">
+              <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+              <p className="leading-relaxed font-medium">{gpsError}</p>
+            </div>
+            <div className="pl-6">
+              <button
+                type="button"
+                onClick={handleDetectLocation}
+                className="underline font-semibold hover:text-rose-700 transition-colors"
+              >
+                {t("location.retry")}
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -157,7 +199,7 @@ export default function LocationStep() {
           <option value="Other">{t("labels.other")}</option>
         </select>
         {!data.location && (
-          <p className="mt-1 text-xs text-rose-500">{t("location.selectCountry")}</p>
+          <p className="mt-1.5 text-xs text-rose-500">{t("location.selectCountry")}</p>
         )}
       </div>
 
@@ -176,8 +218,9 @@ export default function LocationStep() {
       </div>
 
       {/* Navigation */}
-      <div className="flex gap-3">
+      <div className="flex gap-3 pt-2">
         <button
+          type="button"
           onClick={prevStep}
           className="px-5 py-3.5 text-sm font-medium text-primary bg-primary/5 hover:bg-primary/10 rounded-xl flex items-center gap-2 transition-all"
         >
@@ -185,6 +228,7 @@ export default function LocationStep() {
           {t("back")}
         </button>
         <button
+          type="button"
           onClick={nextStep}
           disabled={!canContinue}
           className="flex-1 py-3.5 text-sm font-medium text-white bg-primary hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl flex items-center justify-center gap-2 transition-all"

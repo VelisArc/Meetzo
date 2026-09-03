@@ -69,16 +69,21 @@ export default function OnboardingTrigger() {
         const photos = currentData.photos || [];
         const languages = currentData.languages || [];
 
-        // NEVER save defaults when a mandatory field is missing. Stale or
-        // corrupted progress used to complete with blank data, persisting
-        // junk ("User", 18, man, India, no photos) and re-triggering the
-        // onboarding loop. Abort and keep the modal open with all filled
-        // data intact so the user can complete the missing step.
-        if (!fullName || !Number.isFinite(age) || age < 18 || age > 99 || !gender || !location || photos.length === 0 || languages.length === 0) {
-          console.error("Onboarding aborted: mandatory fields missing/invalid", {
-            fullName, age, gender, location, photoCount: photos.length, languageCount: languages.length
-          });
-          throw new Error("Please complete all required onboarding steps");
+        // Specific, helpful validation so user knows exactly what to fix
+        if (!fullName) {
+          throw new Error("Please enter your name.");
+        }
+        if (!Number.isFinite(age) || age < 18 || age > 99) {
+          throw new Error("Please enter a valid age (18 or older).");
+        }
+        if (!gender) {
+          throw new Error("Please select your gender.");
+        }
+        if (!location) {
+          throw new Error("Please select your location / country.");
+        }
+        if (photos.length === 0) {
+          throw new Error("Please add at least one photo.");
         }
 
         // Upload photos to R2 storage
@@ -97,6 +102,18 @@ export default function OnboardingTrigger() {
             } catch (photoErr) {
               console.error("Photo upload error:", photoErr);
             }
+          } else if (photo.startsWith("blob:")) {
+            try {
+              const blobRes = await fetch(photo);
+              const blob = await blobRes.blob();
+              const file = new File([blob], `photo-${Date.now()}-${i}.jpg`, { type: blob.type || "image/jpeg" });
+              const url = await uploadPhoto(user.uid, file);
+              if (url && !url.startsWith("blob:")) {
+                photoUrls.push(url);
+              }
+            } catch (blobErr) {
+              console.error("Blob photo fetch/upload error:", blobErr);
+            }
           }
         }
 
@@ -104,14 +121,14 @@ export default function OnboardingTrigger() {
         // modal open instead of saving an empty gallery.
         if (photoUrls.length === 0 && !photos.some((p) => p.startsWith("http"))) {
           console.error("Onboarding aborted: photo upload failed");
-          throw new Error("Photo upload failed — please try again");
+          throw new Error("Photo upload failed. Please check your internet connection and try again.");
         }
 
         const finalPhotos = photoUrls.length > 0 ? photoUrls : photos;
-        const finalLanguages = languages;
+        const finalLanguages = languages.length > 0 ? languages : ["english"];
         const finalLookingFor = (currentData.lookingFor || "everyone") as UserProfile["lookingFor"];
         const finalAgeMin = currentData.ageMin ?? 18;
-        const finalAgeMax = currentData.ageMax ?? 60;
+        const finalAgeMax = currentData.ageMax ?? 50;
 
         // Build profile updates — mandatory fields are guaranteed non-empty
         // by the guard above, so no fake defaults can ever reach the DB.

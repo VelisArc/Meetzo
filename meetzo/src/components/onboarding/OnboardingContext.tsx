@@ -61,9 +61,9 @@ const defaultData: OnboardingData = {
   fullName: "",
   age: "",
   gender: "",
-  lookingFor: "",
-  ageMin: null,
-  ageMax: null,
+  lookingFor: "everyone",
+  ageMin: 18,
+  ageMax: 50,
   location: "",
   city: "",
   latitude: null,
@@ -240,6 +240,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       setData(defaultData);
     } catch (err) {
       console.error("completeOnboarding handler error:", err);
+      throw err;
     } finally {
       setSubmitting(false);
     }
