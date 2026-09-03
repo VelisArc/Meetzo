@@ -30,27 +30,27 @@ const steps = [
 ];
 
 const stepTitleKeys = [
-  "nameTitle",
-  "ageTitle",
-  "locationTitle",
-  "genderTitle",
-  "photoTitle",
-  "lifestyleTitle",
-  "langFavTitle",
-  "interestsTitle",
-  "lookingForTitle",
+  "stepTitleName",
+  "stepTitleAge",
+  "stepTitleLocation",
+  "stepTitleGender",
+  "stepTitlePhoto",
+  "stepTitleLifestyle",
+  "stepTitleLanguages",
+  "stepTitleInterests",
+  "stepTitleLookingFor",
 ] as const;
 
 const stepSubtitleKeys = [
-  "nameSubtitle",
-  "ageSubtitle",
-  "locationSubtitle",
-  "genderSubtitle",
-  "photoSubtitle",
-  "lifestyleSubtitle",
-  "langFavSubtitle",
-  "interestsSubtitle",
-  "lookingForSubtitle",
+  "stepSubName",
+  "stepSubAge",
+  "stepSubLocation",
+  "stepSubGender",
+  "stepSubPhoto",
+  "stepSubLifestyle",
+  "stepSubLanguages",
+  "stepSubInterests",
+  "stepSubLookingFor",
 ] as const;
 
 export default function OnboardingModal() {

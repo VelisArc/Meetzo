@@ -236,11 +236,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // may have failed before), restore it so the popup never returns on
           // refresh, then retry the database save.
           const pending = loadPendingProfile(firebaseUser.uid);
+          let currentProfile = profile;
           if (pending) {
-            const needsProfileSetup = !profile.fullName || !profile.age || !profile.gender || !profile.location || profile.photos.length === 0 || !profile.languages || profile.languages.length === 0;
-            if (needsProfileSetup) {
-              const merged = { ...profile, ...pending };
-              setProfile(merged);
+            const needsSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || currentProfile.photos.length === 0 || !currentProfile.languages || currentProfile.languages.length === 0;
+            if (needsSetup) {
+              currentProfile = { ...currentProfile, ...pending };
+              setProfile(currentProfile);
               updateProfileDb(firebaseUser.uid, pending)
                 .then(() => clearPendingProfile(firebaseUser.uid))
                 .catch(() => {});
@@ -249,8 +250,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           }
 
-          // Check if user needs onboarding (missing mandatory fields)
-          const needsProfileSetup = !profile.fullName || !profile.age || !profile.gender || !profile.location || profile.photos.length === 0 || !profile.languages || profile.languages.length === 0;
+          // Check if user needs onboarding using the active currentProfile
+          const needsProfileSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || (currentProfile.photos && currentProfile.photos.length > 0 ? false : true) || !currentProfile.languages || currentProfile.languages.length === 0;
           setNeedsOnboarding(needsProfileSetup);
 
           const initialMatches = await getMatches(firebaseUser.uid);

@@ -540,9 +540,33 @@ export default {
           if (sk === "verified" && v === "verified") continue; // Users cannot self-verify
 
           if (sk === "photos" && Array.isArray(v)) {
-            // Never persist base64 data URLs or local blobs — they bloat D1 rows past the
-            // 2MB limit or result in broken images on reload.
-            snake[sk] = JSON.stringify((v as string[]).filter((p) => typeof p === "string" && !p.startsWith("data:") && !p.startsWith("blob:")));
+            const finalPhotos: string[] = [];
+            for (const p of v as string[]) {
+              if (typeof p !== "string") continue;
+              if (p.startsWith("http")) {
+                finalPhotos.push(p);
+              } else if (p.startsWith("data:")) {
+                try {
+                  const parts = p.split(",");
+                  const mime = parts[0]?.match(/:(.*?);/)?.[1] || "image/jpeg";
+                  const b64 = parts[1];
+                  if (b64) {
+                    const bin = b64UrlDecode(b64.replace(/\+/g, "-").replace(/\//g, "_"));
+                    const ext = mime.split("/")[1] || "jpg";
+                    const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
+                    await env.PHOTOS.put(key, bin, {
+                      httpMetadata: { contentType: mime },
+                      customMetadata: { uid: auth.uid, uploadedAt: new Date().toISOString() },
+                    });
+                    const baseUrl = (env.R2_PUBLIC_URL || "https://pub-7bb9da87a52a46ff9b058c9269ee2d6b.r2.dev").replace(/\/+$/, "");
+                    finalPhotos.push(`${baseUrl}/${key}`);
+                  }
+                } catch (b64Err) {
+                  console.error("Worker base64 photo auto-upload error:", b64Err);
+                }
+              }
+            }
+            snake[sk] = JSON.stringify(finalPhotos);
           } else if (sk === "verified_photo_url" && typeof v === "string" && (v.startsWith("data:") || v.startsWith("blob:"))) {
             continue;
           } else if (["interests", "languages", "favorites"].includes(sk) && Array.isArray(v)) {

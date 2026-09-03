@@ -656,10 +656,11 @@ export async function uploadPhoto(uid: string, file: File): Promise<string | nul
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 300_000);
     try {
+      const arrayBuf = await small.arrayBuffer();
       const res = await apiFetch(`/api/photo?ext=${ext}`, {
         method: "POST",
-        headers: { "Content-Type": small.type || "application/octet-stream" },
-        body: small,
+        headers: { "Content-Type": small.type || "image/jpeg" },
+        body: arrayBuf,
         signal: controller.signal,
       });
       if (res.ok) {

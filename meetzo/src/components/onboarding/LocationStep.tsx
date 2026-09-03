@@ -119,17 +119,17 @@ export default function LocationStep() {
               <MapPin size={16} />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-primary">{t("location.liveGps")}</h3>
+              <h3 className="text-sm font-semibold text-primary">{t("gpsRequired") || "Verify Live GPS"}</h3>
               <p className="text-[11px] text-primary-muted">100% Real profiles verification</p>
             </div>
           </div>
           <span className="text-[10px] font-bold text-rose-500 bg-rose-500/10 px-2 py-0.5 rounded-full uppercase tracking-wider">
-            {t("location.mandatory")}
+            REQUIRED
           </span>
         </div>
 
         <p className="text-xs text-primary-muted leading-relaxed">
-          {t("location.mandatoryHint")}
+          {t("gpsRequiredHint") || "Live GPS verification is required to ensure authentic profiles and prevent fake accounts."}
         </p>
 
         {/* GPS Action Button */}
@@ -140,7 +140,7 @@ export default function LocationStep() {
             className="w-full py-3.5 px-4 text-sm font-semibold text-white bg-primary hover:bg-primary/90 active:scale-[0.99] rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
           >
             <MapPin size={16} />
-            {t("location.share")}
+            {t("useCurrentLocation") || "Share Live GPS"}
           </button>
         )}
 
@@ -148,7 +148,7 @@ export default function LocationStep() {
         {detecting && (
           <div className="flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-xl bg-primary/5 border border-primary/10">
             <Loader2 size={18} className="animate-spin text-primary" />
-            <span className="text-sm font-medium text-primary">{t("location.detecting")}</span>
+            <span className="text-sm font-medium text-primary">{t("locating") || "Detecting GPS location..."}</span>
           </div>
         )}
 
@@ -158,7 +158,7 @@ export default function LocationStep() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-bold">
                 <CheckCircle2 size={15} />
-                <span>{t("location.verified")} (Anti-Fake Protected)</span>
+                <span>{t("locationCaptured") || "GPS Verified"} (Anti-Fake Protected)</span>
               </div>
               <button
                 type="button"
@@ -166,7 +166,7 @@ export default function LocationStep() {
                 className="text-xs text-primary hover:underline flex items-center gap-1 font-semibold"
               >
                 <RefreshCw size={11} />
-                {t("location.retry")}
+                {t("locationRetryHint") || "Retry"}
               </button>
             </div>
             
@@ -266,7 +266,7 @@ export default function LocationStep() {
       {/* ── 3. City Input ── */}
       <div className="space-y-1.5">
         <label className="block text-xs font-semibold text-primary uppercase tracking-wider">
-          {t("city")} <span className="text-primary-muted font-normal">({t("optional") || "Optional"})</span>
+          {t("city")} <span className="text-primary-muted font-normal text-xs lowercase">({(t("optional") || "optional").replace(/[()]/g, "")})</span>
         </label>
         <input
           type="text"
