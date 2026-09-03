@@ -1,0 +1,1854 @@
+"use client";
+
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useTranslations, useLocale } from "next-intl";
+import { motion, AnimatePresence } from "framer-motion";
+import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Download, Maximize2, ExternalLink, Phone, Video, PhoneCall, Lock } from "lucide-react";
+import { useAppStore } from "@/lib/store";
+import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
+
+import { getProfile, uploadChatImage, subscribeToProfile, blockUser, unmatchMatch, submitReport, updateProfile as updateProfileDb } from "@/lib/database";
+import { useAuth } from "@/components/AuthProvider";
+import { usePresence } from "@/lib/usePresence";
+import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
+import { playSound } from "@/lib/sound";
+import ProfileDetailSheet from "@/components/ProfileDetailSheet";
+import ProfileImage from "@/components/ProfileImage";
+import CallWindow from "@/components/CallWindow";
+import type { Match, ChatMessage, UserProfile, MessageDeliveryStatus } from "@/types";
+
+const EMOJI_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
+
+const STARTER_ICEBREAKERS = [
+  "Hey! How's your week going? ✨",
+  "Coffee date or casual dinner? ☕🍕",
+  "What's your favorite travel spot? ✈️",
+  "Two truths and a lie — your turn! 😉",
+];
+
+interface ChatWindowProps {
+  match: Match;
+  currentUid: string;
+  partner: UserProfile;
+  isUnavailable?: boolean;
+  onBack: () => void;
+  onNewMessage: (message: ChatMessage) => void;
+}
+
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024; // 25 MB (supports high-res phone camera photos)
+const MAX_VOICE_SECONDS = 10 * 60;
+const TYPING_STOP_DELAY_MS = 1800;
+const PARTNER_TYPING_TIMEOUT_MS = 3500;
+
+interface ChatImagePayload {
+  type: "image";
+  url: string;
+  caption?: string;
+}
+
+function parseImagePayload(text: string): ChatImagePayload | null {
+  try {
+    const parsed = JSON.parse(text) as ChatImagePayload;
+    if (parsed?.type === "image" && typeof parsed.url === "string") return parsed;
+  } catch { /* plain text message */ }
+  return null;
+}
+
+interface ChatAudioPayload {
+  type: "audio";
+  url: string;
+  duration: number;
+}
+
+function parseAudioPayload(text: string): ChatAudioPayload | null {
+  try {
+    const parsed = JSON.parse(text) as ChatAudioPayload;
+    if (parsed?.type === "audio" && typeof parsed.url === "string") return parsed;
+  } catch { /* plain text message */ }
+  return null;
+}
+
+export interface ChatCallRecordPayload {
+  type: "call_record";
+  callType: "video" | "audio";
+  duration: number; // in seconds
+  status: "completed" | "missed" | "declined";
+}
+
+export function parseCallRecordPayload(text: string): ChatCallRecordPayload | null {
+  try {
+    const parsed = JSON.parse(text) as ChatCallRecordPayload;
+    if (parsed?.type === "call_record" && typeof parsed.duration === "number") return parsed;
+  } catch { /* plain text message */ }
+  return null;
+}
+
+function formatDuration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const mm = Math.floor(s / 60);
+  const ss = s % 60;
+  return `${mm}:${String(ss).padStart(2, "0")}`;
+}
+
+function StatusTicks({ status, read }: { status: MessageDeliveryStatus | undefined; read: boolean }) {
+  if (status === "failed") return <AlertCircle size={12} className="text-rose-300" />;
+  if (status === "sending") return <Clock size={11} className="opacity-70" />;
+  if (read) {
+    return <CheckCheck size={13} className="text-sky-300" />;
+  }
+  if (status === "delivered") {
+    return <CheckCheck size={13} className="opacity-70" />;
+  }
+  return <Check size={12} className="opacity-70" />;
+}
+
+export default function ChatWindow({ match, currentUid, partner, isUnavailable = false, onBack, onNewMessage }: ChatWindowProps) {
+  const t = useTranslations("chat");
+  const tc = useTranslations("common");
+  const locale = useLocale();
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [reactions, setReactions] = useState<Record<string, Record<string, string>>>({});
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [mediaDrawerOpen, setMediaDrawerOpen] = useState(false);
+  const [isPartnerTyping, setIsPartnerTyping] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [pendingImage, setPendingImage] = useState<{ file: File; previewUrl: string; caption: string } | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [partnerLastSeenAt, setPartnerLastSeenAt] = useState<string | null>(partner.lastSeenAt ?? null);
+  const [, setTick] = useState(0);
+  const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [actionAnchor, setActionAnchor] = useState<{ x: number; y: number } | null>(null);
+  const actionMenuRef = useRef<HTMLDivElement>(null);
+  const [partnerMenuOpen, setPartnerMenuOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"unmatch" | "block" | "report" | "clear" | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeCallType, setActiveCallType] = useState<"video" | "audio" | null>(null);
+  const [isIncomingCall, setIsIncomingCall] = useState(false);
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [recordingError, setRecordingError] = useState<string | null>(null);
+  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const elapsedRef = useRef(0);
+  const partnerMenuRef = useRef<HTMLDivElement>(null);
+  const [fullScreenImage, setFullScreenImage] = useState<{
+    url: string;
+    caption?: string;
+    senderName?: string;
+    timestamp?: string;
+  } | null>(null);
+
+  const handleDownloadImage = useCallback(async (url: string, filename = "meetzo-photo.jpg") => {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, "_blank");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!fullScreenImage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullScreenImage(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fullScreenImage]);
+
+  const sharedMedia = useMemo(() => {
+    const list: { id: string; url: string; timestamp: string }[] = [];
+    messages.forEach((m) => {
+      if (!m.content) return;
+      const img = parseImagePayload(m.content);
+      if (img?.url) {
+        list.push({ id: m.id, url: img.url, timestamp: m.timestamp });
+      }
+    });
+    return list;
+  }, [messages]);
+
+  const toggleReaction = useCallback((messageId: string, emoji: string) => {
+    playSound("pop");
+    const myEmoji = reactions[messageId]?.[currentUid];
+    const nextEmoji = myEmoji === emoji ? "none" : emoji;
+    setReactions((prev) => {
+      const next: Record<string, Record<string, string>> = { ...prev };
+      const perMessage = { ...(next[messageId] || {}) };
+      if (nextEmoji === "none") delete perMessage[currentUid];
+      else perMessage[currentUid] = nextEmoji;
+      if (Object.keys(perMessage).length === 0) delete next[messageId];
+      else next[messageId] = perMessage;
+      return next;
+    });
+    if (match && partner && !isUnavailable) {
+      getChatSocket().sendMessageReaction(match.id, partner.uid, messageId, nextEmoji);
+    }
+    setActionMessage(null);
+    setActionAnchor(null);
+  }, [reactions, currentUid, match, partner, isUnavailable]);
+
+  useEffect(() => {
+    if (!actionMessage) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (actionMenuRef.current && !actionMenuRef.current.contains(e.target as Node)) {
+        setActionMessage(null);
+        setActionAnchor(null);
+      }
+    };
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [actionMessage]);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const partnerTypingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const myTypingStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasTypingRef = useRef(false);
+  const lastTypingSentRef = useRef<number>(0);
+  const readNotifiedRef = useRef<Set<string>>(new Set());
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const { profile, updateProfile: updateStoreProfile } = useAppStore();
+  const { user } = useAuth();
+  const presence = usePresence(isUnavailable ? null : partner.uid);
+
+
+  // Live last-seen for the partner
+  useEffect(() => {
+    if (!partner.uid) return;
+    setPartnerLastSeenAt(partner.lastSeenAt ?? null);
+    const unsubscribe = subscribeToProfile(partner.uid, (fresh) => {
+      if (fresh?.lastSeenAt !== undefined) setPartnerLastSeenAt(fresh.lastSeenAt ?? null);
+    });
+    return () => { unsubscribe(); };
+  }, [partner.uid, partner.lastSeenAt]);
+
+  // Re-evaluate "recently seen" as the grace window passes.
+  useEffect(() => {
+    const interval = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(interval);
+  }, []);
+
+
+
+  // History loads straight from the chat backend (Durable Object storage)
+  const refreshHistory = useCallback(() => {
+    void getChatSocket().requestHistory(match.id, 200).then((rows) => {
+      if (!rows) return;
+      const incoming: ChatMessage[] = rows.map((row: HistoryRow) => ({
+        id: row.id,
+        matchId: match.id,
+        senderUid: row.senderUid,
+        content: row.content,
+        timestamp: row.timestamp,
+        read: row.read,
+        edited: row.edited,
+        deletedBy: row.deletedBy,
+        replyTo: row.replyTo ?? null,
+      }));
+      setMessages((prev) => {
+        const map = new Map(prev.map((m) => [m.id, m]));
+        for (const m of incoming) {
+          const existing = map.get(m.id);
+          map.set(m.id, existing ? { ...existing, ...m, status: existing.status } : m);
+        }
+        return [...map.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      });
+      setReactions((prev) => {
+        const next = { ...prev };
+        for (const row of rows) {
+          if (row.reactions && Object.keys(row.reactions).length > 0) next[row.id] = row.reactions;
+        }
+        return next;
+      });
+    }).catch(() => {});
+  }, [match.id]);
+
+  useEffect(() => { refreshHistory(); }, [refreshHistory]);
+
+  const onNewMessageRef = useRef(onNewMessage);
+  useEffect(() => {
+    onNewMessageRef.current = onNewMessage;
+  }, [onNewMessage]);
+
+  useEffect(() => {
+    if (!user) return;
+    connectSocket(currentUid, () => user.getIdToken());
+    const socket = getChatSocket();
+
+    const handleConnected = async () => {
+      refreshHistory();
+    };
+
+    // If socket is already open, immediately run handshake logic
+    if (socket.isConnected()) {
+      void handleConnected();
+    }
+
+    const handleNewMessage = async (payload: unknown) => {
+      const data = payload as { id: string; matchId: string; senderUid: string; content: string; timestamp: string; read: boolean; replyTo?: string | null };
+      const message: ChatMessage = { id: data.id, matchId: data.matchId, senderUid: data.senderUid, content: data.content, timestamp: data.timestamp, read: data.read, replyTo: data.replyTo ?? null };
+      setMessages((prev) => prev.find((m) => m.id === message.id) ? prev : [...prev, message]);
+      onNewMessageRef.current(message);
+    };
+
+    const handleTyping = (payload: unknown) => {
+      const data = payload as { fromUid: string };
+      if (data.fromUid !== partner.uid) return;
+      setIsPartnerTyping(true);
+      if (partnerTypingTimeoutRef.current) clearTimeout(partnerTypingTimeoutRef.current);
+      partnerTypingTimeoutRef.current = setTimeout(() => setIsPartnerTyping(false), PARTNER_TYPING_TIMEOUT_MS);
+    };
+
+    const handleStopTyping = (payload: unknown) => {
+      const data = payload as { fromUid: string };
+      if (data.fromUid === partner.uid) setIsPartnerTyping(false);
+    };
+
+    const handleMessagesRead = (payload: unknown) => {
+      const data = payload as { matchId: string; byUid: string; messageIds: string[] };
+      if (data.byUid !== partner.uid || !data.messageIds?.length) return;
+      const readSet = new Set(data.messageIds);
+      setMessages((prev) => prev.map((m) => (readSet.has(m.id) ? { ...m, read: true } : m)));
+    };
+
+    const handleMessageUpdated = async (payload: unknown) => {
+      const data = payload as { matchId: string; messageId: string; content: string };
+      if (!data?.messageId) return;
+      setMessages((prev) => prev.map((m) => (
+        m.id === data.messageId
+          ? { ...m, content: data.content, edited: true }
+          : m
+      )));
+    };
+
+    const handleMessageDeleted = (payload: unknown) => {
+      const data = payload as { messageId: string };
+      if (!data?.messageId) return;
+      setMessages((prev) => prev.filter((m) => m.id !== data.messageId));
+    };
+
+    const handleMessageReaction = (payload: unknown) => {
+      const data = payload as { matchId: string; byUid: string; messageId: string; emoji: string | null };
+      if (!data?.messageId || data.byUid !== partner.uid) return;
+      setReactions((prev) => {
+        const next: Record<string, Record<string, string>> = { ...prev };
+        const perMessage = { ...(next[data.messageId] || {}) };
+        if (!data.emoji) delete perMessage[data.byUid];
+        else perMessage[data.byUid] = data.emoji;
+        if (Object.keys(perMessage).length === 0) delete next[data.messageId];
+        else next[data.messageId] = perMessage;
+        return next;
+      });
+    };
+
+    const handleMessageDelivered = (payload: unknown) => {
+      const data = payload as { matchId?: string; messageId?: string };
+      if (!data?.messageId) return;
+      setMessages((prev) => prev.map((m) => (m.id === data.messageId && m.status !== "failed" ? { ...m, status: "delivered" } : m)));
+    };
+
+    const handleWebRTCSignal = (payload: unknown) => {
+      const data = payload as { type: string; fromUid: string; data: { type?: "video" | "audio" } };
+      if (data.fromUid !== partner.uid) return;
+      if (data.type === "call_request") {
+        setActiveCallType(data.data?.type || "video");
+        setIsIncomingCall(true);
+      }
+    };
+
+    socket.on("connected", handleConnected);
+    socket.on("new_message", handleNewMessage);
+    socket.on("partner_typing", handleTyping);
+    socket.on("partner_stop_typing", handleStopTyping);
+    socket.on("message_delivered", handleMessageDelivered);
+    socket.on("messages_read", handleMessagesRead);
+    socket.on("message_updated", handleMessageUpdated);
+    socket.on("message_deleted", handleMessageDeleted);
+    socket.on("message_reaction", handleMessageReaction);
+    socket.on("webrtc_signal", handleWebRTCSignal);
+
+    return () => {
+      socket.off("connected", handleConnected);
+      socket.off("new_message", handleNewMessage);
+      socket.off("partner_typing", handleTyping);
+      socket.off("partner_stop_typing", handleStopTyping);
+      socket.off("message_delivered", handleMessageDelivered);
+      socket.off("messages_read", handleMessagesRead);
+      socket.off("message_updated", handleMessageUpdated);
+      socket.off("message_deleted", handleMessageDeleted);
+      socket.off("message_reaction", handleMessageReaction);
+      socket.off("webrtc_signal", handleWebRTCSignal);
+    };
+  }, [match.id, partner.uid, currentUid, user, refreshHistory]);
+
+  useEffect(() => {
+    const end = messagesEndRef.current;
+    if (end) end.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, isPartnerTyping]);
+
+
+
+  // Auto read-receipts for incoming messages (the backend persists the
+  // read state for both sides — no database round-trip from the client).
+  useEffect(() => {
+    const partnerUnread = messages.filter((m) => m.senderUid === partner.uid && !m.read && !readNotifiedRef.current.has(m.id));
+    if (partnerUnread.length === 0) return;
+    const ids = partnerUnread.map((m) => m.id);
+    ids.forEach((id) => readNotifiedRef.current.add(id));
+    const socket = getChatSocket();
+    socket.sendReadReceipt(match.id, partner.uid, ids);
+    setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read: true } : m)));
+  }, [messages, match.id, partner.uid]);
+
+  // Core send path: encrypt → backend (persists in the conversation's
+  // Durable Object + instantly relays to the recipient if online). The
+  // display text for the sender is the raw payload itself (image JSON
+  // included), so outgoing images render as images on the sender's side.
+  const sendPayload = useCallback(async (payload: string, replyToId?: string | null): Promise<boolean> => {
+    playSound("message_send");
+    try {
+      const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+      const timestamp = new Date().toISOString();
+      const message: ChatMessage = { id: messageId, matchId: match.id, senderUid: currentUid, content: payload, timestamp, read: false, status: "sending", replyTo: replyToId || null };
+      setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
+
+      const ack = await getChatSocket().sendMessage(match.id, partner.uid, payload, messageId, replyToId);
+      const finalStatus: MessageDeliveryStatus = ack ? "sent" : "failed";
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, status: finalStatus } : m)));
+      return finalStatus !== "failed";
+    } catch (err) {
+      console.error("Send error:", err);
+      return false;
+    }
+  }, [match.id, partner.uid, currentUid]);
+
+  const stopTypingSignal = useCallback(() => {
+    if (!wasTypingRef.current) return;
+    wasTypingRef.current = false;
+    lastTypingSentRef.current = 0;
+    getChatSocket().sendStopTyping(match.id, partner.uid);
+  }, [match.id, partner.uid]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setInput(value);
+    // Broadcast typing to the partner while the user is actively writing.
+    const socket = getChatSocket();
+    if (socket.isConnected()) {
+      if (value.trim()) {
+        const now = Date.now();
+        // Send typing heartbeat periodically (every 1.5s) so partner's typing indicator stays active continuously
+        if (!wasTypingRef.current || now - lastTypingSentRef.current > 1500) {
+          wasTypingRef.current = true;
+          lastTypingSentRef.current = now;
+          socket.sendTyping(match.id, partner.uid);
+        }
+        if (myTypingStopRef.current) clearTimeout(myTypingStopRef.current);
+        myTypingStopRef.current = setTimeout(stopTypingSignal, TYPING_STOP_DELAY_MS);
+      } else if (wasTypingRef.current) {
+        if (myTypingStopRef.current) clearTimeout(myTypingStopRef.current);
+        stopTypingSignal();
+      }
+    }
+  };
+
+  const handleSend = useCallback(async () => {
+    if (!input.trim()) return;
+    const text = input.trim();
+    const replyId = replyTo?.id ?? null;
+    setInput("");
+    setReplyTo(null);
+    if (myTypingStopRef.current) clearTimeout(myTypingStopRef.current);
+    stopTypingSignal();
+    await sendPayload(text, replyId);
+  }, [input, replyTo, sendPayload, stopTypingSignal]);
+
+  const handleImageSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    setImageError(null);
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setImageError(t("imageInvalid"));
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError(t("imageTooLarge"));
+      return;
+    }
+    // Show a preview first — nothing uploads until the user confirms.
+    const previewUrl = URL.createObjectURL(file);
+    setPendingImage({ file, previewUrl, caption: "" });
+  }, [t]);
+
+  const releasePendingImage = useCallback(() => {
+    setPendingImage((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+    setImageError(null);
+  }, []);
+
+  const handleConfirmImage = useCallback(async () => {
+    if (!pendingImage || uploadingImage) return;
+    setUploadingImage(true);
+    setImageError(null);
+    try {
+      const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+      const url = await uploadChatImage(match.id, messageId, pendingImage.file);
+      if (!url) {
+        setImageError(t("imageSendFailed"));
+        return;
+      }
+      const payload: ChatImagePayload = { type: "image", url };
+      const caption = pendingImage.caption.trim();
+      if (caption) payload.caption = caption;
+      const sent = await sendPayload(JSON.stringify(payload));
+      if (!sent) {
+        setImageError(t("imageSendFailed"));
+        return;
+      }
+      releasePendingImage();
+    } catch {
+      // Upload failed — keep the preview so the user can retry.
+      setImageError(t("imageSendFailed"));
+    } finally {
+      setUploadingImage(false);
+    }
+  }, [pendingImage, uploadingImage, match.id, sendPayload, releasePendingImage, t]);
+
+  const retryMessage = useCallback(async (messageId: string) => {
+    const msg = messages.find((m) => m.id === messageId);
+    if (!msg || !msg.content) return;
+    setMessages((prev) => prev.filter((m) => m.id !== messageId));
+    await sendPayload(msg.content);
+  }, [messages, sendPayload]);
+
+  // ----- Message actions: copy / edit / unsend / delete-for-me -----
+
+  const handleCopyMessage = useCallback(async (text: string | undefined) => {
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); } catch { /* clipboard unavailable */ }
+    setActionMessage(null);
+  }, []);
+
+  const startEdit = useCallback((message: ChatMessage) => {
+    const text = message.content;
+    if (!text || parseImagePayload(text) || parseAudioPayload(text)) return; // media cannot be edited
+    setEditingMessageId(message.id);
+    setEditText(text);
+    setActionMessage(null);
+  }, []);
+
+  const saveEdit = useCallback(async () => {
+    const messageId = editingMessageId;
+    const newText = editText.trim();
+    if (!messageId || !newText) return;
+    setEditingMessageId(null);
+    const existing = messages.find((m) => m.id === messageId);
+    if (!existing) return;
+    const current = existing.content;
+    if (current === newText) { setEditText(""); return; }
+    try {
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, content: newText, edited: true } : m)));
+      setEditText("");
+      // Backend verifies ownership, persists the edit and relays it live.
+      getChatSocket().sendEditMessage(match.id, partner.uid, messageId, newText);
+    } catch { /* edit failed — keep the old message */ }
+  }, [editingMessageId, editText, messages, match.id, partner.uid]);
+
+  const doUnsend = useCallback(async (message: ChatMessage) => {
+    setActionMessage(null);
+    setMessages((prev) => prev.filter((m) => m.id !== message.id));
+    // Backend verifies ownership, hard-deletes for everyone and notifies
+    // the partner in real time.
+    getChatSocket().sendDeleteMessage(match.id, partner.uid, message.id);
+  }, [match.id, partner.uid]);
+
+  const doDeleteForMe = useCallback(async (message: ChatMessage) => {
+    setActionMessage(null);
+    setMessages((prev) => prev.filter((m) => m.id !== message.id));
+    getChatSocket().sendDeleteForMe(match.id, message.id);
+  }, [match.id]);
+
+  const doUnmatch = useCallback(async () => {
+    setConfirmAction(null);
+    await unmatchMatch(match.id);
+    onBack();
+  }, [match.id, onBack]);
+
+  const doBlock = useCallback(async () => {
+    setConfirmAction(null);
+    await blockUser(partner.uid);
+    onBack();
+  }, [partner.uid, onBack]);
+
+  const doReportMessage = useCallback(async () => {
+    if (!actionMessage) return;
+    const reason = reportReason || "other";
+    await submitReport({
+      reporterUid: currentUid,
+      reportedUid: partner.uid,
+      reason,
+      details: `Message ${actionMessage.id}: ${actionMessage.content?.slice(0, 200) || ""}`,
+    });
+    setConfirmAction(null);
+    setActionMessage(null);
+    setActionAnchor(null);
+    setReportReason("");
+  }, [actionMessage, reportReason, currentUid, partner.uid]);
+
+  // Close the partner dropdown when clicking outside it.
+  useEffect(() => {
+    if (!partnerMenuOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (partnerMenuRef.current && !partnerMenuRef.current.contains(e.target as Node)) {
+        setPartnerMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [partnerMenuOpen]);
+
+  useEffect(() => () => {
+    if (partnerTypingTimeoutRef.current) clearTimeout(partnerTypingTimeoutRef.current);
+    if (myTypingStopRef.current) clearTimeout(myTypingStopRef.current);
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+  }, []);
+
+  // Presence resolution: the realtime worker's answer wins, but a fresh
+  // heartbeat (app open within the last ~90 s) also counts as online, so
+  // the indicator works even while the worker is being redeployed.
+  const heartbeatOnline = isRecentlySeen(partnerLastSeenAt);
+  const isOnline = !isUnavailable && (presence === "online" || heartbeatOnline);
+  const lastSeenParts = isOnline ? null : formatLastSeenParts(partnerLastSeenAt, locale);
+  const lastSeenText = lastSeenParts
+    ? lastSeenParts.kind === "justNow"
+      ? t("lastSeenJustNow")
+      : lastSeenParts.kind === "minutes"
+        ? t("lastSeenMinutesAgo", { count: lastSeenParts.count })
+        : lastSeenParts.kind === "hours"
+          ? t("lastSeenHoursAgo", { count: lastSeenParts.count })
+          : lastSeenParts.kind === "yesterday"
+            ? t("lastSeenYesterday", { time: lastSeenParts.time })
+            : t("lastSeenDate", { date: lastSeenParts.date, time: lastSeenParts.time })
+    : null;
+  const confirmedOffline = presence === "offline" || (!!partnerLastSeenAt && !heartbeatOnline);
+  const headerStatus = isPartnerTyping ? "typing" : isOnline ? "online" : lastSeenText ? "lastSeen" : confirmedOffline ? "offline" : "none";
+
+  // Voice note recording with explicit permission check & prompt
+  const [showMicPermissionModal, setShowMicPermissionModal] = useState(false);
+  const [micPermissionBlocked, setMicPermissionBlocked] = useState(false);
+  const [isRequestingMic, setIsRequestingMic] = useState(false);
+
+  const startRecordingWithStream = (stream: MediaStream) => {
+    try {
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]
+        .find((m) => MediaRecorder.isTypeSupported(m)) || "";
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+      recorderRef.current = recorder;
+      recorder.start(250);
+      elapsedRef.current = 0;
+      setIsRecordingAudio(true);
+      setRecordingSeconds(0);
+      recordingTimerRef.current = setInterval(() => {
+        elapsedRef.current += 1;
+        setRecordingSeconds(elapsedRef.current);
+        if (elapsedRef.current >= MAX_VOICE_SECONDS) void stopRecording(true);
+      }, 1000);
+    } catch {
+      stream.getTracks().forEach((tr) => tr.stop());
+      setRecordingError("Could not start microphone recorder. Please try again.");
+    }
+  };
+
+  const requestMicAndStartRecording = async () => {
+    setIsRequestingMic(true);
+    let stream: MediaStream | null = null;
+    try {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        setRecordingError("Voice notes are not supported on this browser");
+        setShowMicPermissionModal(false);
+        setIsRequestingMic(false);
+        return;
+      }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setShowMicPermissionModal(false);
+      setMicPermissionBlocked(false);
+      setIsRequestingMic(false);
+      startRecordingWithStream(stream);
+    } catch (err) {
+      console.warn("Microphone permission denied:", err);
+      setIsRequestingMic(false);
+      setMicPermissionBlocked(true);
+      if (stream) {
+        (stream as MediaStream).getTracks().forEach((tr) => tr.stop());
+      }
+    }
+  };
+
+  const handleMicClick = async () => {
+    if (recorderRef.current || uploadingAudio) return;
+    setRecordingError(null);
+
+    // Check permission status if browser supports querying
+    if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+      try {
+        const status = await navigator.permissions.query({ name: "microphone" as PermissionName });
+        if (status.state === "granted") {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          startRecordingWithStream(stream);
+          return;
+        } else if (status.state === "denied") {
+          setMicPermissionBlocked(true);
+          setShowMicPermissionModal(true);
+          return;
+        }
+      } catch {
+        // Query unsupported on some browsers, fall through to modal
+      }
+    }
+
+    setMicPermissionBlocked(false);
+    setShowMicPermissionModal(true);
+  };
+
+  const stopRecording = async (send: boolean) => {
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (recordingTimerRef.current) { clearInterval(recordingTimerRef.current); recordingTimerRef.current = null; }
+    setIsRecordingAudio(false);
+    elapsedRef.current = 0;
+    setRecordingSeconds(0);
+    if (!recorder || recorder.state === "inactive") return;
+    if (!send) {
+      recorder.onstop = () => { try { recorder.stream.getTracks().forEach((tr) => tr.stop()); } catch { /* ignore */ } };
+      recorder.stop();
+      return;
+    }
+    setUploadingAudio(true);
+    recorder.onstop = async () => {
+      try { recorder.stream.getTracks().forEach((tr) => tr.stop()); } catch { /* ignore */ }
+      const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+      audioChunksRef.current = [];
+      if (blob.size < 1024) { setUploadingAudio(false); return; }
+      try {
+        const ext = (blob.type.split(";")[0].split("/")[1] || "webm").replace(/[^a-z0-9]/gi, "").slice(0, 4) || "webm";
+        const file = new File([blob], `voice-${Date.now()}.${ext}`, { type: blob.type || "audio/webm" });
+        const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+        const url = await uploadChatImage(match.id, messageId, file);
+        if (!url) throw new Error("Audio upload failed");
+        const payload: ChatAudioPayload = { type: "audio", url, duration: Math.max(1, recordingSeconds) };
+        await sendPayload(JSON.stringify(payload));
+      } catch {
+        setRecordingError("Failed to upload voice note. Please try again.");
+      }
+      setUploadingAudio(false);
+    };
+    recorder.stop();
+  };
+
+  useEffect(() => () => {
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      try { recorder.stop(); } catch { /* ignore */ }
+      try { recorder.stream.getTracks().forEach((tr) => tr.stop()); } catch { /* ignore */ }
+    }
+    recorderRef.current = null;
+  }, []);
+  const handleClearHistory = () => {
+    getChatSocket().sendClearChat(match.id);
+    setMessages([]);
+    setConfirmAction(null);
+  };
+
+  const displayedMessages = useMemo(() => {
+    if (!searchQuery.trim()) return messages;
+    const q = searchQuery.toLowerCase();
+    return messages.filter((m) => {
+      const text = m.content;
+      return text && text.toLowerCase().includes(q);
+    });
+  }, [messages, searchQuery]);
+
+  return (
+    <div className="flex flex-col h-full bg-surface">
+      {activeCallType && (
+        <CallWindow
+          socket={getChatSocket()}
+          matchId={match.id}
+          partnerUid={partner.uid}
+          currentUid={currentUid}
+          partnerName={partner.fullName || "Partner"}
+          partnerImage={partner.photos?.[0]}
+          callType={activeCallType}
+          isIncoming={isIncomingCall}
+          onEndCall={() => setActiveCallType(null)}
+          onCallRecord={(payload) => {
+            void sendPayload(JSON.stringify(payload));
+          }}
+        />
+      )}
+      {/* Native Top App Bar */}
+      <div className="relative z-30 flex items-center justify-between gap-3 px-3 py-2 shrink-0 bg-surface border-b border-black/5 shadow-xs">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button onClick={onBack} className="p-2 -ml-1 text-primary hover:bg-primary/5 rounded-full shrink-0" aria-label="Back">
+            <ArrowLeft size={22} />
+          </button>
+          <button
+            onClick={() => !isUnavailable && setShowProfile(true)}
+            disabled={isUnavailable}
+            className="flex items-center gap-3 min-w-0 flex-1 text-left"
+          >
+            <div className="relative shrink-0">
+              <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100">
+                {!isUnavailable && partner.photos[0] ? (
+                  <ProfileImage src={partner.photos[0]} alt="" width={40} height={40} className="w-full h-full object-cover" fallbackText={partner.fullName} />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center font-bold text-gray-400">{isUnavailable ? <UserX size={16} /> : partner.fullName?.[0] || "?"}</span>
+                )}
+              </div>
+              {isOnline && (
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white" />
+                </span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-gray-900 truncate">{partner.fullName}</h3>
+              <p className="text-[11px] leading-tight truncate">
+                {headerStatus === "typing" && (
+                  <span className="text-primary font-medium flex items-center gap-1">
+                    {t("typing")}
+                    <span className="inline-flex gap-0.5 ml-0.5">
+                      <span className="w-1 h-1 rounded-full bg-primary animate-typing-dot" style={{ animationDelay: "0ms" }} />
+                      <span className="w-1 h-1 rounded-full bg-primary animate-typing-dot" style={{ animationDelay: "150ms" }} />
+                      <span className="w-1 h-1 rounded-full bg-primary animate-typing-dot" style={{ animationDelay: "300ms" }} />
+                    </span>
+                  </span>
+                )}
+                {headerStatus === "online" && <span className="text-emerald-600 font-medium">{t("online")}</span>}
+                {headerStatus === "lastSeen" && <span className="text-gray-400">{lastSeenText}</span>}
+                {headerStatus === "offline" && <span className="text-gray-400">{t("offline")}</span>}
+              </p>
+            </div>
+          </button>
+        </div>
+
+        {/* Header Action Buttons */}
+        <div className="flex items-center gap-1 shrink-0" ref={partnerMenuRef}>
+          {!isUnavailable && (
+            <>
+              <button
+                onClick={() => { setActiveCallType("audio"); setIsIncomingCall(false); }}
+                className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
+                title="Voice Call"
+              >
+                <Phone size={18} />
+              </button>
+              <button
+                onClick={() => { setActiveCallType("video"); setIsIncomingCall(false); }}
+                className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
+                title="Video Call"
+              >
+                <Video size={18} />
+              </button>
+            </>
+          )}
+
+          <button
+            onClick={() => setSearchOpen((v) => !v)}
+            className={`p-2 rounded-full transition-colors ${
+              searchOpen ? "bg-primary text-white" : "text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+            }`}
+            aria-label="Search Messages"
+            title="Search Messages"
+          >
+            <Search size={17} />
+          </button>
+
+          <button
+            onClick={() => setMediaDrawerOpen(true)}
+            className="p-2 text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors"
+            title="Shared Media Gallery"
+          >
+            <Images size={18} />
+          </button>
+
+          {!isUnavailable && (
+            <div className="relative z-40">
+              <button
+                onClick={() => setPartnerMenuOpen((v) => !v)}
+                className="p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                aria-label={t("options")}
+              >
+                <MoreVertical size={18} />
+              </button>
+              <AnimatePresence>
+                {partnerMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                    transition={{ duration: 0.12 }}
+                    className="absolute right-0 top-full mt-1.5 w-48 bg-white rounded-2xl shadow-2xl overflow-hidden py-1.5 z-50 border border-gray-100 text-left"
+                  >
+                    <button
+                      onClick={() => { setPartnerMenuOpen(false); setShowProfile(true); }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      <Images size={15} className="shrink-0" /> {t("viewProfile")}
+                    </button>
+                    <button
+                      onClick={() => { setPartnerMenuOpen(false); setConfirmAction("clear"); }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      <Eraser size={15} className="shrink-0" /> Clear Chat
+                    </button>
+                    <button
+                      onClick={() => { setPartnerMenuOpen(false); setConfirmAction("unmatch"); }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-amber-600 hover:bg-amber-50 transition-colors"
+                    >
+                      <UserX size={15} className="shrink-0" /> {t("unmatch")}
+                    </button>
+                    <button
+                      onClick={() => { setPartnerMenuOpen(false); setConfirmAction("block"); }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-rose-500 hover:bg-rose-50 transition-colors"
+                    >
+                      <Ban size={15} className="shrink-0" /> {t("block")}
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* In-Chat Search Bar */}
+      {searchOpen && (
+        <div className="px-4 py-2 bg-gray-50 flex items-center gap-2 animate-in slide-in-from-top-2 duration-150">
+          <Search size={15} className="text-gray-400 shrink-0" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search conversation..."
+            className="flex-1 bg-transparent text-xs text-primary focus:outline-none"
+            autoFocus
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery("")} className="p-1 text-gray-400 hover:text-primary">
+              <X size={13} />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto bg-surface">
+        <div className="px-4 py-4 space-y-2.5 max-w-3xl mx-auto w-full">
+          {displayedMessages.length === 0 && !isPartnerTyping && (
+            <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
+              <div className="w-16 h-16 rounded-full bg-primary/5 flex items-center justify-center mb-3 overflow-hidden shadow-sm">
+                <ProfileImage src={partner.photos[0]} alt="" width={64} height={64} className="w-full h-full rounded-full object-cover" fallbackText={partner.fullName} />
+              </div>
+              <p className="text-sm font-semibold text-gray-900 mb-1">{t("sayHello")}</p>
+              <p className="text-xs text-primary-muted mb-5 max-w-xs">Break the ice with one of these conversation starters:</p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md">
+                {STARTER_ICEBREAKERS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    onClick={() => sendPayload(prompt)}
+                    className="flex items-center gap-2.5 p-3 bg-white hover:bg-primary/[0.02] rounded-2xl text-left text-xs text-primary font-medium transition-all shadow-sm group"
+                  >
+                    <Sparkles size={14} className="text-amber-500 shrink-0 group-hover:scale-125 transition-transform" />
+                    <span className="leading-snug">{prompt}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {displayedMessages.map((msg) => {
+            const isMine = msg.senderUid === currentUid;
+            if (msg.deletedBy?.includes(currentUid)) return null;
+            const text = msg.content;
+            const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            const image = text ? parseImagePayload(text) : null;
+            const failed = isMine && msg.status === "failed";
+            const perMessageReactions = reactions[msg.id];
+
+            return (
+              <motion.div
+                key={msg.id}
+                initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                className={`flex items-center group ${isMine ? "justify-end" : "justify-start"}`}
+              >
+                {/* 3-dot menu on hover (PC) */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setActionAnchor({ x: isMine ? r.left : r.right, y: r.bottom });
+                    setActionMessage(msg);
+                  }}
+                  className={`shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-200/70 transition-all ${isMine ? "order-2 ml-1" : "order-1 mr-1"} opacity-0 group-hover:opacity-100 focus:opacity-100 max-md:hidden`}
+                  aria-label={t("options")}
+                >
+                  <MoreVertical size={15} />
+                </button>
+                <div className={`relative max-w-[85%] sm:max-w-[75%] ${failed ? "mr-6" : ""} ${isMine ? "order-1" : "order-2"}`}>
+                  <div
+                    onPointerDown={(e) => {
+                      longPressTimerRef.current = setTimeout(() => {
+                        longPressTimerRef.current = null;
+                        if (e.pointerType !== "mouse") {
+                          navigator.vibrate?.(10);
+                          setActionAnchor({ x: e.clientX, y: e.clientY });
+                          setActionMessage(msg);
+                        }
+                      }, 450);
+                    }}
+                    onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                    onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onDoubleClick={() => toggleReaction(msg.id, "❤️")}
+                    className={`select-none px-3.5 py-2 shadow-sm ${
+                      isMine
+                        ? "bg-gradient-to-br from-primary to-primary/85 text-white rounded-[22px] rounded-br-md"
+                        : "bg-white text-gray-800 shadow-sm rounded-[22px] rounded-bl-md"
+                    }`}
+                  >
+                    {msg.replyTo && (() => {
+                      const target = messages.find((m) => m.id === msg.replyTo);
+                      const targetText = target ? target.content : null;
+                      const isTargetImage = targetText ? !!parseImagePayload(targetText) : false;
+                      const isTargetAudio = targetText ? !!parseAudioPayload(targetText) : false;
+                      if (!target) return null;
+                      return (
+                        <div className={`mb-1.5 -mx-1.5 -mt-1.5 px-2.5 py-1.5 rounded-t-[18px] text-[12px] leading-snug border-l-3 ${isMine ? "bg-white/15 text-white/90 border-white/40" : "bg-gray-50 text-gray-500 border-primary/50"}`}>
+                          <span className="font-semibold block text-[11px] opacity-80">
+                            {target.senderUid === currentUid ? t("you") : partner.fullName}
+                          </span>
+                          {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (targetText || t("messageUnavailable")).slice(0, 120)}
+                        </div>
+                      );
+                    })()}
+                    {image ? (
+                      <div className="-mx-1 -mt-1 mb-1">
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFullScreenImage({
+                              url: image.url,
+                              caption: image.caption,
+                              senderName: isMine ? t("you") : partner.fullName,
+                              timestamp: msg.timestamp,
+                            });
+                          }}
+                          className="overflow-hidden rounded-[18px] cursor-pointer group/img relative"
+                          title="Click to view full screen"
+                        >
+                          <ProfileImage src={image.url} alt="" width={480} height={360} className="w-full max-h-72 object-cover group-hover/img:scale-[1.02] transition-transform duration-200" unoptimized />
+                          <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
+                            <div className="opacity-0 group-hover/img:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-2 backdrop-blur-xs shadow-lg">
+                              <Maximize2 size={16} />
+                            </div>
+                          </div>
+                        </div>
+                        {image.caption && <p className="px-1 pt-1.5 text-[13px] leading-snug whitespace-pre-wrap break-words">{image.caption}</p>}
+                      </div>
+                    ) : (() => {
+                      const audio = parseAudioPayload(text || "");
+                      if (audio) {
+                        return (
+                          <div className="flex items-center gap-2 py-0.5 min-w-[200px] max-w-full">
+                            <audio controls preload="metadata" src={audio.url} className="h-10 w-52 max-w-[50vw]" />
+                            <span className={`text-[10px] font-semibold whitespace-nowrap ${isMine ? "text-white/70" : "text-gray-400"}`}>
+                              {formatDuration(audio.duration)}
+                            </span>
+                          </div>
+                        );
+                      }
+                      const callRecord = parseCallRecordPayload(text || "");
+                      if (callRecord) {
+                        return (
+                          <div className={`flex items-center gap-3 py-1 min-w-[140px] ${isMine ? "text-white" : "text-gray-800"}`}>
+                            <div className={`flex items-center justify-center w-10 h-10 rounded-full ${isMine ? "bg-white/20" : "bg-gray-100"}`}>
+                              {callRecord.callType === "video" ? <Video size={18} /> : <PhoneCall size={18} />}
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-sm font-semibold">
+                                {(() => {
+                                  try {
+                                    return callRecord.callType === "video" ? t("videoCall" as any) : t("voiceCall" as any);
+                                  } catch {
+                                    return callRecord.callType === "video" ? "Video Call" : "Voice Call";
+                                  }
+                                })()}
+                              </span>
+                              <span className={`text-[11px] ${isMine ? "text-white/80" : "text-gray-500"}`}>
+                                {callRecord.status === "completed" 
+                                  ? formatDuration(callRecord.duration)
+                                  : callRecord.status === "missed" ? "Missed" : "Declined"}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{text}</p>;
+                    })()}
+                    <div className={`flex items-center justify-end gap-1 mt-0.5 text-[10px] ${isMine ? "text-white/60" : "text-gray-400"}`}>
+                      {msg.edited && <span className="italic">{t("edited")}</span>}
+                      <span>{time}</span>
+                      {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                    </div>
+                  </div>
+
+                  {/* Message Reactions Badge */}
+                  {perMessageReactions && Object.keys(perMessageReactions).length > 0 && (() => {
+                    const grouped = new Map<string, string[]>();
+                    for (const [uid, emoji] of Object.entries(perMessageReactions)) {
+                      const list = grouped.get(emoji) || [];
+                      list.push(uid);
+                      grouped.set(emoji, list);
+                    }
+                    return (
+                      <div className={`flex flex-wrap gap-1 mt-1 ${isMine ? "justify-end" : "justify-start"}`}>
+                        {[...grouped.entries()].map(([emoji, uids]) => (
+                          <button
+                            key={emoji}
+                            onClick={() => toggleReaction(msg.id, emoji)}
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs shadow-sm ${
+                              uids.includes(currentUid) ? "bg-primary/10" : "bg-white"
+                            }`}
+                            title={uids.includes(currentUid) ? t("you") : partner.fullName}
+                          >
+                            <span>{emoji}</span>
+                            {uids.length > 1 && <span className="text-gray-500 text-[10px]">{uids.length}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
+
+                  {failed && (
+                    <button
+                      onClick={() => retryMessage(msg.id)}
+                      title={t("retry")}
+                      className="absolute -right-7 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-rose-500 hover:bg-rose-200 transition-colors"
+                      aria-label={t("retry")}
+                    >
+                      <AlertCircle size={13} />
+                    </button>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
+
+          {isPartnerTyping && (
+            <motion.div
+              initial={{ opacity: 0, y: 6, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 6, scale: 0.95 }}
+              transition={{ duration: 0.15 }}
+              className="flex items-center gap-2 justify-start py-1"
+            >
+              <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 border border-primary/20 bg-gray-100">
+                <ProfileImage src={partner.photos[0]} alt={partner.fullName} width={24} height={24} className="w-full h-full object-cover" fallbackText={partner.fullName} />
+              </div>
+              <div className="bg-white shadow-xs px-3.5 py-2.5 rounded-[20px] rounded-bl-sm border border-gray-100/80 flex items-center gap-2">
+                <span className="text-[11px] font-medium text-gray-500">{partner.fullName.split(" ")[0]} is typing</span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "0ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "150ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "300ms" }} />
+                </span>
+              </div>
+            </motion.div>
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+      </div>
+
+      {/* Message Input Bar — Native Safe Area Anchored */}
+      <div className="shrink-0 bg-surface border-t border-black/5 px-3 py-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
+        {isUnavailable ? (
+          <p className="text-center text-xs text-gray-400 py-2">{t("userUnavailableHint")}</p>
+        ) : (
+          <div className="max-w-3xl mx-auto w-full">
+            {/* Reply bar (Telegram-style) */}
+            <AnimatePresence>
+              {replyTo && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  className="mb-2 flex items-center gap-2 bg-primary/5 rounded-2xl px-3 py-2"
+                >
+                  <Reply size={14} className="text-primary shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[11px] text-primary font-semibold block truncate">
+                      {t("replyingTo", { name: replyTo.senderUid === currentUid ? t("you") : partner.fullName })}
+                    </span>
+                    <span className="text-xs text-gray-500 block truncate">
+                      {(() => {
+                        const replyText = replyTo.content;
+                        if (!replyText) return t("messageUnavailable");
+                        return parseImagePayload(replyText) ? t("photo") : parseAudioPayload(replyText) ? t("audio") : replyText.slice(0, 80);
+                      })()}
+                    </span>
+                  </div>
+                  <button onClick={() => setReplyTo(null)} className="text-gray-400 hover:text-gray-600 shrink-0" aria-label={tc("cancel")}>
+                    <X size={16} />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            {/* Edit bar */}
+            <AnimatePresence>
+              {editingMessageId && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  className="mb-2 flex items-center gap-2 bg-primary/5 rounded-2xl px-3 py-2"
+                >
+                  <Pencil size={14} className="text-primary shrink-0" />
+                  <span className="text-xs text-primary font-medium shrink-0">{t("editingMessage")}</span>
+                  <input
+                    autoFocus
+                    type="text"
+                    value={editText}
+                    onChange={(e) => setEditText(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveEdit(); } if (e.key === "Escape") { setEditingMessageId(null); setEditText(""); } }}
+                    className="flex-1 min-w-0 bg-transparent text-sm text-gray-900 outline-none"
+                  />
+                  <button onClick={() => { setEditingMessageId(null); setEditText(""); }} className="text-gray-400 hover:text-gray-600 shrink-0" aria-label={tc("cancel")}>
+                    <X size={16} />
+                  </button>
+                  <button onClick={saveEdit} disabled={!editText.trim()} className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary text-white text-xs font-semibold disabled:opacity-40 hover:bg-primary/90 transition-colors">
+                    <Check size={12} /> {tc("save")}
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <div className="flex items-end gap-2 w-full">
+              <input
+                id="chat-image-file-input"
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageSelect}
+                className="sr-only"
+                disabled={uploadingImage}
+              />
+              <label
+                htmlFor="chat-image-file-input"
+                className={`shrink-0 w-9 h-9 flex items-center justify-center text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors cursor-pointer ${
+                  uploadingImage ? "pointer-events-none opacity-40" : ""
+                }`}
+                aria-label={t("sendImage")}
+                title="Send Photo"
+              >
+                {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
+              </label>
+
+              <div className="flex-1 flex items-center bg-surface-muted rounded-full px-4 py-2 border border-black/5">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={handleInputChange}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
+                  placeholder={
+                    isRecordingAudio
+                      ? `Recording voice note... (${formatDuration(recordingSeconds)} / ${formatDuration(MAX_VOICE_SECONDS)})`
+                      : uploadingAudio
+                        ? "Uploading voice note..."
+                        : recordingError
+                          ? recordingError
+                          : t("typeMessage")
+                  }
+                  className={`flex-1 bg-transparent text-sm placeholder-gray-400 outline-none ${
+                    isRecordingAudio ? "text-rose-500 font-semibold animate-pulse" : "text-gray-900"
+                  }`}
+                  disabled={isRecordingAudio || uploadingAudio}
+                />
+              </div>
+
+              {isRecordingAudio ? (
+                <>
+                  <button
+                    onClick={() => stopRecording(false)}
+                    className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full bg-gray-200 text-gray-500 hover:bg-gray-300 transition-all"
+                    title="Cancel Recording"
+                    aria-label="Cancel Recording"
+                  >
+                    <X size={16} />
+                  </button>
+                  <button
+                    onClick={() => stopRecording(true)}
+                    disabled={uploadingAudio}
+                    className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full bg-rose-500 text-white hover:bg-rose-600 transition-all animate-bounce shadow-md disabled:opacity-50 disabled:animate-none"
+                    title="Send Voice Note"
+                    aria-label="Send Voice Note"
+                  >
+                    {uploadingAudio ? <Loader2 size={16} className="animate-spin" /> : <MicOff size={16} />}
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => void handleMicClick()}
+                  disabled={uploadingAudio}
+                  className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-primary hover:bg-gray-100 transition-all disabled:opacity-30 cursor-pointer"
+                  title="Record Voice Note (max 10 minutes)"
+                  aria-label="Record Voice Note"
+                >
+                  {uploadingAudio ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
+                </button>
+              )}
+
+              <button
+                onClick={editingMessageId ? saveEdit : handleSend}
+                disabled={editingMessageId ? !editText.trim() : !input.trim()}
+                className="shrink-0 w-9 h-9 flex items-center justify-center bg-primary text-white rounded-full transition-all disabled:opacity-30 hover:bg-primary/90 active:scale-95 shadow-md"
+                aria-label={t("send")}
+              >
+                <Send size={16} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Microphone Permission Modal */}
+      <AnimatePresence>
+        {showMicPermissionModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 16, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.92, y: 16, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 320, damping: 30 }}
+              className="bg-white rounded-3xl shadow-2xl w-full max-w-xs overflow-hidden text-center p-6"
+            >
+              <div className="relative w-16 h-16 rounded-full bg-rose-50 flex items-center justify-center mx-auto mb-4 text-rose-500">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-25 animate-ping" />
+                <Mic size={28} className="relative z-10" />
+              </div>
+
+              {!micPermissionBlocked ? (
+                <>
+                  <h3 className="text-base font-bold text-gray-900 mb-1.5">
+                    Allow Microphone Access
+                  </h3>
+                  <p className="text-xs text-gray-500 mb-6 leading-relaxed">
+                    To record and send encrypted voice notes to <strong className="text-gray-700">{partner.fullName}</strong>, please grant microphone permission.
+                  </p>
+                  <div className="flex flex-col gap-2">
+                    <button
+                      onClick={() => void requestMicAndStartRecording()}
+                      disabled={isRequestingMic}
+                      className="w-full py-3 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition-all shadow-md shadow-rose-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      {isRequestingMic ? <Loader2 size={15} className="animate-spin" /> : <Mic size={15} />}
+                      <span>Allow Microphone</span>
+                    </button>
+                    <button
+                      onClick={() => setShowMicPermissionModal(false)}
+                      className="w-full py-2.5 text-xs font-semibold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
+                    >
+                      Not Now
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-base font-bold text-gray-900 mb-1.5">
+                    Microphone is Blocked
+                  </h3>
+                  <div className="text-left bg-gray-50 rounded-2xl p-3.5 mb-5 border border-gray-100 text-[11px] text-gray-600 space-y-1.5">
+                    <p className="font-semibold text-gray-800">To enable microphone:</p>
+                    <p>1. Tap the 🔒 lock or settings icon in your browser address bar.</p>
+                    <p>2. Set <strong>Microphone</strong> to <strong>Allow</strong>.</p>
+                    <p>3. Tap &apos;Try Again&apos; below.</p>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <button
+                      onClick={() => void requestMicAndStartRecording()}
+                      disabled={isRequestingMic}
+                      className="w-full py-3 text-xs font-bold text-white bg-primary hover:bg-primary/90 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    >
+                      {isRequestingMic ? <Loader2 size={15} className="animate-spin" /> : <Mic size={15} />}
+                      <span>Try Again</span>
+                    </button>
+                    <button
+                      onClick={() => setShowMicPermissionModal(false)}
+                      className="w-full py-2.5 text-xs font-semibold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Clear Chat Confirmation Modal */}
+      {confirmAction === "clear" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl text-center">
+            <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mx-auto mb-3">
+              <Eraser size={24} />
+            </div>
+            <h3 className="text-sm font-bold text-primary mb-1">Clear Chat History?</h3>
+            <p className="text-xs text-primary-muted mb-5 leading-relaxed">
+              This will remove all messages from your device. You will stay matched with {partner.fullName}.
+            </p>
+            <div className="flex gap-2">
+              <button onClick={() => setConfirmAction(null)} className="flex-1 py-2.5 text-xs font-semibold text-primary bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors">
+                Cancel
+              </button>
+              <button onClick={handleClearHistory} className="flex-1 py-2.5 text-xs font-semibold text-white bg-rose-500 rounded-xl hover:bg-rose-600 transition-colors">
+                Clear
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Image preview */}
+      <AnimatePresence>
+        {pendingImage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 16, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 16, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 320, damping: 30 }}
+              className="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                <h3 className="text-sm font-semibold text-gray-900">{t("sendImage")}</h3>
+                <button onClick={releasePendingImage} className="text-gray-400 hover:text-gray-600" aria-label={tc("cancel")}>
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="p-4">
+                <div className="rounded-2xl overflow-hidden bg-gray-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={pendingImage.previewUrl} alt="" className="w-full max-h-72 object-contain" />
+                </div>
+                <input
+                  type="text"
+                  value={pendingImage.caption}
+                  onChange={(e) => setPendingImage((prev) => (prev ? { ...prev, caption: e.target.value } : prev))}
+                  placeholder={t("captionPlaceholder")}
+                  className="mt-3 w-full bg-gray-100 rounded-full px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                {imageError && (
+                  <p className="mt-2 px-2 text-xs font-medium text-rose-600 flex items-center gap-1.5">
+                    <AlertCircle size={13} className="shrink-0" />
+                    {imageError}
+                  </p>
+                )}
+              </div>
+              <div className="flex gap-2 px-4 pb-4">
+                <button
+                  onClick={releasePendingImage}
+                  className="flex-1 py-2.5 rounded-full text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
+                >
+                  {tc("cancel")}
+                </button>
+                <button
+                  onClick={handleConfirmImage}
+                  disabled={uploadingImage}
+                  className="flex-1 py-2.5 rounded-full text-sm font-semibold text-white bg-primary hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {uploadingImage ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                  {t("send")}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Message actions popup with Reaction Strip */}
+      <AnimatePresence>
+        {actionMessage && actionAnchor && (() => {
+          const text = actionMessage.content;
+          const isMine = actionMessage.senderUid === currentUid;
+          const isImage = text ? !!parseImagePayload(text) : false;
+          const isAudio = text ? !!parseAudioPayload(text) : false;
+          const isMedia = isImage || isAudio;
+          const canEdit = isMine && !isMedia && actionMessage.status !== "failed";
+          const canUnsend = isMine && actionMessage.status !== "failed";
+          const actions: { key: string; icon: typeof Copy; label: string; danger?: boolean; run: () => void }[] = [];
+          if (text && !isMedia) actions.push({ key: "copy", icon: Copy, label: t("copy"), run: () => void handleCopyMessage(text) });
+          actions.push({ key: "reply", icon: Reply, label: t("reply"), run: () => { setReplyTo(actionMessage); close(); } });
+          if (canEdit) actions.push({ key: "edit", icon: Pencil, label: t("edit"), run: () => startEdit(actionMessage) });
+          if (canUnsend) actions.push({ key: "unsend", icon: Trash2, label: t("unsend"), danger: true, run: () => void doUnsend(actionMessage) });
+          actions.push({ key: "deleteForMe", icon: EyeOff, label: t("deleteForMe"), danger: true, run: () => void doDeleteForMe(actionMessage) });
+          if (!isMine && actionMessage.status !== "failed") {
+            actions.push({ key: "report", icon: Flag, label: t("reportMessage"), danger: true, run: () => { close(); setReportReason(""); setConfirmAction("report"); } });
+          }
+          const close = () => { setActionMessage(null); setActionAnchor(null); };
+          const MENU_W = 190;
+          const MENU_H = 44 * actions.length + 54;
+          const left = Math.max(8, Math.min(actionAnchor.x - (isMine ? MENU_W : 0), window.innerWidth - MENU_W - 8));
+          const top = actionAnchor.y + 8 > window.innerHeight - MENU_H - 8
+            ? Math.max(8, actionAnchor.y - MENU_H - 8)
+            : actionAnchor.y + 8;
+          return (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: -4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: -4 }}
+              transition={{ duration: 0.12 }}
+              style={{ left, top }}
+              ref={actionMenuRef}
+              className="fixed z-[60] w-48 bg-white rounded-2xl shadow-2xl overflow-hidden py-1"
+            >
+              {/* Emoji Reactions Bar */}
+              <div className="flex items-center justify-around px-2 py-1.5 border-b border-gray-100 bg-gray-50/70">
+                {EMOJI_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => toggleReaction(actionMessage.id, emoji)}
+                    className="text-base hover:scale-125 transition-transform p-1"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+
+              {actions.map((action) => (
+                <button
+                  key={action.key}
+                  onClick={() => { close(); action.run(); }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium transition-colors ${
+                    action.danger ? "text-rose-500 hover:bg-rose-50" : "text-gray-700 hover:bg-gray-50"
+                  }`}
+                >
+                  <action.icon size={15} className="shrink-0" />
+                  {action.label}
+                </button>
+              ))}
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
+
+      {/* Shared Media Gallery Drawer */}
+      <AnimatePresence>
+        {mediaDrawerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className="w-full max-w-sm bg-white h-full shadow-2xl flex flex-col"
+            >
+              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+                <div className="flex items-center gap-2">
+                  <Images size={18} className="text-primary" />
+                  <h3 className="text-sm font-bold text-gray-900">Shared Photos ({sharedMedia.length})</h3>
+                </div>
+                <button onClick={() => setMediaDrawerOpen(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded-full">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4">
+                {sharedMedia.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-20 text-center text-gray-400">
+                    <Images size={32} className="opacity-40 mb-2" />
+                    <p className="text-xs">No photos shared in this chat yet</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {sharedMedia.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          const text = messages.find((x) => x.id === m.id)?.content;
+                          const img = text ? parseImagePayload(text) : null;
+                          const msg = messages.find((x) => x.id === m.id);
+                          const isMine = msg?.senderUid === currentUid;
+                          setFullScreenImage({
+                            url: m.url,
+                            caption: img?.caption,
+                            senderName: isMine ? t("you") : partner.fullName,
+                            timestamp: m.timestamp,
+                          });
+                        }}
+                        className="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary"
+                        title="View photo"
+                      >
+                        <ProfileImage src={m.url} alt="" width={200} height={200} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-1.5 backdrop-blur-xs shadow-md">
+                            <Maximize2 size={14} />
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Confirm dialogs: unmatch / block / report message (clear has its
+          own modal above so it never triggers the unmatch/block popup) */}
+      <AnimatePresence>
+        {confirmAction && confirmAction !== "clear" && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            onClick={() => setConfirmAction(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 16, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 16, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 320, damping: 30 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden"
+            >
+              {confirmAction === "report" ? (
+                <>
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                    <h3 className="text-sm font-semibold text-gray-900">{t("reportMessage")}</h3>
+                    <button onClick={() => setConfirmAction(null)} className="text-gray-400 hover:text-gray-600" aria-label={tc("cancel")}>
+                      <X size={18} />
+                    </button>
+                  </div>
+                  <div className="p-4">
+                    <p className="text-xs text-gray-500 mb-3">{t("reportMessageHint")}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(["fakeProfile", "inappropriatePhotos", "harassment", "scam", "underage", "other"] as const).map((reason) => (
+                        <button
+                          key={reason}
+                          onClick={() => setReportReason(reason)}
+                          className={`px-3 py-1.5 text-xs font-medium rounded-full border transition-all ${reportReason === reason ? "border-rose-500 bg-rose-50 text-rose-600" : "border-primary/15 text-gray-500 hover:border-primary/40"}`}
+                        >
+                          {t(`reportReason.${reason}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex gap-2 px-4 pb-4">
+                    <button
+                      onClick={() => setConfirmAction(null)}
+                      className="flex-1 py-2.5 rounded-full text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
+                    >
+                      {tc("cancel")}
+                    </button>
+                    <button
+                      onClick={() => void doReportMessage()}
+                      disabled={!reportReason}
+                      className="flex-1 py-2.5 rounded-full text-sm font-semibold text-white bg-rose-500 hover:bg-rose-600 transition-colors disabled:opacity-40"
+                    >
+                      {t("submitReport")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="p-5 text-center">
+                    <div className={`w-14 h-14 mx-auto rounded-full flex items-center justify-center mb-3 ${confirmAction === "block" ? "bg-rose-50 text-rose-500" : "bg-amber-50 text-amber-500"}`}>
+                      {confirmAction === "block" ? <Ban size={24} /> : <UserX size={24} />}
+                    </div>
+                    <h3 className="text-base font-bold text-gray-900">
+                      {confirmAction === "block" ? t("blockTitle") : t("unmatchTitle")}
+                    </h3>
+                    <p className="text-sm text-gray-500 mt-1.5">
+                      {confirmAction === "block" ? t("blockHint") : t("unmatchHint")}
+                    </p>
+                  </div>
+                  <div className="flex gap-2 px-4 pb-4">
+                    <button
+                      onClick={() => setConfirmAction(null)}
+                      className="flex-1 py-2.5 rounded-full text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
+                    >
+                      {tc("cancel")}
+                    </button>
+                    <button
+                      onClick={() => (confirmAction === "block" ? void doBlock() : void doUnmatch())}
+                      className={`flex-1 py-2.5 rounded-full text-sm font-semibold text-white transition-colors ${confirmAction === "block" ? "bg-rose-500 hover:bg-rose-600" : "bg-amber-500 hover:bg-amber-600"}`}
+                    >
+                      {confirmAction === "block" ? t("block") : t("unmatch")}
+                    </button>
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Full-Screen Image Lightbox Modal */}
+      <AnimatePresence>
+        {fullScreenImage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[100] flex flex-col justify-between bg-black/95 backdrop-blur-md select-none"
+            onClick={() => setFullScreenImage(null)}
+          >
+            {/* Top Controls Bar */}
+            <div
+              className="flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10 text-white"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  onClick={() => setFullScreenImage(null)}
+                  className="p-2 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors md:hidden shrink-0"
+                  aria-label="Back"
+                >
+                  <ArrowLeft size={20} />
+                </button>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-white truncate">
+                    {fullScreenImage.senderName || t("photo")}
+                  </p>
+                  {fullScreenImage.timestamp && (
+                    <p className="text-[11px] text-gray-400">
+                      {new Date(fullScreenImage.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {" • "}
+                      {new Date(fullScreenImage.timestamp).toLocaleDateString([], { month: "short", day: "numeric" })}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => void handleDownloadImage(fullScreenImage.url, `meetzo-${Date.now()}.jpg`)}
+                  className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  title="Download photo"
+                  aria-label="Download photo"
+                >
+                  <Download size={19} />
+                </button>
+                <a
+                  href={fullScreenImage.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                  title="Open in new tab"
+                  aria-label="Open in new tab"
+                >
+                  <ExternalLink size={19} />
+                </a>
+                <button
+                  onClick={() => setFullScreenImage(null)}
+                  className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors ml-1 cursor-pointer hidden md:flex"
+                  title="Close (Esc)"
+                  aria-label="Close"
+                >
+                  <X size={22} />
+                </button>
+              </div>
+            </div>
+
+            {/* Main Image Container */}
+            <div className="flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden relative">
+              <motion.div
+                initial={{ scale: 0.92, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.92, opacity: 0 }}
+                transition={{ type: "spring", damping: 26, stiffness: 320 }}
+                className="relative max-w-full max-h-full flex items-center justify-center"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={fullScreenImage.url}
+                  alt={fullScreenImage.caption || "Full screen photo"}
+                  className="max-h-[82vh] max-w-[95vw] md:max-w-[85vw] object-contain rounded-xl shadow-2xl"
+                />
+              </motion.div>
+            </div>
+
+            {/* Bottom Caption Overlay */}
+            {fullScreenImage.caption ? (
+              <div
+                className="px-4 py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent z-10 text-center"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <p className="inline-block max-w-2xl text-sm text-gray-200 bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl">
+                  {fullScreenImage.caption}
+                </p>
+              </div>
+            ) : (
+              <div className="h-6" />
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <ProfileDetailSheet
+        profile={partner}
+        isOpen={showProfile && !isUnavailable}
+        onClose={() => setShowProfile(false)}
+        onMessage={() => setShowProfile(false)}
+        currentUid={currentUid}
+        matched
+      />
+    </div>
+  );
+}
