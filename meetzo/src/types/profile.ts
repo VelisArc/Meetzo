@@ -302,7 +302,7 @@ export function createDefaultProfile(uid: string, email: string | null, displayN
   return {
     uid,
     email,
-    fullName: displayName?.trim() || "New User",
+    fullName: displayName?.trim() || "",
     age: null,
     gender: null,
     lookingFor: "everyone",

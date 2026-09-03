@@ -525,8 +525,8 @@ export default {
           }
         }
         let r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(targetUid).first<ProfileRow>();
-        if (!r && isOwner && auth.email) {
-          const byEmail = await env.DB.prepare("SELECT * FROM profiles WHERE LOWER(email) = LOWER(?)").bind(auth.email).first<ProfileRow>();
+        if (!r && isOwner && auth.email && auth.email.trim() !== "") {
+          const byEmail = await env.DB.prepare("SELECT * FROM profiles WHERE LOWER(email) = LOWER(?) AND age IS NOT NULL").bind(auth.email).first<ProfileRow>();
           if (byEmail) {
             const oldUid = byEmail.uid;
             try {
@@ -558,9 +558,9 @@ export default {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
         // Fast reject for oversized bodies — D1 rows are limited to 2MB and
-        // huge payloads stall slow connections.
+        // huge payloads stall slow connections. Max 10MB payload to accommodate multiple photos.
         const contentLength = Number(request.headers.get("content-length") || 0);
-        if (contentLength > 3_000_000) return err("Payload too large", 413, origin);
+        if (contentLength > 10_000_000) return err("Payload too large", 413, origin);
         const body = (await request.json()) as Record<string, unknown>;
         const snake: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(body)) {
@@ -626,8 +626,8 @@ export default {
         }
 
         let existing = await env.DB.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ uid: string; email: string | null }>();
-        if (!existing && snake.email) {
-          const byEmail = await env.DB.prepare("SELECT uid, email FROM profiles WHERE LOWER(email) = LOWER(?)").bind(snake.email).first<{ uid: string; email: string | null }>();
+        if (!existing && snake.email && typeof snake.email === "string" && snake.email.trim() !== "") {
+          const byEmail = await env.DB.prepare("SELECT uid, email FROM profiles WHERE LOWER(email) = LOWER(?) AND age IS NOT NULL").bind(snake.email).first<{ uid: string; email: string | null }>();
           if (byEmail && byEmail.uid !== auth.uid) {
             const oldUid = byEmail.uid;
             try {

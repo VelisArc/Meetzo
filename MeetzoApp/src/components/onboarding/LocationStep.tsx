@@ -70,7 +70,7 @@ export default function LocationStep() {
         console.warn("Reverse geocode fallback:", geocodeErr);
       }
 
-      const confirmedCountry = country || data.location || "India";
+      const confirmedCountry = country || data.location || "";
 
       // Step 3: Lock location to verified GPS coordinates and country to prevent fake profiles
       updateData({
