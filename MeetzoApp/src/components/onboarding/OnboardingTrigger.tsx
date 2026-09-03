@@ -219,8 +219,9 @@ export default function OnboardingTrigger() {
             savePendingProfile(user.uid, updates);
           }
         } catch (dbErr) {
-          console.error("DB save failed, but local store updated:", dbErr);
+          console.error("DB save failed:", dbErr);
           savePendingProfile(user.uid, updates);
+          throw dbErr;
         }
       } catch (err) {
         console.error("Failed to save onboarding data:", err);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 
 interface ProfileImageProps {
@@ -26,10 +26,14 @@ export default function ProfileImage({
   height,
   className = "",
   fallbackText = "?",
-  unoptimized = false,
+  unoptimized = true,
   fill = false,
 }: ProfileImageProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

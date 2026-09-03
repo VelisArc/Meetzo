@@ -129,7 +129,12 @@ function b64UrlDecode(b64url: string): Uint8Array {
   return out;
 }
 
-async function verifyFirebaseToken(token: string, projectId: string): Promise<string | null> {
+interface VerifiedToken {
+  uid: string;
+  email?: string;
+}
+
+async function verifyFirebaseToken(token: string, projectId: string): Promise<VerifiedToken | null> {
   // Primary: local RS256 signature verification (no external call per request)
   try {
     const [h, p, s] = token.split(".");
@@ -142,11 +147,11 @@ async function verifyFirebaseToken(token: string, projectId: string): Promise<st
       "RSASSA-PKCS1-v1_5", key, b64UrlDecode(s), new TextEncoder().encode(`${h}.${p}`)
     );
     if (!valid) return null;
-    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; exp?: number; iat?: number };
-    if (payload.aud !== projectId) return null;
+    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; exp?: number; iat?: number; email?: string };
+    if (payload.aud !== projectId || !payload.sub) return null;
     if (payload.exp && payload.exp * 1000 < Date.now()) return null;
     if (payload.iat && payload.iat * 1000 > Date.now() + 60000) return null; // reject future-issued tokens
-    return payload.sub ?? null;
+    return { uid: payload.sub, email: payload.email };
   } catch {
     // Fallback: Google tokeninfo
     try {
@@ -157,29 +162,29 @@ async function verifyFirebaseToken(token: string, projectId: string): Promise<st
       });
       if (timeout) clearTimeout(timeout);
       if (!res.ok) return null;
-      const data = (await res.json()) as { aud?: string; sub?: string };
-      if (data.aud !== projectId) return null;
-      return data.sub ?? null;
+      const data = (await res.json()) as { aud?: string; sub?: string; email?: string };
+      if (data.aud !== projectId || !data.sub) return null;
+      return { uid: data.sub, email: data.email };
     } catch {
       return null;
     }
   }
 }
 
-async function requireAuth(request: Request, env: Env): Promise<{ uid: string; origin: string } | Response> {
-  const origin = request.headers.get("origin");
+async function requireAuth(request: Request, env: Env): Promise<{ uid: string; origin: string; email?: string } | Response> {
+  const origin = request.headers.get("origin") || "*";
   const authHeader = request.headers.get("authorization") || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) {
     console.error("No auth token provided");
     return err("Unauthorized — no token", 401, origin);
   }
-  const uid = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
-  if (!uid) {
+  const verified = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+  if (!verified) {
     console.error("Token verification failed");
     return err("Invalid token", 401, origin);
   }
-  return { uid, origin };
+  return { uid: verified.uid, email: verified.email, origin };
 }
 
 async function requireAdmin(request: Request, env: Env): Promise<{ uid: string; origin: string } | Response> {
@@ -519,7 +524,33 @@ export default {
             await resetDailyLikesIfDue(env.DB, auth.uid);
           }
         }
-        const r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(targetUid).first<ProfileRow>();
+        let r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(targetUid).first<ProfileRow>();
+        if (!r && isOwner && auth.email) {
+          const byEmail = await env.DB.prepare("SELECT * FROM profiles WHERE LOWER(email) = LOWER(?)").bind(auth.email).first<ProfileRow>();
+          if (byEmail) {
+            const oldUid = byEmail.uid;
+            try {
+              await env.DB.batch([
+                env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE swipes SET swiper_uid = ? WHERE swiper_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE swipes SET target_uid = ? WHERE target_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE likes SET from_uid = ? WHERE from_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE likes SET to_uid = ? WHERE to_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE messages SET sender_uid = ? WHERE sender_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE profile_views SET viewer_uid = ? WHERE viewer_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE profile_views SET target_uid = ? WHERE target_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE compliments SET from_uid = ? WHERE from_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE compliments SET to_uid = ? WHERE to_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE blocks SET blocker_uid = ? WHERE blocker_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE blocks SET blocked_uid = ? WHERE blocked_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE payments SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid),
+              ]);
+            } catch {
+              await env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid).run().catch(() => {});
+            }
+            r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>();
+          }
+        }
         return r ? json(mapProfile(r, isOwner), 200, origin) : err("Profile not found", 404, origin);
       }
 
@@ -550,8 +581,8 @@ export default {
                   const parts = p.split(",");
                   const mime = parts[0]?.match(/:(.*?);/)?.[1] || "image/jpeg";
                   const b64 = parts[1];
-                  if (b64) {
-                    const bin = b64UrlDecode(b64.replace(/\+/g, "-").replace(/\//g, "_"));
+                  if (b64 && b64.length < 2_000_000) {
+                    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
                     const ext = mime.split("/")[1] || "jpg";
                     const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
                     await env.PHOTOS.put(key, bin, {
@@ -582,6 +613,7 @@ export default {
           }
         }
         snake.uid = auth.uid;
+        if (!snake.email && auth.email) snake.email = auth.email;
         snake.updated_at = new Date().toISOString();
         if (!snake.created_at) snake.created_at = snake.updated_at;
 
@@ -622,15 +654,36 @@ export default {
           }
         }
 
+        // Clean up any stale incomplete row with the same email under a different UID to avoid UNIQUE constraint violation!
+        if (snake.email) {
+          await env.DB.prepare("DELETE FROM profiles WHERE LOWER(email) = LOWER(?) AND uid != ? AND (age IS NULL OR photos IS NULL OR photos = '[]')").bind(snake.email, auth.uid).run().catch(() => {});
+        }
+
         if (existing) {
           const keys = Object.keys(snake).filter((k) => k !== "uid");
           const sets = keys.map((k) => `${k} = ?`);
           const vals = keys.map((k) => snake[k]);
-          await env.DB.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...vals, auth.uid).run();
+          try {
+            await env.DB.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...vals, auth.uid).run();
+          } catch (updateErr: unknown) {
+            console.error("Profile update error, retrying without email:", updateErr);
+            const nonEmailKeys = keys.filter((k) => k !== "email");
+            const nonEmailSets = nonEmailKeys.map((k) => `${k} = ?`);
+            const nonEmailVals = nonEmailKeys.map((k) => snake[k]);
+            await env.DB.prepare(`UPDATE profiles SET ${nonEmailSets.join(", ")} WHERE uid = ?`).bind(...nonEmailVals, auth.uid).run();
+          }
         } else {
           const cols = Object.keys(snake).join(", ");
           const placeholders = Object.keys(snake).map(() => "?").join(", ");
-          await env.DB.prepare(`INSERT INTO profiles (${cols}) VALUES (${placeholders})`).bind(...Object.values(snake)).run();
+          try {
+            await env.DB.prepare(`INSERT INTO profiles (${cols}) VALUES (${placeholders})`).bind(...Object.values(snake)).run();
+          } catch (insertErr: unknown) {
+            console.error("Profile insert error, retrying with fallback:", insertErr);
+            if (snake.email) {
+              await env.DB.prepare("DELETE FROM profiles WHERE LOWER(email) = LOWER(?)").bind(snake.email).run().catch(() => {});
+              await env.DB.prepare(`INSERT INTO profiles (${cols}) VALUES (${placeholders})`).bind(...Object.values(snake)).run();
+            }
+          }
         }
         const updated = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>();
         return json(mapProfile(updated!, true), 200, origin);
@@ -743,7 +796,12 @@ export default {
           });
 
         const maxDist = url.searchParams.get("maxDistanceKm");
-        if (maxDist) profiles = profiles.filter((p) => p.distanceKm == null || p.distanceKm <= parseInt(maxDist));
+        if (maxDist) {
+          const withinDist = profiles.filter((p) => p.distanceKm == null || p.distanceKm <= parseInt(maxDist));
+          if (withinDist.length >= 4) {
+            profiles = withinDist;
+          }
+        }
         profiles.sort((a, b) => {
           const boost = (b.boostActive ? 1 : 0) - (a.boostActive ? 1 : 0);
           if (boost !== 0) return boost;

@@ -52,10 +52,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Update needsOnboarding when profile changes (e.g. after onboarding completes)
   useEffect(() => {
     if (storeProfile) {
-      const needsProfileSetup = !storeProfile.fullName || !storeProfile.age || !storeProfile.gender || !storeProfile.location || storeProfile.photos.length === 0 || !storeProfile.languages || storeProfile.languages.length === 0;
-      setNeedsOnboarding(needsProfileSetup);
+      const hasCore = Boolean(
+        storeProfile.fullName &&
+        storeProfile.fullName !== "New User" &&
+        storeProfile.age &&
+        storeProfile.gender &&
+        storeProfile.location &&
+        storeProfile.photos &&
+        storeProfile.photos.length > 0
+      );
+      if (hasCore && (!storeProfile.languages || storeProfile.languages.length === 0)) {
+        updateStoreProfile({ languages: ["english"] });
+        setNeedsOnboarding(false);
+      } else {
+        setNeedsOnboarding(!hasCore);
+      }
     }
-  }, [storeProfile]);
+  }, [storeProfile, updateStoreProfile]);
 
   // Global chat socket: stays connected while signed in so real-time chat,
   // typing indicators and online/offline presence work on every page.

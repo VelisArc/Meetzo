@@ -22,7 +22,7 @@ import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
   Heart, Star, Zap, Megaphone, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye, Smartphone, Download, Share2, PlusSquare, CheckCircle2,
+  RotateCcw, Flag, UserX, Eye, CheckCircle2,
 } from "lucide-react";
 
 const DEFAULT_NOTIFICATION_PREFS: Record<string, boolean> = {
@@ -132,75 +132,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const [deleteSendingCode, setDeleteSendingCode] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // PWA Installation State
-  interface BeforeInstallPromptEvent extends Event {
-    prompt: () => Promise<void>;
-    userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-  }
-
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isAppInstalled, setIsAppInstalled] = useState(false);
-  const [installModalOpen, setInstallModalOpen] = useState(false);
-  const [isIos, setIsIos] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsAppInstalled(isStandalone);
-
-    const ua = window.navigator.userAgent.toLowerCase();
-    const isIosDevice = /iphone|ipad|ipod/.test(ua);
-    setIsIos(isIosDevice);
-
-    const globalPrompt = (window as unknown as { __meetzo_pwa_prompt?: BeforeInstallPromptEvent }).__meetzo_pwa_prompt;
-    if (globalPrompt) setDeferredPrompt(globalPrompt);
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      // NOTE: no preventDefault() here — calling it without prompt() makes
-      // Chrome log "Banner not shown" to the console on every page load.
-      // Chrome shows its own native install banner instead; the custom
-      // Install button below still works via deferredPrompt.prompt().
-      const promptEvent = e as BeforeInstallPromptEvent;
-      setDeferredPrompt(promptEvent);
-      (window as unknown as { __meetzo_pwa_prompt?: BeforeInstallPromptEvent }).__meetzo_pwa_prompt = promptEvent;
-    };
-
-    const handleAppInstalled = () => {
-      setIsAppInstalled(true);
-      setDeferredPrompt(null);
-      (window as unknown as { __meetzo_pwa_prompt?: BeforeInstallPromptEvent }).__meetzo_pwa_prompt = undefined;
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
-  }, []);
-
-  const handleInstallPwa = async () => {
-    if (isAppInstalled) return;
-
-    if (deferredPrompt) {
-      try {
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === "accepted") {
-          setIsAppInstalled(true);
-        }
-        setDeferredPrompt(null);
-      } catch {
-        setInstallModalOpen(true);
-      }
-    } else {
-      setInstallModalOpen(true);
-    }
-  };
 
   useEffect(() => {
     if (!open) return;
@@ -672,48 +603,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
-          {/* App Installation (PWA) */}
-          <section>
-            <SectionTitle icon={Smartphone}>App Installation</SectionTitle>
-            <div className="bg-white rounded-2xl p-4 shadow-xs border border-primary/5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="relative w-11 h-11 rounded-2xl overflow-hidden shadow-xs border border-primary/10 flex items-center justify-center bg-primary/5 shrink-0">
-                    <Image src="/icon.png" alt="Meetzo App" width={44} height={44} className="object-contain p-0.5" priority />
-                  </div>
-                  <div className="min-w-0">
-                    <h4 className="text-xs font-bold text-primary flex items-center gap-1.5">
-                      <span>Meetzo App</span>
-                      {isAppInstalled && (
-                        <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                          Installed
-                        </span>
-                      )}
-                    </h4>
-                    <p className="text-[10px] text-primary-muted truncate">
-                      {isAppInstalled
-                        ? "You are using the installed app"
-                        : "Fast 1-tap launch, full screen & offline support"}
-                    </p>
-                  </div>
-                </div>
-
-                {!isAppInstalled ? (
-                  <button
-                    onClick={() => void handleInstallPwa()}
-                    className="px-3.5 py-2 bg-primary hover:bg-primary/90 active:scale-95 text-white text-xs font-bold rounded-xl transition-all shadow-xs shrink-0 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download size={13} />
-                    <span>Install</span>
-                  </button>
-                ) : (
-                  <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1 shrink-0">
-                    <CheckCircle2 size={16} />
-                  </span>
-                )}
-              </div>
-            </div>
-          </section>
 
           {/* Help & Legal */}
           <section>
@@ -876,112 +765,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
         </div>
       )}
 
-      {/* PWA Install Instructions Modal */}
-      {installModalOpen && (
-        <div
-          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
-          onClick={() => setInstallModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-primary/10 animate-in zoom-in-95 duration-150 text-left"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100">
-              <div className="flex items-center gap-2.5">
-                <div className="relative w-9 h-9 rounded-xl overflow-hidden shadow-2xs border border-primary/10 flex items-center justify-center bg-primary/5 shrink-0">
-                  <Image src="/icon.png" alt="Meetzo" width={36} height={36} className="object-contain p-0.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-primary">Install Meetzo App</h3>
-                  <p className="text-[10px] text-primary-muted">{isIos ? "iOS (Safari)" : "Android & Desktop"}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setInstallModalOpen(false)}
-                className="p-1.5 text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {isIos ? (
-              <div className="space-y-3.5">
-                <p className="text-xs text-primary-muted leading-relaxed">
-                  Install Meetzo on your iPhone / iPad in 3 simple steps:
-                </p>
-                <div className="space-y-2.5">
-                  <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-2xl">
-                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                      1
-                    </div>
-                    <div className="text-xs text-primary">
-                      Tap the <span className="font-bold">Share</span> icon (
-                      <Share2 size={12} className="inline mx-1 text-blue-500" />
-                      ) in the Safari bottom bar.
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-2xl">
-                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                      2
-                    </div>
-                    <div className="text-xs text-primary">
-                      Scroll down and tap{" "}
-                      <span className="font-bold">
-                        &quot;Add to Home Screen&quot;{" "}
-                        <PlusSquare size={12} className="inline mx-1 text-primary" />
-                      </span>
-                      .
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-2xl">
-                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                      3
-                    </div>
-                    <div className="text-xs text-primary">
-                      Tap <span className="font-bold">&quot;Add&quot;</span> at the top right corner. Done!
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3.5">
-                <p className="text-xs text-primary-muted leading-relaxed">
-                  Install Meetzo on your Android or Chrome browser:
-                </p>
-                <div className="space-y-2.5">
-                  <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-2xl">
-                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                      1
-                    </div>
-                    <div className="text-xs text-primary">
-                      Tap the browser menu button (<span className="font-bold">⋮</span> in top right corner).
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-2xl">
-                    <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                      2
-                    </div>
-                    <div className="text-xs text-primary">
-                      Tap <span className="font-bold">&quot;Install App&quot;</span> or{" "}
-                      <span className="font-bold">&quot;Add to Home Screen&quot;</span>.
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <button
-              onClick={() => setInstallModalOpen(false)}
-              className="mt-5 w-full py-2.5 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary/90 transition-all shadow-sm"
-            >
-              Got It
-            </button>
-          </div>
-        </div>
-      )}
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useAppStore } from "@/lib/store";
 
 interface OnboardingData {
   fullName: string;
@@ -181,24 +182,46 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setIsOpen(false);
   }, []);
 
-  // Open a fresh, blank onboarding form. Only the user's own in-progress
-  // input (saved while the modal was open) is restored — never the database
-  // profile, so no stale/default name, gender or location is pre-selected.
+  // Open onboarding form with saved progress and pre-fill from user profile
   const openOnboarding = useCallback(() => {
     const saved = loadProgress();
-    if (saved && saved.data) {
-      // Never jump ahead of the steps whose data is actually present.
-      const restoredStep = Math.min(saved.step || 0, maxRestorableStep(saved.data));
-      setCurrentStep(restoredStep);
-      setData(() => ({
-        ...defaultData,
-        ...saved.data,
-        photos: (saved.data.photos && saved.data.photos.length > 0) ? saved.data.photos : [],
-      }));
-    } else {
-      setCurrentStep(0);
-      setData(defaultData);
-    }
+    const storeProfile = useAppStore.getState().profile;
+
+    const initialData: OnboardingData = {
+      ...defaultData,
+      fullName: saved?.data?.fullName || (storeProfile?.fullName && storeProfile.fullName !== "New User" ? storeProfile.fullName : "") || "",
+      age: saved?.data?.age || (storeProfile?.age ? String(storeProfile.age) : "") || "",
+      gender: (saved?.data?.gender || storeProfile?.gender || "") as OnboardingData["gender"],
+      lookingFor: (saved?.data?.lookingFor || storeProfile?.lookingFor || "everyone") as OnboardingData["lookingFor"],
+      ageMin: saved?.data?.ageMin ?? storeProfile?.ageMin ?? 18,
+      ageMax: saved?.data?.ageMax ?? storeProfile?.ageMax ?? 50,
+      location: saved?.data?.location || storeProfile?.location || "",
+      city: saved?.data?.city || storeProfile?.city || "",
+      latitude: saved?.data?.latitude ?? storeProfile?.latitude ?? null,
+      longitude: saved?.data?.longitude ?? storeProfile?.longitude ?? null,
+      photos: (saved?.data?.photos && saved.data.photos.length > 0) ? saved.data.photos : (storeProfile?.photos && storeProfile.photos.length > 0 ? storeProfile.photos : []),
+      bio: saved?.data?.bio || storeProfile?.bio || "",
+      height: saved?.data?.height ?? storeProfile?.height ?? null,
+      occupation: saved?.data?.occupation || storeProfile?.occupation || "",
+      education: saved?.data?.education || storeProfile?.education || "",
+      interests: saved?.data?.interests || storeProfile?.interests || [],
+      favorites: saved?.data?.favorites || storeProfile?.favorites || [],
+      languages: saved?.data?.languages || storeProfile?.languages || [],
+      smoking: (saved?.data?.smoking || storeProfile?.smoking || "prefer_not_to_say") as OnboardingData["smoking"],
+      drinking: (saved?.data?.drinking || storeProfile?.drinking || "prefer_not_to_say") as OnboardingData["drinking"],
+      exercise: (saved?.data?.exercise || storeProfile?.exercise || "sometimes") as OnboardingData["exercise"],
+      diet: (saved?.data?.diet || storeProfile?.diet || "omnivore") as OnboardingData["diet"],
+      chronotype: (saved?.data?.chronotype || storeProfile?.chronotype || "unsure") as OnboardingData["chronotype"],
+      kids: (saved?.data?.kids || storeProfile?.kids || "not_sure") as OnboardingData["kids"],
+      politics: (saved?.data?.politics || storeProfile?.politics || "not_political") as OnboardingData["politics"],
+      religion: (saved?.data?.religion || storeProfile?.religion || "prefer_not_to_say") as OnboardingData["religion"],
+      ethnicity: (saved?.data?.ethnicity || storeProfile?.ethnicity || "prefer_not_to_say") as OnboardingData["ethnicity"],
+      zodiac: (saved?.data?.zodiac || storeProfile?.zodiac || "aries") as OnboardingData["zodiac"],
+    };
+
+    const restoredStep = Math.min(saved?.step || 0, maxRestorableStep(initialData));
+    setCurrentStep(restoredStep);
+    setData(initialData);
     setIsOpen(true);
   }, []);
 

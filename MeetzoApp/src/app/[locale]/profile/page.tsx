@@ -7,7 +7,7 @@ import { useRouter } from "@/i18n/navigation";
 import { labelKey } from "@/lib/labelKeys";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { updateProfile, uploadPhoto, ensureDailyLikesReset, ensureReferralCode, applyReferral, getReferralStats } from "@/lib/database";
+import { getProfile, updateProfile, uploadPhoto, ensureDailyLikesReset, ensureReferralCode, applyReferral, getReferralStats } from "@/lib/database";
 import {
   Camera, MapPin, Briefcase, GraduationCap, Ruler, Wine, Cigarette,
   Heart, CheckCircle, Crown, Edit3, X, Check, Dumbbell,
@@ -247,7 +247,46 @@ export default function ProfilePage() {
     }
   };
 
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLoadTimedOut(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!user || profile) return;
+    getProfile(user.uid, true).then((p) => {
+      if (p) updateStore(p);
+    }).catch(console.error);
+  }, [user, profile, updateStore]);
+
   if (authLoading || !profile) {
+    if (loadTimedOut && !profile) {
+      return (
+        <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
+          <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4">
+            <Camera size={32} />
+          </div>
+          <h2 className="text-xl font-bold text-primary mb-2">Profile Loading</h2>
+          <p className="text-xs text-primary-muted max-w-sm mb-6 leading-relaxed">
+            Fetching your complete account details from the server. If this takes longer than expected, tap below to reload.
+          </p>
+          <button
+            onClick={() => {
+              setLoadTimedOut(false);
+              if (user) {
+                getProfile(user.uid, true).then((p) => {
+                  if (p) updateStore(p);
+                }).catch(console.error);
+              }
+            }}
+            className="px-6 py-2.5 bg-primary text-white text-xs font-bold rounded-xl shadow-sm hover:bg-primary/90 transition-all flex items-center gap-2 cursor-pointer"
+          >
+            <Loader2 size={14} className="animate-spin" /> Reload Profile Data
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="flex min-h-full items-center justify-center">
         <Loading />
