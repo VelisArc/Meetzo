@@ -7,7 +7,7 @@ import type { Match, Like, SwipeAction } from "@/types";
 // Cloudflare Worker API helper
 // ---------------------------------------------------------------------------
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://meetzo-api.gamermanoj1432.workers.dev").replace(/\/+$/, "");
 
 async function getIdToken(forceRefresh = false): Promise<string | null> {
   try {
@@ -672,7 +672,18 @@ export async function uploadPhoto(uid: string, file: File): Promise<string | nul
   } catch (e) {
     console.error("uploadPhoto API failed, using local fallback:", e);
   }
-  return URL.createObjectURL(file);
+  // If remote upload failed, fallback to compressed Base64 data URL
+  // so the photo can still be displayed and saved in the database
+  try {
+    const small = await compressImage(file);
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve((reader.result as string) || "");
+      reader.readAsDataURL(small);
+    });
+  } catch {
+    return null;
+  }
 }
 
 export async function uploadChatImage(_matchId: string, _messageId: string, file: File): Promise<string | null> {

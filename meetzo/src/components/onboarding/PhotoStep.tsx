@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -29,25 +29,31 @@ export default function PhotoStep() {
 
     for (const file of toUpload) {
       try {
+        // Step 1: Read immediately as Data URL so image is always visible and available
+        const localDataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve((reader.result as string) || "");
+          reader.readAsDataURL(file);
+        });
+
+        if (!localDataUrl) continue;
+
+        let finalUrl = localDataUrl;
         if (user) {
-          const url = await uploadPhoto(user.uid, file);
-          if (url && !url.startsWith("blob:")) {
-            currentPhotos.push(url);
-            updateData({ photos: [...currentPhotos] });
-            continue;
+          try {
+            const remoteUrl = await uploadPhoto(user.uid, file);
+            if (remoteUrl && !remoteUrl.startsWith("blob:")) {
+              finalUrl = remoteUrl;
+            }
+          } catch (uploadErr) {
+            console.warn("R2 upload deferred to onboarding completion:", uploadErr);
           }
         }
-        // Fallback if user not yet ready or offline
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          if (reader.result) {
-            currentPhotos.push(reader.result as string);
-            updateData({ photos: [...currentPhotos] });
-          }
-        };
-        reader.readAsDataURL(file);
+
+        currentPhotos.push(finalUrl);
+        updateData({ photos: [...currentPhotos] });
       } catch (err) {
-        console.error("Photo upload error:", err);
+        console.error("Photo processing error:", err);
       } finally {
         setUploadingCount(prev => Math.max(0, prev - 1));
       }

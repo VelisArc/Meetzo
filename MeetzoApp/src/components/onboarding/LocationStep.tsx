@@ -1,27 +1,58 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { useOnboarding } from "./OnboardingContext";
-import { ArrowRight, ArrowLeft, MapPin, Loader2, CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
+import { ArrowRight, ArrowLeft, MapPin, Loader2, CheckCircle2, AlertTriangle, RefreshCw, ShieldCheck, Lock } from "lucide-react";
 import { getAccuratePosition, reverseGeocode, formatAccuracy, GpsError } from "@/lib/geo";
+import { countries } from "@/lib/countries";
+
+// Normalize reverse-geocoded country names to match the standard countries list
+function matchCountry(detected: string): string {
+  if (!detected) return "";
+  const dLower = detected.trim().toLowerCase();
+  
+  // Exact match
+  const exact = countries.find((c) => c.toLowerCase() === dLower);
+  if (exact) return exact;
+
+  // Common aliases
+  if (dLower.includes("united states") || dLower === "usa" || dLower === "us") return "United States";
+  if (dLower.includes("united kingdom") || dLower === "uk" || dLower === "great britain" || dLower === "england") return "United Kingdom";
+  if (dLower.includes("emirates") || dLower === "uae") return "United Arab Emirates";
+  if (dLower.includes("russia")) return "Russia";
+  if (dLower.includes("vietnam") || dLower.includes("viet nam")) return "Vietnam";
+  if (dLower.includes("korea") && !dLower.includes("north")) return "South Korea";
+
+  // Substring match
+  const partial = countries.find((c) => dLower.includes(c.toLowerCase()) || c.toLowerCase().includes(dLower));
+  if (partial) return partial;
+
+  return detected;
+}
 
 export default function LocationStep() {
   const t = useTranslations("onboarding");
+  const tc = useTranslations("common");
   const { data, updateData, nextStep, prevStep } = useOnboarding();
   const [detecting, setDetecting] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
-  const [detectedCity, setDetectedCity] = useState<string>(data.city || "");
-  const [detectedCountry, setDetectedCountry] = useState<string>(data.location || "");
+  const [isGpsLocked, setIsGpsLocked] = useState<boolean>(Boolean(data.latitude && data.longitude));
+  const [searchCountry, setSearchCountry] = useState("");
+
+  const filteredCountries = useMemo(() => {
+    if (!searchCountry.trim()) return countries;
+    return countries.filter((c) => c.toLowerCase().includes(searchCountry.toLowerCase()));
+  }, [searchCountry]);
 
   const handleDetectLocation = useCallback(async () => {
     setDetecting(true);
     setGpsError(null);
 
     try {
-      // Step 1: Capture accurate GPS fix (checks permissions & device GPS status)
-      const fix = await getAccuratePosition(18000);
+      // Step 1: Capture high-precision GPS fix (checks permissions & hardware GPS status)
+      const fix = await getAccuratePosition(20000);
       setAccuracy(fix.accuracy);
 
       // Step 2: Reverse geocode to find exact City & Country
@@ -31,22 +62,25 @@ export default function LocationStep() {
         const addr = await reverseGeocode(fix.latitude, fix.longitude);
         if (addr) {
           if (addr.city) city = addr.city;
-          if (addr.country) country = addr.country;
-          setDetectedCity(city);
-          setDetectedCountry(country);
+          if (addr.country) {
+            country = matchCountry(addr.country);
+          }
         }
       } catch (geocodeErr) {
         console.warn("Reverse geocode fallback:", geocodeErr);
       }
 
-      // Step 3: Update onboarding state with confirmed GPS + location
+      const confirmedCountry = country || data.location || "India";
+
+      // Step 3: Lock location to verified GPS coordinates and country to prevent fake profiles
       updateData({
         latitude: fix.latitude,
         longitude: fix.longitude,
-        location: country || data.location || "India",
+        location: confirmedCountry,
         city: city || data.city || "",
       });
 
+      setIsGpsLocked(true);
       setGpsError(null);
     } catch (err: unknown) {
       console.error("GPS detection error:", err);
@@ -56,11 +90,11 @@ export default function LocationStep() {
         } else if (err.code === "permission") {
           setGpsError("Location permission denied. Please allow location access in your device settings.");
         } else if (err.code === "timeout") {
-          setGpsError("GPS timed out while searching for satellites. Please ensure you have GPS signal and try again.");
+          setGpsError("GPS timed out while acquiring satellites. Please step near a window or outdoors and try again.");
         } else if (err.code === "low_accuracy") {
-          setGpsError(err.message || "GPS accuracy is too low. Please turn ON device GPS.");
+          setGpsError(err.message || "GPS accuracy is too low. Please turn ON high-accuracy location.");
         } else {
-          setGpsError(err.message || "Unable to acquire GPS lock. Please check your settings.");
+          setGpsError(err.message || "Unable to acquire GPS lock. Please check your location settings.");
         }
       } else {
         setGpsError("Unable to get accurate GPS location. Please ensure location services are enabled.");
@@ -70,27 +104,36 @@ export default function LocationStep() {
     }
   }, [data.city, data.location, updateData]);
 
-  const hasValidLocation = data.latitude !== null && data.longitude !== null;
-  const canContinue = Boolean(hasValidLocation && data.location);
+  const hasValidGps = data.latitude !== null && data.longitude !== null;
+  const canContinue = Boolean(hasValidGps && data.location);
 
   return (
     <div className="space-y-5">
-      {/* GPS Section */}
+      {/* ── 1. GPS Verification Section (Mandatory Anti-Fake Check) ── */}
       <div className={`rounded-2xl border p-4 space-y-3 transition-all ${
-        hasValidLocation ? "border-emerald-500/20 bg-emerald-500/5" : "border-primary/10 bg-surface"
+        hasValidGps ? "border-emerald-500/25 bg-emerald-500/5 shadow-xs" : "border-primary/10 bg-surface"
       }`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <MapPin size={18} className={hasValidLocation ? "text-emerald-600" : "text-primary"} />
-            <h3 className="text-sm font-semibold text-primary">{t("location.liveGps")}</h3>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${hasValidGps ? "bg-emerald-500/10 text-emerald-600" : "bg-primary/10 text-primary"}`}>
+              <MapPin size={16} />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-primary">{t("location.liveGps")}</h3>
+              <p className="text-[11px] text-primary-muted">100% Real profiles verification</p>
+            </div>
           </div>
-          <span className="text-[11px] text-rose-500 font-semibold uppercase tracking-wider">{t("location.mandatory")}</span>
+          <span className="text-[10px] font-bold text-rose-500 bg-rose-500/10 px-2 py-0.5 rounded-full uppercase tracking-wider">
+            {t("location.mandatory")}
+          </span>
         </div>
 
-        <p className="text-xs text-primary-muted leading-relaxed">{t("location.mandatoryHint")}</p>
+        <p className="text-xs text-primary-muted leading-relaxed">
+          {t("location.mandatoryHint")}
+        </p>
 
-        {/* GPS Action / Status */}
-        {!hasValidLocation && !detecting && (
+        {/* GPS Action Button */}
+        {!hasValidGps && !detecting && (
           <button
             type="button"
             onClick={handleDetectLocation}
@@ -101,6 +144,7 @@ export default function LocationStep() {
           </button>
         )}
 
+        {/* Detecting State */}
         {detecting && (
           <div className="flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-xl bg-primary/5 border border-primary/10">
             <Loader2 size={18} className="animate-spin text-primary" />
@@ -108,36 +152,40 @@ export default function LocationStep() {
           </div>
         )}
 
-        {hasValidLocation && !detecting && (
-          <div className="space-y-2 pt-1">
+        {/* GPS Verified Status Badge */}
+        {hasValidGps && !detecting && (
+          <div className="space-y-2 pt-1 border-t border-emerald-500/15">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm text-emerald-600 font-semibold">
-                <CheckCircle2 size={16} />
-                <span>{t("location.verified")}</span>
+              <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-bold">
+                <CheckCircle2 size={15} />
+                <span>{t("location.verified")} (Anti-Fake Protected)</span>
               </div>
               <button
                 type="button"
                 onClick={handleDetectLocation}
-                className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
+                className="text-xs text-primary hover:underline flex items-center gap-1 font-semibold"
               >
-                <RefreshCw size={12} />
+                <RefreshCw size={11} />
                 {t("location.retry")}
               </button>
             </div>
-            {(detectedCity || detectedCountry) && (
-              <p className="text-xs font-medium text-primary">
-                📍 {[detectedCity, detectedCountry].filter(Boolean).join(", ")}
-              </p>
-            )}
+            
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-950 font-medium flex items-center gap-2">
+              <ShieldCheck size={16} className="text-emerald-600 shrink-0" />
+              <span className="truncate">
+                📍 {[data.city, data.location].filter(Boolean).join(", ")}
+              </span>
+            </div>
+
             {accuracy != null && (
               <p className="text-[11px] text-primary-muted">
-                GPS Accuracy: <span className="font-semibold text-emerald-600">±{formatAccuracy(accuracy)}</span> (High Precision Lock)
+                GPS Accuracy: <span className="font-semibold text-emerald-600">±{formatAccuracy(accuracy)}</span> (Satellite Lock Confirmed)
               </p>
             )}
           </div>
         )}
 
-        {/* Error Alert Card */}
+        {/* GPS Error Card */}
         {gpsError && (
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 space-y-2 text-xs">
             <div className="flex items-start gap-2">
@@ -148,7 +196,7 @@ export default function LocationStep() {
               <button
                 type="button"
                 onClick={handleDetectLocation}
-                className="underline font-semibold hover:text-rose-700 transition-colors"
+                className="underline font-bold hover:text-rose-700 transition-colors"
               >
                 {t("location.retry")}
               </button>
@@ -157,84 +205,97 @@ export default function LocationStep() {
         )}
       </div>
 
-      {/* Country Selection */}
-      <div>
-        <label className="block text-xs font-medium text-primary-muted uppercase tracking-wider mb-2">
-          {t("country")} <span className="text-rose-500">*</span>
-        </label>
-        <select
-          value={data.location}
-          onChange={(e) => updateData({ location: e.target.value })}
-          className="w-full px-4 py-3 bg-surface border border-primary/10 rounded-xl text-sm text-primary focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
-        >
-          <option value="">{t("selectCountry")}</option>
-          <option value="India">India</option>
-          <option value="United States">United States</option>
-          <option value="United Kingdom">United Kingdom</option>
-          <option value="Canada">Canada</option>
-          <option value="Australia">Australia</option>
-          <option value="Germany">Germany</option>
-          <option value="France">France</option>
-          <option value="Brazil">Brazil</option>
-          <option value="Japan">Japan</option>
-          <option value="South Korea">South Korea</option>
-          <option value="Mexico">Mexico</option>
-          <option value="Italy">Italy</option>
-          <option value="Spain">Spain</option>
-          <option value="Russia">Russia</option>
-          <option value="China">China</option>
-          <option value="UAE">UAE</option>
-          <option value="Saudi Arabia">Saudi Arabia</option>
-          <option value="Pakistan">Pakistan</option>
-          <option value="Bangladesh">Bangladesh</option>
-          <option value="Nigeria">Nigeria</option>
-          <option value="South Africa">South Africa</option>
-          <option value="Turkey">Turkey</option>
-          <option value="Indonesia">Indonesia</option>
-          <option value="Thailand">Thailand</option>
-          <option value="Vietnam">Vietnam</option>
-          <option value="Philippines">Philippines</option>
-          <option value="Malaysia">Malaysia</option>
-          <option value="Singapore">Singapore</option>
-          <option value="Other">{t("labels.other")}</option>
-        </select>
-        {!data.location && (
-          <p className="mt-1.5 text-xs text-rose-500">{t("location.selectCountry")}</p>
+      {/* ── 2. Country Selection (Full List & Anti-Fake Lock) ── */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <label className="block text-xs font-semibold text-primary uppercase tracking-wider">
+            {t("country")} <span className="text-rose-500">*</span>
+          </label>
+          {isGpsLocked && (
+            <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
+              <Lock size={10} /> Locked to GPS
+            </span>
+          )}
+        </div>
+
+        {isGpsLocked ? (
+          /* Locked Country Badge based on verified GPS */
+          <div className="w-full max-w-full box-border px-4 py-3 bg-emerald-500/5 border border-emerald-500/30 rounded-xl flex items-center justify-between">
+            <span className="text-sm font-semibold text-primary truncate">
+              {data.location || "Country Verified"}
+            </span>
+            <div className="flex items-center gap-1 text-emerald-600 text-xs font-bold shrink-0">
+              <CheckCircle2 size={15} />
+              <span>Verified</span>
+            </div>
+          </div>
+        ) : (
+          /* Searchable / Full Country Select without border overflow */
+          <div className="relative w-full max-w-full box-border">
+            <select
+              value={data.location}
+              onChange={(e) => updateData({ location: e.target.value })}
+              className="w-full max-w-full box-border truncate px-4 py-3 bg-surface border border-primary/10 rounded-xl text-sm text-primary focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all appearance-none cursor-pointer"
+            >
+              <option value="">{t("selectCountry")}</option>
+              {countries.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-primary-muted">
+              <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+              </svg>
+            </div>
+          </div>
+        )}
+
+        {isGpsLocked ? (
+          <p className="text-[11px] text-emerald-600/90 font-medium">
+            🛡️ Your country is verified by GPS to protect community safety and prevent fake accounts.
+          </p>
+        ) : (
+          <p className="text-[11px] text-primary-muted">
+            All 195+ countries supported. Tap "Verify Live GPS" above to automatically lock your authentic location.
+          </p>
         )}
       </div>
 
-      {/* City Input */}
-      <div>
-        <label className="block text-xs font-medium text-primary-muted uppercase tracking-wider mb-2">
-          {t("city")} <span className="text-primary-muted font-normal">({t("optional")})</span>
+      {/* ── 3. City Input ── */}
+      <div className="space-y-1.5">
+        <label className="block text-xs font-semibold text-primary uppercase tracking-wider">
+          {t("city")} <span className="text-primary-muted font-normal">({t("optional") || "Optional"})</span>
         </label>
         <input
           type="text"
           value={data.city}
           onChange={(e) => updateData({ city: e.target.value })}
-          placeholder={t("cityExample")}
-          className="w-full px-4 py-3 bg-surface border border-primary/10 rounded-xl text-sm text-primary placeholder:text-primary-muted/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+          placeholder="e.g. Mumbai, New York, London"
+          maxLength={60}
+          className="w-full max-w-full box-border px-4 py-3 bg-surface border border-primary/10 rounded-xl text-sm text-primary placeholder:text-primary-muted/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
         />
       </div>
 
-      {/* Navigation */}
+      {/* ── 4. Navigation Buttons ── */}
       <div className="flex gap-3 pt-2">
         <button
           type="button"
           onClick={prevStep}
-          className="px-5 py-3.5 text-sm font-medium text-primary bg-primary/5 hover:bg-primary/10 rounded-xl flex items-center gap-2 transition-all"
+          className="py-3 px-4 rounded-xl border border-primary/10 text-primary hover:bg-primary/5 transition-all flex items-center justify-center gap-1.5 text-sm font-semibold"
         >
-          <ArrowLeft size={18} />
+          <ArrowLeft size={16} />
           {t("back")}
         </button>
         <button
           type="button"
           onClick={nextStep}
           disabled={!canContinue}
-          className="flex-1 py-3.5 text-sm font-medium text-white bg-primary hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl flex items-center justify-center gap-2 transition-all"
+          className="flex-1 py-3 px-6 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 shadow-sm"
         >
-          {t("continue")}
-          <ArrowRight size={18} />
+          <span>{t("continue")}</span>
+          <ArrowRight size={16} />
         </button>
       </div>
     </div>

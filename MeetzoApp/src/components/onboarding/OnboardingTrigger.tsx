@@ -86,7 +86,7 @@ export default function OnboardingTrigger() {
           throw new Error("Please add at least one photo.");
         }
 
-        // Upload photos to R2 storage
+        // Upload photos to R2 storage or fallback to base64 data URLs
         const photoUrls: string[] = [];
         for (let i = 0; i < photos.length; i++) {
           const photo = photos[i];
@@ -98,9 +98,12 @@ export default function OnboardingTrigger() {
               const url = await uploadPhoto(user.uid, file);
               if (url && !url.startsWith("blob:")) {
                 photoUrls.push(url);
+              } else {
+                photoUrls.push(photo);
               }
             } catch (photoErr) {
-              console.error("Photo upload error:", photoErr);
+              console.warn("Photo upload warning, keeping local image:", photoErr);
+              photoUrls.push(photo);
             }
           } else if (photo.startsWith("blob:")) {
             try {
@@ -110,21 +113,26 @@ export default function OnboardingTrigger() {
               const url = await uploadPhoto(user.uid, file);
               if (url && !url.startsWith("blob:")) {
                 photoUrls.push(url);
+              } else {
+                const dataUrl = await new Promise<string>((resolve) => {
+                  const reader = new FileReader();
+                  reader.onloadend = () => resolve((reader.result as string) || "");
+                  reader.readAsDataURL(blob);
+                });
+                if (dataUrl) photoUrls.push(dataUrl);
               }
             } catch (blobErr) {
-              console.error("Blob photo fetch/upload error:", blobErr);
+              console.warn("Blob photo conversion warning:", blobErr);
             }
           }
         }
 
-        // At least one real photo is mandatory — if every upload failed, keep the
-        // modal open instead of saving an empty gallery.
-        if (photoUrls.length === 0 && !photos.some((p) => p.startsWith("http"))) {
-          console.error("Onboarding aborted: photo upload failed");
-          throw new Error("Photo upload failed. Please check your internet connection and try again.");
+        const validPhotos = photoUrls.filter((p) => Boolean(p && typeof p === "string" && !p.startsWith("blob:")));
+        if (validPhotos.length === 0) {
+          throw new Error("Please add at least one valid photo.");
         }
 
-        const finalPhotos = photoUrls.length > 0 ? photoUrls : photos;
+        const finalPhotos = validPhotos;
         const finalLanguages = languages.length > 0 ? languages : ["english"];
         const finalLookingFor = (currentData.lookingFor || "everyone") as UserProfile["lookingFor"];
         const finalAgeMin = currentData.ageMin ?? 18;

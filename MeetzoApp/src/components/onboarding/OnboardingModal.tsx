@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { usePathname } from "@/i18n/navigation";
-import { useOnboarding } from "./OnboardingContext";
 import { useAuth } from "@/components/AuthProvider";
+import { useOnboarding } from "./OnboardingContext";
+import { LogOut, AlertTriangle } from "lucide-react";
 import NameStep from "./NameStep";
 import AgeStep from "./AgeStep";
 import LocationStep from "./LocationStep";
@@ -13,54 +16,67 @@ import LifestyleStep from "./LifestyleStep";
 import LanguagesFavoritesStep from "./LanguagesFavoritesStep";
 import InterestsStep from "./InterestsStep";
 import LookingForStep from "./LookingForStep";
-import { LogOut } from "lucide-react";
-
-import { motion, AnimatePresence } from "framer-motion";
 
 const steps = [
-  NameStep, AgeStep, LocationStep, GenderStep, PhotoStep,
-  LifestyleStep, LanguagesFavoritesStep, InterestsStep, LookingForStep,
+  NameStep,
+  AgeStep,
+  LocationStep,
+  GenderStep,
+  PhotoStep,
+  LifestyleStep,
+  LanguagesFavoritesStep,
+  InterestsStep,
+  LookingForStep,
 ];
 
 const stepTitleKeys = [
-  "stepTitleName",
-  "stepTitleAge",
-  "stepTitleLocation",
-  "stepTitleGender",
-  "stepTitlePhoto",
-  "stepTitleLifestyle",
-  "stepTitleLanguages",
-  "stepTitleInterests",
-  "stepTitleLookingFor",
-];
+  "nameTitle",
+  "ageTitle",
+  "locationTitle",
+  "genderTitle",
+  "photoTitle",
+  "lifestyleTitle",
+  "langFavTitle",
+  "interestsTitle",
+  "lookingForTitle",
+] as const;
 
 const stepSubtitleKeys = [
-  "stepSubName",
-  "stepSubAge",
-  "stepSubLocation",
-  "stepSubGender",
-  "stepSubPhoto",
-  "stepSubLifestyle",
-  "stepSubLanguages",
-  "stepSubInterests",
-  "stepSubLookingFor",
-];
+  "nameSubtitle",
+  "ageSubtitle",
+  "locationSubtitle",
+  "genderSubtitle",
+  "photoSubtitle",
+  "lifestyleSubtitle",
+  "langFavSubtitle",
+  "interestsSubtitle",
+  "lookingForSubtitle",
+] as const;
 
 export default function OnboardingModal() {
   const t = useTranslations("onboarding");
   const ta = useTranslations("auth");
+  const tc = useTranslations("common");
   const pathname = usePathname();
   const { user, signOut } = useAuth();
   const { isOpen, currentStep, closeOnboarding } = useOnboarding();
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   if (!isOpen || !user || pathname === "/auth") return null;
 
   const StepComponent = steps[currentStep];
   const progress = ((currentStep + 1) / steps.length) * 100;
 
-  const handleSignOut = async () => {
-    closeOnboarding();
-    await signOut();
+  const handleConfirmedSignOut = async () => {
+    setLoggingOut(true);
+    try {
+      closeOnboarding();
+      await signOut();
+    } finally {
+      setLoggingOut(false);
+      setShowLogoutConfirm(false);
+    }
   };
 
   return (
@@ -82,8 +98,10 @@ export default function OnboardingModal() {
               <div className="h-full bg-primary transition-all duration-500 ease-out rounded-r-full" style={{ width: `${progress}%` }} />
             </div>
 
+            {/* Logout Button with 2-Step Confirmation */}
             <button
-              onClick={() => void handleSignOut()}
+              type="button"
+              onClick={() => setShowLogoutConfirm(true)}
               title={ta("signOut")}
               className="absolute top-8 right-6 flex items-center justify-center w-8 h-8 rounded-full bg-black/5 text-primary-muted hover:text-rose-600 hover:bg-rose-50 transition-all"
             >
@@ -107,6 +125,56 @@ export default function OnboardingModal() {
           <div className="px-6 pb-8 overflow-y-auto flex-1 no-scrollbar">
             <StepComponent />
           </div>
+
+          {/* 2-Step Logout Confirmation Dialog */}
+          <AnimatePresence>
+            {showLogoutConfirm && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-xs"
+              >
+                <motion.div
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  className="w-full max-w-sm rounded-2xl bg-surface border border-primary/10 p-5 shadow-2xl space-y-4"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
+                      <AlertTriangle size={20} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-primary">{ta("signOut")}?</h3>
+                      <p className="text-xs text-primary-muted mt-0.5">
+                        Are you sure you want to log out? Any details entered in setup will be discarded.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowLogoutConfirm(false)}
+                      disabled={loggingOut}
+                      className="flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl border border-primary/10 bg-primary/5 text-primary hover:bg-primary/10 transition-all"
+                    >
+                      {tc("cancel") || "Stay & Continue"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleConfirmedSignOut()}
+                      disabled={loggingOut}
+                      className="flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 transition-all shadow-sm"
+                    >
+                      {loggingOut ? "Logging out..." : ta("signOut")}
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
       </div>
     </AnimatePresence>
