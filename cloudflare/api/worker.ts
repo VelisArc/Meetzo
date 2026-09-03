@@ -23,6 +23,8 @@ const ALLOWED_ORIGINS = [
   "https://meetzo.online",
   "https://www.meetzo.online",
   "http://localhost:3000",
+  "http://localhost",
+  "capacitor://localhost"
 ];
 
 // Free tier gets 3 matches per calendar month; premium is unlimited.
