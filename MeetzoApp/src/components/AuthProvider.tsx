@@ -323,13 +323,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         let result;
         try {
-          result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+          // Attempt modern Credential Manager first
+          result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: true });
         } catch (credErr: unknown) {
           const msg = String(credErr instanceof Error ? credErr.message : credErr || "");
           if (msg.includes("12501") || msg.toLowerCase().includes("cancel")) {
             return;
           }
-          result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: true });
+          console.warn("Credential Manager sign in failed, trying legacy GoogleSignIn:", msg);
+          // Fallback to legacy GoogleSignInClient
+          result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
         }
 
         let idToken = result?.credential?.idToken;
@@ -354,6 +357,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         console.error("Native Google sign in error:", err);
+        if (msg.toLowerCase().includes("no credentials available") || msg.includes("10:") || msg.toLowerCase().includes("developer_error")) {
+          throw new Error("Google Sign-In requires the app SHA-1 fingerprint to be added to Firebase Console (Project Settings > Android app). Please add the release SHA-1 to enable Google login.");
+        }
         throw err;
       }
     } else {
