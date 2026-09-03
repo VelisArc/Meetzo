@@ -16,6 +16,7 @@ import { clearPendingProfile } from "@/lib/profileBackup";
 import { disconnectSocket } from "@/lib/socket";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
+import { getApiUrl } from "@/lib/api";
 import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
@@ -277,7 +278,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setExporting(true);
     setExportMsg(null);
     try {
-      const res = await fetch("/api/export", {
+      const res = await fetch(getApiUrl("/api/export"), {
         headers: { Authorization: `Bearer ${await user.getIdToken()}` },
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -350,7 +351,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleteSendingCode(true);
     setDeleteError(null);
     try {
-      const res = await fetch("/api/otp/send", {
+      const res = await fetch(getApiUrl("/api/otp/send"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: deleteEmail }),
@@ -375,7 +376,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleteSendingCode(true);
     setDeleteError(null);
     try {
-      const res = await fetch("/api/otp/verify", {
+      const res = await fetch(getApiUrl("/api/otp/verify"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: deleteEmail, code: deleteCode }),
@@ -407,7 +408,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       } catch {
         try {
           const idToken = await user.getIdToken(true);
-          await fetch("/api/account/delete", {
+          await fetch(getApiUrl("/api/account/delete"), {
             method: "POST",
             headers: { Authorization: `Bearer ${idToken}` },
           });

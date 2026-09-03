@@ -306,12 +306,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = async () => {
     if (!auth || !googleProvider) throw new Error("Auth not configured");
     if (Capacitor.isNativePlatform()) {
-      const result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
-      if (!result.credential?.idToken) {
-        throw new Error("No ID token returned from Google Sign-In");
+      try {
+        let result;
+        try {
+          result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+        } catch (credErr: unknown) {
+          const msg = String(credErr instanceof Error ? credErr.message : credErr || "");
+          if (msg.includes("12501") || msg.toLowerCase().includes("cancel")) {
+            return;
+          }
+          result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: true });
+        }
+
+        let idToken = result?.credential?.idToken;
+        if (!idToken) {
+          try {
+            const tokenRes = await FirebaseAuthentication.getIdToken();
+            idToken = tokenRes.token;
+          } catch {
+            // ignore
+          }
+        }
+
+        if (!idToken) {
+          throw new Error("Could not retrieve Google authentication token. Please try again.");
+        }
+
+        const credential = GoogleAuthProvider.credential(idToken);
+        await signInWithCredential(auth, credential);
+      } catch (err: unknown) {
+        const msg = String(err instanceof Error ? err.message : err || "");
+        if (msg.includes("12501") || msg.toLowerCase().includes("cancel")) {
+          return;
+        }
+        console.error("Native Google sign in error:", err);
+        throw err;
       }
-      const credential = GoogleAuthProvider.credential(result.credential.idToken);
-      await signInWithCredential(auth, credential);
     } else {
       await signInWithPopup(auth, googleProvider);
     }

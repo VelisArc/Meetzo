@@ -8,6 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { Mail, Lock, User, Eye, EyeOff, Shield, Users, MessageCircle, Loader2, Languages, Check, X, ArrowLeft, MailCheck, RefreshCw } from "lucide-react";
 import { type AuthCredential } from "@/lib/firebase";
 import { routing } from "@/i18n/routing";
+import { getApiUrl } from "@/lib/api";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -73,7 +74,7 @@ export default function AuthPage() {
 
   const sendOtpCode = async (targetEmail: string): Promise<boolean> => {
     try {
-      const res = await fetch("/api/otp/send", {
+      const res = await fetch(getApiUrl("/api/otp/send"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: targetEmail.trim().toLowerCase() }),
@@ -186,7 +187,7 @@ export default function AuthPage() {
     try {
       const cleanEmail = email.trim().toLowerCase();
       // Verify OTP code against server
-      const res = await fetch("/api/otp/verify", {
+      const res = await fetch(getApiUrl("/api/otp/verify"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: cleanEmail, code }),

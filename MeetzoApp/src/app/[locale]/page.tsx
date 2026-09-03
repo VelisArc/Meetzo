@@ -13,6 +13,7 @@ import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
 import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2, Crown, Settings } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
+import { getApiUrl } from "@/lib/api";
 
 // Flexible preference matching: profile passes if it matches ANY selected tag (OR logic).
 function profileMatchesPreferences(profile: UserProfile, preferences: string[]): boolean {
@@ -171,7 +172,7 @@ export default function DiscoverPage() {
       if (result.matched) {
         playSound("match");
         void user.getIdToken().then((idToken) =>
-          fetch("/api/push", {
+          fetch(getApiUrl("/api/push"), {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
             body: JSON.stringify({
@@ -227,7 +228,7 @@ export default function DiscoverPage() {
       if (matched) {
         playSound("match");
         void user.getIdToken().then((idToken) =>
-          fetch("/api/push", {
+          fetch(getApiUrl("/api/push"), {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
             body: JSON.stringify({
