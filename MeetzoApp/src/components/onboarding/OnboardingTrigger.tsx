@@ -141,6 +141,7 @@ export default function OnboardingTrigger() {
         // Build profile updates — mandatory fields are guaranteed non-empty
         // by the guard above, so no fake defaults can ever reach the DB.
         const updates: Partial<UserProfile> = {
+          email: user.email || undefined,
           fullName,
           age,
           gender: gender as UserProfile["gender"],

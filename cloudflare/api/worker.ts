@@ -596,8 +596,28 @@ export default {
         let existing = await env.DB.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ uid: string; email: string | null }>();
         if (!existing && snake.email) {
           const byEmail = await env.DB.prepare("SELECT uid, email FROM profiles WHERE LOWER(email) = LOWER(?)").bind(snake.email).first<{ uid: string; email: string | null }>();
-          if (byEmail) {
-            await env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, byEmail.uid).run();
+          if (byEmail && byEmail.uid !== auth.uid) {
+            const oldUid = byEmail.uid;
+            try {
+              await env.DB.batch([
+                env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE swipes SET swiper_uid = ? WHERE swiper_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE swipes SET target_uid = ? WHERE target_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE likes SET from_uid = ? WHERE from_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE likes SET to_uid = ? WHERE to_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE messages SET sender_uid = ? WHERE sender_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE profile_views SET viewer_uid = ? WHERE viewer_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE profile_views SET target_uid = ? WHERE target_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE compliments SET from_uid = ? WHERE from_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE compliments SET to_uid = ? WHERE to_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE blocks SET blocker_uid = ? WHERE blocker_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE blocks SET blocked_uid = ? WHERE blocked_uid = ?").bind(auth.uid, oldUid),
+                env.DB.prepare("UPDATE payments SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid),
+              ]);
+            } catch (mergeErr) {
+              console.warn("Account data migration notice:", mergeErr);
+              await env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid).run().catch(() => {});
+            }
             existing = { uid: auth.uid, email: byEmail.email };
           }
         }
