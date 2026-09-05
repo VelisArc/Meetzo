@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import webpush from "web-push";
 import { rateLimit } from "@/lib/server/rateLimit";
-import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { getAdminAuth, getAdminMessaging } from "@/lib/firebaseAdmin";
 
 export const runtime = "nodejs";
 
@@ -38,10 +38,6 @@ export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const ipLimit = await rateLimit({ key: `push_${ip}`, maxRequests: 50, windowMs: 3600000 });
   if (!ipLimit.allowed) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
-    return NextResponse.json({ error: "Push notifications are not configured" }, { status: 503 });
-  }
 
   const authHeader = req.headers.get("authorization") || "";
   const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -85,37 +81,61 @@ export async function POST(req: NextRequest) {
     if (!subRes.ok) {
       return NextResponse.json({ ok: true, skipped: "subscription lookup failed" });
     }
-    const subData = (await subRes.json()) as { pushSubscription?: string | null };
-    if (!subData.pushSubscription) {
+    const subData = (await subRes.json()) as { pushSubscription?: string | null; fcmToken?: string | null };
+    
+    if (!subData.pushSubscription && !subData.fcmToken) {
       return NextResponse.json({ ok: true, skipped: "no subscription" });
     }
 
-    let sub: StoredSubscription;
-    try {
-      sub = JSON.parse(subData.pushSubscription) as StoredSubscription;
-    } catch {
-      return NextResponse.json({ ok: true, skipped: "invalid subscription format" });
+    const { title, body: msgBody, data } = buildNotification(kind, name, matchId);
+    let deliveredToFcm = false;
+    let deliveredToWeb = false;
+
+    // Send FCM (Native Android/iOS)
+    if (subData.fcmToken) {
+      try {
+        const messaging = await getAdminMessaging(APP_NAME);
+        await messaging.send({
+          token: subData.fcmToken,
+          notification: { title, body: msgBody },
+          data,
+          android: { priority: "high", notification: { clickAction: "FLUTTER_NOTIFICATION_CLICK" } }, // Capacitor uses default intent
+        });
+        deliveredToFcm = true;
+      } catch (err) {
+        console.error("FCM push error:", err);
+      }
     }
 
-    if (!sub?.endpoint) {
-      return NextResponse.json({ ok: true, skipped: "missing subscription endpoint" });
+    // Send Web Push (Browsers/PWAs)
+    if (subData.pushSubscription && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+      let sub: StoredSubscription | null = null;
+      try {
+        sub = JSON.parse(subData.pushSubscription) as StoredSubscription;
+      } catch { /* invalid */ }
+      
+      if (sub?.endpoint) {
+        webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+        try {
+          await webpush.sendNotification(sub as never, JSON.stringify({ title, body: msgBody, data }));
+          deliveredToWeb = true;
+        } catch (err) {
+          const statusCode = (err as { statusCode?: number }).statusCode;
+          if (statusCode === 404 || statusCode === 410) {
+            // Clear expired web subscription
+            fetch(`${API_URL}/api/internal/push-subscription/${encodeURIComponent(toUid)}`, {
+              method: "DELETE",
+              headers: { "x-internal-secret": INTERNAL_SECRET },
+            }).catch(() => {});
+          } else {
+            console.error("WebPush error:", err);
+          }
+        }
+      }
     }
 
-    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-    const payload = JSON.stringify(buildNotification(kind, name, matchId));
-    await webpush.sendNotification(sub as never, payload);
-
-    return NextResponse.json({ ok: true, delivered: true });
+    return NextResponse.json({ ok: true, deliveredFcm: deliveredToFcm, deliveredWeb: deliveredToWeb });
   } catch (err) {
-    const statusCode = (err as { statusCode?: number }).statusCode;
-    if (statusCode === 404 || statusCode === 410) {
-      // Clear expired subscription in D1
-      fetch(`${API_URL}/api/internal/push-subscription/${encodeURIComponent(toUid)}`, {
-        method: "DELETE",
-        headers: { "x-internal-secret": INTERNAL_SECRET },
-      }).catch(() => {});
-      return NextResponse.json({ ok: true, skipped: "subscription expired" });
-    }
     console.error("Push send error:", err);
     return NextResponse.json({ error: "Push send failed" }, { status: 500 });
   }

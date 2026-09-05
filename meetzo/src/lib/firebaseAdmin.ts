@@ -45,3 +45,9 @@ export async function getAdminAuth(appName: string) {
   const { getAuth } = await import("firebase-admin/auth");
   return getAuth(adminApp);
 }
+
+export async function getAdminMessaging(appName: string) {
+  const adminApp = await getAdminApp(appName);
+  const { getMessaging } = await import("firebase-admin/messaging");
+  return getMessaging(adminApp);
+}

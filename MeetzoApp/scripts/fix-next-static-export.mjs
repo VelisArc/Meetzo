@@ -18,8 +18,12 @@ function processDir(dir) {
     let targetFileName = `__next.$d$locale.__PAGE__.txt`;
     
     // If not in root /en/ (meaning we are in a subfolder like /en/premium)
-    if (segment !== 'en' && segment !== 'hi' && segment !== 'es') {
+    if (segment !== 'en' && segment !== 'hi' && segment !== 'es' && segment !== 'ar' && segment !== 'zh' && segment !== 'ur' && segment !== 'pt' && segment !== 'ru') {
        targetFileName = `__next.$d$locale.${segment}.__PAGE__.txt`;
+    } else {
+       // For root pages (/en, /hi), Next.js router looks for /en.txt directly at the root
+       fs.copyFileSync(payloadPath, path.join(dir, `../${segment}.txt`));
+       console.log(`[Fix] Copied ${basePayload} -> ../${segment}.txt (Root payload)`);
     }
     
     const targetPath = path.join(dir, targetFileName);

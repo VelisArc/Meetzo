@@ -1354,8 +1354,8 @@ export default {
         if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
         const uid = path.split("/").pop();
         if (!uid) return err("uid required", 400, origin);
-        const r = await env.DB.prepare("SELECT push_subscription FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null }>();
-        return json({ pushSubscription: r?.push_subscription || null }, 200, origin);
+        const r = await env.DB.prepare("SELECT push_subscription, fcm_token FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null; fcm_token: string | null }>();
+        return json({ pushSubscription: r?.push_subscription || null, fcmToken: r?.fcm_token || null }, 200, origin);
       }
 
       if (method === "DELETE" && path.startsWith("/api/internal/push-subscription/")) {
