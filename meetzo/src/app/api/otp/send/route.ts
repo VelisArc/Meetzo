@@ -72,9 +72,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true, delivered });
+    return NextResponse.json(
+      { ok: true, delivered },
+      { headers: { "Access-Control-Allow-Origin": "*" } }
+    );
   } catch (err) {
     console.error("OTP send error:", err);
-    return NextResponse.json({ error: "Failed to send code" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to send code" },
+      { status: 500, headers: { "Access-Control-Allow-Origin": "*" } }
+    );
   }
 }
