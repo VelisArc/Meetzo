@@ -17,11 +17,14 @@ const navItems = [
   { href: "/profile" as const, icon: User, labelKey: "profile" },
 ];
 
+import { useAuth } from "@/components/AuthProvider";
+
 export default function Navigation() {
   const t = useTranslations("nav");
   const pathname = usePathname();
   const filters = useFiltersStore((s) => s.filters);
   const { profile, matches } = useAppStore();
+  const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -34,8 +37,8 @@ export default function Navigation() {
     window.addEventListener("open-settings", handleOpenSettings);
 
     // Listen for keyboard to hide bottom nav on Android
-    let showListener: any;
-    let hideListener: any;
+    let showListener: { remove: () => Promise<void> } | null = null;
+    let hideListener: { remove: () => Promise<void> } | null = null;
     if (typeof window !== 'undefined') {
       import('@capacitor/keyboard').then(({ Keyboard }) => {
         Keyboard.addListener('keyboardWillShow', () => setKeyboardOpen(true)).then(l => showListener = l);
@@ -50,7 +53,7 @@ export default function Navigation() {
     };
   }, []);
 
-  if (pathname === "/auth") return null;
+  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding))) return null;
 
   const activeFilterCount = mounted ? [
     filters.gender !== "everyone" ? 1 : 0,
@@ -70,7 +73,7 @@ export default function Navigation() {
       <nav className="hidden lg:flex fixed top-0 left-0 right-0 h-16 bg-surface/95 backdrop-blur-xl z-50 transition-all">
         <div className="max-w-7xl mx-auto h-full flex items-center justify-between px-4 sm:px-6">
           {/* Left: Classic Luxury Brand Mark */}
-          <Link href="/" className="flex items-center gap-2.5 group transition-all duration-300 shrink-0">
+          <Link prefetch={false} href="/" className="flex items-center gap-2.5 group transition-all duration-300 shrink-0">
             <div className="relative w-8 h-8 flex items-center justify-center transition-transform group-hover:scale-105 duration-300">
               <Image src="/icon.png" alt="Meetzo" width={32} height={32} className="object-contain" priority />
             </div>
@@ -93,7 +96,7 @@ export default function Navigation() {
               const hasBadge = (item.href === "/chat" || item.href === "/matches") && unreadMatchesCount > 0;
 
               return (
-                <Link
+                <Link prefetch={false}
                   key={item.href}
                   href={item.href}
                   className={`relative flex items-center gap-2 px-4 py-1.5 text-xs transition-all duration-200 rounded-full ${
@@ -115,7 +118,7 @@ export default function Navigation() {
           {/* Right: Actions — Classic, Clean, Premium */}
           <div className="flex items-center gap-1 sm:gap-2">
             {/* Likes Quota */}
-            <Link
+            <Link prefetch={false}
               href="/premium"
               title={t("likesLeft", { count: String(mounted ? (profile?.likesRemaining ?? 10) : 10) })}
               className="flex items-center gap-1.5 h-8.5 px-2.5 sm:px-3 hover:bg-amber-500/10 rounded-full transition-all duration-200 group shrink-0"
@@ -150,7 +153,7 @@ export default function Navigation() {
             </button>
 
             {/* Premium */}
-            <Link
+            <Link prefetch={false}
               href="/premium"
               className="flex items-center gap-1.5 h-8.5 px-3 sm:px-3.5 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10 text-[10px] font-bold uppercase tracking-[0.15em] rounded-full transition-all duration-200 shrink-0"
             >
@@ -182,7 +185,7 @@ export default function Navigation() {
             const hasBadge = (item.href === "/chat" || item.href === "/matches") && unreadMatchesCount > 0;
 
             return (
-              <Link
+              <Link prefetch={false}
                 key={item.href}
                 href={item.href}
                 className="relative flex flex-col items-center justify-center w-16 h-14 group"

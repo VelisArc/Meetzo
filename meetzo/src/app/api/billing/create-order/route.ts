@@ -3,6 +3,7 @@ import { getRazorpayServer, isRazorpayConfigured } from "@/lib/billing";
 import { getPlanAmountCents, isValidPlanId, PLANS_BY_ID } from "@/lib/plans";
 import { validateCoupon, calculateDiscountedAmount } from "@/lib/coupons";
 import { rateLimit } from "@/lib/server/rateLimit";
+import { requireUser } from "@/lib/server/requireUser";
 
 interface CreateOrderBody {
   planId?: unknown;
@@ -34,6 +35,14 @@ export async function POST(req: NextRequest) {
     }
     if (!isValidPlanId(planId)) {
       return NextResponse.json({ error: "Invalid plan." }, { status: 400 });
+    }
+
+    const authenticatedUser = await requireUser(req);
+    if (!authenticatedUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (authenticatedUser.uid !== uid) {
+      return NextResponse.json({ error: "Account mismatch." }, { status: 403 });
     }
 
     const baseAmount = getPlanAmountCents(planId);

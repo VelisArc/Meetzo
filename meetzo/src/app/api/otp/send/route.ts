@@ -4,7 +4,7 @@ import { rateLimit } from "@/lib/server/rateLimit";
 import { saveOtp } from "@/lib/server/otpStore";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const OTP_SECRET = process.env.OTP_SECRET || process.env.RAZORPAY_KEY_SECRET || "meetzo-otp-default-secret";
+const OTP_SECRET = process.env.OTP_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 
 function hashCode(code: string): string {
@@ -24,6 +24,9 @@ export async function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
+    if (!OTP_SECRET) {
+      return NextResponse.json({ error: "OTP service is not configured." }, { status: 503 });
+    }
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const ipLimit = await rateLimit({ key: `otp_send_ip_${ip}`, maxRequests: 10, windowMs: 3600_000, failClosed: true });
     if (!ipLimit.allowed) {

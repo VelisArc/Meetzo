@@ -1,11 +1,11 @@
-import { Heart, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 type LoaderSize = "sm" | "md" | "lg";
 
-const DIMS: Record<LoaderSize, { box: string; core: string; heart: number; label: string }> = {
-  sm: { box: "h-8 w-8", core: "h-[68%] w-[68%]", heart: 12, label: "text-[11px]" },
-  md: { box: "h-14 w-14", core: "h-[64%] w-[64%]", heart: 20, label: "text-sm" },
-  lg: { box: "h-20 w-20", core: "h-[62%] w-[62%]", heart: 30, label: "text-base" },
+const DIMS: Record<LoaderSize, { box: string; heart: number; label: string }> = {
+  sm: { box: "h-8 w-8", heart: 12, label: "text-[11px]" },
+  md: { box: "h-14 w-14", heart: 20, label: "text-sm" },
+  lg: { box: "h-20 w-20", heart: 30, label: "text-base" },
 };
 
 /**
@@ -23,7 +23,7 @@ export function Loading({
   fullScreen?: boolean;
   className?: string;
 }) {
-  const { box, core, heart, label: labelCls } = DIMS[size];
+  const { box, heart, label: labelCls } = DIMS[size];
 
   const visual = (
     <div className={`relative flex items-center justify-center ${box}`}>

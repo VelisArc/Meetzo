@@ -51,31 +51,30 @@ export interface ActivatedPlanResult {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
 
-async function updateProfilePremium(uid: string, planId: string, expiresAt: string): Promise<void> {
+async function updateProfilePremium(uid: string, planId: string, expiresAt: string, paymentId?: string): Promise<void> {
   const nowIso = new Date().toISOString();
-  if (API_URL && INTERNAL_SECRET) {
-    try {
-      const res = await fetch(`${API_URL}/api/internal/user/premium`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-internal-secret": INTERNAL_SECRET,
-        },
-        body: JSON.stringify({
-          uid,
-          planTier: planId,
-          expiresAt,
-          likesRemaining: 99999,
-          superLikesRemaining: 5,
-          superLikesReset: nowIso,
-        }),
-      });
-      if (!res.ok) {
-        console.error("D1 updateProfilePremium failed:", res.status);
-      }
-    } catch (e) {
-      console.error("Failed to update premium in D1:", e);
-    }
+
+  if (!API_URL || !INTERNAL_SECRET) {
+    throw new Error("Billing backend is not configured.");
+  }
+  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": INTERNAL_SECRET,
+    },
+    body: JSON.stringify({
+      uid,
+      planTier: planId,
+      expiresAt,
+      likesRemaining: 99999,
+      superLikesRemaining: 5,
+      superLikesReset: nowIso,
+      paymentId,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Billing backend rejected activation (${res.status}).`);
   }
 
   _seedProfileCache({
@@ -104,37 +103,28 @@ async function fulfillConsumablePack(uid: string, planId: string): Promise<void>
     updates.boostExpiresAt = new Date(Date.now() + boostDurationHours * 60 * 60 * 1000).toISOString();
   }
 
-  const addSuperLikes = plan.consumableCredits.superLikes;
-  if (addSuperLikes) {
-    // Note: We can't know the exact remaining count on the client without a fetch,
-    // so we skip updating the local cache optimally, but we still pass it to D1.
-    updates.superLikesRemaining = addSuperLikes; 
-  }
+  const addSuperLikes = plan.consumableCredits.superLikes ?? 0;
+  const addCompliments = plan.consumableCredits.compliments ?? 0;
 
-  const addCompliments = plan.consumableCredits.compliments;
-  if (addCompliments) {
-    updates.complimentsRemaining = addCompliments;
+  if (!API_URL || !INTERNAL_SECRET) {
+    throw new Error("Billing backend is not configured.");
   }
-
-  if (API_URL && INTERNAL_SECRET) {
-    try {
-      await fetch(`${API_URL}/api/internal/user/premium`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-internal-secret": INTERNAL_SECRET,
-        },
-        body: JSON.stringify({
-          uid,
-          boostActive: updates.boostActive,
-          boostExpiresAt: updates.boostExpiresAt,
-          addSuperLikes,
-          addCompliments,
-        }),
-      });
-    } catch (e) {
-      console.error("Failed to fulfill consumable in D1:", e);
-    }
+  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": INTERNAL_SECRET,
+    },
+    body: JSON.stringify({
+      uid,
+      boostActive: updates.boostActive,
+      boostExpiresAt: updates.boostExpiresAt,
+      addSuperLikes,
+      addCompliments,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Billing backend rejected pack fulfillment (${res.status}).`);
   }
 
   _seedProfileCache({
@@ -143,7 +133,7 @@ async function fulfillConsumablePack(uid: string, planId: string): Promise<void>
   } as never);
 }
 
-export async function activatePremiumForOrder(orderId: string): Promise<ActivatedPlanResult> {
+export async function activatePremiumForOrder(orderId: string, paymentId: string): Promise<ActivatedPlanResult> {
   const razorpay = getRazorpayServer();
   const order = (await razorpay.orders.fetch(orderId)) as {
     id?: string;
@@ -159,8 +149,17 @@ export async function activatePremiumForOrder(orderId: string): Promise<Activate
   const plan = PLANS_BY_ID[planId];
   if (!plan) throw new Error("Unknown plan.");
 
-  if (order.status !== "paid" && order.status !== "attempted") {
+  if (order.status !== "paid") {
     throw new Error("Order has not been paid.");
+  }
+
+  const payment = (await razorpay.payments.fetch(paymentId)) as {
+    id?: string;
+    order_id?: string;
+    status?: string;
+  };
+  if (payment.id !== paymentId || payment.order_id !== orderId || payment.status !== "captured") {
+    throw new Error("Payment is not captured for this order.");
   }
 
   if (plan.type === "consumable") {
@@ -173,6 +172,6 @@ export async function activatePremiumForOrder(orderId: string): Promise<Activate
   expiresAt.setDate(expiresAt.getDate() + durationDays);
   const expiresAtIso = expiresAt.toISOString();
 
-  await updateProfilePremium(uid, planId, expiresAtIso);
+  await updateProfilePremium(uid, planId, expiresAtIso, paymentId);
   return { uid, planId, expiresAt: expiresAtIso };
 }

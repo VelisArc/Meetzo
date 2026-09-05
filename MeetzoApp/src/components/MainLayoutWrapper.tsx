@@ -16,7 +16,7 @@ function WrapperContent({ children }: { children: React.ReactNode }) {
 
   const paddingClass = isChatWindow || isAuthPage 
     ? "" 
-    : "pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0";
+    : "pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0";
 
   return (
     <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col overscroll-none ${paddingClass}`}>
@@ -38,7 +38,7 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
   }, []);
 
   return (
-    <Suspense fallback={<div className="flex-1 min-h-0 overflow-y-auto flex flex-col overscroll-none pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>}>
+    <Suspense fallback={<div className="flex-1 min-h-0 overflow-y-auto flex flex-col overscroll-none pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>}>
       <WrapperContent>{children}</WrapperContent>
     </Suspense>
   );

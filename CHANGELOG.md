@@ -2,6 +2,20 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.3.2] - 2026-09-03
+
+### Security and reliability
+- Enforced Firebase authentication on billing order creation and payment verification.
+- Premium activation now requires a matching captured Razorpay payment and uses the verified order.
+- Removed fallback secrets, hardcoded release-signing credentials, and arbitrary CORS origins.
+- Protected public profile responses from exposing private coordinates and account fields.
+- Added authenticated match authorization for realtime chat and made R2/account cleanup explicit and auditable.
+
+### Mobile and platform
+- Refined the native mobile visual system with touch-safe controls, app-style surfaces, rounded sheets, and safe-area-aware navigation.
+- Fixed Capacitor API routing for admin and premium flows.
+- Synchronized Web, Mobile, Android, iOS, and package metadata to version 2.3.2.
+
 ## [1.6.0] - 2026-09-03
 
 ### 📱 MeetzoApp (Native Mobile)

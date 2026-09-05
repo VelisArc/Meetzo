@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isRazorpayConfigured, verifyPaymentSignature, activatePremiumForOrder } from "@/lib/billing";
 import { isValidPlanId, PLANS_BY_ID } from "@/lib/plans";
 import { recordPayment } from "@/lib/server/workerInternal";
+import { requireUser } from "@/lib/server/requireUser";
 
 interface VerifyPaymentBody {
   razorpay_order_id?: unknown;
@@ -34,11 +35,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing or invalid fields" }, { status: 400 });
     }
 
+    const authenticatedUser = await requireUser(req);
+    if (!authenticatedUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (authenticatedUser.uid !== uid) {
+      return NextResponse.json({ error: "Account mismatch." }, { status: 403 });
+    }
+
     if (!verifyPaymentSignature(orderId, paymentId, signature)) {
       return NextResponse.json({ error: "Invalid payment signature" }, { status: 400 });
     }
 
-    const result = await activatePremiumForOrder(orderId);
+    const result = await activatePremiumForOrder(orderId, paymentId);
 
     if (result.uid !== uid || result.planId !== planId) {
       return NextResponse.json({ error: "Payment does not match the request" }, { status: 403 });

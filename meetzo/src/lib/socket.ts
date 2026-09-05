@@ -2,12 +2,6 @@
 
 type MessageHandler = (payload: unknown) => void;
 
-interface KeyResponsePayload {
-  targetUid?: string;
-  publicKey?: string;
-  error?: string;
-}
-
 interface MessageSentPayload {
   messageId?: string;
   matchId?: string;
@@ -51,7 +45,6 @@ type TokenGetter = () => Promise<string>;
 
 const MAX_RECONNECT_DELAY_MS = 30_000;
 const BASE_RECONNECT_DELAY_MS = 1_000;
-const KEY_REQUEST_TIMEOUT_MS = 5_000;
 const MESSAGE_SEND_TIMEOUT_MS = 30_000;
 const PRESENCE_TIMEOUT_MS = 5_000;
 const HISTORY_TIMEOUT_MS = 10_000;

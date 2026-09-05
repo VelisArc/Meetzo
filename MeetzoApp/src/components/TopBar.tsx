@@ -8,19 +8,22 @@ import { useEffect, useState } from "react";
 import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { useTranslations } from "next-intl";
 
+import { useAuth } from "@/components/AuthProvider";
+
 export default function TopBar() {
   const { profile } = useAppStore();
   const filters = useFiltersStore((s) => s.filters);
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("nav");
+  const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (pathname === "/auth") return null;
+  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding))) return null;
 
   const activeFilterCount = mounted ? [
     filters.gender !== "everyone" ? 1 : 0,

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { verifyFirebaseToken } from "@/lib/server/verifyToken";
 
-const FIREBASE_PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "meetzo-21573";
+const FIREBASE_PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 const RESEND_FROM = process.env.RESEND_FROM || "Meetzo <no-reply@meetzo.online>";
 
 export async function POST(req: Request) {
+  if (!FIREBASE_PROJECT_ID) return NextResponse.json({ error: "Authentication is not configured." }, { status: 503 });
   const authHeader = req.headers.get("authorization") || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   if (!token) {

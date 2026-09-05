@@ -13,6 +13,7 @@ import {
   type ReportRow, type FeedbackRow, type PaymentRow, type AppealRow,
 } from "@/lib/database";
 import type { UserProfile } from "@/types/profile";
+import { getApiUrl } from "@/lib/api";
 import {
   genderLabels, lookingForLabels, smokingLabels, drinkingLabels,
   exerciseLabels, dietLabels, kidsLabels, politicsLabels, religionLabels,
@@ -892,7 +893,7 @@ function EmailTab({ profiles, user, t }: {
     setSending(true);
     setResult(null);
     try {
-      const res = await fetch("/api/admin/email", {
+      const res = await fetch(getApiUrl("/api/admin/email"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
         body: JSON.stringify({

@@ -158,6 +158,10 @@ export default function ActivityPage() {
         setAcceptingUid(null);
         return;
       }
+      if (!result.success) {
+        setAcceptingUid(null);
+        return;
+      }
       if (typeof result.likesRemaining === "number") {
         updateStoreProfile({ likesRemaining: result.likesRemaining });
       }

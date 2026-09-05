@@ -24,6 +24,7 @@ const ALLOWED_ORIGINS = [
   "https://www.meetzo.online",
   "http://localhost:3000",
   "http://localhost",
+  "https://localhost",
   "capacitor://localhost"
 ];
 
@@ -777,6 +778,32 @@ export default {
         const education = url.searchParams.get("education");
         if (education) { query += " AND education LIKE ?"; params.push(`%${education}%`); }
 
+        const preferences = url.searchParams.get("preferences");
+        if (preferences) {
+          // preferences is a comma-separated list like "kids:dont_want_kids,smoking:no"
+          const prefs = preferences.split(",").map((p) => p.trim()).filter(Boolean);
+          const prefsByCategory = new Map<string, string[]>();
+          
+          for (const p of prefs) {
+            const [category, value] = p.split(":");
+            if (category && value) {
+              // Ensure we only query valid columns to prevent SQL injection or bad queries
+              const validColumns = ["smoking", "drinking", "exercise", "kids", "education", "religion", "politics"];
+              if (validColumns.includes(category)) {
+                if (!prefsByCategory.has(category)) prefsByCategory.set(category, []);
+                prefsByCategory.get(category)!.push(value);
+              }
+            }
+          }
+
+          for (const [category, values] of Array.from(prefsByCategory.entries())) {
+            if (values.length > 0) {
+              query += ` AND ${category} IN (${values.map(() => "?").join(", ")})`;
+              params.push(...values);
+            }
+          }
+        }
+
         query += " LIMIT ?";
         params.push(limit * 3);
 
@@ -802,10 +829,7 @@ export default {
 
         const maxDist = url.searchParams.get("maxDistanceKm");
         if (maxDist) {
-          const withinDist = profiles.filter((p) => p.distanceKm == null || p.distanceKm <= parseInt(maxDist));
-          if (withinDist.length >= 4) {
-            profiles = withinDist;
-          }
+          profiles = profiles.filter((p) => p.distanceKm == null || p.distanceKm <= parseInt(maxDist));
         }
         profiles.sort((a, b) => {
           const boost = (b.boostActive ? 1 : 0) - (a.boostActive ? 1 : 0);

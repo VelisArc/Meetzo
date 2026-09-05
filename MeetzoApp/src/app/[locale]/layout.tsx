@@ -29,10 +29,9 @@ const playfair = Playfair_Display({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#FFFFFF",
+  themeColor: "#171924",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online";

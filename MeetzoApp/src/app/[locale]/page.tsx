@@ -109,21 +109,11 @@ export default function DiscoverPage() {
         maxDistanceKm: effectiveDistance,
         country: effectiveCountry,
         countries: targetCountries,
+        verifiedOnly: filters.verifiedOnly,
+        preferences: filters.preferences,
       });
 
-      let filtered = results;
-
-      // Strict filters
-      if (filters.verifiedOnly) {
-        filtered = filtered.filter((p) => p.verified === "verified");
-      }
-
-      // Flexible preference matching (OR logic: match ANY selected preference)
-      if (filters.preferences && filters.preferences.length > 0) {
-        filtered = filtered.filter((p) => profileMatchesPreferences(p, filters.preferences));
-      }
-
-      setProfiles(filtered);
+      setProfiles(results);
     } catch {
       setProfiles([]);
     }
@@ -280,7 +270,42 @@ export default function DiscoverPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [complimentOpen, detailProfile]);
 
-  if (authLoading || !storeProfile || !profileSeeded || loading) {
+  if (authLoading || (!profileSeeded && storeProfile)) {
+    return (
+      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
+        <Loading label={t("finding")} size="lg" />
+      </div>
+    );
+  }
+
+  // If user is not authenticated or needs onboarding, they will be redirected.
+  // Return null to prevent the Dashboard UI from flashing.
+  if (!user || needsOnboarding) {
+    return null;
+  }
+
+  if (!storeProfile && !authLoading) {
+    return (
+      <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center px-4 text-center">
+        <div className="w-16 h-16 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-2">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-rose-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <h3 className="text-lg font-bold text-gray-900 mb-2">Connection Error</h3>
+        <p className="text-sm text-gray-500 max-w-xs mx-auto mb-6">
+          We couldn't load your profile. Please check your internet connection and try again.
+        </p>
+        <button 
+          onClick={() => window.location.reload()} 
+          className="px-6 py-2.5 bg-primary text-white rounded-full font-bold shadow-sm hover:shadow-md transition-all active:scale-95 flex items-center gap-2 mx-auto"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (loading) {
     return (
       <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
         <Loading label={t("finding")} size="lg" />

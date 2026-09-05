@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useOnboarding } from "./OnboardingContext";
 import { ArrowRight, ArrowLeft, MapPin, Loader2, CheckCircle2, AlertTriangle, RefreshCw, ShieldCheck, Lock } from "lucide-react";
@@ -33,18 +33,11 @@ function matchCountry(detected: string): string {
 
 export default function LocationStep() {
   const t = useTranslations("onboarding");
-  const tc = useTranslations("common");
   const { data, updateData, nextStep, prevStep } = useOnboarding();
   const [detecting, setDetecting] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [isGpsLocked, setIsGpsLocked] = useState<boolean>(Boolean(data.latitude && data.longitude));
-  const [searchCountry, setSearchCountry] = useState("");
-
-  const filteredCountries = useMemo(() => {
-    if (!searchCountry.trim()) return countries;
-    return countries.filter((c) => c.toLowerCase().includes(searchCountry.toLowerCase()));
-  }, [searchCountry]);
 
   const handleDetectLocation = useCallback(async () => {
     setDetecting(true);
@@ -258,7 +251,7 @@ export default function LocationStep() {
           </p>
         ) : (
           <p className="text-[11px] text-primary-muted">
-            All 195+ countries supported. Tap "Verify Live GPS" above to automatically lock your authentic location.
+            All 195+ countries supported. Tap &quot;Verify Live GPS&quot; above to automatically lock your authentic location.
           </p>
         )}
       </div>

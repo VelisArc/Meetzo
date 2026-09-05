@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { Mail, Lock, User, Eye, EyeOff, Shield, Users, MessageCircle, Loader2, Languages, Check, X, ArrowLeft, MailCheck, RefreshCw } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, Loader2, Languages, Check, X, ArrowLeft, MailCheck, RefreshCw } from "lucide-react";
 import { type AuthCredential } from "@/lib/firebase";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";

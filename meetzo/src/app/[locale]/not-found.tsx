@@ -1,4 +1,5 @@
 import { Search } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 
 /**
  * Custom 404 page — branded "not found" page matching the luxury design system.
@@ -26,13 +27,13 @@ export default function NotFound() {
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <a
+          <Link
             href="/"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary text-accent-foreground text-sm font-medium tracking-wide uppercase hover:bg-primary/90 transition-colors btn-gold-overlay"
           >
             <Search className="w-4 h-4" />
             Discover People
-          </a>
+          </Link>
         </div>
 
         {/* Suggestions */}
@@ -47,13 +48,13 @@ export default function NotFound() {
               { label: "Premium", href: "/premium" },
               { label: "Profile", href: "/profile" },
             ].map((link) => (
-              <a
+              <Link
                 key={link.href}
                 href={link.href}
                 className="text-xs text-primary-muted hover:text-primary border border-primary/10 px-3 py-1.5 hover:border-primary/20 transition-colors"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
           </div>
         </div>

@@ -1,20 +1,20 @@
-// Meetzo chat edge — industry-grade realtime chat backend.
+// Meetzo chat edge â€” industry-grade realtime chat backend.
 //
 // Architecture:
 //   ChatHub (single global Durable Object)
-//     • WebSocket connections, authenticated with Firebase ID tokens
-//     • Presence (online/offline broadcast + presence_ping queries)
-//     • Public-key exchange for E2EE, typing, read receipts
-//     • Instant message delivery — persists every message into the
+//     â€¢ WebSocket connections, authenticated with Firebase ID tokens
+//     â€¢ Presence (online/offline broadcast + presence_ping queries)
+//     â€¢ Public-key exchange for E2EE, typing, read receipts
+//     â€¢ Instant message delivery â€” persists every message into the
 //       conversation's MessageHub before acking the sender
 //   MessageHub (one Durable Object PER match id)
-//     • Authoritative encrypted-message storage (SQLite-backed)
-//     • Edit / unsend / delete-for-me / read state
-//     • Per-message TTL: free-tier conversations expire after 24 h,
+//     â€¢ Authoritative encrypted-message storage (SQLite-backed)
+//     â€¢ Edit / unsend / delete-for-me / read state
+//     â€¢ Per-message TTL: free-tier conversations expire after 24 h,
 //       premium keeps 365 days (plan verified against API Worker when
 //       API_URL is configured)
 //
-// Messages never touch the primary database — history travels over the
+// Messages never touch the primary database â€” history travels over the
 // socket (request_history), so sending and loading are instant.
 
 export default {
@@ -105,7 +105,7 @@ async function verifyFirebaseToken(idToken, projectId) {
 }
 
 // ---------------------------------------------------------------------------
-// ChatHub — global connection registry + realtime routing
+// ChatHub â€” global connection registry + realtime routing
 // ---------------------------------------------------------------------------
 
 const FREE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -154,6 +154,29 @@ export class ChatHub {
     return res.ok ? await res.json() : null;
   }
 
+  // Durable Object ids are not an authorization boundary. Every operation
+  // that touches a conversation is checked against the authoritative match
+  // row before it reaches MessageHub.
+  async hasMatchAccess(matchId, uid, targetUid = "") {
+    const env = this.env;
+    if (typeof matchId !== "string" || !matchId || matchId.length > 128 ||
+        typeof uid !== "string" || !uid || uid.length > 128 ||
+        (targetUid && (typeof targetUid !== "string" || targetUid.length > 128)) ||
+        !env.API_URL || !env.INTERNAL_SECRET) return false;
+    try {
+      const query = new URLSearchParams({ matchId, uid });
+      if (targetUid) query.set("targetUid", targetUid);
+      const res = await fetch(`${env.API_URL}/api/internal/match-access?${query}`, {
+        headers: { "X-Internal-Secret": env.INTERNAL_SECRET },
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      return data?.allowed === true;
+    } catch {
+      return false;
+    }
+  }
+
   // Sender's plan decides the message TTL. Falls back to the free-tier TTL
   // when the API Worker is not reachable.
   async resolveTier(uid) {
@@ -185,12 +208,13 @@ export class ChatHub {
 
   // Web push when the partner is offline (content stays encrypted, so the
   // notification is generic). Best-effort.
-  async pushForUid(uid, matchId, origin) {
+  async pushForUid(uid, matchId) {
     const env = this.env;
-    const targetOrigin = origin || "https://meetzo.online";
     if (!env.INTERNAL_SECRET) return;
     try {
-      await fetch(`${targetOrigin}/api/push`, {
+      // The handshake origin is user-controlled. Never use it as a server-side
+      // request target because that would allow SSRF and secret exfiltration.
+      await fetch("https://meetzo.online/api/push", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -307,18 +331,35 @@ export class ChatHub {
     // FIX 6: Wrap the entire event dispatch in try-catch
     try {
       if (event === "authenticate") {
-        const { idToken, origin } = payload || {};
+        const { idToken } = payload || {};
         if (!idToken) return;
+        const now = Date.now();
+        const previousAttempts = this.authAttempts.get(socketId);
+        const attempts = !previousAttempts || now - previousAttempts.firstAttempt > AUTH_ATTEMPT_WINDOW_MS
+          ? { count: 1, firstAttempt: now }
+          : { count: previousAttempts.count + 1, firstAttempt: previousAttempts.firstAttempt };
+        this.authAttempts.set(socketId, attempts);
+        if (attempts.count > MAX_AUTH_ATTEMPTS) {
+          this.send(socketId, "auth_error", { message: "too many authentication attempts" });
+          try { ws.close(4003, "Too many authentication attempts"); } catch { }
+          return;
+        }
         try {
           const decoded = await verifyFirebaseToken(idToken, this.env.FIREBASE_PROJECT_ID);
           if (!decoded || !decoded.sub) throw new Error("invalid");
           const attachment = ws.deserializeAttachment() || {};
+          if (attachment.uid && attachment.uid !== decoded.sub) {
+            const previousSockets = this.uidToSockets.get(attachment.uid);
+            previousSockets?.delete(socketId);
+            if (previousSockets?.size === 0) this.uidToSockets.delete(attachment.uid);
+          }
           // FIX 7: Clear the auth timeout on successful auth
           if (ws._authTimeout) {
             clearTimeout(ws._authTimeout);
             ws._authTimeout = null;
           }
-          ws.serializeAttachment({ ...attachment, uid: decoded.sub, origin: origin || "https://meetzo.online" });
+          ws.serializeAttachment({ ...attachment, uid: decoded.sub });
+          this.authAttempts.delete(socketId);
           this.send(socketId, "authenticated", { uid: decoded.sub });
           // Maintain reverse index for O(1) socket lookup by uid
           let set = this.uidToSockets.get(decoded.sub);
@@ -348,11 +389,10 @@ export class ChatHub {
 
       if (event === "send_message") {
         const { matchId, targetUid, content, messageId, replyTo } = payload || {};
-        if (!matchId || !targetUid || !content || !attachment?.uid) return;
+        if (typeof matchId !== "string" || typeof targetUid !== "string" ||
+            typeof content !== "string" || !content || !attachment?.uid || content.length > 20000) return;
 
-        // FIX 4: Always validate sender is a participant of the match
-        const participants = matchId.includes("_") ? matchId.split("_") : null;
-        if (!participants || !participants.includes(attachment.uid) || !participants.includes(targetUid)) {
+        if (!(await this.hasMatchAccess(matchId, attachment.uid, targetUid))) {
           this.send(socketId, "message_error", { messageId, matchId, error: "forbidden" });
           return;
         }
@@ -408,7 +448,7 @@ export class ChatHub {
           // Recipient is online and received the message: emit delivered status to sender
           this.send(socketId, "message_delivered", { messageId: id, matchId });
         } else {
-          void this.pushForUid(targetUid, matchId, attachment.origin);
+          void this.pushForUid(targetUid, matchId);
         }
         
         // Also sync to sender's OTHER devices if they are logged in on multiple devices
@@ -434,7 +474,7 @@ export class ChatHub {
           this.send(socketId, "history", { request_id: requestId, matchId, messages: [] });
           return;
         }
-        if (matchId.includes("_") && !matchId.split("_").includes(attachment.uid)) {
+        if (!(await this.hasMatchAccess(matchId, attachment.uid))) {
           this.send(socketId, "history", { request_id: requestId, matchId, messages: [] });
           return;
         }
@@ -449,21 +489,21 @@ export class ChatHub {
 
       if (event === "typing") {
         const { matchId, targetUid } = payload || {};
-        if (!targetUid) return;
+        if (typeof matchId !== "string" || typeof targetUid !== "string" || !(await this.hasMatchAccess(matchId, attachment.uid, targetUid))) return;
         this.sendToUid(targetUid, "partner_typing", { matchId, fromUid: attachment?.uid });
         return;
       }
 
       if (event === "stop_typing") {
         const { matchId, targetUid } = payload || {};
-        if (!targetUid) return;
+        if (typeof matchId !== "string" || typeof targetUid !== "string" || !(await this.hasMatchAccess(matchId, attachment.uid, targetUid))) return;
         this.sendToUid(targetUid, "partner_stop_typing", { matchId, fromUid: attachment?.uid });
         return;
       }
 
       if (event === "message_read") {
         const { matchId, targetUid, messageIds } = payload || {};
-        if (!matchId) return;
+        if (typeof matchId !== "string" || !(await this.hasMatchAccess(matchId, attachment.uid, typeof targetUid === "string" ? targetUid : ""))) return;
         void this.hubCall(matchId, "markRead", { messageIds: Array.isArray(messageIds) ? messageIds : [] });
         if (!targetUid) return;
         this.sendToUid(targetUid, "messages_read", { matchId, byUid: attachment?.uid, messageIds: messageIds || [] });
@@ -473,7 +513,7 @@ export class ChatHub {
 
       if (event === "react_message") {
         const { matchId, targetUid, messageId, emoji } = payload || {};
-        if (!matchId || !messageId) return;
+        if (typeof matchId !== "string" || typeof targetUid !== "string" || typeof messageId !== "string" || !messageId || !(await this.hasMatchAccess(matchId, attachment.uid, targetUid))) return;
         const result = await this.hubCall(matchId, "react", {
           messageId,
           uid: attachment?.uid,
@@ -497,7 +537,7 @@ export class ChatHub {
 
       if (event === "edit_message") {
         const { matchId, targetUid, messageId, content } = payload || {};
-        if (!matchId || !messageId || !content) return;
+        if (typeof matchId !== "string" || typeof targetUid !== "string" || typeof messageId !== "string" || typeof content !== "string" || !messageId || !content || content.length > 20000 || !(await this.hasMatchAccess(matchId, attachment.uid, targetUid))) return;
         const result = await this.hubCall(matchId, "edit", {
           messageId,
           senderUid: attachment?.uid,
@@ -521,7 +561,7 @@ export class ChatHub {
 
       if (event === "delete_message") {
         const { matchId, targetUid, messageId } = payload || {};
-        if (!matchId || !messageId) return;
+        if (typeof matchId !== "string" || typeof targetUid !== "string" || typeof messageId !== "string" || !messageId || !(await this.hasMatchAccess(matchId, attachment.uid, targetUid))) return;
         const result = await this.hubCall(matchId, "delete", { messageId, senderUid: attachment?.uid });
         if (!result?.ok) return;
         this.sendToUid(targetUid, "message_deleted", { matchId, byUid: attachment?.uid, messageId });
@@ -531,14 +571,14 @@ export class ChatHub {
 
       if (event === "delete_for_me") {
         const { matchId, messageId } = payload || {};
-        if (!matchId || !messageId) return;
+        if (typeof matchId !== "string" || typeof messageId !== "string" || !messageId || !(await this.hasMatchAccess(matchId, attachment.uid))) return;
         await this.hubCall(matchId, "deleteForMe", { messageId, uid: attachment?.uid });
         return;
       }
 
       if (event === "clear_chat") {
         const { matchId } = payload || {};
-        if (!matchId) return;
+        if (typeof matchId !== "string" || !(await this.hasMatchAccess(matchId, attachment.uid))) return;
         await this.hubCall(matchId, "clearChat", { uid: attachment?.uid });
         return;
       }
@@ -546,10 +586,7 @@ export class ChatHub {
       // FIX 5: WebRTC signals validated against match participation
       if (event === "webrtc_signal") {
         const { matchId, targetUid, type, data } = payload || {};
-        if (!matchId || !targetUid || !type) return;
-        // VALIDATE: Check sender is participant
-        const participants = matchId.includes("_") ? matchId.split("_") : null;
-        if (!participants || !participants.includes(attachment.uid)) {
+        if (typeof matchId !== "string" || typeof targetUid !== "string" || typeof type !== "string" || !type || type.length > 40 || !(await this.hasMatchAccess(matchId, attachment.uid, targetUid))) {
           this.send(socketId, "error", { message: "Not authorized" });
           return;
         }
@@ -660,10 +697,11 @@ export class ChatHub {
 }
 
 // ---------------------------------------------------------------------------
-// MessageHub — one Durable Object per conversation, authoritative storage
+// MessageHub â€” one Durable Object per conversation, authoritative storage
 // ---------------------------------------------------------------------------
 
 const MAX_MESSAGES_PER_MATCH = 1000;
+const MAX_MESSAGE_CONTENT = 20000;
 
 export class MessageHub {
   constructor(state) {
@@ -706,8 +744,13 @@ export class MessageHub {
 
   async append(body) {
     const { id, senderUid, content, timestamp, expiresAt, replyTo } = body || {};
-    if (typeof id !== "string" || !id || typeof content !== "string" || !content || typeof senderUid !== "string" || !senderUid) {
+    if (typeof id !== "string" || !id || id.length > 256 || typeof content !== "string" || !content || content.length > MAX_MESSAGE_CONTENT || typeof senderUid !== "string" || !senderUid || senderUid.length > 128) {
       return json({ ok: false, error: "invalid" }, { status: 400 });
+    }
+    const existingKey = await this.state.storage.get(`i:${id}`);
+    if (typeof existingKey === "string") {
+      const existing = await this.state.storage.get(existingKey);
+      if (existing) return json({ ok: true, message: existing });
     }
     const ts = typeof timestamp === "string" ? timestamp : new Date().toISOString();
     const message = {
@@ -772,6 +815,9 @@ export class MessageHub {
 
   async edit(body) {
     const { messageId, senderUid, content } = body || {};
+    if (typeof messageId !== "string" || !messageId || typeof senderUid !== "string" || !senderUid || typeof content !== "string" || !content || content.length > MAX_MESSAGE_CONTENT) {
+      return json({ ok: false, error: "invalid" }, { status: 400 });
+    }
     const found = await this.findByIndex(messageId);
     if (!found || found.msg.senderUid !== senderUid) return json({ ok: false, error: "not found" }, { status: 404 });
     found.msg.content = content;
@@ -792,7 +838,7 @@ export class MessageHub {
     const { messageId, uid } = body || {};
     if (typeof uid !== "string" || !uid) return json({ ok: false, error: "invalid" }, { status: 400 });
     const found = await this.findByIndex(messageId);
-    if (!found) return json({ ok: true }); // already gone — nothing to hide
+    if (!found) return json({ ok: true }); // already gone â€” nothing to hide
     found.msg.deletedBy = Array.isArray(found.msg.deletedBy) ? found.msg.deletedBy : [];
     if (!found.msg.deletedBy.includes(uid)) found.msg.deletedBy.push(uid);
     await this.state.storage.put(found.key, found.msg);

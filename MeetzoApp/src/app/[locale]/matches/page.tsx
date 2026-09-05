@@ -197,7 +197,7 @@ export default function MatchesPage() {
               <div className="relative">
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as any)}
+                  onChange={(e) => setCategory(e.target.value as typeof category)}
                   className="text-[11px] font-bold uppercase tracking-wider bg-black/[0.03] rounded-full px-3 py-1.5 text-primary focus:outline-none cursor-pointer appearance-none pr-7 shadow-xs"
                 >
                   <option value="all">{t("all") || "All"}</option>

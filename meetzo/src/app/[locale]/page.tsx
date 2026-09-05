@@ -110,24 +110,70 @@ export default function DiscoverPage() {
         countries: targetCountries,
       });
 
-      let filtered = results;
+      let filtered = [...results];
 
-      // Strict filters
+      // Temporary Strict filters
       if (filters.verifiedOnly) {
         filtered = filtered.filter((p) => p.verified === "verified");
       }
 
-      // Flexible preference matching (OR logic: match ANY selected preference)
+      // Temporary Flexible preference matching (hides profiles completely if UI filter is used)
       if (filters.preferences && filters.preferences.length > 0) {
         filtered = filtered.filter((p) => profileMatchesPreferences(p, filters.preferences));
       }
+
+      // V1 Matching Algorithm:
+      // Sort profiles so the most relevant ones appear first in the feed.
+      // 1. Boosted profiles
+      // 2. Closest distance
+      // 3. Highest overlap with MY profile preferences (interests, diets, etc)
+      filtered.sort((a, b) => {
+        const boostA = a.boostActive ? 1 : 0;
+        const boostB = b.boostActive ? 1 : 0;
+        if (boostA !== boostB) return boostB - boostA; // Higher boost first
+
+        const distA = a.distanceKm ?? Infinity;
+        const distB = b.distanceKm ?? Infinity;
+        // If distance is different, closer wins.
+        // If distance is identical (or both Infinity/hidden), tie-break with preferences.
+        if (Math.abs(distA - distB) > 0.1) {
+          return distA - distB;
+        }
+
+        let scoreA = 0;
+        let scoreB = 0;
+        if (storeProfile) {
+          const myPrefs = [
+            ...(storeProfile.interests || []),
+            ...(storeProfile.favorites || []),
+            ...(storeProfile.languages || []),
+            storeProfile.diet, storeProfile.smoking, storeProfile.drinking,
+            storeProfile.exercise, storeProfile.zodiac, storeProfile.chronotype,
+            storeProfile.kids, storeProfile.politics, storeProfile.religion, storeProfile.ethnicity
+          ].filter(Boolean);
+
+          const getScore = (p: typeof a) => {
+            const theirPrefs = [
+              ...(p.interests || []), ...(p.favorites || []), ...(p.languages || []),
+              p.diet, p.smoking, p.drinking, p.exercise, p.zodiac, p.chronotype,
+              p.kids, p.politics, p.religion, p.ethnicity
+            ].filter(Boolean);
+            return myPrefs.filter(pref => theirPrefs.includes(pref)).length;
+          };
+
+          scoreA = getScore(a);
+          scoreB = getScore(b);
+        }
+
+        return scoreB - scoreA; // Higher score first
+      });
 
       setProfiles(filtered);
     } catch {
       setProfiles([]);
     }
     setLoading(false);
-  }, [user, profileUid, planTier, filters]);
+  }, [user, profileUid, planTier, filters, storeProfile]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -163,6 +209,7 @@ export default function DiscoverPage() {
         setDetailProfile(null);
         return;
       }
+      if (!result.success) return;
 
       if (typeof result.likesRemaining === "number") {
         updateStoreProfile({ likesRemaining: result.likesRemaining });

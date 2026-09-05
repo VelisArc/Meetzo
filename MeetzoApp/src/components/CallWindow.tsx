@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- dynamic runtime avatar URLs in the WebRTC overlay. */
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Mic, MicOff, Video, VideoOff, PhoneOff, PhoneIncoming } from "lucide-react";

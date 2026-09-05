@@ -33,38 +33,6 @@ export const FILTER_AGE_MIN = 18;
 export const FILTER_AGE_MAX = 60;
 export const FILTER_DISTANCE_MAX = 200;
 
-const STORAGE_KEY = "meetzo_filters";
-
-interface PersistedFilters {
-  uid: string | null;
-  filters: FilterState;
-}
-
-function loadPersisted(): PersistedFilters | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PersistedFilters;
-    if (!parsed || !parsed.filters) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function savePersisted(persisted: PersistedFilters) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
-  } catch {
-    // ignore
-  }
-}
-
-// Sanitize incoming filter values: persisted/legacy data may contain strings,
-// nulls, NaN or out-of-range numbers — all of which can crash the age/distance
-// range sliders (NaN styles, invalid range values) or silently break queries.
 function sanitizeFilters(raw: Partial<FilterState> | null | undefined): FilterState {
   const base: FilterState = { ...defaultFilters, ...(raw || {}) };
   const num = (v: unknown, fallback: number, min: number, max: number): number => {
@@ -105,10 +73,6 @@ interface FiltersStoreState {
   resetUser: () => void;
 }
 
-// NOTE: never read localStorage at module init — it would make the first
-// client render differ from the server render (hydration mismatch).
-// Persisted values are applied after mount via hydrate().
-
 export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
   filters: defaultFilters,
   isOpen: false,
@@ -119,80 +83,41 @@ export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
   closeFilters: () => set({ isOpen: false }),
 
   hydrate: () => {
-    const persisted = loadPersisted();
-    if (persisted && persisted.filters) {
-      set({ filters: sanitizeFilters(persisted.filters), uid: persisted.uid });
-    }
+    // No-op: persistence removed.
   },
 
   applyFilters: (filters) => {
     const clean = sanitizeFilters(filters);
     set({ filters: clean, isOpen: false });
-    savePersisted({ uid: get().uid, filters: clean });
   },
 
   setFilter: (key, value) => {
     const newFilters = sanitizeFilters({ ...get().filters, [key]: value });
     set({ filters: newFilters });
-    savePersisted({ uid: get().uid, filters: newFilters });
   },
 
-  // Called when onboarding completes: the "looking for" + age range chosen
-  // during signup becomes the saved default preference (until updated).
   seedFromProfile: (profile) => {
     if (!profile || !profile.uid) return;
-    // Bail out when the profile carries no real target data — otherwise a
-    // not-yet-loaded profile (all nulls) would wipe out saved preferences.
-    if (!profile.lookingFor && !profile.ageMin && !profile.ageMax) return;
-    const persisted = loadPersisted();
-    const hasPersisted = persisted && persisted.uid === profile.uid && persisted.filters;
-    if (hasPersisted) {
-      // If the persisted values are still the untouched defaults but the
-      // profile carries a real target age, the profile wins (removes any
-      // stale fake default).
-      const isPlainDefault =
-        persisted.filters.gender === "everyone" &&
-        persisted.filters.ageMin === defaultFilters.ageMin &&
-        persisted.filters.ageMax === defaultFilters.ageMax;
-      const profileHasRealTarget =
-        (profile.ageMin && profile.ageMin > defaultFilters.ageMin) ||
-        (profile.ageMax && profile.ageMax < defaultFilters.ageMax) ||
-        (profile.lookingFor && profile.lookingFor !== "everyone");
-      if (isPlainDefault && profileHasRealTarget) {
-        const seeded: FilterState = sanitizeFilters({
-          ...persisted.filters,
-          gender: profile.lookingFor || persisted.filters.gender,
-          ageMin: profile.ageMin ?? persisted.filters.ageMin,
-          ageMax: profile.ageMax ?? persisted.filters.ageMax,
-        });
-        set({ uid: profile.uid, filters: seeded });
-        savePersisted({ uid: profile.uid, filters: seeded });
-      } else {
-        set({ uid: profile.uid, filters: sanitizeFilters(persisted.filters) });
-      }
-      return;
+    const current = get();
+    if (current.uid !== profile.uid) {
+      const filters = {
+        ...defaultFilters,
+        gender: (profile.lookingFor as GenderFilter) || "everyone",
+        ageMin: profile.ageMin ?? FILTER_AGE_MIN,
+        ageMax: profile.ageMax ?? FILTER_AGE_MAX,
+      };
+      set({ filters, uid: profile.uid });
     }
-    const seeded: FilterState = sanitizeFilters({
-      ...defaultFilters,
-      gender: profile.lookingFor || "everyone",
-      ageMin: profile.ageMin ?? defaultFilters.ageMin,
-      ageMax: profile.ageMax ?? defaultFilters.ageMax,
-    });
-    set({ uid: profile.uid, filters: seeded });
-    savePersisted({ uid: profile.uid, filters: seeded });
   },
 
-  // Unconditional: always overwrites the saved filter with what was chosen at
-  // onboarding, using the real uid. No heuristic, no race with persisted data.
   setOnboardingFilters: (uid, lookingFor, ageMin, ageMax) => {
-    const seeded: FilterState = sanitizeFilters({
+    const filters = {
       ...defaultFilters,
-      gender: (lookingFor || "everyone") as GenderFilter,
-      ageMin: ageMin ?? defaultFilters.ageMin,
-      ageMax: ageMax ?? defaultFilters.ageMax,
-    });
-    set({ uid, filters: seeded });
-    savePersisted({ uid, filters: seeded });
+      gender: (lookingFor as GenderFilter) || "everyone",
+      ageMin: ageMin ?? FILTER_AGE_MIN,
+      ageMax: ageMax ?? FILTER_AGE_MAX,
+    };
+    set({ filters, uid });
   },
 
   resetUser: () => {

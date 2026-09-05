@@ -3,11 +3,10 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Download, Maximize2, ExternalLink, Phone, Video, PhoneCall, Lock } from "lucide-react";
-import { useAppStore } from "@/lib/store";
+import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Download, Maximize2, ExternalLink, Phone, Video, PhoneCall } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
-import { getProfile, uploadChatImage, subscribeToProfile, blockUser, unmatchMatch, submitReport, updateProfile as updateProfileDb } from "@/lib/database";
+import { uploadChatImage, subscribeToProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
@@ -224,7 +223,6 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const imageInputRef = useRef<HTMLInputElement>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { profile, updateProfile: updateStoreProfile } = useAppStore();
   const { user } = useAuth();
   const presence = usePresence(isUnavailable ? null : partner.uid);
 
@@ -1106,7 +1104,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                               <span className="text-sm font-semibold">
                                 {(() => {
                                   try {
-                                    return callRecord.callType === "video" ? t("videoCall" as any) : t("voiceCall" as any);
+                                    return callRecord.callType === "video" ? t("videoCall" as never) : t("voiceCall" as never);
                                   } catch {
                                     return callRecord.callType === "video" ? "Video Call" : "Voice Call";
                                   }

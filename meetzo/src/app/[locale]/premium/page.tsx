@@ -113,7 +113,7 @@ export default function PremiumPage() {
       }
       const res = await fetch("/api/billing/create-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
         body: JSON.stringify({
           planId: selectedPlan,
           uid: user.uid,
@@ -136,7 +136,7 @@ export default function PremiumPage() {
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           const verifyRes = await fetch("/api/billing/verify-payment", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
             body: JSON.stringify({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
@@ -148,7 +148,7 @@ export default function PremiumPage() {
           const verifyData = await verifyRes.json();
           if (verifyData.success) {
             try {
-              const fresh = await getProfile(user.uid);
+              const fresh = await getProfile(user.uid, true);
               if (fresh) setProfile(fresh);
             } catch {
               // ignore
@@ -172,6 +172,7 @@ export default function PremiumPage() {
   };
 
   const handleApplyCoupon = async () => {
+    if (!user) return;
     const code = couponCode.trim().toUpperCase();
     if (!code) {
       setDiscountPercent(null);
@@ -184,7 +185,7 @@ export default function PremiumPage() {
     try {
       const res = await fetch("/api/billing/validate-coupon", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
         body: JSON.stringify({ code, planId: selectedPlan }),
       });
       const data = await res.json();
@@ -217,7 +218,7 @@ export default function PremiumPage() {
 
       const res = await fetch("/api/billing/create-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
         body: JSON.stringify({ planId: packId, uid: user.uid }),
       });
       const data = await res.json();
@@ -234,7 +235,7 @@ export default function PremiumPage() {
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           const verifyRes = await fetch("/api/billing/verify-payment", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
             body: JSON.stringify({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
@@ -246,7 +247,7 @@ export default function PremiumPage() {
           const verifyData = await verifyRes.json();
           if (verifyData.success) {
             try {
-              const fresh = await getProfile(user.uid);
+              const fresh = await getProfile(user.uid, true);
               if (fresh) setProfile(fresh);
             } catch {
               // ignore

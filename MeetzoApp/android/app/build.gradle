@@ -7,8 +7,8 @@ android {
         applicationId "online.meetzo.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 7
-        versionName "1.7.0"
+        versionCode 8
+        versionName "2.3.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,19 +16,27 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def releaseStoreFile = System.getenv("MEETZO_KEYSTORE_FILE") ?: project.findProperty("MEETZO_KEYSTORE_FILE")
+    def releaseStorePassword = System.getenv("MEETZO_KEYSTORE_PASSWORD") ?: project.findProperty("MEETZO_KEYSTORE_PASSWORD")
+    def releaseKeyAlias = System.getenv("MEETZO_KEY_ALIAS") ?: project.findProperty("MEETZO_KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("MEETZO_KEY_PASSWORD") ?: project.findProperty("MEETZO_KEY_PASSWORD")
+    def releaseSigningConfigured = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it }
+
     signingConfigs {
         release {
-            storeFile file("meetzo-release.jks")
-            storePassword "meetzo123"
-            keyAlias "key0"
-            keyPassword "meetzo123"
+            if (releaseSigningConfigured) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
         }
     }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release
+            if (releaseSigningConfigured) signingConfig signingConfigs.release
         }
     }
 }

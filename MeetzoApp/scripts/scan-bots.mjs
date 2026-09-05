@@ -3,10 +3,11 @@ import fs from "fs";
 import dotenv from "dotenv";
 dotenv.config();
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://meetzo-api.gamermanoj1432.workers.dev";
-const internalSecret = process.env.INTERNAL_SECRET || "meetzo-internal-2026";
+const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+const internalSecret = process.env.INTERNAL_SECRET;
 
 async function main() {
+  if (!apiUrl || !internalSecret) throw new Error("NEXT_PUBLIC_API_URL and INTERNAL_SECRET are required");
   console.log(`Connecting to Meetzo API: ${apiUrl}`);
   const res = await fetch(`${apiUrl}/api/admin/profiles?limit=1000`, {
     headers: {

@@ -41,9 +41,9 @@ export async function POST(req: NextRequest) {
     const paymentEntity = event.payload?.payment?.entity;
     const orderId = paymentEntity?.order_id;
 
-    if (orderId && (event.event === "payment.captured" || event.event === "payment.authorized")) {
+    if (orderId && event.event === "payment.captured" && paymentEntity?.id) {
       try {
-        await activatePremiumForOrder(orderId);
+        await activatePremiumForOrder(orderId, paymentEntity?.id || "");
         const uid = paymentEntity?.notes?.uid || "";
         const planId = paymentEntity?.notes?.planId || "";
         if (uid && planId) {
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
             currency: paymentEntity?.currency || "INR",
             planId,
             planName: planId,
-            status: paymentEntity?.status || "captured",
+            status: "captured",
           });
         }
       } catch (err) {

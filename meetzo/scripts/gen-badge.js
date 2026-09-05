@@ -1,5 +1,8 @@
-const sharp = require('sharp');
-const path = require('path');
+import sharp from "sharp";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 async function extractExactMeetzoHeart() {
   const publicDir = path.join(__dirname, '..', 'public');

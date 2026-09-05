@@ -25,7 +25,7 @@ async function getIdToken(forceRefresh = false): Promise<string | null> {
   }
 }
 
-async function apiFetch(path: string, init: RequestInit = {}, retries = 2): Promise<Response> {
+async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
   let token = await getIdToken();
   const headers: Record<string, string> = {
     ...(init.headers as Record<string, string> || {}),
@@ -148,10 +148,13 @@ export async function getProfile(uid: string, forceFresh = false): Promise<UserP
       }
     }
     if (res.status === 404) return null;
-  } catch {
-    // fallback to cache
+    throw new Error(`Server returned ${res.status}`);
+  } catch (err) {
+    if (profileCache.has(uid)) {
+      return profileCache.get(uid)!;
+    }
+    throw err;
   }
-  return profileCache.get(uid) ?? null;
 }
 
 export async function updateProfile(uid: string, updates: Partial<UserProfile>): Promise<void> {
@@ -219,6 +222,7 @@ export interface DiscoverFilters {
   exercise?: string;
   kids?: string;
   education?: string;
+  preferences?: string[];
   maxDistanceKm?: number;
   country?: string;
   countries?: string[];
@@ -238,6 +242,7 @@ export async function discoverProfiles(
     if (filters.maxAge) params.set("maxAge", String(filters.maxAge));
     if (filters.verifiedOnly) params.set("verifiedOnly", "true");
     if (filters.education) params.set("education", filters.education);
+    if (filters.preferences && filters.preferences.length > 0) params.set("preferences", filters.preferences.join(","));
     if (filters.maxDistanceKm) params.set("maxDistanceKm", String(filters.maxDistanceKm));
     if (filters.countries && filters.countries.length > 0) params.set("countries", filters.countries.join(","));
 
@@ -255,7 +260,7 @@ export async function discoverProfiles(
 // Swipe / Like / Match
 // ---------------------------------------------------------------------------
 
-export async function recordSwipe(swipe: SwipeAction): Promise<{ matched: boolean; limited: boolean; likesRemaining?: number }> {
+export async function recordSwipe(swipe: SwipeAction): Promise<{ success: boolean; matched: boolean; limited: boolean; likesRemaining?: number }> {
   try {
     const res = await apiFetch("/api/swipe", {
       method: "POST",
@@ -263,18 +268,18 @@ export async function recordSwipe(swipe: SwipeAction): Promise<{ matched: boolea
     });
     if (res.ok) {
       const data = (await res.json()) as { matched: boolean; likesRemaining?: number };
-      return { matched: data.matched, limited: false, likesRemaining: data.likesRemaining };
+      return { success: true, matched: data.matched, limited: false, likesRemaining: data.likesRemaining };
     }
     try {
       const body = (await res.json()) as { error?: string };
-      if (/free match limit|out of daily likes|daily likes/i.test(body.error || "")) return { matched: false, limited: true };
+        if (/free match limit|out of daily likes|daily likes/i.test(body.error || "")) return { success: false, matched: false, limited: true };
     } catch {
       // ignore malformed error body
     }
   } catch (e) {
     console.error("recordSwipe API failed:", e);
   }
-  return { matched: false, limited: false };
+  return { success: false, matched: false, limited: false };
 }
 
 export async function getMatches(_uid?: string): Promise<Match[]> {
@@ -656,11 +661,20 @@ export async function uploadPhoto(uid: string, file: File): Promise<string | nul
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 300_000);
     try {
-      const arrayBuf = await small.arrayBuffer();
+      const base64Str = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(small);
+      });
+      
       const res = await apiFetch(`/api/photo?ext=${ext}`, {
         method: "POST",
-        headers: { "Content-Type": small.type || "image/jpeg" },
-        body: arrayBuf,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          photoBase64: base64Str,
+          mimeType: small.type || "image/jpeg"
+        }),
         signal: controller.signal,
       });
       if (res.ok) {
@@ -1042,7 +1056,13 @@ export async function applyReferral(_uid: string, code: string): Promise<void> {
 }
 
 export async function ensureReferralCode(uid: string): Promise<string> {
-  return generateReferralCode(uid);
+  const cached = profileCache.get(uid);
+  if (cached?.referralCode) return cached.referralCode;
+  const profile = await getProfile(uid);
+  if (profile?.referralCode) return profile.referralCode;
+  const code = generateReferralCode(uid);
+  await updateProfile(uid, { referralCode: code });
+  return code;
 }
 
 export interface ReferralStats {

@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter, usePathname, Link } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -22,7 +21,7 @@ import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
   Heart, Star, Zap, Megaphone, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye, CheckCircle2,
+  RotateCcw, Flag, UserX, Eye,
 } from "lucide-react";
 
 const DEFAULT_NOTIFICATION_PREFS: Record<string, boolean> = {
@@ -620,7 +619,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
-          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v1.0.0 (Release)</p>
+          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v2.3.2</p>
         </div>
 
         <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
