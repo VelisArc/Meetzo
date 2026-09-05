@@ -791,6 +791,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
   return (
     <div className="flex flex-col h-full bg-surface">
+      <style>{`
+        main { padding-bottom: 0 !important; }
+      `}</style>
       {activeCallType && (
         <CallWindow
           socket={getChatSocket()}

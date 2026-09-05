@@ -23,25 +23,26 @@ export async function OPTIONS() {
 }
 
 export async function POST(req: NextRequest) {
+  const corsHeaders = { "Access-Control-Allow-Origin": "*" };
   try {
     if (!OTP_SECRET) {
-      return NextResponse.json({ error: "OTP service is not configured." }, { status: 503 });
+      return NextResponse.json({ error: "OTP service is not configured." }, { status: 503, headers: corsHeaders });
     }
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const ipLimit = await rateLimit({ key: `otp_send_ip_${ip}`, maxRequests: 10, windowMs: 3600_000, failClosed: true });
     if (!ipLimit.allowed) {
-      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
+      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429, headers: corsHeaders });
     }
 
     const body = (await req.json().catch(() => null)) as { email?: unknown; uid?: unknown } | null;
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
-      return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid email" }, { status: 400, headers: corsHeaders });
     }
 
     const rl = await rateLimit({ key: `otp_send_${email}`, maxRequests: 5, windowMs: 3600_000, failClosed: true });
     if (!rl.allowed) {
-      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
+      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429, headers: corsHeaders });
     }
 
     const code = String(randomInt(100000, 1000000));

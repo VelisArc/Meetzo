@@ -270,6 +270,20 @@ export default function DiscoverPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [complimentOpen, detailProfile]);
 
+  const [profileWaitExpired, setProfileWaitExpired] = useState(false);
+
+  // Give the profile up to 6 seconds to load after auth finishes before
+  // showing a connection error. This prevents the error from flashing on
+  // first visit while Firestore is still returning the profile.
+  useEffect(() => {
+    if (authLoading || storeProfile) {
+      setProfileWaitExpired(false);
+      return;
+    }
+    const timer = setTimeout(() => setProfileWaitExpired(true), 6000);
+    return () => clearTimeout(timer);
+  }, [authLoading, storeProfile]);
+
   if (authLoading || (!profileSeeded && storeProfile)) {
     return (
       <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
@@ -285,6 +299,14 @@ export default function DiscoverPage() {
   }
 
   if (!storeProfile && !authLoading) {
+    // Still waiting for profile to load — show loader not error
+    if (!profileWaitExpired) {
+      return (
+        <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
+          <Loading label={t("finding")} size="lg" />
+        </div>
+      );
+    }
     return (
       <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center px-4 text-center">
         <div className="w-16 h-16 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-2">
@@ -292,7 +314,7 @@ export default function DiscoverPage() {
         </div>
         <h3 className="text-lg font-bold text-gray-900 mb-2">Connection Error</h3>
         <p className="text-sm text-gray-500 max-w-xs mx-auto mb-6">
-          We couldn't load your profile. Please check your internet connection and try again.
+          We couldn&apos;t load your profile. Please check your internet connection and try again.
         </p>
         <button 
           onClick={() => window.location.reload()} 

@@ -24,14 +24,15 @@ export async function OPTIONS() {
 }
 
 export async function POST(req: NextRequest) {
+  const corsHeaders = { "Access-Control-Allow-Origin": "*" };
   try {
     if (!OTP_SECRET) {
-      return NextResponse.json({ error: "OTP service is not configured." }, { status: 503 });
+      return NextResponse.json({ error: "OTP service is not configured." }, { status: 503, headers: corsHeaders });
     }
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const ipLimit = await rateLimit({ key: `otp_verify_ip_${ip}`, maxRequests: 30, windowMs: 3600000, failClosed: true });
     if (!ipLimit.allowed) {
-      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
+      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429, headers: corsHeaders });
     }
 
     const body = (await req.json().catch(() => null)) as { email?: unknown; code?: unknown } | null;
@@ -39,32 +40,32 @@ export async function POST(req: NextRequest) {
     const code = typeof body?.code === "string" ? body.code.trim() : "";
 
     if (!email || email.length > 254 || !EMAIL_RE.test(email) || !/^\d{6}$/.test(code)) {
-      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid request" }, { status: 400, headers: corsHeaders });
     }
 
     const otp = await getOtp(email);
-    if (!otp) return NextResponse.json({ error: "No code was requested for this email" }, { status: 400 });
+    if (!otp) return NextResponse.json({ error: "No code was requested for this email" }, { status: 400, headers: corsHeaders });
     if (new Date(otp.expires_at).getTime() < Date.now()) {
       await deleteOtp(email);
-      return NextResponse.json({ error: "Code expired. Request a new one." }, { status: 400 });
+      return NextResponse.json({ error: "Code expired. Request a new one." }, { status: 400, headers: corsHeaders });
     }
     if (otp.attempts >= MAX_ATTEMPTS) {
       await deleteOtp(email);
-      return NextResponse.json({ error: "Too many attempts. Request a new code." }, { status: 429 });
+      return NextResponse.json({ error: "Too many attempts. Request a new code." }, { status: 429, headers: corsHeaders });
     }
 
     if (hashCode(code) !== otp.code_hash) {
       await incrementOtpAttempts(email);
-      return NextResponse.json({ error: "Incorrect code" }, { status: 400 });
+      return NextResponse.json({ error: "Incorrect code" }, { status: 400, headers: corsHeaders });
     }
 
     await deleteOtp(email);
     // Short-lived signed proof: the client presents it to /api/otp/token,
     // which refuses to mint a Firebase custom token without it.
-    return NextResponse.json({ ok: true, proof: mintOtpProof(email) });
+    return NextResponse.json({ ok: true, proof: mintOtpProof(email) }, { headers: corsHeaders });
   } catch (err) {
     console.error("OTP verify error:", err);
-    return NextResponse.json({ error: "Verification failed" }, { status: 500 });
+    return NextResponse.json({ error: "Verification failed" }, { status: 500, headers: corsHeaders });
   }
 }
 
