@@ -1198,8 +1198,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         </div>
       </div>
 
-      {/* Message Input Bar — Native Safe Area Anchored */}
-      <div className="shrink-0 bg-surface border-t border-black/5 px-3 py-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
+      {/* Message Input Bar */}
+      <div className="shrink-0 bg-surface border-t border-black/5 px-3 py-2.5">
         {isUnavailable ? (
           <p className="text-center text-xs text-gray-400 py-2">{t("userUnavailableHint")}</p>
         ) : (

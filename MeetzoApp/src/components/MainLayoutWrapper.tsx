@@ -10,7 +10,7 @@ function WrapperContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const activeMatch = useAppStore((s) => s.activeMatch);
   
-  const isChatWindow = pathname === "/chat" && !!activeMatch;
+  const isChatWindow = pathname.includes("/chat") && !!activeMatch;
   const isAuthPage = pathname === "/auth";
 
   const paddingClass = isChatWindow || isAuthPage 

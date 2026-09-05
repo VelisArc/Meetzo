@@ -132,21 +132,23 @@ function ChatContent() {
 
   useEffect(() => {
     if (selectedMatchId && user) {
-      const match = useAppStore.getState().matches.find((m) => m.id === selectedMatchId) || null;
+      const match = matches.find((m) => m.id === selectedMatchId) || null;
       setActiveMatch(match);
-      // Immediately clear unread status for this match in store
-      useAppStore.setState((state) => ({
-        matches: state.matches.map((m) =>
-          m.id === selectedMatchId
-            ? { ...m, unreadBy: (m.unreadBy || []).filter((u) => u !== user.uid) }
-            : m
-        ),
-      }));
-      void markMessagesRead(selectedMatchId, user.uid);
+      if (match && (match.unreadBy || []).includes(user.uid)) {
+        // Immediately clear unread status for this match in store
+        useAppStore.setState((state) => ({
+          matches: state.matches.map((m) =>
+            m.id === selectedMatchId
+              ? { ...m, unreadBy: (m.unreadBy || []).filter((u) => u !== user.uid) }
+              : m
+          ),
+        }));
+        void markMessagesRead(selectedMatchId, user.uid);
+      }
     } else {
       setActiveMatch(null);
     }
-  }, [selectedMatchId, user, setActiveMatch]);
+  }, [selectedMatchId, user, setActiveMatch, matches]);
 
   // Deep links via ?match= open directly.
   const deepLinkMatch = searchParams.get("match");

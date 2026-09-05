@@ -212,9 +212,8 @@ export class ChatHub {
     const env = this.env;
     if (!env.INTERNAL_SECRET) return;
     try {
-      // The handshake origin is user-controlled. Never use it as a server-side
-      // request target because that would allow SSRF and secret exfiltration.
-      await fetch("https://meetzo.online/api/push", {
+      // Direct request to www.meetzo.online bypasses 308 redirect which would otherwise strip X-Internal-Secret
+      await fetch("https://www.meetzo.online/api/push", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
