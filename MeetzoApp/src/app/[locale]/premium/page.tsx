@@ -9,6 +9,7 @@ import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
+import { Capacitor } from "@capacitor/core";
 
 interface RazorpayInstance {
   open: () => void;
@@ -105,6 +106,14 @@ export default function PremiumPage() {
     setProcessing(true);
     setCheckoutError(null);
     setPurchaseSuccessMsg(null);
+    
+    if (Capacitor.isNativePlatform()) {
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
+      window.open(`${siteUrl}/premium`, "_blank");
+      setProcessing(false);
+      return;
+    }
+    
     try {
       const isGatewayLoaded = await loadRazorpayScript();
       if (!isGatewayLoaded || !window.Razorpay) {
@@ -209,6 +218,14 @@ export default function PremiumPage() {
     setPurchasingPackId(packId);
     setCheckoutError(null);
     setPurchaseSuccessMsg(null);
+    
+    if (Capacitor.isNativePlatform()) {
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
+      window.open(`${siteUrl}/premium`, "_blank");
+      setPurchasingPackId(null);
+      return;
+    }
+    
     try {
       const isGatewayLoaded = await loadRazorpayScript();
       if (!isGatewayLoaded || !window.Razorpay) {
