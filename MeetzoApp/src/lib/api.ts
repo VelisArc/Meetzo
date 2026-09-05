@@ -15,7 +15,7 @@ export function getApiUrl(path: string): string {
 
   // In Capacitor Native or local previews, route through live backend
   if (Capacitor.isNativePlatform() || (typeof window !== "undefined" && window.location.origin.includes("localhost"))) {
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online";
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
     return `${baseUrl.replace(/\/$/, "")}${cleanPath}`;
   }
 

@@ -4,14 +4,13 @@ import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { usePathname } from "@/i18n/navigation";
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { useAppStore } from "@/lib/store";
 
 function WrapperContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const activeMatch = useAppStore((s) => s.activeMatch);
   
-  const isChatWindow = pathname === "/chat" && searchParams?.get("match");
+  const isChatWindow = pathname === "/chat" && !!activeMatch;
   const isAuthPage = pathname === "/auth";
 
   const paddingClass = isChatWindow || isAuthPage 
@@ -38,8 +37,6 @@ export default function MainLayoutWrapper({ children }: { children: React.ReactN
   }, []);
 
   return (
-    <Suspense fallback={<div className="flex-1 min-h-0 overflow-y-auto flex flex-col overscroll-none pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>}>
-      <WrapperContent>{children}</WrapperContent>
-    </Suspense>
+    <WrapperContent>{children}</WrapperContent>
   );
 }

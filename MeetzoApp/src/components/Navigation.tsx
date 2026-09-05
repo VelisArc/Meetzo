@@ -3,7 +3,6 @@
 import { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { useAppStore } from "@/lib/store";
@@ -23,14 +22,13 @@ import { useAuth } from "@/components/AuthProvider";
 function NavigationInner() {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const filters = useFiltersStore((s) => s.filters);
-  const { profile, matches } = useAppStore();
+  const { profile, matches, activeMatch } = useAppStore();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const isChatWindow = pathname === "/chat" && searchParams?.has("match");
+  const isChatWindow = pathname === "/chat" && !!activeMatch;
 
   useEffect(() => {
     setMounted(true);

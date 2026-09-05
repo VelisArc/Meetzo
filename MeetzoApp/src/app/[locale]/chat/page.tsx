@@ -23,11 +23,26 @@ function ChatContent() {
   const { matches, setActiveMatch, addMessage } = useAppStore();
   const [partnerProfiles, setPartnerProfiles] = useState<Map<string, UserProfile>>(new Map());
   const [onlineMap, setOnlineMap] = useState<Record<string, boolean>>({});
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(searchParams.get("match"));
+  const [selectedMatchId, setSelectedMatchIdState] = useState<string | null>(searchParams.get("match"));
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [typingMatchIds, setTypingMatchIds] = useState<Record<string, boolean>>({});
   const typingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  // Update both React state AND URL search params so Navigation/MainLayoutWrapper
+  // can reactively detect whether we're inside a chat conversation.
+  const setSelectedMatchId = useCallback((matchId: string | null) => {
+    setSelectedMatchIdState(matchId);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (matchId) {
+        url.searchParams.set("match", matchId);
+      } else {
+        url.searchParams.delete("match");
+      }
+      window.history.replaceState({}, "", url.toString());
+    }
+  }, []);
 
   const loadPartnerProfiles = useCallback(async (showLoading = false) => {
     if (!user || matches.length === 0) { setLoading(false); return; }
