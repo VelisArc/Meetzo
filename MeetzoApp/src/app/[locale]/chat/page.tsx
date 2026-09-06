@@ -183,8 +183,8 @@ function ChatContent() {
   });
 
   return (
-    <div className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-surface-muted">
-    <div className="absolute inset-0 flex h-full min-h-0 overflow-hidden">
+    <div className="flex h-dvh min-h-0 flex-1 overflow-hidden bg-surface-muted">
+    <div className="flex h-full min-h-0 w-full overflow-hidden">
       {/* Sidebar */}
       <div className={`flex w-full min-h-0 shrink-0 flex-col border-r border-primary/[0.06] bg-surface md:w-80 lg:w-96 ${selectedMatchId ? "hidden md:flex" : "flex"}`}>
         <div className="sticky top-0 z-10 border-b border-primary/[0.06] bg-surface/95 px-4 py-3 backdrop-blur-xl">
@@ -200,7 +200,7 @@ function ChatContent() {
             />
           </div>
         </div>
-        <div className="app-scroll min-h-0 flex-1 overflow-y-auto pb-16 overscroll-contain md:pb-0">
+        <div className="app-scroll min-h-0 flex-1 overflow-y-auto pb-16 overscroll-contain lg:pb-0">
           {filteredMatches.length === 0 ? (
             <div className="flex flex-col items-center py-16 px-4 text-center">
               <MessageCircle size={28} className="text-gray-300 mb-3" />

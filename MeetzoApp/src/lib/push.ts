@@ -33,8 +33,42 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
 
       await PushNotifications.register();
 
+      // Save FCM token to profile
       PushNotifications.addListener("registration", (token) => {
         updateProfile(uid, { fcmToken: token.value }).catch(() => {});
+      });
+
+      // Handle notification received while app is in foreground
+      PushNotifications.addListener("pushNotificationReceived", (notification) => {
+        // On Android, foreground notifications don't show by default.
+        // Display a local notification so the user sees it.
+        PushNotifications.createChannel({
+          id: "meetzo-messages",
+          name: "Messages",
+          description: "Chat message notifications",
+          importance: 4, // HIGH
+          visibility: 1, // PUBLIC
+          sound: "default",
+          vibration: true,
+        }).then(() => {
+          PushNotifications.schedule({
+            notifications: [{
+              title: notification.title || "Meetzo",
+              body: notification.body || "You have a new message",
+              id: Math.floor(Math.random() * 100000),
+              channelId: "meetzo-messages",
+              extra: notification.data,
+            }],
+          });
+        }).catch(() => {});
+      });
+
+      // Handle notification tap (app opened from notification)
+      PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
+        const data = action.notification.data;
+        if (data?.url && typeof window !== "undefined") {
+          window.location.href = data.url;
+        }
       });
 
       return;

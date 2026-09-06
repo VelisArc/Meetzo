@@ -286,7 +286,7 @@ export default function DiscoverPage() {
 
   if (authLoading || (!profileSeeded && storeProfile)) {
     return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
+      <div className="flex h-[calc(100dvh-8rem)] items-center justify-center">
         <Loading label={t("finding")} size="lg" />
       </div>
     );
@@ -302,13 +302,13 @@ export default function DiscoverPage() {
     // Still waiting for profile to load — show loader not error
     if (!profileWaitExpired) {
       return (
-        <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
+        <div className="flex h-[calc(100dvh-8rem)] items-center justify-center">
           <Loading label={t("finding")} size="lg" />
         </div>
       );
     }
     return (
-      <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center px-4 text-center">
+      <div className="flex h-[calc(100dvh-8rem)] flex-col items-center justify-center px-4 text-center">
         <div className="w-16 h-16 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-2">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-rose-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         </div>
@@ -329,7 +329,7 @@ export default function DiscoverPage() {
 
   if (loading) {
     return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
+      <div className="flex h-[calc(100dvh-8rem)] items-center justify-center">
         <Loading label={t("finding")} size="lg" />
       </div>
     );

@@ -99,7 +99,13 @@ export async function POST(req: NextRequest) {
           token: subData.fcmToken,
           notification: { title, body: msgBody },
           data,
-          android: { priority: "high", notification: { clickAction: "FLUTTER_NOTIFICATION_CLICK" } }, // Capacitor uses default intent
+          android: {
+            priority: "high",
+            notification: {
+              channelId: "meetzo-messages",
+              clickAction: "OPEN_ACTIVITY",
+            },
+          },
         });
         deliveredToFcm = true;
       } catch (err) {
