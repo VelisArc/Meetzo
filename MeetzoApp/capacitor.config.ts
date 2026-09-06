@@ -6,8 +6,6 @@ const config: CapacitorConfig = {
   appName: 'Meetzo',
   webDir: 'out',
   android: {
-    // Keep the WebView viewport above Android system bars, including
-    // three-button navigation bars on devices where edge-to-edge is enforced.
     adjustMarginsForEdgeToEdge: 'force',
   },
   plugins: {
