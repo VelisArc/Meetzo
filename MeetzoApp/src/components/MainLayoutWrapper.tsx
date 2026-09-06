@@ -20,7 +20,7 @@ function WrapperContent({ children }: { children: React.ReactNode }) {
   const overflowClass = isChatWindow ? "overflow-hidden" : "overflow-y-auto";
 
   return (
-    <div className={`flex h-dvh min-h-0 flex-1 flex-col overscroll-none ${overflowClass} ${paddingClass}`}>
+    <div className={`flex h-full min-h-0 flex-1 flex-col overscroll-none ${overflowClass} ${paddingClass}`}>
       {children}
     </div>
   );

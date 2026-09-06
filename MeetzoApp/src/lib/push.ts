@@ -39,28 +39,11 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
       });
 
       // Handle notification received while app is in foreground
-      PushNotifications.addListener("pushNotificationReceived", (notification) => {
-        // On Android, foreground notifications don't show by default.
-        // Display a local notification so the user sees it.
-        PushNotifications.createChannel({
-          id: "meetzo-messages",
-          name: "Messages",
-          description: "Chat message notifications",
-          importance: 4, // HIGH
-          visibility: 1, // PUBLIC
-          sound: "default",
-          vibration: true,
-        }).then(() => {
-          PushNotifications.schedule({
-            notifications: [{
-              title: notification.title || "Meetzo",
-              body: notification.body || "You have a new message",
-              id: Math.floor(Math.random() * 100000),
-              channelId: "meetzo-messages",
-              extra: notification.data,
-            }],
-          });
-        }).catch(() => {});
+      // On Android with FCM, foreground notifications are auto-displayed
+      // when the payload contains a `notification` key. No extra handling needed.
+      PushNotifications.addListener("pushNotificationReceived", (_notification) => {
+        // Foreground notification received — Android handles display automatically.
+        // If you need custom in-app UI, handle it here.
       });
 
       // Handle notification tap (app opened from notification)
