@@ -156,7 +156,7 @@ function ChatContent() {
     if (deepLinkMatch) {
       setSelectedMatchId(deepLinkMatch);
     }
-  }, [deepLinkMatch]);
+  }, [deepLinkMatch, setSelectedMatchId]);
 
   if (authLoading || loading) {
     return <div className="flex-1 flex items-center justify-center"><Loading label={t("loadingConversations")} size="lg" /></div>;
@@ -183,12 +183,12 @@ function ChatContent() {
   });
 
   return (
-    <div className="flex-1 min-h-0 relative">
-    <div className="absolute inset-0 flex overflow-hidden">
+    <div className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-surface-muted">
+    <div className="absolute inset-0 flex h-full min-h-0 overflow-hidden">
       {/* Sidebar */}
-      <div className={`w-full shrink-0 bg-surface border-r border-black/5 md:w-80 lg:w-96 flex flex-col min-h-0 ${selectedMatchId ? "hidden md:flex" : "flex"}`}>
-        <div className="sticky top-0 z-10 px-4 py-3 border-b border-black/5 bg-surface">
-          <h2 className="text-lg font-bold text-primary mb-2">{t("title")}</h2>
+      <div className={`flex w-full min-h-0 shrink-0 flex-col border-r border-primary/[0.06] bg-surface md:w-80 lg:w-96 ${selectedMatchId ? "hidden md:flex" : "flex"}`}>
+        <div className="sticky top-0 z-10 border-b border-primary/[0.06] bg-surface/95 px-4 py-3 backdrop-blur-xl">
+          <h2 className="mb-2 font-serif text-xl font-medium tracking-tight text-primary">{t("title")}</h2>
           <div className="relative">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-primary-muted" />
             <input
@@ -196,11 +196,11 @@ function ChatContent() {
               placeholder={t("searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-surface-muted rounded-xl py-2 pl-9 pr-3 text-sm text-primary placeholder-primary-muted outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+              className="w-full rounded-xl border border-primary/[0.06] bg-surface-muted py-2.5 pl-9 pr-3 text-sm text-primary outline-none transition-all placeholder:text-primary-muted focus:border-primary/20 focus:ring-2 focus:ring-primary/10"
             />
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto min-h-0 pb-16 md:pb-0">
+        <div className="app-scroll min-h-0 flex-1 overflow-y-auto pb-16 overscroll-contain md:pb-0">
           {filteredMatches.length === 0 ? (
             <div className="flex flex-col items-center py-16 px-4 text-center">
               <MessageCircle size={28} className="text-gray-300 mb-3" />
@@ -221,15 +221,15 @@ function ChatContent() {
                   onClick={() => setSelectedMatchId(match.id)}
                   className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${
                     isActive
-                      ? "bg-primary/10 border-l-4 border-primary"
+                      ? "border-l-2 border-primary bg-primary/[0.06]"
                       : hasUnread
-                        ? "bg-rose-50/60 hover:bg-rose-50 border-l-4 border-rose-500"
-                        : "hover:bg-gray-50"
+                        ? "border-l-2 border-rose-400 bg-rose-50/50 hover:bg-rose-50"
+                        : "hover:bg-primary/[0.03]"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="relative shrink-0">
-                      <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-100">
+                      <div className="h-12 w-12 overflow-hidden rounded-full bg-surface-muted ring-1 ring-primary/[0.06]">
                         {partner?.photos[0] ? (
                           <ProfileImage src={partner.photos[0]} alt="" width={48} height={48} className="w-full h-full object-cover" fallbackText={partner?.fullName} />
                         ) : (

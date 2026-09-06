@@ -1854,6 +1854,65 @@ export default {
       }
 
 
+      // ── Internal: match-access (used by chat worker) ─────────────────
+      // Checks whether a given uid is a participant of matchId.
+      if (method === "GET" && path === "/api/internal/match-access") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const matchId = url.searchParams.get("matchId") || "";
+        const uid = url.searchParams.get("uid") || "";
+        if (!matchId || !uid) return json({ allowed: false }, 200, origin);
+        try {
+          const row = await env.DB.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
+          if (!row) return json({ allowed: false }, 200, origin);
+          const users: string[] = JSON.parse(row.users || "[]");
+          const allowed = users.includes(uid);
+          return json({ allowed }, 200, origin);
+        } catch {
+          return json({ allowed: false }, 200, origin);
+        }
+      }
+
+      // ── Internal: plan-tier (used by chat worker) ────────────────────
+      // Returns the subscription tier for a uid.
+      if (method === "GET" && path.startsWith("/api/internal/plan-tier/")) {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const uid = decodeURIComponent(path.replace("/api/internal/plan-tier/", ""));
+        if (!uid) return json({ tier: "free" }, 200, origin);
+        try {
+          const row = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null; premium_status: string | null }>();
+          const tier = (row?.premium_status === "active" && row?.plan_tier && row.plan_tier !== "free") ? row.plan_tier : "free";
+          return json({ tier }, 200, origin);
+        } catch {
+          return json({ tier: "free" }, 200, origin);
+        }
+      }
+
+      // ── Internal: touch-match (used by chat worker) ──────────────────
+      // Updates last_message_at + marks unread for the target user.
+      if (method === "POST" && path === "/api/internal/touch-match") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        try {
+          const body = await request.json() as { matchId?: string; targetUid?: string };
+          const matchId = body.matchId || "";
+          const targetUid = body.targetUid || "";
+          if (!matchId) return json({ ok: false }, 200, origin);
+          const now = new Date().toISOString();
+          await env.DB.prepare("UPDATE matches SET last_message_at = ? WHERE id = ?").bind(now, matchId).run();
+          if (targetUid) {
+            // Add targetUid to unread_by if not already present
+            const row = await env.DB.prepare("SELECT unread_by FROM matches WHERE id = ?").bind(matchId).first<{ unread_by: string | null }>();
+            const unreadBy: string[] = JSON.parse(row?.unread_by || "[]");
+            if (!unreadBy.includes(targetUid)) {
+              unreadBy.push(targetUid);
+              await env.DB.prepare("UPDATE matches SET unread_by = ? WHERE id = ?").bind(JSON.stringify(unreadBy), matchId).run();
+            }
+          }
+          return json({ ok: true }, 200, origin);
+        } catch {
+          return json({ ok: false }, 200, origin);
+        }
+      }
+
       // ── Health ────────────────────────────────────────────────────────
       if (method === "GET" && path === "/api/health") {
         return json({ ok: true, timestamp: new Date().toISOString() }, 200, origin);
