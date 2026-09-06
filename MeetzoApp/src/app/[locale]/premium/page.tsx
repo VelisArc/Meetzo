@@ -10,7 +10,7 @@ import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
 import { Capacitor } from "@capacitor/core";
-
+import { Purchases } from "@revenuecat/purchases-capacitor";
 interface RazorpayInstance {
   open: () => void;
 }
@@ -99,7 +99,21 @@ export default function PremiumPage() {
       profile?.boostExpiresAt &&
       new Date(profile.boostExpiresAt).getTime() > Date.now()
     ));
-  }, [profile?.boostActive, profile?.boostExpiresAt]);
+
+    if (Capacitor.isNativePlatform() && user?.uid) {
+      const initRC = async () => {
+        try {
+          const key = process.env.NEXT_PUBLIC_REVENUECAT_ANDROID_KEY;
+          if (key && Capacitor.getPlatform() === "android") {
+            await Purchases.configure({ apiKey: key, appUserID: user.uid });
+          }
+        } catch (e) {
+          console.error("RC Init Error", e);
+        }
+      };
+      initRC();
+    }
+  }, [profile?.boostActive, profile?.boostExpiresAt, user?.uid]);
 
   const handleSubscribe = async () => {
     if (!user) return;
@@ -108,8 +122,28 @@ export default function PremiumPage() {
     setPurchaseSuccessMsg(null);
     
     if (Capacitor.isNativePlatform()) {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
-      window.open(`${siteUrl}/premium`, "_blank");
+      try {
+        const offerings = await Purchases.getOfferings();
+        if (offerings.current && offerings.current.availablePackages.length !== 0) {
+          // Attempt to find the package that matches the selected plan
+          // By convention, we map selectedPlan ("premium_monthly") to RevenueCat package identifier or product id
+          const pack = offerings.current.availablePackages.find((p) => p.identifier === selectedPlan || p.product.identifier === selectedPlan) || offerings.current.availablePackages[0];
+          
+          const { customerInfo } = await Purchases.purchasePackage({ aPackage: pack });
+          
+          if (typeof customerInfo.entitlements.active["premium"] !== "undefined") {
+            setPurchaseSuccessMsg(t("purchaseSuccess"));
+            const updated = await getProfile(user.uid, true);
+            if (updated) setProfile(updated);
+          }
+        } else {
+          setCheckoutError("No products available in Google Play currently.");
+        }
+      } catch (e: any) {
+        if (!e.userCancelled) {
+          setCheckoutError(e.message || "Purchase failed");
+        }
+      }
       setProcessing(false);
       return;
     }
@@ -220,8 +254,23 @@ export default function PremiumPage() {
     setPurchaseSuccessMsg(null);
     
     if (Capacitor.isNativePlatform()) {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
-      window.open(`${siteUrl}/premium`, "_blank");
+      try {
+        const offerings = await Purchases.getOfferings();
+        if (offerings.current && offerings.current.availablePackages.length !== 0) {
+          const pack = offerings.current.availablePackages.find((p) => p.identifier === packId || p.product.identifier === packId) || offerings.current.availablePackages[0];
+          await Purchases.purchasePackage({ aPackage: pack });
+          
+          setPurchaseSuccessMsg(t("purchaseSuccess"));
+          const updated = await getProfile(user.uid, true);
+          if (updated) setProfile(updated);
+        } else {
+          setCheckoutError("No products available in Google Play currently.");
+        }
+      } catch (e: any) {
+        if (!e.userCancelled) {
+          setCheckoutError(e.message || "Purchase failed");
+        }
+      }
       setPurchasingPackId(null);
       return;
     }

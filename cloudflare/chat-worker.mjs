@@ -108,8 +108,8 @@ async function verifyFirebaseToken(idToken, projectId) {
 // ChatHub — global connection registry + realtime routing
 // ---------------------------------------------------------------------------
 
-const FREE_TTL_MS = 24 * 60 * 60 * 1000;
-const PREMIUM_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+const FREE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const PREMIUM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
 const HEARTBEAT_INTERVAL_MS = 25_000;
 const HEARTBEAT_TIMEOUT_MS = 60_000;
@@ -789,7 +789,9 @@ export class MessageHub {
     const entries = await this.state.storage.list({ prefix: "m:" });
     const messages = [];
     for (const [key, msg] of entries) {
-      if (msg.expiresAt && new Date(msg.expiresAt).getTime() < now) {
+      const msgAgeMs = now - new Date(msg.timestamp || now).getTime();
+      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+      if ((msg.expiresAt && new Date(msg.expiresAt).getTime() < now) || msgAgeMs > SEVEN_DAYS_MS) {
         expiredKeys.push(key);
         continue;
       }
