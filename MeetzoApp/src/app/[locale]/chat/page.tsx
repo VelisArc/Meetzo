@@ -20,7 +20,7 @@ function ChatContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
-  const { matches, setActiveMatch, addMessage } = useAppStore();
+  const { matches, setActiveMatch, setActiveMatchId, addMessage } = useAppStore();
   const [partnerProfiles, setPartnerProfiles] = useState<Map<string, UserProfile>>(new Map());
   const [onlineMap, setOnlineMap] = useState<Record<string, boolean>>({});
   const [selectedMatchId, setSelectedMatchIdState] = useState<string | null>(searchParams.get("match"));
@@ -29,20 +29,18 @@ function ChatContent() {
   const [typingMatchIds, setTypingMatchIds] = useState<Record<string, boolean>>({});
   const typingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
-  // Update both React state AND URL search params so Navigation/MainLayoutWrapper
-  // can reactively detect whether we're inside a chat conversation.
+  // Update React state and store so Navigation/MainLayoutWrapper
+  // instantly and reactively hide the bottom bar and remove padding during conversation.
   const setSelectedMatchId = useCallback((matchId: string | null) => {
     setSelectedMatchIdState(matchId);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      if (matchId) {
-        url.searchParams.set("match", matchId);
-      } else {
-        url.searchParams.delete("match");
-      }
-      window.history.replaceState({}, "", url.toString());
+    setActiveMatchId(matchId);
+    if (matchId) {
+      const m = useAppStore.getState().matches.find((item) => item.id === matchId);
+      if (m) setActiveMatch(m);
+    } else {
+      setActiveMatch(null);
     }
-  }, []);
+  }, [setActiveMatch, setActiveMatchId]);
 
   const loadPartnerProfiles = useCallback(async (showLoading = false) => {
     if (!user || matches.length === 0) { setLoading(false); return; }
@@ -66,6 +64,14 @@ function ChatContent() {
 
   useEffect(() => { if (!authLoading && !user) router.push("/auth"); }, [authLoading, user, router]);
   useEffect(() => { loadPartnerProfiles(); }, [loadPartnerProfiles]);
+  useEffect(() => {
+    const matchParam = searchParams.get("match");
+    if (matchParam && matchParam !== selectedMatchId) {
+      setSelectedMatchId(matchParam);
+    } else if (matchParam) {
+      setActiveMatchId(matchParam);
+    }
+  }, [searchParams, selectedMatchId, setSelectedMatchId, setActiveMatchId]);
 
   // Keep last-seen times fresh in the conversation list (heartbeats land in
   // profiles.last_seen_at; refresh is cheap and re-renders the online dots).
@@ -131,22 +137,36 @@ function ChatContent() {
   }, [user, matches]);
 
   useEffect(() => {
-    if (selectedMatchId && user) {
-      const match = useAppStore.getState().matches.find((m) => m.id === selectedMatchId) || null;
-      setActiveMatch(match);
-      // Immediately clear unread status for this match in store
-      useAppStore.setState((state) => ({
-        matches: state.matches.map((m) =>
-          m.id === selectedMatchId
-            ? { ...m, unreadBy: (m.unreadBy || []).filter((u) => u !== user.uid) }
-            : m
-        ),
-      }));
-      void markMessagesRead(selectedMatchId, user.uid);
+    const uid = user?.uid;
+    if (selectedMatchId && uid) {
+      const currentMatches = useAppStore.getState().matches;
+      const match = currentMatches.find((m) => m.id === selectedMatchId) || null;
+      setActiveMatch(match || ({ id: selectedMatchId, users: [uid] } as unknown as import("@/types").Match));
+      setActiveMatchId(selectedMatchId);
+
+      // Only update store if this match actually has unread status for this user (avoids infinite re-renders)
+      if (match?.unreadBy?.includes(uid)) {
+        useAppStore.setState((state) => ({
+          matches: state.matches.map((m) =>
+            m.id === selectedMatchId
+              ? { ...m, unreadBy: (m.unreadBy || []).filter((u) => u !== uid) }
+              : m
+          ),
+        }));
+      }
+      void markMessagesRead(selectedMatchId, uid);
     } else {
       setActiveMatch(null);
+      setActiveMatchId(null);
     }
-  }, [selectedMatchId, user, setActiveMatch]);
+  }, [selectedMatchId, user?.uid, setActiveMatch, setActiveMatchId]);
+
+  useEffect(() => {
+    return () => {
+      setActiveMatch(null);
+      setActiveMatchId(null);
+    };
+  }, [setActiveMatch, setActiveMatchId]);
 
   // Deep links via ?match= open directly.
   const deepLinkMatch = searchParams.get("match");

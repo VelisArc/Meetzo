@@ -21,6 +21,9 @@ async function initializeAdminApp(serviceAccount: string, appName: string): Prom
       throw new Error("Invalid FIREBASE_SERVICE_ACCOUNT format");
     }
   }
+  if (credentials && typeof credentials === "object" && typeof credentials.private_key === "string") {
+    credentials.private_key = credentials.private_key.replace(/\\n/g, "\n");
+  }
   return initializeApp({ credential: cert(credentials) }, appName);
 }
 

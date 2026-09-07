@@ -6,6 +6,7 @@ interface AppState {
   profile: UserProfile | null;
   matches: Match[];
   activeMatch: Match | null;
+  activeMatchId: string | null;
   messages: Map<string, ChatMessage[]>;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -16,6 +17,7 @@ interface AppState {
   setMatches: (matches: Match[]) => void;
   addMatch: (match: Match) => void;
   setActiveMatch: (match: Match | null) => void;
+  setActiveMatchId: (id: string | null) => void;
   setMessages: (matchId: string, messages: ChatMessage[]) => void;
   addMessage: (matchId: string, message: ChatMessage) => void;
   setAuthenticated: (val: boolean) => void;
@@ -28,6 +30,7 @@ export const useAppStore = create<AppState>((set) => ({
   profile: null,
   matches: [],
   activeMatch: null,
+  activeMatchId: null,
   messages: new Map(),
   isAuthenticated: false,
   isLoading: true,
@@ -43,7 +46,8 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => ({
       matches: [match, ...state.matches.filter((m) => m.id !== match.id)],
     })),
-  setActiveMatch: (match) => set({ activeMatch: match }),
+  setActiveMatch: (match) => set({ activeMatch: match, activeMatchId: match?.id ?? null }),
+  setActiveMatchId: (id) => set({ activeMatchId: id }),
   setMessages: (matchId, messages) =>
     set((state) => {
       const newMessages = new Map(state.messages);
@@ -65,6 +69,7 @@ export const useAppStore = create<AppState>((set) => ({
       profile: null,
       matches: [],
       activeMatch: null,
+      activeMatchId: null,
       messages: new Map(),
       isAuthenticated: false,
       isLoading: false,

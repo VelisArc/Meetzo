@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
       providers: ["google.com", "phone"],
     },
     Keyboard: {
-      resize: KeyboardResize.Native,
+      resize: KeyboardResize.Body,
       style: KeyboardStyle.Default,
       resizeOnFullScreen: true,
     }

@@ -32,6 +32,7 @@ export const viewport: Viewport = {
   themeColor: "#171924",
   width: "device-width",
   initialScale: 1,
+  interactiveWidget: "resizes-content",
 };
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online";
@@ -185,7 +186,7 @@ export default async function RootLayout({
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} dir={RTL_LOCALES.has(locale) ? "rtl" : "ltr"} className={`${inter.variable} ${playfair.variable}`}>
+    <html lang={locale} dir={RTL_LOCALES.has(locale) ? "rtl" : "ltr"} className={`${inter.variable} ${playfair.variable} h-full w-full`}>
       <head>
         <link rel="canonical" href={`${SITE_URL}/${locale}`} />
         {routing.locales.map((l) => (
@@ -203,7 +204,7 @@ export default async function RootLayout({
         <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon-precomposed.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
       </head>
-      <body className="antialiased overscroll-none overflow-hidden h-[100dvh] w-full fixed inset-0">
+      <body className="antialiased overscroll-none overflow-hidden h-full w-full bg-surface">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
@@ -231,7 +232,7 @@ export default async function RootLayout({
           <AuthProvider>
             <EmailVerifyGate>
               <OnboardingProvider>
-                <div className="flex h-[100dvh] w-full overflow-hidden relative z-10">
+                <div className="flex h-full w-full overflow-hidden relative z-10">
                   <Navigation />
                   <main className="flex-1 flex flex-col min-h-0 pt-0 lg:pt-16 relative bg-surface-muted lg:bg-surface">
                     <TopBar />

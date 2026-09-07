@@ -18,12 +18,17 @@ export default function TopBar() {
   const t = useTranslations("nav");
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [mounted, setMounted] = useState(false);
+  const activeMatch = useAppStore((s) => s.activeMatch);
+  const activeMatchId = useAppStore((s) => s.activeMatchId);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding))) return null;
+  const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/") || pathname.endsWith("/chat");
+  const isChatWindow = isChatRoute && (Boolean(activeMatch) || Boolean(activeMatchId));
+
+  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding)) || isChatWindow) return null;
 
   const activeFilterCount = mounted ? [
     filters.gender !== "everyone" ? 1 : 0,

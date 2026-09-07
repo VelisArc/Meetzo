@@ -23,12 +23,13 @@ function NavigationInner() {
   const t = useTranslations("nav");
   const pathname = usePathname();
   const filters = useFiltersStore((s) => s.filters);
-  const { profile, matches, activeMatch } = useAppStore();
+  const { profile, matches, activeMatch, activeMatchId } = useAppStore();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const isChatWindow = pathname === "/chat" && !!activeMatch;
+  const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/") || pathname.endsWith("/chat");
+  const isChatWindow = isChatRoute && (Boolean(activeMatch) || Boolean(activeMatchId));
 
   useEffect(() => {
     setMounted(true);

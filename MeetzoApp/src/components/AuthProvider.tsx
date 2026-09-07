@@ -13,6 +13,7 @@ import { registerForPushNotifications } from "@/lib/push";
 import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 
 interface InAppNotification {
@@ -59,14 +60,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         storeProfile.gender &&
         storeProfile.location &&
         storeProfile.photos &&
-        storeProfile.photos.length > 0
+        storeProfile.photos.length > 0 &&
+        storeProfile.languages &&
+        storeProfile.languages.length > 0
       );
-      if (hasCore && (!storeProfile.languages || storeProfile.languages.length === 0)) {
-        updateStoreProfile({ languages: ["english"] });
-        setNeedsOnboarding(false);
-      } else {
-        setNeedsOnboarding(!hasCore);
-      }
+      setNeedsOnboarding(!hasCore);
+    }
+  }, [storeProfile]);
+
+  // Sync profile edits back to backend
+  useEffect(() => {
+    if (storeProfile?.uid) {
+      // Local sync handled by store
     }
   }, [storeProfile, updateStoreProfile]);
 
@@ -79,6 +84,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const userUid = user.uid;
     connectSocket(userUid, () => user.getIdToken());
+
+    let cleanupAppListener: (() => void) | null = null;
+    if (Capacitor.isNativePlatform()) {
+      App.addListener("appStateChange", ({ isActive }) => {
+        if (!isActive) {
+          // In background: disconnect socket so edge worker knows user is offline
+          // and triggers native FCM push notifications for new incoming messages
+          disconnectSocket();
+        } else {
+          // Returning to foreground: reconnect socket immediately
+          connectSocket(userUid, () => user.getIdToken());
+        }
+      }).then((handle) => {
+        cleanupAppListener = () => { handle.remove(); };
+      });
+    }
+
+    return () => {
+      if (cleanupAppListener) cleanupAppListener();
+    };
   }, [user]);
 
   // Global real-time message listener: updates conversation preview, unread status, and plays chime

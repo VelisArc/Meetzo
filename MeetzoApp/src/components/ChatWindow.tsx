@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Download, Maximize2, ExternalLink, Phone, Video, PhoneCall } from "lucide-react";
+import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Download, Maximize2, ExternalLink, Phone, Video, PhoneCall } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import { uploadChatImage, subscribeToProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
@@ -142,6 +142,52 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     senderName?: string;
     timestamp?: string;
   } | null>(null);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
+
+  useEffect(() => {
+    let showListener: { remove: () => Promise<void> } | null = null;
+    let hideListener: { remove: () => Promise<void> } | null = null;
+
+    if (typeof window !== "undefined") {
+      import("@capacitor/keyboard").then(({ Keyboard }) => {
+        Keyboard.addListener("keyboardWillShow", (info) => {
+          const vv = window.visualViewport;
+          const isAlreadyResized = vv ? (window.screen.height - vv.height > info.keyboardHeight * 0.7) : false;
+          if (!isAlreadyResized) {
+            setKeyboardOffset(info.keyboardHeight);
+          } else {
+            setKeyboardOffset(0);
+          }
+          setTimeout(() => {
+            messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+          }, 80);
+        }).then((l) => (showListener = l));
+
+        Keyboard.addListener("keyboardDidShow", () => {
+          setTimeout(() => {
+            messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+          }, 80);
+        });
+
+        Keyboard.addListener("keyboardWillHide", () => {
+          setKeyboardOffset(0);
+        }).then((l) => (hideListener = l));
+      }).catch(() => {});
+
+      const handleVVResize = () => {
+        setTimeout(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        }, 80);
+      };
+      window.visualViewport?.addEventListener("resize", handleVVResize);
+
+      return () => {
+        if (showListener) showListener.remove();
+        if (hideListener) hideListener.remove();
+        window.visualViewport?.removeEventListener("resize", handleVVResize);
+      };
+    }
+  }, []);
 
   const handleDownloadImage = useCallback(async (url: string, filename = "meetzo-photo.jpg") => {
     try {
@@ -863,14 +909,14 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <>
               <button
                 onClick={() => { setActiveCallType("audio"); setIsIncomingCall(false); }}
-                className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
+                className="p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
                 title="Voice Call"
               >
                 <Phone size={18} />
               </button>
               <button
                 onClick={() => { setActiveCallType("video"); setIsIncomingCall(false); }}
-                className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
+                className="p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
                 title="Video Call"
               >
                 <Video size={18} />
@@ -880,18 +926,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
           <button
             onClick={() => setSearchOpen((v) => !v)}
-            className={`p-2 rounded-full transition-colors ${
-              searchOpen ? "bg-primary text-white" : "text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+            className={`hidden md:flex p-2 rounded-full transition-colors ${
+              searchOpen ? "bg-primary text-white" : "text-gray-500 hover:text-gray-700 hover:bg-black/5"
             }`}
             aria-label="Search Messages"
             title="Search Messages"
           >
-            <Search size={17} />
+            <Search size={18} />
           </button>
 
           <button
             onClick={() => setMediaDrawerOpen(true)}
-            className="p-2 text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors"
+            className="hidden md:flex p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
             title="Shared Media Gallery"
           >
             <Images size={18} />
@@ -901,7 +947,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <div className="relative z-40">
               <button
                 onClick={() => setPartnerMenuOpen((v) => !v)}
-                className="p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                className="p-2 rounded-full text-gray-500 hover:text-gray-700 hover:bg-black/5 transition-colors"
                 aria-label={t("options")}
               >
                 <MoreVertical size={18} />
@@ -916,10 +962,22 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     className="absolute right-0 top-full mt-1.5 w-48 bg-white rounded-2xl shadow-2xl overflow-hidden py-1.5 z-50 border border-gray-100 text-left"
                   >
                     <button
+                      onClick={() => { setPartnerMenuOpen(false); setSearchOpen(true); }}
+                      className="md:hidden w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      <Search size={15} className="shrink-0" /> Search
+                    </button>
+                    <button
+                      onClick={() => { setPartnerMenuOpen(false); setMediaDrawerOpen(true); }}
+                      className="md:hidden w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      <Images size={15} className="shrink-0" /> Shared Media
+                    </button>
+                    <button
                       onClick={() => { setPartnerMenuOpen(false); setShowProfile(true); }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                     >
-                      <Images size={15} className="shrink-0" /> {t("viewProfile")}
+                      <User size={15} className="shrink-0" /> {t("viewProfile")}
                     </button>
                     <button
                       onClick={() => { setPartnerMenuOpen(false); setConfirmAction("clear"); }}
@@ -968,8 +1026,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto bg-surface">
-        <div className="px-4 py-3 space-y-2.5 max-w-3xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto bg-surface app-scroll scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="px-3.5 sm:px-6 py-3 space-y-2 max-w-3xl mx-auto w-full">
           {displayedMessages.length === 0 && !isPartnerTyping && (
             <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
               <div className="w-16 h-16 rounded-full bg-primary/5 flex items-center justify-center mb-3 overflow-hidden shadow-sm">
@@ -999,6 +1057,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             const text = msg.content;
             const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
             const image = text ? parseImagePayload(text) : null;
+            const audio = !image && text ? parseAudioPayload(text) : null;
+            const callRecord = !image && !audio && text ? parseCallRecordPayload(text) : null;
             const failed = isMine && msg.status === "failed";
             const perMessageReactions = reactions[msg.id];
 
@@ -1023,113 +1083,175 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 >
                   <MoreVertical size={15} />
                 </button>
-                <div className={`relative max-w-[85%] sm:max-w-[75%] ${failed ? "mr-6" : ""} ${isMine ? "order-1" : "order-2"}`}>
-                  <div
-                    onPointerDown={(e) => {
-                      longPressTimerRef.current = setTimeout(() => {
-                        longPressTimerRef.current = null;
-                        if (e.pointerType !== "mouse") {
-                          navigator.vibrate?.(10);
-                          setActionAnchor({ x: e.clientX, y: e.clientY });
-                          setActionMessage(msg);
-                        }
-                      }, 450);
-                    }}
-                    onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
-                    onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
-                    onContextMenu={(e) => e.preventDefault()}
-                    onDoubleClick={() => toggleReaction(msg.id, "❤️")}
-                    className={`select-none px-3.5 py-2 shadow-sm ${
-                      isMine
-                        ? "bg-gradient-to-br from-primary to-primary/85 text-white rounded-[22px] rounded-br-md"
-                        : "bg-white text-gray-800 shadow-sm rounded-[22px] rounded-bl-md"
-                    }`}
-                  >
-                    {msg.replyTo && (() => {
-                      const target = messages.find((m) => m.id === msg.replyTo);
-                      const targetText = target ? target.content : null;
-                      const isTargetImage = targetText ? !!parseImagePayload(targetText) : false;
-                      const isTargetAudio = targetText ? !!parseAudioPayload(targetText) : false;
-                      if (!target) return null;
-                      return (
-                        <div className={`mb-1.5 -mx-1.5 -mt-1.5 px-2.5 py-1.5 rounded-t-[18px] text-[12px] leading-snug border-l-3 ${isMine ? "bg-white/15 text-white/90 border-white/40" : "bg-gray-50 text-gray-500 border-primary/50"}`}>
-                          <span className="font-semibold block text-[11px] opacity-80">
-                            {target.senderUid === currentUid ? t("you") : partner.fullName}
-                          </span>
-                          {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (targetText || t("messageUnavailable")).slice(0, 120)}
-                        </div>
-                      );
-                    })()}
-                    {image ? (
-                      <div className="-mx-1 -mt-1 mb-1">
-                        <div
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setFullScreenImage({
-                              url: image.url,
-                              caption: image.caption,
-                              senderName: isMine ? t("you") : partner.fullName,
-                              timestamp: msg.timestamp,
-                            });
-                          }}
-                          className="overflow-hidden rounded-[18px] cursor-pointer group/img relative"
-                          title="Click to view full screen"
-                        >
-                          <ProfileImage src={image.url} alt="" width={480} height={360} className="w-full max-h-72 object-cover group-hover/img:scale-[1.02] transition-transform duration-200" unoptimized />
-                          <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
-                            <div className="opacity-0 group-hover/img:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-2 backdrop-blur-xs shadow-lg">
-                              <Maximize2 size={16} />
-                            </div>
+                <div className={`relative max-w-[82%] sm:max-w-[70%] ${failed ? "mr-6" : ""} ${isMine ? "order-1" : "order-2"}`}>
+                  {image ? (
+                    <div
+                      onPointerDown={(e) => {
+                        longPressTimerRef.current = setTimeout(() => {
+                          longPressTimerRef.current = null;
+                          if (e.pointerType !== "mouse") {
+                            navigator.vibrate?.(10);
+                            setActionAnchor({ x: e.clientX, y: e.clientY });
+                            setActionMessage(msg);
+                          }
+                        }, 450);
+                      }}
+                      onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                      onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onDoubleClick={() => toggleReaction(msg.id, "❤️")}
+                      className={`select-none overflow-hidden rounded-[20px] shadow-sm border ${
+                        isMine
+                          ? "border-primary/20 bg-primary/5 rounded-br-[4px]"
+                          : "border-black/[0.06] bg-white rounded-bl-[4px]"
+                      } max-w-[270px] xs:max-w-[300px]`}
+                    >
+                      <div
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFullScreenImage({
+                            url: image.url,
+                            caption: image.caption,
+                            senderName: isMine ? t("you") : partner.fullName,
+                            timestamp: msg.timestamp,
+                          });
+                        }}
+                        className="relative cursor-pointer group/img block overflow-hidden bg-black/5"
+                        title="Click to view full screen"
+                      >
+                        <ProfileImage
+                          src={image.url}
+                          alt=""
+                          width={480}
+                          height={360}
+                          className="w-full max-h-[360px] object-cover block group-hover/img:scale-[1.02] transition-transform duration-200"
+                          unoptimized
+                        />
+                        
+                        {/* Telegram/WhatsApp-style floating timestamp badge when no caption */}
+                        {!image.caption && (
+                          <div className="absolute bottom-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10.5px] font-medium shadow-xs pointer-events-none">
+                            {msg.edited && <span className="italic">{t("edited")}</span>}
+                            <span>{time}</span>
+                            {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                          </div>
+                        )}
+
+                        <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
+                          <div className="opacity-0 group-hover/img:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-2 backdrop-blur-xs shadow-lg">
+                            <Maximize2 size={16} />
                           </div>
                         </div>
-                        {image.caption && <p className="px-1 pt-1.5 text-[13px] leading-snug whitespace-pre-wrap break-words">{image.caption}</p>}
                       </div>
-                    ) : (() => {
-                      const audio = parseAudioPayload(text || "");
-                      if (audio) {
+
+                      {/* Caption section if present */}
+                      {image.caption && (
+                        <div className="px-3 py-2 flex items-end justify-between gap-2">
+                          <p className="text-[13.5px] leading-snug whitespace-pre-wrap break-words flex-1 text-gray-900">
+                            {image.caption}
+                          </p>
+                          <div className={`shrink-0 flex items-center gap-1 self-end text-[10px] select-none translate-y-0.5 ${isMine ? "text-primary/70" : "text-gray-400"}`}>
+                            {msg.edited && <span className="italic">{t("edited")}</span>}
+                            <span>{time}</span>
+                            {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    /* Text, Audio, or Call Record Bubble */
+                    <div
+                      onPointerDown={(e) => {
+                        longPressTimerRef.current = setTimeout(() => {
+                          longPressTimerRef.current = null;
+                          if (e.pointerType !== "mouse") {
+                            navigator.vibrate?.(10);
+                            setActionAnchor({ x: e.clientX, y: e.clientY });
+                            setActionMessage(msg);
+                          }
+                        }, 450);
+                      }}
+                      onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                      onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onDoubleClick={() => toggleReaction(msg.id, "❤️")}
+                      className={`select-none px-3.5 py-2 shadow-xs ${
+                        isMine
+                          ? "bg-[#18181B] text-white rounded-[18px] rounded-br-[4px]"
+                          : "bg-[#F4F4F6] text-[#09090B] border border-black/[0.04] rounded-[18px] rounded-bl-[4px]"
+                      }`}
+                    >
+                      {/* Reply quote banner */}
+                      {msg.replyTo && (() => {
+                        const target = messages.find((m) => m.id === msg.replyTo);
+                        const targetText = target ? target.content : null;
+                        const isTargetImage = targetText ? !!parseImagePayload(targetText) : false;
+                        const isTargetAudio = targetText ? !!parseAudioPayload(targetText) : false;
+                        if (!target) return null;
                         return (
-                          <div className="flex items-center gap-2 py-0.5 min-w-[200px] max-w-full">
-                            <audio controls preload="metadata" src={audio.url} className="h-10 w-52 max-w-[50vw]" />
-                            <span className={`text-[10px] font-semibold whitespace-nowrap ${isMine ? "text-white/70" : "text-gray-400"}`}>
-                              {formatDuration(audio.duration)}
+                          <div className={`mb-1.5 -mx-1.5 -mt-1 px-2.5 py-1.5 rounded-t-[14px] text-[11.5px] leading-snug border-l-2 ${
+                            isMine ? "bg-white/10 text-white/90 border-white/60" : "bg-black/[0.04] text-gray-600 border-primary"
+                          }`}>
+                            <span className="font-semibold block text-[10.5px] opacity-80">
+                              {target.senderUid === currentUid ? t("you") : partner.fullName}
+                            </span>
+                            <span className="line-clamp-1">
+                              {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (targetText || t("messageUnavailable"))}
                             </span>
                           </div>
                         );
-                      }
-                      const callRecord = parseCallRecordPayload(text || "");
-                      if (callRecord) {
-                        return (
-                          <div className={`flex items-center gap-3 py-1 min-w-[140px] ${isMine ? "text-white" : "text-gray-800"}`}>
-                            <div className={`flex items-center justify-center w-10 h-10 rounded-full ${isMine ? "bg-white/20" : "bg-gray-100"}`}>
-                              {callRecord.callType === "video" ? <Video size={18} /> : <PhoneCall size={18} />}
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="text-sm font-semibold">
-                                {(() => {
-                                  try {
-                                    return callRecord.callType === "video" ? t("videoCall" as never) : t("voiceCall" as never);
-                                  } catch {
-                                    return callRecord.callType === "video" ? "Video Call" : "Voice Call";
-                                  }
-                                })()}
-                              </span>
-                              <span className={`text-[11px] ${isMine ? "text-white/80" : "text-gray-500"}`}>
-                                {callRecord.status === "completed" 
-                                  ? formatDuration(callRecord.duration)
-                                  : callRecord.status === "missed" ? "Missed" : "Declined"}
-                              </span>
-                            </div>
+                      })()}
+
+                      {/* Content: Audio, CallRecord, or Text */}
+                      {audio ? (
+                        <div className="flex items-center gap-2 py-0.5 min-w-[200px] max-w-full">
+                          <audio controls preload="metadata" src={audio.url} className="h-9 w-48 max-w-[50vw]" />
+                          <span className={`text-[10px] font-semibold whitespace-nowrap ${isMine ? "text-white/70" : "text-gray-400"}`}>
+                            {formatDuration(audio.duration)}
+                          </span>
+                        </div>
+                      ) : callRecord ? (
+                        <div className={`flex items-center gap-3 py-1 min-w-[140px] ${isMine ? "text-white" : "text-gray-800"}`}>
+                          <div className={`flex items-center justify-center w-9 h-9 rounded-full ${isMine ? "bg-white/20" : "bg-gray-200"}`}>
+                            {callRecord.callType === "video" ? <Video size={16} /> : <PhoneCall size={16} />}
                           </div>
-                        );
-                      }
-                      return <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{text}</p>;
-                    })()}
-                    <div className={`flex items-center justify-end gap-1 mt-0.5 text-[10px] ${isMine ? "text-white/60" : "text-gray-400"}`}>
-                      {msg.edited && <span className="italic">{t("edited")}</span>}
-                      <span>{time}</span>
-                      {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                          <div className="flex flex-col">
+                            <span className="text-[13px] font-semibold">
+                              {callRecord.callType === "video" ? "Video Call" : "Voice Call"}
+                            </span>
+                            <span className={`text-[10.5px] ${isMine ? "text-white/80" : "text-gray-500"}`}>
+                              {callRecord.status === "completed" 
+                                ? formatDuration(callRecord.duration)
+                                : callRecord.status === "missed" ? "Missed" : "Declined"}
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        /* Plain Text with Inline / Bottom-Aligned Timestamp */
+                        <div className="flex items-end justify-between gap-3 min-w-0">
+                          <p className="text-[14px] leading-[1.38] whitespace-pre-wrap break-words flex-1 select-text">
+                            {text}
+                          </p>
+                          <div className={`shrink-0 flex items-center gap-1 self-end text-[10px] select-none translate-y-0.5 ${
+                            isMine ? "text-white/60" : "text-gray-400"
+                          }`}>
+                            {msg.edited && <span className="italic">{t("edited")}</span>}
+                            <span>{time}</span>
+                            {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* For audio and call records, show timestamp below if not plain text */}
+                      {(audio || callRecord) && (
+                        <div className={`flex items-center justify-end gap-1 mt-0.5 text-[10px] ${isMine ? "text-white/60" : "text-gray-400"}`}>
+                          {msg.edited && <span className="italic">{t("edited")}</span>}
+                          <span>{time}</span>
+                          {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  )}
 
                   {/* Message Reactions Badge */}
                   {perMessageReactions && Object.keys(perMessageReactions).length > 0 && (() => {
@@ -1145,7 +1267,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           <button
                             key={emoji}
                             onClick={() => toggleReaction(msg.id, emoji)}
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs shadow-sm ${
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs shadow-xs ${
                               uids.includes(currentUid) ? "bg-primary/10" : "bg-white"
                             }`}
                             title={uids.includes(currentUid) ? t("you") : partner.fullName}
@@ -1184,12 +1306,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 border border-primary/20 bg-gray-100">
                 <ProfileImage src={partner.photos[0]} alt={partner.fullName} width={24} height={24} className="w-full h-full object-cover" fallbackText={partner.fullName} />
               </div>
-              <div className="bg-white shadow-xs px-3.5 py-2.5 rounded-[20px] rounded-bl-sm border border-gray-100/80 flex items-center gap-2">
+              <div className="bg-[#F4F4F6] border border-black/[0.04] px-3 py-2 rounded-[18px] rounded-bl-[4px] flex items-center gap-2 shadow-xs">
                 <span className="text-[11px] font-medium text-gray-500">{partner.fullName.split(" ")[0]} is typing</span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "0ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "150ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "300ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
                 </span>
               </div>
             </motion.div>
@@ -1199,7 +1321,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       </div>
 
       {/* Message Input Bar — Native Safe Area Anchored */}
-      <div className="shrink-0 bg-surface border-t border-black/5 px-3 py-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
+      <div
+        className="shrink-0 bg-surface border-t border-black/5 px-3 pt-2 pb-[calc(6px+env(safe-area-inset-bottom,0px))]"
+        style={{ paddingBottom: keyboardOffset > 0 ? `${keyboardOffset}px` : undefined }}
+      >
         {isUnavailable ? (
           <p className="text-center text-xs text-gray-400 py-2">{t("userUnavailableHint")}</p>
         ) : (
@@ -1281,11 +1406,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
               </label>
 
-              <div className="flex-1 flex items-center bg-surface-muted rounded-full px-4 py-2 border border-black/5">
+              <div className="flex-1 flex items-center bg-[#F4F4F6] focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/20 rounded-full px-4 py-2 border border-black/[0.04] transition-all">
                 <input
                   type="text"
                   value={input}
                   onChange={handleInputChange}
+                  onFocus={() => {
+                    setTimeout(() => {
+                      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+                    }, 120);
+                  }}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                   placeholder={
                     isRecordingAudio
@@ -1578,40 +1708,62 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         })()}
       </AnimatePresence>
 
-      {/* Shared Media Gallery Drawer */}
+      {/* Shared Media Gallery Modal */}
       <AnimatePresence>
         {mediaDrawerOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
+            onClick={() => setMediaDrawerOpen(false)}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
           >
             <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="w-full max-w-sm bg-white h-full shadow-2xl flex flex-col"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 350, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full h-full sm:h-[88vh] sm:max-w-md bg-white flex flex-col pt-[calc(10px+env(safe-area-inset-top,0px))] pb-[calc(12px+env(safe-area-inset-bottom,0px))] sm:rounded-3xl overflow-hidden shadow-2xl"
             >
-              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-                <div className="flex items-center gap-2">
-                  <Images size={18} className="text-primary" />
-                  <h3 className="text-sm font-bold text-gray-900">Shared Photos ({sharedMedia.length})</h3>
+              {/* Header */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-white shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    onClick={() => setMediaDrawerOpen(false)}
+                    className="p-1.5 -ml-1 text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
+                    aria-label="Back"
+                  >
+                    <ArrowLeft size={20} />
+                  </button>
+                  <div>
+                    <h3 className="text-base font-bold text-gray-900 leading-tight">Shared Photos</h3>
+                    <p className="text-[11px] text-gray-500 font-medium">
+                      {sharedMedia.length} {sharedMedia.length === 1 ? "photo" : "photos"}
+                    </p>
+                  </div>
                 </div>
-                <button onClick={() => setMediaDrawerOpen(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded-full">
+                <button
+                  onClick={() => setMediaDrawerOpen(false)}
+                  className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
+                  aria-label="Close"
+                >
                   <X size={18} />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4">
+              {/* Photos Content */}
+              <div className="flex-1 overflow-y-auto p-2 sm:p-3 app-scroll">
                 {sharedMedia.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-20 text-center text-gray-400">
-                    <Images size={32} className="opacity-40 mb-2" />
-                    <p className="text-xs">No photos shared in this chat yet</p>
+                  <div className="flex flex-col items-center justify-center py-28 text-center text-gray-400">
+                    <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+                      <Images size={26} className="text-gray-400" />
+                    </div>
+                    <p className="text-sm font-semibold text-gray-700">No photos shared yet</p>
+                    <p className="text-xs text-gray-400 mt-1 max-w-xs">Photos sent in this chat will automatically show up here.</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                     {sharedMedia.map((m) => (
                       <button
                         key={m.id}
@@ -1628,13 +1780,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                             timestamp: m.timestamp,
                           });
                         }}
-                        className="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary shadow-xs"
                         title="View photo"
                       >
-                        <ProfileImage src={m.url} alt="" width={200} height={200} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
+                        <ProfileImage src={m.url} alt="" width={200} height={200} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center pointer-events-none">
                           <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-1.5 backdrop-blur-xs shadow-md">
-                            <Maximize2 size={14} />
+                            <Maximize2 size={13} />
                           </div>
                         </div>
                       </button>

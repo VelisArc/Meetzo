@@ -299,7 +299,7 @@ export default function ProfilePage() {
   const { score: profileScore, tip: profileTip } = calculateProfileStrength(profile);
 
   return (
-    <div className="min-h-screen pb-20 md:pb-0">
+    <div className="min-h-screen pb-36 lg:pb-12">
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-8 lg:py-12">
 
         {/* Top Header Actions */}
@@ -995,7 +995,7 @@ export default function ProfilePage() {
                   className="w-full bg-transparent border border-primary/20 rounded-none p-5 text-base text-primary focus:border-accent outline-none transition-all resize-none shadow-none font-serif italic"
                 />
               ) : (
-                <div className="bg-transparent border border-primary/10 p-6 rounded-none text-primary text-lg leading-relaxed whitespace-pre-wrap font-serif italic">
+                <div className="bg-transparent border border-primary/10 p-6 rounded-none text-primary text-lg leading-relaxed whitespace-pre-wrap font-serif italic break-words">
                   {profile.bio || <span className="text-[#6C6863]">{t("noBio")}</span>}
                 </div>
               )}
@@ -1097,6 +1097,9 @@ export default function ProfilePage() {
                 ))}
               </div>
             </div>
+
+            {/* Generous bottom clearance */}
+            <div className="h-24 w-full shrink-0" aria-hidden="true" />
           </div>
         </div>
       </div>

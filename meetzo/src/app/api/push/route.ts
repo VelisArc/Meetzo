@@ -103,13 +103,13 @@ export async function POST(req: NextRequest) {
             priority: "high",
             notification: {
               channelId: "meetzo-messages",
-              clickAction: "OPEN_ACTIVITY",
+              sound: "default",
             },
           },
         });
         deliveredToFcm = true;
       } catch (err) {
-        console.error("FCM push error:", err);
+        console.error("FCM push send error:", err);
       }
     }
 
