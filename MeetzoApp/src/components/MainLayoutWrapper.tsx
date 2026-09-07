@@ -10,17 +10,15 @@ function WrapperContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const activeMatch = useAppStore((s) => s.activeMatch);
   
-  const isChatWindow = pathname.includes("/chat") && !!activeMatch;
+  const isChatWindow = pathname === "/chat" && !!activeMatch;
   const isAuthPage = pathname === "/auth";
 
   const paddingClass = isChatWindow || isAuthPage 
     ? "" 
     : "pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0";
 
-  const overflowClass = isChatWindow ? "overflow-hidden" : "overflow-y-auto";
-
   return (
-    <div className={`flex h-full min-h-0 flex-1 flex-col overscroll-none ${overflowClass} ${paddingClass}`}>
+    <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col overscroll-none ${paddingClass}`}>
       {children}
     </div>
   );

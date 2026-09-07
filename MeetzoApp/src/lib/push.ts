@@ -33,25 +33,8 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
 
       await PushNotifications.register();
 
-      // Save FCM token to profile
       PushNotifications.addListener("registration", (token) => {
         updateProfile(uid, { fcmToken: token.value }).catch(() => {});
-      });
-
-      // Handle notification received while app is in foreground
-      // On Android with FCM, foreground notifications are auto-displayed
-      // when the payload contains a `notification` key. No extra handling needed.
-      PushNotifications.addListener("pushNotificationReceived", (_notification) => {
-        // Foreground notification received — Android handles display automatically.
-        // If you need custom in-app UI, handle it here.
-      });
-
-      // Handle notification tap (app opened from notification)
-      PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
-        const data = action.notification.data;
-        if (data?.url && typeof window !== "undefined") {
-          window.location.href = data.url;
-        }
       });
 
       return;

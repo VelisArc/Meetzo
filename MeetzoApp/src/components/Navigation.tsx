@@ -28,7 +28,7 @@ function NavigationInner() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const isChatWindow = pathname.includes("/chat") && !!activeMatch;
+  const isChatWindow = pathname === "/chat" && !!activeMatch;
 
   useEffect(() => {
     setMounted(true);

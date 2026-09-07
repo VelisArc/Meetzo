@@ -1191,18 +1191,18 @@ export default function ProfilePage() {
 function GridItem({ icon, label, value, editing, editNode, addLabel }: { icon: React.ReactNode; label: string; value?: string | null; editing: boolean; editNode?: React.ReactNode; addLabel?: string }) {
   return (
     <div className={`group flex items-center justify-between border p-5 rounded-none transition-colors ${editing ? 'border-accent bg-transparent' : 'border-primary/10 bg-transparent hover:border-primary/30 shadow-none'}`}>
-      <div className="flex items-center gap-4 text-primary/60">
+      <div className="flex items-center gap-4 text-primary/60 flex-shrink-0 min-w-0">
         {icon}
-        <span className="text-[10px] font-medium uppercase tracking-widest text-primary/60">{label}</span>
+        <span className="text-[10px] font-medium uppercase tracking-widest text-primary/60 truncate">{label}</span>
       </div>
-      <div className="flex items-center gap-3 max-w-[50%]">
+      <div className="flex items-center gap-3 max-w-[50%] min-w-0 flex-1">
         {editing ? (
-          editNode
+          <div className="w-full min-w-0">{editNode}</div>
         ) : (
           <span className="text-base font-serif italic text-primary truncate">{value || <span className="text-primary/30 font-normal">{addLabel}</span>}</span>
         )}
         {!editing && !value && (
-          <Edit3 size={14} className="text-primary/30 opacity-0 group-hover:opacity-100 transition-opacity" />
+          <Edit3 size={14} className="text-primary/30 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
         )}
       </div>
     </div>

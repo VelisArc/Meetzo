@@ -5,9 +5,6 @@ const config: CapacitorConfig = {
   appId: 'online.meetzo.app',
   appName: 'Meetzo',
   webDir: 'out',
-  android: {
-    adjustMarginsForEdgeToEdge: 'force',
-  },
   plugins: {
     FirebaseAuthentication: {
       skipNativeAuth: false,

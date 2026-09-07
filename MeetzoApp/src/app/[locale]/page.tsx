@@ -11,33 +11,9 @@ import { playSound } from "@/lib/sound";
 import SwipeCard from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
-import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2, Crown, Settings } from "lucide-react";
+import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 import { getApiUrl } from "@/lib/api";
-
-// Flexible preference matching: profile passes if it matches ANY selected tag (OR logic).
-function profileMatchesPreferences(profile: UserProfile, preferences: string[]): boolean {
-  if (!preferences || preferences.length === 0) return true;
-
-  const profileTags = new Set<string>([
-    `kids:${profile.kids}`,
-    `drinking:${profile.drinking}`,
-    `smoking:${profile.smoking}`,
-    `exercise:${profile.exercise}`,
-    `religion:${profile.religion}`,
-    `politics:${profile.politics}`,
-  ]);
-
-  if (profile.education) {
-    profileTags.add("education:university");
-    const edu = profile.education.toLowerCase();
-    if (edu.includes("master") || edu.includes("phd") || edu.includes("mba") || edu.includes("md ")) {
-      profileTags.add("education:graduate");
-    }
-  }
-
-  return preferences.some((pref) => profileTags.has(pref));
-}
 
 export default function DiscoverPage() {
   const router = useRouter();
@@ -194,13 +170,6 @@ export default function DiscoverPage() {
     await swipeProfile(profiles[profiles.length - 1], action);
   }, [user, profiles, swipeProfile]);
 
-  const handleOpenCompliment = (target: UserProfile) => {
-    setComplimentTarget(target);
-    setComplimentText("");
-    setComplimentError(null);
-    setComplimentOpen(true);
-  };
-
   const handleSendCompliment = async () => {
     if (!user || !complimentTarget) return;
     const text = complimentText.trim();
@@ -286,7 +255,7 @@ export default function DiscoverPage() {
 
   if (authLoading || (!profileSeeded && storeProfile)) {
     return (
-      <div className="flex h-[calc(100dvh-8rem)] items-center justify-center">
+      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
         <Loading label={t("finding")} size="lg" />
       </div>
     );
@@ -302,13 +271,13 @@ export default function DiscoverPage() {
     // Still waiting for profile to load — show loader not error
     if (!profileWaitExpired) {
       return (
-        <div className="flex h-[calc(100dvh-8rem)] items-center justify-center">
+        <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
           <Loading label={t("finding")} size="lg" />
         </div>
       );
     }
     return (
-      <div className="flex h-[calc(100dvh-8rem)] flex-col items-center justify-center px-4 text-center">
+      <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center px-4 text-center">
         <div className="w-16 h-16 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-2">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-rose-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         </div>
@@ -329,7 +298,7 @@ export default function DiscoverPage() {
 
   if (loading) {
     return (
-      <div className="flex h-[calc(100dvh-8rem)] items-center justify-center">
+      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
         <Loading label={t("finding")} size="lg" />
       </div>
     );

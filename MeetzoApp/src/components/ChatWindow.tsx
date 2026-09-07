@@ -790,7 +790,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   }, [messages, searchQuery]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-surface-muted">
+    <div className="flex flex-col h-full bg-surface">
+      <style>{`
+        main { padding-bottom: 0 !important; }
+      `}</style>
       {activeCallType && (
         <CallWindow
           socket={getChatSocket()}
@@ -808,7 +811,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         />
       )}
       {/* Native Top App Bar */}
-      <div className="relative z-30 flex min-h-[60px] shrink-0 items-center justify-between gap-3 border-b border-primary/[0.06] bg-surface/95 px-3 py-2 shadow-sm backdrop-blur-xl">
+      <div className="relative z-30 flex items-center justify-between gap-3 px-3 py-2 shrink-0 bg-surface border-b border-black/5 shadow-xs">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <button onClick={onBack} className="p-2 -ml-1 text-primary hover:bg-primary/5 rounded-full shrink-0" aria-label="Back">
             <ArrowLeft size={22} />
@@ -819,7 +822,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             className="flex items-center gap-3 min-w-0 flex-1 text-left"
           >
             <div className="relative shrink-0">
-              <div className="h-10 w-10 overflow-hidden rounded-full bg-surface-muted ring-1 ring-primary/[0.06]">
+              <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100">
                 {!isUnavailable && partner.photos[0] ? (
                   <ProfileImage src={partner.photos[0]} alt="" width={40} height={40} className="w-full h-full object-cover" fallbackText={partner.fullName} />
                 ) : (
@@ -834,7 +837,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               )}
             </div>
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold text-primary">{partner.fullName}</h3>
+              <h3 className="text-sm font-semibold text-gray-900 truncate">{partner.fullName}</h3>
               <p className="text-[11px] leading-tight truncate">
                 {headerStatus === "typing" && (
                   <span className="text-primary font-medium flex items-center gap-1">
@@ -860,14 +863,14 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <>
               <button
                 onClick={() => { setActiveCallType("audio"); setIsIncomingCall(false); }}
-                className="rounded-full p-2 text-primary/50 transition-colors hover:bg-primary/5 hover:text-primary"
+                className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
                 title="Voice Call"
               >
                 <Phone size={18} />
               </button>
               <button
                 onClick={() => { setActiveCallType("video"); setIsIncomingCall(false); }}
-                className="rounded-full p-2 text-primary/50 transition-colors hover:bg-primary/5 hover:text-primary"
+                className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
                 title="Video Call"
               >
                 <Video size={18} />
@@ -878,7 +881,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           <button
             onClick={() => setSearchOpen((v) => !v)}
             className={`p-2 rounded-full transition-colors ${
-              searchOpen ? "bg-primary text-white" : "text-primary/50 hover:bg-primary/5 hover:text-primary"
+              searchOpen ? "bg-primary text-white" : "text-gray-400 hover:text-gray-700 hover:bg-gray-100"
             }`}
             aria-label="Search Messages"
             title="Search Messages"
@@ -888,7 +891,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
           <button
             onClick={() => setMediaDrawerOpen(true)}
-            className="rounded-full p-2 text-primary/50 transition-colors hover:bg-primary/5 hover:text-primary"
+            className="p-2 text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors"
             title="Shared Media Gallery"
           >
             <Images size={18} />
@@ -898,7 +901,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <div className="relative z-40">
               <button
                 onClick={() => setPartnerMenuOpen((v) => !v)}
-                className="rounded-full p-2 text-primary/50 transition-colors hover:bg-primary/5 hover:text-primary"
+                className="p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
                 aria-label={t("options")}
               >
                 <MoreVertical size={18} />
@@ -946,7 +949,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
       {/* In-Chat Search Bar */}
       {searchOpen && (
-        <div className="flex items-center gap-2 border-b border-primary/[0.05] bg-surface-muted px-4 py-2 animate-in slide-in-from-top-2 duration-150">
+        <div className="px-4 py-2 bg-gray-50 flex items-center gap-2 animate-in slide-in-from-top-2 duration-150">
           <Search size={15} className="text-gray-400 shrink-0" />
           <input
             type="text"
@@ -965,8 +968,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       )}
 
       {/* Messages */}
-      <div className="app-scroll min-h-0 flex-1 overflow-y-auto bg-surface-muted overscroll-contain">
-        <div className="mx-auto w-full max-w-3xl space-y-2.5 px-4 py-4 pb-6">
+      <div className="flex-1 overflow-y-auto bg-surface">
+        <div className="px-4 py-3 space-y-2.5 max-w-3xl mx-auto w-full">
           {displayedMessages.length === 0 && !isPartnerTyping && (
             <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
               <div className="w-16 h-16 rounded-full bg-primary/5 flex items-center justify-center mb-3 overflow-hidden shadow-sm">
@@ -980,7 +983,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   <button
                     key={prompt}
                     onClick={() => sendPayload(prompt)}
-                    className="group flex items-center gap-2.5 rounded-2xl border border-primary/[0.05] bg-surface p-3 text-left text-xs font-medium text-primary shadow-sm transition-all hover:bg-primary/[0.02]"
+                    className="flex items-center gap-2.5 p-3 bg-white hover:bg-primary/[0.02] rounded-2xl text-left text-xs text-primary font-medium transition-all shadow-sm group"
                   >
                     <Sparkles size={14} className="text-amber-500 shrink-0 group-hover:scale-125 transition-transform" />
                     <span className="leading-snug">{prompt}</span>
@@ -1038,8 +1041,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     onDoubleClick={() => toggleReaction(msg.id, "❤️")}
                     className={`select-none px-3.5 py-2 shadow-sm ${
                       isMine
-                        ? "rounded-[22px] rounded-br-md bg-primary text-white shadow-sm"
-                        : "rounded-[22px] rounded-bl-md border border-primary/[0.05] bg-surface text-primary shadow-sm"
+                        ? "bg-gradient-to-br from-primary to-primary/85 text-white rounded-[22px] rounded-br-md"
+                        : "bg-white text-gray-800 shadow-sm rounded-[22px] rounded-bl-md"
                     }`}
                   >
                     {msg.replyTo && (() => {
@@ -1181,7 +1184,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 border border-primary/20 bg-gray-100">
                 <ProfileImage src={partner.photos[0]} alt={partner.fullName} width={24} height={24} className="w-full h-full object-cover" fallbackText={partner.fullName} />
               </div>
-              <div className="flex items-center gap-2 rounded-[20px] rounded-bl-sm border border-primary/[0.05] bg-surface px-3.5 py-2.5 shadow-sm">
+              <div className="bg-white shadow-xs px-3.5 py-2.5 rounded-[20px] rounded-bl-sm border border-gray-100/80 flex items-center gap-2">
                 <span className="text-[11px] font-medium text-gray-500">{partner.fullName.split(" ")[0]} is typing</span>
                 <span className="inline-flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "0ms" }} />
@@ -1195,8 +1198,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         </div>
       </div>
 
-      {/* Message Input Bar */}
-      <div className="shrink-0 border-t border-primary/[0.06] bg-surface/95 px-3 py-2.5 backdrop-blur-xl">
+      {/* Message Input Bar — Native Safe Area Anchored */}
+      <div className="shrink-0 bg-surface border-t border-black/5 px-3 py-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
         {isUnavailable ? (
           <p className="text-center text-xs text-gray-400 py-2">{t("userUnavailableHint")}</p>
         ) : (
@@ -1278,7 +1281,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
               </label>
 
-              <div className="flex min-h-10 flex-1 items-center rounded-full border border-primary/[0.06] bg-surface-muted px-4 py-2 shadow-inner">
+              <div className="flex-1 flex items-center bg-surface-muted rounded-full px-4 py-2 border border-black/5">
                 <input
                   type="text"
                   value={input}
