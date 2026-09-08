@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Download, Maximize2, ExternalLink, Phone, Video, PhoneCall } from "lucide-react";
+import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import { uploadChatImage, subscribeToProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
@@ -142,23 +142,6 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     senderName?: string;
     timestamp?: string;
   } | null>(null);
-
-  const handleDownloadImage = useCallback(async (url: string, filename = "meetzo-photo.jpg") => {
-    try {
-      const res = await fetch(url);
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-    } catch {
-      window.open(url, "_blank");
-    }
-  }, []);
 
   useEffect(() => {
     if (!fullScreenImage) return;
@@ -1747,12 +1730,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-[100] flex flex-col justify-between bg-black/95 backdrop-blur-md select-none"
+             className="fixed inset-0 z-[100] flex min-h-0 flex-col justify-between bg-black/95 backdrop-blur-md select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
             onClick={() => setFullScreenImage(null)}
           >
             {/* Top Controls Bar */}
             <div
-              className="flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10 text-white"
+              className="flex min-w-0 items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10 text-white"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -1778,14 +1761,6 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  onClick={() => void handleDownloadImage(fullScreenImage.url, `meetzo-${Date.now()}.jpg`)}
-                  className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                  title="Download photo"
-                  aria-label="Download photo"
-                >
-                  <Download size={19} />
-                </button>
                 <a
                   href={fullScreenImage.url}
                   target="_blank"
@@ -1808,7 +1783,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             </div>
 
             {/* Main Image Container */}
-            <div className="flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden relative">
+             <div className="min-h-0 flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden relative">
               <motion.div
                 initial={{ scale: 0.92, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
@@ -1821,7 +1796,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 <img
                   src={fullScreenImage.url}
                   alt={fullScreenImage.caption || "Full screen photo"}
-                  className="max-h-[82vh] max-w-[95vw] md:max-w-[85vw] object-contain rounded-xl shadow-2xl"
+                   className="block max-h-full max-w-full object-contain rounded-xl shadow-2xl"
                 />
               </motion.div>
             </div>
@@ -1832,7 +1807,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 className="px-4 py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent z-10 text-center"
                 onClick={(e) => e.stopPropagation()}
               >
-                <p className="inline-block max-w-2xl text-sm text-gray-200 bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl">
+                 <p className="block max-w-2xl max-h-24 overflow-y-auto break-words whitespace-pre-wrap mx-auto text-sm text-gray-200 bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl">
                   {fullScreenImage.caption}
                 </p>
               </div>

@@ -83,8 +83,8 @@ export default function LegalPage({
             <ArrowLeft size={20} />
             <span className="font-medium text-sm">{t("back")}</span>
           </button>
-          <h1 className="text-xl font-bold text-gray-900">{t(titleKey)}</h1>
-          <div className="w-20" />
+           <h1 className="min-w-0 flex-1 text-center text-lg sm:text-xl font-bold text-gray-900 break-words">{t(titleKey)}</h1>
+           <div className="w-20 shrink-0" />
         </div>
       </header>
 
@@ -129,9 +129,9 @@ export default function LegalPage({
       {/* Footer */}
       {footerLinks && (
         <footer className="bg-gray-50 border-t border-gray-100 py-8">
-          <div className="max-w-4xl mx-auto px-6 text-center text-sm text-gray-500">
-            <p>{t("allRightsReserved", { year: String(new Date().getFullYear()) })}</p>
-            <p className="mt-1">
+           <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center text-sm text-gray-500 break-words">
+             <p>{t("allRightsReserved", { year: String(new Date().getFullYear()) })}</p>
+             <nav className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1" aria-label="Legal links">
               <Link href="/terms" className="text-primary hover:underline">{t("terms")}</Link>
               {" • "}
               <Link href="/privacy" className="text-primary hover:underline">{t("privacy")}</Link>
@@ -145,7 +145,7 @@ export default function LegalPage({
               <Link href="/data-deletion" className="text-primary hover:underline">{t("dataDeletion")}</Link>
               {" • "}
               <Link href="/refund" className="text-primary hover:underline">{t("refund")}</Link>
-            </p>
+             </nav>
           </div>
         </footer>
       )}
