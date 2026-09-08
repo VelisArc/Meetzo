@@ -1730,12 +1730,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-             className="fixed inset-0 z-[100] flex min-h-0 flex-col justify-between bg-black/95 backdrop-blur-md select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+             className="fixed inset-0 z-[100] box-border flex h-[100dvh] w-[100dvw] min-h-0 min-w-0 flex-col justify-between overflow-hidden bg-black/95 backdrop-blur-md select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
             onClick={() => setFullScreenImage(null)}
           >
             {/* Top Controls Bar */}
             <div
-              className="flex min-w-0 items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10 text-white"
+              className="flex min-w-0 shrink-0 items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10 text-white"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -1783,20 +1783,20 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             </div>
 
             {/* Main Image Container */}
-             <div className="min-h-0 flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden relative">
+             <div className="relative flex min-h-0 min-w-0 w-full flex-1 items-center justify-center overflow-hidden p-2 sm:p-6">
                <motion.div
                  initial={{ opacity: 0 }}
                  animate={{ opacity: 1 }}
                  exit={{ opacity: 0 }}
                  transition={{ duration: 0.16 }}
-                className="relative max-w-full max-h-full flex items-center justify-center"
+                 className="relative flex h-full min-h-0 min-w-0 w-full items-center justify-center"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={fullScreenImage.url}
                   alt={fullScreenImage.caption || "Full screen photo"}
-                   className="block max-h-full max-w-full object-contain rounded-xl shadow-2xl"
+                   className="block h-auto w-auto max-h-full max-w-full object-contain rounded-xl shadow-2xl"
                 />
               </motion.div>
             </div>
@@ -1804,7 +1804,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             {/* Bottom Caption Overlay */}
             {fullScreenImage.caption ? (
               <div
-                className="px-4 py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent z-10 text-center"
+                 className="z-10 shrink-0 px-4 py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent text-center"
                 onClick={(e) => e.stopPropagation()}
               >
                  <p className="block max-w-2xl max-h-24 overflow-y-auto break-words whitespace-pre-wrap mx-auto text-sm text-gray-200 bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl">
@@ -1812,7 +1812,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 </p>
               </div>
             ) : (
-              <div className="h-6" />
+               <div className="h-6 shrink-0" />
             )}
           </motion.div>
         )}
