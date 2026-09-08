@@ -1059,7 +1059,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           className="overflow-hidden rounded-[18px] cursor-pointer group/img relative"
                           title="Click to view full screen"
                         >
-                          <ProfileImage src={image.url} alt="" width={480} height={360} className="w-full max-h-72 object-cover group-hover/img:scale-[1.02] transition-transform duration-200" unoptimized />
+                          <ProfileImage src={image.url} alt="" width={480} height={360} className="w-full max-h-72 object-cover" unoptimized />
                           <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
                             <div className="opacity-0 group-hover/img:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-2 backdrop-blur-xs shadow-lg">
                               <Maximize2 size={16} />
@@ -1784,11 +1784,11 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
             {/* Main Image Container */}
              <div className="min-h-0 flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden relative">
-              <motion.div
-                initial={{ scale: 0.92, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.92, opacity: 0 }}
-                transition={{ type: "spring", damping: 26, stiffness: 320 }}
+               <motion.div
+                 initial={{ opacity: 0 }}
+                 animate={{ opacity: 1 }}
+                 exit={{ opacity: 0 }}
+                 transition={{ duration: 0.16 }}
                 className="relative max-w-full max-h-full flex items-center justify-center"
                 onClick={(e) => e.stopPropagation()}
               >
