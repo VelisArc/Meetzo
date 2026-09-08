@@ -47,7 +47,7 @@ export type ZodiacOption = (typeof zodiacOptions)[number];
 export type VerificationStatus = "unverified" | "pending" | "verified" | "rejected";
 export type BillingPlan = "free" | "premium_weekly" | "premium_monthly" | "premium_yearly";
 export type PremiumStatus = "inactive" | "active" | "expired";
-export type ModerationStatus = "clear" | "suspended" | "banned";
+export type ModerationStatus = "clear" | "warned" | "banned";
 
 export interface UserProfile {
   uid: string;

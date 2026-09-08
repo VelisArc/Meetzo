@@ -731,6 +731,40 @@ export default {
         return json({ ok: true, url: photoUrl, key }, 200, origin);
       }
 
+      // Stream photos through the authenticated API for reliable downloads.
+      // Public R2/CDN responses can omit or rewrite content metadata in mobile
+      // WebViews, which makes an otherwise valid image download as a corrupt
+      // file. The object remains stored in R2; this endpoint only normalizes
+      // the response headers and never exposes directory listings.
+      if (method === "GET" && path === "/api/photo") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+
+        let key = url.searchParams.get("key") || "";
+        if (key.startsWith("http")) {
+          key = decodeURIComponent(new URL(key).pathname).replace(/^\//, "");
+        }
+        if (!key || key.includes("..") || !/^[^/]+\/[^/]+$/.test(key)) {
+          return err("Invalid photo key", 400, origin);
+        }
+
+        const object = await env.PHOTOS.get(key);
+        if (!object) return err("Photo not found", 404, origin);
+        const contentType = object.httpMetadata?.contentType?.startsWith("image/")
+          ? object.httpMetadata.contentType
+          : "image/jpeg";
+        const filename = key.split("/").pop() || "meetzo-photo.jpg";
+        return new Response(object.body, {
+          headers: {
+            ...corsHeaders(origin),
+            "Content-Type": contentType,
+            "Content-Length": String(object.size),
+            "Content-Disposition": `attachment; filename="${filename.replace(/[^a-z0-9._-]/gi, "_")}"`,
+            "Cache-Control": "private, no-store",
+          },
+        });
+      }
+
       // ── Discovery ─────────────────────────────────────────────────────
       if (method === "GET" && path === "/api/discover") {
         const auth = await requireAuth(request, env);
@@ -1264,8 +1298,17 @@ export default {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
         const body = (await request.json()) as { reportedUid?: string; reason?: string; details?: string };
-        if (!body.reportedUid || !body.reason) return err("reportedUid and reason required", 400, origin);
-        await env.DB.prepare("INSERT INTO reports (reporter_uid, reported_uid, reason, details) VALUES (?, ?, ?, ?)").bind(auth.uid, body.reportedUid, body.reason, body.details || "").run();
+        const reportedUid = (body.reportedUid || "").trim();
+        const reason = (body.reason || "").trim();
+        const details = (body.details || "").trim();
+        if (!reportedUid || !reason) return err("reportedUid and reason required", 400, origin);
+        if (reportedUid === auth.uid) return err("You cannot report yourself", 400, origin);
+        if (reason.length > 120 || details.length > 2000) return err("Report text is too long", 400, origin);
+        const target = await env.DB.prepare("SELECT uid FROM profiles WHERE uid = ?").bind(reportedUid).first();
+        if (!target) return err("Profile not found", 404, origin);
+        const duplicate = await env.DB.prepare("SELECT id FROM reports WHERE reporter_uid = ? AND reported_uid = ? AND status IN ('open', 'reviewing') LIMIT 1").bind(auth.uid, reportedUid).first();
+        if (duplicate) return err("You already have an open report for this profile", 409, origin);
+        await env.DB.prepare("INSERT INTO reports (reporter_uid, reported_uid, reason, details) VALUES (?, ?, ?, ?)").bind(auth.uid, reportedUid, reason, details).run();
         return json({ ok: true }, 200, origin);
       }
 
@@ -1327,8 +1370,11 @@ export default {
       if (method === "POST" && path === "/api/internal/touch-match") {
         const secret = request.headers.get("x-internal-secret");
         if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as { matchId?: string; targetUid?: string };
+        const body = (await request.json()) as { matchId?: string; targetUid?: string; lastMessage?: string };
         if (!body.matchId) return err("matchId required", 400, origin);
+
+        const now = new Date().toISOString();
+        const lastMsg = typeof body.lastMessage === "string" ? body.lastMessage.slice(0, 250) : null;
 
         if (body.targetUid) {
           const matchRow = await env.DB.prepare("SELECT unread_by FROM matches WHERE id = ?").bind(body.matchId).first<{ unread_by: string | null }>();
@@ -1340,10 +1386,21 @@ export default {
             }
           } catch {}
           unreadSet.add(body.targetUid);
-          await env.DB.prepare("UPDATE matches SET last_message_at = ?, unread_by = ? WHERE id = ?")
-            .bind(new Date().toISOString(), JSON.stringify(Array.from(unreadSet)), body.matchId).run();
+
+          if (lastMsg) {
+            await env.DB.prepare("UPDATE matches SET last_message_at = ?, last_message = ?, unread_by = ? WHERE id = ?")
+              .bind(now, lastMsg, JSON.stringify(Array.from(unreadSet)), body.matchId).run();
+          } else {
+            await env.DB.prepare("UPDATE matches SET last_message_at = ?, unread_by = ? WHERE id = ?")
+              .bind(now, JSON.stringify(Array.from(unreadSet)), body.matchId).run();
+          }
         } else {
-          await env.DB.prepare("UPDATE matches SET last_message_at = ? WHERE id = ?").bind(new Date().toISOString(), body.matchId).run();
+          if (lastMsg) {
+            await env.DB.prepare("UPDATE matches SET last_message_at = ?, last_message = ? WHERE id = ?")
+              .bind(now, lastMsg, body.matchId).run();
+          } else {
+            await env.DB.prepare("UPDATE matches SET last_message_at = ? WHERE id = ?").bind(now, body.matchId).run();
+          }
         }
         return json({ ok: true }, 200, origin);
       }
@@ -1466,15 +1523,17 @@ export default {
 
       // ── Appeal (banned users / support requests) ──────────────────────
       if (method === "POST" && path === "/api/appeal") {
-        const body = (await request.json()) as { email?: string; reason?: string };
-        const email = (body.email || "").trim().toLowerCase();
-        const reason = (body.reason || "").toString().trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err("A valid email is required", 400, origin);
-        if (reason.length < 10 || reason.length > 2000) return err("Appeal must be between 10 and 2000 characters", 400, origin);
+        const body = (await request.json()) as { email?: string; reason?: string; details?: string };
         const authResult = await requireAuth(request, env).catch(() => null);
-        const uid = authResult && !(authResult instanceof Response) ? authResult.uid : null;
-        await env.DB.prepare("INSERT INTO appeals (id, uid, email, reason, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'open', ?, ?)")
-          .bind(crypto.randomUUID(), uid, email, reason, new Date().toISOString(), new Date().toISOString()).run();
+        const authUser = authResult && !(authResult instanceof Response) ? authResult : null;
+        const profile = authUser ? await env.DB.prepare("SELECT email FROM profiles WHERE uid = ?").bind(authUser.uid).first<{ email: string | null }>() : null;
+        const email = (body.email || profile?.email || "").trim().toLowerCase();
+        const reason = (body.reason || "").toString().trim();
+        const details = (body.details || "").toString().trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err("A valid email is required", 400, origin);
+        if (reason.length < 10 || reason.length > 2000 || details.length > 4000) return err("Appeal text is outside the allowed length", 400, origin);
+        await env.DB.prepare("INSERT INTO appeals (id, uid, email, reason, details, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'open', ?, ?)")
+          .bind(crypto.randomUUID(), authUser?.uid || null, email, reason, details, new Date().toISOString(), new Date().toISOString()).run();
         return json({ ok: true }, 200, origin);
       }
 
@@ -1927,4 +1986,3 @@ export default {
     }
   },
 };
-

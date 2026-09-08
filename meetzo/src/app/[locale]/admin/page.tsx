@@ -252,7 +252,7 @@ export default function AdminPage() {
       return lastSeen < DEAD_PROFILE_CUTOFF_MS;
     }
     if (userFilter === "banned") return p.moderationStatus === "banned";
-    if (userFilter === "suspended") return p.moderationStatus === "suspended";
+    if (userFilter === "suspended") return p.moderationStatus === "warned";
     if (userFilter === "verified") return p.verified === "verified";
     if (userFilter === "unverified") return p.verified !== "verified";
     if (userFilter === "premium") return p.planTier !== "free";
@@ -263,7 +263,7 @@ export default function AdminPage() {
     { id: "all", label: t("filterAll"), count: profiles.length },
     { id: "dead", label: t("filterDead"), count: profiles.filter((p) => (p.lastSeenAt ? new Date(p.lastSeenAt).getTime() : 0) < DEAD_PROFILE_CUTOFF_MS).length },
     { id: "banned", label: t("filterBanned"), count: profiles.filter((p) => p.moderationStatus === "banned").length },
-    { id: "suspended", label: t("filterSuspended"), count: profiles.filter((p) => p.moderationStatus === "suspended").length },
+    { id: "suspended", label: t("filterSuspended"), count: profiles.filter((p) => p.moderationStatus === "warned").length },
     { id: "verified", label: t("filterVerified"), count: profiles.filter((p) => p.verified === "verified").length },
     { id: "unverified", label: t("filterUnverified"), count: profiles.filter((p) => p.verified !== "verified").length },
     { id: "premium", label: t("filterPremium"), count: profiles.filter((p) => p.planTier !== "free").length },
