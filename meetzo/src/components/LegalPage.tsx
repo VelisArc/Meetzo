@@ -144,7 +144,9 @@ export default function LegalPage({
               {" • "}
               <Link href="/data-deletion" className="text-primary hover:underline">{t("dataDeletion")}</Link>
               {" • "}
-              <Link href="/refund" className="text-primary hover:underline">{t("refund")}</Link>
+               <Link href="/refund" className="text-primary hover:underline">{t("refund")}</Link>
+               <Link href="/support" className="text-primary hover:underline">Support</Link>
+               <Link href="/child-safety" className="text-primary hover:underline">Child Safety</Link>
              </nav>
           </div>
         </footer>

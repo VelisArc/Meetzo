@@ -19,6 +19,8 @@ const PUBLIC_ROUTES = [
   { path: "/data-deletion", changeFrequency: "yearly" as const, priority: 0.2 },
   { path: "/refund", changeFrequency: "yearly" as const, priority: 0.2 },
   { path: "/appeal", changeFrequency: "monthly" as const, priority: 0.3 },
+  { path: "/support", changeFrequency: "monthly" as const, priority: 0.4 },
+  { path: "/child-safety", changeFrequency: "yearly" as const, priority: 0.4 },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
