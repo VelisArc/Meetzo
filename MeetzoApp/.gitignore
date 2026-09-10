@@ -23,6 +23,8 @@
 # android build artifacts
 *.apk
 *.aab
+*.jks
+*.keystore
 .idea/
 .gradle/
 android/app/build/
