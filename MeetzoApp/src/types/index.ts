@@ -7,6 +7,7 @@ export interface Match {
   lastMessageAt: string | null;
   lastMessage: string | null;
   unreadBy: string[];
+  unreadCount?: Record<string, number>;
   hiddenBy?: string[];
 }
 

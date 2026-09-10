@@ -718,6 +718,15 @@ export async function uploadChatImage(_matchId: string, _messageId: string, file
   return null;
 }
 
+export async function downloadChatImage(url: string): Promise<Blob> {
+  const key = decodeURIComponent(new URL(url).pathname).replace(/^\//, "");
+  const response = await apiFetch(`/api/photo?key=${encodeURIComponent(key)}`);
+  if (!response.ok) throw new Error(`Photo download failed: ${response.status}`);
+  const blob = await response.blob();
+  if (!blob.size || !blob.type.startsWith("image/")) throw new Error("Invalid image response");
+  return blob;
+}
+
 function parseDataUrlToFile(dataUrl: string, filename = "photo.jpg"): File {
   const arr = dataUrl.split(",");
   const mime = arr[0].match(/:(.*?);/)?.[1] || "image/jpeg";

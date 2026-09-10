@@ -229,9 +229,9 @@ export class ChatHub {
     } catch { /* best effort */ }
   }
 
-  // Best-effort conversation-list ordering (last message timestamp) in the
+  // Best-effort conversation-list ordering and last message preview in the
   // primary database. Skipped silently when not configured.
-  async touchMatch(matchId, targetUid) {
+  async touchMatch(matchId, targetUid, lastMessage = "") {
     const env = this.env;
     if (!env.API_URL || !env.INTERNAL_SECRET) return;
     try {
@@ -241,7 +241,7 @@ export class ChatHub {
           "Content-Type": "application/json",
           "X-Internal-Secret": env.INTERNAL_SECRET,
         },
-        body: JSON.stringify({ matchId, targetUid }),
+        body: JSON.stringify({ matchId, targetUid, lastMessage }),
       });
     } catch { /* ordering is best-effort */ }
   }
@@ -431,7 +431,13 @@ export class ChatHub {
           this.send(socketId, "message_error", { messageId: id, matchId });
           return;
         }
-        void this.touchMatch(matchId, targetUid);
+
+        let preview = content;
+        if (content.startsWith('{"type":"image"')) preview = "📷 Photo";
+        else if (content.startsWith('{"type":"audio"')) preview = "🎤 Voice note";
+        else preview = content.slice(0, 150);
+
+        void this.touchMatch(matchId, targetUid, preview);
 
         const sentCount = this.sendToUid(targetUid, "new_message", {
           id,
