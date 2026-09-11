@@ -661,20 +661,10 @@ export async function uploadPhoto(uid: string, file: File): Promise<string | nul
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 300_000);
     try {
-      const base64Str = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(small);
-      });
-      
       const res = await apiFetch(`/api/photo?ext=${ext}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          photoBase64: base64Str,
-          mimeType: small.type || "image/jpeg"
-        }),
+        headers: { "Content-Type": small.type || "application/octet-stream" },
+        body: small,
         signal: controller.signal,
       });
       if (res.ok) {
