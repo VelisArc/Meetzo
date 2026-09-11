@@ -309,8 +309,8 @@ export default function DiscoverPage() {
   return (
     <div className="flex-1 min-h-0 w-full overflow-hidden flex flex-col bg-surface-muted lg:bg-surface">
       {/* Card Stack */}
-      <div className="flex-1 min-h-0 px-4 pt-4 pb-2 flex items-center justify-center">
-        <div className="relative w-full max-w-[380px] h-[94%] mx-auto" style={{ perspective: "1200px" }}>
+      <div className="min-h-0 flex-1 px-3 pt-2 pb-1 flex items-center justify-center">
+        <div className="relative h-full min-h-0 w-full max-w-[420px] mx-auto" style={{ perspective: "1200px" }}>
           {profiles.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center p-6 bg-white/60 backdrop-blur-sm rounded-3xl shadow-sm border border-primary/10">
               <div className="mb-5 h-20 w-20 flex items-center justify-center bg-gradient-to-br from-amber-400/20 to-primary/10 rounded-full">
@@ -351,7 +351,7 @@ export default function DiscoverPage() {
 
       {/* Action Buttons */}
       {profiles.length > 0 && (
-        <div className="shrink-0 flex items-center justify-center gap-4 sm:gap-6 pb-12 pt-2 max-w-sm mx-auto w-full">
+        <div className="shrink-0 flex items-center justify-center gap-4 sm:gap-6 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-w-sm mx-auto w-full">
           {/* Pass */}
           <ActionButton
             icon={<X size={24} strokeWidth={2.5} />}

@@ -161,8 +161,8 @@ export default function MatchesPage() {
     });
   }, [matches, matchProfiles, user?.uid, category, searchQuery, sortBy, pinnedMatchIds, isUserOnline]);
 
-  const recentMatches = filteredMatches.filter((m) => !m.lastMessageAt);
-  const conversations = filteredMatches.filter((m) => m.lastMessageAt);
+  const recentMatches = filteredMatches.filter((m) => !m.lastMessageAt && !m.unreadBy?.includes(user?.uid || ""));
+  const conversations = filteredMatches.filter((m) => Boolean(m.lastMessageAt) || Boolean(m.unreadBy?.includes(user?.uid || "")));
 
   const { profile: myProfile } = useAppStore();
   const isFreePlan = !myProfile || myProfile.planTier === "free";
@@ -186,7 +186,7 @@ export default function MatchesPage() {
   if (!user) return null;
 
   return (
-    <div className="pb-16 lg:pb-0 bg-surface h-full min-h-full">
+    <div className="min-h-0 flex-1 overflow-y-auto pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0 bg-surface">
       {/* Title & Filters */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-black/5">
           <div>
@@ -369,6 +369,7 @@ export default function MatchesPage() {
                     const partnerUid = match.users.find((uid) => uid !== user!.uid);
                     const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
                     const hasUnread = match.unreadBy.includes(user!.uid);
+                    const unreadCount = match.unreadCount?.[user!.uid] || (hasUnread ? 1 : 0);
                     return (
                       <div
                         key={match.id}
@@ -387,7 +388,7 @@ export default function MatchesPage() {
                               )}
                             </div>
                             {hasUnread && (
-                              <span className="absolute -right-0.5 -top-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-sm" />
+                              <span className="absolute -right-0.5 -top-0.5 w-3.5 h-3.5 bg-rose-500 rounded-full border-2 border-white shadow-sm" />
                             )}
                             {isUserOnline(partner) && !hasUnread && (
                               <span className="absolute -right-0.5 -top-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-sm" title="Active now" />
@@ -400,7 +401,7 @@ export default function MatchesPage() {
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
-                              <h3 className={`text-sm font-semibold truncate ${hasUnread ? "text-primary" : "text-primary/80"}`}>
+                              <h3 className={`text-sm font-semibold truncate ${hasUnread ? "text-gray-900 font-bold" : "text-primary/80"}`}>
                                 {partner?.fullName || t("userUnavailable")}
                               </h3>
                               {pinnedMatchIds.includes(match.id) && (
@@ -411,9 +412,26 @@ export default function MatchesPage() {
                                 <Crown size={12} className="text-amber-500 shrink-0" />
                               )}
                             </div>
-                            <p className={`truncate text-xs mt-0.5 ${hasUnread ? "text-primary font-medium" : "text-primary-muted"}`}>
-                              {match.lastMessage || t("sayHello")}
-                            </p>
+                            <div className="flex items-center justify-between gap-2 mt-0.5">
+                              {match.lastMessage ? (
+                                <p className={`truncate text-xs ${hasUnread ? "text-gray-900 font-semibold" : "text-primary-muted"}`}>
+                                  {match.lastMessage}
+                                </p>
+                              ) : hasUnread ? (
+                                <p className="truncate text-xs text-rose-600 font-semibold flex items-center gap-1">
+                                  New message received
+                                </p>
+                              ) : (
+                                <p className="truncate text-xs text-primary-muted">
+                                  {t("sayHello")}
+                                </p>
+                              )}
+                              {hasUnread && unreadCount > 0 && (
+                                <span className="shrink-0 min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[11px] font-bold text-white bg-gradient-to-r from-rose-500 to-pink-500 rounded-full shadow-xs">
+                                  {unreadCount > 99 ? "99+" : unreadCount}
+                                </span>
+                              )}
+                            </div>
                             {partner?.location && (
                               <p className="flex items-center gap-1 text-[10px] text-primary-muted mt-0.5">
                                 <MapPin size={10} /> {partner.location}

@@ -245,7 +245,7 @@ export default function ActivityPage() {
   };
 
   return (
-    <div className="min-h-full bg-surface pb-16 lg:pb-0">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-surface pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">
       {/* Title block */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-black/5">
         <div>
