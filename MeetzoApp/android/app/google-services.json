@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "458090258174-mva3g0kbdr7iomppdnmbi2pachbggq7j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "online.meetzo.app",
+            "certificate_hash": "3dc535c1217ec3eb10726a2c5fff3ff6602a68b3"
+          }
+        },
+        {
           "client_id": "458090258174-6adv9r9v8fod1ttsivbt52bhttc5oarb.apps.googleusercontent.com",
           "client_type": 3
         }
