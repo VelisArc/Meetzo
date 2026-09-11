@@ -170,6 +170,13 @@ export default function DiscoverPage() {
     await swipeProfile(profiles[profiles.length - 1], action);
   }, [user, profiles, swipeProfile]);
 
+  const handleOpenCompliment = (target: UserProfile) => {
+    setComplimentTarget(target);
+    setComplimentText("");
+    setComplimentError(null);
+    setComplimentOpen(true);
+  };
+
   const handleSendCompliment = async () => {
     if (!user || !complimentTarget) return;
     const text = complimentText.trim();
@@ -308,9 +315,9 @@ export default function DiscoverPage() {
 
   return (
     <div className="flex-1 min-h-0 w-full overflow-hidden flex flex-col bg-surface-muted lg:bg-surface">
-      {/* Card Stack */}
-      <div className="min-h-0 flex-1 px-3 pt-2 pb-1 flex items-center justify-center">
-        <div className="relative h-full min-h-0 w-full max-w-[420px] mx-auto" style={{ perspective: "1200px" }}>
+      {/* Card Stack - Fills Screen Vertically */}
+      <div className="min-h-0 flex-1 px-3 sm:px-4 pt-1 sm:pt-2 pb-1 flex items-center justify-center">
+        <div className="relative h-full min-h-0 w-full max-w-[440px] md:max-w-[460px] mx-auto" style={{ perspective: "1200px" }}>
           {profiles.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center p-6 bg-white/60 backdrop-blur-sm rounded-3xl shadow-sm border border-primary/10">
               <div className="mb-5 h-20 w-20 flex items-center justify-center bg-gradient-to-br from-amber-400/20 to-primary/10 rounded-full">
@@ -349,39 +356,47 @@ export default function DiscoverPage() {
         </div>
       </div>
 
-      {/* Action Buttons */}
+      {/* Action Buttons — Sits right above bottom tab bar */}
       {profiles.length > 0 && (
-        <div className="shrink-0 flex items-center justify-center gap-4 sm:gap-6 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-w-sm mx-auto w-full">
+        <div className="shrink-0 flex items-center justify-center gap-3 sm:gap-4 pt-1.5 pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-3 max-w-md mx-auto w-full px-3">
           {/* Pass */}
           <ActionButton
-            icon={<X size={24} strokeWidth={2.5} />}
+            icon={<X size={22} strokeWidth={2.5} />}
             label={t("actionPass")}
             onClick={() => handleSwipe("pass")}
-            className="h-14 w-14 bg-white text-rose-500 shadow-[0_4px_12px_rgba(244,63,94,0.15)] hover:scale-105 active:scale-90"
+            className="h-13 w-13 bg-white text-rose-500 shadow-[0_4px_14px_rgba(244,63,94,0.18)] hover:scale-105 active:scale-90 border border-rose-100"
+          />
+
+          {/* Compliment / Direct Message */}
+          <ActionButton
+            icon={<MessageSquareHeart size={19} strokeWidth={2.2} />}
+            label="Compliment"
+            onClick={() => profiles[profiles.length - 1] && handleOpenCompliment(profiles[profiles.length - 1])}
+            className="h-11 w-11 bg-white text-purple-600 shadow-[0_4px_12px_rgba(147,51,234,0.15)] hover:scale-105 active:scale-90 border border-purple-100"
           />
 
           {/* Super Like */}
           <ActionButton
-            icon={<Star size={22} strokeWidth={2.5} />}
+            icon={<Star size={19} strokeWidth={2.5} />}
             label={t("actionSuperLike")}
             onClick={() => handleSwipe("super_like")}
-            className="h-12 w-12 bg-white text-blue-500 shadow-[0_4px_12px_rgba(59,130,246,0.15)] hover:scale-105 active:scale-90"
+            className="h-11 w-11 bg-white text-blue-500 shadow-[0_4px_12px_rgba(59,130,246,0.15)] hover:scale-105 active:scale-90 border border-blue-100"
           />
 
           {/* Like */}
           <ActionButton
-            icon={<Heart size={28} strokeWidth={2.5} fill="currentColor" />}
+            icon={<Heart size={26} strokeWidth={2.5} fill="currentColor" />}
             label={t("like")}
             onClick={() => handleSwipe("like")}
-            className="h-16 w-16 bg-gradient-to-br from-emerald-400 to-emerald-500 text-white shadow-[0_4px_16px_rgba(16,185,129,0.3)] hover:scale-105 active:scale-90"
+            className="h-15 w-15 bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_6px_20px_rgba(16,185,129,0.35)] hover:scale-105 active:scale-90"
           />
 
           {/* Boost / Premium */}
           <ActionButton
-            icon={<Zap size={22} strokeWidth={2.5} />}
+            icon={<Zap size={19} strokeWidth={2.5} />}
             label={t("actionBoost")}
             onClick={() => router.push("/premium")}
-            className="h-12 w-12 bg-white text-amber-500 shadow-[0_4px_12px_rgba(245,158,11,0.15)] hover:scale-105 active:scale-90"
+            className="h-11 w-11 bg-white text-amber-500 shadow-[0_4px_12px_rgba(245,158,11,0.15)] hover:scale-105 active:scale-90 border border-amber-100"
           />
         </div>
       )}

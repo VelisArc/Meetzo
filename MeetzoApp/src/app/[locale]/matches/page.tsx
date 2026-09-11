@@ -9,7 +9,7 @@ import { getProfile, unmatchUser } from "@/lib/database";
 import ProfileImage from "@/components/ProfileImage";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
-import { Sparkles, MessageCircle, MapPin, CheckCircle, Crown, Search, X, MoreVertical, ShieldAlert, UserX, User, Pin, ArrowUpDown } from "lucide-react";
+import { Sparkles, MessageCircle, MapPin, CheckCircle, Crown, Search, X, MoreVertical, ShieldAlert, UserX, User, Pin, ArrowUpDown, Flame } from "lucide-react";
 import type { UserProfile, Match } from "@/types";
 
 export default function MatchesPage() {
@@ -67,17 +67,6 @@ export default function MatchesPage() {
     setActiveDropdownMatchId(null);
   };
 
-  const getMatchForOptions = () => {
-    if (!activeDropdownMatchId) return null;
-    const match = storeMatches.find(m => m.id === activeDropdownMatchId);
-    if (!match) return null;
-    const partnerUid = match.users.find((uid) => uid !== user?.uid);
-    const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
-    return { match, partner };
-  };
-
-  const optionsContext = getMatchForOptions();
-
   useEffect(() => {
     if (!authLoading && !user) router.push("/auth");
   }, [authLoading, user, router]);
@@ -116,6 +105,21 @@ export default function MatchesPage() {
     const diff = now - new Date(p.lastSeenAt).getTime();
     return diff < 15 * 60 * 1000; // 15 mins
   }, [now]);
+
+  const formatMatchTime = (isoString?: string) => {
+    if (!isoString) return "";
+    const date = new Date(isoString);
+    const diffMs = now - date.getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return "Just now";
+    if (mins < 60) return `${mins}m`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h`;
+    const days = Math.floor(hours / 24);
+    if (days === 1) return "Yesterday";
+    if (days < 7) return `${days}d`;
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  };
 
   const filteredMatches = useMemo(() => {
     const list = matches.filter((m) => {
@@ -164,6 +168,13 @@ export default function MatchesPage() {
   const recentMatches = filteredMatches.filter((m) => !m.lastMessageAt && !m.unreadBy?.includes(user?.uid || ""));
   const conversations = filteredMatches.filter((m) => Boolean(m.lastMessageAt) || Boolean(m.unreadBy?.includes(user?.uid || "")));
 
+  const unreadMatchesTotal = matches.filter((m) => m.unreadBy?.includes(user?.uid || "")).length;
+  const onlineMatchesTotal = matches.filter((m) => {
+    const partnerUid = m.users.find((uid) => uid !== user?.uid);
+    const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
+    return isUserOnline(partner);
+  }).length;
+
   const { profile: myProfile } = useAppStore();
   const isFreePlan = !myProfile || myProfile.planTier === "free";
   const monthlyMatchesUsed = useMemo(() => {
@@ -186,138 +197,214 @@ export default function MatchesPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0 bg-surface">
-      {/* Title & Filters */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-black/5">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-surface">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4">
+        {/* Header Bar */}
+        <div className="flex items-center justify-between gap-4 mb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-primary">{t("title") || "Matches"}</h1>
-          </div>
-          {matches.length > 0 && (
             <div className="flex items-center gap-2">
-              <div className="relative">
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as typeof category)}
-                  className="text-[11px] font-bold uppercase tracking-wider bg-black/[0.03] rounded-full px-3 py-1.5 text-primary focus:outline-none cursor-pointer appearance-none pr-7 shadow-xs"
-                >
-                  <option value="all">{t("all") || "All"}</option>
-                  <option value="online">{t("online") || "Online"}</option>
-                  <option value="unread">{t("unread") || "Unread"}</option>
-                  <option value="new">{t("new") || "New"}</option>
-                </select>
-                <ArrowUpDown size={10} className="absolute right-3 top-1/2 -translate-y-1/2 text-primary pointer-events-none" />
-              </div>
-              <div className="relative hidden sm:block">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as "recent" | "newest" | "alpha")}
-                  className="text-[11px] font-bold uppercase tracking-wider bg-black/[0.03] rounded-full px-3 py-1.5 text-primary focus:outline-none cursor-pointer appearance-none pr-7 shadow-xs"
-                >
-                  <option value="recent">Recent Active</option>
-                  <option value="newest">Newest Match</option>
-                  <option value="alpha">Name (A-Z)</option>
-                </select>
-                <ArrowUpDown size={10} className="absolute right-3 top-1/2 -translate-y-1/2 text-primary pointer-events-none" />
-              </div>
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-primary">
+                {t("title") || "Matches"}
+              </h1>
+              {matches.length > 0 && (
+                <span className="px-2.5 py-0.5 text-xs font-bold bg-primary/10 text-primary rounded-full">
+                  {matches.length}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-primary-muted mt-0.5">{t("subtitle") || "Connect and message with your mutual matches."}</p>
+          </div>
+
+          {matches.length > 0 && (
+            <div className="relative shrink-0">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as "recent" | "newest" | "alpha")}
+                className="text-xs font-semibold bg-white border border-primary/10 rounded-xl px-3 py-2 text-primary focus:outline-none cursor-pointer appearance-none pr-8 shadow-xs hover:border-primary/20 transition-colors"
+              >
+                <option value="recent">Recent Active</option>
+                <option value="newest">Newest First</option>
+                <option value="alpha">Name (A-Z)</option>
+              </select>
+              <ArrowUpDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-primary-muted pointer-events-none" />
             </div>
           )}
-      </div>
+        </div>
 
-      <div className="max-w-2xl mx-auto pb-4 pt-1">
         {/* Free Tier Monthly Matches Status Card */}
         {isFreePlan && (
-          <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-primary/5 flex items-center justify-between gap-3 shadow-xs">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
-                <Crown size={18} />
+          <div className="mb-4 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-primary/5 border border-amber-500/20 flex items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-400 to-amber-600 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
+                <Crown size={20} />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h4 className="text-xs font-bold text-primary">{t("monthlyFreeTitle")}</h4>
-                  <span className="text-[10px] font-extrabold px-2 py-0.5 bg-amber-100 text-amber-800 rounded-full">
-                    {t("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) })}
+                  <h4 className="text-xs font-bold text-primary">{t("monthlyFreeTitle") || "Free Monthly Matches"}</h4>
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 bg-amber-100 text-amber-900 rounded-full shrink-0">
+                    {t("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) }) || `${Math.min(monthlyMatchesUsed, 3)}/3 Used`}
                   </span>
                 </div>
-                <p className="text-[11px] text-primary-muted mt-0.5">
+                <p className="text-[11px] text-primary-muted mt-0.5 truncate">
                   {monthlyMatchesUsed >= 3
-                    ? t("monthlyLimitReached")
-                    : t("monthlyRemaining", { count: 3 - monthlyMatchesUsed })}
+                    ? t("monthlyLimitReached") || "Monthly free limit reached. Upgrade to unlock unlimited matches!"
+                    : t("monthlyRemaining", { count: 3 - monthlyMatchesUsed }) || `${3 - monthlyMatchesUsed} free matches left this month.`}
                 </p>
               </div>
             </div>
             <button
               onClick={() => router.push("/premium")}
-              className="px-3.5 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-all shrink-0"
+              className="px-3.5 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-all shrink-0 active:scale-95"
             >
               Upgrade
             </button>
           </div>
         )}
 
-        {/* Search Bar */}
+        {/* Search & Filter Bar */}
         {matches.length > 0 && (
-          <div className="px-4 mb-5">
+          <div className="space-y-3 mb-5">
+            {/* Search Input */}
             <div className="relative">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-primary/40" />
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-primary-muted" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("searchPlaceholder") || "Search matches..."}
-                className="w-full pl-10 pr-10 py-2.5 bg-black/[0.03] rounded-full text-[13px] font-medium text-primary placeholder:text-primary/40 focus:outline-none focus:bg-black/[0.05] transition-all"
+                placeholder="Search matches by name, bio, or city..."
+                className="w-full pl-9 pr-9 py-2.5 bg-white border border-primary/10 rounded-xl text-xs text-primary shadow-xs focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-primary/40 hover:text-primary"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-primary-muted hover:text-primary rounded-full"
                 >
-                  <X size={14} strokeWidth={3} />
+                  <X size={14} />
                 </button>
               )}
+            </div>
+
+            {/* Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+              <button
+                onClick={() => setCategory("all")}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
+                  category === "all"
+                    ? "bg-primary text-white shadow-xs"
+                    : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"
+                }`}
+              >
+                All Matches ({matches.length})
+              </button>
+              <button
+                onClick={() => setCategory("unread")}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+                  category === "unread"
+                    ? "bg-rose-500 text-white shadow-xs"
+                    : "bg-rose-50 text-rose-600 hover:bg-rose-100"
+                }`}
+              >
+                <span>Unread</span>
+                {unreadMatchesTotal > 0 && (
+                  <span className={`px-1.5 py-0.2 text-[10px] font-extrabold rounded-full ${category === "unread" ? "bg-white text-rose-600" : "bg-rose-500 text-white"}`}>
+                    {unreadMatchesTotal}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setCategory("online")}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
+                  category === "online"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Online Now</span>
+                {onlineMatchesTotal > 0 && (
+                  <span className={`px-1.5 py-0.2 text-[10px] font-extrabold rounded-full ${category === "online" ? "bg-white text-emerald-700" : "bg-emerald-600 text-white"}`}>
+                    {onlineMatchesTotal}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setCategory("new")}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 flex items-center gap-1 ${
+                  category === "new"
+                    ? "bg-primary text-white shadow-xs"
+                    : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"
+                }`}
+              >
+                <Sparkles size={11} className={category === "new" ? "text-amber-300" : "text-amber-500"} />
+                <span>New Matches ({recentMatches.length})</span>
+              </button>
             </div>
           </div>
         )}
 
-        {/* Filters and Loading State */}
         {loading ? (
           <div className="flex justify-center py-20">
             <Loading />
           </div>
         ) : matches.length === 0 ? (
-          <div className="flex flex-col items-center py-20 text-center">
-            <div className="mb-5 w-20 h-20 flex items-center justify-center bg-primary/5 rounded-full">
-              <Sparkles size={36} className="text-primary/30" />
+          /* Empty State */
+          <div className="flex flex-col items-center justify-center py-20 text-center px-4">
+            <div className="mb-5 w-20 h-20 flex items-center justify-center bg-gradient-to-tr from-rose-500/10 via-primary/10 to-amber-500/10 rounded-full shadow-inner">
+              <Flame size={36} className="text-primary" />
             </div>
-            <h3 className="text-xl font-semibold text-primary mb-2">{t("noMatchesYet")}</h3>
-            <p className="text-sm text-primary-muted max-w-xs">{t("noMatchesDesc")}</p>
-            <button onClick={() => router.push("/")} className="mt-6 px-6 py-2.5 text-xs font-medium text-white uppercase tracking-wider bg-primary hover:bg-primary/90 transition-all rounded-xl">
-              {t("startSwiping")}
+            <h3 className="text-xl font-bold text-primary mb-1.5">{t("noMatchesYet") || "No Matches Yet"}</h3>
+            <p className="text-xs text-primary-muted max-w-xs mb-6 leading-relaxed">
+              {t("noMatchesDesc") || "Your next genuine connection is waiting. Start swiping to discover matches nearby!"}
+            </p>
+            <button
+              onClick={() => router.push("/")}
+              className="px-6 py-2.5 text-xs font-bold text-white uppercase tracking-wider bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 transition-all rounded-xl shadow-md active:scale-95 flex items-center gap-2"
+            >
+              <Flame size={14} />
+              <span>{t("startSwiping") || "Start Swiping"}</span>
             </button>
           </div>
         ) : (
           <>
-            {/* New Matches - Horizontal Scroll */}
+            {/* New Matches Carousel (Tinder Gold Style) */}
             {recentMatches.length > 0 && (
               <div className="mb-6">
-                <div className="flex items-center justify-between mb-3 px-5">
-                  <h2 className="text-[13px] font-bold text-primary">{t("newMatches")}</h2>
-                  <span className="text-[10px] text-accent font-bold uppercase tracking-wider">Instant Spark</span>
+                <div className="flex items-center justify-between mb-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <h2 className="text-xs font-bold text-primary uppercase tracking-wider">
+                      {t("newMatches") || "New Matches"}
+                    </h2>
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  </div>
+                  <span className="text-[11px] text-amber-600 font-bold flex items-center gap-1">
+                    <Sparkles size={11} /> Instant Sparks
+                  </span>
                 </div>
-                <div className="flex gap-4 overflow-x-auto pb-3 px-5 scrollbar-hide">
+
+                <div className="flex gap-4 overflow-x-auto pb-2 pt-1 scrollbar-hide">
                   {recentMatches.map((match) => {
                     const partnerUid = match.users.find((uid) => uid !== user!.uid);
                     const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
+                    const online = isUserOnline(partner);
                     return (
-                      <div key={match.id} className="relative flex flex-col items-center gap-2 shrink-0 group">
+                      <div key={match.id} className="relative flex flex-col items-center gap-1.5 shrink-0 group">
                         <button
                           onClick={() => router.push(`/chat?match=${match.id}`)}
-                          className="flex flex-col items-center gap-2"
+                          className="flex flex-col items-center gap-1.5 focus:outline-none"
                         >
                           <div className="relative">
-                            <div className="w-20 h-20 p-[3px] rounded-full bg-gradient-to-br from-rose-400 via-pink-500 to-accent group-hover:from-rose-500 group-hover:to-pink-600 transition-all duration-300 shadow-lg shadow-rose-500/20">
+                            {/* Radiant Gradient Border Ring */}
+                            <div className="w-18 h-18 sm:w-20 sm:h-20 p-[2.5px] rounded-full bg-gradient-to-tr from-rose-500 via-pink-500 to-amber-400 group-hover:scale-105 transition-transform duration-200 shadow-md shadow-rose-500/20">
                               <div className="w-full h-full rounded-full overflow-hidden bg-white p-[2px]">
                                 {partner?.photos[0] ? (
-                                  <ProfileImage src={partner.photos[0]} alt="" width={72} height={72} className="w-full h-full object-cover rounded-full" fallbackText={partner?.fullName} />
+                                  <ProfileImage
+                                    src={partner.photos[0]}
+                                    alt=""
+                                    width={72}
+                                    height={72}
+                                    className="w-full h-full object-cover rounded-full"
+                                    fallbackText={partner?.fullName}
+                                  />
                                 ) : (
                                   <div className="w-full h-full flex items-center justify-center bg-primary/5 rounded-full text-xl font-bold text-primary">
                                     {partner?.fullName?.[0] || "?"}
@@ -325,34 +412,22 @@ export default function MatchesPage() {
                                 )}
                               </div>
                             </div>
-                            {match.unreadBy.includes(user!.uid) && (
-                              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-emerald-500 rounded-full border-2 border-white shadow-sm" />
+
+                            {/* Active Online Pulse */}
+                            {online && (
+                              <span className="absolute bottom-0 right-0 w-4 h-4 bg-emerald-500 rounded-full border-2 border-white shadow-sm ring-1 ring-black/5" title="Active now" />
                             )}
-                            {partner?.verified === "verified" && (
-                              <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 flex items-center justify-center bg-blue-500 rounded-full border-2 border-white shadow-sm">
-                                <CheckCircle size={10} className="text-white" strokeWidth={3} />
+                            {partner?.verified === "verified" && !online && (
+                              <div className="absolute bottom-0 right-0 w-4.5 h-4.5 flex items-center justify-center bg-blue-500 rounded-full border-2 border-white shadow-sm">
+                                <CheckCircle size={9} className="text-white" strokeWidth={3} />
                               </div>
                             )}
                           </div>
-                          <span className="text-xs text-primary font-medium max-w-[80px] truncate text-center">
+
+                          <span className="text-xs text-primary font-bold max-w-[76px] truncate text-center leading-tight">
                             {partner?.fullName?.split(" ")[0] || t("userUnavailable")}
                           </span>
                         </button>
-
-                        {partner && (
-                          <div className="match-menu-container relative">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveDropdownMatchId(match.id);
-                              }}
-                              className="absolute top-0 right-0 p-1 text-gray-400 hover:text-primary rounded-full bg-white/80 backdrop-blur-sm shadow-sm"
-                              aria-label="Options"
-                            >
-                              <MoreVertical size={12} />
-                            </button>
-                          </div>
-                        )}
                       </div>
                     );
                   })}
@@ -362,56 +437,91 @@ export default function MatchesPage() {
 
             {/* Conversations List */}
             {conversations.length > 0 && (
-              <div className="pt-2">
-                <h2 className="px-5 mb-2 text-[13px] font-bold text-primary">{t("messages")}</h2>
-                <div className="flex flex-col">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-xs font-bold text-primary uppercase tracking-wider">
+                    {t("messages") || "Conversations"}
+                  </h2>
+                  <span className="text-[11px] text-primary-muted font-medium">
+                    {conversations.length} {conversations.length === 1 ? "chat" : "chats"}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
                   {conversations.map((match) => {
                     const partnerUid = match.users.find((uid) => uid !== user!.uid);
                     const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
                     const hasUnread = match.unreadBy.includes(user!.uid);
                     const unreadCount = match.unreadCount?.[user!.uid] || (hasUnread ? 1 : 0);
+                    const isPinned = pinnedMatchIds.includes(match.id);
+                    const online = isUserOnline(partner);
+                    const timeFormatted = formatMatchTime(match.lastMessageAt || match.createdAt);
+
                     return (
                       <div
                         key={match.id}
-                        className="relative w-full flex items-center gap-3 px-5 py-3 bg-white hover:bg-black/[0.02] active:bg-black/[0.05] transition-colors cursor-pointer"
-                        onClick={() => router.push(`/chat?match=${match.id}`)}
+                        className={`relative w-full flex items-center gap-3.5 p-3.5 bg-white border border-black/5 transition-all duration-200 group rounded-2xl ${
+                          hasUnread
+                            ? "bg-rose-50/20 border-rose-200/60 shadow-xs"
+                            : isPinned
+                            ? "bg-amber-50/20 border-amber-200/60 shadow-xs"
+                            : "hover:bg-black/[0.01] hover:border-black/10 shadow-xs"
+                        }`}
                       >
-                        <div className="flex items-center gap-3 min-w-0 flex-1 text-left">
+                        <button
+                          onClick={() => router.push(`/chat?match=${match.id}`)}
+                          className="flex items-center gap-3.5 min-w-0 flex-1 text-left focus:outline-none"
+                        >
+                          {/* Avatar */}
                           <div className="relative shrink-0">
-                            <div className="w-14 h-14 rounded-full overflow-hidden bg-primary/5">
+                            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-primary/5 border border-black/5">
                               {partner?.photos[0] ? (
-                                <ProfileImage src={partner.photos[0]} alt="" width={56} height={56} className="w-full h-full object-cover" fallbackText={partner?.fullName} />
+                                <ProfileImage
+                                  src={partner.photos[0]}
+                                  alt=""
+                                  width={56}
+                                  height={56}
+                                  className="w-full h-full object-cover"
+                                  fallbackText={partner?.fullName}
+                                />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center text-lg font-bold text-primary/40">
                                   {partner?.fullName?.[0] || "?"}
                                 </div>
                               )}
                             </div>
-                            {hasUnread && (
-                              <span className="absolute -right-0.5 -top-0.5 w-3.5 h-3.5 bg-rose-500 rounded-full border-2 border-white shadow-sm" />
+                            {online && (
+                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-sm" title="Active now" />
                             )}
-                            {isUserOnline(partner) && !hasUnread && (
-                              <span className="absolute -right-0.5 -top-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-sm" title="Active now" />
-                            )}
-                            {partner?.verified === "verified" && (
+                            {partner?.verified === "verified" && !online && (
                               <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 flex items-center justify-center bg-blue-500 rounded-full border-2 border-white shadow-sm">
-                                <CheckCircle size={8} className="text-white" strokeWidth={3} />
+                                <CheckCircle size={9} className="text-white" strokeWidth={3} />
                               </div>
                             )}
                           </div>
+
+                          {/* Message Content */}
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <h3 className={`text-sm font-semibold truncate ${hasUnread ? "text-gray-900 font-bold" : "text-primary/80"}`}>
-                                {partner?.fullName || t("userUnavailable")}
-                              </h3>
-                              {pinnedMatchIds.includes(match.id) && (
-                                <span className="text-[10px] text-amber-500 bg-amber-50 px-1.5 py-0.2 rounded-full font-bold">📌 Pinned</span>
-                              )}
-                              {partner?.age && <span className="text-xs text-primary-muted">{partner.age}</span>}
-                              {partner?.planTier !== "free" && (
-                                <Crown size={12} className="text-amber-500 shrink-0" />
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <h3 className={`text-sm truncate ${hasUnread ? "text-gray-900 font-extrabold" : "text-primary font-bold"}`}>
+                                  {partner?.fullName || t("userUnavailable")}
+                                </h3>
+                                {partner?.age && <span className="text-xs text-primary-muted font-normal">{partner.age}</span>}
+                                {partner?.planTier !== "free" && (
+                                  <Crown size={12} className="text-amber-500 shrink-0" />
+                                )}
+                                {isPinned && (
+                                  <Pin size={11} className="text-amber-500 fill-amber-500 shrink-0 rotate-45" />
+                                )}
+                              </div>
+                              {timeFormatted && (
+                                <span className={`text-[11px] shrink-0 ${hasUnread ? "text-rose-600 font-bold" : "text-primary-muted font-medium"}`}>
+                                  {timeFormatted}
+                                </span>
                               )}
                             </div>
+
                             <div className="flex items-center justify-between gap-2 mt-0.5">
                               {match.lastMessage ? (
                                 <p className={`truncate text-xs ${hasUnread ? "text-gray-900 font-semibold" : "text-primary-muted"}`}>
@@ -422,42 +532,96 @@ export default function MatchesPage() {
                                   New message received
                                 </p>
                               ) : (
-                                <p className="truncate text-xs text-primary-muted">
-                                  {t("sayHello")}
+                                <p className="truncate text-xs text-primary-muted/70">
+                                  {t("sayHello") || "Say hello!"}
                                 </p>
                               )}
+
                               {hasUnread && unreadCount > 0 && (
                                 <span className="shrink-0 min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[11px] font-bold text-white bg-gradient-to-r from-rose-500 to-pink-500 rounded-full shadow-xs">
                                   {unreadCount > 99 ? "99+" : unreadCount}
                                 </span>
                               )}
                             </div>
+
                             {partner?.location && (
-                              <p className="flex items-center gap-1 text-[10px] text-primary-muted mt-0.5">
-                                <MapPin size={10} /> {partner.location}
+                              <p className="flex items-center gap-1 text-[10px] text-primary-muted/80 mt-0.5">
+                                <MapPin size={10} className="text-rose-400" /> {partner.location}
                               </p>
                             )}
                           </div>
-                        </div>
+                        </button>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        {/* Options Menu Button */}
+                        <div className="flex items-center gap-1 shrink-0">
                           {partner && (
                             <div className="match-menu-container relative">
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setActiveDropdownMatchId(match.id);
+                                  setActiveDropdownMatchId(activeDropdownMatchId === match.id ? null : match.id);
                                 }}
-                                className="p-2 text-primary-muted hover:text-primary rounded-full hover:bg-primary/5"
+                                className="p-2 text-primary-muted hover:text-primary rounded-full hover:bg-black/5 transition-colors"
                                 aria-label="Options"
                               >
                                 <MoreVertical size={16} />
                               </button>
+
+                              {activeDropdownMatchId === match.id && (
+                                <div
+                                  className="absolute right-0 top-10 z-30 w-48 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-primary/10 py-1.5 animate-in fade-in zoom-in-95 duration-150 text-left"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    onClick={() => {
+                                      togglePinMatch(match.id);
+                                      setActiveDropdownMatchId(null);
+                                    }}
+                                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-primary hover:bg-primary/5 transition-colors"
+                                  >
+                                    <Pin size={14} className={isPinned ? "text-amber-500 fill-amber-500" : "text-gray-400"} />
+                                    <span>{isPinned ? "Unpin Conversation" : "Pin to Top"}</span>
+                                  </button>
+
+                                  <button
+                                    onClick={() => {
+                                      setInspectProfile(partner);
+                                      setActiveDropdownMatchId(null);
+                                    }}
+                                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-primary hover:bg-primary/5 transition-colors"
+                                  >
+                                    <User size={14} className="text-gray-400" />
+                                    <span>View Profile</span>
+                                  </button>
+
+                                  <button
+                                    onClick={() => {
+                                      setUnmatchTarget({ match, profile: partner });
+                                      setActiveDropdownMatchId(null);
+                                    }}
+                                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-amber-600 hover:bg-amber-50 transition-colors"
+                                  >
+                                    <UserX size={14} />
+                                    <span>Unmatch</span>
+                                  </button>
+
+                                  <button
+                                    onClick={() => {
+                                      setInspectProfile(partner);
+                                      setActiveDropdownMatchId(null);
+                                    }}
+                                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors"
+                                  >
+                                    <ShieldAlert size={14} />
+                                    <span>Report & Block</span>
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
                           <button
                             onClick={() => router.push(`/chat?match=${match.id}`)}
-                            className="p-2 text-primary/30 group-hover:text-primary transition-colors"
+                            className="p-2 text-primary/30 group-hover:text-primary transition-colors hidden sm:inline-flex"
                           >
                             <MessageCircle size={18} />
                           </button>
@@ -474,7 +638,7 @@ export default function MatchesPage() {
         {/* 2-Step Unmatch Confirmation Modal */}
         {unmatchTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setUnmatchTarget(null)}>
-            <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl text-center animate-in fade-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
               <div className="w-14 h-14 mx-auto rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mb-3">
                 <UserX size={24} />
               </div>
@@ -523,80 +687,6 @@ export default function MatchesPage() {
               setInspectProfile(null);
             }}
           />
-        )}
-
-        {/* Native Action Sheet for Match Options */}
-        {optionsContext && optionsContext.partner && (
-          <div className="fixed inset-0 z-50 flex flex-col justify-end">
-            <div 
-              className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200" 
-              onClick={() => setActiveDropdownMatchId(null)}
-            />
-            <div className="bg-white w-full rounded-t-3xl pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-bottom-full duration-300 shadow-2xl relative z-10 border-t border-black/5">
-              <div className="w-12 h-1 bg-gray-200 rounded-full mx-auto mt-3 mb-4" />
-              
-              <div className="px-6 pb-2 text-center">
-                <div className="w-16 h-16 rounded-full bg-primary/5 mx-auto mb-2 overflow-hidden">
-                  {optionsContext.partner.photos?.[0] ? (
-                    <ProfileImage src={optionsContext.partner.photos[0]} alt="" width={64} height={64} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xl font-bold text-primary/40">
-                      {optionsContext.partner.fullName?.[0]}
-                    </div>
-                  )}
-                </div>
-                <h3 className="text-lg font-bold text-primary">{optionsContext.partner.fullName}</h3>
-                <p className="text-xs text-primary-muted">Match Options</p>
-              </div>
-
-              <div className="px-4 pb-6 mt-4 flex flex-col gap-1">
-                <button
-                  onClick={() => togglePinMatch(optionsContext.match.id)}
-                  className="w-full flex items-center gap-3 px-4 py-4 rounded-xl text-sm font-semibold text-primary hover:bg-black/5 transition-colors active:bg-black/10"
-                >
-                  <Pin size={18} className={pinnedMatchIds.includes(optionsContext.match.id) ? "text-amber-500 fill-amber-500" : "text-gray-400"} />
-                  <span>{pinnedMatchIds.includes(optionsContext.match.id) ? "Unpin Match" : "Pin to Top"}</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setInspectProfile(optionsContext.partner || null);
-                    setActiveDropdownMatchId(null);
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-4 rounded-xl text-sm font-semibold text-primary hover:bg-black/5 transition-colors active:bg-black/10"
-                >
-                  <User size={18} className="text-gray-400" />
-                  <span>View Full Profile</span>
-                </button>
-
-                <div className="h-px w-full bg-gray-100 my-1" />
-
-                <button
-                  onClick={() => {
-                    if (optionsContext.partner) {
-                      setUnmatchTarget({ match: optionsContext.match, profile: optionsContext.partner });
-                    }
-                    setActiveDropdownMatchId(null);
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-4 rounded-xl text-sm font-semibold text-amber-600 hover:bg-amber-50 transition-colors active:bg-amber-100"
-                >
-                  <UserX size={18} />
-                  <span>Unmatch Conversation</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setInspectProfile(optionsContext.partner || null);
-                    setActiveDropdownMatchId(null);
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-4 rounded-xl text-sm font-semibold text-rose-500 hover:bg-rose-50 transition-colors active:bg-rose-100"
-                >
-                  <ShieldAlert size={18} />
-                  <span>Report & Block</span>
-                </button>
-              </div>
-            </div>
-          </div>
         )}
       </div>
     </div>
