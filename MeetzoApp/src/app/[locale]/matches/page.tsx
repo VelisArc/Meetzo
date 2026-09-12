@@ -198,21 +198,21 @@ export default function MatchesPage() {
 
   return (
     <div className="min-h-0 min-w-0 w-full max-w-full overflow-x-hidden flex-1 overflow-y-auto bg-surface">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4">
+      <div className="w-full max-w-3xl mx-auto px-3.5 sm:px-6 py-4 min-w-0">
         {/* Header Bar */}
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-primary">
+        <div className="flex items-center justify-between gap-3 mb-4 min-w-0">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-primary truncate">
                 {t("title") || "Matches"}
               </h1>
               {matches.length > 0 && (
-                <span className="px-2.5 py-0.5 text-xs font-bold bg-primary/10 text-primary rounded-full">
+                <span className="px-2 py-0.5 text-xs font-bold bg-primary/10 text-primary rounded-full shrink-0">
                   {matches.length}
                 </span>
               )}
             </div>
-            <p className="text-xs text-primary-muted mt-0.5">{t("subtitle") || "Connect and message with your mutual matches."}</p>
+            <p className="text-xs text-primary-muted mt-0.5 truncate">{t("subtitle") || "Connect and message with your mutual matches."}</p>
           </div>
 
           {matches.length > 0 && (
@@ -220,28 +220,28 @@ export default function MatchesPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as "recent" | "newest" | "alpha")}
-                className="text-xs font-semibold bg-white border border-primary/10 rounded-xl px-3 py-2 text-primary focus:outline-none cursor-pointer appearance-none pr-8 shadow-xs hover:border-primary/20 transition-colors"
+                className="text-xs font-semibold bg-white border border-primary/10 rounded-xl px-2.5 sm:px-3 py-2 text-primary focus:outline-none cursor-pointer appearance-none pr-7 sm:pr-8 shadow-xs hover:border-primary/20 transition-colors max-w-[125px] sm:max-w-none truncate"
               >
                 <option value="recent">Recent Active</option>
                 <option value="newest">Newest First</option>
                 <option value="alpha">Name (A-Z)</option>
               </select>
-              <ArrowUpDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-primary-muted pointer-events-none" />
+              <ArrowUpDown size={12} className="absolute right-2 sm:right-2.5 top-1/2 -translate-y-1/2 text-primary-muted pointer-events-none" />
             </div>
           )}
         </div>
 
         {/* Free Tier Monthly Matches Status Card */}
         {isFreePlan && (
-          <div className="mb-4 p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-primary/5 border border-amber-500/20 flex items-center justify-between gap-3 shadow-xs">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-400 to-amber-600 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
-                <Crown size={20} />
+          <div className="mb-4 p-3 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-primary/5 border border-amber-500/20 flex items-center justify-between gap-2.5 sm:gap-3 shadow-xs min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-amber-400 to-amber-600 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
+                <Crown size={18} />
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h4 className="text-xs font-bold text-primary">{t("monthlyFreeTitle") || "Free Monthly Matches"}</h4>
-                  <span className="text-[10px] font-extrabold px-2 py-0.5 bg-amber-100 text-amber-900 rounded-full shrink-0">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
+                  <h4 className="text-xs font-bold text-primary truncate">{t("monthlyFreeTitle") || "Free Monthly Matches"}</h4>
+                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 bg-amber-100 text-amber-900 rounded-full shrink-0">
                     {t("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) }) || `${Math.min(monthlyMatchesUsed, 3)}/3 Used`}
                   </span>
                 </div>
@@ -254,7 +254,7 @@ export default function MatchesPage() {
             </div>
             <button
               onClick={() => router.push("/premium")}
-              className="px-3.5 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-all shrink-0 active:scale-95"
+              className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-all shrink-0 active:scale-95"
             >
               Upgrade
             </button>
@@ -381,7 +381,7 @@ export default function MatchesPage() {
                   </span>
                 </div>
 
-                <div className="flex gap-4 overflow-x-auto pb-2 pt-1 scrollbar-hide">
+                <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 pt-1 scrollbar-hide w-full min-w-0">
                   {recentMatches.map((match) => {
                     const partnerUid = match.users.find((uid) => uid !== user!.uid);
                     const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
@@ -460,7 +460,7 @@ export default function MatchesPage() {
                     return (
                       <div
                         key={match.id}
-                        className={`relative w-full flex items-center gap-3.5 p-3.5 bg-white border border-black/5 transition-all duration-200 group rounded-2xl ${
+                        className={`relative w-full min-w-0 max-w-full flex items-center gap-2.5 sm:gap-3.5 p-3 sm:p-3.5 bg-white border border-black/5 transition-all duration-200 group rounded-2xl ${
                           hasUnread
                             ? "bg-rose-50/20 border-rose-200/60 shadow-xs"
                             : isPinned
@@ -470,11 +470,11 @@ export default function MatchesPage() {
                       >
                         <button
                           onClick={() => router.push(`/chat?match=${match.id}`)}
-                          className="flex items-center gap-3.5 min-w-0 flex-1 text-left focus:outline-none"
+                          className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1 text-left focus:outline-none overflow-hidden"
                         >
                           {/* Avatar */}
                           <div className="relative shrink-0">
-                            <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-primary/5 border border-black/5">
+                            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden bg-primary/5 border border-black/5">
                               {partner?.photos[0] ? (
                                 <ProfileImage
                                   src={partner.photos[0]}
@@ -491,23 +491,23 @@ export default function MatchesPage() {
                               )}
                             </div>
                             {online && (
-                              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 rounded-full border-2 border-white shadow-sm" title="Active now" />
+                              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white shadow-sm" title="Active now" />
                             )}
                             {partner?.verified === "verified" && !online && (
-                              <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 flex items-center justify-center bg-blue-500 rounded-full border-2 border-white shadow-sm">
+                              <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 flex items-center justify-center bg-blue-500 rounded-full border-2 border-white shadow-sm">
                                 <CheckCircle size={9} className="text-white" strokeWidth={3} />
                               </div>
                             )}
                           </div>
 
                           {/* Message Content */}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 min-w-0">
+                          <div className="min-w-0 flex-1 overflow-hidden">
+                            <div className="flex items-center justify-between gap-1.5 min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                                 <h3 className={`text-sm truncate ${hasUnread ? "text-gray-900 font-extrabold" : "text-primary font-bold"}`}>
                                   {partner?.fullName || t("userUnavailable")}
                                 </h3>
-                                {partner?.age && <span className="text-xs text-primary-muted font-normal">{partner.age}</span>}
+                                {partner?.age && <span className="text-xs text-primary-muted font-normal shrink-0">{partner.age}</span>}
                                 {partner?.planTier !== "free" && (
                                   <Crown size={12} className="text-amber-500 shrink-0" />
                                 )}
@@ -522,17 +522,17 @@ export default function MatchesPage() {
                               )}
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 mt-0.5">
+                            <div className="flex items-center justify-between gap-1.5 mt-0.5 min-w-0">
                               {match.lastMessage ? (
-                                <p className={`truncate text-xs ${hasUnread ? "text-gray-900 font-semibold" : "text-primary-muted"}`}>
+                                <p className={`truncate text-xs min-w-0 flex-1 ${hasUnread ? "text-gray-900 font-semibold" : "text-primary-muted"}`}>
                                   {match.lastMessage}
                                 </p>
                               ) : hasUnread ? (
-                                <p className="truncate text-xs text-rose-600 font-semibold flex items-center gap-1">
+                                <p className="truncate text-xs text-rose-600 font-semibold flex items-center gap-1 min-w-0 flex-1">
                                   New message received
                                 </p>
                               ) : (
-                                <p className="truncate text-xs text-primary-muted/70">
+                                <p className="truncate text-xs text-primary-muted/70 min-w-0 flex-1">
                                   {t("sayHello") || "Say hello!"}
                                 </p>
                               )}
@@ -545,15 +545,15 @@ export default function MatchesPage() {
                             </div>
 
                             {partner?.location && (
-                              <p className="flex items-center gap-1 text-[10px] text-primary-muted/80 mt-0.5">
-                                <MapPin size={10} className="text-rose-400" /> {partner.location}
+                              <p className="flex items-center gap-1 text-[10px] text-primary-muted/80 mt-0.5 truncate">
+                                <MapPin size={10} className="text-rose-400 shrink-0" /> <span className="truncate">{partner.location}</span>
                               </p>
                             )}
                           </div>
                         </button>
 
                         {/* Options Menu Button */}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center shrink-0">
                           {partner && (
                             <div className="match-menu-container relative">
                               <button
@@ -561,7 +561,7 @@ export default function MatchesPage() {
                                   e.stopPropagation();
                                   setActiveDropdownMatchId(activeDropdownMatchId === match.id ? null : match.id);
                                 }}
-                                className="p-2 text-primary-muted hover:text-primary rounded-full hover:bg-black/5 transition-colors"
+                                className="p-1.5 sm:p-2 text-primary-muted hover:text-primary rounded-full hover:bg-black/5 transition-colors"
                                 aria-label="Options"
                               >
                                 <MoreVertical size={16} />
@@ -569,7 +569,7 @@ export default function MatchesPage() {
 
                               {activeDropdownMatchId === match.id && (
                                 <div
-                                  className="absolute right-0 top-10 z-30 w-48 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-primary/10 py-1.5 animate-in fade-in zoom-in-95 duration-150 text-left"
+                                  className="absolute right-0 top-9 sm:top-10 z-30 w-44 sm:w-48 bg-white/95 backdrop-blur-xl rounded-2xl shadow-xl border border-primary/10 py-1.5 animate-in fade-in zoom-in-95 duration-150 text-left"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <button

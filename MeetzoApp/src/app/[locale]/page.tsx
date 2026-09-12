@@ -8,7 +8,7 @@ import { useAppStore } from "@/lib/store";
 import { useFiltersStore, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { discoverProfiles, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset } from "@/lib/database";
 import { playSound } from "@/lib/sound";
-import SwipeCard from "@/components/SwipeCard";
+import SwipeCard, { type SwipeCardRef } from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
 import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
@@ -37,6 +37,7 @@ export default function DiscoverPage() {
   const [complimentSending, setComplimentSending] = useState(false);
   const [complimentError, setComplimentError] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
+  const topCardRef = useRef<SwipeCardRef | null>(null);
 
   // Stable scalar profile values to prevent infinite re-render loops
   const profileUid = storeProfile?.uid;
@@ -169,6 +170,14 @@ export default function DiscoverPage() {
     if (!user || profiles.length === 0) return;
     await swipeProfile(profiles[profiles.length - 1], action);
   }, [user, profiles, swipeProfile]);
+
+  const handleActionButtonSwipe = (action: "like" | "pass" | "super_like") => {
+    if (topCardRef.current) {
+      topCardRef.current.swipe(action);
+    } else {
+      void handleSwipe(action);
+    }
+  };
 
   const handleOpenCompliment = (target: UserProfile) => {
     setComplimentTarget(target);
@@ -317,7 +326,7 @@ export default function DiscoverPage() {
     <div className="flex-1 min-h-0 w-full overflow-hidden flex flex-col bg-surface-muted lg:bg-surface">
       {/* Card Stack - Fills Screen Vertically */}
       <div className="min-h-0 flex-1 px-3 sm:px-4 pt-1 sm:pt-2 pb-1 flex items-center justify-center">
-        <div className="relative h-full min-h-0 w-full max-w-[440px] md:max-w-[460px] mx-auto" style={{ perspective: "1200px" }}>
+        <div className="relative h-full min-h-0 w-full max-w-[440px] md:max-w-[460px] mx-auto">
           {profiles.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center p-6 bg-white/60 backdrop-blur-sm rounded-3xl shadow-sm border border-primary/10">
               <div className="mb-5 h-20 w-20 flex items-center justify-center bg-gradient-to-br from-amber-400/20 to-primary/10 rounded-full">
@@ -343,15 +352,21 @@ export default function DiscoverPage() {
               </div>
             </div>
           ) : (
-            profiles.slice(-3).map((p, index, arr) => (
-              <SwipeCard
-                key={p.uid}
-                profile={p}
-                onSwipe={handleSwipe}
-                isTop={index === arr.length - 1}
-                onTap={() => setDetailProfile(p)}
-              />
-            ))
+            profiles.slice(-3).map((p, index, arr) => {
+              const isTop = index === arr.length - 1;
+              const stackIndex = arr.length - 1 - index;
+              return (
+                <SwipeCard
+                  key={p.uid}
+                  ref={isTop ? topCardRef : null}
+                  profile={p}
+                  onSwipe={handleSwipe}
+                  isTop={isTop}
+                  stackIndex={stackIndex}
+                  onTap={() => setDetailProfile(p)}
+                />
+              );
+            })
           )}
         </div>
       </div>
@@ -363,7 +378,7 @@ export default function DiscoverPage() {
           <ActionButton
             icon={<X size={22} strokeWidth={2.5} />}
             label={t("actionPass")}
-            onClick={() => handleSwipe("pass")}
+            onClick={() => handleActionButtonSwipe("pass")}
             className="h-13 w-13 bg-white text-rose-500 shadow-[0_4px_14px_rgba(244,63,94,0.18)] hover:scale-105 active:scale-90 border border-rose-100"
           />
 
@@ -379,7 +394,7 @@ export default function DiscoverPage() {
           <ActionButton
             icon={<Star size={19} strokeWidth={2.5} />}
             label={t("actionSuperLike")}
-            onClick={() => handleSwipe("super_like")}
+            onClick={() => handleActionButtonSwipe("super_like")}
             className="h-11 w-11 bg-white text-blue-500 shadow-[0_4px_12px_rgba(59,130,246,0.15)] hover:scale-105 active:scale-90 border border-blue-100"
           />
 
@@ -387,7 +402,7 @@ export default function DiscoverPage() {
           <ActionButton
             icon={<Heart size={26} strokeWidth={2.5} fill="currentColor" />}
             label={t("like")}
-            onClick={() => handleSwipe("like")}
+            onClick={() => handleActionButtonSwipe("like")}
             className="h-15 w-15 bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-[0_6px_20px_rgba(16,185,129,0.35)] hover:scale-105 active:scale-90"
           />
 

@@ -18,7 +18,7 @@ function WrapperContent({ children }: { children: React.ReactNode }) {
     : "pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0";
 
   return (
-    <div className={`flex-1 min-h-0 ${isFullViewportRoute ? "overflow-hidden" : "overflow-y-auto"} flex flex-col overscroll-none ${paddingClass}`}>
+    <div className={`flex-1 min-h-0 min-w-0 w-full max-w-full overflow-x-hidden ${isFullViewportRoute ? "overflow-hidden" : "overflow-y-auto"} flex flex-col overscroll-none ${paddingClass}`}>
       {children}
     </div>
   );

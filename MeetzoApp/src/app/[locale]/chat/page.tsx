@@ -12,15 +12,44 @@ import { isRecentlySeen } from "@/lib/lastSeen";
 import ChatWindow from "@/components/ChatWindow";
 import ProfileImage from "@/components/ProfileImage";
 import { Loading } from "@/components/Loading";
-import { MessageCircle, Search, Crown } from "lucide-react";
+import { MessageCircle, Search, Crown, Sparkles, ShieldCheck } from "lucide-react";
 import type { UserProfile } from "@/types";
+
+function formatMessageTime(isoString?: string | null): string {
+  if (!isoString) return "";
+  try {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return "";
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+    if (diffMs < 60 * 1000) {
+      return "Just now";
+    }
+    if (d.toDateString() === now.toDateString()) {
+      return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (d.toDateString() === yesterday.toDateString()) {
+      return "Yesterday";
+    }
+    if (diffDays < 7) {
+      return d.toLocaleDateString([], { weekday: "short" });
+    }
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  } catch {
+    return "";
+  }
+}
 
 function ChatContent() {
   const t = useTranslations("chat");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
-  const { matches, setActiveMatch, setActiveMatchId, addMessage } = useAppStore();
+  const { matches, setActiveMatch, setActiveMatchId, addMessage, messages } = useAppStore();
   const [partnerProfiles, setPartnerProfiles] = useState<Map<string, UserProfile>>(new Map());
   const [onlineMap, setOnlineMap] = useState<Record<string, boolean>>({});
   const [selectedMatchId, setSelectedMatchIdState] = useState<string | null>(searchParams.get("match"));
@@ -233,66 +262,109 @@ function ChatContent() {
               const isOnline = partnerUid
                 ? onlineMap[partnerUid] === true || isRecentlySeen(partner?.lastSeenAt)
                 : false;
+              const storedMsgs = messages.get(match.id) || [];
+              const calculatedUnread = storedMsgs.filter((m) => m.senderUid !== user!.uid && !m.read).length;
+              const unreadCount = calculatedUnread > 0 ? calculatedUnread : (hasUnread ? 1 : 0);
+
               return (
                 <button
                   key={match.id}
                   onClick={() => setSelectedMatchId(match.id)}
-                  className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${
+                  className={`w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-all duration-150 border-b border-gray-100/80 hover:bg-gray-50/80 active:bg-gray-100/70 ${
                     isActive
-                      ? "bg-primary/10 border-l-4 border-primary"
+                      ? "bg-rose-50/50 border-l-4 border-l-rose-500 pl-3"
                       : hasUnread
-                        ? "bg-rose-50/60 hover:bg-rose-50 border-l-4 border-rose-500"
-                        : "hover:bg-gray-50"
+                        ? "bg-rose-50/30 border-l-4 border-l-rose-400 pl-3"
+                        : ""
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="relative shrink-0">
-                      <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-100">
-                        {partner?.photos[0] ? (
-                          <ProfileImage src={partner.photos[0]} alt="" width={48} height={48} className="w-full h-full object-cover" fallbackText={partner?.fullName} />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-lg font-bold text-gray-400">{partner?.fullName?.[0] || "?"}</div>
+                  {/* Avatar with Online/Offline Indicator */}
+                  <div className="relative shrink-0">
+                    <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-white shadow-xs bg-gray-100 flex items-center justify-center">
+                      {partner?.photos[0] ? (
+                        <ProfileImage
+                          src={partner.photos[0]}
+                          alt={partner?.fullName || "User"}
+                          width={48}
+                          height={48}
+                          className="w-full h-full object-cover"
+                          fallbackText={partner?.fullName}
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-lg font-bold text-gray-400 bg-gradient-to-br from-gray-100 to-gray-200">
+                          {partner?.fullName?.[0] || "?"}
+                        </div>
+                      )}
+                    </div>
+                    {isOnline && (
+                      <span className="absolute bottom-0 right-0 flex h-3.5 w-3.5">
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                        <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white" />
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Details */}
+                  <div className="min-w-0 flex-1">
+                    {/* Row 1: Name + Age + Badges on Left, Message Timestamp on Right */}
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className={`text-[15px] leading-tight truncate ${hasUnread ? "font-bold text-gray-900" : "font-semibold text-gray-800"}`}>
+                          {partner?.fullName || t("userUnavailable")}
+                        </span>
+                        {partner?.age && (
+                          <span className="text-[13px] font-medium text-gray-400 shrink-0">
+                            {partner.age}
+                          </span>
+                        )}
+                        {partner?.planTier && partner.planTier !== "free" && (
+                          <Crown size={12} className="text-amber-500 fill-amber-500 shrink-0" />
+                        )}
+                        {partner?.verified === "verified" && (
+                          <ShieldCheck size={13} className="text-blue-500 fill-blue-100 shrink-0" />
                         )}
                       </div>
-                      {isOnline && (
-                        <span className="absolute bottom-0 right-0 flex h-3.5 w-3.5">
-                          <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-                          <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white" />
+                      {match.lastMessageAt && (
+                        <span className={`text-[11px] font-medium shrink-0 tracking-tight ${hasUnread ? "text-rose-500 font-semibold" : "text-gray-400"}`}>
+                          {formatMessageTime(match.lastMessageAt)}
                         </span>
                       )}
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <span className={`text-sm truncate ${hasUnread ? "font-bold text-gray-900" : "font-medium text-gray-700"}`}>
-                            {partner?.fullName || t("userUnavailable")}
-                          </span>
-                          {partner?.planTier !== "free" && <Crown size={10} className="text-amber-500 shrink-0" />}
-                        </div>
-                        {partner?.age && <span className="text-xs text-gray-400 shrink-0">{partner.age}</span>}
-                      </div>
+
+                    {/* Row 2: Message preview on Left, Unread badge on Right */}
+                    <div className="flex items-center justify-between gap-2">
                       {typingMatchIds[match.id] ? (
-                        <p className="text-xs truncate mt-0.5 text-primary font-medium flex items-center gap-1.5">
+                        <p className="text-xs truncate text-primary font-medium flex items-center gap-1.5">
                           <span className="flex gap-0.5">
-                            <span className="w-1 h-1 rounded-full bg-primary animate-typing-dot" style={{ animationDelay: "0ms" }} />
-                            <span className="w-1 h-1 rounded-full bg-primary animate-typing-dot" style={{ animationDelay: "150ms" }} />
-                            <span className="w-1 h-1 rounded-full bg-primary animate-typing-dot" style={{ animationDelay: "300ms" }} />
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
                           </span>
                           {t("typing")}
                         </p>
-                      ) : (
-                        <p className={`text-xs truncate mt-0.5 ${hasUnread ? "text-gray-900 font-semibold" : "text-gray-400"}`}>
-                          {match.lastMessage || t("newMatch")}
+                      ) : match.lastMessage ? (
+                        <p className={`text-xs truncate ${hasUnread ? "text-gray-900 font-semibold" : "text-gray-500"}`}>
+                          {match.lastMessage}
                         </p>
+                      ) : hasUnread ? (
+                        <p className="text-xs truncate text-rose-600 font-semibold flex items-center gap-1">
+                          New message received
+                        </p>
+                      ) : (
+                        <p className="text-xs truncate text-primary/80 font-medium flex items-center gap-1">
+                          <Sparkles size={11} className="text-primary shrink-0" />
+                          {t("newMatch")}
+                        </p>
+                      )}
+
+                      {/* Unread count pill badge */}
+                      {hasUnread && unreadCount > 0 && (
+                        <span className="shrink-0 min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[11px] font-bold text-white bg-gradient-to-r from-rose-500 to-pink-500 rounded-full shadow-xs">
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
                       )}
                     </div>
                   </div>
-
-                  {hasUnread && (
-                    <div className="shrink-0 flex items-center justify-center">
-                      <span className="flex h-2.5 w-2.5 rounded-full bg-rose-500 ring-4 ring-rose-100" />
-                    </div>
-                  )}
                 </button>
               );
             })
@@ -312,12 +384,17 @@ function ChatContent() {
             onNewMessage={(msg) => addMessage(currentMatch.id, msg)}
           />
         ) : (
-          <div className="hidden md:flex flex-1 flex-col items-center justify-center bg-gray-50/50 pb-8">
-            <div className="w-20 h-20 rounded-full bg-primary/5 flex items-center justify-center mb-4">
-              <MessageCircle size={32} className="text-primary/20" />
+          <div className="hidden md:flex flex-1 flex-col items-center justify-center bg-gradient-to-b from-gray-50/60 to-gray-100/40 p-8 text-center select-none pb-8">
+            <div className="relative mb-6">
+              <div className="w-24 h-24 rounded-3xl bg-gradient-to-tr from-rose-500/10 via-primary/10 to-amber-500/10 border border-primary/15 flex items-center justify-center shadow-inner">
+                <MessageCircle size={38} className="text-primary" />
+              </div>
+              <div className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-white shadow-md flex items-center justify-center text-primary">
+                <Sparkles size={14} />
+              </div>
             </div>
-            <h3 className="text-lg font-semibold text-gray-900">{t("selectConversation")}</h3>
-            <p className="mt-1 text-sm text-gray-400">{t("selectHint")}</p>
+            <h3 className="text-xl font-bold text-gray-900 tracking-tight">{t("selectConversation")}</h3>
+            <p className="mt-2 text-sm text-gray-500 max-w-sm leading-relaxed">{t("selectHint")}</p>
           </div>
         )}
       </div>

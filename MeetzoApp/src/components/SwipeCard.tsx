@@ -1,67 +1,102 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
+import { motion, useMotionValue, useTransform, animate, type PanInfo } from "framer-motion";
 import { MapPin, Briefcase, CheckCircle, Crown, GraduationCap, Info, ChevronRight, ChevronLeft } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
+
+export interface SwipeCardRef {
+  swipe: (action: "like" | "pass" | "super_like") => void;
+}
 
 interface SwipeCardProps {
   profile: UserProfile;
   onSwipe: (action: "like" | "pass" | "super_like") => void;
   isTop: boolean;
+  stackIndex?: number;
   onTap?: () => void;
 }
 
-export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardProps) {
+const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
+  { profile, onSwipe, isTop, stackIndex = 0, onTap },
+  ref
+) {
   const t = useTranslations("discover");
   const tc = useTranslations("common");
-  const [exitX, setExitX] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
-  const [imageReady, setImageReady] = useState(false);
-  const constraintsRef = useRef(null);
   const isDragging = useRef(false);
-  const didSwipe = useRef(false);
+  const isExiting = useRef(false);
 
-  const photos = (profile.photos && profile.photos.length > 0) ? profile.photos : [];
+  const photos = profile.photos && profile.photos.length > 0 ? profile.photos : [];
   const currentPhoto = photos[photoIndex] || photos[0];
 
   const x = useMotionValue(0);
-  const rotate = useTransform(x, [-300, 0, 300], [-15, 0, 15]);
-  const likeOpacity = useTransform(x, [0, 100], [0, 1]);
-  const passOpacity = useTransform(x, [-100, 0], [1, 0]);
-  const scale = useTransform(x, [-300, 0, 300], [0.95, 1, 0.95]);
+  const rotate = useTransform(x, [-300, 0, 300], [-14, 0, 14]);
+  const likeOpacity = useTransform(x, [15, 80], [0, 1]);
+  const passOpacity = useTransform(x, [-80, -15], [1, 0]);
 
   useEffect(() => {
-    didSwipe.current = false;
+    isExiting.current = false;
+    isDragging.current = false;
+    x.set(0);
     setPhotoIndex(0);
-  }, [profile.uid]);
+  }, [profile.uid, x]);
 
-  useEffect(() => {
-    setImageReady(false);
-  }, [currentPhoto]);
+  const triggerExit = useCallback(
+    (action: "like" | "pass" | "super_like") => {
+      if (isExiting.current) return;
+      isExiting.current = true;
+      const exitDist = typeof window !== "undefined" ? Math.max(window.innerWidth, 600) : 600;
+      const targetX = action === "pass" ? -exitDist : exitDist;
+
+      animate(x, targetX, {
+        duration: 0.22,
+        ease: "easeOut",
+        onComplete: () => {
+          onSwipe(action);
+        },
+      });
+    },
+    [onSwipe, x]
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      swipe: (action) => triggerExit(action),
+    }),
+    [triggerExit]
+  );
 
   const handleDragStart = () => {
     isDragging.current = true;
   };
 
   const handleDragEnd = (_: unknown, info: PanInfo) => {
-    setTimeout(() => { isDragging.current = false; }, 120);
-    const threshold = 80;
-    if (info.offset.x > threshold) {
-      didSwipe.current = true;
-      setExitX(500);
-      onSwipe("like");
-    } else if (info.offset.x < -threshold) {
-      didSwipe.current = true;
-      setExitX(-500);
-      onSwipe("pass");
+    if (isExiting.current) return;
+    const threshold = 85;
+    const velocityThreshold = 400;
+
+    if (info.offset.x > threshold || (info.offset.x > 25 && info.velocity.x > velocityThreshold)) {
+      triggerExit("like");
+    } else if (info.offset.x < -threshold || (info.offset.x < -25 && info.velocity.x < -velocityThreshold)) {
+      triggerExit("pass");
+    } else {
+      animate(x, 0, {
+        type: "spring",
+        stiffness: 400,
+        damping: 30,
+      });
+      setTimeout(() => {
+        isDragging.current = false;
+      }, 100);
     }
   };
 
   const handlePrevPhoto = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isDragging.current || didSwipe.current) return;
+    if (isDragging.current || isExiting.current) return;
     if (photos.length > 1) {
       setPhotoIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1));
     }
@@ -69,7 +104,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
 
   const handleNextPhoto = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (isDragging.current || didSwipe.current) return;
+    if (isDragging.current || isExiting.current) return;
     if (photos.length > 1) {
       setPhotoIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0));
     }
@@ -77,44 +112,57 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
 
   const handleInfoTap = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!isDragging.current && !didSwipe.current) {
+    if (!isDragging.current && !isExiting.current) {
       onTap?.();
     }
   };
 
+  // Stack depth transforms
+  const targetScale = stackIndex === 0 ? 1 : stackIndex === 1 ? 0.96 : 0.92;
+  const targetY = stackIndex === 0 ? 0 : stackIndex === 1 ? 8 : 16;
+  const zIndex = stackIndex === 0 ? 30 : stackIndex === 1 ? 20 : 10;
+
   return (
     <motion.div
-      ref={constraintsRef}
-      className={`absolute inset-0 select-none ${isTop ? "z-10" : "z-0"}`}
-      style={{ x, rotate, scale }}
+      className={`absolute inset-0 select-none touch-none will-change-transform ${
+        isTop ? "pointer-events-auto" : "pointer-events-none"
+      }`}
+      style={{
+        zIndex,
+        x: isTop ? x : 0,
+        rotate: isTop ? rotate : 0,
+      }}
+      animate={{
+        scale: targetScale,
+        y: targetY,
+      }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
       drag={isTop ? "x" : false}
       dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={0.7}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      animate={{ x: exitX }}
-      transition={{ type: "spring", damping: 25, stiffness: 300 }}
     >
-      <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-zinc-800 to-zinc-950 rounded-3xl sm:rounded-[2rem] shadow-2xl shadow-black/20 border border-white/10 flex flex-col justify-between">
+      <div className="relative h-full w-full overflow-hidden bg-[#18161B] rounded-3xl sm:rounded-[2rem] shadow-2xl shadow-black/25 border border-white/10 flex flex-col justify-between">
         {/* Full Bleed Profile Photo */}
-        <div className="absolute inset-0 z-0 overflow-hidden">
+        <div className="absolute inset-0 z-0 overflow-hidden bg-[#1f1d24]">
           {currentPhoto ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={currentPhoto}
               alt={profile.fullName}
-              onLoad={() => setImageReady(true)}
-              onError={() => setImageReady(true)}
-              className={`w-full h-full object-cover object-center select-none pointer-events-none transition-opacity duration-300 ${imageReady ? "opacity-100" : "opacity-0"}`}
+              className="w-full h-full object-cover object-center select-none pointer-events-none"
               draggable={false}
+              loading="eager"
             />
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center">
               <span className="text-8xl font-bold text-white/20">{profile.fullName[0]}</span>
             </div>
           )}
-          {/* Luxury 3-Stop Gradient Overlay: transparent top, cinematic dark bottom */}
+          {/* Luxury Alpha Gradients */}
           <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent via-25% to-transparent pointer-events-none" />
-          <div className="absolute inset-x-0 bottom-0 h-[65%] bg-gradient-to-t from-black/95 via-black/50 via-45% to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-[65%] bg-gradient-to-t from-black/95 via-black/55 via-45% to-transparent pointer-events-none" />
         </div>
 
         {/* Top Header: Multi-Photo Segment Indicators & Swipe Stamps */}
@@ -128,7 +176,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
                   className={`h-1 flex-1 rounded-full transition-all duration-200 ${
                     i === photoIndex
                       ? "bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"
-                      : "bg-white/35 backdrop-blur-xs"
+                      : "bg-white/40"
                   }`}
                 />
               ))}
@@ -139,7 +187,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
           {isTop && (
             <>
               <motion.div
-                className="absolute top-7 left-5 border-[3.5px] border-emerald-400 px-4 py-1 -rotate-12 rounded-xl backdrop-blur-xs shadow-lg"
+                className="absolute top-7 left-5 border-[3.5px] border-emerald-400 bg-black/40 px-4 py-1 -rotate-12 rounded-xl shadow-lg pointer-events-none"
                 style={{ opacity: likeOpacity }}
               >
                 <span className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-wider uppercase">
@@ -147,7 +195,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
                 </span>
               </motion.div>
               <motion.div
-                className="absolute top-7 right-5 border-[3.5px] border-rose-500 px-4 py-1 rotate-12 rounded-xl backdrop-blur-xs shadow-lg"
+                className="absolute top-7 right-5 border-[3.5px] border-rose-500 bg-black/40 px-4 py-1 rotate-12 rounded-xl shadow-lg pointer-events-none"
                 style={{ opacity: passOpacity }}
               >
                 <span className="text-2xl sm:text-3xl font-black text-rose-500 tracking-wider uppercase">
@@ -166,7 +214,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
               onClick={handlePrevPhoto}
               title="Previous photo"
             >
-              <span className="opacity-0 group-hover:opacity-60 transition-opacity p-1.5 rounded-full bg-black/40 text-white backdrop-blur-xs hidden sm:inline-flex">
+              <span className="opacity-0 group-hover:opacity-80 transition-opacity p-1.5 rounded-full bg-black/50 text-white hidden sm:inline-flex">
                 <ChevronLeft size={18} />
               </span>
             </div>
@@ -175,7 +223,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
               onClick={handleNextPhoto}
               title="Next photo"
             >
-              <span className="opacity-0 group-hover:opacity-60 transition-opacity p-1.5 rounded-full bg-black/40 text-white backdrop-blur-xs hidden sm:inline-flex">
+              <span className="opacity-0 group-hover:opacity-80 transition-opacity p-1.5 rounded-full bg-black/50 text-white hidden sm:inline-flex">
                 <ChevronRight size={18} />
               </span>
             </div>
@@ -189,9 +237,9 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
         >
           {/* Name, Age, Badges, Info Button */}
           <div className="flex items-end justify-between gap-3 mb-1.5">
-            <div className="flex items-center flex-wrap gap-2">
+            <div className="flex items-center flex-wrap gap-2 min-w-0">
               <h2
-                className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight"
+                className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight truncate"
                 style={{ textShadow: "0 2px 14px rgba(0,0,0,0.7)" }}
               >
                 {profile.fullName}{profile.age ? `, ${profile.age}` : ""}
@@ -211,7 +259,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
             {/* Info Button to expand details */}
             <button
               onClick={handleInfoTap}
-              className="shrink-0 p-2 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-md text-white border border-white/20 transition-all shadow-md"
+              className="shrink-0 p-2 rounded-full bg-black/40 hover:bg-black/60 active:scale-95 text-white border border-white/20 transition-all shadow-md"
               title="View full profile"
               aria-label="View full profile"
             >
@@ -224,22 +272,22 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
             {profile.location && (
               <div className="flex items-center gap-1 drop-shadow-sm">
                 <MapPin size={13} className="text-rose-400 shrink-0" />
-                <span>{profile.location}</span>
+                <span className="truncate max-w-[150px]">{profile.location}</span>
                 {profile.distanceKm != null && (
-                  <span className="text-white/70">· {profile.distanceKm} {tc("km")}</span>
+                  <span className="text-white/70 shrink-0">· {profile.distanceKm} {tc("km")}</span>
                 )}
               </div>
             )}
             {profile.occupation && (
               <div className="flex items-center gap-1 drop-shadow-sm">
                 <Briefcase size={13} className="text-amber-300 shrink-0" />
-                <span className="truncate max-w-[160px]">{profile.occupation}</span>
+                <span className="truncate max-w-[150px]">{profile.occupation}</span>
               </div>
             )}
             {profile.education && !profile.occupation && (
               <div className="flex items-center gap-1 drop-shadow-sm">
                 <GraduationCap size={13} className="text-sky-300 shrink-0" />
-                <span className="truncate max-w-[160px]">{profile.education}</span>
+                <span className="truncate max-w-[150px]">{profile.education}</span>
               </div>
             )}
           </div>
@@ -260,13 +308,13 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
               {(profile.interests || []).slice(0, 4).map((interest) => (
                 <span
                   key={interest}
-                  className="px-2.5 py-0.5 text-[10px] sm:text-[11px] font-semibold bg-white/20 hover:bg-white/30 backdrop-blur-md text-white rounded-full border border-white/15 transition-colors"
+                  className="px-2.5 py-0.5 text-[10px] sm:text-[11px] font-semibold bg-white/20 hover:bg-white/30 text-white rounded-full border border-white/15 transition-colors"
                 >
                   {interest}
                 </span>
               ))}
               {profile.interests.length > 4 && (
-                <span className="px-2 py-0.5 text-[10px] font-semibold bg-black/30 backdrop-blur-md text-white/80 rounded-full border border-white/10">
+                <span className="px-2 py-0.5 text-[10px] font-semibold bg-black/40 text-white/80 rounded-full border border-white/10">
                   +{profile.interests.length - 4}
                 </span>
               )}
@@ -276,4 +324,6 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
       </div>
     </motion.div>
   );
-}
+});
+
+export default SwipeCard;

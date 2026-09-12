@@ -249,17 +249,17 @@ export default function ActivityPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-surface">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4">
+    <div className="min-h-0 min-w-0 w-full max-w-full overflow-x-hidden flex-1 overflow-y-auto bg-surface">
+      <div className="w-full max-w-4xl mx-auto px-3.5 sm:px-6 py-4 min-w-0">
         {/* Header Bar */}
-        <div className="flex items-center justify-between gap-4 mb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-primary">
+        <div className="flex items-center justify-between gap-3 mb-4 min-w-0">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-primary truncate">
                 {t("title") || "Activity"}
               </h1>
             </div>
-            <p className="text-xs text-primary-muted mt-0.5">
+            <p className="text-xs text-primary-muted mt-0.5 truncate">
               {t("subtitle") || "See who liked you, viewed your profile, and sent compliments."}
             </p>
           </div>
