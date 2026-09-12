@@ -205,6 +205,11 @@ function ChatContent() {
     }
   }, [deepLinkMatch, setSelectedMatchId]);
 
+  const handleBackToConversations = useCallback(() => {
+    setSelectedMatchId(null);
+    router.replace("/chat");
+  }, [router, setSelectedMatchId]);
+
   if (authLoading || loading) {
     return <div className="flex-1 flex items-center justify-center"><Loading label={t("loadingConversations")} size="lg" /></div>;
   }
@@ -380,7 +385,7 @@ function ChatContent() {
             currentUid={user.uid}
             partner={currentPartner}
             isUnavailable={isCurrentPartnerUnavailable}
-            onBack={() => setSelectedMatchId(null)}
+            onBack={handleBackToConversations}
             onNewMessage={(msg) => addMessage(currentMatch.id, msg)}
           />
         ) : (
