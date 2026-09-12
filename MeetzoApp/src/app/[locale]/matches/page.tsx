@@ -197,7 +197,7 @@ export default function MatchesPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-surface">
+    <div className="min-h-0 min-w-0 w-full max-w-full overflow-x-hidden flex-1 overflow-y-auto bg-surface">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4">
         {/* Header Bar */}
         <div className="flex items-center justify-between gap-4 mb-4">

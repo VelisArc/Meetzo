@@ -18,11 +18,13 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
   const tc = useTranslations("common");
   const [exitX, setExitX] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [imageReady, setImageReady] = useState(false);
   const constraintsRef = useRef(null);
   const isDragging = useRef(false);
   const didSwipe = useRef(false);
 
   const photos = (profile.photos && profile.photos.length > 0) ? profile.photos : [];
+  const currentPhoto = photos[photoIndex] || photos[0];
 
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-300, 0, 300], [-15, 0, 15]);
@@ -34,6 +36,10 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
     didSwipe.current = false;
     setPhotoIndex(0);
   }, [profile.uid]);
+
+  useEffect(() => {
+    setImageReady(false);
+  }, [currentPhoto]);
 
   const handleDragStart = () => {
     isDragging.current = true;
@@ -76,8 +82,6 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
     }
   };
 
-  const currentPhoto = photos[photoIndex] || photos[0];
-
   return (
     <motion.div
       ref={constraintsRef}
@@ -90,7 +94,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
       animate={{ x: exitX }}
       transition={{ type: "spring", damping: 25, stiffness: 300 }}
     >
-      <div className="relative h-full w-full overflow-hidden bg-zinc-900 rounded-3xl sm:rounded-[2rem] shadow-2xl shadow-black/20 border border-white/10 flex flex-col justify-between">
+      <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-zinc-800 to-zinc-950 rounded-3xl sm:rounded-[2rem] shadow-2xl shadow-black/20 border border-white/10 flex flex-col justify-between">
         {/* Full Bleed Profile Photo */}
         <div className="absolute inset-0 z-0 overflow-hidden">
           {currentPhoto ? (
@@ -98,7 +102,9 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
             <img
               src={currentPhoto}
               alt={profile.fullName}
-              className="w-full h-full object-cover object-center select-none pointer-events-none transition-opacity duration-300"
+              onLoad={() => setImageReady(true)}
+              onError={() => setImageReady(true)}
+              className={`w-full h-full object-cover object-center select-none pointer-events-none transition-opacity duration-300 ${imageReady ? "opacity-100" : "opacity-0"}`}
               draggable={false}
             />
           ) : (
