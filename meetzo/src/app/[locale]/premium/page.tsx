@@ -27,6 +27,9 @@ interface RazorpayOptions {
   handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => void;
   prefill: { email: string | null | undefined; name: string | undefined };
   theme: { color: string };
+  modal?: {
+    ondismiss?: () => void;
+  };
 }
 
 declare global {
@@ -111,9 +114,11 @@ export default function PremiumPage() {
         setProcessing(false);
         return;
       }
+
+      const idToken = await user.getIdToken();
       const res = await fetch("/api/billing/create-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({
           planId: selectedPlan,
           uid: user.uid,
@@ -121,54 +126,70 @@ export default function PremiumPage() {
         }),
       });
       const data = await res.json();
-      if (!data.orderId) throw new Error("Failed to create order");
+      if (!res.ok || !data.orderId) {
+        throw new Error(data.error || "Failed to create order");
+      }
 
       const plan = PLANS_BY_ID[selectedPlan];
       if (!plan) throw new Error("Unknown plan");
       const desc = `${plan.label} Premium Subscription`;
-      const options = {
+      const options: RazorpayOptions = {
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
         amount: data.amount,
-        currency: data.currency,
+        currency: data.currency || "INR",
         name: "Meetzo Premium",
         description: desc,
         order_id: data.orderId,
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-          const verifyRes = await fetch("/api/billing/verify-payment", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              uid: user.uid,
-              planId: selectedPlan,
-            }),
-          });
-          const verifyData = await verifyRes.json();
-          if (verifyData.success) {
-            try {
-              const fresh = await getProfile(user.uid, true);
-              if (fresh) setProfile(fresh);
-            } catch {
-              // ignore
+          try {
+            const verifyToken = await user.getIdToken();
+            const verifyRes = await fetch("/api/billing/verify-payment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${verifyToken}` },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                uid: user.uid,
+                planId: selectedPlan,
+              }),
+            });
+            const verifyData = await verifyRes.json();
+            if (verifyRes.ok && verifyData.success) {
+              try {
+                const fresh = await getProfile(user.uid, true);
+                if (fresh) setProfile(fresh);
+              } catch {
+                // ignore
+              }
+              setPurchaseSuccessMsg("🎉 Premium membership activated successfully!");
+              setTimeout(() => {
+                router.push("/profile");
+              }, 1200);
+            } else {
+              setCheckoutError(verifyData.error || "Payment verification failed");
             }
-            setPurchaseSuccessMsg("🎉 Premium membership activated successfully!");
-            setTimeout(() => {
-              router.push("/profile");
-            }, 1200);
+          } catch (err: unknown) {
+            setCheckoutError(err instanceof Error ? err.message : "Payment verification failed");
+          } finally {
+            setProcessing(false);
           }
         },
         prefill: { email: user.email, name: profile?.fullName },
         theme: { color: "#D4AF37" },
+        modal: {
+          ondismiss: () => {
+            setProcessing(false);
+          },
+        },
       };
       const rzp = new window.Razorpay(options);
       rzp.open();
-    } catch (err) {
+    } catch (err: unknown) {
       console.error(err);
-      setCheckoutError(t("paymentFailed"));
+      setCheckoutError(err instanceof Error ? err.message : t("paymentFailed"));
+      setProcessing(false);
     }
-    setProcessing(false);
   };
 
   const handleApplyCoupon = async () => {
@@ -216,55 +237,72 @@ export default function PremiumPage() {
         return;
       }
 
+      const idToken = await user.getIdToken();
       const res = await fetch("/api/billing/create-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({ planId: packId, uid: user.uid }),
       });
       const data = await res.json();
-      if (!data.orderId) throw new Error("Failed to create order for pack");
+      if (!res.ok || !data.orderId) {
+        throw new Error(data.error || "Failed to create order for pack");
+      }
 
       const pack = PLANS_BY_ID[packId];
-      const options = {
+      const options: RazorpayOptions = {
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
         amount: data.amount,
-        currency: data.currency,
+        currency: data.currency || "INR",
         name: "Meetzo",
         description: pack ? pack.label : "Top-up pack",
         order_id: data.orderId,
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-          const verifyRes = await fetch("/api/billing/verify-payment", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              uid: user.uid,
-              planId: packId,
-            }),
-          });
-          const verifyData = await verifyRes.json();
-          if (verifyData.success) {
-            try {
-              const fresh = await getProfile(user.uid, true);
-              if (fresh) setProfile(fresh);
-            } catch {
-              // ignore
+          try {
+            const verifyToken = await user.getIdToken();
+            const verifyRes = await fetch("/api/billing/verify-payment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${verifyToken}` },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                uid: user.uid,
+                planId: packId,
+              }),
+            });
+            const verifyData = await verifyRes.json();
+            if (verifyRes.ok && verifyData.success) {
+              try {
+                const fresh = await getProfile(user.uid, true);
+                if (fresh) setProfile(fresh);
+              } catch {
+                // ignore
+              }
+              setPurchaseSuccessMsg(`🎉 Pack "${pack?.label || packId}" added to your account!`);
+            } else {
+              setCheckoutError(verifyData.error || "Payment verification failed");
             }
-            setPurchaseSuccessMsg(`🎉 Pack "${pack?.label || packId}" added to your account!`);
+          } catch (err: unknown) {
+            setCheckoutError(err instanceof Error ? err.message : "Payment verification failed");
+          } finally {
+            setPurchasingPackId(null);
           }
         },
         prefill: { email: user.email, name: profile?.fullName },
         theme: { color: "#D4AF37" },
+        modal: {
+          ondismiss: () => {
+            setPurchasingPackId(null);
+          },
+        },
       };
       const rzp = new window.Razorpay(options);
       rzp.open();
-    } catch (err) {
+    } catch (err: unknown) {
       console.error(err);
-      setCheckoutError(t("paymentFailed"));
+      setCheckoutError(err instanceof Error ? err.message : t("paymentFailed"));
+      setPurchasingPackId(null);
     }
-    setPurchasingPackId(null);
   };
 
   if (authLoading) return null;

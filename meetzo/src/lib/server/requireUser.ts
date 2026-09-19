@@ -1,4 +1,5 @@
 import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { verifyFirebaseTokenPayload } from "@/lib/server/verifyToken";
 
 export interface VerifiedRequestUser {
   uid: string;
@@ -13,10 +14,27 @@ export async function requireUser(request: Request): Promise<VerifiedRequestUser
   const token = authorization.slice("Bearer ".length).trim();
   if (!token || token.length > 8192) return null;
 
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
+
+  // 1. Direct Google JWKS token verification (no service account required)
   try {
-    const decoded = await (await getAdminAuth("request-auth")).verifyIdToken(token);
-    return { uid: decoded.uid, email: decoded.email };
+    const verified = await verifyFirebaseTokenPayload(token, projectId);
+    if (verified?.uid) {
+      return { uid: verified.uid, email: verified.email };
+    }
   } catch {
-    return null;
+    // continue to fallback
   }
+
+  // 2. Fallback to Firebase Admin SDK if configured
+  if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+    try {
+      const decoded = await (await getAdminAuth("request-auth")).verifyIdToken(token);
+      return { uid: decoded.uid, email: decoded.email };
+    } catch {
+      // ignore
+    }
+  }
+
+  return null;
 }

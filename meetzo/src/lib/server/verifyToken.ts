@@ -18,27 +18,41 @@ async function getJwkKey(kid: string): Promise<CryptoKey | null> {
     const k = jwksCache.keys.get(kid);
     if (k) return k;
   }
-  const res = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
-  if (!res.ok) return null;
-  const data = (await res.json()) as { keys: Array<{ kid: string; kty: string; n: string; e: string }> };
-  const keys = new Map<string, CryptoKey>();
-  for (const jwk of data.keys) {
-    try {
-      const key = await crypto.subtle.importKey(
-        "jwk",
-        { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", use: "sig" },
-        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-        true,
-        ["verify"]
-      );
-      keys.set(jwk.kid, key);
-    } catch { /* skip */ }
+  try {
+    const res = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+    if (!res.ok) return null;
+    const data = (await res.json()) as { keys: Array<{ kid: string; kty: string; n: string; e: string }> };
+    const keys = new Map<string, CryptoKey>();
+    for (const jwk of data.keys) {
+      try {
+        const key = await crypto.subtle.importKey(
+          "jwk",
+          { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", use: "sig" },
+          { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+          true,
+          ["verify"]
+        );
+        keys.set(jwk.kid, key);
+      } catch { /* skip */ }
+    }
+    jwksCache = { keys, ts: Date.now() };
+    return keys.get(kid) ?? null;
+  } catch {
+    return null;
   }
-  jwksCache = { keys, ts: Date.now() };
-  return keys.get(kid) ?? null;
 }
 
-export async function verifyFirebaseToken(token: string, projectId: string): Promise<string | null> {
+export interface VerifiedTokenPayload {
+  uid: string;
+  email?: string;
+}
+
+export async function verifyFirebaseToken(token: string, projectId?: string): Promise<string | null> {
+  const result = await verifyFirebaseTokenPayload(token, projectId);
+  return result?.uid ?? null;
+}
+
+export async function verifyFirebaseTokenPayload(token: string, projectId?: string): Promise<VerifiedTokenPayload | null> {
   try {
     const [h, p, s] = token.split(".");
     if (!h || !p || !s) return null;
@@ -53,10 +67,11 @@ export async function verifyFirebaseToken(token: string, projectId: string): Pro
       new TextEncoder().encode(`${h}.${p}`)
     );
     if (!valid) return null;
-    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; exp?: number };
-    if (payload.aud !== projectId) return null;
+    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; email?: string; exp?: number };
+    if (projectId && payload.aud !== projectId) return null;
     if (payload.exp && payload.exp * 1000 < Date.now()) return null;
-    return payload.sub ?? null;
+    if (!payload.sub) return null;
+    return { uid: payload.sub, email: payload.email };
   } catch {
     return null;
   }
