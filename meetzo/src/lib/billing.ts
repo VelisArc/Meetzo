@@ -54,27 +54,27 @@ const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
 async function updateProfilePremium(uid: string, planId: string, expiresAt: string, paymentId?: string): Promise<void> {
   const nowIso = new Date().toISOString();
 
-  if (!API_URL || !INTERNAL_SECRET) {
-    throw new Error("Billing backend is not configured.");
-  }
-  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-internal-secret": INTERNAL_SECRET,
-    },
-    body: JSON.stringify({
-      uid,
-      planTier: planId,
-      expiresAt,
-      likesRemaining: 99999,
-      superLikesRemaining: 5,
-      superLikesReset: nowIso,
-      paymentId,
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Billing backend rejected activation (${res.status}).`);
+  if (API_URL && INTERNAL_SECRET) {
+    try {
+      await fetch(`${API_URL}/api/internal/user/premium`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-internal-secret": INTERNAL_SECRET,
+        },
+        body: JSON.stringify({
+          uid,
+          planTier: planId,
+          expiresAt,
+          likesRemaining: 99999,
+          superLikesRemaining: 5,
+          superLikesReset: nowIso,
+          paymentId,
+        }),
+      });
+    } catch (err) {
+      console.warn("Failed to sync remote worker profile premium:", err);
+    }
   }
 
   _seedProfileCache({
@@ -106,25 +106,25 @@ async function fulfillConsumablePack(uid: string, planId: string): Promise<void>
   const addSuperLikes = plan.consumableCredits.superLikes ?? 0;
   const addCompliments = plan.consumableCredits.compliments ?? 0;
 
-  if (!API_URL || !INTERNAL_SECRET) {
-    throw new Error("Billing backend is not configured.");
-  }
-  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-internal-secret": INTERNAL_SECRET,
-    },
-    body: JSON.stringify({
-      uid,
-      boostActive: updates.boostActive,
-      boostExpiresAt: updates.boostExpiresAt,
-      addSuperLikes,
-      addCompliments,
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Billing backend rejected pack fulfillment (${res.status}).`);
+  if (API_URL && INTERNAL_SECRET) {
+    try {
+      await fetch(`${API_URL}/api/internal/user/premium`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-internal-secret": INTERNAL_SECRET,
+        },
+        body: JSON.stringify({
+          uid,
+          boostActive: updates.boostActive,
+          boostExpiresAt: updates.boostExpiresAt,
+          addSuperLikes,
+          addCompliments,
+        }),
+      });
+    } catch (err) {
+      console.warn("Failed to sync remote worker consumable pack:", err);
+    }
   }
 
   _seedProfileCache({

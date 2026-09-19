@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
-import { Analytics } from "@vercel/analytics/react";
+import SafeAnalytics from "@/components/SafeAnalytics";
 import { NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -248,7 +248,7 @@ export default async function RootLayout({
             </EmailVerifyGate>
           </AuthProvider>
         </NextIntlClientProvider>
-        <Analytics />
+        <SafeAnalytics />
       </body>
     </html>
   );

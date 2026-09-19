@@ -15,7 +15,10 @@ const MAX_UID_LENGTH = 128;
 
 export async function POST(req: NextRequest) {
   if (!isRazorpayConfigured()) {
-    return NextResponse.json({ error: "Billing is not configured." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Razorpay billing is not configured on the server. Please verify RAZORPAY_KEY_SECRET and NEXT_PUBLIC_RAZORPAY_KEY_ID." },
+      { status: 503 }
+    );
   }
 
   try {
@@ -39,7 +42,7 @@ export async function POST(req: NextRequest) {
 
     const authenticatedUser = await requireUser(req);
     if (!authenticatedUser) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized access. Please log in again." }, { status: 401 });
     }
     if (authenticatedUser.uid !== uid) {
       return NextResponse.json({ error: "Account mismatch." }, { status: 403 });
@@ -87,13 +90,9 @@ export async function POST(req: NextRequest) {
       discountPercent: appliedDiscount,
       couponCode: validCouponCode,
     });
-  } catch (err) {
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : "Failed to create order";
     console.error("Create order error:", err);
-    return NextResponse.json({ error: "Failed to create order" }, { status: 500 });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }
-
-
-
-
-

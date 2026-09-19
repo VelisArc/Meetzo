@@ -16,7 +16,10 @@ const MAX_LENGTH = 256;
 
 export async function POST(req: NextRequest) {
   if (!isRazorpayConfigured()) {
-    return NextResponse.json({ error: "Billing is not configured." }, { status: 503 });
+    return NextResponse.json(
+      { error: "Razorpay billing is not configured on the server." },
+      { status: 503 }
+    );
   }
 
   try {
@@ -37,7 +40,7 @@ export async function POST(req: NextRequest) {
 
     const authenticatedUser = await requireUser(req);
     if (!authenticatedUser) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized access. Please log in again." }, { status: 401 });
     }
     if (authenticatedUser.uid !== uid) {
       return NextResponse.json({ error: "Account mismatch." }, { status: 403 });
@@ -68,8 +71,9 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true });
-  } catch (err) {
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : "Verification failed";
     console.error("Verify payment error:", err);
-    return NextResponse.json({ error: "Verification failed" }, { status: 500 });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }
