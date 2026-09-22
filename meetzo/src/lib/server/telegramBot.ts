@@ -36,6 +36,7 @@ export interface TelegramPhotoSize {
 export interface TelegramLocation {
   latitude: number;
   longitude: number;
+  horizontal_accuracy?: number;
 }
 
 export interface TelegramUser {
@@ -74,7 +75,8 @@ export interface TelegramUpdate {
 
 export interface InlineButton {
   text: string;
-  callback_data: string;
+  callback_data?: string;
+  url?: string;
 }
 
 export function inlineKeyboard(rows: InlineButton[][]): Record<string, unknown> {

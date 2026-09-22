@@ -262,11 +262,18 @@ async function notifyTelegramMatch(env: Env, uidA: string, uidB: string, isSuper
         ? `https://t.me/${sender.telegram_username}`
         : "They have not enabled direct Telegram contact.";
       const text = `${isSuperLike ? "⭐ " : ""}It's a match!\n\n${senderName} liked you back.\n\nDirect contact: ${recipientLink}\n\nYou can also open your Meetzo web/app chat.`;
-      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: chatId, text }),
-      });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
+      try {
+        await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
     };
 
     const chatA = chatByUid.get(uidA);

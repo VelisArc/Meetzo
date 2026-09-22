@@ -100,6 +100,7 @@ export interface BotState {
   editField?: string;
   filters?: BotFilters;
   lastUpdateId?: number;
+  loggedOut?: boolean;
 }
 
 const DEFAULT_STATE: BotState = { step: "idle" };

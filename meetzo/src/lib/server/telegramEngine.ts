@@ -123,6 +123,7 @@ const MAIN_MENU = [
   "💘 /browse — someone new",
   "💌 /likes — who liked you",
   "🎉 /matches — your matches",
+  "💬 /chat — web/app chat links",
   "👀 /views — profile visitors",
   "💬 /compliments — compliments",
   "🎁 /referral — referral stats",
@@ -183,7 +184,7 @@ async function handleMessage(
   chatId: number,
   from: TelegramUser,
   text: string,
-  msg: { photo?: { file_id: string }[]; location?: { latitude: number; longitude: number } },
+  msg: { photo?: { file_id: string }[]; location?: { latitude: number; longitude: number; horizontal_accuracy?: number } },
 ): Promise<void> {
   const telegramId = String(from.id);
   const state = await getBotState(telegramId);
@@ -196,7 +197,7 @@ async function handleMessage(
     return;
   }
   if (msg.location) {
-    await handleIncomingLocation(chatId, state, msg.location.latitude, msg.location.longitude);
+    await handleIncomingLocation(chatId, state, msg.location.latitude, msg.location.longitude, msg.location.horizontal_accuracy);
     return;
   }
 
@@ -299,6 +300,9 @@ async function handleCommand(
     case "matches":
       await cmdMatches(chatId, state);
       return;
+    case "chat":
+      await cmdMatches(chatId, state);
+      return;
     case "views":
       await cmdViews(chatId, state);
       return;
@@ -339,6 +343,7 @@ async function handleCommand(
       state.tokenExp = undefined;
       state.step = "idle";
       state.draft = undefined;
+      state.loggedOut = true;
       await setBotState(tid, state);
       await sendMessage(chatId, "👋 Logged out on this chat. Your profile is safe — send /start anytime to come back.", removeKeyboard());
       return;
@@ -380,6 +385,14 @@ async function handleCommand(
 
 async function cmdStart(chatId: number, from: TelegramUser, state: BotState): Promise<void> {
   const telegramId = String(from.id);
+  if (state.loggedOut || !state.uid) {
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "👋 Choose an account for this chat. Your previous account will not be reopened automatically.", inlineKeyboard([
+      [{ text: "✨ Create new profile", callback_data: "new_account" }],
+      [{ text: "🔑 Log in (web/app account)", callback_data: "login_account" }],
+    ]));
+    return;
+  }
   const linked = await getLinkedProfile(telegramId);
   if (linked?.uid) {
     state.uid = linked.uid;
@@ -694,7 +707,7 @@ async function handleIncomingPhoto(chatId: number, from: TelegramUser, state: Bo
   }
 }
 
-async function handleIncomingLocation(chatId: number, state: BotState, lat: number, lon: number): Promise<void> {
+async function handleIncomingLocation(chatId: number, state: BotState, lat: number, lon: number, accuracy?: number): Promise<void> {
   if (!state.uid) return;
   if (state.step !== "ob_location" && state.step !== "edit_location") {
     await sendMessage(chatId, "📍 Location noted! To update it on your profile, use /edit → Location.");
@@ -702,6 +715,10 @@ async function handleIncomingLocation(chatId: number, state: BotState, lat: numb
   }
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     await sendMessage(chatId, "That location looks invalid — try sharing again, or /skip.");
+    return;
+  }
+  if (!Number.isFinite(accuracy) || (accuracy as number) <= 0 || (accuracy as number) > 1000) {
+    await sendMessage(chatId, "❌ GPS accuracy is not good enough. Meetzo requires a verified location within 1 km. Turn on precise/high-accuracy location and share again.");
     return;
   }
   state.draft = { ...(state.draft || {}), latitude: lat, longitude: lon };
@@ -846,6 +863,7 @@ async function loginCode(chatId: number, from: TelegramUser, state: BotState, te
       return;
     }
     state.uid = existing.uid;
+    state.loggedOut = false;
     const idToken = await ensureIdToken(state, true);
     void idToken;
     // Stamp the Telegram link onto the SAME profile → one account everywhere.
@@ -1172,7 +1190,10 @@ async function cmdMatches(chatId: number, state: BotState): Promise<void> {
       await sendMessage(
         chatId,
         line,
-        inlineKeyboard([[{ text: "🚫 Unmatch", callback_data: `unmatch:${m.id}` }]]),
+        inlineKeyboard([
+          [{ text: "💬 Open web/app chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` }],
+          [{ text: "🚫 Unmatch", callback_data: `unmatch:${m.id}` }],
+        ]),
       );
     }
   } catch (err) {
@@ -1195,7 +1216,11 @@ async function cmdViews(chatId: number, state: BotState): Promise<void> {
     for (const view of views.slice(0, 10)) {
       const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(view.viewerUid)}`).catch(() => null);
       if (!p) continue;
-      const keyboard = inlineKeyboard([[{ text: "❤️ Like", callback_data: `like:${p.uid}` }, { text: "👎 Pass", callback_data: `pass:${p.uid}` }]]);
+      const existingMatch = (await apiGet<{ id: string; partner: string }[]>(state, "/api/matches").catch(() => []))
+        .find((match) => match.partner === p.uid);
+      const keyboard = existingMatch
+        ? inlineKeyboard([[{ text: "💬 Open match", callback_data: "matches_menu" }, { text: "🚫 Unmatch", callback_data: `unmatch:${existingMatch.id}` }]])
+        : inlineKeyboard([[{ text: "❤️ Like", callback_data: `like:${p.uid}` }, { text: "👎 Pass", callback_data: `pass:${p.uid}` }]]);
       if (p.photos?.length) await sendPhoto(chatId, p.photos[0], profileCaption(p), keyboard);
       else await sendMessage(chatId, profileCaption(p), keyboard);
     }
@@ -1586,6 +1611,11 @@ async function handleCallback(query: {
     await handleCommand(chatId, query.from, state, "privacy", "/privacy");
     return;
   }
+  if (data === "matches_menu") {
+    await done();
+    await cmdMatches(chatId, state);
+    return;
+  }
   if (data === "filter_reset") {
     await done("Reset");
     state.filters = undefined;
@@ -1646,6 +1676,7 @@ async function handleCallback(query: {
       state.tokenExp = undefined;
       state.step = "idle";
       state.draft = undefined;
+      state.loggedOut = true;
       await setBotState(telegramId, state);
       await sendMessage(chatId, "Your Meetzo account and data were permanently deleted.", removeKeyboard());
     } catch (err) {
@@ -1677,6 +1708,7 @@ async function handleCallback(query: {
     try {
       await getOrCreateFirebaseUser(uid, telegramDisplayName(query.from));
       state.uid = uid;
+      state.loggedOut = false;
       await ensureIdToken(state, true);
       state.draft = { lookingFor: "everyone", photos: [], interests: [], telegramVisible: true };
       await setBotState(telegramId, state);
@@ -1771,13 +1803,21 @@ async function handleCallback(query: {
     try {
       const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(target)}`);
       await apiPost(state, "/api/profile-view", { targetUid: target }).catch(() => {});
-      const caption = `👁 *Full profile*\n\n${profileCaption(p)}`;
+      const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches").catch(() => []);
+      const matched = matches.find((m) => m.partner === p.uid);
+      const caption = `👁 *Full profile*\n\n${profileCaption(p)}${matched ? "\n\n🎉 You are already matched. Use match controls below." : ""}`;
+      const actions = matched
+        ? inlineKeyboard([
+            [{ text: "💬 Open matches", callback_data: "matches_menu" }],
+            [{ text: "🚫 Unmatch", callback_data: `unmatch:${matched.id}` }],
+          ])
+        : suggestionKeyboard(p.uid);
       if (p.photos.length > 1) {
         await sendMediaGroup(chatId, p.photos, caption);
       } else if (p.photos.length === 1) {
-        await sendPhoto(chatId, p.photos[0], caption, suggestionKeyboard(p.uid));
+        await sendPhoto(chatId, p.photos[0], caption, actions);
       } else {
-        await sendMessage(chatId, caption, suggestionKeyboard(p.uid));
+        await sendMessage(chatId, caption, actions);
       }
     } catch {
       await sendMessage(chatId, "That profile is gone 🙂 — /browse for the next one.");

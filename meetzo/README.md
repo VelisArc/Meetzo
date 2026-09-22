@@ -137,6 +137,7 @@ filters - Suggestion filters
 daily - Daily picks
 settings - Settings
 blocked - Blocked profiles
+chat - Web/app chat links
 login - Link web account
 privacy - Privacy notes
 delete - Delete account permanently
