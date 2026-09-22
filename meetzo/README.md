@@ -68,3 +68,39 @@ npx wrangler d1 migrations apply meetzo-db --remote
 - **Cloudflare API Worker:** `cd cloudflare/api && npx wrangler deploy`
 - **Cloudflare Chat Worker:** `cd cloudflare && npx wrangler deploy`
 - **Next.js Web App:** Deploy to Vercel or any Node-capable host with environment variables set from `.env`.
+
+## Telegram Mini App
+
+Meetzo includes a Telegram Bot + Mini App entry point:
+
+- Mini App: `https://meetzo.online/en/telegram`
+- Auth endpoint: `/api/telegram/auth`
+- Bot webhook: `/api/telegram/webhook`
+- Bot commands: `/start`, `/open`, `/meetzo`, and `/help`
+
+The Mini App sends Telegram's signed `initData` to the server. The server verifies
+the signature using `TELEGRAM_BOT_TOKEN`, creates or finds a Firebase user with a
+stable `telegram_<id>` UID, and returns a Firebase custom token. Telegram
+usernames are not used as identity because users can change them.
+
+Set these server environment variables before enabling the bot:
+
+```env
+TELEGRAM_BOT_TOKEN=...
+TELEGRAM_WEBHOOK_SECRET=...
+TELEGRAM_MINI_APP_URL=https://meetzo.online/en/telegram
+TELEGRAM_INIT_DATA_MAX_AGE_SECONDS=86400
+```
+
+Configure the webhook after deployment. The secret must be the same value as
+`TELEGRAM_WEBHOOK_SECRET`:
+
+```powershell
+curl.exe -X POST "https://api.telegram.org/bot$env:TELEGRAM_BOT_TOKEN/setWebhook" `
+  -H "Content-Type: application/json" `
+  -d '{"url":"https://meetzo.online/api/telegram/webhook","secret_token":"replace-with-your-secret"}'
+```
+
+The bot only launches the Mini App and sends basic instructions. Profile,
+discovery, matching, and E2EE chat stay in the Mini App and existing Meetzo
+backend. Never expose the bot token in `NEXT_PUBLIC_*` variables.

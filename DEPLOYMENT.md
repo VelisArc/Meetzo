@@ -135,6 +135,30 @@ Realtime worker logs:
 npx wrangler tail
 ```
 
+## Step 10: Configure Telegram Bot
+
+The Next.js host must have the following server-only variables:
+
+```env
+TELEGRAM_BOT_TOKEN=...
+TELEGRAM_WEBHOOK_SECRET=...
+TELEGRAM_MINI_APP_URL=https://meetzo.online/en/telegram
+TELEGRAM_INIT_DATA_MAX_AGE_SECONDS=86400
+```
+
+After the app is deployed, register the webhook. Replace the token and secret
+with the exact values configured on the Next.js host:
+
+```powershell
+curl.exe -X POST "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" `
+  -H "Content-Type: application/json" `
+  -d '{"url":"https://meetzo.online/api/telegram/webhook","secret_token":"<TELEGRAM_WEBHOOK_SECRET>"}'
+```
+
+Then open the bot and send `/start`. The bot should reply with an **Open
+Meetzo** button. Telegram sign-in is rejected if `initData` is missing,
+expired, or has an invalid signature.
+
 ## Rollback
 
 If realtime issues appear after deploy:

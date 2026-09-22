@@ -26,7 +26,7 @@ export default function Navigation() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { user, loading: authLoading, needsOnboarding } = useAuth();
 
-  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding))) return null;
+  if (pathname === "/auth" || pathname === "/telegram" || (!authLoading && (!user || needsOnboarding))) return null;
 
   const activeFilterCount = [
     filters.gender !== "everyone" ? 1 : 0,
