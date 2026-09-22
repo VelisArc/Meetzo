@@ -133,7 +133,7 @@ const MAIN_MENU = [
   "🎛️ /filters — tune suggestions",
   "🌟 /daily — daily picks",
   "👑 /premium — plan, quotas, upgrade",
-  "📍 /location — set location manually",
+  "📍 /location — set location via map",
   "🔑 /login — link web account",
   "❓ /help — all commands",
 ].join("\n");
@@ -231,10 +231,10 @@ async function handleMessage(
       await stepCity(chatId, state, text);
       return;
     case "ob_location":
-      await stepLocationText(chatId, state, text);
+      await stepLocationText(chatId, state);
       return;
     case "edit_location":
-      await editLocationText(chatId, state, text);
+      await editLocationText(chatId, state);
       return;
     case "ob_bio":
       await stepBio(chatId, state, text);
@@ -507,12 +507,8 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "📍 *Step 6/9 — Location*\n\nChoose how to set it:\n\n*📍 Live GPS* — best for distance. Used ONLY for distance, only your city is shown.\n\n*✍️ Type manually* — e.g. `Mumbai, India`. Distance will simply be hidden.",
-        inlineKeyboard([
-          [{ text: "📍 Share live GPS", callback_data: "loc_gps" }],
-          [{ text: "✍️ Type manually", callback_data: "loc_manual" }],
-          [{ text: "Skip ⏭", callback_data: "loc_skip" }],
-        ]),
+        "📍 *Step 6/9 — Location (required)*\n\nTap the button below, then *move the map pin to your exact place* and send it. Telegram opens its map — drag the pin to your location → *Send Selected Location*.\n\nLive GPS also works (needs ≤1 km accuracy). Coordinates are used ONLY for distance — only your city is ever shown.",
+        replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
       );
       return;
     case "ob_photos":
@@ -664,9 +660,11 @@ async function handleSkip(chatId: number, state: BotState): Promise<void> {
       await sendMessage(chatId, "Kept your existing location ✅", removeKeyboard());
       return;
     case "ob_location":
-      state.draft = { ...(state.draft || {}), latitude: null, longitude: null };
-      await sendMessage(chatId, "No problem — matches will just be sorted without distance. 🙂", removeKeyboard());
-      await advance(chatId, state, "ob_location");
+      await sendMessage(
+        chatId,
+        `📍 Location is required to create your profile.\n\n${MAP_PIN_GUIDE}`,
+        replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
+      );
       return;
     case "ob_bio":
       state.draft = { ...(state.draft || {}), bio: "" };
@@ -738,15 +736,21 @@ async function handleIncomingLocation(chatId: number, state: BotState, lat: numb
     await sendMessage(chatId, "That location looks invalid — try sharing again, or /skip.");
     return;
   }
+  // Map-pin selected points arrive WITHOUT accuracy (user moved the pin
+  // themselves) — accept them as exact. Live GPS shares carry accuracy and
+  // must be within 1 km, otherwise the fix is too coarse for dating distance.
+  if (accuracy === undefined || accuracy === null) {
+    state.draft = { ...(state.draft || {}), latitude: lat, longitude: lon };
+    if (state.step === "edit_location") {
+      await saveProfileEdits(chatId, state, { latitude: lat, longitude: lon });
+      return;
+    }
+    await sendMessage(chatId, "📍 Map location saved ✅ — only your city will be shown to others.", removeKeyboard());
+    await advance(chatId, state, "ob_location");
+    return;
+  }
   if (!Number.isFinite(accuracy) || (accuracy as number) <= 0 || (accuracy as number) > 1000) {
-    await sendMessage(
-      chatId,
-      "❌ GPS accuracy is not good enough (need within 1 km). Turn on precise/high-accuracy location and try again — or type it manually instead.",
-      inlineKeyboard([
-        [{ text: "📍 Try GPS again", callback_data: "loc_gps" }],
-        [{ text: "✍️ Type manually", callback_data: "loc_manual" }],
-      ]),
-    );
+    await sendMessage(chatId, "❌ Live GPS accuracy is worse than 1 km. Turn on precise/high-accuracy location and share again — or open the map, move the pin to your exact place, and send that point instead.");
     return;
   }
   state.draft = { ...(state.draft || {}), latitude: lat, longitude: lon };
@@ -758,39 +762,14 @@ async function handleIncomingLocation(chatId: number, state: BotState, lat: numb
   await advance(chatId, state, "ob_location");
 }
 
-function parseManualLocation(text: string): { city: string; location: string } | null {
-  const cleaned = text.replace(/^[/\s]+/, "").trim().slice(0, 120);
-  if (cleaned.length < 2 || cleaned.length > 120) return null;
-  if (/^https?:\/\//i.test(cleaned)) return null;
-  const parts = cleaned.split(",").map((s) => s.trim()).filter(Boolean);
-  if (!parts.length) return null;
-  const city = parts[0].slice(0, 80);
-  return { city, location: cleaned };
+const MAP_PIN_GUIDE = "Tap the 📍 button below — Telegram opens its map. *Drag the pin to your exact place*, then tap *Send Selected Location*. That point is saved as your location.";
+
+async function stepLocationText(chatId: number, state: BotState): Promise<void> {
+  await sendMessage(chatId, `Typed locations are not accepted — I need an exact map point.\n\n${MAP_PIN_GUIDE}`);
 }
 
-async function stepLocationText(chatId: number, state: BotState, text: string): Promise<void> {
-  const parsed = parseManualLocation(text);
-  if (!parsed) {
-    await sendMessage(chatId, "Please type your location like `Mumbai, India` — or share live GPS with the button.");
-    return;
-  }
-  state.draft = {
-    ...(state.draft || {}),
-    city: parsed.city,
-    latitude: null,
-    longitude: null,
-  };
-  await sendMessage(chatId, `📍 Location set to *${parsed.location}* (manual entry — distance hidden).`, removeKeyboard());
-  await advance(chatId, state, "ob_location");
-}
-
-async function editLocationText(chatId: number, state: BotState, text: string): Promise<void> {
-  const parsed = parseManualLocation(text);
-  if (!parsed) {
-    await sendMessage(chatId, "Please type your location like `Mumbai, India` — or share live GPS with the button.");
-    return;
-  }
-  await saveProfileEdits(chatId, state, { city: parsed.city, location: parsed.location, latitude: null, longitude: null });
+async function editLocationText(chatId: number, state: BotState): Promise<void> {
+  await sendMessage(chatId, `Typed locations are not accepted — I need an exact map point.\n\n${MAP_PIN_GUIDE}`);
 }
 
 async function cmdLocation(chatId: number, state: BotState): Promise<void> {
@@ -803,11 +782,8 @@ async function cmdLocation(chatId: number, state: BotState): Promise<void> {
   await setBotState(stateTelegramId(state), state);
   await sendMessage(
     chatId,
-    `📍 *Your location*\n\nCity: ${me?.city || "—"}\nGPS: ${me?.latitude != null && me?.longitude != null ? "verified ✅" : "not set"}\n\nChoose how to update it:`,
-    inlineKeyboard([
-      [{ text: "📍 Share live GPS", callback_data: "loc_gps" }],
-      [{ text: "✍️ Type manually", callback_data: "loc_manual" }],
-    ]),
+    `📍 *Your location*\n\nCity: ${me?.city || "—"}\nGPS: ${me?.latitude != null && me?.longitude != null ? "verified ✅" : "not set"}\n\n${MAP_PIN_GUIDE}`,
+    replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
   );
 }
 
@@ -1479,11 +1455,8 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     await setBotState(telegramId, state);
     await sendMessage(
       chatId,
-      "📌 *Update location*\n\nChoose how: live GPS (needs ≤1 km accuracy) or type it manually.",
-      inlineKeyboard([
-        [{ text: "📍 Share live GPS", callback_data: "loc_gps" }],
-        [{ text: "✍️ Type manually", callback_data: "loc_manual" }],
-      ]),
+      `📌 *Update location*\n\n${MAP_PIN_GUIDE}`,
+      replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
     );
     return;
   }
@@ -1746,29 +1719,12 @@ async function handleCallback(query: {
       await sendMessage(chatId, "Send /start first 🙂");
       return;
     }
-    if (data === "loc_manual") {
-      await sendMessage(chatId, "✍️ Type your location like `Mumbai, India`.");
-      return;
-    }
-    if (data === "loc_skip") {
-      if (state.step === "edit_location") {
-        state.step = "idle";
-        state.editField = undefined;
-        state.draft = undefined;
-        await setBotState(telegramId, state);
-        await sendMessage(chatId, "Kept your existing location ✅", removeKeyboard());
-      } else {
-        state.draft = { ...(state.draft || {}), latitude: null, longitude: null };
-        await sendMessage(chatId, "No problem — matches will just be sorted without distance. 🙂", removeKeyboard());
-        await advance(chatId, state, "ob_location");
-      }
-      return;
-    }
-    // loc_gps — now show the system location button (step already set).
+    // Old choice buttons may still exist in chat history. Manual typing and
+    // skip were removed — every location now comes from Telegram's map pin.
     await sendMessage(
       chatId,
-      "Tap the button below to share your live location. It must be within 1 km accuracy — turn on precise location if it fails.",
-      replyKeyboard([[{ text: "📍 Share my location", request_location: true }], [{ text: BTN_SKIP }]]),
+      `📍 Location is set from the map.\n\n${MAP_PIN_GUIDE}`,
+      replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
     );
     return;
   }

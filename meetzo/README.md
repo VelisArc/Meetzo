@@ -139,14 +139,16 @@ settings - Settings
 blocked - Blocked profiles
 chat - Web/app chat links
 premium - Plan, quotas, upgrade
-location - Set location manually
+location - Set location via map
 login - Link web account
 privacy - Privacy notes
 delete - Delete account permanently
 help - All commands
 ```
 
-Location accuracy: the bot asks for GPS via Telegram's `request_location`
-button — coordinates come from the phone's GPS (same source/accuracy as the
-website, ~10–50 m) and are used only for distance. Only the typed city is
+Location: the bot asks for Telegram's `request_location` button. The user
+moves Telegram's map pin to the exact place and sends that point — typed
+locations are not accepted. Map-pin points carry no accuracy value and are
+accepted as exact; live GPS shares must be within 1 km (same rule as the
+website). Coordinates are used only for distance. Only the typed city is
 shown to others.
