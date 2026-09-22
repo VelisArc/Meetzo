@@ -507,8 +507,12 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "📍 *Step 6/9 — Location*\n\n*Option 1 (best):* tap the button to share live GPS — used ONLY for distance, only your city is shown.\n\n*Option 2:* just type your location manually, e.g. `Mumbai, India` or `Delhi`.\n\nNo GPS? Typing works fine — distance will simply be hidden.",
-        replyKeyboard([[{ text: "📍 Share my location", request_location: true }], [{ text: BTN_SKIP }]]),
+        "📍 *Step 6/9 — Location*\n\nChoose how to set it:\n\n*📍 Live GPS* — best for distance. Used ONLY for distance, only your city is shown.\n\n*✍️ Type manually* — e.g. `Mumbai, India`. Distance will simply be hidden.",
+        inlineKeyboard([
+          [{ text: "📍 Share live GPS", callback_data: "loc_gps" }],
+          [{ text: "✍️ Type manually", callback_data: "loc_manual" }],
+          [{ text: "Skip ⏭", callback_data: "loc_skip" }],
+        ]),
       );
       return;
     case "ob_photos":
@@ -735,7 +739,14 @@ async function handleIncomingLocation(chatId: number, state: BotState, lat: numb
     return;
   }
   if (!Number.isFinite(accuracy) || (accuracy as number) <= 0 || (accuracy as number) > 1000) {
-    await sendMessage(chatId, "❌ GPS accuracy is not good enough. Meetzo requires a verified location within 1 km. Turn on precise/high-accuracy location and share again.");
+    await sendMessage(
+      chatId,
+      "❌ GPS accuracy is not good enough (need within 1 km). Turn on precise/high-accuracy location and try again — or type it manually instead.",
+      inlineKeyboard([
+        [{ text: "📍 Try GPS again", callback_data: "loc_gps" }],
+        [{ text: "✍️ Type manually", callback_data: "loc_manual" }],
+      ]),
+    );
     return;
   }
   state.draft = { ...(state.draft || {}), latitude: lat, longitude: lon };
@@ -792,8 +803,11 @@ async function cmdLocation(chatId: number, state: BotState): Promise<void> {
   await setBotState(stateTelegramId(state), state);
   await sendMessage(
     chatId,
-    `📍 *Your location*\n\nCity: ${me?.city || "—"}\nGPS: ${me?.latitude != null && me?.longitude != null ? "verified ✅" : "not set"}\n\nShare live GPS with the button (needs ≤1 km accuracy), or just type a new location like \`Mumbai, India\`.`,
-    replyKeyboard([[{ text: "📍 Share my location", request_location: true }], [{ text: BTN_SKIP }]]),
+    `📍 *Your location*\n\nCity: ${me?.city || "—"}\nGPS: ${me?.latitude != null && me?.longitude != null ? "verified ✅" : "not set"}\n\nChoose how to update it:`,
+    inlineKeyboard([
+      [{ text: "📍 Share live GPS", callback_data: "loc_gps" }],
+      [{ text: "✍️ Type manually", callback_data: "loc_manual" }],
+    ]),
   );
 }
 
@@ -1465,8 +1479,11 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     await setBotState(telegramId, state);
     await sendMessage(
       chatId,
-      "📌 Share your live GPS location, or /skip to keep the old one.",
-      replyKeyboard([[{ text: "📍 Share my location", request_location: true }], [{ text: BTN_SKIP }]]),
+      "📌 *Update location*\n\nChoose how: live GPS (needs ≤1 km accuracy) or type it manually.",
+      inlineKeyboard([
+        [{ text: "📍 Share live GPS", callback_data: "loc_gps" }],
+        [{ text: "✍️ Type manually", callback_data: "loc_manual" }],
+      ]),
     );
     return;
   }
@@ -1721,6 +1738,38 @@ async function handleCallback(query: {
     state.filters = undefined;
     await setBotState(telegramId, state);
     await cmdFilters(chatId, state);
+    return;
+  }
+  if (data === "loc_gps" || data === "loc_manual" || data === "loc_skip") {
+    await done();
+    if (!state.uid) {
+      await sendMessage(chatId, "Send /start first 🙂");
+      return;
+    }
+    if (data === "loc_manual") {
+      await sendMessage(chatId, "✍️ Type your location like `Mumbai, India`.");
+      return;
+    }
+    if (data === "loc_skip") {
+      if (state.step === "edit_location") {
+        state.step = "idle";
+        state.editField = undefined;
+        state.draft = undefined;
+        await setBotState(telegramId, state);
+        await sendMessage(chatId, "Kept your existing location ✅", removeKeyboard());
+      } else {
+        state.draft = { ...(state.draft || {}), latitude: null, longitude: null };
+        await sendMessage(chatId, "No problem — matches will just be sorted without distance. 🙂", removeKeyboard());
+        await advance(chatId, state, "ob_location");
+      }
+      return;
+    }
+    // loc_gps — now show the system location button (step already set).
+    await sendMessage(
+      chatId,
+      "Tap the button below to share your live location. It must be within 1 km accuracy — turn on precise location if it fails.",
+      replyKeyboard([[{ text: "📍 Share my location", request_location: true }], [{ text: BTN_SKIP }]]),
+    );
     return;
   }
   if (data === "filter_gender") {
