@@ -39,6 +39,10 @@ export interface BotProfile {
   likesRemaining?: number;
   planTier?: string;
   premiumStatus?: string;
+  premiumExpiresAt?: string | null;
+  superLikesRemaining?: number | null;
+  boostActive?: boolean;
+  complimentsRemaining?: number | null;
 }
 
 export interface BotFilters {

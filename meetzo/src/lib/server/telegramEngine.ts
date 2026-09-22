@@ -13,6 +13,7 @@
 //   Telegram (t.me link). See /privacy.
 
 import { randomInt, createHmac } from "node:crypto";
+import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { saveOtp, getOtp, incrementOtpAttempts, deleteOtp } from "@/lib/server/otpStore";
 import {
@@ -131,6 +132,8 @@ const MAIN_MENU = [
   "✏️ /edit — change details",
   "🎛️ /filters — tune suggestions",
   "🌟 /daily — daily picks",
+  "👑 /premium — plan, quotas, upgrade",
+  "📍 /location — set location manually",
   "🔑 /login — link web account",
   "❓ /help — all commands",
 ].join("\n");
@@ -226,6 +229,12 @@ async function handleMessage(
       return;
     case "ob_city":
       await stepCity(chatId, state, text);
+      return;
+    case "ob_location":
+      await stepLocationText(chatId, state, text);
+      return;
+    case "edit_location":
+      await editLocationText(chatId, state, text);
       return;
     case "ob_bio":
       await stepBio(chatId, state, text);
@@ -332,6 +341,12 @@ async function handleCommand(
       return;
     case "blocked":
       await cmdBlocked(chatId, state);
+      return;
+    case "premium":
+      await cmdPremium(chatId, state);
+      return;
+    case "location":
+      await cmdLocation(chatId, state);
       return;
     case "login":
       await cmdLogin(chatId, state);
@@ -492,7 +507,7 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "📍 *Step 6/9 — Accurate location (GPS)*\n\nTap the button to share your live location — it comes straight from your phone's GPS (same accuracy as the website, usually 10–50 m) and is used ONLY to show distance. Only your city is ever displayed.\n\nNo button? Just send /skip.",
+        "📍 *Step 6/9 — Location*\n\n*Option 1 (best):* tap the button to share live GPS — used ONLY for distance, only your city is shown.\n\n*Option 2:* just type your location manually, e.g. `Mumbai, India` or `Delhi`.\n\nNo GPS? Typing works fine — distance will simply be hidden.",
         replyKeyboard([[{ text: "📍 Share my location", request_location: true }], [{ text: BTN_SKIP }]]),
       );
       return;
@@ -637,15 +652,17 @@ async function stepInterests(chatId: number, state: BotState, text: string): Pro
 
 async function handleSkip(chatId: number, state: BotState): Promise<void> {
   switch (state.step) {
-    case "ob_location":
     case "edit_location":
+      state.step = "idle";
+      state.editField = undefined;
+      state.draft = undefined;
+      await setBotState(stateTelegramId(state), state);
+      await sendMessage(chatId, "Kept your existing location ✅", removeKeyboard());
+      return;
+    case "ob_location":
       state.draft = { ...(state.draft || {}), latitude: null, longitude: null };
-      if (state.step === "edit_location") {
-        await saveProfileEdits(chatId, state, { latitude: null, longitude: null });
-      } else {
-        await sendMessage(chatId, "No problem — matches will just be sorted without distance. 🙂", removeKeyboard());
-        await advance(chatId, state, "ob_location");
-      }
+      await sendMessage(chatId, "No problem — matches will just be sorted without distance. 🙂", removeKeyboard());
+      await advance(chatId, state, "ob_location");
       return;
     case "ob_bio":
       state.draft = { ...(state.draft || {}), bio: "" };
@@ -726,8 +743,58 @@ async function handleIncomingLocation(chatId: number, state: BotState, lat: numb
     await saveProfileEdits(chatId, state, { latitude: lat, longitude: lon });
     return;
   }
-  await sendMessage(chatId, "📍 GPS location saved ✅ — now only your city will be shown to others.", removeKeyboard());
+  await sendMessage(chatId, "📍 GPS location saved ✅ (accuracy within 1 km) — only your city will be shown to others.", removeKeyboard());
   await advance(chatId, state, "ob_location");
+}
+
+function parseManualLocation(text: string): { city: string; location: string } | null {
+  const cleaned = text.replace(/^[/\s]+/, "").trim().slice(0, 120);
+  if (cleaned.length < 2 || cleaned.length > 120) return null;
+  if (/^https?:\/\//i.test(cleaned)) return null;
+  const parts = cleaned.split(",").map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  const city = parts[0].slice(0, 80);
+  return { city, location: cleaned };
+}
+
+async function stepLocationText(chatId: number, state: BotState, text: string): Promise<void> {
+  const parsed = parseManualLocation(text);
+  if (!parsed) {
+    await sendMessage(chatId, "Please type your location like `Mumbai, India` — or share live GPS with the button.");
+    return;
+  }
+  state.draft = {
+    ...(state.draft || {}),
+    city: parsed.city,
+    latitude: null,
+    longitude: null,
+  };
+  await sendMessage(chatId, `📍 Location set to *${parsed.location}* (manual entry — distance hidden).`, removeKeyboard());
+  await advance(chatId, state, "ob_location");
+}
+
+async function editLocationText(chatId: number, state: BotState, text: string): Promise<void> {
+  const parsed = parseManualLocation(text);
+  if (!parsed) {
+    await sendMessage(chatId, "Please type your location like `Mumbai, India` — or share live GPS with the button.");
+    return;
+  }
+  await saveProfileEdits(chatId, state, { city: parsed.city, location: parsed.location, latitude: null, longitude: null });
+}
+
+async function cmdLocation(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  const me = await loadMyProfile(state).catch(() => null);
+  state.step = "edit_location";
+  await setBotState(stateTelegramId(state), state);
+  await sendMessage(
+    chatId,
+    `📍 *Your location*\n\nCity: ${me?.city || "—"}\nGPS: ${me?.latitude != null && me?.longitude != null ? "verified ✅" : "not set"}\n\nShare live GPS with the button (needs ≤1 km accuracy), or just type a new location like \`Mumbai, India\`.`,
+    replyKeyboard([[{ text: "📍 Share my location", request_location: true }], [{ text: BTN_SKIP }]]),
+  );
 }
 
 async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: BotState): Promise<void> {
@@ -751,6 +818,7 @@ async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: 
       occupation: d.occupation || "",
       education: d.education || "",
       interests: d.interests || [],
+      languages: ["english"],
       photos: d.photos,
       telegramId,
       telegramUsername: from.username || null,
@@ -774,7 +842,8 @@ async function cmdLogin(chatId: number, state: BotState): Promise<void> {
   state.step = "login_email";
   state.loginEmail = undefined;
   await setBotState(stateTelegramId(state), state);
-  await sendMessage(chatId, "🔑 *Link your Meetzo account*\n\nSend the email address you use on the Meetzo website/app. I'll send a 6-digit code there.", removeKeyboard());
+  const who = state.uid ? " You're currently linked — sending a new email will *switch* this chat to that account." : "";
+  await sendMessage(chatId, `🔑 *Link your Meetzo account*${who}\n\nSend the email address you use on the Meetzo website/app. I'll send a 6-digit code there.`, removeKeyboard());
 }
 
 async function loginEmail(chatId: number, state: BotState, text: string): Promise<void> {
@@ -1292,6 +1361,37 @@ async function sendComplimentText(chatId: number, state: BotState, text: string)
   } catch (err) {
     await sendMessage(chatId, `Compliment failed: ${err instanceof Error ? err.message : "try again"}.`);
   }
+}
+
+async function cmdPremium(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  const me = await loadMyProfile(state).catch(() => null);
+  if (!me) {
+    await sendMessage(chatId, "Couldn't load your account — send /start to reconnect.");
+    return;
+  }
+  const active = me.planTier !== "free" && me.premiumStatus === "active";
+  const expiry = me.premiumExpiresAt ? new Date(me.premiumExpiresAt).toLocaleDateString() : "—";
+  const status = [
+    "👑 *Premium*",
+    "",
+    `Plan: ${active ? `${me.planTier} (active ✅)` : "Free"}`,
+    ...(active ? [`Renews/expires: ${expiry}`] : []),
+    `Daily likes left: ${active ? "unlimited ∞" : (me.likesRemaining ?? "—")}`,
+    `Super Likes: ${me.superLikesRemaining ?? "—"}`,
+    `Compliments: ${me.complimentsRemaining ?? "—"}`,
+    `Boost: ${me.boostActive ? "active 🔥" : "off"}`,
+  ].join("\n");
+  const subs = SUBSCRIPTION_PLANS.map((p) => `• *${p.label}* — ${p.price}${p.period} (${p.features.slice(0, 4).join(", ")})`).join("\n");
+  const packs = CONSUMABLE_PACKS.map((p) => `• *${p.label}* — ${p.price} (${p.features.join(", ")})`).join("\n");
+  await sendMessage(
+    chatId,
+    `${status}\n\n*Subscriptions*\n${subs}\n\n*One-time packs*\n${packs}\n\n💳 Payments happen securely on the Meetzo website (Razorpay) — your Telegram account gets the benefits instantly because it's the same account.`,
+    inlineKeyboard([[{ text: "👑 Upgrade on web", url: "https://www.meetzo.online/en/premium" }]]),
+  );
 }
 
 async function cmdProfile(chatId: number, state: BotState): Promise<void> {
