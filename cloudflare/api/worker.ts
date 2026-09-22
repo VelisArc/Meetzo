@@ -13,6 +13,9 @@ export interface Env {
   // PRIVATE_KEY = base64url raw d (32 bytes) — the node web-push format.
   VAPID_PUBLIC_KEY: string;
   VAPID_PRIVATE_KEY: string;
+  // Optional Telegram Bot API token. When present, matches made on web/app
+  // also notify the user's Telegram chat. Keep it as a Worker secret.
+  TELEGRAM_BOT_TOKEN?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,6 +231,52 @@ function b64urlDecodeRaw(s: string): Uint8Array {
 function requireInternal(request: Request, env: Env): boolean {
   const secret = request.headers.get("x-internal-secret");
   return Boolean(secret && env.INTERNAL_SECRET && secret === env.INTERNAL_SECRET);
+}
+
+async function notifyTelegramMatch(env: Env, uidA: string, uidB: string, isSuperLike = false): Promise<void> {
+  const token = env.TELEGRAM_BOT_TOKEN;
+  if (!token) return;
+
+  try {
+    const profiles = await env.DB.prepare(
+      "SELECT uid, full_name, telegram_username, telegram_visible FROM profiles WHERE uid IN (?, ?)"
+    ).bind(uidA, uidB).all<{ uid: string; full_name: string | null; telegram_username: string | null; telegram_visible: number | null }>();
+    const byUid = new Map(rows(profiles).map((p) => [p.uid, p]));
+    const chatByUid = new Map<string, number>();
+    // Resolve the two owners explicitly so malformed state never blocks the match.
+    const links = await env.DB.prepare(
+      "SELECT p.uid, s.state FROM profiles p JOIN telegram_state s ON s.telegram_id = p.telegram_id WHERE p.uid IN (?, ?)"
+    ).bind(uidA, uidB).all<{ uid: string; state: string }>();
+    for (const link of rows(links)) {
+      try {
+        const state = JSON.parse(link.state) as { chatId?: number };
+        if (typeof state.chatId === "number") chatByUid.set(link.uid, state.chatId);
+      } catch { /* ignore malformed state */ }
+    }
+
+    const send = async (chatId: number, recipientUid: string, senderUid: string) => {
+      const recipient = byUid.get(recipientUid);
+      const sender = byUid.get(senderUid);
+      const senderName = sender?.full_name || "Someone";
+      const recipientLink = sender?.telegram_visible !== 0 && sender?.telegram_username
+        ? `https://t.me/${sender.telegram_username}`
+        : "They have not enabled direct Telegram contact.";
+      const text = `${isSuperLike ? "⭐ " : ""}It's a match!\n\n${senderName} liked you back.\n\nDirect contact: ${recipientLink}\n\nYou can also open your Meetzo web/app chat.`;
+      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text }),
+      });
+    };
+
+    const chatA = chatByUid.get(uidA);
+    const chatB = chatByUid.get(uidB);
+    if (chatA) await send(chatA, uidA, uidB);
+    if (chatB) await send(chatB, uidB, uidA);
+  } catch (error) {
+    // Match creation must never fail because Telegram is unavailable.
+    console.error("Telegram match notification failed", error);
+  }
 }
 
 
@@ -632,6 +681,14 @@ export default {
         snake.updated_at = new Date().toISOString();
         if (!snake.created_at) snake.created_at = snake.updated_at;
 
+        // One Telegram identity may be linked to only one Meetzo account.
+        if (typeof snake.telegram_id === "string" && snake.telegram_id.trim()) {
+          const linked = await env.DB.prepare(
+            "SELECT uid FROM profiles WHERE telegram_id = ? AND uid != ? LIMIT 1"
+          ).bind(snake.telegram_id.trim(), auth.uid).first<{ uid: string }>();
+          if (linked) return err("Telegram account is already linked to another Meetzo account", 409, origin);
+        }
+
         // Incognito is a premium-only feature: silently force it off for
         // non-premium accounts instead of leaking the setting.
         if (snake.incognito) {
@@ -1016,6 +1073,7 @@ export default {
             // state flips to "matched".
             await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
             matched = true;
+            await notifyTelegramMatch(env, auth.uid, body.targetUid, body.action === "super_like");
           }
           if (!isPremium) {
             likesRemaining = await consumeDailyLike(env.DB, auth.uid);
@@ -1103,6 +1161,7 @@ export default {
           // Same as swipe: consume both like rows so no stale accept stays.
           await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
           matched = true;
+          await notifyTelegramMatch(env, auth.uid, body.targetUid, true);
         }
         let likesRemaining: number | null = null;
         if (!premium) {

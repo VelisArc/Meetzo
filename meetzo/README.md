@@ -77,9 +77,10 @@ Meetzo includes a pure chat-based Telegram bot — no Mini App, no swipe deck:
 - Engine: `meetzo/src/lib/server/telegramEngine.ts` (state machine)
 
 Everything happens in chat: onboarding Q&A, profile suggestions with
-❤️/👎/⭐ buttons, match celebrations, `/matches`, `/likes`, `/profile`,
-`/edit`, and `/login` (email-OTP link to an existing web/app account, so all
-surfaces share ONE account and data store).
+❤️/👎/⭐ buttons, match celebrations, `/matches`, `/likes`, `/views`,
+`/compliments`, `/profile`, `/edit`, `/filters`, `/daily`, `/settings`,
+`/blocked`, and `/login` (email-OTP link to an existing web/app account, so
+all surfaces share ONE account and data store).
 
 Privacy model:
 
@@ -108,6 +109,8 @@ Backend changes for the bot (Cloudflare worker + D1):
 - Internal endpoints (guarded by `x-internal-secret`):
   `/api/internal/telegram-profile`, `/api/internal/telegram-contact`,
   `/api/internal/telegram-state` (GET/POST).
+- The Worker stores `TELEGRAM_BOT_TOKEN` as a secret and sends best-effort
+  Telegram notifications when a mutual match is created from web/app too.
 
 Configure the webhook after deployment (secret must equal
 `TELEGRAM_WEBHOOK_SECRET`):
@@ -125,10 +128,18 @@ start - Start or open menu
 browse - Suggest someone new
 likes - Who liked you
 matches - Your matches
+views - Profile visitors
+compliments - Compliments
+referral - Referral stats or apply code
 profile - Your profile
 edit - Change details
+filters - Suggestion filters
+daily - Daily picks
+settings - Settings
+blocked - Blocked profiles
 login - Link web account
 privacy - Privacy notes
+delete - Delete account permanently
 help - All commands
 ```
 

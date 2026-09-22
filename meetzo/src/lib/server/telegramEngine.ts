@@ -42,11 +42,13 @@ import {
   contactLink,
   apiGet,
   apiPost,
+  apiDelete,
   uploadPhotoBytes,
   isProfileComplete,
   type BotState,
   type BotProfile,
   type OnboardingDraft,
+  type BotFilters,
 } from "@/lib/server/telegramAccount";
 
 // ---------------------------------------------------------------------------
@@ -95,6 +97,8 @@ function profileCaption(p: BotProfile, distanceKm?: number | null): string {
   const place = [p.city || p.location, distanceKm != null ? `${distanceKm} km away` : ""].filter(Boolean).join(" • ");
   if (place) lines.push(`📍 ${place}`);
   if (p.bio) lines.push(`\n${p.bio}`);
+  if (p.occupation || p.education) lines.push(`💼 ${[p.occupation, p.education].filter(Boolean).join(" • ")}`);
+  if (p.verified === "verified") lines.push("✅ Verified profile");
   if (p.interests && p.interests.length > 0) lines.push(`\n🏷️ ${p.interests.slice(0, 8).join(", ")}`);
   return lines.join("\n");
 }
@@ -110,6 +114,8 @@ function suggestionKeyboard(targetUid: string) {
       { text: "➡️ Next", callback_data: "next" },
     ],
     [{ text: "👁 View full profile", callback_data: `view:${targetUid}` }],
+    [{ text: "💌 Send compliment", callback_data: `compliment:${targetUid}` }],
+    [{ text: "🚩 Report / block", callback_data: `safety:${targetUid}` }],
   ]);
 }
 
@@ -117,8 +123,13 @@ const MAIN_MENU = [
   "💘 /browse — someone new",
   "💌 /likes — who liked you",
   "🎉 /matches — your matches",
+  "👀 /views — profile visitors",
+  "💬 /compliments — compliments",
+  "🎁 /referral — referral stats",
   "👤 /profile — your profile",
   "✏️ /edit — change details",
+  "🎛️ /filters — tune suggestions",
+  "🌟 /daily — daily picks",
   "🔑 /login — link web account",
   "❓ /help — all commands",
 ].join("\n");
@@ -133,6 +144,17 @@ async function sendMainMenu(chatId: number): Promise<void> {
 
 export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void> {
   try {
+    const owner = update.message?.from || update.callback_query?.from;
+    if (!owner) return;
+    const ownerId = String(owner.id);
+    const claimed = await getBotState(ownerId);
+    // Telegram retries updates when a webhook response is slow. Persisting the
+    // last processed update makes callbacks/messages idempotent across retries.
+    if (typeof claimed.lastUpdateId === "number" && update.update_id <= claimed.lastUpdateId) return;
+    claimed.lastUpdateId = update.update_id;
+    claimed.tgId = ownerId;
+    claimed.chatId = update.message?.chat?.id || update.callback_query?.message?.chat?.id;
+    await setBotState(ownerId, claimed);
     if (update.callback_query) {
       await handleCallback(update.callback_query);
       return;
@@ -146,6 +168,10 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
     await handleMessage(msg.chat.id, msg.from, msg.text?.trim() || "", msg);
   } catch (err) {
     console.error("Telegram engine error:", err);
+    const chatId = update.message?.chat?.id || update.callback_query?.message?.chat?.id;
+    if (chatId) {
+      await sendMessage(chatId, "⚠️ Something went wrong while processing that. Your data is safe. Please try again or send /help.");
+    }
   }
 }
 
@@ -215,6 +241,24 @@ async function handleMessage(
     case "edit_value":
       await editValue(chatId, state, text);
       return;
+    case "report_reason":
+      await reportReason(chatId, state, text);
+      return;
+    case "filter_age":
+      await filterAge(chatId, state, text);
+      return;
+    case "filter_distance":
+      await filterDistance(chatId, state, text);
+      return;
+    case "filter_location":
+      await filterLocation(chatId, state, text);
+      return;
+    case "filter_education":
+      await filterEducation(chatId, state, text);
+      return;
+    case "compliment_text":
+      await sendComplimentText(chatId, state, text);
+      return;
     default:
       break;
   }
@@ -255,6 +299,15 @@ async function handleCommand(
     case "matches":
       await cmdMatches(chatId, state);
       return;
+    case "views":
+      await cmdViews(chatId, state);
+      return;
+    case "compliments":
+      await cmdCompliments(chatId, state);
+      return;
+    case "referral":
+      await cmdReferral(chatId, state, _raw);
+      return;
     case "likes":
       await cmdLikes(chatId, state);
       return;
@@ -263,6 +316,18 @@ async function handleCommand(
       return;
     case "edit":
       await cmdEdit(chatId, state);
+      return;
+    case "filters":
+      await cmdFilters(chatId, state);
+      return;
+    case "daily":
+      await cmdDaily(chatId, state);
+      return;
+    case "settings":
+      await cmdSettings(chatId, state);
+      return;
+    case "blocked":
+      await cmdBlocked(chatId, state);
       return;
     case "login":
       await cmdLogin(chatId, state);
@@ -293,6 +358,9 @@ async function handleCommand(
         chatId,
         "🔒 *Privacy notes*\n\n• Your Telegram username is hidden from strangers. It is shared only on *mutual match*, and only if you allow it (/edit → contact visibility).\n• Chat with THIS bot is not end-to-end encrypted — after a match you talk directly on Telegram.\n• Your location GPS coordinates are used only for distance; only your city is shown.\n• Report abuse anytime: reply here and our team reviews it.",
       );
+      return;
+    case "delete":
+      await cmdDelete(chatId, state);
       return;
     case "help":
       await sendMessage(
@@ -457,6 +525,8 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
         `👤 ${d.fullName || "—"}${d.age ? `, ${d.age}` : ""}`,
         `⚧ ${d.gender || "—"} • looking for ${d.lookingFor || "everyone"}`,
         `📍 ${d.city || "—"}`,
+        d.occupation ? `💼 ${d.occupation}` : "",
+        d.education ? `🎓 ${d.education}` : "",
         d.bio ? `📝 ${d.bio}` : "",
         d.interests?.length ? `🏷️ ${d.interests.join(", ")}` : "",
         `📸 ${d.photos?.length || 0} photo(s)`,
@@ -555,9 +625,14 @@ async function stepInterests(chatId: number, state: BotState, text: string): Pro
 async function handleSkip(chatId: number, state: BotState): Promise<void> {
   switch (state.step) {
     case "ob_location":
+    case "edit_location":
       state.draft = { ...(state.draft || {}), latitude: null, longitude: null };
-      await sendMessage(chatId, "No problem — matches will just be sorted without distance. 🙂", removeKeyboard());
-      await advance(chatId, state, "ob_location");
+      if (state.step === "edit_location") {
+        await saveProfileEdits(chatId, state, { latitude: null, longitude: null });
+      } else {
+        await sendMessage(chatId, "No problem — matches will just be sorted without distance. 🙂", removeKeyboard());
+        await advance(chatId, state, "ob_location");
+      }
       return;
     case "ob_bio":
       state.draft = { ...(state.draft || {}), bio: "" };
@@ -656,6 +731,8 @@ async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: 
       latitude: d.latitude ?? null,
       longitude: d.longitude ?? null,
       bio: d.bio || "",
+      occupation: d.occupation || "",
+      education: d.education || "",
       interests: d.interests || [],
       photos: d.photos,
       telegramId,
@@ -699,7 +776,7 @@ async function loginEmail(chatId: number, state: BotState, text: string): Promis
     await saveOtp(email, hashCode(code), new Date(now + 10 * 60 * 1000).toISOString());
     const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
     if (RESEND_API_KEY) {
-      await fetch("https://api.resend.com/emails", {
+      const emailResponse = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -708,7 +785,8 @@ async function loginEmail(chatId: number, state: BotState, text: string): Promis
           subject: "Your Meetzo Telegram link code",
           html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px"><h2>Your Meetzo link code</h2><p>Enter this in Telegram to link your account. Expires in 10 minutes.</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;background:#f5f5f5;border-radius:12px;padding:16px;text-align:center">${code}</div></div>`,
         }),
-      }).catch(() => {});
+      });
+      if (!emailResponse.ok) throw new Error("Email delivery failed — please try again later.");
     } else {
       throw new Error("Email sending is not configured right now — try /start to create a new profile instead.");
     }
@@ -823,9 +901,15 @@ async function cmdBrowse(chatId: number, state: BotState): Promise<void> {
   }
   try {
     const params = new URLSearchParams({ limit: "10" });
-    if (me.lookingFor && me.lookingFor !== "everyone") params.set("gender", me.lookingFor);
-    if (me.ageMin) params.set("minAge", String(me.ageMin));
-    if (me.ageMax) params.set("maxAge", String(me.ageMax));
+    const filters = state.filters || {};
+    const gender = filters.gender && filters.gender !== "everyone" ? filters.gender : me.lookingFor;
+    if (gender && gender !== "everyone") params.set("gender", gender);
+    if (filters.minAge || me.ageMin) params.set("minAge", String(filters.minAge || me.ageMin));
+    if (filters.maxAge || me.ageMax) params.set("maxAge", String(filters.maxAge || me.ageMax));
+    if (filters.maxDistanceKm) params.set("maxDistanceKm", String(filters.maxDistanceKm));
+    if (filters.country) params.set("country", filters.country);
+    if (filters.education) params.set("education", filters.education);
+    if (filters.verifiedOnly) params.set("verifiedOnly", "true");
     const list = await apiGet<BotProfile[]>(state, `/api/discover?${params.toString()}`);
     const next = list.find((p) => p.uid !== state.lastSuggestionUid) || list[0];
     if (!next) {
@@ -843,6 +927,103 @@ async function cmdBrowse(chatId: number, state: BotState): Promise<void> {
   } catch (err) {
     await sendMessage(chatId, `Couldn't fetch suggestions: ${err instanceof Error ? err.message : "try again"}.`);
   }
+}
+
+function filterSummary(filters: BotFilters | undefined): string {
+  const f = filters || {};
+  return [
+    `Gender: ${f.gender || "profile preference"}`,
+    `Age: ${f.minAge || 18}–${f.maxAge || 60}`,
+    `Distance: ${f.maxDistanceKm ? `${f.maxDistanceKm} km` : "any"}`,
+    `Verified only: ${f.verifiedOnly ? "yes" : "no"}`,
+    f.country ? `Country/city: ${f.country}` : "",
+    f.education ? `Education: ${f.education}` : "",
+  ].filter(Boolean).join("\n");
+}
+
+async function cmdFilters(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  await sendMessage(
+    chatId,
+    `🎛️ *Suggestion filters*\n\n${filterSummary(state.filters)}\n\nChoose a setting:`,
+    inlineKeyboard([
+      [
+        { text: "Gender", callback_data: "filter_gender" },
+        { text: "Age", callback_data: "filter_age" },
+      ],
+      [
+        { text: "Distance", callback_data: "filter_distance" },
+        { text: "Location", callback_data: "filter_location" },
+      ],
+      [
+        { text: "Verified", callback_data: "filter_verified" },
+        { text: "Education", callback_data: "filter_education" },
+      ],
+      [{ text: "♻️ Reset filters", callback_data: "filter_reset" }],
+    ]),
+  );
+}
+
+async function cmdDaily(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  try {
+    const daily = await apiGet<{ picks?: BotProfile[] } | BotProfile[]>(state, "/api/discover/daily-picks");
+    const list = Array.isArray(daily) ? daily : (daily.picks || []);
+    const p = list[0];
+    if (!p) {
+      await sendMessage(chatId, "🌟 No daily pick is available yet. Try /browse later.");
+      return;
+    }
+    await sendMessage(chatId, "🌟 *Your daily pick*", removeKeyboard());
+    await sendSuggestion(chatId, p);
+  } catch (err) {
+    await sendMessage(chatId, `Daily picks are temporarily unavailable: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function cmdSettings(chatId: number, state: BotState): Promise<void> {
+  await sendMessage(chatId, "⚙️ *Settings*\n\nUse /edit for profile and contact visibility. Use /filters for discovery preferences. Use /privacy for data controls.", inlineKeyboard([
+    [{ text: "✏️ Edit profile", callback_data: "edit_menu" }],
+    [{ text: "🎛️ Edit filters", callback_data: "filters_menu" }],
+    [{ text: "🔒 Privacy", callback_data: "privacy_menu" }],
+  ]));
+}
+
+async function cmdBlocked(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  try {
+    const blocked = await apiGet<{ uid: string; fullName?: string }[]>(state, "/api/blocked");
+    if (!blocked.length) {
+      await sendMessage(chatId, "🚫 You have no blocked profiles.");
+      return;
+    }
+    await sendMessage(chatId, `🚫 *Blocked profiles (${blocked.length})*`);
+    for (const item of blocked) {
+      await sendMessage(chatId, item.fullName || "Profile", inlineKeyboard([[{ text: "Unblock", callback_data: `unblock:${item.uid}` }]]));
+    }
+  } catch (err) {
+    await sendMessage(chatId, `Couldn't load blocked profiles: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function cmdDelete(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  await sendMessage(chatId, "⚠️ This permanently deletes your profile, matches, messages and photos. This cannot be undone.", inlineKeyboard([
+    [{ text: "Delete permanently", callback_data: "delete_confirm" }],
+    [{ text: "Cancel", callback_data: "delete_cancel" }],
+  ]));
 }
 
 async function sendSuggestion(chatId: number, p: BotProfile): Promise<void> {
@@ -999,6 +1180,95 @@ async function cmdMatches(chatId: number, state: BotState): Promise<void> {
   }
 }
 
+async function cmdViews(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  try {
+    const views = await apiGet<{ viewerUid: string; viewedAt: string }[]>(state, "/api/profile-views");
+    if (!views.length) {
+      await sendMessage(chatId, "👀 Nobody has viewed your profile yet. /browse to meet people!");
+      return;
+    }
+    await sendMessage(chatId, `👀 *Profile visitors (${views.length})*`);
+    for (const view of views.slice(0, 10)) {
+      const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(view.viewerUid)}`).catch(() => null);
+      if (!p) continue;
+      const keyboard = inlineKeyboard([[{ text: "❤️ Like", callback_data: `like:${p.uid}` }, { text: "👎 Pass", callback_data: `pass:${p.uid}` }]]);
+      if (p.photos?.length) await sendPhoto(chatId, p.photos[0], profileCaption(p), keyboard);
+      else await sendMessage(chatId, profileCaption(p), keyboard);
+    }
+  } catch (err) {
+    await sendMessage(chatId, `Couldn't load profile views: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function cmdCompliments(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  try {
+    const items = await apiGet<{ fromUid: string; toUid: string; text: string; sent: boolean }[]>(state, "/api/compliments");
+    if (!items.length) {
+      await sendMessage(chatId, "💬 No compliments yet. Send one from a profile's 💌 button.");
+      return;
+    }
+    await sendMessage(chatId, `💬 *Recent compliments (${items.length})*`);
+    for (const item of items.slice(0, 10)) {
+      const uid = item.sent ? item.toUid : item.fromUid;
+      const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(uid)}`).catch(() => null);
+      await sendMessage(chatId, `${item.sent ? "You →" : "← You"} *${p?.fullName || "Someone"}*\n${item.text}`);
+    }
+  } catch (err) {
+    await sendMessage(chatId, `Couldn't load compliments: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function cmdReferral(chatId: number, state: BotState, raw = ""): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  const code = raw.trim().split(/\s+/)[1]?.trim();
+  if (code) {
+    try {
+      const result = await apiPost<{ bonusLikes?: number }>(state, "/api/referral/apply", { code });
+      await sendMessage(chatId, `🎁 Referral applied. You received ${result.bonusLikes || 5} bonus likes.`);
+    } catch (err) {
+      await sendMessage(chatId, `Referral could not be applied: ${err instanceof Error ? err.message : "try again"}.`);
+    }
+    return;
+  }
+  try {
+    const me = await loadMyProfile(state);
+    const stats = await apiGet<{ referralsCount: number; likesEarned: number }>(state, "/api/referral/stats");
+    await sendMessage(chatId, `🎁 *Referral program*\n\nYour code: ${me.referralCode || "not available"}\nReferrals: ${stats.referralsCount}\nBonus likes earned: ${stats.likesEarned}\n\nShare your code with a friend, then use /referral CODE to redeem one.`);
+  } catch (err) {
+    await sendMessage(chatId, `Couldn't load referral details: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function sendComplimentText(chatId: number, state: BotState, text: string): Promise<void> {
+  const targetUid = state.editField || "";
+  const compliment = text.trim().slice(0, 160);
+  if (!targetUid || compliment.length < 2) {
+    await sendMessage(chatId, "Please send a compliment with at least 2 characters, or /cancel.");
+    return;
+  }
+  try {
+    const result = await apiPost<{ matched?: boolean }>(state, "/api/compliment", { targetUid, text: compliment });
+    state.step = "idle";
+    state.editField = undefined;
+    await setBotState(stateTelegramId(state), state);
+    await sendMessage(chatId, result.matched ? "🎉 Your compliment created a match!" : "💌 Compliment sent!", removeKeyboard());
+    if (result.matched) await celebrateMatch(chatId, state, targetUid, true);
+  } catch (err) {
+    await sendMessage(chatId, `Compliment failed: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
 async function cmdProfile(chatId: number, state: BotState): Promise<void> {
   if (!state.uid) {
     await sendMessage(chatId, "Send /start first 🙂");
@@ -1033,6 +1303,8 @@ const EDIT_FIELDS: { id: string; label: string }[] = [
   { id: "photos", label: "📸 Photos" },
   { id: "bio", label: "✍️ Bio" },
   { id: "interests", label: "🏷️ Interests" },
+  { id: "occupation", label: "💼 Occupation" },
+  { id: "education", label: "🎓 Education" },
   { id: "telegramVisible", label: "👁 Contact visibility" },
 ];
 
@@ -1129,6 +1401,8 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     city: "📍 Send your new city:",
     bio: "✍️ Send your new bio (or /skip to clear it):",
     interests: "🏷️ Send interests, comma-separated (or /skip to clear):",
+    occupation: "💼 Send your occupation (or /skip to clear):",
+    education: "🎓 Send your education (or /skip to clear):",
   };
   state.step = "edit_value";
   state.editField = field;
@@ -1176,6 +1450,12 @@ async function editValue(chatId: number, state: BotState, text: string): Promise
       await saveProfileEdits(chatId, state, { interests });
       return;
     }
+    case "occupation":
+      await saveProfileEdits(chatId, state, { occupation: skip ? "" : text.slice(0, 100) });
+      return;
+    case "education":
+      await saveProfileEdits(chatId, state, { education: skip ? "" : text.slice(0, 100) });
+      return;
     default:
       await sendMessage(chatId, "Pick a field from /edit 🙂");
       return;
@@ -1194,6 +1474,78 @@ async function saveProfileEdits(chatId: number, state: BotState, patch: Record<s
   } catch (err) {
     await sendMessage(chatId, `Couldn't save: ${err instanceof Error ? err.message : "try again"}.`);
   }
+}
+
+async function reportReason(chatId: number, state: BotState, text: string): Promise<void> {
+  const reportedUid = state.editField || "";
+  const reason = text.trim().slice(0, 120);
+  if (!reportedUid || reason.length < 3) {
+    await sendMessage(chatId, "Please send a short reason (at least 3 characters), or /cancel.");
+    return;
+  }
+  try {
+    await apiPost(state, "/api/report", { reportedUid, reason, details: "Reported from Telegram bot" });
+    await apiPost(state, "/api/block", { targetUid: reportedUid }).catch(() => {});
+    state.step = "idle";
+    state.editField = undefined;
+    await setBotState(stateTelegramId(state), state);
+    await sendMessage(chatId, "🚩 Report submitted and profile blocked. Thank you for helping keep Meetzo safe.");
+  } catch (err) {
+    await sendMessage(chatId, `Report failed safely: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function saveFilters(chatId: number, state: BotState): Promise<void> {
+  state.step = "idle";
+  state.editField = undefined;
+  await setBotState(stateTelegramId(state), state);
+  await sendMessage(chatId, `✅ Filters saved.\n\n${filterSummary(state.filters)}\n\nSend /browse to use them.`, removeKeyboard());
+}
+
+async function filterAge(chatId: number, state: BotState, text: string): Promise<void> {
+  const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
+  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 99 || parts[0] > parts[1]) {
+    await sendMessage(chatId, "Send a range like `25-40` (ages 18–99).");
+    return;
+  }
+  state.filters = { ...(state.filters || {}), minAge: parts[0], maxAge: parts[1] };
+  await saveFilters(chatId, state);
+}
+
+async function filterDistance(chatId: number, state: BotState, text: string): Promise<void> {
+  if (text.trim().toLowerCase() === "any") {
+    state.filters = { ...(state.filters || {}), maxDistanceKm: undefined };
+    await saveFilters(chatId, state);
+    return;
+  }
+  const value = Number(text.replace(/[^0-9]/g, ""));
+  if (!Number.isFinite(value) || value < 1 || value > 5000) {
+    await sendMessage(chatId, "Send a distance in km between 1 and 5000, or type `any`.");
+    return;
+  }
+  state.filters = { ...(state.filters || {}), maxDistanceKm: value };
+  await saveFilters(chatId, state);
+}
+
+async function filterLocation(chatId: number, state: BotState, text: string): Promise<void> {
+  if (text.trim().toLowerCase() === "any") {
+    state.filters = { ...(state.filters || {}), country: undefined };
+    await saveFilters(chatId, state);
+    return;
+  }
+  const country = text.trim().slice(0, 80);
+  if (!country) {
+    await sendMessage(chatId, "Send a city or country name.");
+    return;
+  }
+  state.filters = { ...(state.filters || {}), country };
+  await saveFilters(chatId, state);
+}
+
+async function filterEducation(chatId: number, state: BotState, text: string): Promise<void> {
+  const education = text.trim().toLowerCase() === "any" ? "" : text.trim().slice(0, 80);
+  state.filters = { ...(state.filters || {}), education: education || undefined };
+  await saveFilters(chatId, state);
 }
 
 // ---------------------------------------------------------------------------
@@ -1218,6 +1570,105 @@ async function handleCallback(query: {
   state.chatId = chatId;
 
   const done = async (text?: string) => answerCallback(query.id, text);
+
+  if (data === "edit_menu") {
+    await done();
+    await cmdEdit(chatId, state);
+    return;
+  }
+  if (data === "filters_menu") {
+    await done();
+    await cmdFilters(chatId, state);
+    return;
+  }
+  if (data === "privacy_menu") {
+    await done();
+    await handleCommand(chatId, query.from, state, "privacy", "/privacy");
+    return;
+  }
+  if (data === "filter_reset") {
+    await done("Reset");
+    state.filters = undefined;
+    await setBotState(telegramId, state);
+    await cmdFilters(chatId, state);
+    return;
+  }
+  if (data === "filter_gender") {
+    await done();
+    await sendMessage(chatId, "Choose a gender preference:", inlineKeyboard([
+      [{ text: "Women", callback_data: "filterpick_gender_woman" }, { text: "Men", callback_data: "filterpick_gender_man" }],
+      [{ text: "Everyone", callback_data: "filterpick_gender_everyone" }],
+    ]));
+    return;
+  }
+  if (data === "filter_verified") {
+    await done();
+    state.filters = { ...(state.filters || {}), verifiedOnly: !state.filters?.verifiedOnly };
+    await saveFilters(chatId, state);
+    return;
+  }
+  if (data === "filter_age" || data === "filter_distance" || data === "filter_location" || data === "filter_education") {
+    await done();
+    state.step = data.replace("filter_", "filter_");
+    await setBotState(telegramId, state);
+    const prompt: Record<string, string> = {
+      filter_age: "Send an age range like `25-40`.",
+      filter_distance: "Send max distance in km, e.g. `50`.",
+      filter_location: "Send a city or country to search.",
+      filter_education: "Send an education keyword, or `any` to clear.",
+    };
+    await sendMessage(chatId, prompt[state.step]);
+    return;
+  }
+  if (data.startsWith("filterpick_gender_")) {
+    await done();
+    const value = data.replace("filterpick_gender_", "") as BotFilters["gender"];
+    if (["woman", "man", "everyone"].includes(value || "")) {
+      state.filters = { ...(state.filters || {}), gender: value };
+      await saveFilters(chatId, state);
+    }
+    return;
+  }
+  if (data === "delete_cancel") {
+    await done();
+    await sendMessage(chatId, "Deletion cancelled ✅");
+    return;
+  }
+  if (data === "delete_confirm") {
+    await done("Deleting");
+    try {
+      await apiDelete(state, "/api/account");
+      await getAdminAuth("telegram-bot").then((adminAuth) => adminAuth.deleteUser(state.uid || "")).catch((err) => {
+        console.error("Firebase auth cleanup after Telegram delete failed", err);
+      });
+      state.uid = undefined;
+      state.idToken = undefined;
+      state.tokenExp = undefined;
+      state.step = "idle";
+      state.draft = undefined;
+      await setBotState(telegramId, state);
+      await sendMessage(chatId, "Your Meetzo account and data were permanently deleted.", removeKeyboard());
+    } catch (err) {
+      await sendMessage(chatId, `Deletion failed safely: ${err instanceof Error ? err.message : "try again"}.`);
+    }
+    return;
+  }
+  if (data === "safety_cancel") {
+    await done();
+    await sendMessage(chatId, "Cancelled ✅");
+    return;
+  }
+  if (data.startsWith("unblock:")) {
+    await done("Unblocked");
+    const target = data.slice("unblock:".length);
+    try {
+      await apiDelete(state, `/api/block?targetUid=${encodeURIComponent(target)}`);
+      await sendMessage(chatId, "✅ Profile unblocked.");
+    } catch (err) {
+      await sendMessage(chatId, `Unblock failed: ${err instanceof Error ? err.message : "try again"}.`);
+    }
+    return;
+  }
 
   // Account choice (no login yet).
   if (data === "new_account") {
@@ -1248,7 +1699,9 @@ async function handleCallback(query: {
   if (data.startsWith("obpick_") || data.startsWith("editpick_")) {
     await done();
     const isEdit = data.startsWith("editpick_");
-    const [, kind, value] = data.replace("editpick_", "obpick_").split("_");
+    const parts = data.replace("editpick_", "obpick_").split("_");
+    const kind = parts[1];
+    const value = parts.slice(2).join("_");
     if (kind === "gender" && ["woman", "man", "non_binary"].includes(value)) {
       if (isEdit) {
         await saveProfileEdits(chatId, state, { gender: value });
@@ -1277,6 +1730,11 @@ async function handleCallback(query: {
       }
       return;
     }
+    return;
+  }
+  if (data.startsWith("edit_")) {
+    await done();
+    await startEditField(chatId, state, data.slice("edit_".length));
     return;
   }
   if (data === "ob_create") {
@@ -1312,6 +1770,7 @@ async function handleCallback(query: {
     await done();
     try {
       const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(target)}`);
+      await apiPost(state, "/api/profile-view", { targetUid: target }).catch(() => {});
       const caption = `👁 *Full profile*\n\n${profileCaption(p)}`;
       if (p.photos.length > 1) {
         await sendMediaGroup(chatId, p.photos, caption);
@@ -1325,6 +1784,14 @@ async function handleCallback(query: {
     }
     return;
   }
+  if (action === "compliment" && target) {
+    await done();
+    state.step = "compliment_text";
+    state.editField = target;
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "💌 Type a short compliment (max 160 characters), or /cancel.");
+    return;
+  }
   if (action === "unmatch" && target) {
     await done("Unmatched");
     try {
@@ -1333,6 +1800,33 @@ async function handleCallback(query: {
     } catch {
       await sendMessage(chatId, "Couldn't unmatch — try again.");
     }
+    return;
+  }
+  if (action === "safety" && target) {
+    await done();
+    await sendMessage(chatId, "What should we do with this profile?", inlineKeyboard([
+      [{ text: "🚫 Block", callback_data: `block:${target}` }],
+      [{ text: "🚩 Report", callback_data: `report:${target}` }],
+      [{ text: "Cancel", callback_data: "safety_cancel" }],
+    ]));
+    return;
+  }
+  if (action === "block" && target) {
+    await done("Blocked");
+    try {
+      await apiPost(state, "/api/block", { targetUid: target });
+      await sendMessage(chatId, "🚫 Profile blocked and removed from your suggestions.");
+    } catch (err) {
+      await sendMessage(chatId, `Block failed: ${err instanceof Error ? err.message : "try again"}.`);
+    }
+    return;
+  }
+  if (action === "report" && target) {
+    await done();
+    state.step = "report_reason";
+    state.editField = target;
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "Send a short report reason (spam, fake profile, harassment, etc.).");
     return;
   }
   if (action === "edit" && target) {

@@ -181,10 +181,18 @@ start - Start or open menu
 browse - Suggest someone new
 likes - Who liked you
 matches - Your matches
+views - Profile visitors
+compliments - Compliments
+referral - Referral stats or apply code
 profile - Your profile
 edit - Change details
+filters - Suggestion filters
+daily - Daily picks
+settings - Settings
+blocked - Blocked profiles
 login - Link web account
 privacy - Privacy notes
+delete - Delete account permanently
 help - All commands
 ```
 

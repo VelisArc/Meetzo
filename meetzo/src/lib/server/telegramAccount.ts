@@ -27,6 +27,11 @@ export interface BotProfile {
   latitude: number | null;
   longitude: number | null;
   interests: string[];
+  occupation?: string;
+  education?: string;
+  verified?: string;
+  distanceKm?: number | null;
+  referralCode?: string | null;
   photos: string[];
   telegramId?: string | null;
   telegramUsername?: string | null;
@@ -34,6 +39,16 @@ export interface BotProfile {
   likesRemaining?: number;
   planTier?: string;
   premiumStatus?: string;
+}
+
+export interface BotFilters {
+  gender?: "woman" | "man" | "everyone";
+  minAge?: number;
+  maxAge?: number;
+  maxDistanceKm?: number;
+  country?: string;
+  verifiedOnly?: boolean;
+  education?: string;
 }
 
 export function isProfileComplete(p: BotProfile | null): p is BotProfile {
@@ -64,6 +79,8 @@ export interface OnboardingDraft {
   photos?: string[];
   bio?: string;
   interests?: string[];
+  occupation?: string;
+  education?: string;
   telegramVisible?: boolean;
 }
 
@@ -81,6 +98,8 @@ export interface BotState {
   loginEmail?: string;
   loginResendAt?: number;
   editField?: string;
+  filters?: BotFilters;
+  lastUpdateId?: number;
 }
 
 const DEFAULT_STATE: BotState = { step: "idle" };
@@ -201,6 +220,15 @@ export async function apiPost<T>(state: BotState, path: string, body: unknown, c
       body: isJson ? JSON.stringify(body) : (body as BodyInit),
     },
   );
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(data?.error || `Request failed (${res.status})`);
+  }
+  return (await res.json()) as T;
+}
+
+export async function apiDelete<T>(state: BotState, path: string): Promise<T> {
+  const res = await authedFetch(state, path, { method: "DELETE" });
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new Error(data?.error || `Request failed (${res.status})`);
