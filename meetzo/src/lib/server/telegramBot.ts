@@ -179,6 +179,20 @@ export async function copyChatMessage(toChatId: number, fromChatId: number, mess
   }
 }
 
+export async function setDeliveredReaction(chatId: number, messageId: number): Promise<void> {
+  // Best-effort ✓✓ receipt on the sender's message. Silent on failure —
+  // the sender still gets explicit text on real errors.
+  try {
+    await botApi("setMessageReaction", {
+      chat_id: chatId,
+      message_id: messageId,
+      reaction: [{ type: "emoji", emoji: "👍" }],
+    });
+  } catch {
+    /* reactions unavailable in this chat */
+  }
+}
+
 export async function answerCallback(id: string, text?: string): Promise<void> {
   try {
     await botApi("answerCallbackQuery", { callback_query_id: id, ...(text ? { text: text.slice(0, 200) } : {}) });

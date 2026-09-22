@@ -36,6 +36,7 @@ export interface BotProfile {
   telegramId?: string | null;
   telegramUsername?: string | null;
   telegramVisible?: boolean;
+  lastSeenAt?: string | null;
   likesRemaining?: number;
   planTier?: string;
   premiumStatus?: string;
@@ -112,6 +113,9 @@ export interface BotState {
   activeChatUid?: string;
   activeMatchId?: string;
   chatSentAt?: number[];
+  // Bot presence: last time this Telegram user interacted with the bot.
+  lastBotSeen?: number;
+  lastSeenTouch?: number;
 }
 
 const DEFAULT_STATE: BotState = { step: "idle" };

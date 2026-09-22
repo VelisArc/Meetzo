@@ -89,6 +89,14 @@ Privacy model:
   opt-in (`telegramVisible`).
 - Bot chat is NOT end-to-end encrypted; matches talk directly on Telegram.
 
+Match chat inside Telegram (`/chat`): messages relay both ways with match
+verification, anti-spam cooldown, 👍 delivery receipts, and online/last-seen
+presence (bot activity + profile heartbeat). Typing indicators are not
+faked — Telegram bots cannot observe keystrokes.
+
+Registration is email-first: Gmail → password → email OTP → profile details.
+Creating an account shows the full requirements checklist first.
+
 Server environment variables (never `NEXT_PUBLIC_*`):
 
 ```env

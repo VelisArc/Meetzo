@@ -24,6 +24,7 @@ import {
   removeInlineKeyboard,
   downloadTelegramPhoto,
   copyChatMessage,
+  setDeliveredReaction,
   inlineKeyboard,
   replyKeyboard,
   removeKeyboard,
@@ -103,6 +104,52 @@ function profileCaption(p: BotProfile, distanceKm?: number | null): string {
   return lines.join("\n");
 }
 
+async function touchProfileSeen(state: BotState): Promise<void> {
+  await apiPost(state, "/api/profile", { lastSeenAt: new Date().toISOString() });
+}
+
+// Human-readable presence from bot activity + profile heartbeat.
+// "Online" strictly means active in the bot within 2 minutes — Telegram
+// bots cannot see keystrokes, so there is no fake "typing…" indicator.
+export function formatAgo(ts: number): string {
+  const diff = Date.now() - ts;
+  if (diff < 60_000) return "just now";
+  if (diff < 3_600_000) return `${Math.max(1, Math.floor(diff / 60_000))}m ago`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+export function presenceLine(botSeen?: number, profileSeen?: string | null): string {
+  const now = Date.now();
+  if (botSeen && now - botSeen < 120_000) return "🟢 online now";
+  const candidates = [botSeen || 0, profileSeen ? new Date(profileSeen).getTime() || 0 : 0].filter(Boolean);
+  if (!candidates.length) return "🌙 last seen unknown";
+  return `🕒 active ${formatAgo(Math.max(...candidates))}`;
+}
+
+async function partnerPresence(
+  caller: BotState,
+  partnerUid: string,
+): Promise<{ line: string; chattingNow: boolean; chatId?: number; telegramId?: string }> {
+  const [contact, prof] = await Promise.all([
+    getMatchContact(partnerUid).catch(() => null),
+    apiGet<BotProfile>(caller, `/api/profile?uid=${encodeURIComponent(partnerUid)}`).catch(() => null),
+  ]);
+  let botSeen: number | undefined;
+  let chatId: number | undefined;
+  if (contact?.telegramId) {
+    const partnerState = await getBotState(contact.telegramId).catch(() => null);
+    botSeen = partnerState?.lastBotSeen;
+    chatId = partnerState?.chatId;
+  }
+  return {
+    line: presenceLine(botSeen, prof?.lastSeenAt),
+    chattingNow: Boolean(chatId),
+    chatId,
+    telegramId: contact?.telegramId,
+  };
+}
+
 function suggestionKeyboard(targetUid: string) {
   return inlineKeyboard([
     [
@@ -157,7 +204,15 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
     claimed.lastUpdateId = update.update_id;
     claimed.tgId = ownerId;
     claimed.chatId = update.message?.chat?.id || update.callback_query?.message?.chat?.id;
+    // Presence heartbeat: every interaction marks the user active in bot.
+    claimed.lastBotSeen = Date.now();
     await setBotState(ownerId, claimed);
+    // Throttled profile heartbeat (web "last seen" stays fresh too).
+    if (claimed.uid && (!claimed.lastSeenTouch || Date.now() - claimed.lastSeenTouch > 120_000)) {
+      claimed.lastSeenTouch = Date.now();
+      await setBotState(ownerId, claimed);
+      touchProfileSeen(claimed).catch(() => {});
+    }
     if (update.callback_query) {
       await handleCallback(update.callback_query);
       return;
@@ -664,7 +719,14 @@ async function relayChatMessage(
   const partnerUid = state.activeChatUid || "";
   const matchId = state.activeMatchId || "";
   // Verify the match still exists (blocks/unmatch delete the row).
-  const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches").catch(() => []);
+  let matches: { id: string; partner: string }[];
+  try {
+    matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches");
+  } catch (err) {
+    console.error("Telegram relay match check failed:", telegramId, err);
+    await sendMessage(chatId, "Couldn't verify the match (connection issue). Please try again in a moment.");
+    return;
+  }
   const match = matches.find((m) => m.partner === partnerUid && (!matchId || m.id === matchId));
   if (!match) {
     state.activeChatUid = undefined;
@@ -683,34 +745,39 @@ async function relayChatMessage(
   state.chatSentAt = [...recent, now];
   await setBotState(telegramId, state);
 
-  const contact = await getMatchContact(partnerUid);
-  if (!contact.found || !contact.telegramId) {
-    await sendMessage(chatId, "They can't receive bot chats. Use their t.me link from /matches or the web chat.");
-    return;
-  }
-  const partnerState = await getBotState(contact.telegramId);
-  if (!partnerState.chatId) {
-    await sendMessage(chatId, "They haven't opened the bot yet. Use their t.me link from /matches or the web chat.");
+  const presence = await partnerPresence(state, partnerUid);
+  if (!presence.telegramId || !presence.chatId) {
+    await sendMessage(chatId, "They haven't opened the bot yet, so I can't deliver here. Use their t.me link from /matches or the web chat.");
     return;
   }
   const me = await apiGet<BotProfile>(state, "/api/profile").catch(() => null);
   const senderName = me?.fullName || telegramDisplayName(from);
   const notice = "⚠️ Bot relay — not end-to-end encrypted. Be kind, no spam.";
-  if (text) {
-    await sendMessage(partnerState.chatId, `💬 *${senderName}:*\n${text.slice(0, CHAT_MAX_CHARS)}`);
+  try {
+    if (text) {
+      const deliveredId = await sendMessage(presence.chatId, `💬 *${senderName}:*\n${text.slice(0, CHAT_MAX_CHARS)}`);
+      if (!deliveredId) throw new Error("delivery failed");
+    }
+    if (photoFileId) {
+      // copyMessage relays the photo without a "forwarded from" header.
+      const ok = await copyChatMessage(presence.chatId, chatId, messageId, `💬 ${senderName}`);
+      if (!ok) await sendMessage(presence.chatId, `💬 *${senderName}* sent a photo (couldn't be relayed).`);
+    }
+  } catch (err) {
+    console.error("Telegram relay delivery failed:", telegramId, partnerUid, err);
+    await sendMessage(chatId, "Couldn't deliver that (they may have blocked the bot). Try their t.me link from /matches.");
+    return;
   }
-  if (photoFileId) {
-    // copyMessage relays the photo without a "forwarded from" header.
-    const ok = await copyChatMessage(partnerState.chatId, chatId, messageId, `💬 ${senderName}`);
-    if (!ok) await sendMessage(partnerState.chatId, `💬 *${senderName}* sent a photo (couldn't be relayed).`);
-  }
+  // ✓✓ receipt on the sender's own message.
+  await setDeliveredReaction(chatId, messageId);
   // Seamless replies: open the reverse chat for the partner automatically.
+  const partnerState = await getBotState(presence.telegramId as string);
   if (partnerState.activeChatUid !== state.uid) {
     partnerState.activeChatUid = state.uid;
     partnerState.activeMatchId = match.id;
-    partnerState.tgId = contact.telegramId;
-    await setBotState(contact.telegramId, partnerState);
-    await sendMessage(partnerState.chatId, `💬 *${senderName}* started chatting with you here. Just type to reply, /exit to leave.\n${notice}`);
+    partnerState.tgId = presence.telegramId;
+    await setBotState(presence.telegramId as string, partnerState);
+    await sendMessage(presence.chatId as number, `💬 *${senderName}* started chatting with you here. Just type to reply, /exit to leave.\n${notice}`);
   }
 }
 
@@ -730,9 +797,10 @@ async function cmdChat(chatId: number, state: BotState): Promise<void> {
       const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(m.partner)}`).catch(() => null);
       const contact = await getMatchContact(m.partner);
       const name = p?.fullName || contact.displayName || "Someone";
+      const presence = await partnerPresence(state, m.partner);
       await sendMessage(
         chatId,
-        `💘 *${name}*${p?.age ? `, ${p.age}` : ""}`,
+        `💘 *${name}*${p?.age ? `, ${p.age}` : ""}\n${presence.line}${presence.chattingNow ? " · 💬 chat open" : ""}`,
         inlineKeyboard([[{ text: "💬 Chat here", callback_data: `chat:${m.id}` }]]),
       );
     }
@@ -2006,12 +2074,13 @@ async function handleCallback(query: {
         return;
       }
       const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(match.partner)}`).catch(() => null);
+      const presence = await partnerPresence(state, match.partner);
       state.activeChatUid = match.partner;
       state.activeMatchId = match.id;
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `💬 *Chatting with ${p?.fullName || "your match"}*\n\nJust type — messages go straight to them here in Telegram. Photos work too.\n\n⚠️ Bot relay is NOT end-to-end encrypted.\n\n/exit leaves the chat.`,
+        `💬 *Chatting with ${p?.fullName || "your match"}*\n${presence.line}${presence.chattingNow ? " · they have this chat open 💬" : ""}\n\nJust type — messages go straight to them here in Telegram. Photos work too. A 👍 on your message means delivered.\n\n⚠️ Bot relay is NOT end-to-end encrypted.\n\n/exit leaves the chat.`,
         removeKeyboard(),
       );
     } catch (err) {
@@ -2122,14 +2191,35 @@ async function handleCallback(query: {
   // Account choice (no login yet).
   if (data === "new_account") {
     await done();
+    state.step = "idle";
+    await setBotState(telegramId, state);
+    await sendMessage(
+      chatId,
+      "✨ *Create your account — here's everything I'll ask:*\n\n*Account (required)*\n1️⃣ Gmail address\n2️⃣ Password (min 6 chars)\n3️⃣ 6-digit email code\n\n*Profile (required)*\n4️⃣ Name, 5️⃣ Age (18+), 6️⃣ Gender, 7️⃣ Interested in, 8️⃣ City, 9️⃣ Map location, 🔟 At least 1 photo\n\n*Optional — skippable anytime*\nBio, interests, occupation, education\n\nTakes ~2 minutes. Ready?",
+      inlineKeyboard([
+        [{ text: "Continue ➡️", callback_data: "reg_start" }],
+        [{ text: "Exit ❌", callback_data: "reg_exit" }],
+      ]),
+    );
+    return;
+  }
+  if (data === "reg_start") {
+    await done();
     state.step = "reg_email";
     state.regEmail = undefined;
     await setBotState(telegramId, state);
     await sendMessage(
       chatId,
-      "✨ *Create your account*\n\nFirst, send your *Gmail address*. I'll verify it with a code, then we build your profile.\n\nAlready have an account? Send /login instead. /cancel exits.",
+      "✨ *Step 1 — Gmail*\n\nSend your Gmail address. I'll verify it with a code next.",
       removeKeyboard(),
     );
+    return;
+  }
+  if (data === "reg_exit") {
+    await done();
+    state.step = "idle";
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "No problem — your data wasn't saved. Send /start whenever you're ready 🙂", removeKeyboard());
     return;
   }
   if (data === "login_account") {

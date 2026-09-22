@@ -20,8 +20,9 @@ import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
   Heart, Star, Zap, Megaphone, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye,
+  RotateCcw, Flag, UserX, Eye, Download,
 } from "lucide-react";
+import { PWA_OPEN_EVENT } from "@/components/PwaInstallPrompt";
 
 const DEFAULT_NOTIFICATION_PREFS: Record<string, boolean> = {
   likes: true,
@@ -79,6 +80,7 @@ function RowLink({ icon: Icon, label, desc, onClick, right }: {
 export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("settings");
   const tn = useTranslations("nav");
+  const tc = useTranslations("common");
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
@@ -599,6 +601,11 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={HelpCircle}>{t("helpLegal")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink
+                icon={Download}
+                label={`${tc("pwaInstall")} Meetzo`}
+                onClick={() => { onClose(); window.dispatchEvent(new Event(PWA_OPEN_EVENT)); }}
+              />
               <RowLink icon={MessageCircle} label={t("feedback")} onClick={() => setFeedbackOpen(true)} />
               <RowLink icon={Scale} label={t("appeal")} onClick={() => { onClose(); router.push("/appeal"); }} />
               <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); router.push("/safety"); }} />
