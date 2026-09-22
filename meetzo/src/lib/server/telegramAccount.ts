@@ -28,6 +28,18 @@ export interface BotProfile {
   longitude: number | null;
   interests: string[];
   languages: string[];
+  favorites?: string[];
+  height?: number | null;
+  smoking?: string;
+  drinking?: string;
+  exercise?: string;
+  diet?: string;
+  kids?: string;
+  politics?: string;
+  religion?: string;
+  ethnicity?: string;
+  zodiac?: string;
+  incognito?: boolean;
   occupation?: string;
   education?: string;
   verified?: string;
@@ -81,12 +93,16 @@ export interface OnboardingDraft {
   age?: number;
   gender?: string;
   lookingFor?: string;
+  ageMin?: number | null;
+  ageMax?: number | null;
   city?: string;
+  location?: string;
   latitude?: number | null;
   longitude?: number | null;
   photos?: string[];
   bio?: string;
   interests?: string[];
+  favorites?: string[];
   languages?: string[];
   occupation?: string;
   education?: string;
@@ -112,6 +128,9 @@ export interface BotState {
   filters?: BotFilters;
   lastUpdateId?: number;
   loggedOut?: boolean;
+  // Map-pin points arrive without accuracy: hold them for explicit confirm.
+  pendingLat?: number;
+  pendingLon?: number;
   // In-Telegram match chat: when set (and step is idle), free text/photos
   // are relayed to the match partner inside this same bot chat.
   activeChatUid?: string;

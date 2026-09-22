@@ -201,6 +201,15 @@ export async function answerCallback(id: string, text?: string): Promise<void> {
   }
 }
 
+export async function editInlineKeyboard(chatId: number, messageId: number, replyMarkup: Record<string, unknown>): Promise<boolean> {
+  try {
+    await botApi("editMessageReplyMarkup", { chat_id: chatId, message_id: messageId, reply_markup: replyMarkup });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function removeInlineKeyboard(chatId: number, messageId: number): Promise<void> {
   try {
     await botApi("editMessageReplyMarkup", { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });

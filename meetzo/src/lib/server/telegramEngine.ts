@@ -14,6 +14,7 @@
 
 import { randomInt, createHmac } from "node:crypto";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
+import { languageOptions } from "@/types/profile";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { saveOtp, getOtp, incrementOtpAttempts, deleteOtp } from "@/lib/server/otpStore";
 import {
@@ -25,6 +26,7 @@ import {
   downloadTelegramPhoto,
   copyChatMessage,
   setDeliveredReaction,
+  editInlineKeyboard,
   inlineKeyboard,
   replyKeyboard,
   removeKeyboard,
@@ -73,6 +75,7 @@ function firstMissingStep(p: BotProfile): string | null {
   if (!p.fullName) return "ob_name";
   if (!p.age || p.age < 18) return "ob_age";
   if (!p.gender) return "ob_gender";
+  if (!p.ageMin || !p.ageMax) return "ob_agerange";
   if (!p.city && !p.location) return "ob_city";
   if (!p.photos || p.photos.length === 0) return "ob_photos";
   if (!p.languages || p.languages.length === 0) return "ob_language";
@@ -85,24 +88,56 @@ function draftFromProfile(p: BotProfile): OnboardingDraft {
     age: p.age ?? undefined,
     gender: p.gender ?? undefined,
     lookingFor: p.lookingFor || "everyone",
+    ageMin: p.ageMin ?? undefined,
+    ageMax: p.ageMax ?? undefined,
     city: p.city || p.location || undefined,
     latitude: p.latitude,
     longitude: p.longitude,
     photos: p.photos ? [...p.photos] : [],
     bio: p.bio || undefined,
     interests: p.interests ? [...p.interests] : [],
+    favorites: p.favorites ? [...p.favorites] : [],
     telegramVisible: p.telegramVisible ?? true,
   };
 }
 
+const GENDER_LABELS: Record<string, string> = { woman: "Woman", man: "Man", non_binary: "Non-binary", prefer_not_to_say: "—" };
+const LOOKING_LABELS: Record<string, string> = { woman: "Women", man: "Men", everyone: "Everyone" };
+
 function profileCaption(p: BotProfile, distanceKm?: number | null): string {
   const lines = [`${p.fullName || "Someone"}${p.age ? `, ${p.age}` : ""}`];
+  const genderLine = [p.gender ? GENDER_LABELS[p.gender] || p.gender : "", p.lookingFor ? `looking for ${LOOKING_LABELS[p.lookingFor] || p.lookingFor}` : ""].filter(Boolean).join(" • ");
+  if (genderLine) lines.push(`⚧ ${genderLine}`);
   const place = [p.city || p.location, distanceKm != null ? `${distanceKm} km away` : ""].filter(Boolean).join(" • ");
   if (place) lines.push(`📍 ${place}`);
   if (p.bio) lines.push(`\n${p.bio}`);
   if (p.occupation || p.education) lines.push(`💼 ${[p.occupation, p.education].filter(Boolean).join(" • ")}`);
   if (p.verified === "verified") lines.push("✅ Verified profile");
   if (p.interests && p.interests.length > 0) lines.push(`\n🏷️ ${p.interests.slice(0, 8).join(", ")}`);
+  return lines.join("\n");
+}
+
+function lifestyleLine(p: BotProfile): string {
+  const parts: string[] = [];
+  if (p.height) parts.push(`${p.height} cm`);
+  if (p.smoking && p.smoking !== "prefer_not_to_say") parts.push(`smokes: ${p.smoking.replace(/_/g, " ")}`);
+  if (p.drinking && p.drinking !== "prefer_not_to_say") parts.push(`drinks: ${p.drinking}`);
+  if (p.exercise) parts.push(`exercise: ${p.exercise}`);
+  if (p.diet && p.diet !== "omnivore") parts.push(`diet: ${p.diet}`);
+  if (p.kids && p.kids !== "not_sure") parts.push(`kids: ${p.kids.replace(/_/g, " ")}`);
+  if (p.politics && p.politics !== "not_political") parts.push(`politics: ${p.politics}`);
+  if (p.religion && p.religion !== "prefer_not_to_say") parts.push(p.religion);
+  if (p.ethnicity && p.ethnicity !== "prefer_not_to_say") parts.push(p.ethnicity.replace(/_/g, " "));
+  if (p.zodiac) parts.push(p.zodiac);
+  return parts.length ? `🌿 ${parts.join(" • ")}` : "";
+}
+
+function fullProfileCaption(p: BotProfile, distanceKm?: number | null): string {
+  const lines = [profileCaption(p, distanceKm)];
+  if (p.languages?.length) lines.push(`\n🗣️ ${p.languages.join(", ")}`);
+  if (p.favorites?.length) lines.push(`⭐ ${p.favorites.slice(0, 8).join(", ")}`);
+  const lifestyle = lifestyleLine(p);
+  if (lifestyle) lines.push(`\n${lifestyle}`);
   return lines.join("\n");
 }
 
@@ -185,6 +220,8 @@ const MAIN_MENU = [
   "👑 /premium — plan, quotas, upgrade",
   "📍 /location — set location via map",
   "🔑 /login — link web account",
+  "📝 /appeal — banned? request review",
+  "💡 /feedback — send feedback",
   "❓ /help — all commands",
 ].join("\n");
 
@@ -295,6 +332,9 @@ async function handleMessage(
     case "ob_age":
       await stepAge(chatId, state, text);
       return;
+    case "ob_agerange":
+      await stepAgeRange(chatId, state, text);
+      return;
     case "ob_city":
       await stepCity(chatId, state, text);
       return;
@@ -309,6 +349,9 @@ async function handleMessage(
       return;
     case "ob_interests":
       await stepInterests(chatId, state, text);
+      return;
+    case "ob_favorites":
+      await stepFavorites(chatId, state, text);
       return;
     case "login_email":
       await loginEmail(chatId, state, text);
@@ -328,6 +371,15 @@ async function handleMessage(
     case "edit_value":
       await editValue(chatId, state, text);
       return;
+    case "edit_agerange": {
+      const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
+      if (parts.length !== 2 || parts[0] < 18 || parts[1] > 99 || parts[0] > parts[1]) {
+        await sendMessage(chatId, "Send a range like `25-40` (ages 18–99, min first).");
+        return;
+      }
+      await saveProfileEdits(chatId, state, { ageMin: parts[0], ageMax: parts[1] });
+      return;
+    }
     case "report_reason":
       await reportReason(chatId, state, text);
       return;
@@ -345,6 +397,15 @@ async function handleMessage(
       return;
     case "compliment_text":
       await sendComplimentText(chatId, state, text);
+      return;
+    case "appeal_reason":
+      await appealReason(chatId, state, text);
+      return;
+    case "appeal_details":
+      await appealDetails(chatId, state, text);
+      return;
+    case "feedback_text":
+      await feedbackText(chatId, state, text);
       return;
     default:
       break;
@@ -427,6 +488,12 @@ async function handleCommand(
       return;
     case "login":
       await cmdLogin(chatId, state);
+      return;
+    case "appeal":
+      await cmdAppeal(chatId, state);
+      return;
+    case "feedback":
+      await cmdFeedback(chatId, state);
       return;
     case "logout": {
       const tid = String(from.id);
@@ -588,18 +655,28 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
         ]),
       );
       return;
+    case "ob_agerange": {
+      const dmin = state.draft?.ageMin || 18;
+      const dmax = state.draft?.ageMax || 50;
+      await setBotState(telegramId, state);
+      await sendMessage(
+        chatId,
+        `👥 *Step 5/11 — Partner age range (required)*\n\nWhat age range should your matches be? Send like \`25-40\` (current: ${dmin}-${dmax}).`,
+      );
+      return;
+    }
     case "ob_city":
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `*Step 5/10 — Your city*\n\nWhich city do you live in?${draft.city ? ` (now: ${draft.city})` : ""}\nType the city name — e.g. Mumbai, Delhi, Jaipur.`,
+        `*Step 6/11 — Your city*\n\nWhich city do you live in?${draft.city ? ` (now: ${draft.city})` : ""}\nType city and country — e.g. Mumbai, India.`,
       );
       return;
     case "ob_location":
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "📍 *Step 6/10 — Location (required)*\n\nTap the button below, then *move the map pin to your exact place* and send it. Telegram opens its map — drag the pin to your location → *Send Selected Location*.\n\nLive GPS also works (needs ≤1 km accuracy). Coordinates are used ONLY for distance — only your city is ever shown.",
+        "📍 *Step 7/11 — Location (required)*\n\nTap the button below, then *move the map pin to your exact place* and send it. Telegram opens its map — drag the pin to your location → *Send Selected Location*.\n\nLive GPS also works (needs ≤1 km accuracy). Coordinates are used ONLY for distance — only your city is ever shown.",
         replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
       );
       return;
@@ -607,19 +684,27 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `📸 *Step 7/10 — Your photos* (${draft.photos?.length || 0} added)\n\nSend at least 1 clear photo of you. Send more if you like, then tap ✅ Done.`,
+        `📸 *Step 8/11 — Your photos* (${draft.photos?.length || 0} added)\n\nSend at least 1 clear photo of you. Send more if you like, then tap ✅ Done.`,
         replyKeyboard([[{ text: BTN_DONE }]]),
       );
       return;
     case "ob_bio":
       await setBotState(telegramId, state);
-      await sendMessage(chatId, "✍️ *Step 8/10 — Bio (optional)*\n\nA line or two about you. Or tap Skip ⏭", replyKeyboard([[{ text: BTN_SKIP }]]));
+      await sendMessage(chatId, "✍️ *Step 9/11 — Bio (optional)*\n\nA line or two about you. Or tap Skip ⏭", replyKeyboard([[{ text: BTN_SKIP }]]));
       return;
     case "ob_interests":
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "🏷️ *Step 9/10 — Interests (optional)*\n\nType a few comma-separated interests — e.g. `music, gym, travel`. Or tap Skip ⏭",
+        "🏷️ *Step 10/11 — Interests (optional)*\n\nType a few comma-separated interests — e.g. `music, gym, travel`. Or tap Skip ⏭",
+        replyKeyboard([[{ text: BTN_SKIP }]]),
+      );
+      return;
+    case "ob_favorites":
+      await setBotState(telegramId, state);
+      await sendMessage(
+        chatId,
+        "⭐ *Favorites (optional)*\n\nType a few favorites — e.g. `coffee, dogs, beaches`. Or tap Skip ⏭",
         replyKeyboard([[{ text: BTN_SKIP }]]),
       );
       return;
@@ -627,7 +712,7 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "🗣️ *Step 10/10 — Languages (required)*\n\nTap all languages you speak, then Done. At least 1 is required.",
+        "🗣️ *Step 11/11 — Languages (required)*\n\nTap all languages you speak, then Done. At least 1 is required.",
         languageKeyboard(draft.languages || [], "oblang"),
       );
       return;
@@ -652,12 +737,13 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
         "🎉 *Almost done! Here's your profile:*",
         "",
         `👤 ${d.fullName || "—"}${d.age ? `, ${d.age}` : ""}`,
-        `⚧ ${d.gender || "—"} • looking for ${d.lookingFor || "everyone"}`,
-        `📍 ${d.city || "—"}`,
+        `⚧ ${d.gender || "—"} • looking for ${d.lookingFor || "everyone"}${d.ageMin && d.ageMax ? ` (${d.ageMin}-${d.ageMax})` : ""}`,
+        `📍 ${d.location || d.city || "—"}`,
         d.occupation ? `💼 ${d.occupation}` : "",
         d.education ? `🎓 ${d.education}` : "",
         d.bio ? `📝 ${d.bio}` : "",
         d.interests?.length ? `🏷️ ${d.interests.join(", ")}` : "",
+        d.favorites?.length ? `⭐ ${d.favorites.join(", ")}` : "",
         d.languages?.length ? `🗣️ ${d.languages.join(", ")}` : "",
         `📸 ${d.photos?.length || 0} photo(s)`,
         `👁 Telegram link on match: ${d.telegramVisible === false ? "hidden" : "shared"}`,
@@ -694,22 +780,21 @@ function stateTelegramId(state: BotState): string {
   return "";
 }
 
-const STEP_ORDER = ["ob_name", "ob_age", "ob_gender", "ob_looking", "ob_city", "ob_location", "ob_photos", "ob_bio", "ob_interests", "ob_language", "ob_visible", "ob_confirm"];
+const STEP_ORDER = ["ob_name", "ob_age", "ob_gender", "ob_looking", "ob_agerange", "ob_city", "ob_location", "ob_photos", "ob_bio", "ob_interests", "ob_favorites", "ob_language", "ob_visible", "ob_confirm"];
 
-const LANGUAGES: { code: string; label: string }[] = [
-  { code: "english", label: "English" },
-  { code: "hindi", label: "Hindi" },
-  { code: "bengali", label: "Bengali" },
-  { code: "marathi", label: "Marathi" },
-  { code: "telugu", label: "Telugu" },
-  { code: "tamil", label: "Tamil" },
-  { code: "urdu", label: "Urdu" },
-  { code: "spanish", label: "Spanish" },
-  { code: "french", label: "French" },
-  { code: "german", label: "German" },
-  { code: "portuguese", label: "Portuguese" },
-  { code: "russian", label: "Russian" },
-];
+const LANG_LABELS: Record<string, string> = {
+  chinese: "Chinese",
+  filipino: "Filipino",
+  persian: "Persian",
+  swahili: "Swahili",
+};
+
+// Full web parity: the exact languageOptions set from the shared profile
+// types, so bot and web can never drift apart.
+const LANGUAGES: { code: string; label: string }[] = languageOptions.map((code) => ({
+  code,
+  label: LANG_LABELS[code] || code.charAt(0).toUpperCase() + code.slice(1),
+}));
 
 function languageKeyboard(selected: string[], prefix: "oblang" | "editlang") {
   const rows: { text: string; callback_data: string }[][] = [];
@@ -886,13 +971,25 @@ async function stepAge(chatId: number, state: BotState, text: string): Promise<v
 }
 
 async function stepCity(chatId: number, state: BotState, text: string): Promise<void> {
-  const city = text.slice(0, 80).trim();
-  if (city.length < 2) {
-    await sendMessage(chatId, "Please type your city name. 🙂");
+  const cleaned = text.trim().slice(0, 120);
+  if (cleaned.length < 2) {
+    await sendMessage(chatId, "Please type your city and country, e.g. Mumbai, India. 🙂");
     return;
   }
-  state.draft = { ...(state.draft || {}), city };
+  const parts = cleaned.split(",").map((s) => s.trim()).filter(Boolean);
+  const city = (parts[0] || cleaned).slice(0, 80);
+  state.draft = { ...(state.draft || {}), city, location: cleaned };
   await advance(chatId, state, "ob_city");
+}
+
+async function stepAgeRange(chatId: number, state: BotState, text: string): Promise<void> {
+  const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
+  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 99 || parts[0] > parts[1]) {
+    await sendMessage(chatId, "Send a range like `25-40` (ages 18–99, min first).");
+    return;
+  }
+  state.draft = { ...(state.draft || {}), ageMin: parts[0], ageMax: parts[1] };
+  await advance(chatId, state, "ob_agerange");
 }
 
 async function stepBio(chatId: number, state: BotState, text: string): Promise<void> {
@@ -908,6 +1005,16 @@ async function stepInterests(chatId: number, state: BotState, text: string): Pro
     .slice(0, 12);
   state.draft = { ...(state.draft || {}), interests };
   await advance(chatId, state, "ob_interests");
+}
+
+async function stepFavorites(chatId: number, state: BotState, text: string): Promise<void> {
+  const favorites = text
+    .split(",")
+    .map((s) => s.trim().toLowerCase().slice(0, 40))
+    .filter(Boolean)
+    .slice(0, 12);
+  state.draft = { ...(state.draft || {}), favorites };
+  await advance(chatId, state, "ob_favorites");
 }
 
 async function handleSkip(chatId: number, state: BotState): Promise<void> {
@@ -933,6 +1040,13 @@ async function handleSkip(chatId: number, state: BotState): Promise<void> {
     case "ob_interests":
       state.draft = { ...(state.draft || {}), interests: [] };
       await advance(chatId, state, "ob_interests");
+      return;
+    case "appeal_details":
+      await appealDetails(chatId, state, BTN_SKIP);
+      return;
+    case "ob_favorites":
+      state.draft = { ...(state.draft || {}), favorites: [] };
+      await advance(chatId, state, "ob_favorites");
       return;
     default:
       await sendMessage(chatId, "Nothing to skip here 🙂 — try /cancel to stop.");
@@ -997,16 +1111,21 @@ async function handleIncomingLocation(chatId: number, state: BotState, lat: numb
     return;
   }
   // Map-pin selected points arrive WITHOUT accuracy (user moved the pin
-  // themselves) — accept them as exact. Live GPS shares carry accuracy and
-  // must be within 1 km, otherwise the fix is too coarse for dating distance.
+  // themselves). Hold for explicit confirm so a wrong pin never silently
+  // becomes the profile location. Live GPS shares carry accuracy and must
+  // be within 1 km.
   if (accuracy === undefined || accuracy === null) {
-    state.draft = { ...(state.draft || {}), latitude: lat, longitude: lon };
-    if (state.step === "edit_location") {
-      await saveProfileEdits(chatId, state, { latitude: lat, longitude: lon });
-      return;
-    }
-    await sendMessage(chatId, "📍 Map location saved ✅ — only your city will be shown to others.", removeKeyboard());
-    await advance(chatId, state, "ob_location");
+    state.pendingLat = lat;
+    state.pendingLon = lon;
+    await setBotState(stateTelegramId(state), state);
+    await sendMessage(
+      chatId,
+      `📍 *Confirm this point?*\n\nLat ${lat.toFixed(4)}, Lon ${lon.toFixed(4)}\n(Make sure the pin was on YOUR exact place.)`,
+      inlineKeyboard([
+        [{ text: "✅ Use this point", callback_data: "loc_use_point" }],
+        [{ text: "📍 Re-share with live GPS", callback_data: "loc_reshare" }],
+      ]),
+    );
     return;
   }
   if (!Number.isFinite(accuracy) || (accuracy as number) <= 0 || (accuracy as number) > 1000) {
@@ -1057,6 +1176,7 @@ async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: 
   if (!d.lookingFor) missing.push("interested-in");
   if (!d.city) missing.push("city");
   if (!d.photos?.length) missing.push("photo");
+  if (d.ageMin == null || d.ageMax == null) missing.push("partner-age-range");
   if (!d.languages?.length) missing.push("language");
   if (missing.length) {
     await sendMessage(chatId, `Still missing: *${missing.join(", ")}*. Send /start to fill ${missing[0]}. Your other answers are kept ✅`);
@@ -1067,14 +1187,17 @@ async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: 
     age: d.age,
     gender: d.gender,
     lookingFor: d.lookingFor || "everyone",
+    ageMin: d.ageMin ?? 18,
+    ageMax: d.ageMax ?? 50,
     city: d.city,
-    location: d.city,
+    location: d.location || d.city,
     latitude: d.latitude ?? null,
     longitude: d.longitude ?? null,
     bio: d.bio || "",
     occupation: d.occupation || "",
     education: d.education || "",
     interests: d.interests || [],
+    favorites: d.favorites || [],
     languages: d.languages && d.languages.length ? d.languages : ["english"],
     photos: d.photos,
     telegramId,
@@ -1705,7 +1828,11 @@ async function cmdViews(chatId: number, state: BotState): Promise<void> {
       await sendMessage(chatId, "👀 Nobody has viewed your profile yet. /browse to meet people!");
       return;
     }
-    await sendMessage(chatId, `👀 *Profile visitors (${views.length})*`);
+    await sendMessage(
+      chatId,
+      `👀 *Profile visitors (${views.length})*`,
+      inlineKeyboard([[{ text: "🧹 Clear views", callback_data: "views_clear" }]]),
+    );
     for (const view of views.slice(0, 10)) {
       const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(view.viewerUid)}`).catch(() => null);
       if (!p) continue;
@@ -1787,6 +1914,69 @@ async function sendComplimentText(chatId: number, state: BotState, text: string)
   }
 }
 
+async function cmdAppeal(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  state.step = "appeal_reason";
+  state.editField = undefined;
+  await setBotState(stateTelegramId(state), state);
+  await sendMessage(chatId, "📝 *Appeal / support request*\n\nWhat's this about? (min 10 characters, e.g. why a ban should be reviewed)", removeKeyboard());
+}
+
+async function appealReason(chatId: number, state: BotState, text: string): Promise<void> {
+  const reason = text.trim();
+  if (reason.length < 10 || reason.length > 2000) {
+    await sendMessage(chatId, "Reason must be 10–2000 characters. Try again, or /cancel.");
+    return;
+  }
+  state.editField = reason;
+  state.step = "appeal_details";
+  await setBotState(stateTelegramId(state), state);
+  await sendMessage(chatId, "Add any extra details (or /skip for none):");
+}
+
+async function appealDetails(chatId: number, state: BotState, text: string): Promise<void> {
+  const reason = state.editField || "";
+  const details = text === BTN_SKIP ? "" : text.trim().slice(0, 4000);
+  try {
+    await apiPost(state, "/api/appeal", { reason, details });
+    state.step = "idle";
+    state.editField = undefined;
+    await setBotState(stateTelegramId(state), state);
+    await sendMessage(chatId, "✅ Appeal submitted. Our team reviews these — usually within a few days.", removeKeyboard());
+  } catch (err) {
+    await sendMessage(chatId, `Appeal failed: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function cmdFeedback(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  state.step = "feedback_text";
+  await setBotState(stateTelegramId(state), state);
+  await sendMessage(chatId, "💡 *Feedback*\n\nTell us what's broken or what you'd love to see:", removeKeyboard());
+}
+
+async function feedbackText(chatId: number, state: BotState, text: string): Promise<void> {
+  const message = text.trim().slice(0, 5000);
+  if (message.length < 3) {
+    await sendMessage(chatId, "Please write a little more 🙂, or /cancel.");
+    return;
+  }
+  try {
+    await apiPost(state, "/api/feedback", { subject: "Telegram bot feedback", message });
+    state.step = "idle";
+    await setBotState(stateTelegramId(state), state);
+    await sendMessage(chatId, "🙏 Thanks! Your feedback was recorded.", removeKeyboard());
+  } catch (err) {
+    await sendMessage(chatId, `Couldn't send feedback: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
 async function cmdPremium(chatId: number, state: BotState): Promise<void> {
   if (!state.uid) {
     await sendMessage(chatId, "Send /start first 🙂");
@@ -1845,6 +2035,7 @@ async function cmdProfile(chatId: number, state: BotState): Promise<void> {
 const EDIT_FIELDS: { id: string; label: string }[] = [
   { id: "fullName", label: "📝 Name" },
   { id: "age", label: "🎂 Age" },
+  { id: "agerange", label: "👥 Partner age" },
   { id: "gender", label: "👤 Gender" },
   { id: "lookingFor", label: "💘 Interested in" },
   { id: "city", label: "📍 City" },
@@ -1852,11 +2043,71 @@ const EDIT_FIELDS: { id: string; label: string }[] = [
   { id: "photos", label: "📸 Photos" },
   { id: "bio", label: "✍️ Bio" },
   { id: "interests", label: "🏷️ Interests" },
+  { id: "favorites", label: "⭐ Favorites" },
+  { id: "lifestyle", label: "🌿 Lifestyle" },
+  { id: "height", label: "📏 Height" },
+  { id: "incognito", label: "👻 Incognito" },
   { id: "languages", label: "🗣️ Languages" },
   { id: "occupation", label: "💼 Occupation" },
   { id: "education", label: "🎓 Education" },
   { id: "telegramVisible", label: "👁 Contact visibility" },
 ];
+
+const LIFESTYLE_FIELDS: { key: string; label: string; options: { value: string; label: string }[] }[] = [
+  { key: "smoking", label: "🚬 Smoking", options: [
+    { value: "no", label: "No" }, { value: "yes_occasionally", label: "Occasionally" },
+    { value: "yes_regularly", label: "Regularly" }, { value: "prefer_not_to_say", label: "Prefer not to say" },
+  ] },
+  { key: "drinking", label: "🍷 Drinking", options: [
+    { value: "no", label: "No" }, { value: "socially", label: "Socially" },
+    { value: "regularly", label: "Regularly" }, { value: "prefer_not_to_say", label: "Prefer not to say" },
+  ] },
+  { key: "exercise", label: "🏋️ Exercise", options: [
+    { value: "everyday", label: "Every day" }, { value: "often", label: "Often" },
+    { value: "sometimes", label: "Sometimes" }, { value: "never", label: "Never" },
+  ] },
+  { key: "diet", label: "🥗 Diet", options: [
+    { value: "vegan", label: "Vegan" }, { value: "vegetarian", label: "Vegetarian" },
+    { value: "omnivore", label: "Omnivore" }, { value: "other", label: "Other" },
+  ] },
+  { key: "kids", label: "👶 Kids", options: [
+    { value: "have_kids", label: "Have kids" }, { value: "want_kids", label: "Want kids" },
+    { value: "dont_want_kids", label: "Don't want" }, { value: "not_sure", label: "Not sure" },
+  ] },
+  { key: "politics", label: "🗳️ Politics", options: [
+    { value: "liberal", label: "Liberal" }, { value: "moderate", label: "Moderate" },
+    { value: "conservative", label: "Conservative" }, { value: "not_political", label: "Not political" },
+  ] },
+  { key: "religion", label: "🛐 Religion", options: [
+    { value: "hinduism", label: "Hinduism" }, { value: "islam", label: "Islam" },
+    { value: "christianity", label: "Christianity" }, { value: "sikhism", label: "Sikhism" },
+    { value: "buddhism", label: "Buddhism" }, { value: "spiritual", label: "Spiritual" },
+    { value: "atheist", label: "Atheist" }, { value: "other", label: "Other" },
+    { value: "prefer_not_to_say", label: "Prefer not to say" },
+  ] },
+  { key: "ethnicity", label: "🌍 Ethnicity", options: [
+    { value: "asian", label: "Asian" }, { value: "middle_eastern", label: "Middle Eastern" },
+    { value: "white", label: "White" }, { value: "black", label: "Black" },
+    { value: "multiracial", label: "Multiracial" }, { value: "other", label: "Other" },
+    { value: "prefer_not_to_say", label: "Prefer not to say" },
+  ] },
+  { key: "zodiac", label: "♈ Zodiac", options: [
+    { value: "aries", label: "Aries" }, { value: "taurus", label: "Taurus" },
+    { value: "gemini", label: "Gemini" }, { value: "cancer", label: "Cancer" },
+    { value: "leo", label: "Leo" }, { value: "virgo", label: "Virgo" },
+    { value: "libra", label: "Libra" }, { value: "scorpio", label: "Scorpio" },
+    { value: "sagittarius", label: "Sagittarius" }, { value: "capricorn", label: "Capricorn" },
+    { value: "aquarius", label: "Aquarius" }, { value: "pisces", label: "Pisces" },
+  ] },
+];
+
+async function sendLifestyleMenu(chatId: number): Promise<void> {
+  const rows = [];
+  for (let i = 0; i < LIFESTYLE_FIELDS.length; i += 2) {
+    rows.push(LIFESTYLE_FIELDS.slice(i, i + 2).map((f) => ({ text: f.label, callback_data: `life_${f.key}` })));
+  }
+  await sendMessage(chatId, "🌿 *Lifestyle details*\n\nPick a section (each saves instantly):", inlineKeyboard(rows));
+}
 
 async function cmdEdit(chatId: number, state: BotState): Promise<void> {
   if (!state.uid) {
@@ -1945,6 +2196,34 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     );
     return;
   }
+  if (field === "lifestyle") {
+    await setBotState(telegramId, state);
+    await sendLifestyleMenu(chatId);
+    return;
+  }
+  if (field === "height") {
+    state.step = "edit_value";
+    state.editField = field;
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "📏 Send your height in cm (e.g. 170), or /skip to clear it:", replyKeyboard([[{ text: BTN_SKIP }]]));
+    return;
+  }
+  if (field === "incognito") {
+    state.step = "edit_value";
+    state.editField = field;
+    await setBotState(telegramId, state);
+    await sendMessage(
+      chatId,
+      "👻 *Incognito mode* (premium only — hides you from discovery)\n\nTurn it on?",
+      inlineKeyboard([
+        [
+          { text: "Turn ON", callback_data: "editpick_incognito_on" },
+          { text: "Turn OFF", callback_data: "editpick_incognito_off" },
+        ],
+      ]),
+    );
+    return;
+  }
   if (field === "languages") {
     state.step = "edit_languages";
     state.editField = field;
@@ -1957,12 +2236,20 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     );
     return;
   }
+  if (field === "agerange") {
+    state.step = "edit_agerange";
+    state.editField = field;
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "👥 Send the partner age range like `25-40` (18–99).");
+    return;
+  }
   const prompts: Record<string, string> = {
     fullName: "📝 Send your new name:",
     age: "🎂 Send your new age (18–99):",
     city: "📍 Send your new city:",
     bio: "✍️ Send your new bio (or /skip to clear it):",
     interests: "🏷️ Send interests, comma-separated (or /skip to clear):",
+    favorites: "⭐ Send favorites, comma-separated (or /skip to clear):",
     occupation: "💼 Send your occupation (or /skip to clear):",
     education: "🎓 Send your education (or /skip to clear):",
   };
@@ -2010,6 +2297,26 @@ async function editValue(chatId: number, state: BotState, text: string): Promise
         ? []
         : text.split(",").map((s) => s.trim().toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 12);
       await saveProfileEdits(chatId, state, { interests });
+      return;
+    }
+    case "height": {
+      if (skip) {
+        await saveProfileEdits(chatId, state, { height: null });
+        return;
+      }
+      const height = parseInt(text.replace(/[^0-9]/g, ""), 10);
+      if (!Number.isFinite(height) || height < 100 || height > 250) {
+        await sendMessage(chatId, "Send height in cm between 100 and 250, or /skip to clear.");
+        return;
+      }
+      await saveProfileEdits(chatId, state, { height });
+      return;
+    }
+    case "favorites": {
+      const favorites = skip
+        ? []
+        : text.split(",").map((s) => s.trim().toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 12);
+      await saveProfileEdits(chatId, state, { favorites });
       return;
     }
     case "occupation":
@@ -2177,19 +2484,24 @@ async function handleCallback(query: {
       }
       return;
     }
-    const valid = LANGUAGES.some((l) => l.code === code);
+    const valid = (languageOptions as readonly string[]).includes(code);
     if (!valid) return;
     if (selected.has(code)) selected.delete(code);
     else selected.add(code);
     state.draft = { ...draft, languages: [...selected] };
     await setBotState(telegramId, state);
-    await sendMessage(
-      chatId,
-      isEdit
-        ? "🗣️ Tap all languages you speak, then Done."
-        : "🗣️ *Step 10/10 — Languages (required)*\n\nTap all languages you speak, then Done.",
-      languageKeyboard([...selected], isEdit ? "editlang" : "oblang"),
-    );
+    // Edit the SAME message keyboard in place so rapid taps don't spam chat.
+    const markup = languageKeyboard([...selected], isEdit ? "editlang" : "oblang");
+    const edited = query.message ? await editInlineKeyboard(chatId, query.message.message_id, markup) : false;
+    if (!edited) {
+      await sendMessage(
+        chatId,
+        isEdit
+          ? "🗣️ Tap all languages you speak, then Done."
+          : "🗣️ *Step 11/11 — Languages (required)*\n\nTap all languages you speak, then Done.",
+        markup,
+      );
+    }
     return;
   }
   if (data.startsWith("chat:")) {
@@ -2222,6 +2534,37 @@ async function handleCallback(query: {
     state.filters = undefined;
     await setBotState(telegramId, state);
     await cmdFilters(chatId, state);
+    return;
+  }
+  if (data === "loc_use_point") {
+    await done("Saved");
+    const lat = state.pendingLat;
+    const lon = state.pendingLon;
+    state.pendingLat = undefined;
+    state.pendingLon = undefined;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      await sendMessage(chatId, "That point expired — please share the map location again.");
+      return;
+    }
+    state.draft = { ...(state.draft || {}), latitude: lat as number, longitude: lon as number };
+    if (state.step === "edit_location") {
+      await saveProfileEdits(chatId, state, { latitude: lat, longitude: lon });
+      return;
+    }
+    await sendMessage(chatId, "📍 Map location saved ✅ — only your city will be shown to others.", removeKeyboard());
+    await advance(chatId, state, "ob_location");
+    return;
+  }
+  if (data === "loc_reshare") {
+    await done();
+    state.pendingLat = undefined;
+    state.pendingLon = undefined;
+    await setBotState(telegramId, state);
+    await sendMessage(
+      chatId,
+      "Turn on precise/high-accuracy location, then tap the button. Or move the map pin and send that point.",
+      replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
+    );
     return;
   }
   if (data === "loc_gps" || data === "loc_manual" || data === "loc_skip") {
@@ -2305,6 +2648,16 @@ async function handleCallback(query: {
     await sendMessage(chatId, "Cancelled ✅");
     return;
   }
+  if (data === "views_clear") {
+    await done("Clearing");
+    try {
+      await apiDelete(state, "/api/profile-views");
+      await sendMessage(chatId, "👀 Profile views cleared ✅");
+    } catch (err) {
+      await sendMessage(chatId, `Couldn't clear views: ${err instanceof Error ? err.message : "try again"}.`);
+    }
+    return;
+  }
   if (data.startsWith("unblock:")) {
     await done("Unblocked");
     const target = data.slice("unblock:".length);
@@ -2324,7 +2677,7 @@ async function handleCallback(query: {
     await setBotState(telegramId, state);
     await sendMessage(
       chatId,
-      "✨ *Create your account — here's everything I'll ask:*\n\n*Account (required)*\n1️⃣ Gmail address\n2️⃣ Password (min 6 chars)\n3️⃣ 6-digit email code\n\n*Profile (required)*\n- Name, Age (18+), Gender, Interested in\n- City, Map location, At least 1 photo, Language\n\n*Optional — skippable anytime*\nBio, interests, occupation, education\n\nTakes ~2 minutes. Ready?",
+      "✨ *Create your account — here's everything I'll ask:*\n\n*Account (required)*\n1️⃣ Gmail address\n2️⃣ Password (min 6 chars)\n3️⃣ 6-digit email code\n\n*Profile (required)*\n- Name, Age (18+), Gender, Interested in, Partner age range\n- City, Map location, At least 1 photo, Language\n\n*Optional — skippable anytime*\nBio, interests, favorites, occupation, education\n\nTakes ~2 minutes. Ready?",
       inlineKeyboard([
         [{ text: "Continue ➡️", callback_data: "reg_start" }],
         [{ text: "Exit ❌", callback_data: "reg_exit" }],
@@ -2394,6 +2747,44 @@ async function handleCallback(query: {
       }
       return;
     }
+    if (kind === "incognito" && (value === "on" || value === "off")) {
+      if (isEdit) {
+        await saveProfileEdits(chatId, state, { incognito: value === "on" });
+      } else {
+        await sendMessage(chatId, "Incognito is edited from /edit 🙂");
+      }
+      return;
+    }
+    return;
+  }
+  if (data.startsWith("life_") && !data.startsWith("lifev_")) {
+    await done();
+    const field = data.slice("life_".length);
+    const def = LIFESTYLE_FIELDS.find((f) => f.key === field);
+    if (!def) return;
+    const rows = [];
+    for (let i = 0; i < def.options.length; i += 2) {
+      rows.push(def.options.slice(i, i + 2).map((o) => ({ text: o.label, callback_data: `lifev_${field}_${o.value}` })));
+    }
+    rows.push([{ text: "⬅️ Back to lifestyle", callback_data: "life_menu" }]);
+    await sendMessage(chatId, `${def.label} — pick one:`, inlineKeyboard(rows));
+    return;
+  }
+  if (data === "life_menu") {
+    await done();
+    await sendLifestyleMenu(chatId);
+    return;
+  }
+  if (data.startsWith("lifev_")) {
+    await done("Saved");
+    const rest = data.slice("lifev_".length);
+    const sep = rest.indexOf("_");
+    if (sep <= 0) return;
+    const field = rest.slice(0, sep);
+    const value = rest.slice(sep + 1);
+    const def = LIFESTYLE_FIELDS.find((f) => f.key === field);
+    if (!def || !def.options.some((o) => o.value === value)) return;
+    await saveProfileEdits(chatId, state, { [field]: value });
     return;
   }
   if (data.startsWith("edit_")) {
@@ -2437,7 +2828,7 @@ async function handleCallback(query: {
       await apiPost(state, "/api/profile-view", { targetUid: target }).catch(() => {});
       const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches").catch(() => []);
       const matched = matches.find((m) => m.partner === p.uid);
-      const caption = `👁 *Full profile*\n\n${profileCaption(p)}${matched ? "\n\n🎉 You are already matched. Use match controls below." : ""}`;
+      const caption = `👁 *Full profile*\n\n${fullProfileCaption(p, p.distanceKm ?? null)}${matched ? "\n\n🎉 You are already matched. Use match controls below." : ""}`;
       const actions = matched
         ? inlineKeyboard([
             [{ text: "💬 Open matches", callback_data: "matches_menu" }],

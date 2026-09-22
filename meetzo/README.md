@@ -152,6 +152,8 @@ premium - Plan, quotas, upgrade
 location - Set location via map
 login - Link web account
 privacy - Privacy notes
+appeal - Request account review
+feedback - Send feedback
 delete - Delete account permanently
 help - All commands
 ```
