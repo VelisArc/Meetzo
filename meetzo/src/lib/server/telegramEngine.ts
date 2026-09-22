@@ -39,6 +39,7 @@ import {
   setBotState,
   ensureIdToken,
   getLinkedProfile,
+  unlinkStaleTelegram,
   getMatchContact,
   contactLink,
   apiGet,
@@ -74,6 +75,7 @@ function firstMissingStep(p: BotProfile): string | null {
   if (!p.gender) return "ob_gender";
   if (!p.city && !p.location) return "ob_city";
   if (!p.photos || p.photos.length === 0) return "ob_photos";
+  if (!p.languages || p.languages.length === 0) return "ob_language";
   return null;
 }
 
@@ -121,8 +123,10 @@ export function formatAgo(ts: number): string {
 
 export function presenceLine(botSeen?: number, profileSeen?: string | null): string {
   const now = Date.now();
-  if (botSeen && now - botSeen < 120_000) return "🟢 online now";
-  const candidates = [botSeen || 0, profileSeen ? new Date(profileSeen).getTime() || 0 : 0].filter(Boolean);
+  if (botSeen && now - botSeen < 120_000) return "🟢 online now (bot)";
+  const profTs = profileSeen ? new Date(profileSeen).getTime() || 0 : 0;
+  if (profTs && now - profTs < 300_000) return "🟢 active recently (web/app)";
+  const candidates = [botSeen || 0, profTs].filter(Boolean);
   if (!candidates.length) return "🌙 last seen unknown";
   return `🕒 active ${formatAgo(Math.max(...candidates))}`;
 }
@@ -544,17 +548,17 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
   switch (step) {
     case "ob_name":
       await setBotState(telegramId, state);
-      await sendMessage(chatId, "📝 *Step 1/9 — Your name*\n\nWhat should people call you?", removeKeyboard());
+      await sendMessage(chatId, "📝 *Step 1/10 — Your name*\n\nWhat should people call you?", removeKeyboard());
       return;
     case "ob_age":
       await setBotState(telegramId, state);
-      await sendMessage(chatId, "🎂 *Step 2/9 — Your age*\n\nType your age (18+ only).");
+      await sendMessage(chatId, "🎂 *Step 2/10 — Your age*\n\nType your age (18+ only).");
       return;
     case "ob_gender":
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "👤 *Step 3/9 — Your gender*",
+        "👤 *Step 3/10 — Your gender*",
         inlineKeyboard([
           [
             { text: "Woman", callback_data: "obpick_gender_woman" },
@@ -571,7 +575,7 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "💘 *Step 4/9 — Interested in*",
+        "💘 *Step 4/10 — Interested in*",
         inlineKeyboard([
           [
             { text: "Women", callback_data: "obpick_looking_woman" },
@@ -588,14 +592,14 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `*Step 5/9 — Your city*\n\nWhich city do you live in?${draft.city ? ` (now: ${draft.city})` : ""}\nType the city name — e.g. Mumbai, Delhi, Jaipur.`,
+        `*Step 5/10 — Your city*\n\nWhich city do you live in?${draft.city ? ` (now: ${draft.city})` : ""}\nType the city name — e.g. Mumbai, Delhi, Jaipur.`,
       );
       return;
     case "ob_location":
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "📍 *Step 6/9 — Location (required)*\n\nTap the button below, then *move the map pin to your exact place* and send it. Telegram opens its map — drag the pin to your location → *Send Selected Location*.\n\nLive GPS also works (needs ≤1 km accuracy). Coordinates are used ONLY for distance — only your city is ever shown.",
+        "📍 *Step 6/10 — Location (required)*\n\nTap the button below, then *move the map pin to your exact place* and send it. Telegram opens its map — drag the pin to your location → *Send Selected Location*.\n\nLive GPS also works (needs ≤1 km accuracy). Coordinates are used ONLY for distance — only your city is ever shown.",
         replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
       );
       return;
@@ -603,20 +607,28 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `📸 *Step 7/9 — Your photos* (${draft.photos?.length || 0} added)\n\nSend at least 1 clear photo of you. Send more if you like, then tap ✅ Done.`,
+        `📸 *Step 7/10 — Your photos* (${draft.photos?.length || 0} added)\n\nSend at least 1 clear photo of you. Send more if you like, then tap ✅ Done.`,
         replyKeyboard([[{ text: BTN_DONE }]]),
       );
       return;
     case "ob_bio":
       await setBotState(telegramId, state);
-      await sendMessage(chatId, "✍️ *Step 8/9 — Bio (optional)*\n\nA line or two about you. Or tap Skip ⏭", replyKeyboard([[{ text: BTN_SKIP }]]));
+      await sendMessage(chatId, "✍️ *Step 8/10 — Bio (optional)*\n\nA line or two about you. Or tap Skip ⏭", replyKeyboard([[{ text: BTN_SKIP }]]));
       return;
     case "ob_interests":
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "🏷️ *Step 9/9 — Interests (optional)*\n\nType a few comma-separated interests — e.g. `music, gym, travel`. Or tap Skip ⏭",
+        "🏷️ *Step 9/10 — Interests (optional)*\n\nType a few comma-separated interests — e.g. `music, gym, travel`. Or tap Skip ⏭",
         replyKeyboard([[{ text: BTN_SKIP }]]),
+      );
+      return;
+    case "ob_language":
+      await setBotState(telegramId, state);
+      await sendMessage(
+        chatId,
+        "🗣️ *Step 10/10 — Languages (required)*\n\nTap all languages you speak, then Done. At least 1 is required.",
+        languageKeyboard(draft.languages || [], "oblang"),
       );
       return;
     case "ob_visible":
@@ -646,6 +658,7 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
         d.education ? `🎓 ${d.education}` : "",
         d.bio ? `📝 ${d.bio}` : "",
         d.interests?.length ? `🏷️ ${d.interests.join(", ")}` : "",
+        d.languages?.length ? `🗣️ ${d.languages.join(", ")}` : "",
         `📸 ${d.photos?.length || 0} photo(s)`,
         `👁 Telegram link on match: ${d.telegramVisible === false ? "hidden" : "shared"}`,
       ]
@@ -681,7 +694,36 @@ function stateTelegramId(state: BotState): string {
   return "";
 }
 
-const STEP_ORDER = ["ob_name", "ob_age", "ob_gender", "ob_looking", "ob_city", "ob_location", "ob_photos", "ob_bio", "ob_interests", "ob_visible", "ob_confirm"];
+const STEP_ORDER = ["ob_name", "ob_age", "ob_gender", "ob_looking", "ob_city", "ob_location", "ob_photos", "ob_bio", "ob_interests", "ob_language", "ob_visible", "ob_confirm"];
+
+const LANGUAGES: { code: string; label: string }[] = [
+  { code: "english", label: "English" },
+  { code: "hindi", label: "Hindi" },
+  { code: "bengali", label: "Bengali" },
+  { code: "marathi", label: "Marathi" },
+  { code: "telugu", label: "Telugu" },
+  { code: "tamil", label: "Tamil" },
+  { code: "urdu", label: "Urdu" },
+  { code: "spanish", label: "Spanish" },
+  { code: "french", label: "French" },
+  { code: "german", label: "German" },
+  { code: "portuguese", label: "Portuguese" },
+  { code: "russian", label: "Russian" },
+];
+
+function languageKeyboard(selected: string[], prefix: "oblang" | "editlang") {
+  const rows: { text: string; callback_data: string }[][] = [];
+  for (let i = 0; i < LANGUAGES.length; i += 3) {
+    rows.push(
+      LANGUAGES.slice(i, i + 3).map((l) => ({
+        text: `${selected.includes(l.code) ? "✅ " : ""}${l.label}`,
+        callback_data: `${prefix}_${l.code}`,
+      })),
+    );
+  }
+  rows.push([{ text: "✅ Done", callback_data: `${prefix}_done` }]);
+  return inlineKeyboard(rows);
+}
 
 async function advance(chatId: number, state: BotState, fromStep: string): Promise<void> {
   const next = STEP_ORDER[STEP_ORDER.indexOf(fromStep) + 1] || "ob_confirm";
@@ -798,10 +840,18 @@ async function cmdChat(chatId: number, state: BotState): Promise<void> {
       const contact = await getMatchContact(m.partner);
       const name = p?.fullName || contact.displayName || "Someone";
       const presence = await partnerPresence(state, m.partner);
+      const directLink = contactLink(contact);
+      const reachable = Boolean(presence.chatId);
+      const buttons: { text: string; callback_data?: string; url?: string }[] = [];
+      if (reachable) buttons.push({ text: "💬 Chat here", callback_data: `chat:${m.id}` });
+      if (directLink) buttons.push({ text: "✈️ Telegram DM", url: directLink });
+      buttons.push({ text: "🌐 Web chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` });
+      const rows = [];
+      for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
       await sendMessage(
         chatId,
-        `💘 *${name}*${p?.age ? `, ${p.age}` : ""}\n${presence.line}${presence.chattingNow ? " · 💬 chat open" : ""}`,
-        inlineKeyboard([[{ text: "💬 Chat here", callback_data: `chat:${m.id}` }]]),
+        `💘 *${name}*${p?.age ? `, ${p.age}` : ""}\n${presence.line}${presence.chattingNow ? " · 💬 chat open" : ""}${reachable ? "" : "\n📵 Not on the bot — use Telegram DM or web chat"}`,
+        inlineKeyboard(rows),
       );
     }
   } catch (err) {
@@ -1000,30 +1050,49 @@ async function cmdLocation(chatId: number, state: BotState): Promise<void> {
 async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: BotState): Promise<void> {
   const telegramId = String(from.id);
   const d = state.draft || {};
-  if (!d.fullName || !d.age || !d.gender || !d.city || !d.photos?.length) {
-    await sendMessage(chatId, "Something's missing — send /start to review your answers.");
+  const missing: string[] = [];
+  if (!d.fullName) missing.push("name");
+  if (!d.age) missing.push("age");
+  if (!d.gender) missing.push("gender");
+  if (!d.lookingFor) missing.push("interested-in");
+  if (!d.city) missing.push("city");
+  if (!d.photos?.length) missing.push("photo");
+  if (!d.languages?.length) missing.push("language");
+  if (missing.length) {
+    await sendMessage(chatId, `Still missing: *${missing.join(", ")}*. Send /start to fill ${missing[0]}. Your other answers are kept ✅`);
     return;
   }
+  const payload = {
+    fullName: d.fullName,
+    age: d.age,
+    gender: d.gender,
+    lookingFor: d.lookingFor || "everyone",
+    city: d.city,
+    location: d.city,
+    latitude: d.latitude ?? null,
+    longitude: d.longitude ?? null,
+    bio: d.bio || "",
+    occupation: d.occupation || "",
+    education: d.education || "",
+    interests: d.interests || [],
+    languages: d.languages && d.languages.length ? d.languages : ["english"],
+    photos: d.photos,
+    telegramId,
+    telegramUsername: from.username || null,
+    telegramVisible: d.telegramVisible === false ? 0 : 1,
+  };
+  const saveOnce = () => apiPost(state, "/api/profile", payload);
   try {
-    await apiPost(state, "/api/profile", {
-      fullName: d.fullName,
-      age: d.age,
-      gender: d.gender,
-      lookingFor: d.lookingFor || "everyone",
-      city: d.city,
-      location: d.city,
-      latitude: d.latitude ?? null,
-      longitude: d.longitude ?? null,
-      bio: d.bio || "",
-      occupation: d.occupation || "",
-      education: d.education || "",
-      interests: d.interests || [],
-      languages: ["english"],
-      photos: d.photos,
-      telegramId,
-      telegramUsername: from.username || null,
-      telegramVisible: d.telegramVisible === false ? 0 : 1,
-    });
+    try {
+      await saveOnce();
+    } catch (err) {
+      if (state.uid && /already linked/i.test(err instanceof Error ? err.message : "")) {
+        await unlinkStaleTelegram(telegramId, state.uid);
+        await saveOnce();
+      } else {
+        throw err;
+      }
+    }
     await getAdminAuth("telegram-bot")
       .then((adminAuth) => adminAuth.updateUser(state.uid || "", { displayName: d.fullName }).catch(() => {}))
       .catch(() => {});
@@ -1033,7 +1102,7 @@ async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: 
     await sendMessage(chatId, `🎉 *Your profile is LIVE, ${d.fullName}!*\n\nPeople can now discover you. Let me suggest someone ⬇️`, removeKeyboard());
     await cmdBrowse(chatId, state);
   } catch (err) {
-    await sendMessage(chatId, `Couldn't save: ${err instanceof Error ? err.message : "try again"}.`);
+    await sendMessage(chatId, `Couldn't save: ${err instanceof Error ? err.message : "try again"}. Your answers are kept — tap ✅ Create my profile to retry.`);
   }
 }
 
@@ -1139,11 +1208,24 @@ async function loginCode(chatId: number, from: TelegramUser, state: BotState, te
     const idToken = await ensureIdToken(state, true);
     void idToken;
     // Stamp the Telegram link onto the SAME profile → one account everywhere.
-    await apiPost(state, "/api/profile", {
-      telegramId,
-      telegramUsername: from.username || null,
-      telegramVisible: 1,
-    }).catch(() => {});
+    // If a stale row still holds this Telegram id, move the link (ownership
+    // was just proven via email OTP) and retry once.
+    const stampLink = () =>
+      apiPost(state, "/api/profile", {
+        telegramId,
+        telegramUsername: from.username || null,
+        telegramVisible: 1,
+      });
+    try {
+      await stampLink();
+    } catch (stampErr) {
+      if (/already linked/i.test(stampErr instanceof Error ? stampErr.message : "")) {
+        await unlinkStaleTelegram(telegramId, existing.uid);
+        await stampLink();
+      } else {
+        throw stampErr;
+      }
+    }
     const me = await apiGet<BotProfile>(state, "/api/profile").catch(() => null);
     state.step = "idle";
     state.loginEmail = undefined;
@@ -1153,7 +1235,7 @@ async function loginCode(chatId: number, from: TelegramUser, state: BotState, te
       return;
     }
     state.draft = draftFromProfile(
-      me || ({ uid: existing.uid, fullName: "", age: null, gender: null, lookingFor: "everyone", ageMin: 18, ageMax: 60, bio: "", location: "", city: "", latitude: null, longitude: null, interests: [], photos: [] } as BotProfile),
+      me || ({ uid: existing.uid, fullName: "", age: null, gender: null, lookingFor: "everyone", ageMin: 18, ageMax: 60, bio: "", location: "", city: "", latitude: null, longitude: null, interests: [], languages: [], photos: [] } as BotProfile),
     );
     await setBotState(telegramId, state);
     await sendMessage(chatId, "🔗 *Linked!* Now let's finish your profile ⬇️", removeKeyboard());
@@ -1770,6 +1852,7 @@ const EDIT_FIELDS: { id: string; label: string }[] = [
   { id: "photos", label: "📸 Photos" },
   { id: "bio", label: "✍️ Bio" },
   { id: "interests", label: "🏷️ Interests" },
+  { id: "languages", label: "🗣️ Languages" },
   { id: "occupation", label: "💼 Occupation" },
   { id: "education", label: "🎓 Education" },
   { id: "telegramVisible", label: "👁 Contact visibility" },
@@ -1793,7 +1876,7 @@ async function startEditField(chatId: number, state: BotState, field: string): P
   const telegramId = stateTelegramId(state) || "";
   const me = await loadMyProfile(state).catch(() => null);
   state.draft = draftFromProfile(
-    me || ({ uid: state.uid || "", fullName: "", age: null, gender: null, lookingFor: "everyone", ageMin: 18, ageMax: 60, bio: "", location: "", city: "", latitude: null, longitude: null, interests: [], photos: [] } as BotProfile),
+    me || ({ uid: state.uid || "", fullName: "", age: null, gender: null, lookingFor: "everyone", ageMin: 18, ageMax: 60, bio: "", location: "", city: "", latitude: null, longitude: null, interests: [], languages: [], photos: [] } as BotProfile),
   );
   if (field === "photos") {
     state.step = "edit_photos";
@@ -1859,6 +1942,18 @@ async function startEditField(chatId: number, state: BotState, field: string): P
           { text: "🙈 No", callback_data: "editpick_visible_no" },
         ],
       ]),
+    );
+    return;
+  }
+  if (field === "languages") {
+    state.step = "edit_languages";
+    state.editField = field;
+    const current = state.draft?.languages || [];
+    await setBotState(telegramId, state);
+    await sendMessage(
+      chatId,
+      "🗣️ Tap all languages you speak, then Done. At least 1 is required.",
+      languageKeyboard(current, "editlang"),
     );
     return;
   }
@@ -2063,6 +2158,40 @@ async function handleCallback(query: {
     await goBackStep(chatId, state);
     return;
   }
+  if (data.startsWith("oblang_") || data.startsWith("editlang_")) {
+    await done();
+    const isEdit = data.startsWith("editlang_");
+    const code = data.replace(/^(ob|edit)lang_/, "");
+    const draft = state.draft || {};
+    const selected = new Set(draft.languages || []);
+    if (code === "done") {
+      if (!selected.size) {
+        await sendMessage(chatId, "Pick at least 1 language first 🙂");
+        return;
+      }
+      if (isEdit) {
+        await saveProfileEdits(chatId, state, { languages: [...selected] });
+      } else {
+        state.draft = { ...draft, languages: [...selected] };
+        await advance(chatId, state, "ob_language");
+      }
+      return;
+    }
+    const valid = LANGUAGES.some((l) => l.code === code);
+    if (!valid) return;
+    if (selected.has(code)) selected.delete(code);
+    else selected.add(code);
+    state.draft = { ...draft, languages: [...selected] };
+    await setBotState(telegramId, state);
+    await sendMessage(
+      chatId,
+      isEdit
+        ? "🗣️ Tap all languages you speak, then Done."
+        : "🗣️ *Step 10/10 — Languages (required)*\n\nTap all languages you speak, then Done.",
+      languageKeyboard([...selected], isEdit ? "editlang" : "oblang"),
+    );
+    return;
+  }
   if (data.startsWith("chat:")) {
     await done("Opening chat…");
     const matchId = data.slice("chat:".length);
@@ -2195,7 +2324,7 @@ async function handleCallback(query: {
     await setBotState(telegramId, state);
     await sendMessage(
       chatId,
-      "✨ *Create your account — here's everything I'll ask:*\n\n*Account (required)*\n1️⃣ Gmail address\n2️⃣ Password (min 6 chars)\n3️⃣ 6-digit email code\n\n*Profile (required)*\n4️⃣ Name, 5️⃣ Age (18+), 6️⃣ Gender, 7️⃣ Interested in, 8️⃣ City, 9️⃣ Map location, 🔟 At least 1 photo\n\n*Optional — skippable anytime*\nBio, interests, occupation, education\n\nTakes ~2 minutes. Ready?",
+      "✨ *Create your account — here's everything I'll ask:*\n\n*Account (required)*\n1️⃣ Gmail address\n2️⃣ Password (min 6 chars)\n3️⃣ 6-digit email code\n\n*Profile (required)*\n- Name, Age (18+), Gender, Interested in\n- City, Map location, At least 1 photo, Language\n\n*Optional — skippable anytime*\nBio, interests, occupation, education\n\nTakes ~2 minutes. Ready?",
       inlineKeyboard([
         [{ text: "Continue ➡️", callback_data: "reg_start" }],
         [{ text: "Exit ❌", callback_data: "reg_exit" }],

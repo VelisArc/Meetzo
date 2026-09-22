@@ -27,6 +27,7 @@ export interface BotProfile {
   latitude: number | null;
   longitude: number | null;
   interests: string[];
+  languages: string[];
   occupation?: string;
   education?: string;
   verified?: string;
@@ -65,7 +66,9 @@ export function isProfileComplete(p: BotProfile | null): p is BotProfile {
     p.gender &&
     (p.city || p.location) &&
     p.photos &&
-    p.photos.length > 0,
+    p.photos.length > 0 &&
+    p.languages &&
+    p.languages.length > 0,
   );
 }
 
@@ -84,6 +87,7 @@ export interface OnboardingDraft {
   photos?: string[];
   bio?: string;
   interests?: string[];
+  languages?: string[];
   occupation?: string;
   education?: string;
   telegramVisible?: boolean;
@@ -300,4 +304,16 @@ export async function getMatchContact(uid: string): Promise<TelegramContact> {
 export function contactLink(contact: TelegramContact): string | null {
   if (!contact.found || !contact.visible || !contact.telegramUsername) return null;
   return `https://t.me/${contact.telegramUsername}`;
+}
+
+// Move a Telegram link off any stale account so the current uid can claim
+// it. Safe: the caller just proved email ownership (OTP) of the new
+// account, and the telegram id itself proves the chat owner.
+export async function unlinkStaleTelegram(telegramId: string, exceptUid: string): Promise<void> {
+  const res = await internalFetch("/api/internal/telegram-unlink", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ telegramId, exceptUid }),
+  });
+  if (!res.ok) throw new Error(`Unlink failed (${res.status})`);
 }

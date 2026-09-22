@@ -1574,6 +1574,19 @@ export default {
         }, 200, origin);
       }
 
+      // Clear a stale Telegram link from every account except one. Used
+      // when the owner of a Telegram id proves email ownership (OTP) of
+      // another account and moves the link — one Telegram id, one account.
+      if (method === "POST" && path === "/api/internal/telegram-unlink") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { telegramId?: string; exceptUid?: string };
+        const telegramId = (body.telegramId || "").trim();
+        const exceptUid = (body.exceptUid || "").trim();
+        if (!telegramId || !exceptUid) return err("telegramId and exceptUid required", 400, origin);
+        await env.DB.prepare("UPDATE profiles SET telegram_id = NULL, telegram_username = NULL, telegram_visible = 1 WHERE telegram_id = ? AND uid != ?").bind(telegramId, exceptUid).run();
+        return json({ ok: true }, 200, origin);
+      }
+
       // Durable per-user conversation state for the chat bot.
       if (method === "GET" && path === "/api/internal/telegram-state") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
