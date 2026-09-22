@@ -15,10 +15,12 @@ CREATE INDEX IF NOT EXISTS idx_swipes_pair ON swipes(swiper_uid, target_uid);
 CREATE INDEX IF NOT EXISTS idx_messages_match ON messages(match_id);
 CREATE INDEX IF NOT EXISTS idx_messages_match_ts ON messages(match_id, timestamp);
 
--- Profiles: queried for discovery (gender/age/country filtering)
+-- Profiles: queried for discovery (gender/age/location filtering).
+-- NOTE: there is no `country` column (country filters match `location`
+-- text), so no index is created for it.
 CREATE INDEX IF NOT EXISTS idx_profiles_gender ON profiles(gender);
 CREATE INDEX IF NOT EXISTS idx_profiles_age ON profiles(age);
-CREATE INDEX IF NOT EXISTS idx_profiles_country ON profiles(country);
+CREATE INDEX IF NOT EXISTS idx_profiles_location ON profiles(location);
 CREATE INDEX IF NOT EXISTS idx_profiles_plan ON profiles(plan_tier);
 CREATE INDEX IF NOT EXISTS idx_profiles_moderation ON profiles(moderation_status);
 CREATE INDEX IF NOT EXISTS idx_profiles_created ON profiles(created_at);
