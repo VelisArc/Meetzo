@@ -69,38 +69,70 @@ npx wrangler d1 migrations apply meetzo-db --remote
 - **Cloudflare Chat Worker:** `cd cloudflare && npx wrangler deploy`
 - **Next.js Web App:** Deploy to Vercel or any Node-capable host with environment variables set from `.env`.
 
-## Telegram Mini App
+## Telegram chat bot
 
-Meetzo includes a Telegram Bot + Mini App entry point:
+Meetzo includes a pure chat-based Telegram bot — no Mini App, no swipe deck:
 
-- Mini App: `https://meetzo.online/en/telegram`
-- Auth endpoint: `/api/telegram/auth`
-- Bot webhook: `/api/telegram/webhook`
-- Bot commands: `/start`, `/open`, `/meetzo`, and `/help`
+- Webhook: `/api/telegram/webhook` (secret-token gated)
+- Engine: `meetzo/src/lib/server/telegramEngine.ts` (state machine)
 
-The Mini App sends Telegram's signed `initData` to the server. The server verifies
-the signature using `TELEGRAM_BOT_TOKEN`, creates or finds a Firebase user with a
-stable `telegram_<id>` UID, and returns a Firebase custom token. Telegram
-usernames are not used as identity because users can change them.
+Everything happens in chat: onboarding Q&A, profile suggestions with
+❤️/👎/⭐ buttons, match celebrations, `/matches`, `/likes`, `/profile`,
+`/edit`, and `/login` (email-OTP link to an existing web/app account, so all
+surfaces share ONE account and data store).
 
-Set these server environment variables before enabling the bot:
+Privacy model:
+
+- Strangers never see your Telegram username (the worker hides it from
+  non-owners). On mutual match the bot reveals `t.me/...` links — only with
+  opt-in (`telegramVisible`).
+- Bot chat is NOT end-to-end encrypted; matches talk directly on Telegram.
+
+Server environment variables (never `NEXT_PUBLIC_*`):
 
 ```env
 TELEGRAM_BOT_TOKEN=...
 TELEGRAM_WEBHOOK_SECRET=...
-TELEGRAM_MINI_APP_URL=https://meetzo.online/en/telegram
-TELEGRAM_INIT_DATA_MAX_AGE_SECONDS=86400
 ```
 
-Configure the webhook after deployment. The secret must be the same value as
-`TELEGRAM_WEBHOOK_SECRET`:
+The bot also needs `INTERNAL_SECRET` (must match the worker),
+`NEXT_PUBLIC_API_URL` (worker base URL), `FIREBASE_SERVICE_ACCOUNT`,
+`NEXT_PUBLIC_FIREBASE_API_KEY`, and `RESEND_API_KEY` (for `/login` emails).
+
+Backend changes for the bot (Cloudflare worker + D1):
+
+- Migration `cloudflare/api/migrations/0011_telegram.sql` adds
+  `telegram_id`, `telegram_username`, `telegram_visible` to `profiles` plus a
+  `telegram_state` table for conversation state. Apply with:
+  `npx wrangler d1 migrations apply meetzo-db --remote`, then redeploy.
+- Internal endpoints (guarded by `x-internal-secret`):
+  `/api/internal/telegram-profile`, `/api/internal/telegram-contact`,
+  `/api/internal/telegram-state` (GET/POST).
+
+Configure the webhook after deployment (secret must equal
+`TELEGRAM_WEBHOOK_SECRET`):
 
 ```powershell
 curl.exe -X POST "https://api.telegram.org/bot$env:TELEGRAM_BOT_TOKEN/setWebhook" `
   -H "Content-Type: application/json" `
-  -d '{"url":"https://meetzo.online/api/telegram/webhook","secret_token":"replace-with-your-secret"}'
+  -d '{"url":"https://www.meetzo.online/api/telegram/webhook","secret_token":"replace-with-your-secret"}'
 ```
 
-The bot only launches the Mini App and sends basic instructions. Profile,
-discovery, matching, and E2EE chat stay in the Mini App and existing Meetzo
-backend. Never expose the bot token in `NEXT_PUBLIC_*` variables.
+BotFather command list (`/setcommands`):
+
+```
+start - Start or open menu
+browse - Suggest someone new
+likes - Who liked you
+matches - Your matches
+profile - Your profile
+edit - Change details
+login - Link web account
+privacy - Privacy notes
+help - All commands
+```
+
+Location accuracy: the bot asks for GPS via Telegram's `request_location`
+button — coordinates come from the phone's GPS (same source/accuracy as the
+website, ~10–50 m) and are used only for distance. Only the typed city is
+shown to others.

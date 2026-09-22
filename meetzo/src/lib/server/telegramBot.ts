@@ -1,0 +1,207 @@
+// Server-only Telegram Bot API client for the Meetzo chat bot.
+// Everything the bot does happens inside Telegram chat — there is no
+// Mini App and no web UI involved. Never import from client components.
+
+const BOT_TOKEN = () => {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not configured");
+  return token;
+};
+
+async function botApi<T>(method: string, payload: Record<string, unknown>): Promise<T> {
+  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN()}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string } | null;
+  if (!res.ok || !data?.ok) {
+    throw new Error(`Telegram ${method} failed: ${data?.description || res.status}`);
+  }
+  return data.result as T;
+}
+
+// ---------------------------------------------------------------------------
+// Update types (only the subset the bot handles)
+// ---------------------------------------------------------------------------
+
+export interface TelegramPhotoSize {
+  file_id: string;
+  file_unique_id: string;
+  width: number;
+  height: number;
+  file_size?: number;
+}
+
+export interface TelegramLocation {
+  latitude: number;
+  longitude: number;
+}
+
+export interface TelegramUser {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  username?: string;
+  language_code?: string;
+}
+
+export interface TelegramMessage {
+  message_id: number;
+  chat: { id: number; type?: string };
+  from?: TelegramUser;
+  text?: string;
+  photo?: TelegramPhotoSize[];
+  location?: TelegramLocation;
+}
+
+export interface TelegramCallbackQuery {
+  id: string;
+  from: TelegramUser;
+  message?: TelegramMessage;
+  data?: string;
+}
+
+export interface TelegramUpdate {
+  update_id: number;
+  message?: TelegramMessage;
+  callback_query?: TelegramCallbackQuery;
+}
+
+// ---------------------------------------------------------------------------
+// Keyboards
+// ---------------------------------------------------------------------------
+
+export interface InlineButton {
+  text: string;
+  callback_data: string;
+}
+
+export function inlineKeyboard(rows: InlineButton[][]): Record<string, unknown> {
+  return { inline_keyboard: rows };
+}
+
+export interface ReplyButton {
+  text: string;
+  request_location?: boolean;
+}
+
+export function replyKeyboard(
+  rows: ReplyButton[][],
+  opts: { oneTime?: boolean } = {},
+): Record<string, unknown> {
+  return {
+    keyboard: rows.map((row) => row.map((b) => ({ text: b.text, request_location: b.request_location || undefined }))),
+    resize_keyboard: true,
+    one_time_keyboard: opts.oneTime !== false,
+  };
+}
+
+export function removeKeyboard(): Record<string, unknown> {
+  return { remove_keyboard: true };
+}
+
+export const BTN_SKIP = "Skip ⏭";
+export const BTN_DONE = "✅ Done";
+export const BTN_CANCEL = "/cancel";
+
+// ---------------------------------------------------------------------------
+// Send helpers (best-effort: log and continue, never throw into the webhook)
+// ---------------------------------------------------------------------------
+
+export async function sendMessage(
+  chatId: number,
+  text: string,
+  replyMarkup?: Record<string, unknown>,
+): Promise<number | null> {
+  try {
+    const msg = await botApi<{ message_id: number }>("sendMessage", {
+      chat_id: chatId,
+      text: text.slice(0, 4000),
+      reply_markup: replyMarkup,
+    });
+    return msg.message_id;
+  } catch (err) {
+    console.error("Telegram sendMessage failed:", err);
+    return null;
+  }
+}
+
+export async function sendPhoto(
+  chatId: number,
+  photoUrl: string,
+  caption: string,
+  replyMarkup?: Record<string, unknown>,
+): Promise<number | null> {
+  try {
+    const msg = await botApi<{ message_id: number }>("sendPhoto", {
+      chat_id: chatId,
+      photo: photoUrl,
+      caption: caption.slice(0, 1024),
+      reply_markup: replyMarkup,
+    });
+    return msg.message_id;
+  } catch (err) {
+    // Photo URL may be unreachable for Telegram's servers — fall back to text.
+    console.error("Telegram sendPhoto failed, falling back to text:", err);
+    return sendMessage(chatId, `${caption}\n\n📷 ${photoUrl}`, replyMarkup);
+  }
+}
+
+export async function sendMediaGroup(chatId: number, photoUrls: string[], caption: string): Promise<void> {
+  const media = photoUrls.slice(0, 10).map((url, i) => ({
+    type: "photo",
+    media: url,
+    ...(i === 0 ? { caption: caption.slice(0, 1024) } : {}),
+  }));
+  try {
+    await botApi("sendMediaGroup", { chat_id: chatId, media });
+  } catch (err) {
+    console.error("Telegram sendMediaGroup failed:", err);
+    await sendMessage(chatId, caption);
+  }
+}
+
+export async function answerCallback(id: string, text?: string): Promise<void> {
+  try {
+    await botApi("answerCallbackQuery", { callback_query_id: id, ...(text ? { text: text.slice(0, 200) } : {}) });
+  } catch (err) {
+    console.error("Telegram answerCallbackQuery failed:", err);
+  }
+}
+
+export async function removeInlineKeyboard(chatId: number, messageId: number): Promise<void> {
+  try {
+    await botApi("editMessageReplyMarkup", { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } });
+  } catch {
+    // Message may be too old or already edited — harmless.
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Files (incoming user photos)
+// ---------------------------------------------------------------------------
+
+export async function downloadTelegramPhoto(fileId: string): Promise<{ bytes: ArrayBuffer; ext: string } | null> {
+  try {
+    const file = await botApi<{ file_path?: string }>("getFile", { file_id: fileId });
+    if (!file?.file_path) return null;
+    const ext = (file.file_path.split(".").pop() || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase() || "jpg";
+    const res = await fetch(`https://api.telegram.org/file/bot${BOT_TOKEN()}/${file.file_path}`);
+    if (!res.ok) return null;
+    const bytes = await res.arrayBuffer();
+    if (!bytes.byteLength || bytes.byteLength > 15_000_000) return null;
+    return { bytes, ext };
+  } catch (err) {
+    console.error("Telegram photo download failed:", err);
+    return null;
+  }
+}
+
+export function telegramUid(telegramId: number): string {
+  return `telegram_${telegramId}`;
+}
+
+export function telegramDisplayName(user: TelegramUser): string {
+  return [user.first_name, user.last_name].filter(Boolean).join(" ").trim() || `Telegram user ${user.id}`;
+}

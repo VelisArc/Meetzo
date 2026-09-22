@@ -135,29 +135,63 @@ Realtime worker logs:
 npx wrangler tail
 ```
 
-## Step 10: Configure Telegram Bot
+## Step 10: Configure Telegram chat bot
 
-The Next.js host must have the following server-only variables:
+The bot is pure conversation (no Mini App). Two deploys are involved:
+
+### 10a. Cloudflare worker — migration + redeploy
+
+```powershell
+cd cloudflare/api
+npx wrangler d1 migrations apply meetzo-db --remote
+npx wrangler deploy
+```
+
+This adds `telegram_id`, `telegram_username`, `telegram_visible` to
+`profiles`, creates the `telegram_state` table, and enables the internal
+`/api/internal/telegram-*` endpoints.
+
+### 10b. Next.js host env (server-only)
 
 ```env
 TELEGRAM_BOT_TOKEN=...
 TELEGRAM_WEBHOOK_SECRET=...
-TELEGRAM_MINI_APP_URL=https://meetzo.online/en/telegram
-TELEGRAM_INIT_DATA_MAX_AGE_SECONDS=86400
 ```
 
-After the app is deployed, register the webhook. Replace the token and secret
-with the exact values configured on the Next.js host:
+The bot route also uses the existing `INTERNAL_SECRET` (must match the
+worker), `NEXT_PUBLIC_API_URL`, `FIREBASE_SERVICE_ACCOUNT`,
+`NEXT_PUBLIC_FIREBASE_API_KEY`, and `RESEND_API_KEY` (for `/login` emails).
+
+### 10c. Register the webhook
+
+Replace the token and secret with the exact values on the Next.js host:
 
 ```powershell
 curl.exe -X POST "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" `
   -H "Content-Type: application/json" `
-  -d '{"url":"https://meetzo.online/api/telegram/webhook","secret_token":"<TELEGRAM_WEBHOOK_SECRET>"}'
+  -d '{"url":"https://www.meetzo.online/api/telegram/webhook","secret_token":"<TELEGRAM_WEBHOOK_SECRET>"}'
 ```
 
-Then open the bot and send `/start`. The bot should reply with an **Open
-Meetzo** button. Telegram sign-in is rejected if `initData` is missing,
-expired, or has an invalid signature.
+### 10d. BotFather command list
+
+`/setcommands` with:
+
+```
+start - Start or open menu
+browse - Suggest someone new
+likes - Who liked you
+matches - Your matches
+profile - Your profile
+edit - Change details
+login - Link web account
+privacy - Privacy notes
+help - All commands
+```
+
+Then open the bot and send `/start`. New users pick ✨ Create or 🔑 Log in;
+returning users jump straight to the menu. Test the full loop: onboarding →
+`/browse` → ❤️ Like → mutual match → both sides get the 🎉 message with
+`t.me/...` links.
 
 ## Rollback
 

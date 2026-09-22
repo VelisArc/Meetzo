@@ -381,6 +381,8 @@ interface ProfileRow {
   created_at: string | null; updated_at: string | null;
   locale: string | null; notification_prefs: string | null;
   icebreaker_question: string | null; icebreaker_answer: string | null;
+  telegram_id: string | null; telegram_username: string | null;
+  telegram_visible: number | null;
 }
 
 function parseJsonArray(val: string | null): string[] {
@@ -403,6 +405,7 @@ const PROFILE_COLUMNS = new Set([
   "super_likes_remaining", "super_likes_reset", "compliments_remaining", "public_key",
   "last_seen_at", "created_at", "updated_at", "locale", "notification_prefs",
   "icebreaker_question", "icebreaker_answer",
+  "telegram_id", "telegram_username", "telegram_visible",
 ]);
 
 // Protected fields that can ONLY be written by backend billing, admin, or internal operations
@@ -481,6 +484,12 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     notificationPrefs: isOwnerOrAdmin && r.notification_prefs ? (() => { try { return JSON.parse(r.notification_prefs); } catch { return null; } })() : null,
     icebreakerQuestion: r.icebreaker_question,
     icebreakerAnswer: r.icebreaker_answer,
+    // Telegram link is private: only the owner sees it. Strangers never get
+    // it from discover/profile reads — matches receive it through the bot
+    // after mutual like (via /api/internal/telegram-contact).
+    telegramId: isOwnerOrAdmin ? r.telegram_id : null,
+    telegramUsername: isOwnerOrAdmin ? r.telegram_username : null,
+    telegramVisible: isOwnerOrAdmin ? Boolean(r.telegram_visible ?? 1) : false,
   };
 }
 
@@ -1463,6 +1472,64 @@ export default {
         const email = (url.searchParams.get("email") || "").trim().toLowerCase();
         if (!email) return err("email required", 400, origin);
         await env.DB.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Internal: Telegram chat-bot state + identity ───────────────────
+      // All of these require the shared INTERNAL_SECRET. The Next.js bot
+      // route is the only caller.
+
+      // Resolve a Meetzo profile from a Telegram user id (owner view, so the
+      // bot can read/write the user's own account with their ID token).
+      if (method === "GET" && path === "/api/internal/telegram-profile") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const telegramId = (url.searchParams.get("telegramId") || "").trim();
+        if (!telegramId) return err("telegramId required", 400, origin);
+        const r = await env.DB.prepare("SELECT * FROM profiles WHERE telegram_id = ?").bind(telegramId).first<ProfileRow>();
+        if (!r) return json({ found: false }, 200, origin);
+        return json({ found: true, profile: mapProfile(r, true) }, 200, origin);
+      }
+
+      // Reveal a match partner's Telegram contact. The bot calls this ONLY
+      // after confirming a mutual match exists, and only when the partner
+      // opted in (telegram_visible = 1).
+      if (method === "GET" && path === "/api/internal/telegram-contact") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const uid = (url.searchParams.get("uid") || "").trim();
+        if (!uid) return err("uid required", 400, origin);
+        const r = await env.DB.prepare("SELECT telegram_id, telegram_username, telegram_visible, full_name FROM profiles WHERE uid = ?").bind(uid).first<{ telegram_id: string | null; telegram_username: string | null; telegram_visible: number | null; full_name: string | null }>();
+        if (!r?.telegram_id) return json({ found: false }, 200, origin);
+        return json({
+          found: true,
+          telegramId: r.telegram_id,
+          telegramUsername: r.telegram_username,
+          visible: Boolean(r.telegram_visible ?? 1),
+          displayName: r.full_name ?? "",
+        }, 200, origin);
+      }
+
+      // Durable per-user conversation state for the chat bot.
+      if (method === "GET" && path === "/api/internal/telegram-state") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const telegramId = (url.searchParams.get("telegramId") || "").trim();
+        if (!telegramId) return err("telegramId required", 400, origin);
+        const r = await env.DB.prepare("SELECT state FROM telegram_state WHERE telegram_id = ?").bind(telegramId).first<{ state: string }>();
+        if (!r) return json({ found: false }, 200, origin);
+        let state: Record<string, unknown> = {};
+        try { state = JSON.parse(r.state) as Record<string, unknown>; } catch { /* corrupted -> fresh */ }
+        return json({ found: true, state }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/internal/telegram-state") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { telegramId?: string; state?: unknown };
+        const telegramId = (body.telegramId || "").trim();
+        if (!telegramId || typeof body.state !== "object" || body.state === null) return err("telegramId and state required", 400, origin);
+        const serialized = JSON.stringify(body.state).slice(0, 20000);
+        await env.DB.prepare(
+          "INSERT INTO telegram_state (telegram_id, state, updated_at) VALUES (?, ?, ?) " +
+          "ON CONFLICT(telegram_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at"
+        ).bind(telegramId, serialized, new Date().toISOString()).run();
         return json({ ok: true }, 200, origin);
       }
 
