@@ -164,6 +164,21 @@ export async function sendMediaGroup(chatId: number, photoUrls: string[], captio
   }
 }
 
+export async function copyChatMessage(toChatId: number, fromChatId: number, messageId: number, caption?: string): Promise<boolean> {
+  try {
+    await botApi("copyMessage", {
+      chat_id: toChatId,
+      from_chat_id: fromChatId,
+      message_id: messageId,
+      ...(caption ? { caption: caption.slice(0, 1024) } : {}),
+    });
+    return true;
+  } catch (err) {
+    console.error("Telegram copyMessage failed:", err);
+    return false;
+  }
+}
+
 export async function answerCallback(id: string, text?: string): Promise<void> {
   try {
     await botApi("answerCallbackQuery", { callback_query_id: id, ...(text ? { text: text.slice(0, 200) } : {}) });

@@ -190,7 +190,9 @@ filters - Suggestion filters
 daily - Daily picks
 settings - Settings
 blocked - Blocked profiles
-chat - Web/app chat links
+chat - Chat with matches inside Telegram
+exit - Leave match chat
+back - Previous onboarding step
 premium - Plan, quotas, upgrade
 location - Set location manually
 login - Link web account

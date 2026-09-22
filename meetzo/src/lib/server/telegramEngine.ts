@@ -23,10 +23,10 @@ import {
   answerCallback,
   removeInlineKeyboard,
   downloadTelegramPhoto,
+  copyChatMessage,
   inlineKeyboard,
   replyKeyboard,
   removeKeyboard,
-  telegramUid,
   telegramDisplayName,
   BTN_SKIP,
   BTN_DONE,
@@ -37,7 +37,6 @@ import {
   getBotState,
   setBotState,
   ensureIdToken,
-  getOrCreateFirebaseUser,
   getLinkedProfile,
   getMatchContact,
   contactLink,
@@ -124,7 +123,7 @@ const MAIN_MENU = [
   "💘 /browse — someone new",
   "💌 /likes — who liked you",
   "🎉 /matches — your matches",
-  "💬 /chat — web/app chat links",
+  "💬 /chat — chat with matches here",
   "👀 /views — profile visitors",
   "💬 /compliments — compliments",
   "🎁 /referral — referral stats",
@@ -187,7 +186,7 @@ async function handleMessage(
   chatId: number,
   from: TelegramUser,
   text: string,
-  msg: { photo?: { file_id: string }[]; location?: { latitude: number; longitude: number; horizontal_accuracy?: number } },
+  msg: { message_id: number; photo?: { file_id: string }[]; location?: { latitude: number; longitude: number; horizontal_accuracy?: number } },
 ): Promise<void> {
   const telegramId = String(from.id);
   const state = await getBotState(telegramId);
@@ -208,6 +207,16 @@ async function handleMessage(
     const command = text.slice(1).split(/\s+/)[0].toLowerCase().split("@")[0];
     await handleCommand(chatId, from, state, command, text);
     return;
+  }
+
+  // In-match chat mode (only when no onboarding/edit step is active):
+  // relay free text and photos to the match partner inside Telegram.
+  if (state.step === "idle" && state.activeChatUid) {
+    const photoId = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id : undefined;
+    if (photoId || text) {
+      await relayChatMessage(chatId, msg.message_id, from, state, text, photoId);
+      return;
+    }
   }
 
   // Quick-reply buttons arrive as plain text.
@@ -247,6 +256,15 @@ async function handleMessage(
       return;
     case "login_code":
       await loginCode(chatId, from, state, text);
+      return;
+    case "reg_email":
+      await regEmailStep(chatId, state, text);
+      return;
+    case "reg_password":
+      await regPasswordStep(chatId, state, text);
+      return;
+    case "reg_code":
+      await regCodeStep(chatId, from, state, text);
       return;
     case "edit_value":
       await editValue(chatId, state, text);
@@ -310,7 +328,7 @@ async function handleCommand(
       await cmdMatches(chatId, state);
       return;
     case "chat":
-      await cmdMatches(chatId, state);
+      await cmdChat(chatId, state);
       return;
     case "views":
       await cmdViews(chatId, state);
@@ -373,6 +391,15 @@ async function handleCommand(
       await sendMainMenu(chatId);
       return;
     }
+    case "back":
+      await goBackStep(chatId, state);
+      return;
+    case "exit":
+      state.activeChatUid = undefined;
+      state.activeMatchId = undefined;
+      await setBotState(String(from.id), state);
+      await sendMessage(chatId, "👋 Left the chat. Send /chat to talk to a match again.");
+      return;
     case "privacy":
       await sendMessage(
         chatId,
@@ -385,7 +412,7 @@ async function handleCommand(
     case "help":
       await sendMessage(
         chatId,
-        `❓ *Meetzo commands*\n\n${MAIN_MENU}\n\n🛟 /cancel — stop what you're doing\n🔒 /privacy — how your data is handled\n🚪 /logout — unlink this chat (profile stays safe)`,
+        `❓ *Meetzo commands*\n\n${MAIN_MENU}\n\n🛟 /cancel — stop what you're doing\n↩️ /back — previous onboarding step\n🚪 /exit — leave match chat\n🔒 /privacy — how your data is handled\n🚪 /logout — unlink this chat (profile stays safe)`,
       );
       return;
     default:
@@ -478,7 +505,10 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
             { text: "Woman", callback_data: "obpick_gender_woman" },
             { text: "Man", callback_data: "obpick_gender_man" },
           ],
-          [{ text: "Non-binary", callback_data: "obpick_gender_non_binary" }],
+          [
+            { text: "Non-binary", callback_data: "obpick_gender_non_binary" },
+            { text: "⬅️ Back", callback_data: "ob_back" },
+          ],
         ]),
       );
       return;
@@ -492,7 +522,10 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
             { text: "Women", callback_data: "obpick_looking_woman" },
             { text: "Men", callback_data: "obpick_looking_man" },
           ],
-          [{ text: "Everyone", callback_data: "obpick_looking_everyone" }],
+          [
+            { text: "Everyone", callback_data: "obpick_looking_everyone" },
+            { text: "⬅️ Back", callback_data: "ob_back" },
+          ],
         ]),
       );
       return;
@@ -541,6 +574,7 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
             { text: "✅ Yes, share it", callback_data: "obpick_visible_yes" },
             { text: "🙈 Keep hidden", callback_data: "obpick_visible_no" },
           ],
+          [{ text: "⬅️ Back", callback_data: "ob_back" }],
         ]),
       );
       return;
@@ -597,6 +631,114 @@ const STEP_ORDER = ["ob_name", "ob_age", "ob_gender", "ob_looking", "ob_city", "
 async function advance(chatId: number, state: BotState, fromStep: string): Promise<void> {
   const next = STEP_ORDER[STEP_ORDER.indexOf(fromStep) + 1] || "ob_confirm";
   await enterStep(chatId, state, next);
+}
+
+async function goBackStep(chatId: number, state: BotState): Promise<void> {
+  const idx = STEP_ORDER.indexOf(state.step);
+  if (idx <= 0) {
+    await sendMessage(chatId, "You're already at the first step 🙂 — or /cancel to exit.");
+    return;
+  }
+  const prev = STEP_ORDER[idx - 1];
+  await sendMessage(chatId, "↩️ Going back — your later answers are kept until you re-answer them.", removeKeyboard());
+  await enterStep(chatId, state, prev);
+}
+
+// ---------------------------------------------------------------------------
+// In-Telegram match chat relay (no web needed)
+// ---------------------------------------------------------------------------
+
+const CHAT_RATE_LIMIT = 20;
+const CHAT_RATE_WINDOW_MS = 60_000;
+const CHAT_MAX_CHARS = 2000;
+
+async function relayChatMessage(
+  chatId: number,
+  messageId: number,
+  from: TelegramUser,
+  state: BotState,
+  text: string,
+  photoFileId?: string,
+): Promise<void> {
+  const telegramId = String(from.id);
+  const partnerUid = state.activeChatUid || "";
+  const matchId = state.activeMatchId || "";
+  // Verify the match still exists (blocks/unmatch delete the row).
+  const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches").catch(() => []);
+  const match = matches.find((m) => m.partner === partnerUid && (!matchId || m.id === matchId));
+  if (!match) {
+    state.activeChatUid = undefined;
+    state.activeMatchId = undefined;
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "This match has ended (unmatched or blocked). Send /matches to see the rest.");
+    return;
+  }
+  // Basic anti-spam: sliding window per sender.
+  const now = Date.now();
+  const recent = (state.chatSentAt || []).filter((t) => now - t < CHAT_RATE_WINDOW_MS);
+  if (recent.length >= CHAT_RATE_LIMIT) {
+    await sendMessage(chatId, "⏳ Slow down a little — you're sending messages too fast. Try again in a minute.");
+    return;
+  }
+  state.chatSentAt = [...recent, now];
+  await setBotState(telegramId, state);
+
+  const contact = await getMatchContact(partnerUid);
+  if (!contact.found || !contact.telegramId) {
+    await sendMessage(chatId, "They can't receive bot chats. Use their t.me link from /matches or the web chat.");
+    return;
+  }
+  const partnerState = await getBotState(contact.telegramId);
+  if (!partnerState.chatId) {
+    await sendMessage(chatId, "They haven't opened the bot yet. Use their t.me link from /matches or the web chat.");
+    return;
+  }
+  const me = await apiGet<BotProfile>(state, "/api/profile").catch(() => null);
+  const senderName = me?.fullName || telegramDisplayName(from);
+  const notice = "⚠️ Bot relay — not end-to-end encrypted. Be kind, no spam.";
+  if (text) {
+    await sendMessage(partnerState.chatId, `💬 *${senderName}:*\n${text.slice(0, CHAT_MAX_CHARS)}`);
+  }
+  if (photoFileId) {
+    // copyMessage relays the photo without a "forwarded from" header.
+    const ok = await copyChatMessage(partnerState.chatId, chatId, messageId, `💬 ${senderName}`);
+    if (!ok) await sendMessage(partnerState.chatId, `💬 *${senderName}* sent a photo (couldn't be relayed).`);
+  }
+  // Seamless replies: open the reverse chat for the partner automatically.
+  if (partnerState.activeChatUid !== state.uid) {
+    partnerState.activeChatUid = state.uid;
+    partnerState.activeMatchId = match.id;
+    partnerState.tgId = contact.telegramId;
+    await setBotState(contact.telegramId, partnerState);
+    await sendMessage(partnerState.chatId, `💬 *${senderName}* started chatting with you here. Just type to reply, /exit to leave.\n${notice}`);
+  }
+}
+
+async function cmdChat(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) {
+    await sendMessage(chatId, "Send /start first 🙂");
+    return;
+  }
+  try {
+    const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches");
+    if (!matches.length) {
+      await sendMessage(chatId, "🎉 No matches yet — /browse and tap ❤️ on people you like!");
+      return;
+    }
+    await sendMessage(chatId, `💬 *Chat with a match here in Telegram* (${matches.length}):`);
+    for (const m of matches.slice(0, 10)) {
+      const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(m.partner)}`).catch(() => null);
+      const contact = await getMatchContact(m.partner);
+      const name = p?.fullName || contact.displayName || "Someone";
+      await sendMessage(
+        chatId,
+        `💘 *${name}*${p?.age ? `, ${p.age}` : ""}`,
+        inlineKeyboard([[{ text: "💬 Chat here", callback_data: `chat:${m.id}` }]]),
+      );
+    }
+  } catch (err) {
+    await sendMessage(chatId, `Couldn't load matches: ${err instanceof Error ? err.message : "try again"}.`);
+  }
 }
 
 async function stepName(chatId: number, state: BotState, text: string): Promise<void> {
@@ -814,6 +956,9 @@ async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: 
       telegramUsername: from.username || null,
       telegramVisible: d.telegramVisible === false ? 0 : 1,
     });
+    await getAdminAuth("telegram-bot")
+      .then((adminAuth) => adminAuth.updateUser(state.uid || "", { displayName: d.fullName }).catch(() => {}))
+      .catch(() => {});
     state.step = "idle";
     state.draft = undefined;
     await setBotState(telegramId, state);
@@ -948,6 +1093,144 @@ async function loginCode(chatId: number, from: TelegramUser, state: BotState, te
     await enterStep(chatId, state, missing || "ob_confirm");
   } catch (err) {
     await sendMessage(chatId, `Link failed: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Registration: Gmail -> password -> OTP -> profile details
+// ---------------------------------------------------------------------------
+
+async function sendEmailCode(email: string, subject: string, heading: string): Promise<void> {
+  const code = String(randomInt(100000, 1000000));
+  await saveOtp(email, hashCode(code), new Date(Date.now() + 10 * 60 * 1000).toISOString());
+  const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+  if (!RESEND_API_KEY) throw new Error("Email sending is not configured right now.");
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: process.env.OTP_FROM_EMAIL || "Meetzo <no-reply@meetzo.online>",
+      to: [email],
+      subject,
+      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px"><h2>${heading}</h2><p>Enter this in Telegram to continue. Expires in 10 minutes.</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;background:#f5f5f5;border-radius:12px;padding:16px;text-align:center">${code}</div></div>`,
+    }),
+  });
+  if (!res.ok) throw new Error("Email delivery failed — please try again later.");
+}
+
+async function regEmailStep(chatId: number, state: BotState, text: string): Promise<void> {
+  const telegramId = stateTelegramId(state);
+  const email = text.trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 254) {
+    await sendMessage(chatId, "That doesn't look like an email — try again, or /cancel.");
+    return;
+  }
+  try {
+    const adminAuth = await getAdminAuth("telegram-bot");
+    const existing = await adminAuth.getUserByEmail(email).catch(() => null);
+    if (existing?.uid) {
+      state.step = "idle";
+      await setBotState(telegramId, state);
+      await sendMessage(chatId, "An account with this email already exists 🙂 — send /login to link it here instead of creating a new one.");
+      return;
+    }
+    state.regEmail = email;
+    state.step = "reg_password";
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "🔒 Now choose a *password* (minimum 6 characters). You'll use this email + password to log in on web/app too.", removeKeyboard());
+  } catch (err) {
+    await sendMessage(chatId, `Couldn't check that email: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function regPasswordStep(chatId: number, state: BotState, text: string): Promise<void> {
+  const telegramId = stateTelegramId(state);
+  const email = state.regEmail || "";
+  if (!email) {
+    state.step = "reg_email";
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "Let's start over — send your Gmail address.");
+    return;
+  }
+  if (text.length < 6 || text.length > 128) {
+    await sendMessage(chatId, "Password must be 6–128 characters. Try again, or /cancel.");
+    return;
+  }
+  try {
+    const adminAuth = await getAdminAuth("telegram-bot");
+    let user: { uid: string } | null = null;
+    try {
+      user = await adminAuth.createUser({ email, password: text, emailVerified: false });
+    } catch (createErr) {
+      const code = (createErr as { code?: string })?.code || "";
+      if (code === "auth/email-already-exists") {
+        state.step = "idle";
+        await setBotState(telegramId, state);
+        await sendMessage(chatId, "An account with this email already exists 🙂 — send /login to link it.");
+        return;
+      }
+      throw createErr;
+    }
+    await sendEmailCode(email, "Your Meetzo verification code", "Your Meetzo verification code");
+    state.regResendAt = Date.now();
+    state.step = "reg_code";
+    state.uid = user.uid;
+    state.loggedOut = false;
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, `📧 Code sent to ${email}! Type the 6 digits here (10 min expiry).`);
+  } catch (err) {
+    await sendMessage(chatId, `Couldn't create the account: ${err instanceof Error ? err.message : "try again"}.`);
+  }
+}
+
+async function regCodeStep(chatId: number, from: TelegramUser, state: BotState, text: string): Promise<void> {
+  const telegramId = String(from.id);
+  const email = state.regEmail || "";
+  const code = text.trim();
+  if (!/^\d{6}$/.test(code)) {
+    await sendMessage(chatId, "Type the 6-digit code (numbers only).");
+    return;
+  }
+  const otp = await getOtp(email);
+  if (!otp) {
+    await sendMessage(chatId, "No code found — tap ✨ Create new profile from /start to restart.");
+    state.step = "idle";
+    await setBotState(telegramId, state);
+    return;
+  }
+  if (new Date(otp.expires_at).getTime() < Date.now()) {
+    await deleteOtp(email).catch(() => {});
+    await sendMessage(chatId, "Code expired — tap ✨ Create new profile from /start for a new one.");
+    state.step = "idle";
+    await setBotState(telegramId, state);
+    return;
+  }
+  if (otp.attempts >= 5) {
+    await deleteOtp(email).catch(() => {});
+    await sendMessage(chatId, "Too many wrong tries — tap ✨ Create new profile from /start for a new code.");
+    state.step = "idle";
+    await setBotState(telegramId, state);
+    return;
+  }
+  if (hashCode(code) !== otp.code_hash) {
+    await incrementOtpAttempts(email).catch(() => {});
+    await sendMessage(chatId, "❌ Wrong code — try again.");
+    return;
+  }
+  await deleteOtp(email).catch(() => {});
+  try {
+    const adminAuth = await getAdminAuth("telegram-bot");
+    if (state.uid) {
+      await adminAuth.updateUser(state.uid, { emailVerified: true }).catch(() => {});
+    }
+    await ensureIdToken(state, true);
+    state.regEmail = undefined;
+    state.draft = { lookingFor: "everyone", photos: [], interests: [], telegramVisible: true };
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "✅ *Email verified!* Now let's build your profile. Made a mistake? Send /back anytime.", removeKeyboard());
+    await enterStep(chatId, state, "ob_name");
+  } catch (err) {
+    await sendMessage(chatId, `Verification failed: ${err instanceof Error ? err.message : "try again"}.`);
   }
 }
 
@@ -1250,7 +1533,8 @@ async function cmdMatches(chatId: number, state: BotState): Promise<void> {
         chatId,
         line,
         inlineKeyboard([
-          [{ text: "💬 Open web/app chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` }],
+          [{ text: "💬 Chat here", callback_data: `chat:${m.id}` }],
+          [{ text: "🌐 Web chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` }],
           [{ text: "🚫 Unmatch", callback_data: `unmatch:${m.id}` }],
         ]),
       );
@@ -1706,6 +1990,35 @@ async function handleCallback(query: {
     await cmdMatches(chatId, state);
     return;
   }
+  if (data === "ob_back") {
+    await done();
+    await goBackStep(chatId, state);
+    return;
+  }
+  if (data.startsWith("chat:")) {
+    await done("Opening chat…");
+    const matchId = data.slice("chat:".length);
+    try {
+      const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches");
+      const match = matches.find((m) => m.id === matchId);
+      if (!match) {
+        await sendMessage(chatId, "That match no longer exists. Send /matches to refresh.");
+        return;
+      }
+      const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(match.partner)}`).catch(() => null);
+      state.activeChatUid = match.partner;
+      state.activeMatchId = match.id;
+      await setBotState(telegramId, state);
+      await sendMessage(
+        chatId,
+        `💬 *Chatting with ${p?.fullName || "your match"}*\n\nJust type — messages go straight to them here in Telegram. Photos work too.\n\n⚠️ Bot relay is NOT end-to-end encrypted.\n\n/exit leaves the chat.`,
+        removeKeyboard(),
+      );
+    } catch (err) {
+      await sendMessage(chatId, `Couldn't open chat: ${err instanceof Error ? err.message : "try again"}.`);
+    }
+    return;
+  }
   if (data === "filter_reset") {
     await done("Reset");
     state.filters = undefined;
@@ -1809,19 +2122,14 @@ async function handleCallback(query: {
   // Account choice (no login yet).
   if (data === "new_account") {
     await done();
-    const uid = telegramUid(query.from.id);
-    try {
-      await getOrCreateFirebaseUser(uid, telegramDisplayName(query.from));
-      state.uid = uid;
-      state.loggedOut = false;
-      await ensureIdToken(state, true);
-      state.draft = { lookingFor: "everyone", photos: [], interests: [], telegramVisible: true };
-      await setBotState(telegramId, state);
-      await sendMessage(chatId, "✨ *Let's build your profile!* Answer a few quick questions in chat. Send /cancel anytime to stop.", removeKeyboard());
-      await enterStep(chatId, state, "ob_name");
-    } catch (err) {
-      await sendMessage(chatId, `Couldn't start: ${err instanceof Error ? err.message : "try again"}.`);
-    }
+    state.step = "reg_email";
+    state.regEmail = undefined;
+    await setBotState(telegramId, state);
+    await sendMessage(
+      chatId,
+      "✨ *Create your account*\n\nFirst, send your *Gmail address*. I'll verify it with a code, then we build your profile.\n\nAlready have an account? Send /login instead. /cancel exits.",
+      removeKeyboard(),
+    );
     return;
   }
   if (data === "login_account") {

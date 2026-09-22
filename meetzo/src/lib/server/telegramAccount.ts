@@ -101,10 +101,17 @@ export interface BotState {
   lastSuggestionUid?: string;
   loginEmail?: string;
   loginResendAt?: number;
+  regEmail?: string;
+  regResendAt?: number;
   editField?: string;
   filters?: BotFilters;
   lastUpdateId?: number;
   loggedOut?: boolean;
+  // In-Telegram match chat: when set (and step is idle), free text/photos
+  // are relayed to the match partner inside this same bot chat.
+  activeChatUid?: string;
+  activeMatchId?: string;
+  chatSentAt?: number[];
 }
 
 const DEFAULT_STATE: BotState = { step: "idle" };
