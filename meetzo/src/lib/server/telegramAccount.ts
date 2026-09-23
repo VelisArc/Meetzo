@@ -4,6 +4,7 @@
 // profiles, same swipes, same matches. Never import from client components.
 
 import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { countries } from "@/lib/countries";
 
 const API_URL = () => (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 const INTERNAL_SECRET = () => process.env.INTERNAL_SECRET || "";
@@ -76,12 +77,38 @@ export function isProfileComplete(p: BotProfile | null): p is BotProfile {
     p.age &&
     p.age >= 18 &&
     p.gender &&
+    p.ageMin != null &&
+    p.ageMax != null &&
     (p.city || p.location) &&
+    isKnownCountry(p.location) &&
     p.photos &&
     p.photos.length > 0 &&
     p.languages &&
     p.languages.length > 0,
   );
+}
+
+// Same normalization as the web LocationStep so typed countries always
+// match the canonical list (aliases, UK/USA/UAE, substring fallback).
+export function matchCountryName(detected: string): string {
+  if (!detected) return "";
+  const dLower = detected.trim().toLowerCase();
+  const exact = countries.find((c) => c.toLowerCase() === dLower);
+  if (exact) return exact;
+  if (dLower.includes("united states") || dLower === "usa" || dLower === "us") return "United States";
+  if (dLower.includes("united kingdom") || dLower === "uk" || dLower === "great britain" || dLower === "england") return "United Kingdom";
+  if (dLower.includes("emirates") || dLower === "uae") return "United Arab Emirates";
+  if (dLower.includes("russia")) return "Russia";
+  if (dLower.includes("vietnam") || dLower.includes("viet nam")) return "Vietnam";
+  if (dLower.includes("korea") && !dLower.includes("north")) return "South Korea";
+  const partial = countries.find((c) => dLower.includes(c.toLowerCase()) || c.toLowerCase().includes(dLower));
+  if (partial) return partial;
+  return "";
+}
+
+export function isKnownCountry(value: string | undefined | null): boolean {
+  if (!value) return false;
+  return matchCountryName(value) !== "";
 }
 
 // ---------------------------------------------------------------------------

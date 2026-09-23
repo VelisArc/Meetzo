@@ -15,6 +15,7 @@
 import { randomInt, createHmac } from "node:crypto";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
 import { languageOptions } from "@/types/profile";
+import { isKnownCountry, matchCountryName } from "@/lib/server/telegramAccount";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { saveOtp, getOtp, incrementOtpAttempts, deleteOtp } from "@/lib/server/otpStore";
 import {
@@ -53,6 +54,7 @@ import {
   type BotProfile,
   type OnboardingDraft,
   type BotFilters,
+  type TelegramContact,
 } from "@/lib/server/telegramAccount";
 
 // ---------------------------------------------------------------------------
@@ -77,9 +79,20 @@ function firstMissingStep(p: BotProfile): string | null {
   if (!p.gender) return "ob_gender";
   if (!p.ageMin || !p.ageMax) return "ob_agerange";
   if (!p.city && !p.location) return "ob_city";
+  if (!isKnownCountry(p.location)) return "ob_country";
   if (!p.photos || p.photos.length === 0) return "ob_photos";
   if (!p.languages || p.languages.length === 0) return "ob_language";
   return null;
+}
+
+function clearAutoFilledName(draft: OnboardingDraft, p: BotProfile): OnboardingDraft {
+  // Web auto-creates a row with the Gmail display name on first Firebase
+  // login. That is NOT a user-typed name — drop it so the user always types
+  // their own name when nothing else was filled yet.
+  if (draft.fullName && !p.age && !p.gender && !p.photos?.length) {
+    return { ...draft, fullName: undefined };
+  }
+  return draft;
 }
 
 function draftFromProfile(p: BotProfile): OnboardingDraft {
@@ -338,6 +351,9 @@ async function handleMessage(
     case "ob_city":
       await stepCity(chatId, state, text);
       return;
+    case "ob_country":
+      await stepCountry(chatId, state, text);
+      return;
     case "ob_location":
       await stepLocationText(chatId, state);
       return;
@@ -373,8 +389,8 @@ async function handleMessage(
       return;
     case "edit_agerange": {
       const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
-      if (parts.length !== 2 || parts[0] < 18 || parts[1] > 99 || parts[0] > parts[1]) {
-        await sendMessage(chatId, "Send a range like `25-40` (ages 18–99, min first).");
+      if (parts.length !== 2 || parts[0] < 18 || parts[1] > 120 || parts[0] > parts[1]) {
+        await sendMessage(chatId, "Send a range like `25-40` (ages 18–120, min first).");
         return;
       }
       await saveProfileEdits(chatId, state, { ageMin: parts[0], ageMax: parts[1] });
@@ -582,10 +598,10 @@ async function cmdStart(chatId: number, from: TelegramUser, state: BotState): Pr
         );
         return;
       }
-      state.draft = draftFromProfile(me);
+      state.draft = clearAutoFilledName(draftFromProfile(me), me);
       await setBotState(telegramId, state);
       await sendMessage(chatId, `👋 Welcome back! Let's finish your profile ⬇️`, removeKeyboard());
-      await enterStep(chatId, state, missing);
+      await enterStep(chatId, state, firstMissingStep({ ...me, fullName: state.draft?.fullName || "" }) || missing);
       return;
     } catch (err) {
       console.error("Telegram start load failed:", err);
@@ -680,23 +696,30 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
         replyKeyboard([[{ text: "📍 Share my location", request_location: true }]]),
       );
       return;
+    case "ob_country":
+      await setBotState(telegramId, state);
+      await sendMessage(
+        chatId,
+        `🌍 *Step 8/12 — Country (required)*\n\nType your country exactly — e.g. India, United States, United Arab Emirates.\n\n${draft.location && isKnownCountry(draft.location) ? `(now: ${draft.location})` : ""}`,
+      );
+      return;
     case "ob_photos":
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `📸 *Step 8/11 — Your photos* (${draft.photos?.length || 0} added)\n\nSend at least 1 clear photo of you. Send more if you like, then tap ✅ Done.`,
+        `📸 *Step 9/12 — Your photos* (${draft.photos?.length || 0} added)\n\nSend at least 1 clear photo of you. Send more if you like, then tap ✅ Done.`,
         replyKeyboard([[{ text: BTN_DONE }]]),
       );
       return;
     case "ob_bio":
       await setBotState(telegramId, state);
-      await sendMessage(chatId, "✍️ *Step 9/11 — Bio (optional)*\n\nA line or two about you. Or tap Skip ⏭", replyKeyboard([[{ text: BTN_SKIP }]]));
+      await sendMessage(chatId, "✍️ *Step 10/12 — Bio (optional)*\n\nA line or two about you. Or tap Skip ⏭", replyKeyboard([[{ text: BTN_SKIP }]]));
       return;
     case "ob_interests":
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "🏷️ *Step 10/11 — Interests (optional)*\n\nType a few comma-separated interests — e.g. `music, gym, travel`. Or tap Skip ⏭",
+        "🏷️ *Step 11/12 — Interests (optional)*\n\nType a few comma-separated interests — e.g. `music, gym, travel`. Or tap Skip ⏭",
         replyKeyboard([[{ text: BTN_SKIP }]]),
       );
       return;
@@ -712,7 +735,7 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        "🗣️ *Step 11/11 — Languages (required)*\n\nTap all languages you speak, then Done. At least 1 is required.",
+        "🗣️ *Step 12/12 — Languages (required)*\n\nTap all languages you speak, then Done. At least 1 is required.",
         languageKeyboard(draft.languages || [], "oblang"),
       );
       return;
@@ -738,7 +761,7 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
         "",
         `👤 ${d.fullName || "—"}${d.age ? `, ${d.age}` : ""}`,
         `⚧ ${d.gender || "—"} • looking for ${d.lookingFor || "everyone"}${d.ageMin && d.ageMax ? ` (${d.ageMin}-${d.ageMax})` : ""}`,
-        `📍 ${d.location || d.city || "—"}`,
+        `📍 ${d.city || "—"}${d.location ? `, ${d.location}` : ""}`,
         d.occupation ? `💼 ${d.occupation}` : "",
         d.education ? `🎓 ${d.education}` : "",
         d.bio ? `📝 ${d.bio}` : "",
@@ -780,7 +803,9 @@ function stateTelegramId(state: BotState): string {
   return "";
 }
 
-const STEP_ORDER = ["ob_name", "ob_age", "ob_gender", "ob_looking", "ob_agerange", "ob_city", "ob_location", "ob_photos", "ob_bio", "ob_interests", "ob_favorites", "ob_language", "ob_visible", "ob_confirm"];
+const STEP_ORDER = ["ob_name", "ob_age", "ob_gender", "ob_looking", "ob_agerange", "ob_city", "ob_location", "ob_country", "ob_photos", "ob_bio", "ob_interests", "ob_favorites", "ob_language", "ob_visible", "ob_confirm"];
+
+
 
 const LANG_LABELS: Record<string, string> = {
   chinese: "Chinese",
@@ -956,14 +981,14 @@ async function stepName(chatId: number, state: BotState, text: string): Promise<
 
 async function stepAge(chatId: number, state: BotState, text: string): Promise<void> {
   const age = parseInt(text.replace(/[^0-9]/g, ""), 10);
-  if (!Number.isFinite(age) || age < 18 || age > 99) {
+  if (!Number.isFinite(age) || age < 18 || age > 120) {
     if (Number.isFinite(age) && age < 18) {
       state.step = "idle";
       await setBotState(stateTelegramId(state), state);
       await sendMessage(chatId, "🔞 Meetzo is strictly 18+. You can't create a profile yet.", removeKeyboard());
       return;
     }
-    await sendMessage(chatId, "Please type a valid age between 18 and 99. 🙂");
+    await sendMessage(chatId, "Please type a valid age between 18 and 120. 🙂");
     return;
   }
   state.draft = { ...(state.draft || {}), age };
@@ -978,14 +1003,25 @@ async function stepCity(chatId: number, state: BotState, text: string): Promise<
   }
   const parts = cleaned.split(",").map((s) => s.trim()).filter(Boolean);
   const city = (parts[0] || cleaned).slice(0, 80);
-  state.draft = { ...(state.draft || {}), city, location: cleaned };
+  state.draft = { ...(state.draft || {}), city };
   await advance(chatId, state, "ob_city");
+}
+
+async function stepCountry(chatId: number, state: BotState, text: string): Promise<void> {
+  const country = matchCountryName(text);
+  if (!country) {
+    await sendMessage(chatId, "I couldn't match that to a country. Type it exactly — e.g. India, United States, United Arab Emirates.");
+    return;
+  }
+  state.draft = { ...(state.draft || {}), location: country };
+  await sendMessage(chatId, `🌍 Country set to *${country}* ✅`, removeKeyboard());
+  await advance(chatId, state, "ob_country");
 }
 
 async function stepAgeRange(chatId: number, state: BotState, text: string): Promise<void> {
   const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
-  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 99 || parts[0] > parts[1]) {
-    await sendMessage(chatId, "Send a range like `25-40` (ages 18–99, min first).");
+  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 120 || parts[0] > parts[1]) {
+    await sendMessage(chatId, "Send a range like `25-40` (ages 18–120, min first).");
     return;
   }
   state.draft = { ...(state.draft || {}), ageMin: parts[0], ageMax: parts[1] };
@@ -1175,6 +1211,7 @@ async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: 
   if (!d.gender) missing.push("gender");
   if (!d.lookingFor) missing.push("interested-in");
   if (!d.city) missing.push("city");
+  if (!d.location || !isKnownCountry(d.location)) missing.push("country");
   if (!d.photos?.length) missing.push("photo");
   if (d.ageMin == null || d.ageMax == null) missing.push("partner-age-range");
   if (!d.languages?.length) missing.push("language");
@@ -1190,7 +1227,7 @@ async function saveOnboardingProfile(chatId: number, from: TelegramUser, state: 
     ageMin: d.ageMin ?? 18,
     ageMax: d.ageMax ?? 50,
     city: d.city,
-    location: d.location || d.city,
+    location: d.location && isKnownCountry(d.location) ? d.location : d.city,
     latitude: d.latitude ?? null,
     longitude: d.longitude ?? null,
     bio: d.bio || "",
@@ -1357,9 +1394,9 @@ async function loginCode(chatId: number, from: TelegramUser, state: BotState, te
       await sendMessage(chatId, `🔗 *Linked!* Welcome back, ${me.fullName} — this chat now uses your SAME account as web & app.\n\n${MAIN_MENU}`, removeKeyboard());
       return;
     }
-    state.draft = draftFromProfile(
-      me || ({ uid: existing.uid, fullName: "", age: null, gender: null, lookingFor: "everyone", ageMin: 18, ageMax: 60, bio: "", location: "", city: "", latitude: null, longitude: null, interests: [], languages: [], photos: [] } as BotProfile),
-    );
+    state.draft = me
+      ? clearAutoFilledName(draftFromProfile(me), me)
+      : draftFromProfile({ uid: existing.uid, fullName: "", age: null, gender: null, lookingFor: "everyone", ageMin: 18, ageMax: 60, bio: "", location: "", city: "", latitude: null, longitude: null, interests: [], languages: [], photos: [] } as BotProfile);
     await setBotState(telegramId, state);
     await sendMessage(chatId, "🔗 *Linked!* Now let's finish your profile ⬇️", removeKeyboard());
     const missing = me ? firstMissingStep(me) : "ob_name";
@@ -1579,9 +1616,11 @@ async function cmdFilters(chatId: number, state: BotState): Promise<void> {
     await sendMessage(chatId, "Send /start first 🙂");
     return;
   }
+  const filterMe = await loadMyProfile(state).catch(() => null);
+  const filterNote = isPremiumProfile(filterMe) ? "" : "\n\n👑 Free plan: nearby up to 200 km. Worldwide + country search need Premium.";
   await sendMessage(
     chatId,
-    `🎛️ *Suggestion filters*\n\n${filterSummary(state.filters)}\n\nChoose a setting:`,
+    `🎛️ *Suggestion filters*\n\n${filterSummary(state.filters)}${filterNote}\n\nChoose a setting:`,
     inlineKeyboard([
       [
         { text: "Gender", callback_data: "filter_gender" },
@@ -1607,7 +1646,16 @@ async function cmdDaily(chatId: number, state: BotState): Promise<void> {
   }
   try {
     const daily = await apiGet<{ picks?: BotProfile[] } | BotProfile[]>(state, "/api/discover/daily-picks");
-    const list = Array.isArray(daily) ? daily : (daily.picks || []);
+    const raw = Array.isArray(daily) ? daily : (daily.picks || []);
+    // The endpoint doesn't know your preferences — apply them here so a
+    // daily pick can never mismatch your gender/age selection.
+    const me = await loadMyProfile(state).catch(() => null);
+    const list = raw.filter((p) => {
+      if (me?.lookingFor && me.lookingFor !== "everyone" && p.gender && p.gender !== me.lookingFor) return false;
+      if (me?.ageMin && p.age != null && p.age < me.ageMin) return false;
+      if (me?.ageMax && p.age != null && p.age > me.ageMax) return false;
+      return true;
+    });
     const p = list[0];
     if (!p) {
       await sendMessage(chatId, "🌟 No daily pick is available yet. Try /browse later.");
@@ -1723,10 +1771,13 @@ async function celebrateMatch(chatId: number, state: BotState, partnerUid: strin
     : `💬 ${partnerName} hasn't shared a Telegram link — say hi on the Meetzo web app.`;
 
   const textA = `${isSuper ? "⭐💘" : "🎉"} *It's a match${isSuper ? " (Super Like!)" : ""}!*\n\nYou and *${partnerName}* liked each other.\n\n${partner ? profileCaption(partner) + "\n\n" : ""}${myLine}\n\n⚠️ Bot chat isn't end-to-end encrypted — your direct Telegram chat is between you two.`;
+  const chatButtons = inlineKeyboard([
+    [{ text: "💬 Chat here in Telegram", callback_data: `chat:${[state.uid || "", partnerUid].sort().join("_")}` }],
+  ]);
   if (partner?.photos?.length) {
-    await sendPhoto(chatId, partner.photos[0], textA);
+    await sendPhoto(chatId, partner.photos[0], textA, chatButtons);
   } else {
-    await sendMessage(chatId, textA);
+    await sendMessage(chatId, textA, chatButtons);
   }
 
   // Notify the other side inside THEIR Telegram chat, if they use the bot.
@@ -1797,20 +1848,24 @@ async function cmdMatches(chatId: number, state: BotState): Promise<void> {
     }
     await sendMessage(chatId, `🎉 *Your matches (${matches.length}):*`);
     for (const m of matches.slice(0, 10)) {
-      const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(m.partner)}`).catch(() => null);
-      const contact = await getMatchContact(m.partner);
-      const link = contactLink(contact);
-      const name = p?.fullName || contact.displayName || "Someone";
-      const line = `💘 *${name}*${p?.age ? `, ${p.age}` : ""}${p?.city ? ` — ${p.city}` : ""}\n${link ? `💬 Chat: ${link}` : "💬 Chat on the Meetzo web app"}`;
-      await sendMessage(
-        chatId,
-        line,
-        inlineKeyboard([
-          [{ text: "💬 Chat here", callback_data: `chat:${m.id}` }],
-          [{ text: "🌐 Web chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` }],
-          [{ text: "🚫 Unmatch", callback_data: `unmatch:${m.id}` }],
-        ]),
-      );
+      try {
+        const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(m.partner)}`).catch(() => null);
+        const contact: TelegramContact = await getMatchContact(m.partner).catch(() => ({ found: false }));
+        const link = contactLink(contact);
+        const name = p?.fullName || contact.displayName || "Someone";
+        const line = `💘 *${name}*${p?.age ? `, ${p.age}` : ""}${p?.city ? ` — ${p.city}` : ""}\n${link ? `💬 Chat: ${link}` : "💬 Chat on the Meetzo web app"}`;
+        await sendMessage(
+          chatId,
+          line,
+          inlineKeyboard([
+            [{ text: "💬 Chat here", callback_data: `chat:${m.id}` }],
+            [{ text: "🌐 Web chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` }],
+            [{ text: "🚫 Unmatch", callback_data: `unmatch:${m.id}` }],
+          ]),
+        );
+      } catch (cardErr) {
+        console.error("Telegram match card failed:", m.id, cardErr);
+      }
     }
   } catch (err) {
     await sendMessage(chatId, `Couldn't load matches: ${err instanceof Error ? err.message : "try again"}.`);
@@ -2039,6 +2094,7 @@ const EDIT_FIELDS: { id: string; label: string }[] = [
   { id: "gender", label: "👤 Gender" },
   { id: "lookingFor", label: "💘 Interested in" },
   { id: "city", label: "📍 City" },
+  { id: "country", label: "🌍 Country" },
   { id: "location", label: "📌 GPS location" },
   { id: "photos", label: "📸 Photos" },
   { id: "bio", label: "✍️ Bio" },
@@ -2240,13 +2296,14 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     state.step = "edit_agerange";
     state.editField = field;
     await setBotState(telegramId, state);
-    await sendMessage(chatId, "👥 Send the partner age range like `25-40` (18–99).");
+    await sendMessage(chatId, "👥 Send the partner age range like `25-40` (18–120).");
     return;
   }
   const prompts: Record<string, string> = {
     fullName: "📝 Send your new name:",
-    age: "🎂 Send your new age (18–99):",
+    age: "🎂 Send your new age (18–120):",
     city: "📍 Send your new city:",
+    country: "🌍 Send your new country (exact name, e.g. India):",
     bio: "✍️ Send your new bio (or /skip to clear it):",
     interests: "🏷️ Send interests, comma-separated (or /skip to clear):",
     favorites: "⭐ Send favorites, comma-separated (or /skip to clear):",
@@ -2273,8 +2330,8 @@ async function editValue(chatId: number, state: BotState, text: string): Promise
     }
     case "age": {
       const age = parseInt(text.replace(/[^0-9]/g, ""), 10);
-      if (!Number.isFinite(age) || age < 18 || age > 99) {
-        await sendMessage(chatId, "Age must be 18–99 🙂");
+      if (!Number.isFinite(age) || age < 18 || age > 120) {
+        await sendMessage(chatId, "Age must be 18–120 🙂");
         return;
       }
       await saveProfileEdits(chatId, state, { age });
@@ -2286,7 +2343,16 @@ async function editValue(chatId: number, state: BotState, text: string): Promise
         return;
       }
       const city = text.slice(0, 80).trim();
-      await saveProfileEdits(chatId, state, { city, location: city });
+      await saveProfileEdits(chatId, state, { city });
+      return;
+    }
+    case "country": {
+      const country = matchCountryName(skip ? "" : text);
+      if (!country) {
+        await sendMessage(chatId, "Type a valid country exactly — e.g. India, United States.");
+        return;
+      }
+      await saveProfileEdits(chatId, state, { location: country });
       return;
     }
     case "bio":
@@ -2373,23 +2439,39 @@ async function saveFilters(chatId: number, state: BotState): Promise<void> {
 
 async function filterAge(chatId: number, state: BotState, text: string): Promise<void> {
   const parts = text.replace(/[^0-9\- ]/g, "").split(/[- ]+/).filter(Boolean).map(Number);
-  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 99 || parts[0] > parts[1]) {
-    await sendMessage(chatId, "Send a range like `25-40` (ages 18–99).");
+  if (parts.length !== 2 || parts[0] < 18 || parts[1] > 120 || parts[0] > parts[1]) {
+    await sendMessage(chatId, "Send a range like `25-40` (ages 18–120).");
     return;
   }
   state.filters = { ...(state.filters || {}), minAge: parts[0], maxAge: parts[1] };
   await saveFilters(chatId, state);
 }
 
+function isPremiumProfile(me: BotProfile | null): boolean {
+  return !!me && me.planTier !== "free" && me.premiumStatus === "active";
+}
+
 async function filterDistance(chatId: number, state: BotState, text: string): Promise<void> {
+  const me = await loadMyProfile(state).catch(() => null);
+  const premium = isPremiumProfile(me);
   if (text.trim().toLowerCase() === "any") {
+    if (!premium) {
+      await sendMessage(chatId, "🌍 Worldwide (any distance) needs Premium 👑 — free accounts search within 200 km. See /premium.", removeKeyboard());
+      return;
+    }
     state.filters = { ...(state.filters || {}), maxDistanceKm: undefined };
     await saveFilters(chatId, state);
     return;
   }
   const value = Number(text.replace(/[^0-9]/g, ""));
   if (!Number.isFinite(value) || value < 1 || value > 5000) {
-    await sendMessage(chatId, "Send a distance in km between 1 and 5000, or type `any`.");
+    await sendMessage(chatId, "Send a distance in km between 1 and 5000, or type `any` (Premium).");
+    return;
+  }
+  if (value > 200 && !premium) {
+    await sendMessage(chatId, "📏 Over 200 km needs Premium 👑 — saved as 200 km for now. See /premium to go worldwide.");
+    state.filters = { ...(state.filters || {}), maxDistanceKm: 200 };
+    await saveFilters(chatId, state);
     return;
   }
   state.filters = { ...(state.filters || {}), maxDistanceKm: value };
@@ -2400,6 +2482,11 @@ async function filterLocation(chatId: number, state: BotState, text: string): Pr
   if (text.trim().toLowerCase() === "any") {
     state.filters = { ...(state.filters || {}), country: undefined };
     await saveFilters(chatId, state);
+    return;
+  }
+  const me = await loadMyProfile(state).catch(() => null);
+  if (!isPremiumProfile(me)) {
+    await sendMessage(chatId, "🌍 Country-targeted search is a Premium 👑 feature (worldwide search). Free accounts search nearby. See /premium.", removeKeyboard());
     return;
   }
   const country = text.trim().slice(0, 80);
@@ -2498,7 +2585,7 @@ async function handleCallback(query: {
         chatId,
         isEdit
           ? "🗣️ Tap all languages you speak, then Done."
-          : "🗣️ *Step 11/11 — Languages (required)*\n\nTap all languages you speak, then Done.",
+          : "🗣️ *Step 12/12 — Languages (required)*\n\nTap all languages you speak, then Done.",
         markup,
       );
     }
@@ -2677,7 +2764,7 @@ async function handleCallback(query: {
     await setBotState(telegramId, state);
     await sendMessage(
       chatId,
-      "✨ *Create your account — here's everything I'll ask:*\n\n*Account (required)*\n1️⃣ Gmail address\n2️⃣ Password (min 6 chars)\n3️⃣ 6-digit email code\n\n*Profile (required)*\n- Name, Age (18+), Gender, Interested in, Partner age range\n- City, Map location, At least 1 photo, Language\n\n*Optional — skippable anytime*\nBio, interests, favorites, occupation, education\n\nTakes ~2 minutes. Ready?",
+      "✨ *Create your account — here's everything I'll ask:*\n\n*Account (required)*\n1️⃣ Gmail address\n2️⃣ Password (min 6 chars)\n3️⃣ 6-digit email code\n\n*Profile (required)*\n- Name, Age (18+), Gender, Interested in, Partner age range\n- City, Map location, Country, At least 1 photo, Language\n\n*Optional — skippable anytime*\nBio, interests, favorites, occupation, education\n\nTakes ~2 minutes. Ready?",
       inlineKeyboard([
         [{ text: "Continue ➡️", callback_data: "reg_start" }],
         [{ text: "Exit ❌", callback_data: "reg_exit" }],
@@ -2749,6 +2836,13 @@ async function handleCallback(query: {
     }
     if (kind === "incognito" && (value === "on" || value === "off")) {
       if (isEdit) {
+        if (value === "on") {
+          const me = await loadMyProfile(state).catch(() => null);
+          if (!isPremiumProfile(me)) {
+            await sendMessage(chatId, "👻 Incognito needs Premium 👑 — free accounts stay visible. See /premium.", removeKeyboard());
+            return;
+          }
+        }
         await saveProfileEdits(chatId, state, { incognito: value === "on" });
       } else {
         await sendMessage(chatId, "Incognito is edited from /edit 🙂");
