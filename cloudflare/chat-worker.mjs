@@ -206,6 +206,37 @@ export class ChatHub {
     return tier === "free" ? FREE_TTL_MS : PREMIUM_TTL_MS;
   }
 
+  // Telegram ping when the partner is offline (generic text only, never
+  // message content). Best-effort, 5-minute cooldown per conversation, so a
+  // chatty match cannot spam the bot. Never throws into the send path.
+  async notifyTelegramChat(uid, senderUid, matchId) {
+    try {
+      const env = this.env;
+      if (!env.TELEGRAM_BOT_TOKEN || !env.API_URL || !env.INTERNAL_SECRET) return;
+      if (!this.telegramNotifyAt) this.telegramNotifyAt = new Map();
+      const key = `${matchId}:${uid}`;
+      const now = Date.now();
+      if (now - (this.telegramNotifyAt.get(key) || 0) < 5 * 60 * 1000) return;
+      this.telegramNotifyAt.set(key, now);
+      const q = new URLSearchParams({ uid, sender: senderUid || "" });
+      const res = await fetch(`${env.API_URL}/api/internal/notify-chat?${q}`, {
+        headers: { "X-Internal-Secret": env.INTERNAL_SECRET },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (typeof data?.chatId !== "number") return;
+      const who = typeof data?.senderName === "string" && data.senderName ? data.senderName : "Someone";
+      await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: data.chatId,
+          text: `💬 ${who} sent you a message — open /chat here in the bot or Meetzo web/app.`,
+        }),
+      });
+    } catch { /* notifications must never break messaging */ }
+  }
+
   // Web push when the partner is offline (content stays encrypted, so the
   // notification is generic). Best-effort.
   async pushForUid(uid, matchId) {
@@ -454,6 +485,7 @@ export class ChatHub {
           this.send(socketId, "message_delivered", { messageId: id, matchId });
         } else {
           void this.pushForUid(targetUid, matchId);
+          void this.notifyTelegramChat(targetUid, attachment?.uid, matchId);
         }
         
         // Also sync to sender's OTHER devices if they are logged in on multiple devices

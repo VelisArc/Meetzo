@@ -87,7 +87,9 @@ Privacy model:
 - Strangers never see your Telegram username (the worker hides it from
   non-owners). On mutual match the bot reveals `t.me/...` links — only with
   opt-in (`telegramVisible`).
-- Bot chat is NOT end-to-end encrypted; matches talk directly on Telegram.
+- Bot chat is NOT end-to-end encrypted. Messages sent in the bot are also
+  written to the shared conversation, so web/app and Telegram stay in sync
+  (one chat everywhere).
 
 Match chat inside Telegram (`/chat`): messages relay both ways with match
 verification, anti-spam cooldown, 👍 delivery receipts, and online/last-seen

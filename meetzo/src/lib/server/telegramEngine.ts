@@ -16,6 +16,7 @@ import { randomInt, createHmac } from "node:crypto";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
 import { languageOptions } from "@/types/profile";
 import { isKnownCountry, matchCountryName, reverseGeocodeCountry } from "@/lib/server/telegramAccount";
+import { bridgeSendMessage, bridgeFetchHistory, bridgeMarkRead } from "@/lib/server/telegramChatBridge";
 import { countries } from "@/lib/countries";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { saveOtp, getOtp, incrementOtpAttempts, deleteOtp } from "@/lib/server/otpStore";
@@ -48,12 +49,12 @@ import {
   queueChatMessage,
   getPendingMessages,
   markMessagesDelivered,
+  uploadPhotoBytes,
   getMatchContact,
   contactLink,
   apiGet,
   apiPost,
   apiDelete,
-  uploadPhotoBytes,
   isProfileComplete,
   type BotState,
   type BotProfile,
@@ -550,7 +551,7 @@ async function handleCommand(
     case "privacy":
       await sendMessage(
         chatId,
-        "🔒 *Privacy notes*\n\n• Your Telegram username is hidden from strangers. It is shared only on *mutual match*, and only if you allow it (/edit → contact visibility).\n• Chat with THIS bot is not end-to-end encrypted — after a match you talk directly on Telegram.\n• Your location GPS coordinates are used only for distance; only your city is shown.\n• Report abuse anytime: reply here and our team reviews it.",
+        "🔒 *Privacy notes*\n\n• Your Telegram username is hidden from strangers. It is shared only on *mutual match*, and only if you allow it (/edit → contact visibility).\n• Chat with THIS bot is not end-to-end encrypted. Messages you send here also appear in your shared web/app conversation (one chat everywhere).\n• Your location GPS coordinates are used only for distance; only your city is shown.\n• Report abuse anytime: reply here and our team reviews it.",
       );
       return;
     case "delete":
@@ -925,6 +926,29 @@ async function relayChatMessage(
   state.chatSentAt = [...recent, now];
   await setBotState(telegramId, state);
 
+  // Bridge FIRST into the shared conversation (the exact store web/app
+  // read): the message instantly appears in web/app chat, with match,
+  // block, and quota rules enforced by the chat edge itself.
+  let bridgeContent = text.slice(0, 2000);
+  if (photoFileId && !text) {
+    try {
+      const file = await downloadTelegramPhoto(photoFileId);
+      if (!file) throw new Error("Couldn't read that photo — try another one.");
+      const url = await uploadPhotoBytes(state, file.bytes, file.ext);
+      bridgeContent = JSON.stringify({ type: "image", url });
+    } catch (err) {
+      await sendMessage(chatId, err instanceof Error ? err.message : "Photo upload failed — try again.");
+      return;
+    }
+  }
+  try {
+    await bridgeSendMessage(state, match.id, partnerUid, bridgeContent);
+  } catch (err) {
+    console.error("Telegram bridge to shared chat failed:", telegramId, partnerUid, err);
+    await sendMessage(chatId, `Couldn't send that to the shared chat: ${err instanceof Error ? err.message : "try again"}.`);
+    return;
+  }
+
   const presence = await partnerPresence(state, partnerUid);
   if (!presence.telegramId || !presence.chatId) {
     // Partner never opened the bot: queue the message, auto-deliver on
@@ -1015,6 +1039,45 @@ async function deliverPendingMessages(chatId: number, state: BotState): Promise<
     state.activeMatchId = match?.id;
     await setBotState(state.tgId || "", state);
     await sendMessage(chatId, `💬 Replying to *${latest.senderName || "them"}* — just type. /exit leaves.`);
+  }
+}
+
+function renderBridgeContent(content: string): string {
+  try {
+    const parsed = JSON.parse(content) as { type?: string; url?: string; duration?: number };
+    if (parsed?.type === "image") return "📷 Photo";
+    if (parsed?.type === "audio") return `🎤 Voice note${typeof parsed.duration === "number" ? ` (${parsed.duration}s)` : ""}`;
+  } catch {
+    /* plain text */
+  }
+  return content.slice(0, 500);
+}
+
+function formatChatTime(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (!t) return "";
+  const d = new Date(t);
+  const now = new Date();
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return d.toDateString() === now.toDateString() ? time : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${time}`;
+}
+
+// Catch-up from the SAME store web/app read: last messages, then mark the
+// partner's messages read (mirrors web auto-receipts).
+async function sendCatchUp(chatId: number, state: BotState, matchId: string, partnerUid: string, partnerName: string): Promise<void> {
+  try {
+    const history = await bridgeFetchHistory(state, matchId, 10);
+    if (!history.length) return;
+    const lines = history.map((m) => {
+      const who = m.senderUid === state.uid ? "You" : partnerName;
+      const text = renderBridgeContent(m.content);
+      return `${m.senderUid === state.uid ? "➡️" : "⬅️"} *${who}* (${formatChatTime(m.timestamp)}):\n${text}`;
+    });
+    await sendMessage(chatId, `📜 *Recent conversation:*\n\n${lines.join("\n\n")}`);
+    const unreadIds = history.filter((m) => m.senderUid === partnerUid && !m.read).map((m) => m.id);
+    await bridgeMarkRead(state, matchId, partnerUid, unreadIds);
+  } catch (err) {
+    console.error("Telegram history catch-up failed:", err);
   }
 }
 
@@ -1988,7 +2051,7 @@ async function cmdMatches(chatId: number, state: BotState): Promise<void> {
     return;
   }
   try {
-    const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches");
+    const matches = await apiGet<{ id: string; partner: string; unreadBy?: string[] }[]>(state, "/api/matches");
     if (!matches.length) {
       await sendMessage(chatId, "🎉 No matches yet — /browse and tap ❤️ on people you like!");
       return;
@@ -2000,7 +2063,8 @@ async function cmdMatches(chatId: number, state: BotState): Promise<void> {
         const contact: TelegramContact = await getMatchContact(m.partner).catch(() => ({ found: false }));
         const link = contactLink(contact);
         const name = p?.fullName || contact.displayName || "Someone";
-        const line = `💘 *${name}*${p?.age ? `, ${p.age}` : ""}${p?.city ? ` — ${p.city}` : ""}\n${link ? `💬 Chat: ${link}` : "💬 Chat on the Meetzo web app"}`;
+        const unread = (m.unreadBy || []).includes(state.uid || "") ? " ● new" : "";
+        const line = `💘 *${name}*${p?.age ? `, ${p.age}` : ""}${p?.city ? ` — ${p.city}` : ""}${unread}\n${link ? `💬 Chat: ${link}` : "💬 Chat on the Meetzo web app"}`;
         await sendMessage(
           chatId,
           line,
@@ -2761,9 +2825,10 @@ async function handleCallback(query: {
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `💬 *Chatting with ${p?.fullName || "your match"}*\n${presence.line}${presence.chattingNow ? " · they have this chat open 💬" : ""}\n\nJust type — messages go straight to them here in Telegram. Photos work too. A 👍 on your message means delivered.\n\n⚠️ Bot relay is NOT end-to-end encrypted.\n\n/exit leaves the chat.`,
+        `💬 *Chatting with ${p?.fullName || "your match"}*\n${presence.line}${presence.chattingNow ? " · they have this chat open 💬" : ""}\n\nJust type — messages go straight to them here in Telegram AND appear in your shared web/app chat. Photos work too. A 👍 means synced.\n\n⚠️ Bot chat is NOT end-to-end encrypted.\n\n/exit leaves the chat.`,
         removeKeyboard(),
       );
+      await sendCatchUp(chatId, state, match.id, match.partner, p?.fullName || "them");
     } catch (err) {
       await sendMessage(chatId, `Couldn't open chat: ${err instanceof Error ? err.message : "try again"}.`);
     }

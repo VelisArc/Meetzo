@@ -1638,6 +1638,33 @@ export default {
         return json({ ok: true, cleared: r.meta.changes || 0 }, 200, origin);
       }
 
+      // Resolve a Telegram chat target for cross-surface notifications.
+      // Returns the bot chat id (if the user opened the bot) plus an
+      // optional display name for the actor. Never exposes message content.
+      if (method === "GET" && path === "/api/internal/notify-chat") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const uid = (url.searchParams.get("uid") || "").trim();
+        const sender = (url.searchParams.get("sender") || "").trim();
+        if (!uid) return err("uid required", 400, origin);
+        const prof = await env.DB.prepare("SELECT telegram_id FROM profiles WHERE uid = ?").bind(uid).first<{ telegram_id: string | null }>();
+        let chatId: number | null = null;
+        if (prof?.telegram_id) {
+          const st = await env.DB.prepare("SELECT state FROM telegram_state WHERE telegram_id = ?").bind(prof.telegram_id).first<{ state: string }>();
+          if (st) {
+            try {
+              const parsed = JSON.parse(st.state) as { chatId?: number };
+              if (typeof parsed.chatId === "number") chatId = parsed.chatId;
+            } catch { /* ignore malformed state */ }
+          }
+        }
+        let senderName = "Someone";
+        if (sender) {
+          const sp = await env.DB.prepare("SELECT full_name FROM profiles WHERE uid = ?").bind(sender).first<{ full_name: string | null }>();
+          if (sp?.full_name) senderName = sp.full_name;
+        }
+        return json({ chatId, senderName }, 200, origin);
+      }
+
       // Durable per-user conversation state for the chat bot.
       if (method === "GET" && path === "/api/internal/telegram-state") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
