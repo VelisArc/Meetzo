@@ -27,6 +27,7 @@ import {
   removeInlineKeyboard,
   downloadTelegramPhoto,
   copyChatMessage,
+  forwardChatMessage,
   setDeliveredReaction,
   editInlineKeyboard,
   inlineKeyboard,
@@ -44,6 +45,9 @@ import {
   ensureIdToken,
   getLinkedProfile,
   unlinkStaleTelegram,
+  queueChatMessage,
+  getPendingMessages,
+  markMessagesDelivered,
   getMatchContact,
   contactLink,
   apiGet,
@@ -597,6 +601,7 @@ async function cmdStart(chatId: number, from: TelegramUser, state: BotState): Pr
           `👋 Welcome back, ${me.fullName}! Your profile is live.\n\n${MAIN_MENU}`,
           removeKeyboard(),
         );
+        await deliverPendingMessages(chatId, state);
         return;
       }
       state.draft = clearAutoFilledName(draftFromProfile(me), me);
@@ -922,7 +927,24 @@ async function relayChatMessage(
 
   const presence = await partnerPresence(state, partnerUid);
   if (!presence.telegramId || !presence.chatId) {
-    await sendMessage(chatId, "They haven't opened the bot yet, so I can't deliver here. Use their t.me link from /matches or the web chat.");
+    // Partner never opened the bot: queue the message, auto-deliver on
+    // open. Stays 100% inside Telegram — no web needed.
+    const me = await apiGet<BotProfile>(state, "/api/profile").catch(() => null);
+    try {
+      await queueChatMessage({
+        matchId: match.id,
+        senderUid: state.uid || "",
+        senderName: me?.fullName || telegramDisplayName(from),
+        recipientUid: partnerUid,
+        senderChatId: chatId,
+        messageId,
+        text: text.slice(0, 2000),
+        hasPhoto: Boolean(photoFileId),
+      });
+      await sendMessage(chatId, "📩 They're not on the bot yet — saved! It delivers automatically the moment they open it. No web needed.");
+    } catch (err) {
+      await sendMessage(chatId, `Couldn't queue that: ${err instanceof Error ? err.message : "try again"}.`);
+    }
     return;
   }
   const me = await apiGet<BotProfile>(state, "/api/profile").catch(() => null);
@@ -956,17 +978,61 @@ async function relayChatMessage(
   }
 }
 
+// Flush queued offline messages waiting for this user. Verifies each match
+// still exists, delivers text + photos, then opens the latest chat.
+async function deliverPendingMessages(chatId: number, state: BotState): Promise<void> {
+  if (!state.uid) return;
+  const pending = await getPendingMessages(state.uid);
+  if (!pending.length) return;
+  const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches").catch(() => []);
+  const livePartners = new Set(matches.map((m) => m.partner));
+  const deliverable = pending.filter((m) => livePartners.has(m.senderUid));
+  const stale = pending.filter((m) => !livePartners.has(m.senderUid)).map((m) => m.id);
+  if (stale.length) await markMessagesDelivered(stale);
+  if (!deliverable.length) return;
+  await sendMessage(chatId, `📩 *${deliverable.length} message(s) arrived while you were away:*`);
+  const done: number[] = [];
+  let latest: (typeof deliverable)[number] | null = null;
+  for (const m of deliverable.slice(0, 20)) {
+    try {
+      if (m.text) {
+        await sendMessage(chatId, `💬 *${m.senderName || "Someone"}:*\n${m.text.slice(0, 2000)}`);
+      }
+      if (m.hasPhoto && m.senderChatId && m.messageId) {
+        const ok = await forwardChatMessage(chatId, m.senderChatId, m.messageId);
+        if (!ok && !m.text) await sendMessage(chatId, `💬 *${m.senderName || "Someone"}* sent a photo (couldn't be relayed).`);
+      }
+      done.push(m.id);
+      latest = m;
+    } catch (err) {
+      console.error("Telegram pending delivery failed:", m.id, err);
+    }
+  }
+  await markMessagesDelivered(done);
+  if (latest) {
+    const match = matches.find((m) => m.partner === latest.senderUid);
+    state.activeChatUid = latest.senderUid;
+    state.activeMatchId = match?.id;
+    await setBotState(state.tgId || "", state);
+    await sendMessage(chatId, `💬 Replying to *${latest.senderName || "them"}* — just type. /exit leaves.`);
+  }
+}
+
 async function cmdChat(chatId: number, state: BotState): Promise<void> {
   if (!state.uid) {
     await sendMessage(chatId, "Send /start first 🙂");
     return;
   }
+  await deliverPendingMessages(chatId, state);
   try {
     const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches");
     if (!matches.length) {
       await sendMessage(chatId, "🎉 No matches yet — /browse and tap ❤️ on people you like!");
       return;
     }
+    const waiting = await getPendingMessages(state.uid);
+    const waitingBySender = new Map<string, number>();
+    for (const w of waiting) waitingBySender.set(w.senderUid, (waitingBySender.get(w.senderUid) || 0) + 1);
     await sendMessage(chatId, `💬 *Chat with a match here in Telegram* (${matches.length}):`);
     for (const m of matches.slice(0, 10)) {
       const p = await apiGet<BotProfile>(state, `/api/profile?uid=${encodeURIComponent(m.partner)}`).catch(() => null);
@@ -975,15 +1041,19 @@ async function cmdChat(chatId: number, state: BotState): Promise<void> {
       const presence = await partnerPresence(state, m.partner);
       const directLink = contactLink(contact);
       const reachable = Boolean(presence.chatId);
-      const buttons: { text: string; callback_data?: string; url?: string }[] = [];
-      if (reachable) buttons.push({ text: "💬 Chat here", callback_data: `chat:${m.id}` });
+      const waitingCount = waitingBySender.get(m.partner) || 0;
+      // Chat-here ALWAYS offered: offline partners get queued messages that
+      // deliver the moment they open the bot. No web needed, ever.
+      const buttons: { text: string; callback_data?: string; url?: string }[] = [
+        { text: "💬 Chat here", callback_data: `chat:${m.id}` },
+      ];
       if (directLink) buttons.push({ text: "✈️ Telegram DM", url: directLink });
       buttons.push({ text: "🌐 Web chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` });
       const rows = [];
       for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
       await sendMessage(
         chatId,
-        `💘 *${name}*${p?.age ? `, ${p.age}` : ""}\n${presence.line}${presence.chattingNow ? " · 💬 chat open" : ""}${reachable ? "" : "\n📵 Not on the bot — use Telegram DM or web chat"}`,
+        `💘 *${name}*${p?.age ? `, ${p.age}` : ""}\n${presence.line}${presence.chattingNow ? " · 💬 chat open" : ""}${waitingCount ? `\n📩 ${waitingCount} waiting for them` : ""}${reachable ? "" : "\n📵 Offline — your messages queue up here"}`,
         inlineKeyboard(rows),
       );
     }
@@ -1455,6 +1525,7 @@ async function loginCode(chatId: number, from: TelegramUser, state: BotState, te
     if (me && isProfileComplete(me)) {
       await setBotState(telegramId, state);
       await sendMessage(chatId, `🔗 *Linked!* Welcome back, ${me.fullName} — this chat now uses your SAME account as web & app.\n\n${MAIN_MENU}`, removeKeyboard());
+      await deliverPendingMessages(chatId, state);
       return;
     }
     state.draft = me

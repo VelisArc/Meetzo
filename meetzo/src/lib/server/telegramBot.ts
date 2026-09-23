@@ -193,6 +193,16 @@ export async function setDeliveredReaction(chatId: number, messageId: number): P
   }
 }
 
+export async function forwardChatMessage(toChatId: number, fromChatId: number, messageId: number): Promise<boolean> {
+  try {
+    await botApi("forwardMessage", { chat_id: toChatId, from_chat_id: fromChatId, message_id: messageId });
+    return true;
+  } catch (err) {
+    console.error("Telegram forwardMessage failed:", err);
+    return false;
+  }
+}
+
 export async function answerCallback(id: string, text?: string): Promise<void> {
   try {
     await botApi("answerCallbackQuery", { callback_query_id: id, ...(text ? { text: text.slice(0, 200) } : {}) });

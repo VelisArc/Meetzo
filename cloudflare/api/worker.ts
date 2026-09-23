@@ -1587,6 +1587,57 @@ export default {
         return json({ ok: true }, 200, origin);
       }
 
+      // ── Internal: offline in-bot chat queue ─────────────────────────
+      // A match partner who never opened the bot still gets every message:
+      // the bot stores them here and flushes on their next bot open.
+      if (method === "POST" && path === "/api/internal/telegram-queue") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as {
+          matchId?: string; senderUid?: string; senderName?: string; recipientUid?: string;
+          senderChatId?: number; messageId?: number; text?: string; hasPhoto?: boolean;
+        };
+        const matchId = (body.matchId || "").trim();
+        const senderUid = (body.senderUid || "").trim();
+        const recipientUid = (body.recipientUid || "").trim();
+        if (!matchId || !senderUid || !recipientUid) return err("matchId, senderUid and recipientUid required", 400, origin);
+        const pending = await env.DB.prepare(
+          "SELECT COUNT(*) AS c FROM telegram_messages WHERE match_id = ? AND delivered = 0"
+        ).bind(matchId).first<{ c: number }>();
+        if ((pending?.c || 0) >= 50) return err("Inbox full — they need to open the bot to receive more", 429, origin);
+        const r = await env.DB.prepare(
+          "INSERT INTO telegram_messages (match_id, sender_uid, sender_name, recipient_uid, sender_chat_id, message_id, text, has_photo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        ).bind(
+          matchId, senderUid, (body.senderName || "").slice(0, 60), recipientUid,
+          body.senderChatId ?? null, body.messageId ?? null,
+          (body.text || "").slice(0, 2000), body.hasPhoto ? 1 : 0,
+        ).run();
+        return json({ ok: true, id: r.meta.last_row_id }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/internal/telegram-pending") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const uid = (url.searchParams.get("uid") || "").trim();
+        if (!uid) return err("uid required", 400, origin);
+        const result = rows(await env.DB.prepare(
+          "SELECT id, match_id, sender_uid, sender_name, sender_chat_id, message_id, text, has_photo, created_at FROM telegram_messages WHERE recipient_uid = ? AND delivered = 0 ORDER BY id ASC LIMIT 50"
+        ).bind(uid).all());
+        return json(result.map((m: Record<string, unknown>) => ({
+          id: m.id, matchId: m.match_id, senderUid: m.sender_uid, senderName: m.sender_name,
+          senderChatId: m.sender_chat_id, messageId: m.message_id, text: m.text,
+          hasPhoto: Boolean(m.has_photo), createdAt: m.created_at,
+        })), 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/internal/telegram-pending/delivered") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { ids?: number[] };
+        const ids = Array.isArray(body.ids) ? body.ids.filter((n) => Number.isSafeInteger(n)).slice(0, 50) : [];
+        if (!ids.length) return json({ ok: true, cleared: 0 }, 200, origin);
+        const placeholders = ids.map(() => "?").join(", ");
+        const r = await env.DB.prepare(`UPDATE telegram_messages SET delivered = 1 WHERE id IN (${placeholders})`).bind(...ids).run();
+        return json({ ok: true, cleared: r.meta.changes || 0 }, 200, origin);
+      }
+
       // Durable per-user conversation state for the chat bot.
       if (method === "GET" && path === "/api/internal/telegram-state") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);

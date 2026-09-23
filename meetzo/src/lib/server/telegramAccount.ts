@@ -372,6 +372,57 @@ export function contactLink(contact: TelegramContact): string | null {
   return `https://t.me/${contact.telegramUsername}`;
 }
 
+export interface QueuedChatMessage {
+  id: number;
+  matchId: string;
+  senderUid: string;
+  senderName: string;
+  senderChatId: number | null;
+  messageId: number | null;
+  text: string;
+  hasPhoto: boolean;
+  createdAt: string;
+}
+
+// Store a chat message for a partner who hasn't opened the bot yet.
+export async function queueChatMessage(input: {
+  matchId: string; senderUid: string; senderName: string; recipientUid: string;
+  senderChatId: number; messageId: number; text: string; hasPhoto: boolean;
+}): Promise<void> {
+  const res = await internalFetch("/api/internal/telegram-queue", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(data?.error || `Queue failed (${res.status})`);
+  }
+}
+
+export async function getPendingMessages(uid: string): Promise<QueuedChatMessage[]> {
+  try {
+    const res = await internalFetch(`/api/internal/telegram-pending?uid=${encodeURIComponent(uid)}`);
+    if (!res.ok) return [];
+    return (await res.json()) as QueuedChatMessage[];
+  } catch {
+    return [];
+  }
+}
+
+export async function markMessagesDelivered(ids: number[]): Promise<void> {
+  if (!ids.length) return;
+  try {
+    await internalFetch("/api/internal/telegram-pending/delivered", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+  } catch (err) {
+    console.error("Mark delivered failed:", err);
+  }
+}
+
 // Move a Telegram link off any stale account so the current uid can claim
 // it. Safe: the caller just proved email ownership (OTP) of the new
 // account, and the telegram id itself proves the chat owner.
