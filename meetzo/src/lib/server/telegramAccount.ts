@@ -111,6 +111,25 @@ export function isKnownCountry(value: string | undefined | null): boolean {
   return matchCountryName(value) !== "";
 }
 
+// Same provider strategy as web (BigDataCloud client API, no key).
+// Fail-open: returns null when the lookup fails so onboarding never blocks.
+export async function reverseGeocodeCountry(lat: number, lon: number): Promise<string | null> {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const res = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`,
+      { signal: ctrl.signal },
+    );
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { countryName?: string };
+    return data.countryName || null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Durable conversation state (Cloudflare D1 `telegram_state` table)
 // ---------------------------------------------------------------------------
@@ -153,6 +172,7 @@ export interface BotState {
   regResendAt?: number;
   editField?: string;
   filters?: BotFilters;
+  pendingCountry?: string;
   lastUpdateId?: number;
   loggedOut?: boolean;
   // Map-pin points arrive without accuracy: hold them for explicit confirm.

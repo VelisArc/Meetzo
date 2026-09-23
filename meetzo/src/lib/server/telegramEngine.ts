@@ -15,7 +15,7 @@
 import { randomInt, createHmac } from "node:crypto";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
 import { languageOptions } from "@/types/profile";
-import { isKnownCountry, matchCountryName } from "@/lib/server/telegramAccount";
+import { isKnownCountry, matchCountryName, reverseGeocodeCountry } from "@/lib/server/telegramAccount";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { saveOtp, getOtp, incrementOtpAttempts, deleteOtp } from "@/lib/server/otpStore";
 import {
@@ -700,7 +700,8 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `🌍 *Step 8/12 — Country (required)*\n\nType your country exactly — e.g. India, United States, United Arab Emirates.\n\n${draft.location && isKnownCountry(draft.location) ? `(now: ${draft.location})` : ""}`,
+        `🌍 *Step 8/12 — Country (required)*\n\nTap your country, or type it exactly.\n\n${draft.location && isKnownCountry(draft.location) ? `(now: ${draft.location})` : ""}`,
+        countryKeyboard(),
       );
       return;
     case "ob_photos":
@@ -832,6 +833,21 @@ function languageKeyboard(selected: string[], prefix: "oblang" | "editlang") {
     );
   }
   rows.push([{ text: "✅ Done", callback_data: `${prefix}_done` }]);
+  return inlineKeyboard(rows);
+}
+
+const POPULAR_COUNTRIES = [
+  "India", "United States", "United Arab Emirates",
+  "United Kingdom", "Canada", "Australia",
+  "Germany", "France", "Singapore",
+  "Malaysia", "Saudi Arabia", "Qatar",
+];
+
+function countryKeyboard(prefix: "obcountry" | "editcountry" = "obcountry") {
+  const rows: { text: string; callback_data: string }[][] = [];
+  for (let i = 0; i < POPULAR_COUNTRIES.length; i += 3) {
+    rows.push(POPULAR_COUNTRIES.slice(i, i + 3).map((c) => ({ text: c, callback_data: `${prefix}_${c}` })));
+  }
   return inlineKeyboard(rows);
 }
 
@@ -1010,12 +1026,52 @@ async function stepCity(chatId: number, state: BotState, text: string): Promise<
 async function stepCountry(chatId: number, state: BotState, text: string): Promise<void> {
   const country = matchCountryName(text);
   if (!country) {
-    await sendMessage(chatId, "I couldn't match that to a country. Type it exactly — e.g. India, United States, United Arab Emirates.");
+    await sendMessage(chatId, "I couldn't match that to a country. Tap a button above or type it exactly — e.g. India, United States.");
     return;
   }
-  state.draft = { ...(state.draft || {}), location: country };
-  await sendMessage(chatId, `🌍 Country set to *${country}* ✅`, removeKeyboard());
-  await advance(chatId, state, "ob_country");
+  await resolveCountrySelection(chatId, state, country, false);
+}
+
+// Shared by onboarding, edit, and button flows: a typed/picked country is
+// cross-checked against the GPS/map pin (same BigDataCloud provider as web).
+// Mismatch pauses for an explicit choice instead of silently saving wrong data.
+async function resolveCountrySelection(chatId: number, state: BotState, country: string, isEdit: boolean): Promise<void> {
+  let lat: number | null | undefined;
+  let lon: number | null | undefined;
+  if (!isEdit) {
+    lat = state.draft?.latitude;
+    lon = state.draft?.longitude;
+  } else {
+    const me = await loadMyProfile(state).catch(() => null);
+    lat = me?.latitude;
+    lon = me?.longitude;
+  }
+  let geo: string | null = null;
+  if (lat != null && lon != null) {
+    const raw = await reverseGeocodeCountry(lat, lon);
+    if (raw) geo = matchCountryName(raw);
+  }
+  if (geo && geo !== country) {
+    state.pendingCountry = country;
+    await setBotState(stateTelegramId(state), state);
+    await sendMessage(
+      chatId,
+      `⚠️ Your map pin is in *${geo}*, but you chose *${country}*. Which one is correct?`,
+      inlineKeyboard([
+        [{ text: `Use ${geo} (pin)`, callback_data: "country_use" }],
+        [{ text: `Keep ${country}`, callback_data: "country_keep" }],
+      ]),
+    );
+    return;
+  }
+  state.pendingCountry = undefined;
+  if (!isEdit) {
+    state.draft = { ...(state.draft || {}), location: country };
+    await sendMessage(chatId, `🌍 Country set to *${country}* ✅`, removeKeyboard());
+    await advance(chatId, state, "ob_country");
+  } else {
+    await saveProfileEdits(chatId, state, { location: country });
+  }
 }
 
 async function stepAgeRange(chatId: number, state: BotState, text: string): Promise<void> {
@@ -1552,6 +1608,22 @@ async function loadMyProfile(state: BotState): Promise<BotProfile> {
   return apiGet<BotProfile>(state, "/api/profile");
 }
 
+// Mandatory match rules (same for browse + daily): gender preference, age
+// range, shared language, and same country. Worker ranking (boost, then
+// distance) is preserved — this only filters, never reorders.
+function passesMandatoryFilters(me: BotProfile, p: BotProfile): boolean {
+  if (me.lookingFor && me.lookingFor !== "everyone" && p.gender && p.gender !== me.lookingFor) return false;
+  if (me.ageMin != null && p.age != null && p.age < me.ageMin) return false;
+  if (me.ageMax != null && p.age != null && p.age > me.ageMax) return false;
+  if (me.languages?.length && !(p.languages || []).some((l) => (me.languages || []).includes(l))) return false;
+  if (isKnownCountry(me.location)) {
+    const want = matchCountryName(me.location);
+    const got = matchCountryName(p.location || "") || matchCountryName(p.city || "");
+    if (got && got !== want) return false;
+  }
+  return true;
+}
+
 async function cmdBrowse(chatId: number, state: BotState): Promise<void> {
   const telegramId = stateTelegramId(state) || "";
   if (!state.uid) {
@@ -1578,12 +1650,14 @@ async function cmdBrowse(chatId: number, state: BotState): Promise<void> {
     if (filters.maxAge || me.ageMax) params.set("maxAge", String(filters.maxAge || me.ageMax));
     if (filters.maxDistanceKm) params.set("maxDistanceKm", String(filters.maxDistanceKm));
     if (filters.country) params.set("country", filters.country);
+    else if (isKnownCountry(me.location)) params.set("country", me.location);
     if (filters.education) params.set("education", filters.education);
     if (filters.verifiedOnly) params.set("verifiedOnly", "true");
-    const list = await apiGet<BotProfile[]>(state, `/api/discover?${params.toString()}`);
+    const fetched = await apiGet<BotProfile[]>(state, `/api/discover?${params.toString()}`);
+    const list = fetched.filter((p) => passesMandatoryFilters(me, p));
     const next = list.find((p) => p.uid !== state.lastSuggestionUid) || list[0];
     if (!next) {
-      await sendMessage(chatId, "😴 No new people right now — check back later, or try /likes to see admirers.");
+      await sendMessage(chatId, "😴 Nobody matching your age, country and language right now — new people join daily, check back later.");
       return;
     }
     // "Someone likes you" hint (cheap, from the same backend the web uses).
@@ -1647,15 +1721,10 @@ async function cmdDaily(chatId: number, state: BotState): Promise<void> {
   try {
     const daily = await apiGet<{ picks?: BotProfile[] } | BotProfile[]>(state, "/api/discover/daily-picks");
     const raw = Array.isArray(daily) ? daily : (daily.picks || []);
-    // The endpoint doesn't know your preferences — apply them here so a
-    // daily pick can never mismatch your gender/age selection.
+    // The endpoint doesn't know your preferences — apply the same mandatory
+    // rules as browse so a daily pick can never mismatch.
     const me = await loadMyProfile(state).catch(() => null);
-    const list = raw.filter((p) => {
-      if (me?.lookingFor && me.lookingFor !== "everyone" && p.gender && p.gender !== me.lookingFor) return false;
-      if (me?.ageMin && p.age != null && p.age < me.ageMin) return false;
-      if (me?.ageMax && p.age != null && p.age > me.ageMax) return false;
-      return true;
-    });
+    const list = me ? raw.filter((p) => passesMandatoryFilters(me, p)) : raw;
     const p = list[0];
     if (!p) {
       await sendMessage(chatId, "🌟 No daily pick is available yet. Try /browse later.");
@@ -2299,11 +2368,17 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     await sendMessage(chatId, "👥 Send the partner age range like `25-40` (18–120).");
     return;
   }
+  if (field === "country") {
+    state.step = "edit_value";
+    state.editField = field;
+    await setBotState(telegramId, state);
+    await sendMessage(chatId, "🌍 Pick your country, or type it exactly:", countryKeyboard("editcountry"));
+    return;
+  }
   const prompts: Record<string, string> = {
     fullName: "📝 Send your new name:",
     age: "🎂 Send your new age (18–120):",
     city: "📍 Send your new city:",
-    country: "🌍 Send your new country (exact name, e.g. India):",
     bio: "✍️ Send your new bio (or /skip to clear it):",
     interests: "🏷️ Send interests, comma-separated (or /skip to clear):",
     favorites: "⭐ Send favorites, comma-separated (or /skip to clear):",
@@ -2349,10 +2424,10 @@ async function editValue(chatId: number, state: BotState, text: string): Promise
     case "country": {
       const country = matchCountryName(skip ? "" : text);
       if (!country) {
-        await sendMessage(chatId, "Type a valid country exactly — e.g. India, United States.");
+        await sendMessage(chatId, "Type a valid country exactly — e.g. India, United States — or tap a button above.");
         return;
       }
-      await saveProfileEdits(chatId, state, { location: country });
+      await resolveCountrySelection(chatId, state, country, true);
       return;
     }
     case "bio":
@@ -2614,6 +2689,41 @@ async function handleCallback(query: {
     } catch (err) {
       await sendMessage(chatId, `Couldn't open chat: ${err instanceof Error ? err.message : "try again"}.`);
     }
+    return;
+  }
+  if (data === "country_use" || data === "country_keep") {
+    await done();
+    const lat = state.step === "ob_country" ? state.draft?.latitude : (await loadMyProfile(state).catch(() => null))?.latitude;
+    const lon = state.step === "ob_country" ? state.draft?.longitude : (await loadMyProfile(state).catch(() => null))?.longitude;
+    let geo: string | null = null;
+    if (lat != null && lon != null) {
+      const raw = await reverseGeocodeCountry(lat, lon);
+      if (raw) geo = matchCountryName(raw);
+    }
+    const chosen = data === "country_use" ? geo : state.pendingCountry;
+    state.pendingCountry = undefined;
+    if (!chosen) {
+      await sendMessage(chatId, "Please pick your country again (tap a button or type it).");
+      return;
+    }
+    if (state.step === "ob_country") {
+      state.draft = { ...(state.draft || {}), location: chosen };
+      await sendMessage(chatId, `🌍 Country set to *${chosen}* ✅`, removeKeyboard());
+      await advance(chatId, state, "ob_country");
+    } else {
+      await saveProfileEdits(chatId, state, { location: chosen });
+    }
+    return;
+  }
+  if (data.startsWith("obcountry_") || data.startsWith("editcountry_")) {
+    await done();
+    const isEdit = data.startsWith("editcountry_");
+    const country = matchCountryName(data.replace(/^(ob|edit)country_/, ""));
+    if (!country) {
+      await sendMessage(chatId, "Type your country exactly — e.g. India, United States.");
+      return;
+    }
+    await resolveCountrySelection(chatId, state, country, isEdit);
     return;
   }
   if (data === "filter_reset") {
