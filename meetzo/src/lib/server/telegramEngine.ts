@@ -16,6 +16,7 @@ import { randomInt, createHmac } from "node:crypto";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
 import { languageOptions } from "@/types/profile";
 import { isKnownCountry, matchCountryName, reverseGeocodeCountry } from "@/lib/server/telegramAccount";
+import { countries } from "@/lib/countries";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { saveOtp, getOtp, incrementOtpAttempts, deleteOtp } from "@/lib/server/otpStore";
 import {
@@ -700,8 +701,8 @@ async function enterStep(chatId: number, state: BotState, step: string): Promise
       await setBotState(telegramId, state);
       await sendMessage(
         chatId,
-        `🌍 *Step 8/12 — Country (required)*\n\nTap your country, or type it exactly.\n\n${draft.location && isKnownCountry(draft.location) ? `(now: ${draft.location})` : ""}`,
-        countryKeyboard(),
+        `🌍 *Step 8/12 — Country (required)*\n\nPick from the full A–Z list (${countries.length} countries) or type it exactly.\n\n${draft.location && isKnownCountry(draft.location) ? `(now: ${draft.location})` : ""}`,
+        countryPageKeyboard(0, "obcountry"),
       );
       return;
     case "ob_photos":
@@ -836,18 +837,24 @@ function languageKeyboard(selected: string[], prefix: "oblang" | "editlang") {
   return inlineKeyboard(rows);
 }
 
-const POPULAR_COUNTRIES = [
-  "India", "United States", "United Arab Emirates",
-  "United Kingdom", "Canada", "Australia",
-  "Germany", "France", "Singapore",
-  "Malaysia", "Saudi Arabia", "Qatar",
-];
+const COUNTRY_PAGE_SIZE = 24;
 
-function countryKeyboard(prefix: "obcountry" | "editcountry" = "obcountry") {
+function countryPageCount(): number {
+  return Math.max(1, Math.ceil(countries.length / COUNTRY_PAGE_SIZE));
+}
+
+function countryPageKeyboard(page: number, prefix: "obcountry" | "editcountry" = "obcountry") {
+  const total = countryPageCount();
+  const safe = Math.min(Math.max(0, page), total - 1);
+  const slice = countries.slice(safe * COUNTRY_PAGE_SIZE, safe * COUNTRY_PAGE_SIZE + COUNTRY_PAGE_SIZE);
   const rows: { text: string; callback_data: string }[][] = [];
-  for (let i = 0; i < POPULAR_COUNTRIES.length; i += 3) {
-    rows.push(POPULAR_COUNTRIES.slice(i, i + 3).map((c) => ({ text: c, callback_data: `${prefix}_${c}` })));
+  for (let i = 0; i < slice.length; i += 2) {
+    rows.push(slice.slice(i, i + 2).map((c) => ({ text: c, callback_data: `${prefix}_${c}` })));
   }
+  const nav: { text: string; callback_data: string }[] = [];
+  if (safe > 0) nav.push({ text: "⬅️ Prev", callback_data: `${prefix}_p_${safe - 1}` });
+  if (safe < total - 1) nav.push({ text: `More ➡️ (${safe + 2}/${total})`, callback_data: `${prefix}_p_${safe + 1}` });
+  if (nav.length) rows.push(nav);
   return inlineKeyboard(rows);
 }
 
@@ -2372,7 +2379,7 @@ async function startEditField(chatId: number, state: BotState, field: string): P
     state.step = "edit_value";
     state.editField = field;
     await setBotState(telegramId, state);
-    await sendMessage(chatId, "🌍 Pick your country, or type it exactly:", countryKeyboard("editcountry"));
+    await sendMessage(chatId, "🌍 Pick your country from the full A–Z list, or type it exactly:", countryPageKeyboard(0, "editcountry"));
     return;
   }
   const prompts: Record<string, string> = {
@@ -2712,6 +2719,17 @@ async function handleCallback(query: {
       await advance(chatId, state, "ob_country");
     } else {
       await saveProfileEdits(chatId, state, { location: chosen });
+    }
+    return;
+  }
+  const countryPageMatch = /^(ob|edit)country_p_(\d+)$/.exec(data);
+  if (countryPageMatch) {
+    await done();
+    const prefix = `${countryPageMatch[1]}country` as "obcountry" | "editcountry";
+    const markup = countryPageKeyboard(Number(countryPageMatch[2]), prefix);
+    const edited = query.message ? await editInlineKeyboard(chatId, query.message.message_id, markup) : false;
+    if (!edited) {
+      await sendMessage(chatId, "🌍 Pick your country from the full A–Z list, or type it:", markup);
     }
     return;
   }
