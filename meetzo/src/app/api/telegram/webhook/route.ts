@@ -17,6 +17,7 @@ function isGroupUpdate(update: TelegramUpdate): boolean {
     update.message?.chat?.type ||
     update.callback_query?.message?.chat?.type ||
     update.my_chat_member?.chat?.type ||
+    update.chat_member?.chat?.type ||
     update.chat_join_request?.chat?.type ||
     "";
   return chatType === "group" || chatType === "supergroup";

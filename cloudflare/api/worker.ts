@@ -1810,41 +1810,59 @@ export default {
         const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 8, 1), 25);
         const cursor = (url.searchParams.get("cursor") || "").trim();
         const base =
-          "SELECT g.chat_id, g.title, g.gtype, g.member_count, g.settings FROM telegram_groups g " +
-          "WHERE (g.owner_id = ?1 OR EXISTS (SELECT 1 FROM telegram_group_admins a WHERE a.chat_id = g.chat_id AND a.user_id = ?1))";
+          "SELECT g.chat_id, g.title, g.gtype, g.member_count, g.settings, " +
+          "(SELECT a.status FROM telegram_group_admins a WHERE a.chat_id = g.chat_id AND a.user_id = ?1) AS role " +
+          "FROM telegram_groups g " +
+          "WHERE (g.owner_id = ?1 OR EXISTS (SELECT 1 FROM telegram_group_admins a2 WHERE a2.chat_id = g.chat_id AND a2.user_id = ?1))";
         const stmt = cursor
           ? env.DB.prepare(`${base} AND g.chat_id < ?2 ORDER BY g.chat_id DESC LIMIT ?3`).bind(userId, cursor, limit)
           : env.DB.prepare(`${base} ORDER BY g.chat_id DESC LIMIT ?2`).bind(userId, limit);
         const result = rows(await stmt.all());
         const groups = result.map((r) => {
-          const rec = r as { chat_id: string; title: string; gtype: string | null; member_count: number | null; settings: string };
+          const rec = r as { chat_id: string; title: string; gtype: string | null; member_count: number | null; settings: string; role: string | null };
           let enabled = true;
           try { enabled = (JSON.parse(rec.settings) as { enabled?: boolean }).enabled !== false; } catch { /* defaults */ }
-          return { chatId: rec.chat_id, title: rec.title || "", type: rec.gtype || "", memberCount: rec.member_count || 0, enabled };
+          return { chatId: rec.chat_id, title: rec.title || "", type: rec.gtype || "", memberCount: rec.member_count || 0, enabled, role: rec.role || "" };
         });
         const nextCursor = groups.length === limit && groups.length ? groups[groups.length - 1].chatId : "";
         return json({ groups, nextCursor }, 200, origin);
       }
 
-      // Replace the admin roster for one chat (single round-trip per sync).
+      // Sync the admin roster for one chat. mode=replace deletes first (full
+      // getChatAdministrators snapshot); mode=merge (default) only upserts —
+      // a transient failure can never leave the roster empty.
       if (method === "POST" && path === "/api/internal/telegram-group/admins") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as { chatId?: string; admins?: { id: number; status?: string; firstName?: string; username?: string }[] };
+        const body = (await request.json()) as { chatId?: string; admins?: { id: number; status?: string; firstName?: string; username?: string }[]; mode?: string };
         const chatId = (body.chatId || "").trim();
         if (!chatId || !Array.isArray(body.admins)) return err("chatId and admins required", 400, origin);
+        const replace = body.mode === "replace";
         const syncedAt = Math.floor(Date.now() / 1000);
-        const stmts: Parameters<Env["DB"]["batch"]>[0] = [
-          env.DB.prepare("DELETE FROM telegram_group_admins WHERE chat_id = ?").bind(chatId),
-        ];
+        const stmts: Parameters<Env["DB"]["batch"]>[0] = replace
+          ? [env.DB.prepare("DELETE FROM telegram_group_admins WHERE chat_id = ?").bind(chatId)]
+          : [];
+        let count = 0;
         for (const a of body.admins.slice(0, 200)) {
           if (!a || typeof a.id !== "number") continue;
+          const status = a.status === "creator" ? "creator" : a.status === "administrator" ? "administrator" : "member";
           stmts.push(env.DB.prepare(
             "INSERT INTO telegram_group_admins (chat_id, user_id, status, first_name, username, synced_at) VALUES (?, ?, ?, ?, ?, ?) " +
             "ON CONFLICT(chat_id, user_id) DO UPDATE SET status = excluded.status, first_name = excluded.first_name, username = excluded.username, synced_at = excluded.synced_at"
-          ).bind(chatId, String(a.id), (a.status || "administrator").slice(0, 20), (a.firstName || "").slice(0, 80), (a.username || "").slice(0, 60), syncedAt));
+          ).bind(chatId, String(a.id), status, (a.firstName || "").slice(0, 80), (a.username || "").slice(0, 60), syncedAt));
+          count++;
         }
-        await env.DB.batch(stmts);
-        return json({ ok: true, count: stmts.length - 1, syncedAt }, 200, origin);
+        if (stmts.length) await env.DB.batch(stmts);
+        return json({ ok: true, count, syncedAt }, 200, origin);
+      }
+
+      // Remove one admin from the cached roster (instant demote/leave/kick).
+      if (method === "DELETE" && path === "/api/internal/telegram-group/admins") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const chatId = (url.searchParams.get("chatId") || "").trim();
+        const userId = (url.searchParams.get("userId") || "").trim();
+        if (!chatId || !userId) return err("chatId and userId required", 400, origin);
+        await env.DB.prepare("DELETE FROM telegram_group_admins WHERE chat_id = ? AND user_id = ?").bind(chatId, userId).run();
+        return json({ ok: true }, 200, origin);
       }
 
       // Read the cached roster for one chat (with freshness timestamp).
@@ -1871,7 +1889,8 @@ export default {
         const userId = (url.searchParams.get("userId") || "").trim();
         if (!chatId || !userId) return err("chatId and userId required", 400, origin);
         const r = await env.DB.prepare("SELECT status, synced_at FROM telegram_group_admins WHERE chat_id = ? AND user_id = ?").bind(chatId, userId).first<{ status: string; synced_at: number }>();
-        return json({ admin: Boolean(r), status: r?.status || "", syncedAt: r?.synced_at || 0 }, 200, origin);
+        const admin = r?.status === "creator" || r?.status === "administrator";
+        return json({ admin, status: r?.status || "", syncedAt: r?.synced_at || 0 }, 200, origin);
       }
 
       // Atomic stats counters — one write per processed update, never a

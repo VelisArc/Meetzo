@@ -223,6 +223,7 @@ export interface GroupSummary {
   type: string;
   memberCount: number;
   enabled: boolean;
+  role: string;
 }
 
 /** Groups where this Telegram user is owner or a listed admin (DB-only). */
@@ -245,13 +246,13 @@ export interface AdminRosterEntry {
   username: string;
 }
 
-/** Replace the cached admin roster for one chat. */
-export async function syncGroupAdmins(chatId: string, admins: AdminRosterEntry[]): Promise<number> {
+/** Sync the cached roster. mode="replace" = full snapshot, "merge" = upsert only. */
+export async function syncGroupAdmins(chatId: string, admins: AdminRosterEntry[], mode: "merge" | "replace" = "merge"): Promise<number> {
   try {
     const res = await internalFetch("/api/internal/telegram-group/admins", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chatId, admins }),
+      body: JSON.stringify({ chatId, admins, mode }),
     });
     if (!res.ok) return 0;
     const data = (await res.json()) as { count?: number };
@@ -259,6 +260,13 @@ export async function syncGroupAdmins(chatId: string, admins: AdminRosterEntry[]
   } catch {
     return 0;
   }
+}
+
+/** Remove one user from the cached roster (demote / leave / kick). */
+export async function removeGroupAdmin(chatId: string, userId: string): Promise<void> {
+  await internalFetch(`/api/internal/telegram-group/admins?chatId=${encodeURIComponent(chatId)}&userId=${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+  }).catch(() => {});
 }
 
 export async function getGroupAdmins(chatId: string): Promise<{ admins: AdminRosterEntry[]; syncedAt: number }> {

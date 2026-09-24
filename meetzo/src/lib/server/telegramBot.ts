@@ -120,7 +120,7 @@ export interface TelegramCallbackQuery {
 export interface TelegramChatMemberUpdate {
   chat: { id: number; type?: string; title?: string };
   from: TelegramUser;
-  old_chat_member?: { status?: string };
+  old_chat_member?: { status?: string; user?: TelegramUser & { is_bot?: boolean } };
   new_chat_member?: { status?: string; user?: TelegramUser & { is_bot?: boolean } };
 }
 
@@ -136,6 +136,7 @@ export interface TelegramUpdate {
   message?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
   my_chat_member?: TelegramChatMemberUpdate;
+  chat_member?: TelegramChatMemberUpdate;
   chat_join_request?: TelegramJoinRequest;
 }
 
@@ -288,6 +289,20 @@ export async function getChatMemberStatus(chatId: number | string, userId: numbe
     return m.status || null;
   } catch {
     return null;
+  }
+}
+
+// Distinguishes "Telegram said not-admin" from "the API call failed".
+// Admin caching must never treat an outage as a confirmed negative.
+export async function getChatMemberStatusDetailed(
+  chatId: number | string,
+  userId: number,
+): Promise<{ ok: boolean; status: string | null }> {
+  try {
+    const m = await botApi<{ status?: string }>("getChatMember", { chat_id: chatId, user_id: userId });
+    return { ok: true, status: m.status || null };
+  } catch {
+    return { ok: false, status: null };
   }
 }
 

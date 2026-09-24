@@ -17,6 +17,7 @@ import {
   getChatAdmins,
   getChatAdminsDetailed,
   getChatMemberStatus,
+  getChatMemberStatusDetailed,
   getChatMemberCount,
   approveChatJoinRequest,
   declineChatJoinRequest,
@@ -24,6 +25,7 @@ import {
   type TelegramUpdate,
   type TelegramUser,
   type TelegramJoinRequest,
+  type TelegramChatMemberUpdate,
 } from "@/lib/server/telegramBot";
 import {
   getGroup,
@@ -41,6 +43,7 @@ import {
   syncGroupAdmins,
   getGroupAdmins,
   isCachedGroupAdmin,
+  removeGroupAdmin,
   bumpGroupStats,
   getGroupStats,
   recordJoins,
@@ -58,13 +61,25 @@ import { checkSpam, checkFlood, type GroupMessageLike } from "@/lib/server/teleg
 
 // ---------------------------------------------------------------------------
 // Admin roster cache — avoids a getChatMember API call on every message.
-// Layer 1: in-memory (per instance, 5 min). Layer 2: D1 roster (10 min TTL).
-// Layer 3: live Telegram refresh (writes back to D1 for every instance).
+// Layer 1: in-memory (positives 5 min, negatives 60 s). Layer 2: D1 roster
+// (10 min TTL). Layer 3: live Telegram check that teaches the roster back.
+// API FAILURES are never cached as negatives — an outage must not turn an
+// admin into "no longer admin" for minutes (the old 5-min negative cache).
 // ---------------------------------------------------------------------------
 
-const ADMIN_MEM_TTL_MS = 5 * 60 * 1000;
+const ADMIN_TRUE_TTL_MS = 5 * 60 * 1000;
+const ADMIN_FALSE_TTL_MS = 60 * 1000;
 const ROSTER_TTL_SECS = 10 * 60;
 const adminMem = new Map<string, { admin: boolean; at: number }>();
+
+function memAdmin(key: string): boolean | null {
+  const hit = adminMem.get(key);
+  if (!hit) return null;
+  const ttl = hit.admin ? ADMIN_TRUE_TTL_MS : ADMIN_FALSE_TTL_MS;
+  if (Date.now() - hit.at < ttl) return hit.admin;
+  adminMem.delete(key);
+  return null;
+}
 
 async function refreshRoster(chatId: string): Promise<boolean> {
   const list = await getChatAdminsDetailed(Number(chatId)).catch(() => []);
@@ -72,6 +87,7 @@ async function refreshRoster(chatId: string): Promise<boolean> {
   const count = await syncGroupAdmins(
     chatId,
     list.map((a) => ({ id: a.id, status: a.status, firstName: a.firstName, username: a.username })),
+    "replace",
   );
   return count > 0;
 }
@@ -80,22 +96,40 @@ async function adminCheck(chatId: string, userId: number, msg?: { sender_chat?: 
   // Anonymous admins post "as the group" — sender_chat carries the chat id.
   if (msg?.sender_chat && String(msg.sender_chat.id) === chatId) return true;
   const key = `${chatId}:${userId}`;
-  const now = Date.now();
-  const hit = adminMem.get(key);
-  if (hit && now - hit.at < ADMIN_MEM_TTL_MS) return hit.admin;
+  const mem = memAdmin(key);
+  if (mem !== null) return mem;
 
   const cached = await isCachedGroupAdmin(chatId, String(userId)).catch(() => ({ admin: false, status: "", syncedAt: 0 }));
-  const rosterFresh = cached.syncedAt > 0 && now / 1000 - cached.syncedAt < ROSTER_TTL_SECS;
-  if (rosterFresh || (await refreshRoster(chatId))) {
-    const after = rosterFresh ? cached : await isCachedGroupAdmin(chatId, String(userId)).catch(() => ({ admin: false, status: "", syncedAt: 0 }));
+  const rosterFresh = cached.syncedAt > 0 && Date.now() / 1000 - cached.syncedAt < ROSTER_TTL_SECS;
+  if (rosterFresh) {
     if (adminMem.size > 1000) adminMem.clear();
-    adminMem.set(key, { admin: after.admin, at: now });
+    adminMem.set(key, { admin: cached.admin, at: Date.now() });
+    return cached.admin;
+  }
+
+  // Stale snapshot → refresh from Telegram (atomic replace), then re-read.
+  if (await refreshRoster(chatId)) {
+    const after = await isCachedGroupAdmin(chatId, String(userId)).catch(() => ({ admin: false, status: "", syncedAt: 0 }));
+    if (adminMem.size > 1000) adminMem.clear();
+    adminMem.set(key, { admin: after.admin, at: Date.now() });
     return after.admin;
   }
-  // Roster unavailable (no bot rights?) — fall back to the live API.
-  const live = await isGroupAdmin(chatId, userId).catch(() => false);
-  adminMem.set(key, { admin: live, at: now });
-  return live;
+
+  // Roster unavailable (bot lost rights?) → ask Telegram directly. A failed
+  // API call returns false but is NEVER cached — the next tap re-checks.
+  const det = await getChatMemberStatusDetailed(Number(chatId), userId);
+  if (!det.ok) {
+    console.error("adminCheck: live status check failed", chatId, userId);
+    return false;
+  }
+  const isAdmin = det.status === "creator" || det.status === "administrator";
+  if (adminMem.size > 1000) adminMem.clear();
+  adminMem.set(key, { admin: isAdmin, at: Date.now() });
+  if (isAdmin) {
+    // Teach the roster about this positive so other instances stop asking.
+    void syncGroupAdmins(chatId, [{ id: userId, status: det.status || "administrator", firstName: "", username: "" }], "merge").catch(() => {});
+  }
+  return isAdmin;
 }
 
 async function isCreator(chatId: string, userId: number): Promise<boolean> {
@@ -103,9 +137,10 @@ async function isCreator(chatId: string, userId: number): Promise<boolean> {
   if (cached.syncedAt && Date.now() / 1000 - cached.syncedAt < ROSTER_TTL_SECS) return cached.status === "creator";
   if (await refreshRoster(chatId)) {
     const after = await isCachedGroupAdmin(chatId, String(userId)).catch(() => ({ admin: false, status: "", syncedAt: 0 }));
-    return after.status === "creator";
+    if (after.status) return after.status === "creator";
   }
-  return (await getChatMemberStatus(chatId, userId)) === "creator";
+  const det = await getChatMemberStatusDetailed(Number(chatId), userId);
+  return det.ok && det.status === "creator";
 }
 
 function fillPlaceholders(template: string, user: TelegramUser, group: GroupRecord): string {
@@ -125,6 +160,12 @@ export async function handleGroupUpdate(update: TelegramUpdate): Promise<void> {
     // + ban lists, no admin involvement needed even at millions of joins.
     if (update.chat_join_request) {
       await handleJoinRequest(update.chat_join_request);
+      return;
+    }
+    // Live admin changes: promotions/demotions apply to the cached roster
+    // instantly (requires `chat_member` in the webhook's allowed_updates).
+    if (update.chat_member) {
+      await handleChatMemberUpdate(update.chat_member);
       return;
     }
     // Bot added / promoted / removed: introduce + verify rights on add.
@@ -392,6 +433,33 @@ async function handleJoinRequest(req: TelegramJoinRequest): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Live admin lifecycle (chat_member): promote/demote/leave/kick.
+// Requires `chat_member` in the webhook's allowed_updates (see DEPLOYMENT.md).
+// ---------------------------------------------------------------------------
+
+async function handleChatMemberUpdate(cm: TelegramChatMemberUpdate): Promise<void> {
+  const chatId = String(cm.chat.id);
+  if (cm.chat.type !== "group" && cm.chat.type !== "supergroup") return;
+  const target = cm.new_chat_member?.user?.id ?? cm.old_chat_member?.user?.id;
+  if (!target) return;
+  const nowStatus = cm.new_chat_member?.status || "";
+  const beforeStatus = cm.old_chat_member?.status || "";
+  if (nowStatus === beforeStatus) return;
+  const adminNow = nowStatus === "creator" || nowStatus === "administrator";
+  const adminBefore = beforeStatus === "creator" || beforeStatus === "administrator";
+  // Drop any cached verdict for this user — it is stale by definition now.
+  adminMem.delete(`${chatId}:${target}`);
+  if (adminNow) {
+    const u = cm.new_chat_member?.user;
+    await syncGroupAdmins(chatId, [{ id: target, status: nowStatus, firstName: u?.first_name || "", username: u?.username || "" }], "merge");
+    await logMod(chatId, "admin_promote", String(target), "auto", nowStatus);
+  } else if (adminBefore) {
+    await removeGroupAdmin(chatId, String(target));
+    await logMod(chatId, "admin_demote", String(target), "auto", nowStatus || "left");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Group callbacks
 // ---------------------------------------------------------------------------
 
@@ -497,9 +565,11 @@ export async function openGroupDM(chatId: number, tgId: string, groupId: string)
   const s = g.settings;
   const on = s.enabled !== false;
   const onOff = (v: boolean) => (v ? "✅" : "⛔");
+  const roleInfo = await isCachedGroupAdmin(groupId, tgId).catch(() => ({ admin: false, status: "", syncedAt: 0 }));
+  const roleLabel = roleInfo.status === "creator" ? " · 👑 creator" : roleInfo.admin ? " · 🛡 admin" : "";
   await sendMessage(
     chatId,
-    `⚙️ *${g.title || groupId}* · ${g.memberCount || "—"} members\nStatus: ${on ? "🟢 ON" : "🔴 OFF"}\n\n` +
+    `⚙️ *${g.title || groupId}*${roleLabel} · ${g.memberCount || "—"} members\nStatus: ${on ? "🟢 ON" : "🔴 OFF"}\n\n` +
       `🔗 Links: ${s.links} ${onOff(s.forwardsBlocked)} fwd ${onOff(s.filesBlocked)} files\n` +
       `${onOff(s.stickersBlocked)} stickers ${onOff(s.gifsBlocked)} GIFs ${onOff(s.voiceBlocked)} voice\n` +
       `🤖 Captcha: ${s.captcha ? `on (${s.captchaSecs}s)` : "off"} • 🌊 Flood ${s.floodMax}/${s.floodSecs}s→${s.floodMuteMin}m\n` +
@@ -547,6 +617,10 @@ export async function openGroupDM(chatId: number, tgId: string, groupId: string)
       [
         { text: "📊 Stats", callback_data: `g_stats_${groupId}` },
         { text: "🧾 Modlog", callback_data: `g_modlog_${groupId}` },
+      ],
+      [
+        { text: "🔄 Re-sync admins", callback_data: `g_sync_${groupId}` },
+        { text: "⬅️ All groups", callback_data: "g_list" },
       ],
       [{ text: "🗑 Remove group", callback_data: `g_remove_${groupId}` }],
     ]),
@@ -635,13 +709,26 @@ export async function handleGroupDMCallback(
     await sendMessage(chatId, "🗑 Group removed from management (disabled). Re-add with /groups anytime.");
     return true;
   }
+  if (op === "sync") {
+    await done("Syncing…");
+    if (!(await checkAdmin())) return true;
+    const refreshed = await refreshRoster(gid);
+    const { admins } = await getGroupAdmins(gid);
+    await sendMessage(chatId, refreshed ? `🔄 Roster synced — ${admins.length} admins cached.` : "⚠️ Couldn't sync the roster — make sure I'm still admin in that group.");
+    return true;
+  }
   if (op === "stats" || op === "modlog") {
     await done();
     if (!(await checkAdmin())) return true;
     if (op === "stats") {
-      const members = await getChatMemberCount(Number(gid));
-      const g = await getGroup(gid);
-      await sendMessage(chatId, `📊 *Stats*\n\nMembers: ${members ?? "—"}\nLinks: ${g.settings.links}\nWords: ${g.settings.words.length} • Filters: ${g.settings.filters.length}\nWarn ladder: ${g.settings.warnMuteAt}→mute, ${g.settings.warnBanAt}→ban`);
+      const [members, stats, g] = await Promise.all([getChatMemberCount(Number(gid)), getGroupStats(gid), getGroup(gid)]);
+      const counters = stats
+        ? `\nMessages: ${stats.messages} • Commands: ${stats.commands}\nJoins: ${stats.joins} • Leaves: ${stats.leaves}\nSpam blocked: ${stats.spam_blocked} • Flood mutes: ${stats.flood_mutes}\nCaptcha passed: ${stats.captchas_passed} • Kicked: ${stats.captchas_kicked}\nWarns: ${stats.warns} • Bans: ${stats.bans}`
+        : "\nActivity counters start after the first message.";
+      await sendMessage(
+        chatId,
+        `📊 *${g.title || gid}* — stats\n\nMembers: ${members ?? g.memberCount ?? "—"}\nLinks: ${g.settings.links} • Captcha: ${g.settings.captcha ? "on" : "off"}\n🛡 Anti-raid: ${g.settings.raidMax > 0 ? `${g.settings.raidMax}/${g.settings.raidSecs}s` : "off"} • 🌐 Federation: ${g.settings.federation ? "on" : "off"}\nWords: ${g.settings.words.length} • Filters: ${g.settings.filters.length}\nWarn ladder: ${g.settings.warnMuteAt}→mute, ${g.settings.warnBanAt}→ban${counters}`,
+      );
     } else {
       const rows = await getModLog(gid, 10);
       await sendMessage(chatId, rows.length ? `🧾 *Recent actions:*\n${rows.map((m) => `• ${m.action}${m.target_uid ? ` → ${m.target_uid}` : ""}`).join("\n")}` : "🧾 No actions logged yet.");
@@ -718,7 +805,7 @@ export async function handleGroupDMText(
 ): Promise<boolean> {
   const pending = state.groupSetup;
   if (!pending) return false;
-  const admin = await isGroupAdmin(Number(pending.chatId), Number(tgId)).catch(() => false);
+  const admin = await adminCheck(pending.chatId, Number(tgId)).catch(() => false);
   if (!admin) {
     state.groupSetup = undefined;
     await persist();
@@ -952,7 +1039,7 @@ async function handleGroupCommand(
   if (command === "gsettings" || command === "help_group") {
     await sendMessage(
       cid,
-      `⚙️ *Group Manager 3.0*\n\nStatus: ${settings.enabled !== false ? "🟢 ON" : "🔴 OFF"} • Members: ${group.memberCount ?? "—"}\n\n🔒 Settings live *privately in my DM*: open @MeetzoExclusiveBot → /groups → tap this group.\n\n*Moderation:* /warn /pardon /warns /mute /unmute /ban /unban /kick /purge /slowmode /lock /unlock /pin\n*Federation:* /gban /ungban (creator) • /gbans • /bans\n*Info:* /stats /admins /rules /id /info /report /filters /giveaway /gappeal\n\n🛡 Anti-raid, captcha gate, night mode and 10+ filters are configured in DM.`,
+      `⚙️ *Group Manager 3.0*\n\nStatus: ${settings.enabled !== false ? "🟢 ON" : "🔴 OFF"} • Members: ${group.memberCount ?? "—"}\n\n🔒 Settings live *privately in my DM*: open @MeetzoExclusiveBot → /groups → tap this group.\n\n*Moderation:* /warn /pardon /warns /mute /unmute /ban /unban /kick /purge /slowmode /lock /unlock /pin\n*Federation:* /gban /ungban (creator) • /gbans • /bans\n*Info:* /stats /admins /sync /rules /id /info /report /filters /giveaway /gappeal\n\n🛡 Anti-raid, captcha gate, night mode and 10+ filters are configured in DM.`,
     );
     return;
   }
@@ -1023,20 +1110,24 @@ async function handleGroupCommand(
   }
   if (command === "ban" || command === "unban") {
     const target = replyTarget(msg) || mentionTarget(msg);
-    if (!target) {
-      await sendMessage(cid, `Reply to the user's message with /${command}.`);
+    const argId = /^\d{5,15}$/.test(args.trim()) ? Number(args.trim()) : null;
+    const targetId = target?.id ?? argId;
+    if (!targetId) {
+      await sendMessage(cid, `Reply to the user's message with /${command}, or use /${command} <user_id> (ids are listed in /bans).`);
       return;
     }
+    const label = target ? displayName(target) : `user ${targetId}`;
     if (command === "ban") {
-      await banChatUser(cid, target.id);
-      await logMod(chatId, "ban", String(target.id), String(from.id), args.slice(0, 200));
-      await mirrorLog(chatId, settings, `🔨 Ban: ${displayName(target)} by ${displayName(from)}`);
-      await sendMessage(cid, `🔨 ${displayName(target)} banned.`);
+      await banChatUser(cid, targetId);
+      await banUser(chatId, String(targetId), args.slice(0, 200), String(from.id));
+      await logMod(chatId, "ban", String(targetId), String(from.id), args.slice(0, 200));
+      await mirrorLog(chatId, settings, `🔨 Ban: ${label} by ${displayName(from)}`);
+      await sendMessage(cid, `🔨 ${label} banned.`);
     } else {
-      await unbanChatUser(cid, target.id);
-      await unbanUser(chatId, String(target.id));
-      await logMod(chatId, "unban", String(target.id), String(from.id), "");
-      await sendMessage(cid, `✅ ${displayName(target)} unbanned.`);
+      await unbanChatUser(cid, targetId);
+      await unbanUser(chatId, String(targetId));
+      await logMod(chatId, "unban", String(targetId), String(from.id), "");
+      await sendMessage(cid, `✅ ${label} unbanned.`);
     }
     return;
   }
@@ -1092,6 +1183,13 @@ async function handleGroupCommand(
       ? admins.map((a) => `• ${a.firstName || "Admin"}${a.username ? ` (@${a.username})` : ""}${a.status === "creator" ? " 👑" : ""}`).join("\n")
       : "No roster cached yet — it syncs automatically on activity.";
     await sendMessage(cid, `🛡 *Admins (${admins.length})*\n\n${list}${syncedAt ? `\n\n_synced ${new Date(syncedAt * 1000).toUTCString()}_` : ""}`);
+    return;
+  }
+  if (command === "sync") {
+    const ok = await refreshRoster(chatId);
+    const { admins } = await getGroupAdmins(chatId);
+    await logMod(chatId, "roster_sync", "", String(from.id), ok ? `${admins.length} admins` : "failed");
+    await sendMessage(cid, ok ? `🔄 Admin roster synced — ${admins.length} admins cached.` : "⚠️ Couldn't sync the roster — I need admin rights here.");
     return;
   }
   if (command === "bans") {
