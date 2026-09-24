@@ -79,10 +79,18 @@ export interface TelegramCallbackQuery {
   data?: string;
 }
 
+export interface TelegramChatMemberUpdate {
+  chat: { id: number; type?: string; title?: string };
+  from: TelegramUser;
+  old_chat_member?: { status?: string };
+  new_chat_member?: { status?: string; user?: TelegramUser & { is_bot?: boolean } };
+}
+
 export interface TelegramUpdate {
   update_id: number;
   message?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
+  my_chat_member?: TelegramChatMemberUpdate;
 }
 
 // ---------------------------------------------------------------------------

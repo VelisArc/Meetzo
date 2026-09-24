@@ -11,7 +11,10 @@ export const runtime = "nodejs";
 
 function isGroupUpdate(update: TelegramUpdate): boolean {
   const chatType =
-    update.message?.chat?.type || update.callback_query?.message?.chat?.type || "";
+    update.message?.chat?.type ||
+    update.callback_query?.message?.chat?.type ||
+    update.my_chat_member?.chat?.type ||
+    "";
   return chatType === "group" || chatType === "supergroup";
 }
 

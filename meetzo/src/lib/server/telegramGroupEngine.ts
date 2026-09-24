@@ -44,6 +44,11 @@ import { checkSpam, checkFlood, type GroupMessageLike } from "@/lib/server/teleg
 
 export async function handleGroupUpdate(update: TelegramUpdate): Promise<void> {
   try {
+    // Bot added / promoted / removed: introduce + verify rights on add.
+    if (update.my_chat_member) {
+      await handleMyChatMember(update.my_chat_member);
+      return;
+    }
     if (update.callback_query) {
       await handleGroupCallback(update.callback_query);
       return;
@@ -139,6 +144,39 @@ export async function handleGroupUpdate(update: TelegramUpdate): Promise<void> {
 
 function displayName(u: TelegramUser): string {
   return [u.first_name, u.last_name].filter(Boolean).join(" ").trim() || `user ${u.id}`;
+}
+
+async function handleMyChatMember(member: {
+  chat: { id: number; type?: string; title?: string };
+  old_chat_member?: { status?: string };
+  new_chat_member?: { status?: string };
+}): Promise<void> {
+  const chatId = String(member.chat.id);
+  const wasIn = member.old_chat_member?.status === "member" || member.old_chat_member?.status === "administrator";
+  const nowStatus = member.new_chat_member?.status || "";
+  if (wasIn || (nowStatus !== "member" && nowStatus !== "administrator")) return;
+  // Freshly added: create the group row and prove the webhook path works.
+  await getGroup(chatId, member.chat.title || "");
+  const admin = await isGroupAdmin(Number(chatId), await getBotId());
+  await sendMessage(
+    Number(chatId),
+    `👋 *Meetzo Group Manager connected!*\n\n${admin ? "✅ I have admin rights — spam shield is watching." : "⚠️ *Make me admin* (Delete messages + Ban users) or I can only read commands, not delete spam."}\n\nAn admin should send /gsetup to link this group, then /gsettings to tune. Full guide: /help_group.`,
+  );
+  await logMod(chatId, "bot_added", "", "", nowStatus).catch(() => {});
+}
+
+let cachedBotId = 0;
+
+async function getBotId(): Promise<number> {
+  if (cachedBotId) return cachedBotId;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN || ""}/getMe`);
+    const data = (await res.json()) as { ok?: boolean; result?: { id?: number } };
+    if (data.ok && data.result?.id) cachedBotId = data.result.id;
+  } catch {
+    /* diagnostics only */
+  }
+  return cachedBotId;
 }
 
 // ---------------------------------------------------------------------------
