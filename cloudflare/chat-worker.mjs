@@ -206,18 +206,27 @@ export class ChatHub {
     return tier === "free" ? FREE_TTL_MS : PREMIUM_TTL_MS;
   }
 
-  // Telegram ping when the partner is offline (generic text only, never
-  // message content). Best-effort, 5-minute cooldown per conversation, so a
-  // chatty match cannot spam the bot. Never throws into the send path.
-  async notifyTelegramChat(uid, senderUid, matchId) {
+  // Telegram notification when the partner is offline: full message content
+  // included, so the user never has to open the chat just to see what
+  // arrived. Every message notifies (parity with web push); only the SAME
+  // retried message is de-duplicated. Never throws into the send path.
+  async notifyTelegramChat(uid, senderUid, matchId, preview, messageId) {
     try {
       const env = this.env;
       if (!env.TELEGRAM_BOT_TOKEN || !env.API_URL || !env.INTERNAL_SECRET) return;
-      if (!this.telegramNotifyAt) this.telegramNotifyAt = new Map();
-      const key = `${matchId}:${uid}`;
+      if (!this.telegramNotifiedIds) this.telegramNotifiedIds = new Map();
       const now = Date.now();
-      if (now - (this.telegramNotifyAt.get(key) || 0) < 5 * 60 * 1000) return;
-      this.telegramNotifyAt.set(key, now);
+      if (messageId) {
+        const last = this.telegramNotifiedIds.get(messageId) || 0;
+        if (now - last < 5 * 60 * 1000) return;
+        this.telegramNotifiedIds.set(messageId, now);
+        if (this.telegramNotifiedIds.size > 500) {
+          for (const [k, v] of this.telegramNotifiedIds) {
+            if (now - v > 5 * 60 * 1000) this.telegramNotifiedIds.delete(k);
+            if (this.telegramNotifiedIds.size <= 500) break;
+          }
+        }
+      }
       const q = new URLSearchParams({ uid, sender: senderUid || "" });
       const res = await fetch(`${env.API_URL}/api/internal/notify-chat?${q}`, {
         headers: { "X-Internal-Secret": env.INTERNAL_SECRET },
@@ -226,12 +235,13 @@ export class ChatHub {
       const data = await res.json();
       if (typeof data?.chatId !== "number") return;
       const who = typeof data?.senderName === "string" && data.senderName ? data.senderName : "Someone";
+      const body = typeof preview === "string" && preview ? preview.slice(0, 500) : "sent you a message";
       await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           chat_id: data.chatId,
-          text: `💬 ${who} sent you a message — open /chat here in the bot or Meetzo web/app.`,
+          text: `💬 *${who}:*\n${body}`,
         }),
       });
     } catch { /* notifications must never break messaging */ }
@@ -485,7 +495,7 @@ export class ChatHub {
           this.send(socketId, "message_delivered", { messageId: id, matchId });
         } else {
           void this.pushForUid(targetUid, matchId);
-          void this.notifyTelegramChat(targetUid, attachment?.uid, matchId);
+          void this.notifyTelegramChat(targetUid, attachment?.uid, matchId, preview, id);
         }
         
         // Also sync to sender's OTHER devices if they are logged in on multiple devices
