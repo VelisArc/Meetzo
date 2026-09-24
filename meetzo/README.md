@@ -170,7 +170,11 @@ shown to others.
 ## Telegram Group Manager
 
 The same bot doubles as a group moderator — fully separate from dating.
-Add it to any group and make it admin (delete messages + ban users):
+
+**Connect (bot DM only, never in-group):** add the bot to any group, then
+open the bot DM → tap *Connect & manage groups* (or /groups) → tap the
+group → Connect. All settings live in the DM so spammers can never read
+filter rules. In-group setup commands only redirect to the DM.
 
 - Anti-spam: strict link firewall with allowlist, shortener block,
   forwarded-message block, executable block, scam patterns, custom words

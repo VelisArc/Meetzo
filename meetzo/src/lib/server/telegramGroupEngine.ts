@@ -148,6 +148,7 @@ function displayName(u: TelegramUser): string {
 
 async function handleMyChatMember(member: {
   chat: { id: number; type?: string; title?: string };
+  from?: { id: number };
   old_chat_member?: { status?: string };
   new_chat_member?: { status?: string };
 }): Promise<void> {
@@ -155,14 +156,26 @@ async function handleMyChatMember(member: {
   const wasIn = member.old_chat_member?.status === "member" || member.old_chat_member?.status === "administrator";
   const nowStatus = member.new_chat_member?.status || "";
   if (wasIn || (nowStatus !== "member" && nowStatus !== "administrator")) return;
-  // Freshly added: create the group row and prove the webhook path works.
+  // Freshly added: create the group row, record who added it (claimable in
+  // their bot DM), and prove the webhook path works.
   await getGroup(chatId, member.chat.title || "");
+  if (member.from?.id) {
+    const claimer = String(member.from.id);
+    try {
+      const { getBotState, setBotState } = await import("@/lib/server/telegramAccount");
+      const st = await getBotState(claimer);
+      const mine = [...(st.myGroups || [])];
+      if (!mine.includes(chatId)) mine.push(chatId);
+      st.myGroups = mine.slice(-20);
+      await setBotState(claimer, st);
+    } catch { /* claim is best-effort */ }
+  }
   const admin = await isGroupAdmin(Number(chatId), await getBotId());
   await sendMessage(
     Number(chatId),
-    `👋 *Meetzo Group Manager connected!*\n\n${admin ? "✅ I have admin rights — spam shield is watching." : "⚠️ *Make me admin* (Delete messages + Ban users) or I can only read commands, not delete spam."}\n\nAn admin should send /gsetup to link this group, then /gsettings to tune. Full guide: /help_group.`,
+    `👋 *Meetzo Group Manager connected!*\n\n${admin ? "✅ I have admin rights — spam shield is watching." : "⚠️ *Make me admin* (Delete messages + Ban users) or I can only read commands, not delete spam."}\n\n⚙️ Setup happens *privately in my DM* (keeps filter rules hidden from spammers): open @MeetzoExclusiveBot → /groups → connect this group.`,
   );
-  await logMod(chatId, "bot_added", "", "", nowStatus).catch(() => {});
+  await logMod(chatId, "bot_added", "", member.from ? String(member.from.id) : "", nowStatus).catch(() => {});
 }
 
 let cachedBotId = 0;
@@ -276,6 +289,328 @@ async function handleGroupCallback(query: { id: string; from: TelegramUser; mess
   }
 
   await done();
+}
+
+// ---------------------------------------------------------------------------
+// DM Config Center — full group setup inside the bot chat (never in-group,
+// so spammers can never read filter rules). Called from the dating engine.
+// ---------------------------------------------------------------------------
+
+async function dmTitle(chatId: string, settings: GroupSettings): Promise<string> {
+  const g = await getGroup(chatId);
+  return g.title || `Group ${chatId}`;
+}
+
+export async function cmdGroupsDM(chatId: number, tgId: string): Promise<void> {
+  const { getBotState, setBotState } = await import("@/lib/server/telegramAccount");
+  const state = await getBotState(tgId);
+  const mine = state.myGroups || [];
+  if (!mine.length) {
+    await sendMessage(
+      chatId,
+      "👥 *My groups*\n\nNo groups claimed yet.\n\n*How to connect:*\n1️⃣ Create/open your Telegram group\n2️⃣ Add @MeetzoExclusiveBot as a member\n3️⃣ Come back here — the group appears below automatically\n4️⃣ Make the bot admin, then tap Connect ✅",
+    );
+    return;
+  }
+  // Verify live admin status; drop groups where the user lost access.
+  const rows: { text: string; callback_data: string }[][] = [];
+  const stillMine: string[] = [];
+  for (const gid of mine.slice(0, 15)) {
+    const admin = await isGroupAdmin(Number(gid), Number(tgId)).catch(() => false);
+    if (!admin) continue;
+    stillMine.push(gid);
+    const g = await getGroup(gid);
+    const on = g.settings.enabled !== false;
+    rows.push([{ text: `${on ? "🟢" : "🔴"} ${g.title || gid}`, callback_data: `g_open_${gid}` }]);
+  }
+  state.myGroups = stillMine;
+  await setBotState(tgId, state);
+  if (!rows.length) {
+    await sendMessage(chatId, "👥 No groups where you're currently admin. Add the bot to a group first, then come back here.");
+    return;
+  }
+  await sendMessage(chatId, "👥 *My groups* — tap to manage privately:", inlineKeyboard(rows));
+}
+
+export async function openGroupDM(chatId: number, tgId: string, groupId: string): Promise<void> {
+  const admin = await isGroupAdmin(Number(groupId), Number(tgId)).catch(() => false);
+  if (!admin) {
+    await sendMessage(chatId, "🔒 You're no longer admin of that group.");
+    return;
+  }
+  const g = await getGroup(groupId);
+  const s = g.settings;
+  const on = s.enabled !== false;
+  await sendMessage(
+    chatId,
+    `⚙️ *${g.title || groupId}*\nStatus: ${on ? "🟢 ON" : "🔴 OFF"}\nLinks: ${s.links} • Flood: ${s.floodMax}/${s.floodSecs}s • Captcha: ${s.captcha ? "on" : "off"}\nWarns: ${s.warnMuteAt}→mute, ${s.warnBanAt}→ban • Night: ${s.nightStart || "off"}\nWords: ${s.words.length} • Filters: ${s.filters.length}`,
+    inlineKeyboard([
+      [{ text: on ? "🔴 Disable" : "🟢 Enable", callback_data: `g_toggle_${groupId}` }],
+      [
+        { text: "🔗 Links", callback_data: `g_cfg_links_${groupId}` },
+        { text: "📋 Allowlist", callback_data: `g_cfg_allow_${groupId}` },
+      ],
+      [
+        { text: "🌊 Flood", callback_data: `g_cfg_flood_${groupId}` },
+        { text: "🤖 Captcha", callback_data: `g_tgg_captcha_${groupId}` },
+      ],
+      [
+        { text: "↗️ Forwards", callback_data: `g_tgg_forwards_${groupId}` },
+        { text: "📎 Files", callback_data: `g_tgg_files_${groupId}` },
+      ],
+      [
+        { text: "🚫 Words", callback_data: `g_cfg_words_${groupId}` },
+        { text: "⚠️ Ladder", callback_data: `g_cfg_ladder_${groupId}` },
+      ],
+      [
+        { text: "👋 Welcome", callback_data: `g_cfg_welcome_${groupId}` },
+        { text: "📜 Rules", callback_data: `g_cfg_rules_${groupId}` },
+      ],
+      [
+        { text: "🌙 Night", callback_data: `g_cfg_night_${groupId}` },
+        { text: "📝 Log ch.", callback_data: `g_cfg_log_${groupId}` },
+      ],
+      [
+        { text: "📊 Stats", callback_data: `g_stats_${groupId}` },
+        { text: "🧾 Modlog", callback_data: `g_modlog_${groupId}` },
+      ],
+      [{ text: "🗑 Remove group", callback_data: `g_remove_${groupId}` }],
+    ]),
+  );
+}
+
+// Handles g_* callbacks from bot DM. Returns true if handled.
+export async function handleGroupDMCallback(
+  chatId: number,
+  tgId: string,
+  state: { groupSetup?: { chatId: string; key: string }; myGroups?: string[] },
+  persist: () => Promise<void>,
+  data: string,
+  queryId: string,
+): Promise<boolean> {
+  const { setBotState } = await import("@/lib/server/telegramAccount");
+  const done = async (text?: string) => answerCallback(queryId, text);
+  if (data !== "groups_menu" && !data.startsWith("g_")) return false;
+
+  if (data === "groups_menu" || data === "g_list") {
+    await done();
+    await cmdGroupsDM(chatId, tgId);
+    return true;
+  }
+
+  const rest = data.slice(2);
+  const firstUnd = rest.indexOf("_");
+  const op = firstUnd < 0 ? rest : rest.slice(0, firstUnd);
+  const gid = firstUnd < 0 ? "" : rest.slice(firstUnd + 1);
+
+  const checkAdmin = async (): Promise<boolean> => {
+    if (!gid) return false;
+    const admin = await isGroupAdmin(Number(gid), Number(tgId)).catch(() => false);
+    if (!admin) {
+      await done("Admins only 🙂");
+      await sendMessage(chatId, "🔒 You're no longer admin of that group.");
+    }
+    return admin;
+  };
+
+  if (op === "open") {
+    await done();
+    if (await checkAdmin()) await openGroupDM(chatId, tgId, gid);
+    return true;
+  }
+  if (op === "toggle") {
+    await done();
+    if (!(await checkAdmin())) return true;
+    const g = await getGroup(gid);
+    const on = g.settings.enabled === false;
+    await saveGroup(gid, { enabled: on });
+    await logMod(gid, on ? "enable" : "disable", "", tgId, "dm");
+    await openGroupDM(chatId, tgId, gid);
+    return true;
+  }
+  if (op === "remove") {
+    await done("Removed");
+    if (!(await checkAdmin())) return true;
+    await saveGroup(gid, { enabled: false });
+    const { getBotState } = await import("@/lib/server/telegramAccount");
+    const st = await getBotState(tgId);
+    st.myGroups = (st.myGroups || []).filter((x) => x !== gid);
+    await setBotState(tgId, st);
+    await sendMessage(chatId, "🗑 Group removed from management (disabled). Re-add with /groups anytime.");
+    return true;
+  }
+  if (op === "stats" || op === "modlog") {
+    await done();
+    if (!(await checkAdmin())) return true;
+    if (op === "stats") {
+      const members = await getChatMemberCount(Number(gid));
+      const g = await getGroup(gid);
+      await sendMessage(chatId, `📊 *Stats*\n\nMembers: ${members ?? "—"}\nLinks: ${g.settings.links}\nWords: ${g.settings.words.length} • Filters: ${g.settings.filters.length}\nWarn ladder: ${g.settings.warnMuteAt}→mute, ${g.settings.warnBanAt}→ban`);
+    } else {
+      const rows = await getModLog(gid, 10);
+      await sendMessage(chatId, rows.length ? `🧾 *Recent actions:*\n${rows.map((m) => `• ${m.action}${m.target_uid ? ` → ${m.target_uid}` : ""}`).join("\n")}` : "🧾 No actions logged yet.");
+    }
+    return true;
+  }
+  if (op === "cfg") {
+    await done();
+    if (!(await checkAdmin())) return true;
+    // Format: g_cfg_<key>_<gid> — gid may contain dashes, key has none.
+    const m = /^cfg_([a-z]+)_(.+)$/.exec(rest);
+    if (!m) return true;
+    const [, key, id] = m;
+    const g = await getGroup(id);
+    const prompts: Record<string, string> = {
+      allow: `📋 Allowlist now: ${g.settings.allowlist.join(", ") || "none"}\n\nSend: \`add domain.com\` • \`del domain.com\``,
+      flood: `🌊 Now: ${g.settings.floodMax}/${g.settings.floodSecs}s → mute ${g.settings.floodMuteMin}m\n\nSend like: \`5/10/10\``,
+      words: `🚫 ${g.settings.words.length} blocked words.\n\nSend: \`add word\` • \`del word\` • \`list\``,
+      welcome: "👋 Send the new welcome text (or /cancel):",
+      rules: "📜 Send the new rules text (or /cancel):",
+      ladder: `⚠️ Now: ${g.settings.warnMuteAt}→mute, ${g.settings.warnBanAt}→ban\n\nSend like: \`3/5\``,
+      night: `🌙 Now: ${g.settings.nightStart || "off"}\n\nSend \`22:00-06:00\` (UTC) or \`off\`:`,
+      log: "📝 Send the log channel id (e.g. -100123456) or `off`:",
+    };
+    const prompt = prompts[key];
+    if (!prompt) return true;
+    if (key === "links") {
+      const next = g.settings.links === "strict" ? "off" : "strict";
+      await saveGroup(id, { links: next });
+      await logMod(id, "gset", "", tgId, `links=${next} (dm)`);
+      await openGroupDM(chatId, tgId, id);
+      return true;
+    }
+    state.groupSetup = { chatId: id, key };
+    await persist();
+    await sendMessage(chatId, prompt);
+    return true;
+  }
+  if (op === "tgg") {
+    await done();
+    // Format: g_tgg_<key>_<gid>
+    const m = /^tgg_([a-z]+)_(.+)$/.exec(rest);
+    if (!m || !(await checkAdmin())) return true;
+    const [, key, id] = m;
+    const g = await getGroup(id);
+    const map: Record<string, "forwardsBlocked" | "filesBlocked" | "captcha"> = {
+      forwards: "forwardsBlocked",
+      files: "filesBlocked",
+      captcha: "captcha",
+    };
+    const field = map[key];
+    if (!field) return true;
+    const next = !g.settings[field];
+    await saveGroup(id, { [field]: next });
+    await logMod(id, "gset", "", tgId, `${key}=${next ? "on" : "off"} (dm)`);
+    await openGroupDM(chatId, tgId, id);
+    return true;
+  }
+  return false;
+}
+
+// Handles free text when a DM config input is pending.
+export async function handleGroupDMText(
+  chatId: number,
+  tgId: string,
+  state: { groupSetup?: { chatId: string; key: string } },
+  persist: () => Promise<void>,
+  text: string,
+): Promise<boolean> {
+  const pending = state.groupSetup;
+  if (!pending) return false;
+  const admin = await isGroupAdmin(Number(pending.chatId), Number(tgId)).catch(() => false);
+  if (!admin) {
+    state.groupSetup = undefined;
+    await persist();
+    await sendMessage(chatId, "🔒 You're no longer admin of that group.");
+    return true;
+  }
+  const g = await getGroup(pending.chatId);
+  const fail = async (hint: string) => sendMessage(chatId, hint);
+  switch (pending.key) {
+    case "allow": {
+      const m = /^(add|del)\s+(.+)$/i.exec(text.trim());
+      if (!m) {
+        await fail("Send: `add domain.com` or `del domain.com`");
+        return true;
+      }
+      const domain = m[2].toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+      const list = m[1].toLowerCase() === "add"
+        ? [...new Set([...g.settings.allowlist, domain])]
+        : g.settings.allowlist.filter((d) => d !== domain);
+      await saveGroup(pending.chatId, { allowlist: list });
+      break;
+    }
+    case "flood": {
+      const m = /^(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)$/.exec(text.trim());
+      if (!m) {
+        await fail("Send like: `5/10/10` (max/msgs per secs/mute minutes)");
+        return true;
+      }
+      await saveGroup(pending.chatId, { floodMax: Number(m[1]), floodSecs: Number(m[2]), floodMuteMin: Number(m[3]) });
+      break;
+    }
+    case "words": {
+      const m = /^(add|del|list)\s*(.*)$/i.exec(text.trim());
+      if (!m) {
+        await fail("Send: `add word`, `del word`, or `list`");
+        return true;
+      }
+      if (m[1].toLowerCase() === "list") {
+        await sendMessage(chatId, `🚫 Blocked words: ${g.settings.words.join(", ") || "none"}`);
+        return true;
+      }
+      const word = m[2].toLowerCase();
+      if (!word) {
+        await fail("Send: `add word` or `del word`");
+        return true;
+      }
+      const words = m[1].toLowerCase() === "add"
+        ? [...new Set([...g.settings.words, word])]
+        : g.settings.words.filter((w) => w !== word);
+      await saveGroup(pending.chatId, { words });
+      break;
+    }
+    case "welcome":
+      await saveGroup(pending.chatId, { welcome: text.slice(0, 500) });
+      break;
+    case "rules":
+      await saveGroup(pending.chatId, { rules: text.slice(0, 1000) });
+      break;
+    case "ladder": {
+      const m = /^(\d+)\s*\/\s*(\d+)$/.exec(text.trim());
+      if (!m || Number(m[1]) >= Number(m[2])) {
+        await fail("Send like: `3/5` (mute count smaller than ban count)");
+        return true;
+      }
+      await saveGroup(pending.chatId, { warnMuteAt: Number(m[1]), warnBanAt: Number(m[2]) });
+      break;
+    }
+    case "night": {
+      if (text.trim().toLowerCase() === "off") {
+        await saveGroup(pending.chatId, { nightStart: "", nightEnd: "" });
+        break;
+      }
+      const m = /^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/.exec(text.trim());
+      if (!m) {
+        await fail("Send like `22:00-06:00` (UTC) or `off`");
+        return true;
+      }
+      await saveGroup(pending.chatId, { nightStart: m[1], nightEnd: m[2] });
+      break;
+    }
+    case "log":
+      await saveGroup(pending.chatId, { logChannel: text.trim().toLowerCase() === "off" ? "" : text.trim().replace(/^@/, "") });
+      break;
+    default:
+      state.groupSetup = undefined;
+      await persist();
+      return true;
+  }
+  await logMod(pending.chatId, "gset", "", tgId, `${pending.key} (dm)`);
+  state.groupSetup = undefined;
+  await persist();
+  await openGroupDM(chatId, tgId, pending.chatId);
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -409,12 +744,12 @@ async function handleGroupCommand(
   if (command === "gsettings" || command === "help_group") {
     await sendMessage(
       cid,
-      `⚙️ *Group settings*\n\nLinks: ${settings.links} (allow: ${settings.allowlist.slice(0, 6).join(", ") || "none"})\nForwards: ${settings.forwardsBlocked ? "blocked" : "allowed"} • Files: ${settings.filesBlocked ? "blocked" : "allowed"}\nFlood: ${settings.floodMax}/${settings.floodSecs}s → mute ${settings.floodMuteMin}m\nWords: ${settings.words.length} blocked • Captcha: ${settings.captcha ? `on (${settings.captchaSecs}s)` : "off"}\nWarn ladder: ${settings.warnMuteAt}→mute, ${settings.warnBanAt}→ban\nNight: ${settings.nightStart && settings.nightEnd ? `${settings.nightStart}–${settings.nightEnd} UTC` : "off"}\nLog channel: ${settings.logChannel || "off"}\n\nMod: /warn /mute /unmute /ban /unban /purge /slowmode /lock /unlock /pin /stats /blocked?\nUtil: /rules /id /info /report /filters /giveaway /gappeal`,
+      `⚙️ *Group Manager*\n\nStatus: ${settings.enabled !== false ? "🟢 ON" : "🔴 OFF"}\n\n🔒 Settings live *privately in my DM* so spammers can't read the rules: open @MeetzoExclusiveBot → /groups → tap this group.\n\n*Here in group:* /warn /mute /unmute /ban /unban /purge /slowmode /lock /unlock /pin /stats\n*Everyone:* /rules /id /info /report /filters /giveaway /gappeal`,
     );
     return;
   }
   if (command === "gset") {
-    await handleGset(cid, from, args, settings, chatId);
+    await sendMessage(cid, "🔒 Settings moved to my DM (keeps filter rules hidden from spammers): open @MeetzoExclusiveBot → /groups → tap this group.");
     return;
   }
   if (command === "warn") {
@@ -575,130 +910,6 @@ function fmtDur(secs: number): string {
   if (secs < 3600) return `${Math.round(secs / 60)} min`;
   if (secs < 86400) return `${Math.round(secs / 3600)} h`;
   return `${Math.round(secs / 86400)} days`;
-}
-
-// ---------------------------------------------------------------------------
-// /gset key-value config
-// ---------------------------------------------------------------------------
-
-async function handleGset(chatId: number, from: TelegramUser, args: string, settings: GroupSettings, chatIdStr: string): Promise<void> {
-  const [keyRaw, ...rest] = args.split(/\s+/);
-  const key = (keyRaw || "").toLowerCase();
-  const value = rest.join(" ").trim();
-
-  const save = async (patch: Partial<GroupSettings>, note: string) => {
-    const next = await saveGroup(chatIdStr, patch);
-    await logMod(chatIdStr, "gset", "", String(from.id), `${key}=${value}`.slice(0, 200));
-    await sendMessage(chatId, `✅ ${note}\nCurrent: ${summarizeSetting(key, next)}`);
-  };
-
-  switch (key) {
-    case "links":
-      if (value !== "strict" && value !== "off") {
-        await sendMessage(chatId, "Usage: /gset links strict|off");
-        return;
-      }
-      await save({ links: value }, `Link firewall ${value === "strict" ? "ON — all links except allowlist are deleted" : "OFF"}.`);
-      return;
-    case "allowlist": {
-      const [op, ...domParts] = value.split(/\s+/);
-      const domain = domParts.join(" ").toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-      if (op === "list" || !op) {
-        await sendMessage(chatId, `✅ Allowed: ${settings.allowlist.join(", ") || "none"}`);
-        return;
-      }
-      if ((op === "add" || op === "del") && domain) {
-        const list = op === "add"
-          ? [...new Set([...settings.allowlist, domain])]
-          : settings.allowlist.filter((d) => d !== domain);
-        await save({ allowlist: list }, `Allowlist ${op === "add" ? "added" : "removed"}: ${domain}`);
-        return;
-      }
-      await sendMessage(chatId, "Usage: /gset allowlist add|del|list <domain>");
-      return;
-    }
-    case "flood": {
-      const m = /^(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)$/.exec(value);
-      if (!m) {
-        await sendMessage(chatId, "Usage: /gset flood <max>/<secs>/<muteMin> — e.g. 5/10/10");
-        return;
-      }
-      await save({ floodMax: Number(m[1]), floodSecs: Number(m[2]), floodMuteMin: Number(m[3]) }, `Flood: ${m[1]} msgs / ${m[2]}s → mute ${m[3]}m.`);
-      return;
-    }
-    case "forwards":
-    case "files":
-    case "captcha": {
-      if (value !== "on" && value !== "off") {
-        await sendMessage(chatId, `Usage: /gset ${key} on|off`);
-        return;
-      }
-      const patch = key === "forwards" ? { forwardsBlocked: value === "on" }
-        : key === "files" ? { filesBlocked: value === "on" }
-        : { captcha: value === "on" };
-      await save(patch, `${key} ${value}.`);
-      return;
-    }
-    case "words": {
-      const [op, ...wParts] = value.split(/\s+/);
-      const word = wParts.join(" ").toLowerCase();
-      if (op === "list" || !op) {
-        await sendMessage(chatId, `🚫 Blocked words: ${settings.words.join(", ") || "none"}`);
-        return;
-      }
-      if ((op === "add" || op === "del") && word) {
-        const words = op === "add" ? [...new Set([...settings.words, word])] : settings.words.filter((w) => w !== word);
-        await save({ words }, `Words ${op === "add" ? "added" : "removed"}: ${word}`);
-        return;
-      }
-      await sendMessage(chatId, "Usage: /gset words add|del|list <word>");
-      return;
-    }
-    case "welcome":
-      await save({ welcome: value.slice(0, 500) || DEFAULT_GROUP_SETTINGS.welcome }, "Welcome message updated.");
-      return;
-    case "rules":
-      await save({ rules: value.slice(0, 1000) || DEFAULT_GROUP_SETTINGS.rules }, "Rules updated. Members see them with /rules.");
-      return;
-    case "warnmute":
-    case "warnban": {
-      const n = Number(value);
-      if (!Number.isInteger(n) || n < 1 || n > 20) {
-        await sendMessage(chatId, `Usage: /gset ${key} <1-20>`);
-        return;
-      }
-      await save(key === "warnmute" ? { warnMuteAt: n } : { warnBanAt: n }, `Warn ladder: mute at ${key === "warnmute" ? n : settings.warnMuteAt}, ban at ${key === "warnban" ? n : settings.warnBanAt}.`);
-      return;
-    }
-    case "night": {
-      if (value.toLowerCase() === "off") {
-        await save({ nightStart: "", nightEnd: "" }, "Night mode off.");
-        return;
-      }
-      const m = /^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/.exec(value);
-      if (!m) {
-        await sendMessage(chatId, "Usage: /gset night HH:MM-HH:MM (UTC) or /gset night off — e.g. 22:00-06:00");
-        return;
-      }
-      await save({ nightStart: m[1], nightEnd: m[2] }, `Night lock ${m[1]}–${m[2]} UTC (cron checks every 2 min).`);
-      return;
-    }
-    case "log":
-      await save({ logChannel: value.replace(/^@/, "") }, value ? `Log channel set: ${value}` : "Log channel off.");
-      return;
-    default:
-      await sendMessage(chatId, "Keys: links, allowlist, flood, forwards, files, captcha, words, welcome, rules, warnmute, warnban, night, log.\nE.g. /gset links strict");
-      return;
-  }
-}
-
-function summarizeSetting(key: string, s: GroupSettings): string {
-  switch (key) {
-    case "links": return `${s.links} (allow: ${s.allowlist.join(", ") || "none"})`;
-    case "flood": return `${s.floodMax}/${s.floodSecs}s mute ${s.floodMuteMin}m`;
-    case "night": return s.nightStart ? `${s.nightStart}-${s.nightEnd} UTC` : "off";
-    default: return "saved";
-  }
 }
 
 // ---------------------------------------------------------------------------
