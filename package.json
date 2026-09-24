@@ -1,7 +1,7 @@
 {
   "name": "meetzo-monorepo",
   "private": true,
-  "version": "2.3.2",
+  "version": "2.11.2",
   "scripts": {
     "dev": "npm run dev --prefix meetzo",
     "build": "npm run build --prefix meetzo",

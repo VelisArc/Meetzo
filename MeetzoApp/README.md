@@ -47,10 +47,10 @@ npm install
 npx wrangler dev
 ```
 
-For Cloudflare Chat Worker:
+For Cloudflare Chat Worker (run from the repo root — uses the root `wrangler.toml`):
 
 ```powershell
-cd ../cloudflare
+cd ../..
 npx wrangler dev
 ```
 
@@ -66,5 +66,5 @@ npx wrangler d1 migrations apply meetzo-db --remote
 ## Deployment
 
 - **Cloudflare API Worker:** `cd cloudflare/api && npx wrangler deploy`
-- **Cloudflare Chat Worker:** `cd cloudflare && npx wrangler deploy`
+- **Cloudflare Chat Worker (run from repo root):** `npx wrangler deploy`
 - **Next.js Web App:** Deploy to Vercel or any Node-capable host with environment variables set from `.env`.

@@ -25,3 +25,6 @@ MeetzoApp/ios/App/App/build/
 MeetzoApp/ios/DerivedData/
 *.jks
 *.keystore
+
+# Personal cleanup config (contains account emails/UIDs — never commit)
+keep-users.txt

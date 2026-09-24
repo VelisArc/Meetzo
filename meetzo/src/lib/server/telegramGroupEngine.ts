@@ -33,7 +33,6 @@ import {
   clearCaptcha,
   logMod,
   getModLog,
-  DEFAULT_GROUP_SETTINGS,
   type GroupSettings,
 } from "@/lib/server/telegramGroupStore";
 import { checkSpam, checkFlood, type GroupMessageLike } from "@/lib/server/telegramGroupGuard";
@@ -295,11 +294,6 @@ async function handleGroupCallback(query: { id: string; from: TelegramUser; mess
 // DM Config Center — full group setup inside the bot chat (never in-group,
 // so spammers can never read filter rules). Called from the dating engine.
 // ---------------------------------------------------------------------------
-
-async function dmTitle(chatId: string, settings: GroupSettings): Promise<string> {
-  const g = await getGroup(chatId);
-  return g.title || `Group ${chatId}`;
-}
 
 export async function cmdGroupsDM(chatId: number, tgId: string): Promise<void> {
   const { getBotState, setBotState } = await import("@/lib/server/telegramAccount");
@@ -635,12 +629,6 @@ function parseDuration(raw: string): number | null {
   const unit = (m[2] || "m").toLowerCase();
   const mult = unit === "s" ? 1 : unit === "h" ? 3600 : unit === "d" ? 86400 : 60;
   return Math.max(60, Math.min(30 * 86400, n * mult));
-}
-
-function fmtDuration(secs: number): string {
-  if (secs < 3600) return `${Math.round(secs / 60)} min`;
-  if (secs < 86400) return `${Math.round(secs / 3600)} h`;
-  return `${Math.round(secs / 86400)} days`;
 }
 
 async function mirrorLog(chatId: string, settings: GroupSettings, text: string): Promise<void> {

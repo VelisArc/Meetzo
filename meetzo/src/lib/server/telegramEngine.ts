@@ -110,12 +110,16 @@ function draftFromProfile(p: BotProfile): OnboardingDraft {
     ageMin: p.ageMin ?? undefined,
     ageMax: p.ageMax ?? undefined,
     city: p.city || p.location || undefined,
+    location: p.location || undefined,
     latitude: p.latitude,
     longitude: p.longitude,
     photos: p.photos ? [...p.photos] : [],
     bio: p.bio || undefined,
     interests: p.interests ? [...p.interests] : [],
     favorites: p.favorites ? [...p.favorites] : [],
+    languages: p.languages ? [...p.languages] : [],
+    occupation: p.occupation || undefined,
+    education: p.education || undefined,
     telegramVisible: p.telegramVisible ?? true,
   };
 }
@@ -466,7 +470,6 @@ async function handleCommand(
   command: string,
   _raw: string,
 ): Promise<void> {
-  const telegramId = String(from.id);
   switch (command) {
     case "start":
       await cmdStart(chatId, from, state);
@@ -1391,11 +1394,11 @@ async function handleIncomingLocation(chatId: number, state: BotState, lat: numb
 
 const MAP_PIN_GUIDE = "Tap the 📍 button below — Telegram opens its map. *Drag the pin to your exact place*, then tap *Send Selected Location*. That point is saved as your location.";
 
-async function stepLocationText(chatId: number, state: BotState): Promise<void> {
+async function stepLocationText(chatId: number, _state: BotState): Promise<void> {
   await sendMessage(chatId, `Typed locations are not accepted — I need an exact map point.\n\n${MAP_PIN_GUIDE}`);
 }
 
-async function editLocationText(chatId: number, state: BotState): Promise<void> {
+async function editLocationText(chatId: number, _state: BotState): Promise<void> {
   await sendMessage(chatId, `Typed locations are not accepted — I need an exact map point.\n\n${MAP_PIN_GUIDE}`);
 }
 
@@ -1894,7 +1897,7 @@ async function cmdDaily(chatId: number, state: BotState): Promise<void> {
   }
 }
 
-async function cmdSettings(chatId: number, state: BotState): Promise<void> {
+async function cmdSettings(chatId: number, _state: BotState): Promise<void> {
   await sendMessage(chatId, "⚙️ *Settings*\n\nUse /edit for profile and contact visibility. Use /filters for discovery preferences. Use /privacy for data controls.", inlineKeyboard([
     [{ text: "✏️ Edit profile", callback_data: "edit_menu" }],
     [{ text: "🎛️ Edit filters", callback_data: "filters_menu" }],

@@ -14,7 +14,8 @@ Meetzo/
 ├── MeetzoApp/          # 📱 Native Mobile Application (Capacitor Android & iOS)
 ├── cloudflare/         # ⚡ Edge Backend (Cloudflare D1, R2, and Workers)
 │   ├── api/            # REST API Worker (meetzo-api)
-│   └── chat-edge/      # Real-time WebSocket Worker (meetzo-chat-edge)
+│   └── chat-worker.mjs # Real-time WebSocket Worker (meetzo-chat-edge, Durable Objects)
+├── wrangler.toml       # Chat worker deploy config (used from repo root)
 └── CHANGELOG.md        # Version history & release notes
 ```
 
@@ -82,15 +83,15 @@ Meetzo/
 ### 3. `cloudflare` (Serverless Edge Backend)
 * **Workers:**
   * `meetzo-api` (`cloudflare/api/worker.ts`): REST API handling profiles, swipes, matches, photos (Cloudflare R2), and D1 SQLite.
-  * `meetzo-chat-edge` (`cloudflare/chat-edge/`): Cloudflare Durable Objects WebSocket worker for real-time instant messaging, typing indicators, and presence.
+  * `meetzo-chat-edge` (`cloudflare/chat-worker.mjs`, configured by the root `wrangler.toml`): Cloudflare Durable Objects WebSocket worker for real-time instant messaging, typing indicators, and presence.
 * **Deployment:**
   ```bash
   # Deploy REST API Worker
   cd cloudflare/api
   npx wrangler deploy
 
-  # Deploy Chat WebSocket Worker
-  cd cloudflare/chat-edge
+  # Deploy Chat WebSocket Worker (back to repo root — uses the root wrangler.toml)
+  cd ../..
   npx wrangler deploy
   ```
 
@@ -107,5 +108,5 @@ Both `meetzo` and `MeetzoApp` require a `.env` file containing:
 ---
 
 ## 🏷️ Versioning
-* Current Version: **v2.3.2**
+* Current Version: **v2.11.2**
 * Refer to [`CHANGELOG.md`](./CHANGELOG.md) for full revision history.

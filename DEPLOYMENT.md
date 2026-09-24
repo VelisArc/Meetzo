@@ -2,7 +2,7 @@
 
 This release is prepared for a Cloudflare-first production setup:
 
-- `ws.meetzo.online` -> Cloudflare Worker + Durable Object realtime service
+- `meetzo-chat-edge.gamermanoj1432.workers.dev` (optional custom domain: `ws.meetzo.online`) -> Cloudflare Worker + Durable Object realtime service
 - `meetzo.online` -> Next.js app on a Node-capable host behind Cloudflare
 
 ## Why not pure Cloudflare Pages for the whole app?
@@ -13,15 +13,15 @@ realtime layer runs on the Cloudflare chat edge.
 
 ## Files that matter for deployment
 
-- realtime worker: [`cloudflare/chat-worker.mjs`](/c:/Users/Mangal/Downloads/Meetzo/cloudflare/chat-worker.mjs)
-- worker config: [`wrangler.toml`](/c:/Users/Mangal/Downloads/Meetzo/wrangler.toml)
-- main app env template: [`meetzo/.env.example`](/c:/Users/Mangal/Downloads/Meetzo/meetzo/.env.example)
-- app deployment defaults: [`meetzo/README.md`](/c:/Users/Mangal/Downloads/Meetzo/meetzo/README.md)
+- realtime worker: [`cloudflare/chat-worker.mjs`](./cloudflare/chat-worker.mjs)
+- worker config: [`wrangler.toml`](./wrangler.toml)
+- main app env template: [`meetzo/.env.example`](./meetzo/.env.example)
+- app deployment defaults: [`meetzo/README.md`](./meetzo/README.md)
 
 ## Prerequisites
 
 1. Cloudflare account with your domain added.
-2. `meetzo.online` and `ws.meetzo.online` managed in Cloudflare DNS.
+2. `meetzo.online` managed in Cloudflare DNS. The chat worker also works on its default `*.workers.dev` URL; add a custom domain (`ws.meetzo.online`) only if you want one — see Step 4.
 3. Node.js `22.x` available for the main app host.
 4. A Node-capable host for the Next.js app.
 5. Firebase and Razorpay production credentials ready.
@@ -58,18 +58,21 @@ This deploys:
 
 ## Step 4: Bind custom domain for realtime
 
-In Cloudflare dashboard:
+Optional — the worker is already reachable at its default
+`https://meetzo-chat-edge.gamermanoj1432.workers.dev` URL. To bind a custom
+domain instead:
 
 1. Open `Workers & Pages`.
-2. Open worker `meetzo-realtime-edge`.
+2. Open worker `meetzo-chat-edge`.
 3. Go to `Settings` -> `Domains & Routes`.
-4. Add custom domain or route for `ws.meetzo.online`.
-5. Make sure requests to `/realtime` and `/health` reach the worker.
+4. Add a custom domain (e.g. `ws.meetzo.online`).
+5. Make sure requests to `/chat` (WebSocket) and `/health` reach the worker.
 
-Expected health URL:
+Expected health URLs:
 
 ```text
-https://ws.meetzo.online/health
+https://meetzo-chat-edge.gamermanoj1432.workers.dev/health
+https://ws.meetzo.online/health            (only if the custom domain is bound)
 ```
 
 ## Step 5: Configure the main Next.js app environment
@@ -78,20 +81,21 @@ Set these values on your Node-capable app host:
 
 ```env
 NEXT_PUBLIC_SITE_URL=https://meetzo.online
-NEXT_PUBLIC_SOCKET_URL=wss://ws.meetzo.online/realtime
+NEXT_PUBLIC_SOCKET_URL=wss://meetzo-chat-edge.gamermanoj1432.workers.dev/chat
+NEXT_PUBLIC_API_URL=https://meetzo-api.gamermanoj1432.workers.dev
 NEXT_PUBLIC_FIREBASE_API_KEY=...
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
 NEXT_PUBLIC_FIREBASE_APP_ID=...
-NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
 NEXT_PUBLIC_RAZORPAY_KEY_ID=...
 RAZORPAY_KEY_SECRET=...
-FACE_VERIFICATION_PROVIDER=local_media_similarity
-FACE_VERIFICATION_ENDPOINT=
-FACE_VERIFICATION_API_KEY=
+INTERNAL_SECRET=...
 ```
+
+For the complete list (OTP email, web push, admin UIDs, Telegram bot),
+copy [`meetzo/.env.example`](./meetzo/.env.example).
 
 ## Step 6: Deploy the main app
 
@@ -112,8 +116,8 @@ Point `meetzo.online` to that host through Cloudflare DNS.
 Confirm:
 
 - `meetzo.online` opens the app
-- `ws.meetzo.online/health` returns JSON
-- browser websocket connections go to `wss://ws.meetzo.online/realtime`
+- `meetzo-chat-edge.gamermanoj1432.workers.dev/health` returns JSON
+- browser websocket connections go to `wss://meetzo-chat-edge.gamermanoj1432.workers.dev/chat` (or the custom domain if one is bound)
 
 ## Step 8: Release verification checklist
 
@@ -129,7 +133,7 @@ Run these checks after production deploy:
 
 ## Step 9: Monitoring
 
-Realtime worker logs:
+Realtime worker logs (from the repo root — uses the root `wrangler.toml`):
 
 ```powershell
 npx wrangler tail
@@ -214,7 +218,7 @@ If realtime issues appear after deploy:
 
 1. Re-deploy the previous worker version from Cloudflare dashboard or Wrangler history.
 2. Keep `NEXT_PUBLIC_SOCKET_URL` pointed to the known good realtime endpoint.
-3. Re-test `/chat/text` and `/chat/video`.
+3. Re-test the `/chat` WebSocket: messaging, typing, and call signaling.
 
 ## Release status
 

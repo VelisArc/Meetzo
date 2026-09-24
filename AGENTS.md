@@ -56,4 +56,4 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 ## ⚡ Cloudflare Workers (`cloudflare/`)
 
 1. `cloudflare/api`: Deployed via `npx wrangler deploy` from `cloudflare/api`. Interacts with Cloudflare D1 Database and R2 storage.
-2. `cloudflare/chat-edge`: Deployed via `npx wrangler deploy` from `cloudflare/chat-edge`. Manages real-time WebSocket connections and presence.
+2. `cloudflare/chat-worker.mjs` (config: root `wrangler.toml`): Deployed via `npx wrangler deploy` from the repo root. Manages real-time WebSocket connections and presence via Durable Objects.
