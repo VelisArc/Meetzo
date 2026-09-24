@@ -2,6 +2,64 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.12.0] - 2026-09-24
+
+### 🤖 Telegram Group Manager 3.0 — multi-group, multi-account, millions-scale
+Built for fleets of groups across many admin accounts without burning Telegram
+API quota or D1 throughput per message.
+
+**Scale architecture**
+- **Admin roster cache** (`telegram_group_admins`): admin checks no longer call
+  `getChatMember` per message. In-memory (5 min) → D1 roster (10 min TTL) →
+  live refresh that writes back for every instance. Anonymous admins handled.
+- **Update dedupe** (`telegram_update_dedupe`): Telegram retries non-acked
+  updates; the webhook now processes each `update_id` exactly once (atomic
+  `INSERT OR IGNORE`). No more double warnings/captchas on retry.
+- **Night mode at O(log n)**: groups carry an indexed `night_next_flip` epoch;
+  cron scans only due rows instead of the whole table. *(Also fixes a real bug:
+  the old sweep read `settings.night.start`, but the engine stores
+  `nightStart` — night mode never actually fired.)*
+- **Batched captcha sweep**: keyset batches up to 400 kicks per run, DB writes
+  in single batch calls, Telegram calls with 429 `retry_after` awareness.
+- **Atomic stats counters** (`telegram_group_stats`): one UPSERT increment per
+  processed update — messages, commands, joins, leaves, spam blocked, flood
+  mutes, captcha pass/kick, warns, bans.
+- **Telemetry pruning**: dedupe rows (48h), join records (7d), modlog (90d)
+  and stale flood rows are purged by cron so scans stay flat.
+- **Send throttle + 429 retry** in the bot client (~1 msg/s per chat) so
+  welcome/captcha bursts never trip rate limits.
+
+**Multi-group & multi-account**
+- `/groups` is now DB-backed with paging ("▶️ More groups") — renders
+  instantly for admins managing dozens of groups, no per-group API calls.
+- Any listed admin can manage a group privately via DM (owner + roster),
+  refreshed automatically when a group is opened.
+- Groups persist `owner_id` / `gtype` / `member_count` on add for fast lists.
+
+**New protection & moderation**
+- **Federation-lite global bans**: `/gban` + `/ungban` (group creator only),
+  `/gbans` to list; enforced on messages, joins **and** join-requests in every
+  group that has federation enabled (DM toggle 🌐).
+- **Local ban registry** (`telegram_group_bans`) with `/bans` listing;
+  `/unban` clears both the Telegram ban and the registry row.
+- **Anti-raid**: rolling join-rate window (`telegram_group_joins`); when the
+  threshold trips, the captcha gate is force-enabled and admins are alerted.
+  Configurable in DM (`20/60` = 20 joins per 60s, `0/0` off).
+- **Join requests** (`chat_join_request`): gbanned users are declined, raid
+  floods are declined, everyone else auto-approved → captcha gate on join.
+- **New locks**: stickers, GIFs, voice/video notes (in addition to links,
+  forwards, files, words, scam patterns).
+- **`/kick`**, **`/admins`** (cached roster with 👑 creator), richer `/stats`
+  (live counters + member count), richer help text.
+- **Welcome placeholders**: `{name}`, `{group}`, `{count}` in custom welcomes.
+
+**Engine & worker**
+- New internal endpoints: group list (keyset paginated), roster sync/read,
+  admin-check, stats inc/read, dedupe, join-rate, bans CRUD, gban CRUD.
+- Settings writes recompute `night_next_flip`; disabled groups stay silent
+  (no shield/flood) but keep admin commands.
+- Migration `0014_telegram_groups_scale.sql` (new tables + indexes).
+
 ## [2.11.2] - 2026-09-24
 
 ### Telegram Group Manager

@@ -8,13 +8,46 @@ const BOT_TOKEN = () => {
   return token;
 };
 
+// Telegram allows ~1 message/second per chat. A tiny per-instance throttle
+// keeps bursts (welcome + captcha prompt + rules) from tripping 429s at
+// scale. In-memory: each serverless instance spaces its own sends.
+const SEND_GAP_MS = 1100;
+const lastSendAt = new Map<string, number>();
+
+async function throttleChat(chatId: number | string): Promise<void> {
+  const key = String(chatId);
+  const prev = lastSendAt.get(key) || 0;
+  const wait = prev + SEND_GAP_MS - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, 2000)));
+  lastSendAt.set(key, Date.now());
+  if (lastSendAt.size > 2000) lastSendAt.clear();
+}
+
+interface BotApiErrorBody {
+  ok?: boolean;
+  description?: string;
+  parameters?: { retry_after?: number };
+}
+
 async function botApi<T>(method: string, payload: Record<string, unknown>): Promise<T> {
-  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN()}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const data = (await res.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string } | null;
+  const doFetch = () =>
+    fetch(`https://api.telegram.org/bot${BOT_TOKEN()}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  let res = await doFetch();
+  let data = (await res.json().catch(() => null)) as (BotApiErrorBody & { result?: T }) | null;
+  // One bounded retry on rate limits: wait for Telegram's retry_after (≤3s
+  // in the webhook path — anything longer is re-driven by Telegram itself).
+  if (res.status === 429) {
+    const wait = Math.min(Number(data?.parameters?.retry_after || 0), 3);
+    if (wait > 0) {
+      await new Promise((r) => setTimeout(r, wait * 1000));
+      res = await doFetch();
+      data = (await res.json().catch(() => null)) as (BotApiErrorBody & { result?: T }) | null;
+    }
+  }
   if (!res.ok || !data?.ok) {
     throw new Error(`Telegram ${method} failed: ${data?.description || res.status}`);
   }
@@ -57,11 +90,16 @@ export interface TelegramMessage {
   message_id: number;
   chat: { id: number; type?: string; title?: string };
   from?: TelegramUser & { is_bot?: boolean };
+  sender_chat?: { id: number; title?: string };
   text?: string;
   caption?: string;
   photo?: TelegramPhotoSize[];
   location?: TelegramLocation;
   document?: { file_name?: string; mime_type?: string };
+  sticker?: { emoji?: string; set_name?: string; is_animated?: boolean };
+  animation?: { file_name?: string; mime_type?: string };
+  voice?: { duration?: number };
+  video_note?: { duration?: number };
   entities?: TelegramEntity[];
   caption_entities?: TelegramEntity[];
   reply_to_message?: TelegramMessage;
@@ -86,11 +124,19 @@ export interface TelegramChatMemberUpdate {
   new_chat_member?: { status?: string; user?: TelegramUser & { is_bot?: boolean } };
 }
 
+export interface TelegramJoinRequest {
+  chat: { id: number; type?: string; title?: string };
+  from: TelegramUser;
+  user_chat_id: number;
+  date?: number;
+}
+
 export interface TelegramUpdate {
   update_id: number;
   message?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
   my_chat_member?: TelegramChatMemberUpdate;
+  chat_join_request?: TelegramJoinRequest;
 }
 
 // ---------------------------------------------------------------------------
@@ -141,6 +187,7 @@ export async function sendMessage(
   replyMarkup?: Record<string, unknown>,
 ): Promise<number | null> {
   try {
+    await throttleChat(chatId);
     const msg = await botApi<{ message_id: number }>("sendMessage", {
       chat_id: chatId,
       text: text.slice(0, 4000),
@@ -160,6 +207,7 @@ export async function sendPhoto(
   replyMarkup?: Record<string, unknown>,
 ): Promise<number | null> {
   try {
+    await throttleChat(chatId);
     const msg = await botApi<{ message_id: number }>("sendPhoto", {
       chat_id: chatId,
       photo: photoUrl,
@@ -181,6 +229,7 @@ export async function sendMediaGroup(chatId: number, photoUrls: string[], captio
     ...(i === 0 ? { caption: caption.slice(0, 1024) } : {}),
   }));
   try {
+    await throttleChat(chatId);
     await botApi("sendMediaGroup", { chat_id: chatId, media });
   } catch (err) {
     console.error("Telegram sendMediaGroup failed:", err);
@@ -190,6 +239,7 @@ export async function sendMediaGroup(chatId: number, photoUrls: string[], captio
 
 export async function copyChatMessage(toChatId: number, fromChatId: number, messageId: number, caption?: string): Promise<boolean> {
   try {
+    await throttleChat(toChatId);
     await botApi("copyMessage", {
       chat_id: toChatId,
       from_chat_id: fromChatId,
@@ -219,6 +269,7 @@ export async function setDeliveredReaction(chatId: number, messageId: number): P
 
 export async function forwardChatMessage(toChatId: number, fromChatId: number, messageId: number): Promise<boolean> {
   try {
+    await throttleChat(toChatId);
     await botApi("forwardMessage", { chat_id: toChatId, from_chat_id: fromChatId, message_id: messageId });
     return true;
   } catch (err) {
@@ -249,6 +300,24 @@ export async function getChatAdmins(chatId: number | string): Promise<{ id: numb
   try {
     const list = await botApi<{ user: { id: number; username?: string; first_name?: string; is_bot?: boolean } }[]>("getChatAdministrators", { chat_id: chatId });
     return (list || []).filter((a) => !a.user.is_bot).map((a) => ({ id: a.user.id, username: a.user.username, firstName: a.user.first_name || "" }));
+  } catch {
+    return [];
+  }
+}
+
+// Full roster for the cached admin table (includes status + bot flag).
+export async function getChatAdminsDetailed(
+  chatId: number | string,
+): Promise<{ id: number; status: string; firstName: string; username: string; isBot: boolean }[]> {
+  try {
+    const list = await botApi<{ status?: string; user: { id: number; username?: string; first_name?: string; is_bot?: boolean } }[]>("getChatAdministrators", { chat_id: chatId });
+    return (list || []).map((a) => ({
+      id: a.user.id,
+      status: a.status || "administrator",
+      firstName: a.user.first_name || "",
+      username: a.user.username || "",
+      isBot: Boolean(a.user.is_bot),
+    }));
   } catch {
     return [];
   }
@@ -285,6 +354,24 @@ export async function restrictChatUser(chatId: number | string, userId: number, 
 export async function banChatUser(chatId: number | string, userId: number): Promise<boolean> {
   try {
     await botApi("banChatMember", { chat_id: chatId, user_id: userId });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function approveChatJoinRequest(chatId: number | string, userId: number): Promise<boolean> {
+  try {
+    await botApi("approveChatJoinRequest", { chat_id: chatId, user_id: userId });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function declineChatJoinRequest(chatId: number | string, userId: number): Promise<boolean> {
+  try {
+    await botApi("declineChatJoinRequest", { chat_id: chatId, user_id: userId });
     return true;
   } catch {
     return false;

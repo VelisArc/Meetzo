@@ -108,5 +108,5 @@ Both `meetzo` and `MeetzoApp` require a `.env` file containing:
 ---
 
 ## 🏷️ Versioning
-* Current Version: **v2.11.2**
+* Current Version: **v2.12.0**
 * Refer to [`CHANGELOG.md`](./CHANGELOG.md) for full revision history.

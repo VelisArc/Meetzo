@@ -13,6 +13,10 @@ export interface GroupMessageLike {
   forward_from?: unknown;
   forward_from_chat?: unknown;
   document?: { file_name?: string; mime_type?: string };
+  sticker?: { emoji?: string; set_name?: string };
+  animation?: unknown;
+  voice?: unknown;
+  video_note?: unknown;
 }
 
 const SHORTENERS = new Set([
@@ -80,7 +84,7 @@ export function hasExecutable(msg: GroupMessageLike): boolean {
 export interface SpamVerdict {
   spam: boolean;
   reason: string;
-  kind: "link" | "shortener" | "forward" | "file" | "words" | "scam" | "clean";
+  kind: "link" | "shortener" | "forward" | "file" | "words" | "scam" | "sticker" | "gif" | "voice" | "clean";
   detail: string;
 }
 
@@ -96,6 +100,18 @@ export function checkSpam(msg: GroupMessageLike, settings: GroupSettings): SpamV
 
   if (settings.filesBlocked && hasExecutable(msg)) {
     return { spam: true, reason: "Executable files are blocked for safety.", kind: "file", detail: msg.document?.file_name || "file" };
+  }
+
+  if (settings.stickersBlocked && msg.sticker) {
+    return { spam: true, reason: "Stickers are not allowed in this group.", kind: "sticker", detail: msg.sticker.set_name || msg.sticker.emoji || "sticker" };
+  }
+
+  if (settings.gifsBlocked && msg.animation) {
+    return { spam: true, reason: "GIFs are not allowed in this group.", kind: "gif", detail: "animation" };
+  }
+
+  if (settings.voiceBlocked && (msg.voice || msg.video_note)) {
+    return { spam: true, reason: "Voice/video notes are not allowed in this group.", kind: "voice", detail: "voice" };
   }
 
   const urls = extractUrls(msg);
