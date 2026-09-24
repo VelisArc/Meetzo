@@ -1665,6 +1665,133 @@ export default {
         return json({ chatId, senderName }, 200, origin);
       }
 
+      // ── Internal: Telegram group manager (any group, dating-independent)
+      if (method === "GET" && path === "/api/internal/telegram-group") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const chatId = (url.searchParams.get("chatId") || "").trim();
+        if (!chatId) return err("chatId required", 400, origin);
+        const r = await env.DB.prepare("SELECT title, settings FROM telegram_groups WHERE chat_id = ?").bind(chatId).first<{ title: string; settings: string }>();
+        if (!r) return json({ found: false }, 200, origin);
+        let settings: Record<string, unknown> = {};
+        try { settings = JSON.parse(r.settings) as Record<string, unknown>; } catch { /* corrupted -> defaults */ }
+        return json({ found: true, title: r.title, settings }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/internal/telegram-group") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { chatId?: string; title?: string; patch?: Record<string, unknown>; replace?: boolean };
+        const chatId = (body.chatId || "").trim();
+        if (!chatId) return err("chatId required", 400, origin);
+        let settings: Record<string, unknown> = {};
+        if (!body.replace) {
+          const existing = await env.DB.prepare("SELECT settings FROM telegram_groups WHERE chat_id = ?").bind(chatId).first<{ settings: string }>();
+          if (existing) {
+            try { settings = JSON.parse(existing.settings) as Record<string, unknown>; } catch { /* reset */ }
+          }
+        }
+        if (body.patch && typeof body.patch === "object") settings = { ...settings, ...body.patch };
+        await env.DB.prepare(
+          "INSERT INTO telegram_groups (chat_id, title, settings, updated_at) VALUES (?, ?, ?, ?) " +
+          "ON CONFLICT(chat_id) DO UPDATE SET title = excluded.title, settings = excluded.settings, updated_at = excluded.updated_at"
+        ).bind(chatId, (body.title || "").slice(0, 120), JSON.stringify(settings).slice(0, 20000), new Date().toISOString()).run();
+        return json({ ok: true, settings }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/internal/telegram-warns") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const chatId = (url.searchParams.get("chatId") || "").trim();
+        const userId = (url.searchParams.get("userId") || "").trim();
+        if (!chatId || !userId) return err("chatId and userId required", 400, origin);
+        const result = rows(await env.DB.prepare(
+          "SELECT id, reason, by_uid, created_at FROM telegram_warns WHERE chat_id = ? AND user_id = ? ORDER BY id DESC LIMIT 20"
+        ).bind(chatId, userId).all());
+        return json({ warns: result, count: result.length }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/internal/telegram-warns") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { chatId?: string; userId?: string; reason?: string; byUid?: string };
+        if (!body.chatId || !body.userId) return err("chatId and userId required", 400, origin);
+        const r = await env.DB.prepare(
+          "INSERT INTO telegram_warns (chat_id, user_id, reason, by_uid) VALUES (?, ?, ?, ?)"
+        ).bind(body.chatId, body.userId, (body.reason || "").slice(0, 200), (body.byUid || "").slice(0, 64)).run();
+        const count = await env.DB.prepare("SELECT COUNT(*) AS c FROM telegram_warns WHERE chat_id = ? AND user_id = ?").bind(body.chatId, body.userId).first<{ c: number }>();
+        return json({ ok: true, id: r.meta.last_row_id, count: count?.c || 0 }, 200, origin);
+      }
+
+      if (method === "DELETE" && path === "/api/internal/telegram-warns") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const chatId = (url.searchParams.get("chatId") || "").trim();
+        const userId = (url.searchParams.get("userId") || "").trim();
+        if (!chatId || !userId) return err("chatId and userId required", 400, origin);
+        await env.DB.prepare("DELETE FROM telegram_warns WHERE chat_id = ? AND user_id = ?").bind(chatId, userId).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/internal/telegram-flood") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const chatId = (url.searchParams.get("chatId") || "").trim();
+        const userId = (url.searchParams.get("userId") || "").trim();
+        if (!chatId || !userId) return err("chatId and userId required", 400, origin);
+        const r = await env.DB.prepare("SELECT hits FROM telegram_flood WHERE chat_id = ? AND user_id = ?").bind(chatId, userId).first<{ hits: string }>();
+        let hits: number[] = [];
+        try { const p = JSON.parse(r?.hits || "[]") as unknown; if (Array.isArray(p)) hits = p.filter((n) => typeof n === "number"); } catch { /* fresh */ }
+        return json({ hits }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/internal/telegram-flood") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { chatId?: string; userId?: string; hits?: number[] };
+        if (!body.chatId || !body.userId || !Array.isArray(body.hits)) return err("chatId, userId and hits required", 400, origin);
+        const clean = body.hits.filter((n) => typeof n === "number").slice(-20);
+        await env.DB.prepare(
+          "INSERT INTO telegram_flood (chat_id, user_id, hits) VALUES (?, ?, ?) " +
+          "ON CONFLICT(chat_id, user_id) DO UPDATE SET hits = excluded.hits"
+        ).bind(body.chatId, body.userId, JSON.stringify(clean)).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/internal/telegram-captcha") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { chatId?: string; userId?: string; msgId?: number; expiresAt?: string };
+        if (!body.chatId || !body.userId || !body.expiresAt) return err("chatId, userId and expiresAt required", 400, origin);
+        await env.DB.prepare(
+          "INSERT INTO telegram_captcha (chat_id, user_id, msg_id, expires_at) VALUES (?, ?, ?, ?) " +
+          "ON CONFLICT(chat_id, user_id) DO UPDATE SET msg_id = excluded.msg_id, expires_at = excluded.expires_at"
+        ).bind(body.chatId, body.userId, body.msgId ?? null, body.expiresAt).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "DELETE" && path === "/api/internal/telegram-captcha") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const chatId = (url.searchParams.get("chatId") || "").trim();
+        const userId = (url.searchParams.get("userId") || "").trim();
+        if (!chatId || !userId) return err("chatId and userId required", 400, origin);
+        await env.DB.prepare("DELETE FROM telegram_captcha WHERE chat_id = ? AND user_id = ?").bind(chatId, userId).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "POST" && path === "/api/internal/telegram-modlog") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const body = (await request.json()) as { chatId?: string; action?: string; targetUid?: string; byUid?: string; detail?: string };
+        if (!body.chatId || !body.action) return err("chatId and action required", 400, origin);
+        await env.DB.prepare(
+          "INSERT INTO telegram_modlog (chat_id, action, target_uid, by_uid, detail) VALUES (?, ?, ?, ?, ?)"
+        ).bind(body.chatId, body.action.slice(0, 40), (body.targetUid || "").slice(0, 64), (body.byUid || "").slice(0, 64), (body.detail || "").slice(0, 300)).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      if (method === "GET" && path === "/api/internal/telegram-modlog") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const chatId = (url.searchParams.get("chatId") || "").trim();
+        const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 10, 1), 30);
+        if (!chatId) return err("chatId required", 400, origin);
+        const result = rows(await env.DB.prepare(
+          "SELECT action, target_uid, by_uid, detail, created_at FROM telegram_modlog WHERE chat_id = ? ORDER BY id DESC LIMIT ?"
+        ).bind(chatId, limit).all());
+        return json(result, 200, origin);
+      }
+
       // Durable per-user conversation state for the chat bot.
       if (method === "GET" && path === "/api/internal/telegram-state") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
@@ -2209,4 +2336,89 @@ export default {
       return err("Internal error", 500, origin);
     }
   },
+
+  // Cron every 2 minutes (see wrangler.toml [triggers]): kick expired
+  // captcha Holds and enforce group night-mode locks. Best-effort.
+  async scheduled(event: ScheduledEvent, env: Env): Promise<void> {
+    try {
+      await sweepExpiredCaptchas(env);
+    } catch (e) {
+      console.error("[cron] captcha sweep failed", e instanceof Error ? e.message : e);
+    }
+    try {
+      await enforceNightLocks(env);
+    } catch (e) {
+      console.error("[cron] night lock failed", e instanceof Error ? e.message : e);
+    }
+  },
 };
+
+async function botApiCall(env: Env, method: string, payload: Record<string, unknown>): Promise<boolean> {
+  if (!env.TELEGRAM_BOT_TOKEN) return false;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function sweepExpiredCaptchas(env: Env): Promise<void> {
+  const expired = rows(await env.DB.prepare(
+    "SELECT chat_id, user_id, msg_id FROM telegram_captcha WHERE expires_at <= datetime('now') LIMIT 50"
+  ).all<{ chat_id: string; user_id: string; msg_id: number | null }>());
+  for (const row of expired) {
+    try {
+      await env.DB.prepare("DELETE FROM telegram_captcha WHERE chat_id = ? AND user_id = ?").bind(row.chat_id, row.user_id).run();
+      // Kick (ban + instant unban) so they can rejoin and try again.
+      await botApiCall(env, "banChatMember", { chat_id: row.chat_id, user_id: Number(row.user_id) });
+      await botApiCall(env, "unbanChatMember", { chat_id: row.chat_id, user_id: Number(row.user_id), only_if_banned: true });
+      if (row.msg_id) {
+        await botApiCall(env, "deleteMessage", { chat_id: row.chat_id, message_id: row.msg_id }).catch(() => false);
+      }
+      await env.DB.prepare(
+        "INSERT INTO telegram_modlog (chat_id, action, target_uid, detail) VALUES (?, 'captcha_kick', ?, 'verification timeout')"
+      ).bind(row.chat_id, row.user_id).run();
+    } catch { /* next row */ }
+  }
+}
+
+async function enforceNightLocks(env: Env): Promise<void> {
+  const groups = rows(await env.DB.prepare("SELECT chat_id, settings FROM telegram_groups").all<{ chat_id: string; settings: string }>());
+  const now = new Date();
+  const hhmm = `${String(now.getUTCHours()).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}`;
+  for (const g of groups) {
+    let settings: Record<string, unknown> = {};
+    try { settings = JSON.parse(g.settings) as Record<string, unknown>; } catch { continue; }
+    const night = settings.night as { start?: string; end?: string; locked?: boolean } | undefined;
+    if (!night?.start || !night?.end) continue;
+    const inWindow = night.start <= night.end
+      ? (hhmm >= night.start && hhmm < night.end)
+      : (hhmm >= night.start || hhmm < night.end);
+    if (inWindow && !night.locked) {
+      const ok = await botApiCall(env, "setChatPermissions", {
+        chat_id: g.chat_id,
+        permissions: { can_send_messages: false, can_send_media_messages: false, can_send_other_messages: false, can_add_web_page_previews: false },
+      });
+      if (ok) {
+        night.locked = true;
+        await env.DB.prepare("UPDATE telegram_groups SET settings = ?, updated_at = ? WHERE chat_id = ?")
+          .bind(JSON.stringify(settings).slice(0, 20000), new Date().toISOString(), g.chat_id).run();
+      }
+    } else if (!inWindow && night.locked) {
+      const ok = await botApiCall(env, "setChatPermissions", {
+        chat_id: g.chat_id,
+        permissions: { can_send_messages: true, can_send_media_messages: true, can_send_other_messages: true, can_add_web_page_previews: true },
+      });
+      if (ok) {
+        night.locked = false;
+        await env.DB.prepare("UPDATE telegram_groups SET settings = ?, updated_at = ? WHERE chat_id = ?")
+          .bind(JSON.stringify(settings).slice(0, 20000), new Date().toISOString(), g.chat_id).run();
+      }
+    }
+  }
+}

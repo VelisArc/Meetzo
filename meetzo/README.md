@@ -166,3 +166,25 @@ locations are not accepted. Map-pin points carry no accuracy value and are
 accepted as exact; live GPS shares must be within 1 km (same rule as the
 website). Coordinates are used only for distance. Only the typed city is
 shown to others.
+
+## Telegram Group Manager
+
+The same bot doubles as a group moderator — fully separate from dating.
+Add it to any group and make it admin (delete messages + ban users):
+
+- Anti-spam: strict link firewall with allowlist, shortener block,
+  forwarded-message block, executable block, scam patterns, custom words
+- Flood guard with auto-mute, captcha gate for newcomers (cron kicks
+  on timeout), warn ladder (mute at N, ban at M)
+- Admin tools: warn/warns/pardon, mute/unmute, ban/unban, purge,
+  slowmode, lock/unlock, pin, stats, night auto-lock
+- Member tools: report (with admin action buttons), rules, id, info,
+  auto-reply filters, giveaways, appeals
+- Per-group config via `/gsetup`, `/gsettings`, `/gset <key> <value>`;
+  action log mirrored to an optional log channel
+
+Backend: migration `0013_telegram_groups.sql`, internal
+`/api/internal/telegram-*` endpoints, and a 2-minute cron on the API
+worker (captcha kicks + night locks; needs `TELEGRAM_BOT_TOKEN` secret,
+already set). Group updates arrive on the same webhook and route to
+`meetzo/src/lib/server/telegramGroupEngine.ts`.

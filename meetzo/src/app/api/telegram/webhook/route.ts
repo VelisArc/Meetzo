@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server";
 import { handleTelegramUpdate } from "@/lib/server/telegramEngine";
+import { handleGroupUpdate } from "@/lib/server/telegramGroupEngine";
 import type { TelegramUpdate } from "@/lib/server/telegramBot";
 
 export const runtime = "nodejs";
 
-// Meetzo Telegram chat bot — pure conversation, no Mini App.
-// Every update is verified by Telegram's secret token, then handled by the
-// conversation engine (onboarding, suggestions, matches, notifications).
+// Meetzo Telegram bot: private chats go to the dating conversation engine,
+// group/supergroup updates go to the Group Manager engine (dating-independent).
+// Every update is verified by Telegram's secret token first.
+
+function isGroupUpdate(update: TelegramUpdate): boolean {
+  const chatType =
+    update.message?.chat?.type || update.callback_query?.message?.chat?.type || "";
+  return chatType === "group" || chatType === "supergroup";
+}
 
 export async function POST(request: Request) {
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
@@ -17,7 +24,11 @@ export async function POST(request: Request) {
 
   try {
     const update = (await request.json()) as TelegramUpdate;
-    await handleTelegramUpdate(update);
+    if (isGroupUpdate(update)) {
+      await handleGroupUpdate(update);
+    } else {
+      await handleTelegramUpdate(update);
+    }
   } catch (error) {
     console.error("Telegram webhook failed:", error);
   }

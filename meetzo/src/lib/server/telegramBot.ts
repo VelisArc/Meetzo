@@ -47,13 +47,29 @@ export interface TelegramUser {
   language_code?: string;
 }
 
+export interface TelegramEntity {
+  type: string;
+  url?: string;
+  user?: TelegramUser;
+}
+
 export interface TelegramMessage {
   message_id: number;
-  chat: { id: number; type?: string };
-  from?: TelegramUser;
+  chat: { id: number; type?: string; title?: string };
+  from?: TelegramUser & { is_bot?: boolean };
   text?: string;
+  caption?: string;
   photo?: TelegramPhotoSize[];
   location?: TelegramLocation;
+  document?: { file_name?: string; mime_type?: string };
+  entities?: TelegramEntity[];
+  caption_entities?: TelegramEntity[];
+  reply_to_message?: TelegramMessage;
+  new_chat_members?: (TelegramUser & { is_bot?: boolean })[];
+  left_chat_member?: TelegramUser & { is_bot?: boolean };
+  forward_origin?: unknown;
+  forward_from?: unknown;
+  forward_from_chat?: unknown;
 }
 
 export interface TelegramCallbackQuery {
@@ -112,7 +128,7 @@ export const BTN_CANCEL = "/cancel";
 // ---------------------------------------------------------------------------
 
 export async function sendMessage(
-  chatId: number,
+  chatId: number | string,
   text: string,
   replyMarkup?: Record<string, unknown>,
 ): Promise<number | null> {
@@ -200,6 +216,122 @@ export async function forwardChatMessage(toChatId: number, fromChatId: number, m
   } catch (err) {
     console.error("Telegram forwardMessage failed:", err);
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Group management helpers (bot must be group admin for these)
+// ---------------------------------------------------------------------------
+
+export async function getChatMemberStatus(chatId: number | string, userId: number): Promise<string | null> {
+  try {
+    const m = await botApi<{ status?: string }>("getChatMember", { chat_id: chatId, user_id: userId });
+    return m.status || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function isGroupAdmin(chatId: number | string, userId: number): Promise<boolean> {
+  const status = await getChatMemberStatus(chatId, userId);
+  return status === "creator" || status === "administrator";
+}
+
+export async function getChatAdmins(chatId: number | string): Promise<{ id: number; username?: string; firstName: string }[]> {
+  try {
+    const list = await botApi<{ user: { id: number; username?: string; first_name?: string; is_bot?: boolean } }[]>("getChatAdministrators", { chat_id: chatId });
+    return (list || []).filter((a) => !a.user.is_bot).map((a) => ({ id: a.user.id, username: a.user.username, firstName: a.user.first_name || "" }));
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteChatMessage(chatId: number | string, messageId: number): Promise<boolean> {
+  try {
+    await botApi("deleteMessage", { chat_id: chatId, message_id: messageId });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function restrictChatUser(chatId: number | string, userId: number, opts: { sendMessages?: boolean; until?: number } = {}): Promise<boolean> {
+  try {
+    await botApi("restrictChatMember", {
+      chat_id: chatId,
+      user_id: userId,
+      permissions: {
+        can_send_messages: opts.sendMessages !== false,
+        can_send_media_messages: opts.sendMessages !== false,
+        can_send_other_messages: opts.sendMessages !== false,
+        can_add_web_page_previews: opts.sendMessages !== false,
+      },
+      ...(opts.until ? { until_date: opts.until } : {}),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function banChatUser(chatId: number | string, userId: number): Promise<boolean> {
+  try {
+    await botApi("banChatMember", { chat_id: chatId, user_id: userId });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function unbanChatUser(chatId: number | string, userId: number): Promise<boolean> {
+  try {
+    await botApi("unbanChatMember", { chat_id: chatId, user_id: userId, only_if_banned: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function pinChatMessage(chatId: number | string, messageId: number): Promise<boolean> {
+  try {
+    await botApi("pinChatMessage", { chat_id: chatId, message_id: messageId });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function setChatSlowMode(chatId: number | string, seconds: number): Promise<boolean> {
+  try {
+    await botApi("setChatSlowModeDelay", { chat_id: chatId, slow_mode_delay: Math.max(0, Math.min(3600, seconds)) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface ChatPermissions {
+  can_send_messages?: boolean;
+  can_send_media_messages?: boolean;
+  can_send_other_messages?: boolean;
+  can_add_web_page_previews?: boolean;
+}
+
+export async function setChatPermissions(chatId: number | string, permissions: ChatPermissions): Promise<boolean> {
+  try {
+    await botApi("setChatPermissions", { chat_id: chatId, permissions });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function getChatMemberCount(chatId: number | string): Promise<number | null> {
+  try {
+    const n = await botApi<number>("getChatMemberCount", { chat_id: chatId });
+    return typeof n === "number" ? n : null;
+  } catch {
+    return null;
   }
 }
 

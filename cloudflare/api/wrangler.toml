@@ -28,3 +28,8 @@ database_id = "e350751c-e5e5-4ae8-9ede-532674e66174"
 [[r2_buckets]]
 binding = "PHOTOS"
 bucket_name = "meetzo-photos"
+
+# Cron every 2 minutes: Telegram group captcha kicks + night-mode locks.
+# Needs TELEGRAM_BOT_TOKEN secret on this worker (already set for matches).
+[triggers]
+crons = ["*/2 * * * *"]
