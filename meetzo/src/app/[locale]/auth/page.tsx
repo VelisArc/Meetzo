@@ -349,12 +349,12 @@ export default function AuthPage() {
         </div>
 
         <div className="relative z-10 flex flex-col h-full px-14 xl:px-20 text-white">
-          {/* Logo */}
+          {/* Logo — click to go back to welcome */}
           <div className="pt-10 pb-6">
-            <div className="flex items-center gap-3">
-              <Image src="/icon.png" alt="" width={40} height={40} className="object-contain drop-shadow-lg" />
-              <span className="text-xl font-black tracking-tight">Meetzo</span>
-            </div>
+            <Link href="/welcome" className="flex items-center gap-3 group w-fit">
+              <Image src="/icon.png" alt="Meetzo" width={40} height={40} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
+              <span className="text-xl font-black tracking-tight group-hover:text-white/90 transition-colors">Meetzo</span>
+            </Link>
           </div>
 
           {/* Content */}
@@ -396,10 +396,21 @@ export default function AuthPage() {
       {/* Right Form Panel */}
       <div className="flex-1 flex flex-col px-6 py-12 lg:px-16 xl:px-24 overflow-y-auto relative h-screen">
         <div className="w-full max-w-[420px] mx-auto my-auto shrink-0">
-          {/* Mobile Logo */}
-          <div className="lg:hidden mb-8 text-center">
-            <Image src="/icon.png" alt="" width={56} height={56} className="inline-block object-contain mb-3" />
-            <h1 className="text-2xl font-black text-gray-900">Meetzo</h1>
+          {/* Mobile Logo — click to go back */}
+          <Link href="/welcome" className="lg:hidden mb-8 flex items-center gap-3 justify-center group">
+            <Image src="/icon.png" alt="Meetzo" width={44} height={44} className="object-contain group-hover:scale-105 transition-transform" />
+            <span className="text-xl font-black text-gray-900 group-hover:text-gray-700 transition-colors">Meetzo</span>
+          </Link>
+
+          {/* Back button */}
+          <div className="mb-6">
+            <Link
+              href="/welcome"
+              className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-gray-700 transition-colors"
+            >
+              <ArrowLeft size={16} />
+              Back to home
+            </Link>
           </div>
 
           {/* Header */}
