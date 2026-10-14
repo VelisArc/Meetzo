@@ -1,0 +1,75 @@
+name: Android APK build
+
+# Industry-grade mobile build: web export -> Capacitor sync -> Gradle assemble.
+# Trigger manually from the Actions tab, or automatically on version tags (v*).
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Gradle task"
+        required: false
+        default: "assembleDebug"
+        type: choice
+        options:
+          - assembleDebug
+          - assembleRelease
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: MeetzoApp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: MeetzoApp/package-lock.json
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Write app env
+        run: |
+          {
+            echo "NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL }}";
+            echo "NEXT_PUBLIC_SITE_URL=${{ secrets.NEXT_PUBLIC_SITE_URL }}";
+          } > .env
+        continue-on-error: true
+
+      - name: Build web export + Capacitor sync
+        run: npm run build:mobile
+        env:
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
+
+      - name: Grant Gradle wrapper permission
+        run: chmod +x android/gradlew
+
+      - name: Assemble APK
+        run: ./gradlew ${{ inputs.build_type || 'assembleDebug' }} --no-daemon
+        working-directory: MeetzoApp/android
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: meetzo-apk-${{ github.sha }}
+          path: MeetzoApp/android/app/build/outputs/apk/**/*.apk
+          retention-days: 30
