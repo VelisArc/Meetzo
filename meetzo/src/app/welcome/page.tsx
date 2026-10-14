@@ -2,10 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "@/i18n/navigation";
 
 export default function WelcomePage() {
-  const router = useRouter();
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -17,10 +15,10 @@ export default function WelcomePage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      router.replace("/en/auth");
+      window.location.replace("/en/auth");
     }, 3000);
     return () => clearTimeout(timer);
-  }, [router]);
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-[#0a0a0a] via-[#1a1a2e] to-[#0a0a0a] text-white overflow-hidden relative">
