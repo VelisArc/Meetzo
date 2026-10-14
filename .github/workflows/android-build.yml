@@ -43,11 +43,13 @@ jobs:
           cache: npm
           cache-dependency-path: MeetzoApp/package-lock.json
 
+      # Java 21: capacitor-* libraries compile with release 21 (local
+      # builds use Temurin 21 too — keep both in sync).
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       # ubuntu-latest runners ship an Android SDK; just top up the exact
       # platform + build-tools this project compiles against (SDK 36).
