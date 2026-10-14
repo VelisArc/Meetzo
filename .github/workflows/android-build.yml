@@ -2,17 +2,26 @@ name: Android APK build
 
 # Industry-grade mobile build: web export -> Capacitor sync -> Gradle assemble.
 # Trigger manually from the Actions tab, or automatically on version tags (v*).
+#
+# AAB (Play Store): set make_aab=true. For a signed release bundle add these
+# repo secrets first: KEYSTORE_BASE64, MEETZO_KEYSTORE_PASSWORD,
+# MEETZO_KEY_ALIAS, MEETZO_KEY_PASSWORD.
 on:
   workflow_dispatch:
     inputs:
       build_type:
-        description: "Gradle task"
+        description: "Gradle assemble task"
         required: false
         default: "assembleDebug"
         type: choice
         options:
           - assembleDebug
           - assembleRelease
+      make_aab:
+        description: "Also build Android App Bundle (.aab)"
+        required: false
+        default: false
+        type: boolean
   push:
     tags:
       - "v*"
@@ -40,8 +49,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # ubuntu-latest runners ship an Android SDK; just top up the exact
+      # platform + build-tools this project compiles against (SDK 36).
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
@@ -72,4 +86,30 @@ jobs:
         with:
           name: meetzo-apk-${{ github.sha }}
           path: MeetzoApp/android/app/build/outputs/apk/**/*.apk
+          retention-days: 30
+
+      - name: Prepare release keystore
+        if: ${{ inputs.make_aab && secrets.KEYSTORE_BASE64 != '' }}
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/meetzo-release.jks
+          echo "MEETZO_KEYSTORE_FILE=$RUNNER_TEMP/meetzo-release.jks" >> $GITHUB_ENV
+        working-directory: MeetzoApp
+
+      - name: Build App Bundle (.aab)
+        if: ${{ inputs.make_aab }}
+        run: |
+          TASK="${{ inputs.build_type || 'assembleDebug' }}"
+          ./gradlew ${TASK/assemble/bundle} --no-daemon
+        working-directory: MeetzoApp/android
+        env:
+          MEETZO_KEYSTORE_PASSWORD: ${{ secrets.MEETZO_KEYSTORE_PASSWORD }}
+          MEETZO_KEY_ALIAS: ${{ secrets.MEETZO_KEY_ALIAS }}
+          MEETZO_KEY_PASSWORD: ${{ secrets.MEETZO_KEY_PASSWORD }}
+
+      - name: Upload AAB artifact
+        if: ${{ inputs.make_aab }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: meetzo-aab-${{ github.sha }}
+          path: MeetzoApp/android/app/build/outputs/bundle/**/*.aab
           retention-days: 30
