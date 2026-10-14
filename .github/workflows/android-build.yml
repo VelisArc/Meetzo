@@ -89,10 +89,12 @@ jobs:
           retention-days: 30
 
       - name: Prepare release keystore
-        if: ${{ inputs.make_aab && secrets.KEYSTORE_BASE64 != '' }}
+        if: ${{ inputs.make_aab }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/meetzo-release.jks
-          echo "MEETZO_KEYSTORE_FILE=$RUNNER_TEMP/meetzo-release.jks" >> $GITHUB_ENV
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/meetzo-release.jks
+            echo "MEETZO_KEYSTORE_FILE=$RUNNER_TEMP/meetzo-release.jks" >> $GITHUB_ENV
+          fi
         working-directory: MeetzoApp
 
       - name: Build App Bundle (.aab)
