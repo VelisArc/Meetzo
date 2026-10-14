@@ -1,7 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { useRouter, Link } from "@/i18n/navigation";
+import { useTranslations, useLocale } from "next-intl";
+import { useRouter } from "@/i18n/navigation";
+import { openPolicy } from "@/lib/external";
 import { ArrowLeft, Shield, FileText, Cookie, Users, Trash2, CreditCard, Globe, Clock, Mail, AlertTriangle, CheckCircle, Database, Ban } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -69,8 +70,14 @@ export default function LegalPage({
   footerLinks = true,
 }: LegalPageProps) {
   const t = useTranslations("legal");
+  const locale = useLocale();
   const router = useRouter();
   const handleBack = () => router.back();
+  const ext = (page: string) => ({
+    onClick: () => void openPolicy(locale, page),
+    className: "text-primary hover:underline cursor-pointer",
+    type: "button" as const,
+  });
 
   const sections = t.raw(sectionsKey) as LegalSection[];
 
@@ -132,21 +139,21 @@ export default function LegalPage({
            <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center text-sm text-gray-500 break-words">
              <p>{t("allRightsReserved", { year: String(new Date().getFullYear()) })}</p>
              <nav className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1" aria-label="Legal links">
-              <Link href="/terms" className="text-primary hover:underline">{t("terms")}</Link>
+              <button {...ext("terms")}>{t("terms")}</button>
               {" • "}
-              <Link href="/privacy" className="text-primary hover:underline">{t("privacy")}</Link>
+              <button {...ext("privacy")}>{t("privacy")}</button>
               {" • "}
-              <Link href="/safety" className="text-primary hover:underline">{t("safety")}</Link>
+              <button {...ext("safety")}>{t("safety")}</button>
               {" • "}
-              <Link href="/cookies" className="text-primary hover:underline">{t("cookies")}</Link>
+              <button {...ext("cookies")}>{t("cookies")}</button>
               {" • "}
-              <Link href="/guidelines" className="text-primary hover:underline">{t("guidelines")}</Link>
+              <button {...ext("guidelines")}>{t("guidelines")}</button>
               {" • "}
-              <Link href="/data-deletion" className="text-primary hover:underline">{t("dataDeletion")}</Link>
+              <button {...ext("data-deletion")}>{t("dataDeletion")}</button>
               {" • "}
-               <Link href="/refund" className="text-primary hover:underline">{t("refund")}</Link>
-               <Link href="/support" className="text-primary hover:underline">Support</Link>
-               <Link href="/child-safety" className="text-primary hover:underline">Child Safety</Link>
+               <button {...ext("refund")}>{t("refund")}</button>
+               <button {...ext("support")}>Support</button>
+               <button {...ext("child-safety")}>Child Safety</button>
              </nav>
           </div>
         </footer>

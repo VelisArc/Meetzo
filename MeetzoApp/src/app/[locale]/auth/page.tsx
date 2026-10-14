@@ -9,6 +9,7 @@ import { Mail, Lock, User, Eye, EyeOff, Loader2, Languages, Check, X, ArrowLeft,
 import { type AuthCredential } from "@/lib/firebase";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
+import { openPolicy } from "@/lib/external";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -344,7 +345,7 @@ export default function AuthPage() {
         <div className="w-full max-w-md mx-auto my-auto shrink-0 pb-2 transform scale-[0.97] sm:scale-100 origin-center">
           {/* Logo */}
           <div className="mb-4 text-center mt-2">
-            <Image src="/icon.png?v=2" alt="Meetzo" width={48} height={48} className="inline-block object-contain mb-2 drop-shadow-sm" />
+            <Image src="/icon.png?v=2" alt="Meetzo" width={48} height={48} className="inline-block object-contain mb-2 rounded-2xl" />
             <h1 className="text-[28px] font-black text-gray-900 tracking-tight">Meetzo</h1>
           </div>
 
@@ -637,9 +638,9 @@ export default function AuthPage() {
                     />
                     <span className="text-xs text-gray-500 leading-relaxed">
                       {t("agreeTerms")}{" "}
-                      <Link href="/terms" className="text-primary-600 font-semibold hover:underline">{t("terms")}</Link>
+                      <button type="button" onClick={() => void openPolicy(locale, "terms")} className="text-primary-600 font-semibold hover:underline cursor-pointer">{t("terms")}</button>
                       {" "}&{" "}
-                      <Link href="/privacy" className="text-primary-600 font-semibold hover:underline">{t("privacyPolicy")}</Link>
+                      <button type="button" onClick={() => void openPolicy(locale, "privacy")} className="text-primary-600 font-semibold hover:underline cursor-pointer">{t("privacyPolicy")}</button>
                     </span>
                   </label>
                 )}
@@ -665,9 +666,9 @@ export default function AuthPage() {
 
           <p className="mt-4 text-center text-xs text-gray-400">
             {t("byContinuing")}{" "}
-            <Link href="/terms" className="text-primary-600 font-medium hover:underline">{t("terms")}</Link>
+            <button type="button" onClick={() => void openPolicy(locale, "terms")} className="text-primary-600 font-medium hover:underline cursor-pointer">{t("terms")}</button>
             {" "}&{" "}
-            <Link href="/privacy" className="text-primary-600 font-medium hover:underline">{t("privacyPolicy")}</Link>
+            <button type="button" onClick={() => void openPolicy(locale, "privacy")} className="text-primary-600 font-medium hover:underline cursor-pointer">{t("privacyPolicy")}</button>
           </p>
         </div>
       </div>

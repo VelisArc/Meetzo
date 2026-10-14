@@ -17,6 +17,7 @@ import { disconnectSocket } from "@/lib/socket";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
 import { getApiUrl } from "@/lib/api";
+import { openPolicy } from "@/lib/external";
 import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
@@ -614,12 +615,12 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
               <RowLink icon={MessageCircle} label={t("feedback")} onClick={() => setFeedbackOpen(true)} />
               <RowLink icon={Scale} label={t("appeal")} onClick={() => { onClose(); router.push("/appeal"); }} />
-              <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); router.push("/safety"); }} />
-              <RowLink icon={FileText} label={t("guidelines")} onClick={() => { onClose(); router.push("/guidelines"); }} />
-              <RowLink icon={FileText} label={t("terms")} onClick={() => { onClose(); router.push("/terms"); }} />
-              <RowLink icon={Eye} label={t("privacyPolicy")} onClick={() => { onClose(); router.push("/privacy"); }} />
-              <RowLink icon={Cookie} label={t("cookies")} onClick={() => { onClose(); router.push("/cookies"); }} />
-              <RowLink icon={RotateCcw} label={t("refund")} onClick={() => { onClose(); router.push("/refund"); }} />
+              <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); void openPolicy(locale, "safety"); }} />
+              <RowLink icon={FileText} label={t("guidelines")} onClick={() => { onClose(); void openPolicy(locale, "guidelines"); }} />
+              <RowLink icon={FileText} label={t("terms")} onClick={() => { onClose(); void openPolicy(locale, "terms"); }} />
+              <RowLink icon={Eye} label={t("privacyPolicy")} onClick={() => { onClose(); void openPolicy(locale, "privacy"); }} />
+              <RowLink icon={Cookie} label={t("cookies")} onClick={() => { onClose(); void openPolicy(locale, "cookies"); }} />
+              <RowLink icon={RotateCcw} label={t("refund")} onClick={() => { onClose(); void openPolicy(locale, "refund"); }} />
               <RowLink icon={Flag} label={t("dataDeletion")} onClick={() => { onClose(); router.push("/data-deletion"); }} />
             </div>
           </section>
