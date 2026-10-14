@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "458090258174-c0cdidf0ba2teffdl0togelvoouc3r2u.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "online.meetzo.app",
+            "certificate_hash": "6c1b7adfa71a459527c0aac6d4f80ace27a50b1f"
+          }
+        },
+        {
           "client_id": "458090258174-jfb6415j3nauq242sam2d0c41784nsng.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -27,6 +35,14 @@
           "android_info": {
             "package_name": "online.meetzo.app",
             "certificate_hash": "3dc535c1217ec3eb10726a2c5fff3ff6602a68b3"
+          }
+        },
+        {
+          "client_id": "458090258174-plv9un33a34jj8160i6mumvld0ujtllr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "online.meetzo.app",
+            "certificate_hash": "7596b02bb2828a86bc8f0e0e1a4fb868ca87022f"
           }
         },
         {

@@ -177,7 +177,9 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.push("/auth");
+      // Logged-out visitors (e.g. from Google) land on the welcome page,
+      // not the sign-in form.
+      router.push("/welcome");
       return;
     }
     if (!authLoading && user && profileUid && profileSeeded && !needsOnboarding) {
