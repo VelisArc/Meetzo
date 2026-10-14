@@ -132,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const matchId = data.matchId;
       if (data.senderUid !== user.uid && !isViewingChat) {
         playSound("message_send");
-        const logoUrl = typeof window !== "undefined" ? `${window.location.origin}/logo.png` : "/logo.png";
+        const logoUrl = typeof window !== "undefined" ? `${window.location.origin}/logo.png?v=2` : "/logo.png?v=2";
         const badgeUrl = typeof window !== "undefined" ? `${window.location.origin}/badge-96x96.png` : "/badge-96x96.png";
 
         if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted" && document.hidden) {
@@ -403,7 +403,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[92%] max-w-md bg-[#1A1A1A]/95 text-white backdrop-blur-xl border border-[#D4AF37]/50 shadow-2xl rounded-2xl p-3.5 flex items-center gap-3.5 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
         >
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#F3E0A8] to-[#AA820A] flex items-center justify-center shrink-0 shadow-md">
-            <Image src="/logo.png" alt="Meetzo" width={26} height={26} className="object-contain" priority />
+            <Image src="/logo.png?v=2" alt="Meetzo" width={26} height={26} className="object-contain" priority />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between">

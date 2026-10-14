@@ -54,7 +54,7 @@ export default function WelcomePage() {
         <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-xl border-b border-gray-100">
           <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
             <Link href="/welcome" className="flex items-center gap-3">
-              <Image src="/logo.png" alt="Meetzo" width={36} height={36} className="object-contain" />
+              <Image src="/logo.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain" />
               <span className="text-xl font-bold text-gray-900">Meetzo</span>
             </Link>
             <div className="flex items-center gap-3">
@@ -328,7 +328,7 @@ export default function WelcomePage() {
       <footer className="border-t border-gray-100 py-10 px-6">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Image src="/logo.png" alt="Meetzo" width={28} height={28} className="object-contain" />
+            <Image src="/logo.png?v=2" alt="Meetzo" width={28} height={28} className="object-contain" />
             <span className="text-sm text-gray-400">© 2026 Meetzo. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-6 text-sm text-gray-400">

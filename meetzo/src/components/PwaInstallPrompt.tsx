@@ -102,7 +102,7 @@ export default function PwaInstallPrompt() {
             {/* App icon */}
             <div className="shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icon-192.png" alt="Meetzo" className="w-11 h-11 rounded-xl object-cover" />
+              <img src="/icon-192.png?v=2" alt="Meetzo" className="w-11 h-11 rounded-xl object-cover" />
             </div>
 
             {/* Copy */}

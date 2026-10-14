@@ -352,7 +352,7 @@ export default function AuthPage() {
           {/* Logo — click to go back to welcome */}
           <div className="pt-8 pb-4">
             <Link href="/welcome" className="flex items-center gap-3 group w-fit">
-              <Image src="/icon.png" alt="Meetzo" width={36} height={36} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
+              <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
               <span className="text-lg font-black tracking-tight group-hover:text-white/90 transition-colors">Meetzo</span>
             </Link>
           </div>
@@ -398,7 +398,7 @@ export default function AuthPage() {
         <div className="w-full max-w-[380px] mx-auto my-auto shrink-0">
           {/* Mobile Logo — click to go back */}
           <Link href="/welcome" className="lg:hidden mb-6 flex items-center gap-3 justify-center group">
-            <Image src="/icon.png" alt="Meetzo" width={36} height={36} className="object-contain group-hover:scale-105 transition-transform" />
+            <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain group-hover:scale-105 transition-transform" />
             <span className="text-lg font-black text-gray-900 group-hover:text-gray-700 transition-colors">Meetzo</span>
           </Link>
 
