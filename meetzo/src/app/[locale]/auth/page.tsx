@@ -338,9 +338,9 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-white absolute inset-0 z-50">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-white">
       {/* Left Branding Panel */}
-      <div className="hidden lg:flex flex-col lg:w-[45%] xl:w-[50%] relative overflow-hidden shrink-0 min-h-[400px]">
+      <div className="hidden lg:flex flex-col lg:w-[42%] xl:w-[45%] relative overflow-hidden shrink-0">
         <div className="absolute inset-0 bg-primary" />
         <div className="absolute inset-0 opacity-20">
           <div className="absolute top-[15%] left-[10%] h-72 w-72 bg-white rounded-full blur-[100px]" />
@@ -348,34 +348,34 @@ export default function AuthPage() {
           <div className="absolute top-[60%] left-[40%] h-48 w-48 bg-white rounded-full blur-[80px]" />
         </div>
 
-        <div className="relative z-10 flex flex-col h-full px-14 xl:px-20 text-white">
+        <div className="relative z-10 flex flex-col h-full px-10 xl:px-14 text-white">
           {/* Logo — click to go back to welcome */}
-          <div className="pt-10 pb-6">
-            <Link href="/welcome" className="flex items-center gap-3 group w-fit">
-              <Image src="/icon.png" alt="Meetzo" width={40} height={40} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
-              <span className="text-xl font-black tracking-tight group-hover:text-white/90 transition-colors">Meetzo</span>
+          <div className="pt-8 pb-4">
+            <Link href="/en/welcome" className="flex items-center gap-3 group w-fit">
+              <Image src="/icon.png" alt="Meetzo" width={36} height={36} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
+              <span className="text-lg font-black tracking-tight group-hover:text-white/90 transition-colors">Meetzo</span>
             </Link>
           </div>
 
           {/* Content */}
-          <div className="flex-1 flex flex-col justify-center max-w-lg relative z-20">
-            <h1 className="text-4xl lg:text-5xl xl:text-6xl font-black leading-tight mb-5 text-balance">
+          <div className="flex-1 flex flex-col justify-center max-w-md relative z-20">
+            <h1 className="text-3xl lg:text-4xl xl:text-5xl font-black leading-tight mb-4 text-balance">
               {t("meetSomeone")}
               <br />
               <span className="text-white/80">{t("specialToday")}</span>
             </h1>
-            <p className="text-base text-white/70 mb-12 leading-relaxed">
+            <p className="text-sm text-white/70 mb-8 leading-relaxed">
               {t("joinThousands")}
             </p>
-            <div className="space-y-4">
+            <div className="space-y-3">
               {[
                 { icon: Users, text: t("activeMembers") },
                 { icon: Shield, text: t("secureProfiles") },
                 { icon: MessageCircle, text: t("encryptedChat") },
               ].map((item, i) => (
-                <div key={i} className="flex items-center gap-4">
-                  <div className="flex h-10 w-10 items-center justify-center bg-white/10 backdrop-blur-sm rounded-xl">
-                    <item.icon size={18} strokeWidth={1.8} />
+                <div key={i} className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center bg-white/10 backdrop-blur-sm rounded-lg">
+                    <item.icon size={16} strokeWidth={1.8} />
                   </div>
                   <span className="text-white/80 font-medium text-sm">{item.text}</span>
                 </div>
@@ -384,7 +384,7 @@ export default function AuthPage() {
           </div>
 
           {/* Bottom decoration */}
-          <div className="pb-10">
+          <div className="pb-8">
             <div className="flex items-center gap-2 text-white/30 text-xs">
               <div className="w-8 h-[1px] bg-white/20" />
               <span>{t("swipeRightOnLove")}</span>
@@ -394,31 +394,31 @@ export default function AuthPage() {
       </div>
 
       {/* Right Form Panel */}
-      <div className="flex-1 flex flex-col px-6 py-12 lg:px-16 xl:px-24 overflow-y-auto relative h-screen">
-        <div className="w-full max-w-[420px] mx-auto my-auto shrink-0">
+      <div className="flex-1 flex flex-col px-5 py-8 lg:px-10 xl:px-16 overflow-y-auto">
+        <div className="w-full max-w-[380px] mx-auto my-auto shrink-0">
           {/* Mobile Logo — click to go back */}
-          <Link href="/welcome" className="lg:hidden mb-8 flex items-center gap-3 justify-center group">
-            <Image src="/icon.png" alt="Meetzo" width={44} height={44} className="object-contain group-hover:scale-105 transition-transform" />
-            <span className="text-xl font-black text-gray-900 group-hover:text-gray-700 transition-colors">Meetzo</span>
+          <Link href="/en/welcome" className="lg:hidden mb-6 flex items-center gap-3 justify-center group">
+            <Image src="/icon.png" alt="Meetzo" width={36} height={36} className="object-contain group-hover:scale-105 transition-transform" />
+            <span className="text-lg font-black text-gray-900 group-hover:text-gray-700 transition-colors">Meetzo</span>
           </Link>
 
           {/* Back button */}
-          <div className="mb-6">
+          <div className="mb-4">
             <Link
-              href="/welcome"
-              className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-gray-700 transition-colors"
+              href="/en/welcome"
+              className="inline-flex items-center gap-2 text-xs text-gray-400 hover:text-gray-700 transition-colors"
             >
-              <ArrowLeft size={16} />
+              <ArrowLeft size={14} />
               Back to home
             </Link>
           </div>
 
           {/* Header */}
-          <div className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-1">
+          <div className="mb-6">
+            <h2 className="text-xl font-bold text-gray-900 mb-1">
               {isLogin ? t("welcomeBack") : signupStep === "otp" ? "Verify Your Email" : t("createAccount")}
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-xs text-gray-500">
               {isLogin
                 ? t("signInSub")
                 : signupStep === "otp"
@@ -428,15 +428,15 @@ export default function AuthPage() {
           </div>
 
           {/* Language Selector */}
-          <div className="flex justify-end mb-4 relative" ref={langRef}>
+          <div className="flex justify-end mb-3 relative" ref={langRef}>
             <button
               type="button"
               onClick={() => setLangOpen((o) => !o)}
               aria-expanded={langOpen}
               aria-label={tn("toggleLanguage")}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border border-gray-200 rounded-lg text-gray-600 hover:border-gray-400 transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold border border-gray-200 rounded-lg text-gray-600 hover:border-gray-400 transition-all cursor-pointer"
             >
-              <Languages size={13} />
+              <Languages size={12} />
               <span>{tn(`languages.${locale}`)}</span>
             </button>
             {langOpen && (
@@ -462,7 +462,7 @@ export default function AuthPage() {
           </div>
 
           {/* Tab Switcher (Sign In vs Sign Up) */}
-          <div className="flex bg-gray-100/80 p-1 mb-6 rounded-xl">
+          <div className="flex bg-gray-100/80 p-1 mb-4 rounded-xl">
             <button
               type="button"
               onClick={() => {
@@ -470,7 +470,7 @@ export default function AuthPage() {
                 setSignupStep("form");
                 setError("");
               }}
-              className={`flex-1 py-2.5 text-sm font-semibold transition-all duration-200 rounded-none cursor-pointer ${
+              className={`flex-1 py-2 text-xs font-semibold transition-all duration-200 rounded-none cursor-pointer ${
                 isLogin ? "bg-white text-primary shadow-sm" : "text-primary-muted hover:text-primary"
               }`}
             >
@@ -483,7 +483,7 @@ export default function AuthPage() {
                 setSignupStep("form");
                 setError("");
               }}
-              className={`flex-1 py-2.5 text-sm font-semibold transition-all duration-200 rounded-none cursor-pointer ${
+              className={`flex-1 py-2 text-xs font-semibold transition-all duration-200 rounded-none cursor-pointer ${
                 !isLogin ? "bg-white text-primary shadow-sm" : "text-primary-muted hover:text-primary"
               }`}
             >
@@ -503,30 +503,30 @@ export default function AuthPage() {
           {/* STEP 2 (SIGNUP OTP VERIFICATION VIEW)                */}
           {/* ---------------------------------------------------- */}
           {!isLogin && signupStep === "otp" ? (
-            <div className="space-y-5 animate-in fade-in duration-200">
+            <div className="space-y-4 animate-in fade-in duration-200">
               <div className="text-center">
-                <div className="w-14 h-14 bg-amber-500/10 text-amber-500 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                  <MailCheck size={28} />
+                <div className="w-11 h-11 bg-amber-500/10 text-amber-500 rounded-xl flex items-center justify-center mx-auto mb-2">
+                  <MailCheck size={22} />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-1">Verify Your Email</h3>
-                <p className="text-xs text-gray-500 max-w-xs mx-auto leading-relaxed">
-                  We&apos;ve sent a 6-digit verification code to <strong className="text-gray-800 break-all">{email}</strong>
+                <h3 className="text-base font-bold text-gray-900 mb-1">Verify Your Email</h3>
+                <p className="text-[11px] text-gray-500 max-w-xs mx-auto leading-relaxed">
+                  We&apos;ve sent a 6-digit code to <strong className="text-gray-800 break-all">{email}</strong>
                 </p>
                 <button
                   type="button"
                   onClick={() => { setSignupStep("form"); setError(""); }}
-                  className="mt-1 text-[11px] text-primary font-semibold hover:underline cursor-pointer"
+                  className="mt-1 text-[10px] text-primary font-semibold hover:underline cursor-pointer"
                 >
-                  Change email address
+                  Change email
                 </button>
               </div>
 
               {/* 6-Digit Code Inputs */}
               <div>
-                <label className="mb-2 block text-xs font-semibold text-gray-600 uppercase tracking-wider text-center">
+                <label className="mb-1.5 block text-[10px] font-semibold text-gray-600 uppercase tracking-wider text-center">
                   Enter 6-Digit Code
                 </label>
-                <div className="flex justify-center gap-2 sm:gap-2.5">
+                <div className="flex justify-center gap-1.5 sm:gap-2">
                   {otpCode.map((digit, idx) => (
                     <input
                       key={idx}
@@ -538,7 +538,7 @@ export default function AuthPage() {
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                       onPaste={handleOtpPaste}
-                      className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl border border-gray-200 bg-gray-50/50 text-gray-900 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                      className="w-9 h-10 sm:w-10 sm:h-11 text-center text-base font-bold rounded-lg border border-gray-200 bg-gray-50/50 text-gray-900 focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                       autoFocus={idx === 0}
                     />
                   ))}
@@ -550,11 +550,11 @@ export default function AuthPage() {
                 type="button"
                 onClick={() => void handleVerifyOtpAndCreateAccount()}
                 disabled={loading || otpCode.join("").length !== 6}
-                className="btn-gold-overlay w-full h-12 bg-primary text-white text-xs uppercase tracking-[0.2em] font-medium shadow-md hover:shadow-lg transition-shadow duration-500 rounded-none flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="btn-gold-overlay w-full h-10 bg-primary text-white text-[11px] uppercase tracking-[0.2em] font-medium shadow-md hover:shadow-lg transition-shadow duration-500 rounded-none flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 <span>
                   {loading ? (
-                    <><Loader2 size={16} className="animate-spin inline-block" /> Creating Account...</>
+                    <><Loader2 size={14} className="animate-spin inline-block" /> Creating...</>
                   ) : (
                     "Verify & Create Account"
                   )}
@@ -562,7 +562,7 @@ export default function AuthPage() {
               </button>
 
               {/* Resend & Back Actions */}
-              <div className="flex flex-col items-center gap-2 pt-2 text-xs text-gray-500">
+              <div className="flex flex-col items-center gap-1.5 pt-1 text-[11px] text-gray-500">
                 <div>
                   {resendTimer > 0 ? (
                     <span>Resend code in <strong className="text-gray-700">{resendTimer}s</strong></span>
@@ -573,7 +573,7 @@ export default function AuthPage() {
                       disabled={resending}
                       className="text-primary font-semibold hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
-                      {resending ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+                      {resending ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
                       Resend Code
                     </button>
                   )}
@@ -582,9 +582,9 @@ export default function AuthPage() {
                 <button
                   type="button"
                   onClick={() => { setSignupStep("form"); setError(""); }}
-                  className="text-gray-400 hover:text-gray-700 flex items-center gap-1 mt-1 cursor-pointer"
+                  className="text-gray-400 hover:text-gray-700 flex items-center gap-1 cursor-pointer"
                 >
-                  <ArrowLeft size={13} /> Back to details
+                  <ArrowLeft size={12} /> Back to details
                 </button>
               </div>
             </div>
@@ -598,9 +598,9 @@ export default function AuthPage() {
                 type="button"
                 onClick={handleGoogle}
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-3 py-3.5 px-4 border border-gray-200 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 hover:border-gray-300 transition-all duration-200 rounded-xl mb-5 disabled:opacity-50 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 border border-gray-200 bg-white text-gray-700 text-xs font-semibold hover:bg-gray-50 hover:border-gray-300 transition-all duration-200 rounded-xl mb-3 disabled:opacity-50 cursor-pointer"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24">
+                <svg width="16" height="16" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                   <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
@@ -610,25 +610,25 @@ export default function AuthPage() {
               </button>
 
               {/* Divider */}
-              <div className="flex items-center gap-4 mb-5">
+              <div className="flex items-center gap-4 mb-3">
                 <div className="h-px flex-1 bg-gray-100" />
-                <span className="text-xs text-gray-400 font-medium">{t("orContinueWithEmail")}</span>
+                <span className="text-[10px] text-gray-400 font-medium">{t("orContinueWithEmail")}</span>
                 <div className="h-px flex-1 bg-gray-100" />
               </div>
 
               {/* Email/Password Form */}
-              <form onSubmit={handleEmailAuth} className="space-y-4">
+              <form onSubmit={handleEmailAuth} className="space-y-3">
                 {!isLogin && (
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-gray-600 uppercase tracking-wider">{t("fullName")}</label>
+                    <label className="mb-1 block text-[10px] font-semibold text-gray-600 uppercase tracking-wider">{t("fullName")}</label>
                     <div className="relative">
-                      <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                       <input
                         type="text"
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        className="w-full bg-transparent border-b border-primary/20 focus:border-[#D4AF37] rounded-none py-3 pl-11 pr-4 text-sm text-primary placeholder-[#6C6863] placeholder:italic transition-all duration-200"
+                        className="w-full bg-transparent border-b border-primary/20 focus:border-[#D4AF37] rounded-none py-2.5 pl-10 pr-4 text-xs text-primary placeholder-[#6C6863] placeholder:italic transition-all duration-200"
                         placeholder={t("namePlaceholder")}
                       />
                     </div>
@@ -636,35 +636,35 @@ export default function AuthPage() {
                 )}
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-gray-600 uppercase tracking-wider">{t("email")}</label>
+                  <label className="mb-1 block text-[10px] font-semibold text-gray-600 uppercase tracking-wider">{t("email")}</label>
                   <div className="relative">
-                    <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full bg-transparent border-b border-primary/20 focus:border-[#D4AF37] rounded-none py-3 pl-11 pr-4 text-sm text-primary placeholder-[#6C6863] placeholder:italic transition-all duration-200"
+                      className="w-full bg-transparent border-b border-primary/20 focus:border-[#D4AF37] rounded-none py-2.5 pl-10 pr-4 text-xs text-primary placeholder-[#6C6863] placeholder:italic transition-all duration-200"
                       placeholder={t("emailPlaceholder")}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-gray-600 uppercase tracking-wider">{t("password")}</label>
+                  <label className="mb-1 block text-[10px] font-semibold text-gray-600 uppercase tracking-wider">{t("password")}</label>
                   <div className="relative">
-                    <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
                       type={showPassword ? "text" : "password"}
                       required
                       minLength={6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-transparent border-b border-primary/20 focus:border-[#D4AF37] rounded-none py-3 pl-11 pr-11 text-sm text-primary placeholder-[#6C6863] placeholder:italic transition-all duration-200"
+                      className="w-full bg-transparent border-b border-primary/20 focus:border-[#D4AF37] rounded-none py-2.5 pl-10 pr-10 text-xs text-primary placeholder-[#6C6863] placeholder:italic transition-all duration-200"
                       placeholder={t("passwordPlaceholder")}
                     />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">
+                      {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                     </button>
                   </div>
 
@@ -682,12 +682,12 @@ export default function AuthPage() {
                         : { width: "100%", label: "Strong 🔥", color: "bg-emerald-500", text: "text-emerald-500" };
 
                     return (
-                      <div className="mt-2 space-y-1">
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span className="text-gray-400">Password Strength:</span>
+                      <div className="mt-1.5 space-y-0.5">
+                        <div className="flex items-center justify-between text-[9px]">
+                          <span className="text-gray-400">Strength:</span>
                           <span className={`font-bold ${info.text}`}>{info.label}</span>
                         </div>
-                        <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
+                        <div className="w-full bg-gray-100 h-1 rounded-full overflow-hidden">
                           <div className={`h-full ${info.color} transition-all duration-300`} style={{ width: info.width }} />
                         </div>
                       </div>
@@ -700,7 +700,7 @@ export default function AuthPage() {
                     <button
                       type="button"
                       onClick={() => { setResetEmail(email); setResetError(""); setResetSent(false); setResetOpen(true); }}
-                      className="text-xs text-primary-600 font-medium hover:underline transition-colors cursor-pointer"
+                      className="text-[11px] text-primary-600 font-medium hover:underline transition-colors cursor-pointer"
                     >
                       {t("forgotPassword")}
                     </button>
@@ -708,14 +708,14 @@ export default function AuthPage() {
                 )}
 
                 {!isLogin && (
-                  <label className="flex items-start gap-2.5 cursor-pointer pt-1">
+                  <label className="flex items-start gap-2 cursor-pointer pt-0.5">
                     <input
                       type="checkbox"
                       checked={agreed}
                       onChange={(e) => setAgreed(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 border-gray-300 rounded text-primary-500 focus:ring-primary-500 cursor-pointer"
+                      className="mt-0.5 h-3.5 w-3.5 border-gray-300 rounded text-primary-500 focus:ring-primary-500 cursor-pointer"
                     />
-                    <span className="text-xs text-gray-500 leading-relaxed">
+                    <span className="text-[10px] text-gray-500 leading-relaxed">
                       {t("agreeTerms")}{" "}
                       <Link href="/terms" className="text-primary-600 font-semibold hover:underline">{t("terms")}</Link>
                       {" "}&{" "}
@@ -727,7 +727,7 @@ export default function AuthPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="btn-gold-overlay w-full h-12 bg-primary text-white text-xs uppercase tracking-[0.2em] font-medium shadow-md hover:shadow-lg transition-shadow duration-500 rounded-none flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="btn-gold-overlay w-full h-10 bg-primary text-white text-[11px] uppercase tracking-[0.2em] font-medium shadow-md hover:shadow-lg transition-shadow duration-500 rounded-none flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <span>
                     {loading ? (
@@ -743,7 +743,7 @@ export default function AuthPage() {
             </>
           )}
 
-          <p className="mt-6 text-center text-xs text-gray-400">
+          <p className="mt-4 text-center text-[10px] text-gray-400">
             {t("byContinuing")}{" "}
             <Link href="/terms" className="text-primary-600 font-medium hover:underline">{t("terms")}</Link>
             {" "}&{" "}
