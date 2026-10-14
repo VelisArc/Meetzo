@@ -45,7 +45,7 @@ export default function TopBar() {
       {/* Brand */}
       <Link href="/" className="flex items-center gap-1.5">
         <div className="w-8 h-8 flex items-center justify-center">
-          <Image src="/icon.png" alt="Meetzo" width={32} height={32} className="object-contain" priority />
+          <Image src="/icon.png?v=2" alt="Meetzo" width={32} height={32} className="object-contain" priority />
         </div>
         <span className="font-serif text-[22px] font-medium tracking-tight text-primary">Meetzo</span>
       </Link>

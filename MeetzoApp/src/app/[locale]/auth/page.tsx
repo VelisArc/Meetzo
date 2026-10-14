@@ -344,7 +344,7 @@ export default function AuthPage() {
         <div className="w-full max-w-md mx-auto my-auto shrink-0 pb-2 transform scale-[0.97] sm:scale-100 origin-center">
           {/* Logo */}
           <div className="mb-4 text-center mt-2">
-            <Image src="/icon.png" alt="Meetzo" width={48} height={48} className="inline-block object-contain mb-2 drop-shadow-sm" />
+            <Image src="/icon.png?v=2" alt="Meetzo" width={48} height={48} className="inline-block object-contain mb-2 drop-shadow-sm" />
             <h1 className="text-[28px] font-black text-gray-900 tracking-tight">Meetzo</h1>
           </div>
 
