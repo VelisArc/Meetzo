@@ -243,7 +243,6 @@ const MAIN_MENU = [
   "👑 /premium — plan, quotas, upgrade",
   "📍 /location — set location via map",
   "🔑 /login — link web account",
-  "👥 /groups — manage your groups",
   "📝 /appeal — banned? request review",
   "💡 /feedback — send feedback",
   "❓ /help — all commands",
@@ -327,13 +326,6 @@ async function handleMessage(
     const command = text.slice(1).split(/\s+/)[0].toLowerCase().split("@")[0];
     await handleCommand(chatId, from, state, command, text);
     return;
-  }
-
-  // Pending Group Manager config input (dating-independent).
-  if (state.groupSetup) {
-    const { handleGroupDMText } = await import("@/lib/server/telegramGroupEngine");
-    const handled = await handleGroupDMText(chatId, telegramId, state, () => setBotState(telegramId, state), text);
-    if (handled) return;
   }
 
   // In-match chat mode (only when no onboarding/edit step is active):
@@ -522,11 +514,6 @@ async function handleCommand(
     case "login":
       await cmdLogin(chatId, state);
       return;
-    case "groups": {
-      const { cmdGroupsDM } = await import("@/lib/server/telegramGroupEngine");
-      await cmdGroupsDM(chatId, String(from.id));
-      return;
-    }
     case "appeal":
       await cmdAppeal(chatId, state);
       return;
@@ -550,7 +537,6 @@ async function handleCommand(
       state.step = "idle";
       state.draft = state.uid ? undefined : state.draft;
       state.editField = undefined;
-      state.groupSetup = undefined;
       await setBotState(tid, state);
       await sendMessage(chatId, "Cancelled ✅", removeKeyboard());
       await sendMainMenu(chatId);
@@ -597,7 +583,6 @@ async function cmdStart(chatId: number, from: TelegramUser, state: BotState): Pr
     await sendMessage(chatId, "👋 Choose an account for this chat. Your previous account will not be reopened automatically.", inlineKeyboard([
       [{ text: "✨ Create new profile", callback_data: "new_account" }],
       [{ text: "🔑 Log in (web/app account)", callback_data: "login_account" }],
-      [{ text: "👥 Connect & manage groups", callback_data: "groups_menu" }],
     ]));
     return;
   }
@@ -637,11 +622,10 @@ async function cmdStart(chatId: number, from: TelegramUser, state: BotState): Pr
   await setBotState(telegramId, state);
   await sendMessage(
     chatId,
-    `👋 *Welcome to Meetzo!*\n\nI'm a 100% chat-based dating bot — no app screens, no swiping decks. I suggest profiles right here, you tap ❤️ or 👎, and on a mutual match I connect you both directly on Telegram.\n\n🔒 18+ only. Your username stays hidden until you both match.\n\nI also manage Telegram groups (spam shield + moderation) — separate from dating.\n\nHow do you want to begin?`,
+    `👋 *Welcome to Meetzo!*\n\nI'm a 100% chat-based dating bot — no app screens, no swiping decks. I suggest profiles right here, you tap ❤️ or 👎, and on a mutual match I connect you both directly on Telegram.\n\n🔒 18+ only. Your username stays hidden until you both match.\n\nHow do you want to begin?`,
     inlineKeyboard([
       [{ text: "✨ Create new profile", callback_data: "new_account" }],
       [{ text: "🔑 Log in (web account)", callback_data: "login_account" }],
-      [{ text: "👥 Connect & manage groups", callback_data: "groups_menu" }],
     ]),
   );
 }
@@ -2762,13 +2746,6 @@ async function handleCallback(query: {
   state.chatId = chatId;
 
   const done = async (text?: string) => answerCallback(query.id, text);
-
-  // Group Manager DM callbacks (dating-independent module).
-  if (data === "groups_menu" || data.startsWith("g_")) {
-    const { handleGroupDMCallback } = await import("@/lib/server/telegramGroupEngine");
-    const handled = await handleGroupDMCallback(chatId, telegramId, state, () => setBotState(telegramId, state), data, query.id);
-    if (handled) return;
-  }
 
   if (data === "edit_menu") {
     await done();

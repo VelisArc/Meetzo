@@ -173,10 +173,6 @@ export interface BotState {
   editField?: string;
   filters?: BotFilters;
   pendingCountry?: string;
-  // Group Manager DM flow (dating-independent): groups this Telegram user
-  // claimed by adding the bot, plus a pending DM config input.
-  myGroups?: string[];
-  groupSetup?: { chatId: string; key: string };
   lastUpdateId?: number;
   loggedOut?: boolean;
   // Map-pin points arrive without accuracy: hold them for explicit confirm.
