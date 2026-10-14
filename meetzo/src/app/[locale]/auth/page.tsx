@@ -338,7 +338,7 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-white">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-white absolute inset-0 z-50">
       {/* Left Branding Panel */}
       <div className="hidden lg:flex flex-col lg:w-[42%] xl:w-[45%] relative overflow-hidden shrink-0">
         <div className="absolute inset-0 bg-primary" />
@@ -351,7 +351,7 @@ export default function AuthPage() {
         <div className="relative z-10 flex flex-col h-full px-10 xl:px-14 text-white">
           {/* Logo — click to go back to welcome */}
           <div className="pt-8 pb-4">
-            <Link href="/en/welcome" className="flex items-center gap-3 group w-fit">
+            <Link href="/welcome" className="flex items-center gap-3 group w-fit">
               <Image src="/icon.png" alt="Meetzo" width={36} height={36} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
               <span className="text-lg font-black tracking-tight group-hover:text-white/90 transition-colors">Meetzo</span>
             </Link>

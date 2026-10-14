@@ -42,7 +42,7 @@ export default function WelcomePage() {
   const [activePolicy, setActivePolicy] = useState<string | null>(null);
 
   return (
-    <div className="min-h-screen bg-white text-gray-900">
+    <div className="absolute inset-0 overflow-y-auto bg-white text-gray-900">
       {/* Nav */}
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-xl border-b border-gray-100">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
