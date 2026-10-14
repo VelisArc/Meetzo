@@ -46,7 +46,7 @@ export default function Navigation() {
       <nav className="fixed top-0 left-0 right-0 h-16 bg-surface/95 backdrop-blur-xl z-50 transition-all">
         <div className="max-w-7xl mx-auto h-full flex items-center justify-between px-4 sm:px-6">
           {/* Left: Classic Luxury Brand Mark */}
-          <Link href="/" className="flex items-center gap-2.5 group transition-all duration-300 shrink-0">
+          <Link href="/welcome" className="flex items-center gap-2.5 group transition-all duration-300 shrink-0">
             <div className="relative w-8 h-8 flex items-center justify-center transition-transform group-hover:scale-105 duration-300">
               <Image src="/icon.png" alt="Meetzo" width={32} height={32} className="object-contain" priority />
             </div>
