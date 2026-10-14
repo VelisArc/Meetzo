@@ -175,3 +175,30 @@ export async function activatePremiumForOrder(orderId: string, paymentId: string
   await updateProfilePremium(uid, planId, expiresAtIso, paymentId);
   return { uid, planId, expiresAt: expiresAtIso };
 }
+
+// Revokes premium after a refund, chargeback, or cancellation.
+// Sets an empty expiry so the worker flips premium_status to inactive.
+export async function deactivatePremiumForOrder(uid: string, paymentId?: string): Promise<void> {
+  const nowIso = new Date().toISOString();
+  if (API_URL && INTERNAL_SECRET) {
+    try {
+      await fetch(`${API_URL}/api/internal/user/premium`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-internal-secret": INTERNAL_SECRET,
+        },
+        body: JSON.stringify({ uid, expiresAt: "", paymentId }),
+      });
+    } catch (err) {
+      console.warn("Failed to sync remote worker premium deactivation:", err);
+    }
+  }
+  _seedProfileCache({
+    uid,
+    planTier: "free" as never,
+    premiumStatus: "inactive",
+    premiumExpiresAt: "",
+    updatedAt: nowIso,
+  } as never);
+}

@@ -2,12 +2,38 @@ import { NextRequest, NextResponse } from "next/server";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
+// Webhook secret from RevenueCat dashboard (Project Settings → Integrations → Webhooks).
+// https://www.revenuecat.com/docs/integrations/webhooks#authorization-header
+const REVENUECAT_WEBHOOK_SECRET = process.env.REVENUECAT_WEBHOOK_SECRET || "";
+
+const KNOWN_SUBSCRIPTION_TIERS = new Set(["premium_weekly", "premium_monthly", "premium_yearly"]);
+
+async function setPremiumInactive(uid: string): Promise<void> {
+  if (!API_URL || !INTERNAL_SECRET) return;
+  await fetch(`${API_URL}/api/internal/user/premium`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": INTERNAL_SECRET,
+    },
+    body: JSON.stringify({ uid, expiresAt: "" }),
+  });
+}
 
 export async function POST(req: NextRequest) {
+  // Fail closed: without the shared secret configured, no webhook can mint premium.
+  if (!REVENUECAT_WEBHOOK_SECRET) {
+    return NextResponse.json({ error: "RevenueCat webhook is not configured." }, { status: 503 });
+  }
+  const auth = req.headers.get("authorization") || "";
+  if (auth !== `Bearer ${REVENUECAT_WEBHOOK_SECRET}`) {
+    return NextResponse.json({ error: "Invalid webhook authorization" }, { status: 401 });
+  }
+
   try {
     const body = await req.json();
     const event = body?.event;
-    
+
     if (!event || !event.app_user_id) {
       return NextResponse.json({ error: "Invalid webhook payload" }, { status: 400 });
     }
@@ -15,15 +41,25 @@ export async function POST(req: NextRequest) {
     const uid = event.app_user_id;
     const type = event.type;
     const productId = event.product_id;
-    
+
+    // Cancellations / expirations revoke premium (no pay-then-refund abuse).
+    if (type === "CANCELLATION" || type === "EXPIRATION" || type === "BILLING_ISSUE") {
+      try {
+        await setPremiumInactive(uid);
+      } catch (err) {
+        console.warn("RevenueCat deactivation skipped:", err);
+      }
+      return NextResponse.json({ success: true });
+    }
+
     // RevenueCat event types for new purchases and renewals
-    if (type === "INITIAL_PURCHASE" || type === "RENEWAL" || type === "NON_RENEWING_PURCHASE") {
-      // If it's a premium entitlement
-      if (productId && productId.startsWith("premium_")) {
-        const expiresAt = event.expiration_at_ms 
-          ? new Date(event.expiration_at_ms).toISOString() 
+    if (type === "INITIAL_PURCHASE" || type === "RENEWAL" || type === "NON_RENEWING_PURCHASE" || type === "PRODUCT_CHANGE") {
+      // Only known subscription tiers — free-form product ids never become premium.
+      if (productId && KNOWN_SUBSCRIPTION_TIERS.has(productId)) {
+        const expiresAt = event.expiration_at_ms
+          ? new Date(event.expiration_at_ms).toISOString()
           : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-          
+
         await fetch(`${API_URL}/api/internal/user/premium`, {
           method: "POST",
           headers: {
@@ -40,9 +76,9 @@ export async function POST(req: NextRequest) {
             paymentId: event.id,
           }),
         });
-      } 
+      }
     }
-    
+
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("RevenueCat Webhook error:", err);

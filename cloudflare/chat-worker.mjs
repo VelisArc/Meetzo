@@ -108,8 +108,9 @@ async function verifyFirebaseToken(idToken, projectId) {
 // ChatHub — global connection registry + realtime routing
 // ---------------------------------------------------------------------------
 
-const FREE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const PREMIUM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const FREE_TTL_MS = 24 * 60 * 60 * 1000;
+const PREMIUM_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+const MAX_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
 const HEARTBEAT_INTERVAL_MS = 25_000;
 const HEARTBEAT_TIMEOUT_MS = 60_000;
@@ -123,6 +124,8 @@ export class ChatHub {
     this.connections = new Map();
     this.uidToSockets = new Map(); // uid -> Set<socketId>
     this.planCache = new Map(); // uid -> { tier, at }
+    this.partnerCache = new Map(); // uid -> { partners: Set, at }
+    this.sendLimits = new Map(); // uid -> number[] (sliding-window send timestamps)
     this.heartbeatTimer = null;
     this.authAttempts = new Map(); // socketId -> { count, firstAttempt }
 
@@ -175,6 +178,56 @@ export class ChatHub {
     } catch {
       return false;
     }
+  }
+
+  // Match partners of a uid (cached 5 min) — presence is only ever
+  // shared with actual match partners, never the whole network.
+  async getPartners(uid) {
+    const cached = this.partnerCache.get(uid);
+    if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.partners;
+    const partners = new Set();
+    try {
+      if (this.env.API_URL && this.env.INTERNAL_SECRET) {
+        const res = await fetch(`${this.env.API_URL}/api/internal/match-partners?uid=${encodeURIComponent(uid)}`, {
+          headers: { "X-Internal-Secret": this.env.INTERNAL_SECRET },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          for (const p of data?.partners || []) {
+            if (typeof p === "string" && p) partners.add(p);
+          }
+        }
+      }
+    } catch { /* fail closed: no presence sharing */ }
+    if (this.partnerCache.size > 2000) this.partnerCache.clear();
+    this.partnerCache.set(uid, { partners, at: Date.now() });
+    return partners;
+  }
+
+  async sendPresenceToPartners(uid, online) {
+    try {
+      const partners = await this.getPartners(uid);
+      for (const p of partners) {
+        this.sendToUid(p, "presence_update", { uid, online });
+      }
+    } catch { /* presence is best-effort */ }
+  }
+
+  // Sliding-window send limiter: 40 messages/min per uid (spam/DoS guard).
+  checkSendLimit(uid) {
+    const now = Date.now();
+    const WIN_MS = 60_000;
+    const MAX_SENDS = 40;
+    let arr = this.sendLimits.get(uid) || [];
+    arr = arr.filter((t) => now - t < WIN_MS);
+    if (arr.length >= MAX_SENDS) {
+      this.sendLimits.set(uid, arr);
+      return false;
+    }
+    arr.push(now);
+    this.sendLimits.set(uid, arr);
+    if (this.sendLimits.size > 5000) this.sendLimits.clear();
+    return true;
   }
 
   // Sender's plan decides the message TTL. Falls back to the free-tier TTL
@@ -235,7 +288,13 @@ export class ChatHub {
       const data = await res.json();
       if (typeof data?.chatId !== "number") return;
       const who = typeof data?.senderName === "string" && data.senderName ? data.senderName : "Someone";
-      const body = typeof preview === "string" && preview ? preview.slice(0, 500) : "sent you a message";
+      // Generic text only: message content never leaves the chat surface
+      // (no plaintext previews in Telegram notifications).
+      let body = "sent you a message";
+      if (typeof preview === "string") {
+        if (preview.startsWith("📷")) body = "sent you a photo";
+        else if (preview.startsWith("🎤")) body = "sent you a voice note";
+      }
       await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -305,7 +364,7 @@ export class ChatHub {
     const authTimeout = setTimeout(() => {
       const attach = server.deserializeAttachment();
       if (!attach?.uid) {
-        try { server.close(4001, "Authentication timeout"); } catch { }
+        try { server.close(4001, "Authentication timeout"); } catch { /* socket already gone */ }
       }
     }, 10000);
     server._authTimeout = authTimeout;
@@ -381,7 +440,7 @@ export class ChatHub {
         this.authAttempts.set(socketId, attempts);
         if (attempts.count > MAX_AUTH_ATTEMPTS) {
           this.send(socketId, "auth_error", { message: "too many authentication attempts" });
-          try { ws.close(4003, "Too many authentication attempts"); } catch { }
+          try { ws.close(4003, "Too many authentication attempts"); } catch { /* socket already gone */ }
           return;
         }
         try {
@@ -406,7 +465,7 @@ export class ChatHub {
           if (!set) { set = new Set(); this.uidToSockets.set(decoded.sub, set); }
           set.add(socketId);
           if (this.countSocketsForUid(decoded.sub) === 1) {
-            this.broadcast("presence_update", { uid: decoded.sub, online: true });
+            void this.sendPresenceToPartners(decoded.sub, true);
           }
         } catch (e) {
           this.send(socketId, "auth_error", { message: "authentication failed" });
@@ -418,11 +477,15 @@ export class ChatHub {
       if (event === "presence_ping") {
         const requestId = typeof payload?.request_id === "string" ? payload.request_id : "";
         const uids = Array.isArray(payload?.uids)
-          ? payload.uids.filter((u) => typeof u === "string" && u).slice(0, 200)
+          ? payload.uids.filter((u) => typeof u === "string" && u).slice(0, 50)
           : [];
+        // Oracle guard: only answer for actual match partners.
+        const partners = attachment?.uid ? await this.getPartners(attachment.uid) : new Set();
         const online = {};
         const onlineSet = this.getOnlineUids();
-        for (const uid of uids) online[uid] = onlineSet.has(uid);
+        for (const uid of uids) {
+          if (partners.has(uid)) online[uid] = onlineSet.has(uid);
+        }
         this.send(socketId, "presence_status", { request_id: requestId, online });
         return;
       }
@@ -434,6 +497,11 @@ export class ChatHub {
 
         if (!(await this.hasMatchAccess(matchId, attachment.uid, targetUid))) {
           this.send(socketId, "message_error", { messageId, matchId, error: "forbidden" });
+          return;
+        }
+
+        if (!this.checkSendLimit(attachment.uid)) {
+          this.send(socketId, "message_error", { messageId, matchId, error: "rate_limited" });
           return;
         }
 
@@ -637,6 +705,19 @@ export class ChatHub {
           this.send(socketId, "error", { message: "Not authorized" });
           return;
         }
+        // Only known call-signalling types, max 4KB payload (blob-relay guard).
+        const WEBRTC_TYPES = new Set(["offer", "answer", "ice_candidate", "call_request", "call_accepted", "call_declined", "end_call"]);
+        let dataSize = 0;
+        try {
+          dataSize = JSON.stringify(data ?? null).length;
+        } catch {
+          this.send(socketId, "error", { message: "Invalid signal data" });
+          return;
+        }
+        if (!WEBRTC_TYPES.has(type) || dataSize > 4096) {
+          this.send(socketId, "error", { message: "Invalid signal" });
+          return;
+        }
         this.sendToUid(targetUid, "webrtc_signal", {
           matchId,
           fromUid: attachment?.uid,
@@ -671,7 +752,7 @@ export class ChatHub {
         if (set.size === 0) this.uidToSockets.delete(uid);
       }
       if (this.countSocketsForUid(uid) === 0) {
-        this.broadcast("presence_update", { uid, online: false });
+        void this.sendPresenceToPartners(uid, false);
       }
     }
     if (this.connections.size === 0 && this.heartbeatTimer) {
@@ -838,8 +919,7 @@ export class MessageHub {
     const messages = [];
     for (const [key, msg] of entries) {
       const msgAgeMs = now - new Date(msg.timestamp || now).getTime();
-      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-      if ((msg.expiresAt && new Date(msg.expiresAt).getTime() < now) || msgAgeMs > SEVEN_DAYS_MS) {
+      if ((msg.expiresAt && new Date(msg.expiresAt).getTime() < now) || msgAgeMs > MAX_TTL_MS) {
         expiredKeys.push(key);
         continue;
       }
@@ -911,8 +991,11 @@ export class MessageHub {
     if (typeof uid !== "string" || !uid) return json({ ok: false, error: "invalid" }, { status: 400 });
     const found = await this.findByIndex(messageId);
     if (!found) return json({ ok: false, error: "not found" }, { status: 404 });
+    // Emoji-only reactions: reject markup/script payloads (stored-XSS guard).
+    const clean = typeof emoji === "string" ? Array.from(emoji).slice(0, 2).join("") : "";
+    const safeEmoji = clean && /\p{Extended_Pictographic}/u.test(clean) ? clean : "";
     const reactions = found.msg.reactions && typeof found.msg.reactions === "object" ? found.msg.reactions : {};
-    if (emoji && emoji !== "none") reactions[uid] = emoji;
+    if (safeEmoji && safeEmoji !== "none") reactions[uid] = safeEmoji;
     else delete reactions[uid];
     found.msg.reactions = reactions;
     await this.state.storage.put(found.key, found.msg);

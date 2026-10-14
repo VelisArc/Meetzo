@@ -13,6 +13,7 @@ export const VALID_COUPONS: Record<string, Coupon> = {
     code: "WELCOME2026",
     discountPercent: 20,
     description: "20% off on all plans and packs",
+    expiresAt: "2026-12-31T23:59:59.000Z",
     active: true,
   },
 };

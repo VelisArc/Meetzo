@@ -62,16 +62,104 @@ async function consumeDailyLike(db: D1Database, uid: string): Promise<number> {
   return Math.max(0, row?.likes_remaining ?? 0);
 }
 
+// Single source of truth for "does this user currently hold premium".
+// Checks tier + status + EXPIRY so lapsed subscriptions stop working.
+function isPremiumActive(row: { plan_tier?: string | null; premium_status?: string | null; premium_expires_at?: string | null } | null | undefined): boolean {
+  if (!row || row.plan_tier === "free" || row.premium_status !== "active") return false;
+  if (row.premium_expires_at) {
+    const exp = new Date(row.premium_expires_at).getTime();
+    if (!Number.isFinite(exp) || exp <= Date.now()) return false;
+  }
+  return true;
+}
+
+// Sliding-window rate limiter backed by the rate_limits table.
+// Returns true when the call is allowed (and counted).
+async function checkRateLimit(db: D1Database, key: string, max: number, windowSeconds: number): Promise<boolean> {
+  const now = Date.now();
+  try {
+    const r = await db.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(key).first<{ count: number; window_start: string }>();
+    if (!r) {
+      await db.prepare("INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?)").bind(key, new Date(now).toISOString()).run();
+      return true;
+    }
+    const start = new Date(r.window_start.includes("T") ? r.window_start : r.window_start.replace(" ", "T") + "Z").getTime();
+    if (now - start >= windowSeconds * 1000) {
+      await db.prepare("UPDATE rate_limits SET count = 1, window_start = ? WHERE key = ?").bind(new Date(now).toISOString(), key).run();
+      return true;
+    }
+    if (r.count >= max) return false;
+    await db.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ?").bind(key).run();
+    return true;
+  } catch {
+    return true; // availability must not block legitimate traffic
+  }
+}
+
+// Escape LIKE wildcards in user input so % and _ match literally.
+function escapeLike(s: string): string {
+  return s.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+
+// Boost counts only while its expiry is in the future.
+function isBoostActive(row: { boost_active?: number | null; boost_expires_at?: string | null } | null | undefined): boolean {
+  if (!row?.boost_active) return false;
+  if (!row.boost_expires_at) return true;
+  const exp = new Date(row.boost_expires_at).getTime();
+  return Number.isFinite(exp) && exp > Date.now();
+}
+
+// Creates the match row for a mutual like, enforcing the free monthly cap
+// AFTER the insert so parallel swipes cannot overshoot it. Only the creator
+// enforces (INSERT OR IGNORE changes check); the timestamp-bounded recount
+// rolls back exactly the over-cap match instead of both racers.
+async function tryCreateMatch(env: Env, authUid: string, targetUid: string, isPremium: boolean): Promise<boolean> {
+  const [u1, u2] = [authUid, targetUid].sort();
+  const matchId = `${u1}_${u2}`;
+  const nowIso = new Date().toISOString();
+  const ins = await env.DB.prepare(
+    "INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)"
+  ).bind(matchId, JSON.stringify([u1, u2]), nowIso, JSON.stringify([u1, u2])).run();
+  if (!ins.meta.changes) return true; // already matched earlier under caps
+  if (!isPremium) {
+    const used = await env.DB.prepare(
+      "SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ? AND created_at <= ?"
+    ).bind(authUid, monthStartIso(), nowIso).first<{ c: number }>();
+    if ((used?.c || 0) > FREE_MATCHES_PER_MONTH) {
+      await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(matchId).run();
+      return false;
+    }
+  }
+  return true;
+}
+
+function isAllowedOrigin(origin: string | null): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  // Vercel preview deployments (*.vercel.app) must reach the API.
+  try {
+    const host = new URL(origin).hostname;
+    if (host.endsWith(".vercel.app")) return true;
+  } catch { /* not a URL */ }
+  return false;
+}
+
 function corsHeaders(origin: string | null): Record<string, string> {
-  // Echo the request origin. The API exclusively uses Bearer token auth (not
-  // cookies), so strict origin checking adds no security — it only blocks
-  // legitimate Capacitor/WebView clients that send unexpected origins.
-  const allowed = origin || "*";
+  // Bearer-token auth (no cookies) + explicit allowlist. Non-listed origins
+  // get no ACAO header, so browsers block credentialed cross-site calls.
+  // capacitor://localhost and localhost dev URLs stay allowed (mobile app).
+  if (origin && isAllowedOrigin(origin)) {
+    return {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, x-internal-secret",
+      "Access-Control-Allow-Credentials": "true",
+      "Vary": "Origin",
+    };
+  }
   return {
-    "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-internal-secret",
-    "Access-Control-Allow-Credentials": "true",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin",
   };
 }
@@ -156,8 +244,9 @@ async function verifyFirebaseToken(token: string, projectId: string): Promise<Ve
       "RSASSA-PKCS1-v1_5", key, b64UrlDecode(s), new TextEncoder().encode(`${h}.${p}`)
     );
     if (!valid) return null;
-    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; exp?: number; iat?: number; email?: string };
+    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; exp?: number; iat?: number; email?: string; iss?: string };
     if (payload.aud !== projectId || !payload.sub) return null;
+    if (payload.iss !== `https://securetoken.google.com/${projectId}`) return null;
     if (payload.exp && payload.exp * 1000 < Date.now()) return null;
     if (payload.iat && payload.iat * 1000 > Date.now() + 60000) return null; // reject future-issued tokens
     return { uid: payload.sub, email: payload.email };
@@ -464,7 +553,8 @@ const PROFILE_COLUMNS = new Set([
   "telegram_id", "telegram_username", "telegram_visible",
 ]);
 
-// Protected fields that can ONLY be written by backend billing, admin, or internal operations
+// Protected fields that can ONLY be written by backend billing, admin, or internal operations.
+// referred_by is server-set by /api/referral/apply (one-use) — never user-writable.
 const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
   "plan_tier",
   "premium_status",
@@ -478,6 +568,7 @@ const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
   "super_likes_reset",
   "compliments_remaining",
   "verified",
+  "referred_by",
 ]);
 
 function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
@@ -493,8 +584,10 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     bio: r.bio ?? "",
     location: r.location ?? "",
     city: r.city ?? "",
-    latitude: r.latitude,
-    longitude: r.longitude,
+    // Strangers get fuzzed coordinates (~1km grid): exact GPS is only for
+    // the owner. Relative distance is still computed from exact values.
+    latitude: isOwnerOrAdmin ? r.latitude : (typeof r.latitude === "number" ? Math.round(r.latitude * 100) / 100 : r.latitude),
+    longitude: isOwnerOrAdmin ? r.longitude : (typeof r.longitude === "number" ? Math.round(r.longitude * 100) / 100 : r.longitude),
     height: r.height,
     occupation: r.occupation ?? "",
     education: r.education ?? "",
@@ -524,7 +617,7 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     premiumStatus: r.premium_status ?? "inactive",
     premiumExpiresAt: isOwnerOrAdmin ? r.premium_expires_at : null,
     boostActive: Boolean(r.boost_active),
-    boostExpiresAt: isOwnerOrAdmin ? r.boost_expires_at : null,
+    boostExpiresAt: r.boost_expires_at ?? null,
     moderationStatus: isOwnerOrAdmin ? (r.moderation_status ?? "clear") : "clear",
     likesRemaining: isOwnerOrAdmin ? (r.likes_remaining ?? 10) : null,
     dailyLikesReset: isOwnerOrAdmin ? r.daily_likes_reset : null,
@@ -590,8 +683,8 @@ export default {
         const isOwner = targetUid === auth.uid;
         if (isOwner) {
           // Only reset likes for non-premium users
-          const profile = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string; premium_status: string }>();
-          if (!(profile?.plan_tier !== "free" && profile?.premium_status === "active")) {
+          const profile = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+          if (!isPremiumActive(profile)) {
             await resetDailyLikesIfDue(env.DB, auth.uid);
           }
         }
@@ -634,27 +727,54 @@ export default {
         if (contentLength > 10_000_000) return err("Payload too large", 413, origin);
         const body = (await request.json()) as Record<string, unknown>;
         const snake: Record<string, unknown> = {};
+        // referral_code is one-time: it can only be set when currently empty.
+        const existingCodeRow = await env.DB.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null }>().catch(() => null);
         for (const [k, v] of Object.entries(body)) {
           if (v === undefined || v === null) continue;
           const sk = k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
           // Disallow write to protected columns or unknown keys
           if (!PROFILE_COLUMNS.has(sk) || FORBIDDEN_PROFILE_WRITE_COLUMNS.has(sk)) continue;
           if (sk === "verified" && v === "verified") continue; // Users cannot self-verify
+          if (sk === "referral_code") {
+            if (existingCodeRow?.referral_code) continue; // already set — immutable
+            if (typeof v !== "string" || !/^[A-Z0-9]{4,16}$/.test(v.trim().toUpperCase())) continue;
+            snake[sk] = v.trim().toUpperCase();
+            continue;
+          }
+          // Numeric fields: strict type + range validation.
+          if (["age", "age_min", "age_max", "height"].includes(sk)) {
+            const n = typeof v === "number" ? v : Number(v);
+            if (!Number.isFinite(n)) continue;
+            if (sk === "age" && (n < 18 || n > 100)) continue;
+            if ((sk === "age_min" || sk === "age_max") && (n < 18 || n > 100)) continue;
+            if (sk === "height" && (n < 50 || n > 300)) continue;
+            snake[sk] = Math.round(n);
+            continue;
+          }
+          if (sk === "latitude" || sk === "longitude") {
+            const n = typeof v === "number" ? v : Number(v);
+            if (!Number.isFinite(n)) continue;
+            if (sk === "latitude" && (n < -90 || n > 90)) continue;
+            if (sk === "longitude" && (n < -180 || n > 180)) continue;
+            snake[sk] = n;
+            continue;
+          }
 
           if (sk === "photos" && Array.isArray(v)) {
             const finalPhotos: string[] = [];
-            for (const p of v as string[]) {
+            for (const p of (v as unknown[]).slice(0, 9)) {
               if (typeof p !== "string") continue;
-              if (p.startsWith("http")) {
-                finalPhotos.push(p);
+              if (p.startsWith("https://")) {
+                if (p.length <= 2000) finalPhotos.push(p);
               } else if (p.startsWith("data:")) {
                 try {
                   const parts = p.split(",");
                   const mime = parts[0]?.match(/:(.*?);/)?.[1] || "image/jpeg";
+                  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)) continue;
                   const b64 = parts[1];
                   if (b64 && b64.length < 2_000_000) {
                     const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-                    const ext = mime.split("/")[1] || "jpg";
+                    const ext = (mime.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 5) || "jpg";
                     const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
                     await env.PHOTOS.put(key, bin, {
                       httpMetadata: { contentType: mime },
@@ -672,9 +792,12 @@ export default {
           } else if (sk === "verified_photo_url" && typeof v === "string" && (v.startsWith("data:") || v.startsWith("blob:"))) {
             continue;
           } else if (["interests", "languages", "favorites"].includes(sk) && Array.isArray(v)) {
-            snake[sk] = JSON.stringify(v);
+            // Capped: max 30 items, 60 chars each.
+            const clean = (v as unknown[]).filter((x) => typeof x === "string").map((x) => (x as string).trim().slice(0, 60)).filter(Boolean).slice(0, 30);
+            snake[sk] = JSON.stringify(clean);
           } else if (sk === "notification_prefs" && typeof v === "object" && v !== null) {
-            snake[sk] = JSON.stringify(v);
+            const entries = Object.entries(v as Record<string, unknown>).filter(([k2, v2]) => typeof k2 === "string" && k2.length <= 40 && typeof v2 === "boolean").slice(0, 20);
+            snake[sk] = JSON.stringify(Object.fromEntries(entries));
           } else if (typeof v === "boolean") {
             snake[sk] = v ? 1 : 0;
           } else if (typeof v === "string") {
@@ -699,9 +822,8 @@ export default {
         // Incognito is a premium-only feature: silently force it off for
         // non-premium accounts instead of leaking the setting.
         if (snake.incognito) {
-          const tier = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null }>();
-          const premium = tier && tier.plan_tier !== "free" && tier.premium_status === "active";
-          if (!premium) snake.incognito = 0;
+          const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+          if (!isPremiumActive(tier)) snake.incognito = 0;
         }
 
         let existing = await env.DB.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ uid: string; email: string | null }>();
@@ -772,8 +894,11 @@ export default {
       if (method === "POST" && path === "/api/photo") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
+        if (!(await checkRateLimit(env.DB, `photo:${auth.uid}`, 30, 3600))) {
+          return err("Too many uploads. Please try again later.", 429, origin);
+        }
 
-        const ext = (url.searchParams.get("ext") || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase();
+        const ext = (url.searchParams.get("ext") || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 5) || "jpg";
         const contentType = request.headers.get("content-type") || "image/jpeg";
         const body = await request.arrayBuffer();
 
@@ -786,7 +911,6 @@ export default {
           "image/webp",
           "image/gif",
           "image/jpg",
-          "application/octet-stream",
         ];
         if (!ALLOWED_CONTENT_TYPES.includes(contentType)) {
           return err("Invalid file type", 400, origin);
@@ -842,6 +966,9 @@ export default {
       if (method === "GET" && path === "/api/discover") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
+        if (!(await checkRateLimit(env.DB, `discover:${auth.uid}`, 120, 60))) {
+          return err("Too many requests. Please slow down.", 429, origin);
+        }
         const limit = Math.min(parseInt(url.searchParams.get("limit") || "20"), 50);
 
         const swiped = rows<{ target_uid: string }>(await env.DB.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ?").bind(auth.uid).all());
@@ -858,8 +985,9 @@ export default {
           ...rows(blockedMe).map((r) => r.blocker_uid),
         ]);
 
-        const me = await env.DB.prepare("SELECT latitude, longitude FROM profiles WHERE uid = ?").bind(auth.uid).first<{ latitude: number | null; longitude: number | null }>();
+        const me = await env.DB.prepare("SELECT latitude, longitude, plan_tier, premium_status, premium_expires_at, boost_active, boost_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ latitude: number | null; longitude: number | null; plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null; boost_active: number | null; boost_expires_at: string | null }>();
         const myLat = me?.latitude, myLon = me?.longitude;
+        const discoverPremium = isPremiumActive(me);
 
         let query = "SELECT * FROM profiles WHERE moderation_status = 'clear' AND incognito = 0 AND age IS NOT NULL";
         const params: unknown[] = [];
@@ -867,13 +995,14 @@ export default {
         const gender = url.searchParams.get("gender");
         if (gender && gender !== "everyone") { query += " AND gender = ?"; params.push(gender); }
         const country = url.searchParams.get("country");
-        if (country) { query += " AND location LIKE ?"; params.push(`%${country}%`); }
+        if (country) { query += " AND location LIKE ? ESCAPE '\\'"; params.push(`%${escapeLike(country)}%`); }
         const countries = url.searchParams.get("countries");
-        if (countries) {
+        // Worldwide / multi-country search is premium-only: strip for free users.
+        if (countries && discoverPremium) {
           const list = countries.split(",").map((c) => c.trim()).filter(Boolean).slice(0, 20);
           if (list.length > 0) {
-            query += ` AND (${list.map(() => "location LIKE ?").join(" OR ")})`;
-            for (const c of list) params.push(`%${c}%`);
+            query += ` AND (${list.map(() => "location LIKE ? ESCAPE '\\'").join(" OR ")})`;
+            for (const c of list) params.push(`%${escapeLike(c)}%`);
           }
         }
         const minAge = url.searchParams.get("minAge");
@@ -883,7 +1012,7 @@ export default {
         const verifiedOnly = url.searchParams.get("verifiedOnly");
         if (verifiedOnly === "true") { query += " AND verified = 'verified'"; }
         const education = url.searchParams.get("education");
-        if (education) { query += " AND education LIKE ?"; params.push(`%${education}%`); }
+        if (education) { query += " AND education LIKE ? ESCAPE '\\'"; params.push(`%${escapeLike(education)}%`); }
 
         const preferences = url.searchParams.get("preferences");
         if (preferences) {
@@ -927,19 +1056,21 @@ export default {
             return true;
           })
           .map((p) => {
-            const mapped = mapProfile(p);
+            const mapped = mapProfile(p, false);
             if (myLat != null && myLon != null && p.latitude != null && p.longitude != null) {
               mapped.distanceKm = haversineKm(myLat, myLon, p.latitude, p.longitude);
             }
             return mapped;
           });
 
-        const maxDist = url.searchParams.get("maxDistanceKm");
+        const maxDistRaw = url.searchParams.get("maxDistanceKm");
+        // Free plan is nearby-only up to 200 km (matches the app paywall).
+        const maxDist = maxDistRaw ? (discoverPremium ? parseInt(maxDistRaw) : Math.min(parseInt(maxDistRaw) || 200, 200)) : null;
         if (maxDist) {
-          profiles = profiles.filter((p) => p.distanceKm == null || p.distanceKm <= parseInt(maxDist));
+          profiles = profiles.filter((p) => p.distanceKm == null || p.distanceKm <= maxDist);
         }
         profiles.sort((a, b) => {
-          const boost = (b.boostActive ? 1 : 0) - (a.boostActive ? 1 : 0);
+          const boost = ((b.boostActive && (!b.boostExpiresAt || b.boostExpiresAt > new Date().toISOString())) ? 1 : 0) - ((a.boostActive && (!a.boostExpiresAt || a.boostExpiresAt > new Date().toISOString())) ? 1 : 0);
           if (boost !== 0) return boost;
           if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm;
           return 0;
@@ -981,7 +1112,7 @@ export default {
           .filter((p) => !excluded.has(p.uid) && p.photos && parseJsonArray(p.photos).length > 0)
           .map((p) => {
             let score = 0;
-            if (p.boost_active) score += 100;
+            if (isBoostActive(p)) score += 100;
             if (p.verified === "verified") score += 20;
             const seen = p.last_seen_at ? now - new Date(p.last_seen_at).getTime() : Infinity;
             if (seen <= 6 * 3600_000) score += 30;
@@ -1000,7 +1131,7 @@ export default {
           })
           .sort((a, b) => b.score - a.score)
           .slice(0, 10)
-          .map(({ p }) => mapProfile(p));
+          .map(({ p }) => mapProfile(p, false));
         return json({ date, picks: scored }, 200, origin);
       }
 
@@ -1010,6 +1141,10 @@ export default {
         if (auth instanceof Response) return auth;
         const body = (await request.json()) as { targetUid?: string; action?: string };
         if (!body.targetUid || !body.action) return err("targetUid and action required", 400, origin);
+        if (body.targetUid === auth.uid) return err("You cannot swipe on yourself", 400, origin);
+        if (!(await checkRateLimit(env.DB, `swipe:${auth.uid}`, 120, 60))) {
+          return err("Too many requests. Please slow down.", 429, origin);
+        }
 
         if (!["like", "super_like", "pass"].includes(body.action)) {
           return err("Invalid action", 400, origin);
@@ -1022,12 +1157,33 @@ export default {
         if (blocked) return err("Cannot interact with this user", 403, origin);
 
         if (body.action === "super_like") {
-          const tier = await env.DB.prepare("SELECT plan_tier, premium_status, super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; super_likes_remaining: number | null }>();
-          const premium = tier && tier.plan_tier !== "free" && tier.premium_status === "active";
+          const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at, super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null; super_likes_remaining: number | null }>();
+          const premium = isPremiumActive(tier);
           
           if ((tier?.super_likes_remaining ?? 0) > 0) {
-            await env.DB.prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining - 1 WHERE uid = ?").bind(auth.uid).run();
-          } else {
+            const spent = await env.DB.prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining - 1 WHERE uid = ? AND super_likes_remaining > 0").bind(auth.uid).run();
+            if (!spent.meta.changes) {
+              // Lost the race for the last credit — fall through to quota counting.
+              tier!.super_likes_remaining = 0;
+            } else {
+              // Credit spent — skip daily/weekly counting for this swipe.
+              await env.DB.prepare("INSERT OR IGNORE INTO swipes (swiper_uid, target_uid, action, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, body.action, new Date().toISOString()).run();
+              await env.DB.prepare("INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, 1, new Date().toISOString()).run();
+              const reciprocalFirst = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
+              let creditMatched = false;
+              if (reciprocalFirst) {
+                creditMatched = await tryCreateMatch(env, auth.uid, body.targetUid, premium);
+                if (creditMatched) {
+                  await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
+                  await notifyTelegramMatch(env, auth.uid, body.targetUid, true);
+                } else {
+                  return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
+                }
+              }
+              return json({ matched: creditMatched }, 200, origin);
+            }
+          }
+          {
             if (!premium) {
               const today = new Date().toISOString().slice(0, 10);
               const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, today).first<{ c: number }>();
@@ -1043,8 +1199,8 @@ export default {
         // Free users have a finite daily like quota; premium is unlimited.
         let isPremium = false;
         if (body.action === "like" || body.action === "super_like") {
-          const tier = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null }>();
-          isPremium = !!(tier && tier.plan_tier !== "free" && tier.premium_status === "active");
+          const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+          isPremium = isPremiumActive(tier);
           if (!isPremium) {
             await resetDailyLikesIfDue(env.DB, auth.uid);
             const quota = await env.DB.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ likes_remaining: number | null }>();
@@ -1072,14 +1228,14 @@ export default {
 
           const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
           if (reciprocal) {
-            const [u1, u2] = [auth.uid, body.targetUid].sort();
-            const matchId = `${u1}_${u2}`;
-            await env.DB.prepare("INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)").bind(matchId, JSON.stringify([u1, u2]), new Date().toISOString(), JSON.stringify([u1, u2])).run();
+            matched = await tryCreateMatch(env, auth.uid, body.targetUid, isPremium);
+            if (!matched) {
+              return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
+            }
             // Consume both like rows — the matched user must leave the
             // "who liked you" list (no stale accept buttons) and the like
             // state flips to "matched".
             await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
-            matched = true;
             await notifyTelegramMatch(env, auth.uid, body.targetUid, body.action === "super_like");
           }
           if (!isPremium) {
@@ -1093,9 +1249,8 @@ export default {
       if (method === "POST" && path === "/api/swipe/rewind") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
-        const tier = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null }>();
-        const premium = tier && tier.plan_tier !== "free" && tier.premium_status === "active";
-        if (!premium) return err("Rewind is a premium feature", 403, origin);
+        const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+        if (!isPremiumActive(tier)) return err("Rewind is a premium feature", 403, origin);
 
         const last = await env.DB.prepare("SELECT target_uid, action, created_at FROM swipes WHERE swiper_uid = ? ORDER BY created_at DESC LIMIT 1").bind(auth.uid).first<{ target_uid: string; action: string; created_at: string }>();
         if (!last) return json({ ok: true, rewound: false }, 200, origin);
@@ -1113,6 +1268,9 @@ export default {
       if (method === "POST" && path === "/api/compliment") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
+        if (!(await checkRateLimit(env.DB, `compliment:${auth.uid}`, 60, 60))) {
+          return err("Too many requests. Please slow down.", 429, origin);
+        }
         const body = (await request.json()) as { targetUid?: string; text?: string };
         if (!body.targetUid || body.targetUid === auth.uid) return err("targetUid required", 400, origin);
         const text = (body.text || "").trim().slice(0, 160);
@@ -1123,12 +1281,26 @@ export default {
         ).bind(auth.uid, body.targetUid, body.targetUid, auth.uid).first();
         if (blocked) return err("Cannot interact with this user", 403, origin);
 
-        const tier = await env.DB.prepare("SELECT plan_tier, premium_status, compliments_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; compliments_remaining: number | null }>();
-        const premium = tier && tier.plan_tier !== "free" && tier.premium_status === "active";
-        
+        const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at, compliments_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null; compliments_remaining: number | null }>();
+        const premium = isPremiumActive(tier);
+
+        // Monthly free match cap applies whenever this compliment would create
+        // a match — regardless of credit balance (credits buy the message, not
+        // cap exemptions).
+        const reciprocalPre = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
+        if (reciprocalPre && !premium) {
+          const usedMatches = await env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ?").bind(auth.uid, monthStartIso()).first<{ c: number }>();
+          if ((usedMatches?.c || 0) >= FREE_MATCHES_PER_MONTH) {
+            return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
+          }
+        }
+
+        let usedCredit = false;
         if ((tier?.compliments_remaining ?? 0) > 0) {
-          await env.DB.prepare("UPDATE profiles SET compliments_remaining = compliments_remaining - 1 WHERE uid = ?").bind(auth.uid).run();
-        } else {
+          const spent = await env.DB.prepare("UPDATE profiles SET compliments_remaining = compliments_remaining - 1 WHERE uid = ? AND compliments_remaining > 0").bind(auth.uid).run();
+          if (spent.meta.changes) usedCredit = true;
+        }
+        if (!usedCredit) {
           if (!premium) {
             const today = new Date().toISOString().slice(0, 10);
             const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, today).first<{ c: number }>();
@@ -1139,16 +1311,6 @@ export default {
             const quota = await env.DB.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ likes_remaining: number | null }>();
             if ((quota?.likes_remaining ?? 0) <= 0) {
               return err("You're out of daily likes. Come back tomorrow or upgrade for unlimited likes.", 403, origin);
-            }
-
-            // Monthly free match cap (same rule as swiping): blocks when this
-            // compliment would create a match beyond the free allowance.
-            const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
-            if (reciprocal) {
-              const usedMatches = await env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ?").bind(auth.uid, monthStartIso()).first<{ c: number }>();
-              if ((usedMatches?.c || 0) >= FREE_MATCHES_PER_MONTH) {
-                return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
-              }
             }
           }
         }
@@ -1162,16 +1324,16 @@ export default {
         let matched = false;
         const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
         if (reciprocal) {
-          const [u1, u2] = [auth.uid, body.targetUid].sort();
-          const matchId = `${u1}_${u2}`;
-          await env.DB.prepare("INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)").bind(matchId, JSON.stringify([u1, u2]), nowIso, JSON.stringify([u1, u2])).run();
+          matched = await tryCreateMatch(env, auth.uid, body.targetUid, premium);
+          if (!matched) {
+            return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
+          }
           // Same as swipe: consume both like rows so no stale accept stays.
           await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
-          matched = true;
           await notifyTelegramMatch(env, auth.uid, body.targetUid, true);
         }
         let likesRemaining: number | null = null;
-        if (!premium) {
+        if (!premium && !usedCredit) {
           likesRemaining = await consumeDailyLike(env.DB, auth.uid);
         }
         return json({ matched, id, ...(likesRemaining !== null ? { likesRemaining } : {}) }, 200, origin);
@@ -1218,12 +1380,14 @@ export default {
         if (!matchId) return err("matchId required", 400, origin);
         const match = await env.DB.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
         if (match) {
+          // Only a participant can dissolve the match.
+          const users = parseJsonArray(match.users);
+          if (!users.includes(auth.uid)) return err("Forbidden", 403, origin);
           // Hard-delete the match and BOTH directions of likes so both sides
           // can like each other again after unmatching (one like per user at
           // a time is enforced by the likes rows — the activity lists and
           // the accept/like buttons follow them).
           await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(matchId).run();
-          const users = parseJsonArray(match.users);
           if (users.length === 2) {
             await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(users[0], users[1], users[1], users[0]).run();
           }
@@ -1236,7 +1400,8 @@ export default {
         if (auth instanceof Response) return auth;
         const matchId = path.replace(/^\/api\/match\//, "").replace(/\/read$/, "");
         if (!matchId) return err("matchId required", 400, origin);
-        const match = await env.DB.prepare("SELECT unread_by FROM matches WHERE id = ?").bind(matchId).first<{ unread_by: string | null }>();
+        const match = await env.DB.prepare("SELECT users, unread_by FROM matches WHERE id = ?").bind(matchId).first<{ users: string; unread_by: string | null }>();
+        if (match && !parseJsonArray(match.users).includes(auth.uid)) return err("Forbidden", 403, origin);
         if (match) {
           const unread = parseJsonArray(match.unread_by).filter((u) => u !== auth.uid);
           await env.DB.prepare("UPDATE matches SET unread_by = ? WHERE id = ?").bind(JSON.stringify(unread), matchId).run();
@@ -1296,6 +1461,18 @@ export default {
           return err("Invalid referral code", 404, origin);
         }
 
+        // Anti-farming: the referee must have a real, complete profile
+        // (no empty Sybil accounts), and each referrer is capped at 100
+        // successful referrals per calendar month.
+        const referee = await env.DB.prepare("SELECT age, photos, location FROM profiles WHERE uid = ?").bind(auth.uid).first<{ age: number | null; photos: string | null; location: string | null }>();
+        if (!referee || referee.age == null || !referee.location || !parseJsonArray(referee.photos).length) {
+          return err("Complete your profile (age, photo, location) before applying a referral code", 400, origin);
+        }
+        const refCount = await env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE referred_by = ? AND created_at >= ?").bind(referrer.uid, monthStartIso()).first<{ c: number }>();
+        if ((refCount?.c || 0) >= 100) {
+          return err("This referral code has reached its monthly limit", 400, origin);
+        }
+
         await env.DB.batch([
           env.DB.prepare("UPDATE profiles SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 10) + 5, updated_at = ? WHERE uid = ?").bind(referrer.uid, new Date().toISOString(), auth.uid),
           env.DB.prepare("UPDATE profiles SET likes_remaining = COALESCE(likes_remaining, 10) + 5, updated_at = ? WHERE uid = ?").bind(new Date().toISOString(), referrer.uid),
@@ -1313,9 +1490,18 @@ export default {
       }
 
       // ── Likes (who liked me) ──────────────────────────────────────────
+      // Premium sees all likers; free users see them only while they still
+      // have free matches left this month (mirrors the app's blur paywall).
       if (method === "GET" && path === "/api/likes") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
+        const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+        if (!isPremiumActive(tier)) {
+          const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ?").bind(auth.uid, monthStartIso()).first<{ c: number }>();
+          if ((used?.c || 0) >= FREE_MATCHES_PER_MONTH) {
+            return err("Upgrade to premium to see who liked you", 403, origin);
+          }
+        }
         // One row per from_uid (latest wins) so the same profile can never
         // appear twice in "who liked you" — legacy duplicates included.
         const result = rows(await env.DB.prepare(
@@ -1344,6 +1530,9 @@ export default {
       if (method === "POST" && path === "/api/profile-view") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
+        if (!(await checkRateLimit(env.DB, `view:${auth.uid}`, 120, 60))) {
+          return err("Too many requests. Please slow down.", 429, origin);
+        }
         const body = (await request.json()) as { targetUid?: string };
         if (!body.targetUid || body.targetUid === auth.uid) return json({ ok: true }, 200, origin);
 
@@ -1372,6 +1561,9 @@ export default {
       if (method === "POST" && path === "/api/report") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
+        if (!(await checkRateLimit(env.DB, `report:${auth.uid}`, 30, 60))) {
+          return err("Too many reports. Please slow down.", 429, origin);
+        }
         const body = (await request.json()) as { reportedUid?: string; reason?: string; details?: string };
         const reportedUid = (body.reportedUid || "").trim();
         const reason = (body.reason || "").trim();
@@ -1437,8 +1629,8 @@ export default {
         if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
         const uid = path.split("/").pop();
         if (!uid) return err("uid required", 400, origin);
-        const r = await env.DB.prepare("SELECT plan_tier FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null }>();
-        return json({ tier: r?.plan_tier || "free" }, 200, origin);
+        const r = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+        return json({ tier: isPremiumActive(r) ? r!.plan_tier : "free" }, 200, origin);
       }
 
       // ── Internal: touch match (for chat worker, no auth needed) ───────
@@ -1459,7 +1651,9 @@ export default {
               const parsed = JSON.parse(matchRow.unread_by);
               if (Array.isArray(parsed)) unreadSet = new Set(parsed);
             }
-          } catch {}
+          } catch {
+            // Corrupt unread_by resets to just the new unread user.
+          }
           unreadSet.add(body.targetUid);
 
           if (lastMsg) {
@@ -1747,7 +1941,12 @@ export default {
       }
 
       // ── Appeal (banned users / support requests) ──────────────────────
+      // Kept open (banned users may still need it) but IP rate-limited.
       if (method === "POST" && path === "/api/appeal") {
+        const ipKey = request.headers.get("CF-Connecting-IP") || "unknown";
+        if (!(await checkRateLimit(env.DB, `appeal:${ipKey}`, 5, 3600))) {
+          return err("Too many appeals. Please try again later.", 429, origin);
+        }
         const body = (await request.json()) as { email?: string; reason?: string; details?: string };
         const authResult = await requireAuth(request, env).catch(() => null);
         const authUser = authResult && !(authResult instanceof Response) ? authResult : null;
@@ -1768,7 +1967,7 @@ export default {
         if (auth instanceof Response) return auth;
         const [profile, matches, likes, views, reports] = await Promise.all([
           env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>(),
-          env.DB.prepare("SELECT * FROM matches WHERE users LIKE ?").bind(`%"${auth.uid}"%`).all(),
+          env.DB.prepare("SELECT * FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(auth.uid).all(),
           env.DB.prepare("SELECT * FROM likes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all(),
           env.DB.prepare("SELECT * FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid).all(),
           env.DB.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid).all(),
@@ -1784,26 +1983,32 @@ export default {
         }, 200, origin);
       }
 
-      // ── Analytics events (optional auth) ──────────────────────────────
+      // ── Analytics events (auth required + rate-limited) ─────────────
       if (method === "POST" && path === "/api/events") {
+        const auth = await requireAuth(request, env);
+        if (auth instanceof Response) return auth;
+        if (!(await checkRateLimit(env.DB, `events:${auth.uid}`, 120, 60))) {
+          return err("Too many requests. Please slow down.", 429, origin);
+        }
         const body = (await request.json()) as { name?: string; page?: string; locale?: string; data?: Record<string, unknown> };
         const name = (body.name || "").toString().slice(0, 100);
         if (!name) return err("name required", 400, origin);
-        let uid: string | null = null;
-        const authResult = await requireAuth(request, env).catch(() => null);
-        if (authResult && !(authResult instanceof Response)) uid = authResult.uid;
+        const uid: string | null = auth.uid;
         await env.DB.prepare("INSERT INTO events (name, uid, page, locale, data, created_at) VALUES (?, ?, ?, ?, ?, ?)")
           .bind(name, uid, body.page?.slice(0, 100) || null, body.locale?.slice(0, 10) || null, body.data ? JSON.stringify(body.data).slice(0, 2000) : null, new Date().toISOString()).run();
         return json({ ok: true }, 200, origin);
       }
 
       // ── Login activity log ────────────────────────────────────────────
+      // IP/country come from Cloudflare headers (client-supplied values ignored).
       if (method === "POST" && path === "/api/login-log") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
         const body = (await request.json()) as { device?: string; ip?: string; country?: string };
+        const realIp = request.headers.get("CF-Connecting-IP") || null;
+        const realCountry = request.headers.get("CF-IPCountry") || body.country?.slice(0, 64) || null;
         await env.DB.prepare("INSERT INTO login_logs (uid, device, ip, country, created_at) VALUES (?, ?, ?, ?, ?)")
-          .bind(auth.uid, body.device?.slice(0, 200) || null, body.ip?.slice(0, 64) || null, body.country?.slice(0, 64) || null, new Date().toISOString()).run();
+          .bind(auth.uid, body.device?.slice(0, 200) || null, realIp, realCountry, new Date().toISOString()).run();
         const [recent, prof] = await Promise.all([
           env.DB.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 10").bind(auth.uid).all(),
           env.DB.prepare("SELECT locale, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ locale: string | null; email: string | null }>(),
@@ -1823,7 +2028,7 @@ export default {
         const id = crypto.randomUUID();
         await env.DB.prepare(
           "INSERT INTO feedback (id, uid, email, subject, message, image_url, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)"
-        ).bind(id, auth.uid, prof?.email || null, subject, message, body.imageUrl?.startsWith("http") ? body.imageUrl : null, new Date().toISOString()).run();
+        ).bind(id, auth.uid, prof?.email || null, subject, message, body.imageUrl?.startsWith("https://") ? body.imageUrl.slice(0, 2000) : null, new Date().toISOString()).run();
         return json({ ok: true, id }, 200, origin);
       }
 
@@ -1943,8 +2148,9 @@ export default {
         const body = (await request.json()) as { status?: string; adminUid?: string };
         const s = body.status;
         if (!id || !s || !["open", "reviewing", "resolved", "dismissed"].includes(s)) return err("invalid status", 400, origin);
+        // Audit identity always comes from the verified caller, never the body.
         await env.DB.prepare("UPDATE reports SET status = ?, resolved_at = ?, resolved_by = ? WHERE id = ?")
-          .bind(s, s === "open" ? null : new Date().toISOString(), body.adminUid || null, id).run();
+          .bind(s, s === "open" ? null : new Date().toISOString(), s === "open" ? null : auth.uid, id).run();
         return json({ ok: true }, 200, origin);
       }
 
@@ -2066,6 +2272,13 @@ export default {
         };
         if (!body.uid) return err("uid required", 400, origin);
 
+        // Only known subscription tiers can be granted — free-form strings
+        // (e.g. from payment webhooks) must never become premium.
+        const KNOWN_TIERS = new Set(["premium_weekly", "premium_monthly", "premium_yearly"]);
+        if (body.planTier && !KNOWN_TIERS.has(body.planTier)) {
+          return err("Unknown plan tier", 400, origin);
+        }
+
         // Defaults for backward compatibility with billing webhook
         const now = new Date();
         if (body.planTier && body.expiresAt === undefined) {
@@ -2139,61 +2352,46 @@ export default {
 
 
       // ── Internal: match-access (used by chat worker) ─────────────────
-      // Checks whether a given uid is a participant of matchId.
+      // Checks whether a given uid is a participant of matchId. When targetUid
+      // is supplied it must be the OTHER participant (blocks cross-user spam).
       if (method === "GET" && path === "/api/internal/match-access") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const matchId = url.searchParams.get("matchId") || "";
         const uid = url.searchParams.get("uid") || "";
+        const targetUid = url.searchParams.get("targetUid") || "";
         if (!matchId || !uid) return json({ allowed: false }, 200, origin);
         try {
           const row = await env.DB.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
           if (!row) return json({ allowed: false }, 200, origin);
           const users: string[] = JSON.parse(row.users || "[]");
-          const allowed = users.includes(uid);
-          return json({ allowed }, 200, origin);
+          if (!users.includes(uid)) return json({ allowed: false }, 200, origin);
+          if (targetUid && (!users.includes(targetUid) || targetUid === uid)) return json({ allowed: false }, 200, origin);
+          return json({ allowed: true }, 200, origin);
         } catch {
           return json({ allowed: false }, 200, origin);
         }
       }
 
-      // ── Internal: plan-tier (used by chat worker) ────────────────────
-      // Returns the subscription tier for a uid.
-      if (method === "GET" && path.startsWith("/api/internal/plan-tier/")) {
+      // ── Internal: match partners (used by chat worker for presence) ───
+      // Returns the uids this user has matches with (capped), so realtime
+      // presence is only ever shared with actual match partners.
+      if (method === "GET" && path === "/api/internal/match-partners") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const uid = decodeURIComponent(path.replace("/api/internal/plan-tier/", ""));
-        if (!uid) return json({ tier: "free" }, 200, origin);
+        const uid = url.searchParams.get("uid") || "";
+        if (!uid) return json({ partners: [] }, 200, origin);
         try {
-          const row = await env.DB.prepare("SELECT plan_tier, premium_status FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null; premium_status: string | null }>();
-          const tier = (row?.premium_status === "active" && row?.plan_tier && row.plan_tier !== "free") ? row.plan_tier : "free";
-          return json({ tier }, 200, origin);
-        } catch {
-          return json({ tier: "free" }, 200, origin);
-        }
-      }
-
-      // ── Internal: touch-match (used by chat worker) ──────────────────
-      // Updates last_message_at + marks unread for the target user.
-      if (method === "POST" && path === "/api/internal/touch-match") {
-        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        try {
-          const body = await request.json() as { matchId?: string; targetUid?: string };
-          const matchId = body.matchId || "";
-          const targetUid = body.targetUid || "";
-          if (!matchId) return json({ ok: false }, 200, origin);
-          const now = new Date().toISOString();
-          await env.DB.prepare("UPDATE matches SET last_message_at = ? WHERE id = ?").bind(now, matchId).run();
-          if (targetUid) {
-            // Add targetUid to unread_by if not already present
-            const row = await env.DB.prepare("SELECT unread_by FROM matches WHERE id = ?").bind(matchId).first<{ unread_by: string | null }>();
-            const unreadBy: string[] = JSON.parse(row?.unread_by || "[]");
-            if (!unreadBy.includes(targetUid)) {
-              unreadBy.push(targetUid);
-              await env.DB.prepare("UPDATE matches SET unread_by = ? WHERE id = ?").bind(JSON.stringify(unreadBy), matchId).run();
-            }
+          const result = rows(await env.DB.prepare("SELECT users FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) LIMIT 500").bind(uid).all());
+          const partners = new Set<string>();
+          for (const r of result as Array<{ users: string }>) {
+            try {
+              for (const u of JSON.parse(r.users || "[]") as string[]) {
+                if (u && u !== uid) partners.add(u);
+              }
+            } catch { /* skip malformed */ }
           }
-          return json({ ok: true }, 200, origin);
+          return json({ partners: Array.from(partners) }, 200, origin);
         } catch {
-          return json({ ok: false }, 200, origin);
+          return json({ partners: [] }, 200, origin);
         }
       }
 

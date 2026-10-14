@@ -662,7 +662,9 @@ export default function MatchesPage() {
                     try {
                       await unmatchUser(matchId);
                       setMatches(storeMatches.filter((m) => m.id !== matchId));
-                    } catch {}
+                    } catch (unmatchErr) {
+                      console.warn("Unmatch failed:", unmatchErr);
+                    }
                   }}
                   className="flex-1 py-2.5 rounded-full text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 transition-colors"
                 >

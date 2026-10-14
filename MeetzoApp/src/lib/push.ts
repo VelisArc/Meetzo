@@ -42,10 +42,8 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
       await PushNotifications.removeAllListeners();
 
       PushNotifications.addListener("registration", (token) => {
-        console.log("[Push] FCM registration success, token len:", token?.value?.length || 0);
         if (token?.value) {
           updateProfile(uid, { fcmToken: token.value })
-            .then(() => console.log("[Push] fcmToken successfully synced to profile!"))
             .catch((err) => console.error("[Push] Failed to sync fcmToken:", err));
         }
       });
@@ -55,12 +53,10 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
       });
 
       PushNotifications.addListener("pushNotificationReceived", (notification) => {
-        console.log("[Push] Notification received in app:", notification);
         playSound("message_send");
       });
 
       PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
-        console.log("[Push] Notification tapped:", action);
         const url = action.notification.data?.url;
         if (url && typeof window !== "undefined") {
           window.location.href = url;

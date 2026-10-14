@@ -7,6 +7,7 @@ import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, A
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import { uploadChatImage, subscribeToProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
+import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
@@ -107,6 +108,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const locale = useLocale();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const myPlanTier = useAppStore((s) => s.profile?.planTier);
+  const myPremiumStatus = useAppStore((s) => s.profile?.premiumStatus);
   const [reactions, setReactions] = useState<Record<string, Record<string, string>>>({});
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [mediaDrawerOpen, setMediaDrawerOpen] = useState(false);
@@ -388,15 +391,25 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
   // Auto read-receipts for incoming messages (the backend persists the
   // read state for both sides — no database round-trip from the client).
+  // Read receipts are a premium feature: free accounts (or users who turned
+  // them off) still mark messages read locally, but nothing is signalled.
   useEffect(() => {
     const partnerUnread = messages.filter((m) => m.senderUid === partner.uid && !m.read && !readNotifiedRef.current.has(m.id));
     if (partnerUnread.length === 0) return;
     const ids = partnerUnread.map((m) => m.id);
     ids.forEach((id) => readNotifiedRef.current.add(id));
+    let receiptsOn = myPlanTier !== "free" && myPremiumStatus === "active";
+    try {
+      if (localStorage.getItem("meetzo_read_receipts") === "false") receiptsOn = false;
+    } catch { /* storage unavailable — keep plan default */ }
+    if (!receiptsOn) {
+      setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read: true } : m)));
+      return;
+    }
     const socket = getChatSocket();
     socket.sendReadReceipt(match.id, partner.uid, ids);
     setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read: true } : m)));
-  }, [messages, match.id, partner.uid]);
+  }, [messages, match.id, partner.uid, myPlanTier, myPremiumStatus]);
 
   // Core send path: encrypt → backend (persists in the conversation's
   // Durable Object + instantly relays to the recipient if online). The

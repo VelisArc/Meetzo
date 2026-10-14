@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isRazorpayConfigured, isWebhookConfigured, verifyWebhookSignature, activatePremiumForOrder } from "@/lib/billing";
+import { isRazorpayConfigured, isWebhookConfigured, verifyWebhookSignature, activatePremiumForOrder, deactivatePremiumForOrder } from "@/lib/billing";
 import { recordPayment } from "@/lib/server/workerInternal";
 
 interface RazorpayWebhookEvent {
@@ -60,6 +60,29 @@ export async function POST(req: NextRequest) {
         }
       } catch (err) {
         console.warn("Webhook activation skipped:", err);
+      }
+    }
+
+    // Refunds / failures revoke premium so pay-then-refund cannot keep it.
+    if (orderId && (event.event === "payment.refunded" || event.event === "payment.failed") && paymentEntity?.id) {
+      try {
+        const uid = paymentEntity?.notes?.uid || "";
+        const planId = paymentEntity?.notes?.planId || "";
+        if (uid) await deactivatePremiumForOrder(uid, paymentEntity?.id);
+        if (uid && planId) {
+          void recordPayment({
+            uid,
+            orderId,
+            rzpPaymentId: paymentEntity?.id,
+            amount: paymentEntity?.amount || 0,
+            currency: paymentEntity?.currency || "INR",
+            planId,
+            planName: planId,
+            status: event.event === "payment.refunded" ? "refunded" : "failed",
+          });
+        }
+      } catch (err) {
+        console.warn("Webhook deactivation skipped:", err);
       }
     }
 

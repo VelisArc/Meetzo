@@ -154,6 +154,11 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setGhostMode((prev) => { const next = !prev; setLocal("meetzo_ghost_mode", String(next)); return next; });
   };
   const toggleReadReceipts = () => {
+    // Read receipts are a premium (Yearly) feature — free users go to plans.
+    if (!isPremium && !readReceipts) {
+      router.push("/premium");
+      return;
+    }
     setReadReceipts((prev) => { const next = !prev; setLocal("meetzo_read_receipts", String(next)); return next; });
   };
   const toggleOnlineStatus = () => {
