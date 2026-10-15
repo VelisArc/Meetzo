@@ -252,6 +252,22 @@ export default function DiscoverPage() {
     await swipeProfile(profiles[profiles.length - 1], action);
   }, [user, profiles, swipeProfile]);
 
+  // Super Like fired from the top bar's like-actions popup. Two paths:
+  // 1. Already on Discover → the event fires immediately.
+  // 2. Navigated here from another route → the flag waits for the top card.
+  useEffect(() => {
+    const consumePendingSuperLike = () => {
+      let pending = false;
+      try { pending = sessionStorage.getItem("meetzo_pending_super_like") === "1"; } catch { /* private mode */ }
+      if (!pending || !user || profiles.length === 0) return;
+      try { sessionStorage.removeItem("meetzo_pending_super_like"); } catch { /* ignore */ }
+      void handleSwipe("super_like");
+    };
+    window.addEventListener("meetzo-super-like", consumePendingSuperLike);
+    consumePendingSuperLike();
+    return () => window.removeEventListener("meetzo-super-like", consumePendingSuperLike);
+  }, [user, profiles, handleSwipe]);
+
   const handleOpenCompliment = (target: UserProfile) => {
     setComplimentTarget(target);
     setComplimentText("");

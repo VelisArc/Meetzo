@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { Link, usePathname } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { useAppStore } from "@/lib/store";
-import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings } from "lucide-react";
+import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings, Star, Eye, Zap } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import SettingsSheet from "@/components/SettingsSheet";
 import { useAuth } from "@/components/AuthProvider";
 
@@ -24,7 +25,14 @@ export default function Navigation() {
   const filters = useFiltersStore((s) => s.filters);
   const { profile, matches } = useAppStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [likesMenuOpen, setLikesMenuOpen] = useState(false);
   const { user, loading: authLoading, needsOnboarding } = useAuth();
+  const router = useRouter();
+
+  // Close the likes menu whenever the route changes.
+  useEffect(() => {
+    setLikesMenuOpen(false);
+  }, [pathname]);
 
   if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding))) return null;
 
@@ -90,25 +98,88 @@ export default function Navigation() {
 
           {/* Right: Actions — Classic, Clean, Premium */}
           <div className="flex items-center gap-1 sm:gap-2">
-            {/* Likes Quota */}
-            <Link
-              href="/premium"
-              title={t("likesLeft", { count: String(profile?.likesRemaining ?? 10) })}
-              className="flex items-center gap-1.5 h-8.5 px-2.5 sm:px-3 hover:bg-amber-500/10 rounded-full transition-all duration-200 group shrink-0"
-            >
-              <Flame size={13} className="text-amber-500 group-hover:scale-110 transition-transform" />
-              <span className="text-xs font-bold text-primary leading-none">
-                {profile?.planTier !== "free" && profile?.premiumStatus === "active" ? "∞" : (profile?.likesRemaining ?? 10)}
-              </span>
-              <span className="hidden xl:inline text-[9px] font-semibold text-primary-muted uppercase tracking-wider">
-                {t("likesLeft", { count: "" }).trim()}
-              </span>
-              {profile?.planTier !== "free" && profile?.premiumStatus === "active" && (
-                <span className="hidden sm:inline-flex items-center text-[8px] font-extrabold uppercase px-1.5 py-0.5 bg-amber-500/10 text-amber-600 rounded-full">
-                  ∞
+            {/* Likes Quota — opens the like-actions popup (Super Like, likes, premium) */}
+            <div className="relative">
+              <button
+                onClick={() => setLikesMenuOpen((v) => !v)}
+                title={t("likesLeft", { count: String(profile?.likesRemaining ?? 10) })}
+                className="flex items-center gap-1.5 h-8.5 px-2.5 sm:px-3 hover:bg-amber-500/10 rounded-full transition-all duration-200 group shrink-0"
+              >
+                <Flame size={13} className="text-amber-500 group-hover:scale-110 transition-transform" />
+                <span className="text-xs font-bold text-primary leading-none">
+                  {profile?.planTier !== "free" && profile?.premiumStatus === "active" ? "∞" : (profile?.likesRemaining ?? 10)}
                 </span>
-              )}
-            </Link>
+              </button>
+
+              <AnimatePresence>
+                {likesMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-[55]" onClick={() => setLikesMenuOpen(false)} />
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                      transition={{ duration: 0.15, ease: "easeOut" }}
+                      className="absolute right-0 top-10 z-[56] w-60 origin-top-right rounded-2xl border border-black/5 bg-white p-1.5 shadow-2xl shadow-black/10"
+                    >
+                      {/* Super Like */}
+                      <button
+                        onClick={() => {
+                          setLikesMenuOpen(false);
+                          try { sessionStorage.setItem("meetzo_pending_super_like", "1"); } catch { /* private mode */ }
+                          if (pathname === "/" || pathname === "") {
+                            window.dispatchEvent(new Event("meetzo-super-like"));
+                          } else {
+                            router.push("/");
+                          }
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-500">
+                          <Star size={15} fill="currentColor" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-bold text-primary">Super Like</span>
+                          <span className="block truncate text-[10px] text-primary-muted">
+                            {typeof profile?.superLikesRemaining === "number"
+                              ? `${profile.superLikesRemaining} left · send to top Discover card`
+                              : "Stand out from the crowd"}
+                          </span>
+                        </span>
+                      </button>
+
+                      {/* See who liked you */}
+                      <button
+                        onClick={() => { setLikesMenuOpen(false); router.push("/activity"); }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500">
+                          <Eye size={15} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-bold text-primary">See Who Liked You</span>
+                          <span className="block text-[10px] text-primary-muted">Likes & Super Likes received</span>
+                        </span>
+                      </button>
+
+                      {/* Unlimited likes / premium */}
+                      <button
+                        onClick={() => { setLikesMenuOpen(false); router.push("/premium"); }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+                          <Zap size={15} fill="currentColor" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-bold text-primary">Unlimited Likes</span>
+                          <span className="block text-[10px] text-primary-muted">Go premium · more Super Likes</span>
+                        </span>
+                      </button>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
 
             {/* Filter Button */}
             <button
