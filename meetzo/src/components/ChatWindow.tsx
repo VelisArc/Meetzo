@@ -11,6 +11,7 @@ import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
+import { formatMessagePreview } from "@/lib/messagePreview";
 import { playSound } from "@/lib/sound";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import ProfileImage from "@/components/ProfileImage";
@@ -1053,7 +1054,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           <span className="font-semibold block text-[11px] opacity-80">
                             {target.senderUid === currentUid ? t("you") : partner.fullName}
                           </span>
-                          {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (targetText || t("messageUnavailable")).slice(0, 120)}
+                          {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (formatMessagePreview(targetText) || t("messageUnavailable")).slice(0, 120)}
                         </div>
                       );
                     })()}
@@ -1215,13 +1216,15 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     <span className="text-[11px] text-primary font-semibold block truncate">
                       {t("replyingTo", { name: replyTo.senderUid === currentUid ? t("you") : partner.fullName })}
                     </span>
-                    <span className="text-xs text-gray-500 block truncate">
-                      {(() => {
-                        const replyText = replyTo.content;
-                        if (!replyText) return t("messageUnavailable");
-                        return parseImagePayload(replyText) ? t("photo") : parseAudioPayload(replyText) ? t("audio") : replyText.slice(0, 80);
-                      })()}
-                    </span>
+                     <span className="text-xs text-gray-500 block truncate">
+                       {(() => {
+                         const replyText = replyTo.content;
+                         if (!replyText) return t("messageUnavailable");
+                         // Structured payloads (photos, voice notes, call
+                         // records) get friendly labels — never raw JSON.
+                         return formatMessagePreview(replyText) || replyText.slice(0, 80);
+                       })()}
+                     </span>
                   </div>
                   <button onClick={() => setReplyTo(null)} className="text-gray-400 hover:text-gray-600 shrink-0" aria-label={tc("cancel")}>
                     <X size={16} />

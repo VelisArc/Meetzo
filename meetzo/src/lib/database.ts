@@ -260,19 +260,24 @@ export async function discoverProfiles(
 // Swipe / Like / Match
 // ---------------------------------------------------------------------------
 
-export async function recordSwipe(swipe: SwipeAction): Promise<{ success: boolean; matched: boolean; limited: boolean; likesRemaining?: number }> {
+export async function recordSwipe(swipe: SwipeAction): Promise<{ success: boolean; matched: boolean; limited: boolean; likesRemaining?: number; superLikesRemaining?: number; error?: string }> {
   try {
     const res = await apiFetch("/api/swipe", {
       method: "POST",
       body: JSON.stringify({ targetUid: swipe.targetUid, action: swipe.action }),
     });
     if (res.ok) {
-      const data = (await res.json()) as { matched: boolean; likesRemaining?: number };
-      return { success: true, matched: data.matched, limited: false, likesRemaining: data.likesRemaining };
+      const data = (await res.json()) as { matched: boolean; likesRemaining?: number; superLikesRemaining?: number };
+      return { success: true, matched: data.matched, limited: false, likesRemaining: data.likesRemaining, superLikesRemaining: data.superLikesRemaining };
     }
     try {
-      const body = (await res.json()) as { error?: string };
-        if (/free match limit|out of daily likes|daily likes/i.test(body.error || "")) return { success: false, matched: false, limited: true };
+      const body = (await res.json()) as { error?: string; superLikesRemaining?: number };
+      // Limit responses are 403 with a JSON body — surface them as quotable
+      // limits (free match cap, daily likes, super-like quota) instead of a
+      // silent failure that leaves the swipe card stuck on screen.
+      if (/free match limit|out of daily likes|daily likes|no super likes available/i.test(body.error || "")) {
+        return { success: false, matched: false, limited: true, superLikesRemaining: body.superLikesRemaining, error: body.error };
+      }
     } catch {
       // ignore malformed error body
     }

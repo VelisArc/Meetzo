@@ -1177,21 +1177,28 @@ export default {
                   await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
                   await notifyTelegramMatch(env, auth.uid, body.targetUid, true);
                 } else {
-                  return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
+                  // Monthly match cap hit AFTER the credit was spent — refund it
+                  // so the user doesn't silently lose a Super Like.
+                  await env.DB.prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining + 1 WHERE uid = ?").bind(auth.uid).run();
+                  await env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? AND target_uid = ? AND action = ?").bind(auth.uid, body.targetUid, body.action).run();
+                  await env.DB.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ?").bind(auth.uid, body.targetUid).run();
+                  const refunded = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
+                  return json({ error: "Monthly free match limit reached. Upgrade for unlimited matches", superLikesRemaining: refunded?.super_likes_remaining ?? 0 }, 403, origin);
                 }
               }
-              return json({ matched: creditMatched }, 200, origin);
+              const afterSpend = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
+              return json({ matched: creditMatched, superLikesRemaining: afterSpend?.super_likes_remaining ?? 0 }, 200, origin);
             }
           }
           {
             if (!premium) {
               const today = new Date().toISOString().slice(0, 10);
               const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, today).first<{ c: number }>();
-              if ((used?.c || 0) >= 1) return err("Free tier limit: 1 Super Like per day. Buy a pack or wait until tomorrow.", 403, origin);
+              if ((used?.c || 0) >= 1) return json({ error: "No super likes available. Free tier includes 1 Super Like per day — buy a pack or wait until tomorrow.", superLikesRemaining: 0 }, 403, origin);
             } else {
               const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
               const usedWeekly = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, weekAgo).first<{ c: number }>();
-              if ((usedWeekly?.c || 0) >= 5) return err("Weekly limit reached: 5 Super Likes per week. Buy a refill pack.", 403, origin);
+              if ((usedWeekly?.c || 0) >= 5) return json({ error: "No super likes available. Weekly limit reached: 5 Super Likes per week. Buy a refill pack.", superLikesRemaining: 0 }, 403, origin);
             }
           }
         }
@@ -1242,7 +1249,13 @@ export default {
             likesRemaining = await consumeDailyLike(env.DB, auth.uid);
           }
         }
-        return json({ matched, ...(likesRemaining !== null ? { likesRemaining } : {}) }, 200, origin);
+        // Super Likes spent from the daily/weekly quota (no credits left)
+        // always report 0 remaining; like credits are reported when consumed.
+        return json({
+          matched,
+          ...(likesRemaining !== null ? { likesRemaining } : {}),
+          ...(body.action === "super_like" ? { superLikesRemaining: 0 } : {}),
+        }, 200, origin);
       }
 
       // ── Rewind (undo last swipe, premium) ─────────────────────────────
