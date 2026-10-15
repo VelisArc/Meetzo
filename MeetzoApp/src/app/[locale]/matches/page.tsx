@@ -6,6 +6,8 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { getProfile, unmatchUser } from "@/lib/database";
+import { formatMessagePreview } from "@/lib/messagePreview";
+import { isRecentlySeen } from "@/lib/lastSeen";
 import ProfileImage from "@/components/ProfileImage";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
@@ -100,10 +102,12 @@ export default function MatchesPage() {
 
   const matches = storeMatches;
 
+  // Online status uses the SAME heartbeat grace window as the chat header
+  // (see lib/lastSeen.ts) — a separate, longer window here caused the green
+  // "Online Now" dot to contradict the "Offline" label inside the chat.
   const isUserOnline = useCallback((p?: UserProfile | null) => {
     if (!p?.lastSeenAt || !now) return false;
-    const diff = now - new Date(p.lastSeenAt).getTime();
-    return diff < 15 * 60 * 1000; // 15 mins
+    return isRecentlySeen(p.lastSeenAt, now);
   }, [now]);
 
   const formatMatchTime = (isoString?: string) => {
@@ -119,28 +123,6 @@ export default function MatchesPage() {
     if (days === 1) return "Yesterday";
     if (days < 7) return `${days}d`;
     return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  };
-
-  // Never show raw payload JSON in conversation previews — structured
-  // message types (photos, voice notes, call records) get friendly labels.
-  const formatMessagePreview = (raw?: string | null) => {
-    if (!raw) return "";
-    let parsed: { type?: string; callType?: string; status?: string } | null = null;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return raw;
-    }
-    if (!parsed || typeof parsed !== "object" || typeof parsed.type !== "string") return raw;
-    if (parsed.type === "image") return "📷 Photo";
-    if (parsed.type === "audio") return "🎤 Voice note";
-    if (parsed.type === "call_record") {
-      const kind = parsed.callType === "video" ? "Video Call" : "Voice Call";
-      if (parsed.status === "missed") return `Missed ${kind.toLowerCase()}`;
-      if (parsed.status === "declined") return `Declined ${kind.toLowerCase()}`;
-      return kind;
-    }
-    return raw;
   };
 
   const filteredMatches = useMemo(() => {

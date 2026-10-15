@@ -541,10 +541,31 @@ export class ChatHub {
           return;
         }
 
-        let preview = content;
-        if (content.startsWith('{"type":"image"')) preview = "📷 Photo";
-        else if (content.startsWith('{"type":"audio"')) preview = "🎤 Voice note";
-        else preview = content.slice(0, 150);
+        // Conversation-list preview: structured payloads (photos, voice
+        // notes, call records) become friendly labels. Raw JSON must never
+        // be persisted into matches.last_message — it leaks into the UI.
+        let preview = content.slice(0, 250);
+        try {
+          const parsed = JSON.parse(content);
+          if (parsed && typeof parsed === "object" && typeof parsed.type === "string") {
+            if (parsed.type === "image") {
+              const caption = typeof parsed.caption === "string" ? parsed.caption.trim() : "";
+              preview = caption ? `📷 ${caption}` : "📷 Photo";
+            } else if (parsed.type === "audio") {
+              const secs = Math.max(0, Math.round(Number(parsed.duration) || 0));
+              const mm = Math.floor(secs / 60);
+              const ss = String(secs % 60).padStart(2, "0");
+              preview = `🎤 Voice message · ${mm}:${ss}`;
+            } else if (parsed.type === "call_record") {
+              const kind = parsed.callType === "video" ? "Video call" : "Voice call";
+              const secs = Math.max(0, Math.round(Number(parsed.duration) || 0));
+              const dur = secs > 0 ? ` · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "";
+              if (parsed.status === "missed") preview = `📵 Missed ${kind.toLowerCase()}`;
+              else if (parsed.status === "declined") preview = `📵 Declined ${kind.toLowerCase()}`;
+              else preview = `📞 ${kind}${dur}`;
+            }
+          }
+        } catch { /* plain text message — keep truncated content */ }
 
         void this.touchMatch(matchId, targetUid, preview);
 

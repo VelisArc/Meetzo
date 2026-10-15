@@ -12,6 +12,7 @@ import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications } from "@/lib/push";
 import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
+import { formatMessagePreview } from "@/lib/messagePreview";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
@@ -124,12 +125,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const activeMatch = useAppStore.getState().activeMatch;
       const isViewingChat = activeMatch?.id === data.matchId;
 
-      let preview = "Sent a message";
-      if (data.content) {
-        if (data.content.startsWith('{"type":"image"')) preview = "📷 Photo";
-        else if (data.content.startsWith('{"type":"audio"')) preview = "🎤 Voice note";
-        else preview = data.content;
-      }
+      // Structured payloads (photos, voice notes, call records) become
+      // friendly preview text — raw JSON must never reach the UI.
+      const preview = formatMessagePreview(data.content) || "Sent a message";
 
       useAppStore.setState((state) => {
         const updated = state.matches.map((m) => {

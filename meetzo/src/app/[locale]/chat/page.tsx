@@ -7,6 +7,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { getProfile, markMessagesRead } from "@/lib/database";
+import { formatMessagePreview } from "@/lib/messagePreview";
 import { getChatSocket } from "@/lib/socket";
 import { isRecentlySeen } from "@/lib/lastSeen";
 import ChatWindow from "@/components/ChatWindow";
@@ -309,7 +310,7 @@ function ChatContent() {
                         </p>
                       ) : match.lastMessage ? (
                         <p className={`text-xs truncate ${hasUnread ? "text-gray-900 font-semibold" : "text-gray-500"}`}>
-                          {match.lastMessage}
+                          {formatMessagePreview(match.lastMessage)}
                         </p>
                       ) : hasUnread ? (
                         <p className="text-xs truncate text-rose-600 font-semibold flex items-center gap-1">

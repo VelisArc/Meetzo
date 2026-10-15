@@ -6,6 +6,8 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { getProfile, unmatchUser } from "@/lib/database";
+import { formatMessagePreview } from "@/lib/messagePreview";
+import { isRecentlySeen } from "@/lib/lastSeen";
 import ProfileImage from "@/components/ProfileImage";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
@@ -100,10 +102,12 @@ export default function MatchesPage() {
 
   const matches = storeMatches;
 
+  // Online status uses the SAME heartbeat grace window as the chat header
+  // (see lib/lastSeen.ts) — a separate, longer window here caused the green
+  // "Online Now" dot to contradict the "Offline" label inside the chat.
   const isUserOnline = useCallback((p?: UserProfile | null) => {
     if (!p?.lastSeenAt || !now) return false;
-    const diff = now - new Date(p.lastSeenAt).getTime();
-    return diff < 15 * 60 * 1000; // 15 mins
+    return isRecentlySeen(p.lastSeenAt, now);
   }, [now]);
 
   const formatMatchTime = (isoString?: string) => {
@@ -525,7 +529,7 @@ export default function MatchesPage() {
                             <div className="flex items-center justify-between gap-2 mt-0.5">
                               {match.lastMessage ? (
                                 <p className={`truncate text-xs ${hasUnread ? "text-gray-900 font-semibold" : "text-primary-muted"}`}>
-                                  {match.lastMessage}
+                                  {formatMessagePreview(match.lastMessage)}
                                 </p>
                               ) : hasUnread ? (
                                 <p className="truncate text-xs text-rose-600 font-semibold flex items-center gap-1">
@@ -662,7 +666,9 @@ export default function MatchesPage() {
                     try {
                       await unmatchUser(matchId);
                       setMatches(storeMatches.filter((m) => m.id !== matchId));
-                    } catch {}
+                    } catch (unmatchErr) {
+                      console.warn("Unmatch failed:", unmatchErr);
+                    }
                   }}
                   className="flex-1 py-2.5 rounded-full text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 transition-colors"
                 >
