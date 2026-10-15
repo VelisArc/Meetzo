@@ -36,17 +36,23 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
   }
 
   for (let attempt = 0; attempt <= retries; attempt++) {
+    // Caller aborted (deck timeout, unmount): bail out immediately instead of
+    // burning all retry attempts against a dead signal.
+    if (init.signal?.aborted) break;
     try {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutId = controller ? setTimeout(() => controller.abort(), 25000) : null;
-      
-      const res = await fetch(`${API_URL}${path}`, {
-        ...init,
-        headers,
-        signal: init.signal || controller?.signal,
-      });
 
-      if (timeoutId) clearTimeout(timeoutId);
+      let res: Response;
+      try {
+        res = await fetch(`${API_URL}${path}`, {
+          ...init,
+          headers,
+          signal: init.signal || controller?.signal,
+        });
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
 
       // Token expired: refresh via Firebase and retry once
       if (res.status === 401 && attempt === 0) {
@@ -67,6 +73,8 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
 
       return res;
     } catch (err: unknown) {
+      const aborted = err instanceof DOMException && err.name === "AbortError";
+      if (aborted) break;
       if (attempt < retries) {
         await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
         continue;
@@ -246,7 +254,7 @@ export async function discoverProfiles(
     if (filters.maxDistanceKm) params.set("maxDistanceKm", String(filters.maxDistanceKm));
     if (filters.countries && filters.countries.length > 0) params.set("countries", filters.countries.join(","));
 
-    const res = await apiFetch(`/api/discover?${params.toString()}`);
+    const res = await apiFetch(`/api/discover?${params.toString()}`, { signal: (() => { const c = new AbortController(); setTimeout(() => c.abort(), 12_000); return c.signal; })() });
     if (!res.ok) return [];
     const data = (await res.json()) as UserProfile[];
     return data;

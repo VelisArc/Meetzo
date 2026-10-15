@@ -61,6 +61,22 @@ export default function DiscoverPage() {
   const [complimentError, setComplimentError] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
   const [swipeError, setSwipeError] = useState<string | null>(null);
+
+  // Watchdogs: neither the seeding wait nor the deck loader can ever hang the
+  // screen. If profile seeding never completes (broken effect order, slow
+  // Firestore) the flag flips after 10s; if the discover request wedges
+  // (dead socket, slow worker, hung restore) the loader drops after 15s and
+  // the empty state with its Refresh button takes over.
+  useEffect(() => {
+    const seedTimer = setTimeout(() => setProfileSeeded(true), 10_000);
+    return () => clearTimeout(seedTimer);
+  }, []);
+  useEffect(() => {
+    if (!loading) return;
+    const loadTimer = setTimeout(() => setLoading(false), 15_000);
+    return () => clearTimeout(loadTimer);
+  }, [loading]);
+  const [swipeError, setSwipeError] = useState<string | null>(null);
   const swipeErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Transient inline error for blocked swipes (e.g. zero super-like balance)
