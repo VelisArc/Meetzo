@@ -121,6 +121,28 @@ export default function MatchesPage() {
     return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   };
 
+  // Never show raw payload JSON in conversation previews — structured
+  // message types (photos, voice notes, call records) get friendly labels.
+  const formatMessagePreview = (raw?: string | null) => {
+    if (!raw) return "";
+    let parsed: { type?: string; callType?: string; status?: string } | null = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+    if (!parsed || typeof parsed !== "object" || typeof parsed.type !== "string") return raw;
+    if (parsed.type === "image") return "📷 Photo";
+    if (parsed.type === "audio") return "🎤 Voice note";
+    if (parsed.type === "call_record") {
+      const kind = parsed.callType === "video" ? "Video Call" : "Voice Call";
+      if (parsed.status === "missed") return `Missed ${kind.toLowerCase()}`;
+      if (parsed.status === "declined") return `Declined ${kind.toLowerCase()}`;
+      return kind;
+    }
+    return raw;
+  };
+
   const filteredMatches = useMemo(() => {
     const list = matches.filter((m) => {
       const partnerUid = m.users.find((uid) => uid !== user?.uid);
@@ -242,12 +264,12 @@ export default function MatchesPage() {
                 <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
                   <h4 className="text-xs font-bold text-primary truncate">{t("monthlyFreeTitle") || "Free Monthly Matches"}</h4>
                   <span className="text-[10px] font-extrabold px-1.5 py-0.5 bg-amber-100 text-amber-900 rounded-full shrink-0">
-                    {t("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) }) || `${Math.min(monthlyMatchesUsed, 3)}/3 Used`}
+                    {t("monthlyBadge", { used: String(3 - Math.min(3 - monthlyMatchesUsed, 3)) }) || `${3 - Math.min(3 - monthlyMatchesUsed, 3)}/3 Used`}
                   </span>
                 </div>
                 <p className="text-[11px] text-primary-muted mt-0.5 truncate">
                   {monthlyMatchesUsed >= 3
-                    ? t("monthlyLimitReached") || "Monthly free limit reached. Upgrade to unlock unlimited matches!"
+                    ? t("monthlyLimitReached") || "Monthly free limit reached. Upgrade for unlimited matches!"
                     : t("monthlyRemaining", { count: 3 - monthlyMatchesUsed }) || `${3 - monthlyMatchesUsed} free matches left this month.`}
                 </p>
               </div>
@@ -525,7 +547,7 @@ export default function MatchesPage() {
                             <div className="flex items-center justify-between gap-1.5 mt-0.5 min-w-0">
                               {match.lastMessage ? (
                                 <p className={`truncate text-xs min-w-0 flex-1 ${hasUnread ? "text-gray-900 font-semibold" : "text-primary-muted"}`}>
-                                  {match.lastMessage}
+                                  {formatMessagePreview(match.lastMessage)}
                                 </p>
                               ) : hasUnread ? (
                                 <p className="truncate text-xs text-rose-600 font-semibold flex items-center gap-1 min-w-0 flex-1">

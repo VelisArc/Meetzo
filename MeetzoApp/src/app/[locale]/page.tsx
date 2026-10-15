@@ -88,13 +88,15 @@ export default function DiscoverPage() {
         countries: targetCountries,
         verifiedOnly: filters.verifiedOnly,
         preferences: filters.preferences,
-      });
+      }, 20, 12_000);
 
       setProfiles(results);
     } catch {
       setProfiles([]);
     }
-    setLoading(false);
+    // Defensive: never leave the deck stuck on the loader if an awaited
+    // promise above hangs (slow network, wedged socket, dead WebView tab).
+    setTimeout(() => setLoading(false), 0);
   }, [user, profileUid, planTier, filters]);
 
   useEffect(() => {

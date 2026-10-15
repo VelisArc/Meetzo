@@ -186,8 +186,17 @@ export default async function RootLayout({
   setRequestLocale(locale);
 
   return (
-    <html lang={locale} dir={RTL_LOCALES.has(locale) ? "rtl" : "ltr"} className={`${inter.variable} ${playfair.variable}`}>
+    <html
+      lang={locale}
+      dir={RTL_LOCALES.has(locale) ? "rtl" : "ltr"}
+      className={`${inter.variable} ${playfair.variable}`}
+      style={{ colorScheme: "light" }}
+    >
       <head>
+        {/* WebView/Capacitor + macOS/Chrome dark-mode fix: pin light Chrome
+            so the app never switches to dark surfaces in Android WebViews. */}
+        <meta name="color-scheme" content="light only" />
+        <meta name="supported-color-schemes" content="light" />
         <link rel="canonical" href={`${SITE_URL}/${locale}`} />
         {routing.locales.map((l) => (
           <link key={l} rel="alternate" hrefLang={l} href={`${SITE_URL}/${l}`} />

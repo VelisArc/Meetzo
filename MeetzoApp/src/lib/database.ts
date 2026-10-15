@@ -231,7 +231,8 @@ export interface DiscoverFilters {
 export async function discoverProfiles(
   _currentUid: string,
   filters: DiscoverFilters,
-  limitCount: number = 20
+  limitCount: number = 20,
+  timeoutMs: number = 12_000
 ): Promise<UserProfile[]> {
   try {
     const params = new URLSearchParams();
@@ -246,10 +247,16 @@ export async function discoverProfiles(
     if (filters.maxDistanceKm) params.set("maxDistanceKm", String(filters.maxDistanceKm));
     if (filters.countries && filters.countries.length > 0) params.set("countries", filters.countries.join(","));
 
-    const res = await apiFetch(`/api/discover?${params.toString()}`);
-    if (!res.ok) return [];
-    const data = (await res.json()) as UserProfile[];
-    return data;
+    // AbortController: a dead backend must not hang the discover deck.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await apiFetch(`/api/discover?${params.toString()}`, { signal: controller.signal });
+      if (!res.ok) return [];
+      return (await res.json()) as UserProfile[];
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (e) {
     console.error("discoverProfiles API failed:", e);
     return [];

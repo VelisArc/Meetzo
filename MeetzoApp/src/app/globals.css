@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* Hide scrollbars on horizontal scrollers (replaces the missing
+   tailwind-scrollbar-hide plugin so class="scrollbar-hide" works). */
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* 
   LUXURY / EDITORIAL DESIGN SYSTEM
   Principles: Elegance through restraint, precision, and depth.
