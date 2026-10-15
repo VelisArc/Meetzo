@@ -10,7 +10,7 @@
 
 export const env = {
   // Site
-  SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online",
+  SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online",
 
   // Firebase Auth
   FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",

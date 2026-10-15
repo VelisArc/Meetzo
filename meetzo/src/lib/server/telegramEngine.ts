@@ -68,6 +68,7 @@ import {
 // ---------------------------------------------------------------------------
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online").replace(/\/+$/, "");
 
 function otpSecret(): string {
   const s = process.env.OTP_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
@@ -1114,7 +1115,7 @@ async function cmdChat(chatId: number, state: BotState): Promise<void> {
         { text: "💬 Chat here", callback_data: `chat:${m.id}` },
       ];
       if (directLink) buttons.push({ text: "✈️ Telegram DM", url: directLink });
-      buttons.push({ text: "🌐 Web chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` });
+        buttons.push({ text: "🌐 Web chat", url: `${SITE_URL}/en/chat?match=${encodeURIComponent(m.id)}` });
       const rows = [];
       for (let i = 0; i < buttons.length; i += 2) rows.push(buttons.slice(i, i + 2));
       await sendMessage(
@@ -2073,7 +2074,7 @@ async function cmdMatches(chatId: number, state: BotState): Promise<void> {
           line,
           inlineKeyboard([
             [{ text: "💬 Chat here", callback_data: `chat:${m.id}` }],
-            [{ text: "🌐 Web chat", url: `https://www.meetzo.online/en/chat?match=${encodeURIComponent(m.id)}` }],
+            [{ text: "🌐 Web chat", url: `${SITE_URL}/en/chat?match=${encodeURIComponent(m.id)}` }],
             [{ text: "🚫 Unmatch", callback_data: `unmatch:${m.id}` }],
           ]),
         );
@@ -2273,7 +2274,7 @@ async function cmdPremium(chatId: number, state: BotState): Promise<void> {
   await sendMessage(
     chatId,
     `${status}\n\n*Subscriptions*\n${subs}\n\n*One-time packs*\n${packs}\n\n💳 Payments happen securely on the Meetzo website (Razorpay) — your Telegram account gets the benefits instantly because it's the same account.`,
-    inlineKeyboard([[{ text: "👑 Upgrade on web", url: "https://www.meetzo.online/en/premium" }]]),
+    inlineKeyboard([[{ text: "👑 Upgrade on web", url: `${SITE_URL}/en/premium` }]]),
   );
 }
 
