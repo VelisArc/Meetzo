@@ -1,16 +1,14 @@
-import { Heart } from "lucide-react";
-
 type LoaderSize = "sm" | "md" | "lg";
 
-const DIMS: Record<LoaderSize, { box: string; core: string; heart: number; label: string }> = {
-  sm: { box: "h-8 w-8", core: "h-[68%] w-[68%]", heart: 12, label: "text-[11px]" },
-  md: { box: "h-14 w-14", core: "h-[64%] w-[64%]", heart: 20, label: "text-sm" },
-  lg: { box: "h-20 w-20", core: "h-[62%] w-[62%]", heart: 30, label: "text-base" },
+const DIMS: Record<LoaderSize, { box: string; ring: string; dot: string; label: string }> = {
+  sm: { box: "h-8 w-8", ring: "border-2", dot: "h-2 w-2", label: "text-[11px]" },
+  md: { box: "h-12 w-12", ring: "border-[2.5px]", dot: "h-3 w-3", label: "text-sm" },
+  lg: { box: "h-16 w-16", ring: "border-3", dot: "h-4 w-4", label: "text-base" },
 };
 
 /**
- * Meetzo luxury loader: sweeping gold arc + expanding pulse rings + beating heart.
- * Use <Loading /> for full page/section loaders.
+ * Native Android Mobile Loader:
+ * Replaces the web heart animation with a sleek, clean native indeterminate indicator.
  */
 export function Loading({
   label,
@@ -23,29 +21,19 @@ export function Loading({
   fullScreen?: boolean;
   className?: string;
 }) {
-  const { box, core, heart, label: labelCls } = DIMS[size];
+  const { box, ring, label: labelCls } = DIMS[size];
 
   const visual = (
     <div className={`relative flex items-center justify-center ${box}`}>
-      {/* expanding gold pulse rings */}
-      <span className="absolute inset-0 rounded-[50%] border border-accent/50 animate-ring-pulse" />
+      {/* Outer ambient glow */}
+      <span className="absolute inset-0 rounded-full bg-accent/10 animate-pulse" />
+      {/* Native Material Circular Progress Ring */}
       <span
-        className="absolute inset-0 rounded-[50%] border border-accent/50 animate-ring-pulse"
-        style={{ animationDelay: "1s" }}
+        className={`absolute inset-0 rounded-full ${ring} border-accent/20 border-t-accent animate-spin`}
+        style={{ animationDuration: "0.85s" }}
       />
-      {/* sweeping gold arc */}
-      <span
-        className="absolute inset-0 rounded-[50%] animate-spin-slow"
-        style={{
-          background:
-            "conic-gradient(from 0deg, transparent 0deg, transparent 200deg, var(--color-accent) 250deg, transparent 300deg, transparent 360deg)",
-          filter: "drop-shadow(0 0 6px var(--color-accent))",
-        }}
-      />
-      {/* beating heart core */}
-      <span className={`relative flex items-center justify-center rounded-[50%] bg-surface shadow-lg ${core}`}>
-        <Heart size={heart} className="text-accent fill-accent animate-heartbeat" />
-      </span>
+      {/* Inner subtle core */}
+      <span className="h-2 w-2 rounded-full bg-accent/60 animate-ping" />
     </div>
   );
 
@@ -63,17 +51,58 @@ export function Loading({
 }
 
 /**
+ * Native Discovery Radar Finder for the Discover tab:
+ * Sleek native concentric radar pulses searching for nearby profiles.
+ */
+export function DiscoveryRadar({
+  avatarUrl,
+  label = "Searching nearby...",
+}: {
+  avatarUrl?: string;
+  label?: string;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center py-12 px-4">
+      <div className="relative flex items-center justify-center w-36 h-36">
+        {/* Concentric radar waves */}
+        <span className="absolute inset-0 rounded-full border border-accent/25 animate-ping opacity-30" style={{ animationDuration: "2.4s" }} />
+        <span className="absolute -inset-4 rounded-full border border-accent/20 animate-ping opacity-25" style={{ animationDuration: "2.4s", animationDelay: "0.8s" }} />
+        <span className="absolute -inset-8 rounded-full border border-accent/15 animate-ping opacity-20" style={{ animationDuration: "2.4s", animationDelay: "1.6s" }} />
+
+        {/* Center avatar / radar dot */}
+        <div className="relative z-10 w-20 h-20 rounded-full bg-gradient-to-tr from-accent to-amber-300 p-0.5 shadow-xl shadow-accent/20">
+          <div className="w-full h-full rounded-full bg-surface overflow-hidden flex items-center justify-center">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="You" className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full bg-accent/10 flex items-center justify-center">
+                <span className="w-6 h-6 rounded-full bg-accent animate-pulse" />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {label ? (
+        <p className="mt-6 text-xs font-semibold text-primary-muted tracking-wider uppercase">
+          {label}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * Small inline spinner for buttons / busy actions.
  */
 export function Spinner({ size = 16, className = "" }: { size?: number; className?: string }) {
   return (
     <span
-      className={`inline-block rounded-[50%] animate-spin-slow ${className}`}
+      className={`inline-block rounded-full border-2 border-current border-t-transparent animate-spin ${className}`}
       style={{
         width: size,
         height: size,
-        background:
-          "conic-gradient(from 0deg, transparent 0deg, transparent 240deg, currentColor 285deg, transparent 330deg, transparent 360deg)",
+        animationDuration: "0.7s",
       }}
       aria-hidden
     />

@@ -81,7 +81,7 @@ function NavigationInner() {
             const hasBadge = (item.href === "/chat" || item.href === "/matches") && unreadMatchesCount > 0;
 
             return (
-              <Link prefetch={false}
+              <Link
                 key={item.href}
                 href={item.href}
                 className="relative flex flex-col items-center justify-center w-16 h-14 group"

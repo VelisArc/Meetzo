@@ -10,7 +10,7 @@ import { discoverProfiles, recordSwipe, getMatches, sendCompliment, ensureDailyL
 import { playSound } from "@/lib/sound";
 import SwipeCard, { type SwipeCardRef } from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
-import { Loading } from "@/components/Loading";
+import { Loading, DiscoveryRadar } from "@/components/Loading";
 import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 import { getApiUrl } from "@/lib/api";
@@ -20,11 +20,24 @@ export default function DiscoverPage() {
   const t = useTranslations("discover");
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const { filters, seedFromProfile, setFilter } = useFiltersStore();
-  const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile } = useAppStore();
-  const [profiles, setProfiles] = useState<UserProfile[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { 
+    profile: storeProfile, 
+    discoveredProfiles, 
+    setDiscoveredProfiles, 
+    removeDiscoveredProfile, 
+    hasLoadedDiscover,
+    setHasLoadedDiscover,
+    matches: storeMatches, 
+    setMatches, 
+    updateProfile: updateStoreProfile 
+  } = useAppStore();
+  const [profiles, setProfiles] = useState<UserProfile[]>(() => useAppStore.getState().discoveredProfiles);
+  const [loading, setLoading] = useState<boolean>(() => {
+    const s = useAppStore.getState();
+    return !s.hasLoadedDiscover && s.discoveredProfiles.length === 0;
+  });
   const [profileSeeded, setProfileSeeded] = useState(false);
-  const hasProfilesRef = useRef(false);
+  const hasProfilesRef = useRef(useAppStore.getState().discoveredProfiles.length > 0);
   useEffect(() => {
     hasProfilesRef.current = profiles.length > 0;
   }, [profiles]);
@@ -75,10 +88,15 @@ export default function DiscoverPage() {
     }
   }, [profileUid, profileLookingFor, profileAgeMin, profileAgeMax, seedFromProfile]);
 
-  const loadProfiles = useCallback(async () => {
+  const loadProfiles = useCallback(async (force = false) => {
     if (!user || !profileUid) return;
-    // Only show the full-screen loader when the deck is empty. Refreshing
-    // after a filter change keeps the current cards visible (no flashing).
+    // If not forcing a refresh and we already have cached profiles in store, reuse them instantly!
+    const cached = useAppStore.getState().discoveredProfiles;
+    if (!force && cached.length > 0) {
+      setProfiles(cached);
+      setLoading(false);
+      return;
+    }
     if (!hasProfilesRef.current) setLoading(true);
     try {
       const isFreeUser = planTier === "free";
@@ -105,12 +123,14 @@ export default function DiscoverPage() {
       }, 20, 12_000);
 
       setProfiles(results);
+      setDiscoveredProfiles(results);
+      setHasLoadedDiscover(true);
     } catch {
-      setProfiles([]);
+      if (!hasProfilesRef.current) setProfiles([]);
     } finally {
       setLoading(false);
     }
-  }, [user, profileUid, planTier, filters]);
+  }, [user, profileUid, planTier, filters, setDiscoveredProfiles, setHasLoadedDiscover]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -190,10 +210,11 @@ export default function DiscoverPage() {
     }
 
     setProfiles((prev) => prev.filter((p) => p.uid !== target.uid));
+    removeDiscoveredProfile(target.uid);
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
-  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError]);
+  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, removeDiscoveredProfile]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;
@@ -264,6 +285,7 @@ export default function DiscoverPage() {
         setTimeout(() => setMatchAnimation(false), 3500);
       }
       setProfiles((prev) => prev.filter((p) => p.uid !== complimentTarget.uid));
+      removeDiscoveredProfile(complimentTarget.uid);
       setComplimentOpen(false);
       setComplimentTarget(null);
       setComplimentText("");
@@ -335,7 +357,7 @@ export default function DiscoverPage() {
   if (authLoading || (!profileSeeded && storeProfile)) {
     return (
       <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-        <Loading size="md" />
+        <DiscoveryRadar avatarUrl={storeProfile?.photos?.[0]} label={t("finding")} />
       </div>
     );
   }
@@ -347,11 +369,11 @@ export default function DiscoverPage() {
   }
 
   if (!storeProfile && !authLoading) {
-    // Still waiting for profile to load — show loader not error
+    // Still waiting for profile to load — show radar not error
     if (!profileWaitExpired) {
       return (
         <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-          <Loading size="md" />
+          <DiscoveryRadar label={t("finding")} />
         </div>
       );
     }
@@ -378,7 +400,7 @@ export default function DiscoverPage() {
   if (loading) {
     return (
       <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-        <Loading size="md" />
+        <DiscoveryRadar avatarUrl={storeProfile?.photos?.[0]} label={t("finding")} />
       </div>
     );
   }
@@ -407,7 +429,7 @@ export default function DiscoverPage() {
                   <span>Expand Distance & Filters</span>
                 </button>
                 <button
-                  onClick={loadProfiles}
+                  onClick={() => void loadProfiles(true)}
                   className="w-full px-5 py-3 text-xs font-semibold uppercase tracking-wider text-primary bg-primary/5 hover:bg-primary/10 transition-all rounded-xl"
                 >
                   {t("refresh")}
