@@ -21,6 +21,13 @@ jobs:
         with:
           node-version: "22"
 
+      # Schema first: worker must never outrun the database.
+      - name: Apply D1 migrations
+        run: npx -y wrangler@latest d1 migrations apply meetzo-db --remote
+        working-directory: cloudflare/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
       - name: Deploy meetzo-api worker
         run: npx -y wrangler@latest deploy
         working-directory: cloudflare/api
@@ -31,3 +38,8 @@ jobs:
         run: npx -y wrangler@latest deploy -c wrangler.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Smoke test both workers
+        run: |
+          curl -sf https://meetzo-api.gamermanoj1432.workers.dev/api/health
+          curl -sf https://meetzo-chat-edge.gamermanoj1432.workers.dev/health
