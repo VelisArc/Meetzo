@@ -107,10 +107,9 @@ export default function DiscoverPage() {
       setProfiles(results);
     } catch {
       setProfiles([]);
+    } finally {
+      setLoading(false);
     }
-    // Defensive: never leave the deck stuck on the loader if an awaited
-    // promise above hangs (slow network, wedged socket, dead WebView tab).
-    setTimeout(() => setLoading(false), 0);
   }, [user, profileUid, planTier, filters]);
 
   useEffect(() => {
@@ -307,17 +306,17 @@ export default function DiscoverPage() {
   // never runs (or runs in a broken order), force the flag after 10s so the
   // normal load/error gates take over.
   useEffect(() => {
-    const timer = setTimeout(() => setProfileSeeded(true), 10_000);
+    const timer = setTimeout(() => setProfileSeeded(true), 4_000);
     return () => clearTimeout(timer);
   }, []);
 
   // Absolute safety net: the deck spinner can NEVER outlive this watchdog,
   // even if an awaited promise wedges (dead socket, hung WebView, slow
-  // worker). After 15s we drop the loader and fall through to the empty
+  // worker). After 7s we drop the loader and fall through to the empty
   // state, which has its own Refresh button.
   useEffect(() => {
     if (!loading) return;
-    const timer = setTimeout(() => setLoading(false), 15_000);
+    const timer = setTimeout(() => setLoading(false), 7_000);
     return () => clearTimeout(timer);
   }, [loading]);
 

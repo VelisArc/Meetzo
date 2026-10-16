@@ -11,7 +11,7 @@ function WrapperContent({ children }: { children: React.ReactNode }) {
   const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/") || pathname.endsWith("/chat");
   const isAuthPage = pathname === "/auth" || pathname.startsWith("/auth/") || pathname.endsWith("/auth");
   const isDiscoverRoute = pathname === "/" || pathname === "";
-  const isFullViewportRoute = isAuthPage || isDiscoverRoute;
+  const isFullViewportRoute = isChatRoute || isAuthPage || isDiscoverRoute;
 
   const paddingClass = isFullViewportRoute
     ? "" 

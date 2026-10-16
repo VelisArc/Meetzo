@@ -48,7 +48,7 @@ export default function TopBar() {
     }
   };
 
-  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding))) return null;
+  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding)) || isChatWindow) return null;
 
   const activeFilterCount = mounted ? [
     filters.gender !== "everyone" ? 1 : 0,
@@ -61,7 +61,7 @@ export default function TopBar() {
   ].reduce((a, b) => a + b, 0) : 0;
 
   return (
-    <div className="lg:hidden flex items-center justify-between px-3 pt-2 pb-2 shrink-0 bg-surface border-b border-black/5 relative z-50">
+    <div className="lg:hidden flex items-center justify-between px-3.5 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5 shrink-0 bg-surface border-b border-black/5 relative z-50">
       {/* Brand */}
       <Link href="/" className="flex items-center gap-1.5">
         <div className="w-8 h-8 flex items-center justify-center">

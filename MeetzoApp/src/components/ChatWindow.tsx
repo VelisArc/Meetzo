@@ -808,6 +808,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   return (
     <div className="flex flex-col h-full bg-surface">
       <style>{`
+        nav.fixed.bottom-0 { display: none !important; }
         main { padding-bottom: 0 !important; }
       `}</style>
       {activeCallType && (
@@ -827,7 +828,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         />
       )}
       {/* Native Top App Bar */}
-      <div className="relative z-30 flex items-center justify-between gap-3 px-3 py-2 shrink-0 bg-surface border-b border-black/5 shadow-xs">
+      <div className="relative z-30 flex items-center justify-between gap-3 px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 shrink-0 bg-surface border-b border-black/5 shadow-xs">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <button onClick={onBack} className="p-2 -ml-1 text-primary hover:bg-primary/5 rounded-full shrink-0" aria-label="Back">
             <ArrowLeft size={22} />
@@ -995,24 +996,50 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         </div>
       )}
 
-      {/* Messages — short threads stay bottom-anchored next to the composer
-          so there is no big empty stretch between the last bubble and the
-          input bar (the gap visible in the screenshot). */}
+      {/* Messages View */}
       <div className="flex-1 min-h-0 overflow-y-auto bg-surface app-scroll scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="px-3.5 sm:px-6 py-3 max-w-3xl mx-auto w-full min-h-full flex flex-col justify-end gap-2">
-          {displayedMessages.length === 0 && !isPartnerTyping && (
-            <div className="flex flex-col items-center justify-end pt-2 pb-1 px-4 text-center">
-              {/* Date divider — fills the area with a familiar chat pattern */}
-              <div className="flex items-center gap-2 w-full max-w-md mb-3">
-                <div className="h-px flex-1 bg-black/5" />
-                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 bg-gray-100 px-2.5 py-1 rounded-full">
-                  {new Date().toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
+        <div className="px-3.5 sm:px-6 py-4 max-w-3xl mx-auto w-full flex flex-col gap-2.5">
+          {/* Match Profile Header at top of conversation */}
+          <div className="flex flex-col items-center justify-center pt-4 pb-2 px-4 text-center select-none">
+            <div className="relative w-20 h-20 rounded-full bg-primary/5 flex items-center justify-center mb-2.5 overflow-hidden shadow-sm ring-2 ring-primary/10">
+              <ProfileImage
+                src={partner.photos?.[0]}
+                alt=""
+                width={80}
+                height={80}
+                className="w-full h-full rounded-full object-cover"
+                fallbackText={partner.fullName}
+              />
+            </div>
+            <h3 className="text-base font-bold text-primary flex items-center gap-1.5">
+              {partner.fullName}
+              {partner.verified === "verified" && (
+                <span className="inline-flex h-4 w-4 items-center justify-center bg-blue-500 rounded-full">
+                  <ShieldCheck size={10} className="text-white" strokeWidth={3} />
                 </span>
-                <div className="h-px flex-1 bg-black/5" />
-              </div>
-              <div className="w-16 h-16 rounded-full bg-primary/5 flex items-center justify-center mb-3 overflow-hidden shadow-sm ring-1 ring-black/5">
-                <ProfileImage src={partner.photos[0]} alt="" width={64} height={64} className="w-full h-full rounded-full object-cover" fallbackText={partner.fullName} />
-              </div>
+              )}
+            </h3>
+            <p className="text-xs text-primary-muted mt-0.5 mb-2.5">
+              {partner.age ? `${partner.age} • ` : ""}{partner.city || partner.location || "Connected on Meetzo"}
+            </p>
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-medium text-gray-500 bg-black/[0.03] border border-black/5 rounded-full px-3 py-1 mb-3">
+              <ShieldCheck size={12} className="text-emerald-500 shrink-0" />
+              <span>End-to-end encrypted · Be kind and respectful</span>
+            </div>
+
+            {/* Date divider */}
+            <div className="flex items-center gap-2 w-full max-w-md my-1">
+              <div className="h-px flex-1 bg-black/5" />
+              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-muted/70 bg-black/[0.04] px-2.5 py-0.5 rounded-full">
+                {new Date(match.createdAt || Date.now()).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
+              </span>
+              <div className="h-px flex-1 bg-black/5" />
+            </div>
+          </div>
+
+          {/* If no messages yet, show conversation starters */}
+          {displayedMessages.length === 0 && !isPartnerTyping && (
+            <div className="flex flex-col items-center pt-1 pb-3 px-4 text-center">
               <p className="text-sm font-semibold text-gray-900 mb-1">{t("sayHello")}</p>
               <p className="text-xs text-primary-muted mb-3 max-w-xs leading-relaxed">Break the ice with one of these conversation starters:</p>
 
@@ -1021,17 +1048,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   <button
                     key={prompt}
                     onClick={() => sendPayload(prompt)}
-                    className="flex items-center gap-2.5 p-3 bg-white hover:bg-primary/[0.02] rounded-2xl text-left text-xs text-primary font-medium transition-all shadow-sm group"
+                    className="flex items-center gap-2.5 p-3 bg-white hover:bg-primary/[0.02] rounded-2xl text-left text-xs text-primary font-medium transition-all shadow-sm border border-black/[0.04] group"
                   >
                     <Sparkles size={14} className="text-amber-500 shrink-0 group-hover:scale-125 transition-transform" />
                     <span className="leading-snug">{prompt}</span>
                   </button>
                 ))}
-              </div>
-              {/* Safety strip — keeps the lower half useful instead of blank */}
-              <div className="mt-3 w-full max-w-md flex items-center justify-center gap-1.5 text-[10px] font-medium text-gray-400 bg-gray-50 border border-black/5 rounded-full px-3 py-1.5">
-                <ShieldCheck size={12} className="text-emerald-500 shrink-0" />
-                <span>End-to-end encrypted · Stay safe, never share OTPs or bank details</span>
               </div>
             </div>
           )}
