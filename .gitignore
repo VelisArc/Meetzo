@@ -28,3 +28,6 @@ MeetzoApp/ios/DerivedData/
 
 # Personal cleanup config (contains account emails/UIDs — never commit)
 keep-users.txt
+
+# Release bundles / key archives — never commit
+*.zip
