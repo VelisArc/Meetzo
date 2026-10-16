@@ -176,7 +176,7 @@ function NavigationInner() {
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {/* Mobile Bottom Tab Bar — Material 3 Native Android Style */}
-      <nav className={`fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-black/5 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-4px_24px_rgba(0,0,0,0.02)] ${(isChatWindow || keyboardOpen) ? "hidden" : "lg:hidden"}`}>
+      <nav className={`fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-black/5 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-4px_24px_rgba(0,0,0,0.02)] ${keyboardOpen ? "hidden" : "lg:hidden"}`}>
         <div className="flex items-center justify-around px-2 max-w-md mx-auto">
           {navItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));

@@ -47,6 +47,14 @@ export default function DiscoverPage() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [profileSeeded, setProfileSeeded] = useState(false);
+  // If the profile never loads (API down, network error), stop the spinner
+  // after 6s and offer a retry instead of an infinite loader.
+  const [profileWaitExpired, setProfileWaitExpired] = useState(false);
+  useEffect(() => {
+    if (authLoading || storeProfile) { setProfileWaitExpired(false); return; }
+    const timer = setTimeout(() => setProfileWaitExpired(true), 6000);
+    return () => clearTimeout(timer);
+  }, [authLoading, storeProfile]);
   const hasProfilesRef = useRef(false);
   useEffect(() => {
     hasProfilesRef.current = profiles.length > 0;
@@ -388,10 +396,38 @@ export default function DiscoverPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [complimentOpen, detailProfile]);
 
-  if (authLoading || !storeProfile || !profileSeeded || loading) {
+  if (authLoading || !profileSeeded || loading) {
     return (
       <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
         <Loading label={t("finding")} size="lg" />
+      </div>
+    );
+  }
+
+  // Profile failed to load — show a retryable error, never an infinite spinner.
+  if (!storeProfile) {
+    if (!profileWaitExpired) {
+      return (
+        <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
+          <Loading label={t("finding")} size="lg" />
+        </div>
+      );
+    }
+    return (
+      <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center px-4 text-center">
+        <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-rose-500/10">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-rose-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </div>
+        <h3 className="mb-2 text-lg font-bold text-gray-900">Connection Error</h3>
+        <p className="mb-6 max-w-xs text-sm text-gray-500">
+          We couldn&apos;t load your profile. Please check your internet connection and try again.
+        </p>
+        <button
+          onClick={() => window.location.reload()}
+          className="rounded-full bg-primary px-6 py-2.5 text-xs font-semibold text-white transition-all hover:opacity-90"
+        >
+          Retry
+        </button>
       </div>
     );
   }

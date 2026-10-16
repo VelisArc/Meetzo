@@ -48,7 +48,7 @@ export default function TopBar() {
     }
   };
 
-  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding)) || isChatWindow) return null;
+  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding))) return null;
 
   const activeFilterCount = mounted ? [
     filters.gender !== "everyone" ? 1 : 0,
