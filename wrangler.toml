@@ -12,10 +12,14 @@
 name = "meetzo-chat-edge"
 main = "cloudflare/chat-worker.mjs"
 compatibility_date = "2026-04-09"
+account_id = "d8d855fbcdc9d4ffb4d0b7ba22c03fd1"
 
 [vars]
 FIREBASE_PROJECT_ID = "meetzo-21573"
 API_URL = "https://meetzo-api.gamermanoj1432.workers.dev"
+# Web push relay. Direct www host avoids a 308 redirect that strips the
+# X-Internal-Secret header. Override for staging via `wrangler deploy --var`.
+PUSH_URL = "https://www.meetzo.online/api/push"
 # INTERNAL_SECRET is a Wrangler secret. Configure it with:
 # npx wrangler secret put INTERNAL_SECRET
 
