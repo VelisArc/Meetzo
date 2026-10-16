@@ -192,7 +192,7 @@ export default function MatchesPage() {
 
   if (authLoading) {
     return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
         <Loading />
       </div>
     );

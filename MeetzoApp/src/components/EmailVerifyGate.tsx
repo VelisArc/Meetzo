@@ -10,7 +10,7 @@ export default function EmailVerifyGate({ children }: { children: ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-full flex items-center justify-center bg-surface">
+      <div className="min-h-screen flex items-center justify-center bg-surface">
         <Loading />
       </div>
     );

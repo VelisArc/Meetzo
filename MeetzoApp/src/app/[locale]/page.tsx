@@ -334,8 +334,8 @@ export default function DiscoverPage() {
 
   if (authLoading || (!profileSeeded && storeProfile)) {
     return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-        <Loading label={t("finding")} size="lg" />
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
+        <Loading size="md" />
       </div>
     );
   }
@@ -350,13 +350,13 @@ export default function DiscoverPage() {
     // Still waiting for profile to load — show loader not error
     if (!profileWaitExpired) {
       return (
-        <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-          <Loading label={t("finding")} size="lg" />
+        <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
+          <Loading size="md" />
         </div>
       );
     }
     return (
-      <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center px-4 text-center">
+      <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center px-4 text-center bg-surface">
         <div className="w-16 h-16 bg-rose-500/10 rounded-full flex items-center justify-center mx-auto mb-2">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-rose-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         </div>
@@ -377,8 +377,8 @@ export default function DiscoverPage() {
 
   if (loading) {
     return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-        <Loading label={t("finding")} size="lg" />
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
+        <Loading size="md" />
       </div>
     );
   }
@@ -386,7 +386,7 @@ export default function DiscoverPage() {
   if (!user) return null;
 
   return (
-    <div className="flex-1 min-h-0 w-full overflow-hidden flex flex-col bg-surface-muted lg:bg-surface">
+    <div className="flex-1 min-h-0 w-full overflow-hidden flex flex-col bg-surface">
       {/* Card Stack - Fills Screen Vertically */}
       <div className="min-h-0 flex-1 px-3 sm:px-4 pt-1 sm:pt-2 pb-1 flex items-center justify-center">
         <div className="relative h-full min-h-0 w-full max-w-[440px] md:max-w-[460px] mx-auto">
