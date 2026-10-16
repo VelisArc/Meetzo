@@ -69,7 +69,7 @@ export default function AdminPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [userSearch, setUserSearch] = useState("");
-  const [userFilter, setUserFilter] = useState<"all" | "dead" | "banned" | "suspended" | "verified" | "unverified" | "premium">("all");
+  const [userFilter, setUserFilter] = useState<"all" | "dead" | "badloc" | "banned" | "suspended" | "verified" | "unverified" | "premium">("all");
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -256,6 +256,7 @@ export default function AdminPage() {
       const lastSeen = p.lastSeenAt ? new Date(p.lastSeenAt).getTime() : 0;
       return lastSeen < DEAD_PROFILE_CUTOFF_MS;
     }
+    if (userFilter === "badloc") return !COUNTRY_SET.has(p.location || "");
     if (userFilter === "banned") return p.moderationStatus === "banned";
     if (userFilter === "suspended") return p.moderationStatus === "warned";
     if (userFilter === "verified") return p.verified === "verified";
@@ -266,6 +267,7 @@ export default function AdminPage() {
 
   const userFilters: { id: typeof userFilter; label: string; count: number }[] = [
     { id: "all", label: t("filterAll"), count: profiles.length },
+    { id: "badloc", label: "Bad Location", count: profiles.filter((p) => !COUNTRY_SET.has(p.location || "")).length },
     { id: "dead", label: t("filterDead"), count: profiles.filter((p) => (p.lastSeenAt ? new Date(p.lastSeenAt).getTime() : 0) < DEAD_PROFILE_CUTOFF_MS).length },
     { id: "banned", label: t("filterBanned"), count: profiles.filter((p) => p.moderationStatus === "banned").length },
     { id: "suspended", label: t("filterSuspended"), count: profiles.filter((p) => p.moderationStatus === "warned").length },
@@ -366,8 +368,14 @@ export default function AdminPage() {
 
         <main className="mx-auto w-full max-w-6xl px-3 py-4 lg:px-6 lg:py-6">
       {loadError && (
-        <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
-          {t("loadError", { message: loadError })}
+        <div className="mb-4 flex items-center gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[11px] font-medium text-rose-700">
+          <span className="flex-1">{t("loadError", { message: loadError })}</span>
+          <button
+            onClick={() => void loadAll()}
+            className="shrink-0 rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-bold text-white transition-all hover:bg-rose-700"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -510,6 +518,7 @@ export default function AdminPage() {
                     <tr className="border-b border-primary/10 text-[10px] uppercase tracking-wider text-primary-muted">
                       <th className="px-3 py-2 font-semibold">{t("thUser")}</th>
                       <th className="px-3 py-2 font-semibold">{t("thPlan")}</th>
+                      <th className="px-3 py-2 font-semibold">Location</th>
                       <th className="px-3 py-2 font-semibold">{t("thStatus")}</th>
                       <th className="px-3 py-2 font-semibold">{t("thDate")}</th>
                       <th className="px-3 py-2 text-right font-semibold">Action</th>
@@ -529,6 +538,9 @@ export default function AdminPage() {
                         </td>
                         <td className="px-3 py-2">
                           <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${p.planTier !== "free" ? "bg-amber-50 text-amber-600" : "bg-gray-100 text-gray-500"}`}>{p.planTier.toUpperCase()}</span>
+                        </td>
+                        <td className="px-3 py-2 text-[10px] text-primary-muted">
+                          {[p.city, COUNTRY_SET.has(p.location || "") ? p.location : `⚠ ${p.location || "—"}`].filter(Boolean).join(", ")}
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap gap-1">
