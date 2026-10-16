@@ -7,6 +7,9 @@ import { ArrowRight, ArrowLeft, MapPin, Loader2, CheckCircle2, AlertTriangle, Re
 import { getAccuratePosition, reverseGeocode, formatAccuracy, GpsError } from "@/lib/geo";
 import { countries } from "@/lib/countries";
 
+// Literal-tuple `countries` needs a Set for plain-string membership checks.
+const COUNTRY_SET: ReadonlySet<string> = new Set(countries);
+
 // Normalize reverse-geocoded country names to match the standard countries list
 function matchCountry(detected: string): string {
   if (!detected) return "";
@@ -63,18 +66,27 @@ export default function LocationStep() {
         console.warn("Reverse geocode fallback:", geocodeErr);
       }
 
-      const confirmedCountry = country || data.location || "";
+      // `location` is a COUNTRY field — never let a city/state/default value
+      // land in it, or discovery filters and the admin country lists break.
+      const confirmedCountry = COUNTRY_SET.has(country) ? country : "";
 
-      // Step 3: Lock location to verified GPS coordinates and country to prevent fake profiles
-      updateData({
-        latitude: fix.latitude,
-        longitude: fix.longitude,
-        location: confirmedCountry,
-        city: city || data.city || "",
-      });
-
-      setIsGpsLocked(true);
-      setGpsError(null);
+      if (confirmedCountry) {
+        // Step 3: Lock location to verified GPS coordinates and country
+        updateData({
+          latitude: fix.latitude,
+          longitude: fix.longitude,
+          location: confirmedCountry,
+          city: city || data.city || "",
+        });
+        setIsGpsLocked(true);
+        setGpsError(null);
+      } else {
+        // GPS worked but the country could not be resolved (geocoder gap,
+        // disputed territory, missing countryName): keep the coordinates and
+        // let the user pick the country manually instead of saving garbage.
+        setIsGpsLocked(false);
+        setGpsError("GPS location captured, but we couldn't verify your country. Please select it manually below.");
+      }
     } catch (err: unknown) {
       console.error("GPS detection error:", err);
       if (err instanceof GpsError) {
@@ -98,7 +110,9 @@ export default function LocationStep() {
   }, [data.city, data.location, updateData]);
 
   const hasValidGps = data.latitude !== null && data.longitude !== null;
-  const canContinue = Boolean(hasValidGps && data.location);
+  // The location field must hold a real country — anything else (a city or
+  // state name) breaks discovery filters and the admin country lists.
+  const canContinue = Boolean(hasValidGps && COUNTRY_SET.has(data.location));
 
   return (
     <div className="space-y-5">

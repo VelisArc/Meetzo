@@ -13,6 +13,11 @@ import {
   type ReportRow, type FeedbackRow, type PaymentRow, type AppealRow,
 } from "@/lib/database";
 import type { UserProfile } from "@/types/profile";
+import { countries as ALL_COUNTRIES } from "@/lib/countries";
+
+// countries is a literal tuple (as const); a Set gives O(1) membership with
+// a plain-string signature.
+const COUNTRY_SET: ReadonlySet<string> = new Set(ALL_COUNTRIES);
 import {
   genderLabels, lookingForLabels, smokingLabels, drinkingLabels,
   exerciseLabels, dietLabels, kidsLabels, politicsLabels, religionLabels,
@@ -961,12 +966,14 @@ function EmailTab({ profiles, user, t }: {
     .map((e) => e.trim().toLowerCase())
     .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
 
-  // Extract unique countries
+  // Extract unique countries — only values that are ACTUAL countries belong
+  // in this list. Legacy rows sometimes carry a city/state in `location`
+  // (saved before write-time validation existed); those are flagged per-row.
   const countries = Array.from(
     new Set(
       profiles
-        .map((p) => (p.location ? p.location.split(",").pop()?.trim() : null))
-        .filter(Boolean) as string[]
+        .map((p) => (p.location || "").split(",").pop()?.trim() || "")
+        .filter((c): c is string => COUNTRY_SET.has(c))
     )
   ).sort();
 
@@ -1199,7 +1206,19 @@ function EmailTab({ profiles, user, t }: {
                     </div>
                     <div className="mt-0.5 flex items-center gap-2">
                       <span className={`truncate text-[10px] ${hasEmail ? "font-medium text-gray-600" : "italic text-gray-400"}`}>{p.email || "No email on record"}</span>
-                      {p.location && <span className="shrink-0 truncate text-[9px] text-gray-400">• {p.location}</span>}
+                      {(p.city || p.location) && (
+                        <span className="shrink-0 truncate text-[9px] text-gray-400">
+                          • {[p.city, COUNTRY_SET.has(p.location || "") ? p.location : null].filter(Boolean).join(", ")}
+                        </span>
+                      )}
+                      {!COUNTRY_SET.has(p.location || "") && (
+                        <span
+                          title={`Location mismatch: "${p.location || "empty"}" is not a country — discovery filters skip this row`}
+                          className="shrink-0 rounded bg-amber-50 px-1 text-[8px] font-bold text-amber-600"
+                        >
+                          ⚠ loc
+                        </span>
+                      )}
                     </div>
                   </div>
                 </label>
@@ -1387,7 +1406,7 @@ function UserDetailModal({
                 <Field label={t("fieldGender")} value={p.gender ? (genderLabels as Record<string, string>)[p.gender] : null} />
                 <Field label={t("fieldLookingFor")} value={(lookingForLabels as Record<string, string>)[p.lookingFor]} />
                 <Field label={t("fieldAgeRange")} value={p.ageMin != null || p.ageMax != null ? `${p.ageMin ?? 18} — ${p.ageMax ?? 60}` : null} />
-                <Field label={t("fieldLocation")} value={p.city || p.location} />
+                <Field label={t("fieldLocation")} value={[p.city, p.location].filter(Boolean).join(", ")} />
                 <Field label={t("fieldOccupation")} value={p.occupation} />
                 <Field label={t("fieldEducation")} value={p.education} />
                 <Field label={t("fieldHeight")} value={p.height != null ? `${p.height} cm` : null} />
