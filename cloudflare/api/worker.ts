@@ -33,9 +33,108 @@ const ALLOWED_ORIGINS = [
 
 // Free tier gets 3 matches per calendar month; premium is unlimited.
 const FREE_MATCHES_PER_MONTH = 3;
-// Free tier gets 10 likes per 24h rolling window; premium is unlimited.
+// Free tier gets 10 likes per calendar day; premium is unlimited.
 const FREE_DAILY_LIKES = 10;
-const DAY_MS = 24 * 60 * 60 * 1000;
+
+// ---------------------------------------------------------------------------
+// Hardening layer — structured logging, request plumbing, validation helpers
+// ---------------------------------------------------------------------------
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+// Structured JSON logs (one line per event) so Workers Logs stay queryable.
+function logJson(level: "info" | "warn" | "error", event: string, fields: Record<string, unknown> = {}): void {
+  try {
+    console.log(JSON.stringify({ level, event, ts: nowIso(), ...fields }));
+  } catch { /* logging must never throw */ }
+}
+
+// Constant-time string comparison for shared secrets.
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+// Clamp a user-supplied limit: NaN/undefined/garbage → default; clamp to [1, max].
+function clampLimit(raw: string | null, def: number, max: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return def;
+  return Math.max(1, Math.min(Math.trunc(n), max));
+}
+
+class BadRequest extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// Read a JSON body with an explicit byte budget and a content-type check.
+// content-length is advisory only — the parsed buffer is hard-capped.
+async function readJson(request: Request, maxBytes = 1_000_000): Promise<Record<string, unknown>> {
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().startsWith("application/json")) {
+    throw new BadRequest("Content-Type must be application/json", 415);
+  }
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new BadRequest("Payload too large", 413);
+  }
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > maxBytes) throw new BadRequest("Payload too large", 413);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(buf));
+  } catch {
+    throw new BadRequest("Invalid JSON body", 400);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new BadRequest("Invalid JSON body", 400);
+  }
+  return parsed as Record<string, unknown>;
+}
+
+// Photo uploads: sniff magic bytes so a client-declared Content-Type can never
+// be used to store arbitrary content on the public R2 bucket.
+function sniffImageType(buf: ArrayBuffer): { ext: string; contentType: string } | null {
+  const b = new Uint8Array(buf.slice(0, 16));
+  const startsWith = (...sig: number[]) => sig.every((v, i) => b[i] === v);
+  if (startsWith(0xff, 0xd8, 0xff)) return { ext: "jpg", contentType: "image/jpeg" };
+  if (startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return { ext: "png", contentType: "image/png" };
+  if (startsWith(0x47, 0x49, 0x46, 0x38, 0x37, 0x61)) return { ext: "gif", contentType: "image/gif" };
+  if (startsWith(0x47, 0x49, 0x46, 0x38, 0x39, 0x61)) return { ext: "gif", contentType: "image/gif" };
+  // WebP: "RIFF" <size> "WEBP"
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+      b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) {
+    return { ext: "webp", contentType: "image/webp" };
+  }
+  return null;
+}
+
+// Public photo URLs may only point at platform-controlled hosts (own R2
+// bucket or the site itself) — no arbitrary third-party image hosting.
+function isAllowedPhotoUrl(value: unknown, env: Env): value is string {
+  if (typeof value !== "string" || !value) return false;
+  if (value.length > 2048 || !value.startsWith("https://")) return false;
+  let r2Host = "";
+  try {
+    const fallback = "https://pub-7bb9da87a52a46ff9b058c9269ee2d6b.r2.dev";
+    r2Host = new URL(env.R2_PUBLIC_URL || fallback).hostname;
+  } catch { /* ignore */ }
+  try {
+    const host = new URL(value).hostname;
+    return (
+      host === "meetzo.online" ||
+      host === "www.meetzo.online" ||
+      host === r2Host
+    );
+  } catch { return false; }
+}
 
 function monthStartIso(): string {
   const d = new Date();
@@ -44,7 +143,7 @@ function monthStartIso(): string {
   return d.toISOString();
 }
 
-// Resets a free user's daily like quota when the 24h rolling window lapses.
+// Resets a free user's daily like quota on a new calendar day.
 // Persisted so the counter is authoritative even across devices.
 async function resetDailyLikesIfDue(db: D1Database, uid: string): Promise<void> {
   const row = await db.prepare("SELECT daily_likes_reset FROM profiles WHERE uid = ?").bind(uid).first<{ daily_likes_reset: string | null }>();
@@ -74,24 +173,26 @@ function isPremiumActive(row: { plan_tier?: string | null; premium_status?: stri
 }
 
 // Sliding-window rate limiter backed by the rate_limits table.
-// Returns true when the call is allowed (and counted).
+// Atomic upsert: a single statement rolls the window and counts, so
+// concurrent bursts cannot overshoot. Fails open (with a log) so a D1
+// hiccup never blocks legitimate traffic.
 async function checkRateLimit(db: D1Database, key: string, max: number, windowSeconds: number): Promise<boolean> {
-  const now = Date.now();
   try {
-    const r = await db.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(key).first<{ count: number; window_start: string }>();
-    if (!r) {
-      await db.prepare("INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?)").bind(key, new Date(now).toISOString()).run();
-      return true;
-    }
-    const start = new Date(r.window_start.includes("T") ? r.window_start : r.window_start.replace(" ", "T") + "Z").getTime();
-    if (now - start >= windowSeconds * 1000) {
-      await db.prepare("UPDATE rate_limits SET count = 1, window_start = ? WHERE key = ?").bind(new Date(now).toISOString(), key).run();
-      return true;
-    }
-    if (r.count >= max) return false;
-    await db.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ?").bind(key).run();
-    return true;
-  } catch {
+    const nowStamp = nowIso();
+    const cutoff = new Date(Date.now() - windowSeconds * 1000).toISOString();
+    await db.prepare(
+      `INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?)
+       ON CONFLICT(key) DO UPDATE SET
+         count = CASE WHEN window_start <= ? THEN 1 ELSE count + 1 END,
+         window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END`
+    ).bind(key, nowStamp, cutoff, cutoff, nowStamp).run();
+    const r = await db.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(key)
+      .first<{ count: number; window_start: string }>();
+    if (!r) return true;
+    if (r.window_start <= cutoff) return true; // window just rolled over
+    return r.count <= max;
+  } catch (e) {
+    logJson("warn", "rate_limit_error", { key: key.slice(0, 80), err: String(e) });
     return true; // availability must not block legitimate traffic
   }
 }
@@ -109,26 +210,59 @@ function isBoostActive(row: { boost_active?: number | null; boost_expires_at?: s
   return Number.isFinite(exp) && exp > Date.now();
 }
 
-// Creates the match row for a mutual like, enforcing the free monthly cap
-// AFTER the insert so parallel swipes cannot overshoot it. Only the creator
-// enforces (INSERT OR IGNORE changes check); the timestamp-bounded recount
-// rolls back exactly the over-cap match instead of both racers.
+// Atomically consumes one unit of the user's monthly free-match quota.
+// The conditional UPDATE is the enforcer: under concurrency exactly one
+// racer gets changes > 0 for the last slot. Returns true when a slot was
+// consumed (or the user is premium).
+async function consumeFreeMatchQuota(db: D1Database, uid: string, isPremium: boolean): Promise<boolean> {
+  if (isPremium) return true;
+  const monthStart = monthStartIso();
+  const nowStamp = nowIso();
+  // 1) Window rollover: the stored reset marker predates this month.
+  const rolled = await db.prepare(
+    `UPDATE profiles SET matches_used_month = 1, matches_reset_at = ?
+     WHERE uid = ? AND (matches_reset_at IS NULL OR matches_reset_at < ?)`
+  ).bind(nowStamp, uid, monthStart).run();
+  if ((rolled.meta.changes ?? 0) > 0) return true;
+  // 2) Within the window: consume one slot only while below the cap.
+  const bumped = await db.prepare(
+    `UPDATE profiles SET matches_used_month = COALESCE(matches_used_month, 0) + 1
+     WHERE uid = ? AND COALESCE(matches_used_month, 0) < ?`
+  ).bind(uid, FREE_MATCHES_PER_MONTH).run();
+  return (bumped.meta.changes ?? 0) > 0;
+}
+
+// Atomic quota read: how many of this month's free matches the user has
+// already consumed (mirrors the reset rule in consumeFreeMatchQuota).
+async function freeMatchesUsedThisMonth(db: D1Database, uid: string): Promise<number> {
+  const row = await db.prepare("SELECT matches_used_month, matches_reset_at FROM profiles WHERE uid = ?").bind(uid)
+    .first<{ matches_used_month: number | null; matches_reset_at: string | null }>();
+  if (!row) return 0;
+  if (!row.matches_reset_at || row.matches_reset_at < monthStartIso()) return 0;
+  return row.matches_used_month ?? 0;
+}
+
+// Creates the match row for a mutual like. The free monthly cap is enforced
+// by an atomic quota UPDATE before the insert, so parallel swipes cannot
+// overshoot it (the old check-after-insert pattern could).
 async function tryCreateMatch(env: Env, authUid: string, targetUid: string, isPremium: boolean): Promise<boolean> {
+  if (!(await consumeFreeMatchQuota(env.DB, authUid, isPremium))) return false;
   const [u1, u2] = [authUid, targetUid].sort();
   const matchId = `${u1}_${u2}`;
-  const nowIso = new Date().toISOString();
+  const stamp = nowIso();
   const ins = await env.DB.prepare(
     "INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)"
-  ).bind(matchId, JSON.stringify([u1, u2]), nowIso, JSON.stringify([u1, u2])).run();
-  if (!ins.meta.changes) return true; // already matched earlier under caps
-  if (!isPremium) {
-    const used = await env.DB.prepare(
-      "SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ? AND created_at <= ?"
-    ).bind(authUid, monthStartIso(), nowIso).first<{ c: number }>();
-    if ((used?.c || 0) > FREE_MATCHES_PER_MONTH) {
-      await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(matchId).run();
-      return false;
-    }
+  ).bind(matchId, JSON.stringify([u1, u2]), stamp, JSON.stringify([u1, u2])).run();
+  if (!ins.meta.changes) return true; // already matched earlier under the cap
+  // Dual-write the participants index (backfilled in migration 0017) so match
+  // lookups no longer need a json_each full-table scan.
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO match_participants (uid, match_id) VALUES (?, ?)").bind(u1, matchId),
+      env.DB.prepare("INSERT OR IGNORE INTO match_participants (uid, match_id) VALUES (?, ?)").bind(u2, matchId),
+    ]);
+  } catch (e) {
+    logJson("warn", "match_participants_write_failed", { matchId, err: String(e) });
   }
   return true;
 }
@@ -136,10 +270,11 @@ async function tryCreateMatch(env: Env, authUid: string, targetUid: string, isPr
 function isAllowedOrigin(origin: string | null): boolean {
   if (!origin) return false;
   if (ALLOWED_ORIGINS.includes(origin)) return true;
-  // Vercel preview deployments (*.vercel.app) must reach the API.
+  // Meetzo's own Vercel preview deployments must reach the API. Anyone can
+  // deploy to *.vercel.app, so the host must also name this project.
   try {
     const host = new URL(origin).hostname;
-    if (host.endsWith(".vercel.app")) return true;
+    if (host.endsWith(".vercel.app") && host.includes("meetzo")) return true;
   } catch { /* not a URL */ }
   return false;
 }
@@ -160,6 +295,7 @@ function corsHeaders(origin: string | null): Record<string, string> {
   return {
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
 }
@@ -167,7 +303,12 @@ function corsHeaders(origin: string | null): Record<string, string> {
 function json(data: unknown, status = 200, origin: string | null = null): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders(origin) },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...corsHeaders(origin),
+    },
   });
 }
 
@@ -217,7 +358,7 @@ async function getJwkKey(kid: string): Promise<CryptoKey | null> {
   }
 }
 
-function b64UrlDecode(b64url: string): Uint8Array {
+function b64UrlDecode(b64url: string): Uint8Array<ArrayBuffer> {
   let b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
   while (b64.length % 4) b64 += "=";
   const bin = atob(b64);
@@ -285,12 +426,10 @@ async function requireAuth(request: Request, env: Env): Promise<{ uid: string; o
   return { uid: verified.uid, email: verified.email, origin };
 }
 
+// Admin routes accept ONLY a verified Firebase UID listed in ADMIN_UIDS.
+// INTERNAL_SECRET is a machine-to-machine credential shared with multiple
+// internal callers (Vercel routes, chat worker) and must never grant admin.
 async function requireAdmin(request: Request, env: Env): Promise<{ uid: string; origin: string } | Response> {
-  const secret = request.headers.get("x-internal-secret");
-  const origin = request.headers.get("origin") || "*";
-  if (secret && env.INTERNAL_SECRET && secret === env.INTERNAL_SECRET) {
-    return { uid: "admin-internal", origin };
-  }
   const auth = await requireAuth(request, env);
   if (auth instanceof Response) return auth;
   const admins = (env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -319,7 +458,7 @@ function b64urlDecodeRaw(s: string): Uint8Array {
 
 function requireInternal(request: Request, env: Env): boolean {
   const secret = request.headers.get("x-internal-secret");
-  return Boolean(secret && env.INTERNAL_SECRET && secret === env.INTERNAL_SECRET);
+  return Boolean(secret && env.INTERNAL_SECRET && safeEqual(secret, env.INTERNAL_SECRET));
 }
 
 async function notifyTelegramMatch(env: Env, uidA: string, uidB: string, isSuperLike = false): Promise<void> {
@@ -377,8 +516,8 @@ async function notifyTelegramMatch(env: Env, uidA: string, uidB: string, isSuper
 
 
 async function hkdf(ikm: Uint8Array, salt: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8);
+  const key = await crypto.subtle.importKey("raw", ikm as unknown as BufferSource, "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: salt as unknown as BufferSource, info: info as unknown as BufferSource }, key, length * 8);
   return new Uint8Array(bits);
 }
 
@@ -451,8 +590,8 @@ async function encryptPushPayload(plaintext: string, p256dh: string, authSecret:
   padded.set(pt, 0);
   padded[pt.length] = 2;
 
-  const aesKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["encrypt"]);
-  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: header, tagLength: 128 }, aesKey, padded));
+  const aesKey = await crypto.subtle.importKey("raw", cek as unknown as BufferSource, { name: "AES-GCM" }, false, ["encrypt"]);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce as unknown as BufferSource, additionalData: header as unknown as BufferSource, tagLength: 128 }, aesKey, padded));
   const body = new Uint8Array(header.length + ciphertext.length);
   body.set(header, 0);
   body.set(ciphertext, header.length);
@@ -477,7 +616,7 @@ async function sendWebPush(env: Env, sub: PushSubscriptionLike, title: string, b
         TTL: "86400",
         "Content-Encoding": "aes128gcm",
       },
-      body: payload,
+      body: payload as unknown as BodyInit,
     });
     return res.status;
   } catch {
@@ -569,6 +708,10 @@ const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
   "compliments_remaining",
   "verified",
   "referred_by",
+  "email",
+  "created_at",
+  "updated_at",
+  "last_seen_at",
 ]);
 
 function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
@@ -659,7 +802,23 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 // ---------------------------------------------------------------------------
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: { waitUntil?: (p: Promise<unknown>) => void } = {}): Promise<Response> {
+    // Observability wrapper: attaches a correlation id and logs one
+    // structured line per request (route, status, latency).
+    const startedAt = Date.now();
+    const requestId = crypto.randomUUID().slice(0, 8);
+    const route = `${request.method} ${new URL(request.url).pathname}`;
+    try {
+      const response = await this.handleRequest(request, env, ctx);
+      logJson("info", "request", { requestId, route, status: response.status, ms: Date.now() - startedAt });
+      return response;
+    } catch (e) {
+      logJson("error", "request_failed", { requestId, route, err: e instanceof Error ? e.message : String(e), ms: Date.now() - startedAt });
+      throw e;
+    }
+  },
+
+  async handleRequest(request: Request, env: Env, ctx: { waitUntil?: (p: Promise<unknown>) => void } = {}): Promise<Response> {
     // Genuine CORS preflight: only answer OPTIONS when the browser asks for
     // access-control-request-method (prevents cache poisoning on plain GETs).
     if (request.method === "OPTIONS") {
@@ -672,6 +831,18 @@ export default {
     const path = url.pathname;
     const method = request.method;
     const origin = request.headers.get("origin");
+    const requestId = crypto.randomUUID().slice(0, 8);
+
+    // Fire-and-forget work (Telegram notifications, R2 cleanup) must never add
+    // latency to the response.
+    const background = (task: Promise<unknown>, label: string) => {
+      void task.catch((e) => logJson("warn", "background_task_failed", { requestId, label, err: String(e) }));
+      try {
+        ctx?.waitUntil?.(task);
+      } catch (e) {
+        logJson("warn", "wait_unavailable", { requestId, label, err: String(e) });
+      }
+    };
 
     try {
       // ── Health check ──────────────────────────────────────────────────
@@ -694,44 +865,29 @@ export default {
             await resetDailyLikesIfDue(env.DB, auth.uid);
           }
         }
-        let r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(targetUid).first<ProfileRow>();
-        if (!r && isOwner && auth.email && auth.email.trim() !== "") {
-          const byEmail = await env.DB.prepare("SELECT * FROM profiles WHERE LOWER(email) = LOWER(?) AND age IS NOT NULL").bind(auth.email).first<ProfileRow>();
-          if (byEmail) {
-            const oldUid = byEmail.uid;
-            try {
-              await env.DB.batch([
-                env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE swipes SET swiper_uid = ? WHERE swiper_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE swipes SET target_uid = ? WHERE target_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE likes SET from_uid = ? WHERE from_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE likes SET to_uid = ? WHERE to_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE messages SET sender_uid = ? WHERE sender_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE profile_views SET viewer_uid = ? WHERE viewer_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE profile_views SET target_uid = ? WHERE target_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE compliments SET from_uid = ? WHERE from_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE compliments SET to_uid = ? WHERE to_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE blocks SET blocker_uid = ? WHERE blocker_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE blocks SET blocked_uid = ? WHERE blocked_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE payments SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid),
-              ]);
-            } catch {
-              await env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid).run().catch(() => {});
-            }
-            r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>();
-          }
-        }
+        const r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(targetUid).first<ProfileRow>();
+        // Identity is the verified Firebase UID only. A legacy "merge by
+        // email" path used to copy another account's data on an email match;
+        // it was removed because it allowed cross-account hijacking.
         return r ? json(mapProfile(r, isOwner), 200, origin) : err("Profile not found", 404, origin);
       }
 
       if (method === "POST" && path === "/api/profile") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
-        // Fast reject for oversized bodies — D1 rows are limited to 2MB and
-        // huge payloads stall slow connections. Max 10MB payload to accommodate multiple photos.
-        const contentLength = Number(request.headers.get("content-length") || 0);
-        if (contentLength > 10_000_000) return err("Payload too large", 413, origin);
-        const body = (await request.json()) as Record<string, unknown>;
+        // Rate limit profile writes (R2 + D1 churn guard).
+        if (!(await checkRateLimit(env.DB, `profile-write:${auth.uid}`, 10, 3600))) {
+          return err("Too many profile updates. Please try again later.", 429, origin);
+        }
+        let body: Record<string, unknown>;
+        try {
+          // Generous budget: up to 9 base64 photos ride inside this payload.
+          body = await readJson(request, 10_000_000);
+        } catch (e) {
+          if (e instanceof BadRequest) return err(e.message, e.status, origin);
+          logJson("warn", "profile_body_read_failed", { uid: auth.uid, err: String(e) });
+          return err("Invalid request body", 400, origin);
+        }
         const snake: Record<string, unknown> = {};
         // referral_code is one-time: it can only be set when currently empty.
         const existingCodeRow = await env.DB.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null }>().catch(() => null);
@@ -771,26 +927,26 @@ export default {
             for (const p of (v as unknown[]).slice(0, 9)) {
               if (typeof p !== "string") continue;
               if (p.startsWith("https://")) {
-                if (p.length <= 2000) finalPhotos.push(p);
+                // Only platform-controlled hosts: no third-party hotlinking.
+                if (isAllowedPhotoUrl(p, env)) finalPhotos.push(p);
               } else if (p.startsWith("data:")) {
                 try {
                   const parts = p.split(",");
-                  const mime = parts[0]?.match(/:(.*?);/)?.[1] || "image/jpeg";
-                  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)) continue;
                   const b64 = parts[1];
-                  if (b64 && b64.length < 2_000_000) {
-                    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-                    const ext = (mime.split("/")[1] || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 5) || "jpg";
-                    const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
-                    await env.PHOTOS.put(key, bin, {
-                      httpMetadata: { contentType: mime },
-                      customMetadata: { uid: auth.uid, uploadedAt: new Date().toISOString() },
-                    });
-                    const baseUrl = (env.R2_PUBLIC_URL || "https://pub-7bb9da87a52a46ff9b058c9269ee2d6b.r2.dev").replace(/\/+$/, "");
-                    finalPhotos.push(`${baseUrl}/${key}`);
-                  }
+                  if (!b64 || b64.length > 2_000_000) continue;
+                  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+                  // Trust the bytes, never the declared MIME type.
+                  const sniffed = sniffImageType(bin.buffer as ArrayBuffer);
+                  if (!sniffed) continue;
+                  const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${sniffed.ext}`;
+                  await env.PHOTOS.put(key, bin, {
+                    httpMetadata: { contentType: sniffed.contentType },
+                    customMetadata: { uid: auth.uid, uploadedAt: nowIso() },
+                  });
+                  const baseUrl = (env.R2_PUBLIC_URL || "https://pub-7bb9da87a52a46ff9b058c9269ee2d6b.r2.dev").replace(/\/+$/, "");
+                  finalPhotos.push(`${baseUrl}/${key}`);
                 } catch (b64Err) {
-                  console.error("Worker base64 photo auto-upload error:", b64Err);
+                  logJson("warn", "photo_autoupload_failed", { uid: auth.uid, err: String(b64Err) });
                 }
               }
             }
@@ -809,12 +965,16 @@ export default {
           } else if (typeof v === "string") {
             snake[sk] = v.substring(0, 1000); // Cap string fields at 1000 characters for safety
           } else {
-            snake[sk] = v;
+            // Unsupported value type for a scalar column — skip rather than
+            // letting D1 throw a type error and 500 the whole request.
+            logJson("warn", "profile_field_type_skipped", { uid: auth.uid, field: sk });
           }
         }
         snake.uid = auth.uid;
-        if (!snake.email && auth.email) snake.email = auth.email;
-        snake.updated_at = new Date().toISOString();
+        // Email is identity, not profile data: it comes from the verified
+        // token, never from the request body.
+        if (auth.email) snake.email = auth.email;
+        snake.updated_at = nowIso();
         if (!snake.created_at) snake.created_at = snake.updated_at;
 
         // One Telegram identity may be linked to only one Meetzo account.
@@ -833,67 +993,27 @@ export default {
         }
 
         let existing = await env.DB.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ uid: string; email: string | null }>();
-        if (!existing && snake.email && typeof snake.email === "string" && snake.email.trim() !== "") {
-          const byEmail = await env.DB.prepare("SELECT uid, email FROM profiles WHERE LOWER(email) = LOWER(?) AND age IS NOT NULL").bind(snake.email).first<{ uid: string; email: string | null }>();
-          if (byEmail && byEmail.uid !== auth.uid) {
-            const oldUid = byEmail.uid;
-            try {
-              await env.DB.batch([
-                env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE swipes SET swiper_uid = ? WHERE swiper_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE swipes SET target_uid = ? WHERE target_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE likes SET from_uid = ? WHERE from_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE likes SET to_uid = ? WHERE to_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE messages SET sender_uid = ? WHERE sender_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE profile_views SET viewer_uid = ? WHERE viewer_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE profile_views SET target_uid = ? WHERE target_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE compliments SET from_uid = ? WHERE from_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE compliments SET to_uid = ? WHERE to_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE blocks SET blocker_uid = ? WHERE blocker_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE blocks SET blocked_uid = ? WHERE blocked_uid = ?").bind(auth.uid, oldUid),
-                env.DB.prepare("UPDATE payments SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid),
-              ]);
-            } catch (mergeErr) {
-              console.warn("Account data migration notice:", mergeErr);
-              await env.DB.prepare("UPDATE profiles SET uid = ? WHERE uid = ?").bind(auth.uid, oldUid).run().catch(() => {});
-            }
-            existing = { uid: auth.uid, email: byEmail.email };
-          }
-        }
+        void existing; // existence is handled by the atomic upsert below
 
-        // Clean up any stale incomplete row with the same email under a different UID to avoid UNIQUE constraint violation!
-        if (snake.email) {
-          await env.DB.prepare("DELETE FROM profiles WHERE LOWER(email) = LOWER(?) AND uid != ? AND (age IS NULL OR photos IS NULL OR photos = '[]')").bind(snake.email, auth.uid).run().catch(() => {});
+        // Atomic upsert keyed on the token's uid. created_at is preserved on
+        // update, updated_at refreshes. Column names come from the whitelist
+        // mapping above, never from raw client keys.
+        const cols = Object.keys(snake);
+        const sets = cols.filter((k) => k !== "uid").map((k) => `${k} = excluded.${k}`);
+        try {
+          await env.DB.prepare(
+            `INSERT INTO profiles (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})
+             ON CONFLICT(uid) DO UPDATE SET
+               ${sets.join(", ")},
+               created_at = profiles.created_at,
+               updated_at = excluded.updated_at`
+          ).bind(...cols.map((k) => snake[k])).run();
+        } catch (writeErr) {
+          logJson("error", "profile_upsert_failed", { uid: auth.uid, err: String(writeErr) });
+          return err("Could not save profile", 500, origin);
         }
-
-        if (existing) {
-          const keys = Object.keys(snake).filter((k) => k !== "uid");
-          const sets = keys.map((k) => `${k} = ?`);
-          const vals = keys.map((k) => snake[k]);
-          try {
-            await env.DB.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...vals, auth.uid).run();
-          } catch (updateErr: unknown) {
-            console.error("Profile update error, retrying without email:", updateErr);
-            const nonEmailKeys = keys.filter((k) => k !== "email");
-            const nonEmailSets = nonEmailKeys.map((k) => `${k} = ?`);
-            const nonEmailVals = nonEmailKeys.map((k) => snake[k]);
-            await env.DB.prepare(`UPDATE profiles SET ${nonEmailSets.join(", ")} WHERE uid = ?`).bind(...nonEmailVals, auth.uid).run();
-          }
-        } else {
-          const cols = Object.keys(snake).join(", ");
-          const placeholders = Object.keys(snake).map(() => "?").join(", ");
-          try {
-            await env.DB.prepare(`INSERT INTO profiles (${cols}) VALUES (${placeholders})`).bind(...Object.values(snake)).run();
-          } catch (insertErr: unknown) {
-            console.error("Profile insert error, retrying with fallback:", insertErr);
-            if (snake.email) {
-              await env.DB.prepare("DELETE FROM profiles WHERE LOWER(email) = LOWER(?)").bind(snake.email).run().catch(() => {});
-              await env.DB.prepare(`INSERT INTO profiles (${cols}) VALUES (${placeholders})`).bind(...Object.values(snake)).run();
-            }
-          }
-        }
-        const updated = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>();
-        return json(mapProfile(updated!, true), 200, origin);
+        const saved = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>();
+        return saved ? json(mapProfile(saved, true), 200, origin) : err("Could not save profile", 500, origin);
       }
 
       // ── Photo Upload to R2 ───────────────────────────────────────────
@@ -904,28 +1024,24 @@ export default {
           return err("Too many uploads. Please try again later.", 429, origin);
         }
 
-        const ext = (url.searchParams.get("ext") || "jpg").replace(/[^a-z0-9]/gi, "").toLowerCase().slice(0, 5) || "jpg";
-        const contentType = request.headers.get("content-type") || "image/jpeg";
+        const declaredType = request.headers.get("content-type") || "";
+        if (!declaredType.startsWith("image/")) {
+          return err("Content-Type must be an image type", 415, origin);
+        }
         const body = await request.arrayBuffer();
 
         if (body.byteLength === 0) return err("Empty file", 400, origin);
         if (body.byteLength > 15_000_000) return err("File exceeds 15MB limit", 413, origin);
 
-        const ALLOWED_CONTENT_TYPES = [
-          "image/jpeg",
-          "image/png",
-          "image/webp",
-          "image/gif",
-          "image/jpg",
-        ];
-        if (!ALLOWED_CONTENT_TYPES.includes(contentType)) {
-          return err("Invalid file type", 400, origin);
-        }
+        // Trust the bytes, never the declared Content-Type: this bucket is
+        // public, so the stored type is exactly what browsers will render.
+        const sniffed = sniffImageType(body);
+        if (!sniffed) return err("Invalid file type", 400, origin);
 
-        const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
+        const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${sniffed.ext}`;
         await env.PHOTOS.put(key, body, {
-          httpMetadata: { contentType },
-          customMetadata: { uid: auth.uid, uploadedAt: new Date().toISOString() },
+          httpMetadata: { contentType: sniffed.contentType },
+          customMetadata: { uid: auth.uid, uploadedAt: nowIso() },
         });
 
         const baseUrl = (env.R2_PUBLIC_URL || "https://pub-7bb9da87a52a46ff9b058c9269ee2d6b.r2.dev").replace(/\/+$/, "");
@@ -964,6 +1080,7 @@ export default {
             "Content-Length": String(object.size),
             "Content-Disposition": `attachment; filename="${filename.replace(/[^a-z0-9._-]/gi, "_")}"`,
             "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
           },
         });
       }
@@ -975,16 +1092,19 @@ export default {
         if (!(await checkRateLimit(env.DB, `discover:${auth.uid}`, 120, 60))) {
           return err("Too many requests. Please slow down.", 429, origin);
         }
-        const limit = Math.min(parseInt(url.searchParams.get("limit") || "20"), 50);
+        const limit = clampLimit(url.searchParams.get("limit"), 20, 50);
 
-        const swiped = rows<{ target_uid: string }>(await env.DB.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ?").bind(auth.uid).all());
+        // Bounded scratch sets: a heavy user must not turn every discover call
+        // into an unbounded memory fetch. 2000 swipes / 1000 blocks is far
+        // above the pagination the UI consumes.
+        const swiped = rows<{ target_uid: string }>(await env.DB.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ? ORDER BY id DESC LIMIT 2000").bind(auth.uid).all());
         const swipedIds = new Set(swiped.map((s) => s.target_uid));
         swipedIds.add(auth.uid);
 
         // Blocked users are invisible in both directions.
         const [blockedByMe, blockedMe] = await Promise.all([
-          env.DB.prepare("SELECT blocked_uid FROM blocks WHERE blocker_uid = ?").bind(auth.uid).all<{ blocked_uid: string }>(),
-          env.DB.prepare("SELECT blocker_uid FROM blocks WHERE blocked_uid = ?").bind(auth.uid).all<{ blocker_uid: string }>(),
+          env.DB.prepare("SELECT blocked_uid FROM blocks WHERE blocker_uid = ? LIMIT 1000").bind(auth.uid).all<{ blocked_uid: string }>(),
+          env.DB.prepare("SELECT blocker_uid FROM blocks WHERE blocked_uid = ? LIMIT 1000").bind(auth.uid).all<{ blocker_uid: string }>(),
         ]);
         const blockedIds = new Set<string>([
           ...rows(blockedByMe).map((r) => r.blocked_uid),
@@ -1012,9 +1132,9 @@ export default {
           }
         }
         const minAge = url.searchParams.get("minAge");
-        if (minAge) { query += " AND age >= ?"; params.push(parseInt(minAge)); }
+        if (minAge) { const n = parseInt(minAge, 10); if (Number.isFinite(n)) { query += " AND age >= ?"; params.push(n); } }
         const maxAge = url.searchParams.get("maxAge");
-        if (maxAge) { query += " AND age <= ?"; params.push(parseInt(maxAge)); }
+        if (maxAge) { const n = parseInt(maxAge, 10); if (Number.isFinite(n)) { query += " AND age <= ?"; params.push(n); } }
         const verifiedOnly = url.searchParams.get("verifiedOnly");
         if (verifiedOnly === "true") { query += " AND verified = 'verified'"; }
         const education = url.searchParams.get("education");
@@ -1071,7 +1191,10 @@ export default {
 
         const maxDistRaw = url.searchParams.get("maxDistanceKm");
         // Free plan is nearby-only up to 200 km (matches the app paywall).
-        const maxDist = maxDistRaw ? (discoverPremium ? parseInt(maxDistRaw) : Math.min(parseInt(maxDistRaw) || 200, 200)) : null;
+        const maxDistParsed = maxDistRaw ? parseInt(maxDistRaw, 10) : NaN;
+        const maxDist = maxDistRaw && Number.isFinite(maxDistParsed)
+          ? (discoverPremium ? maxDistParsed : Math.min(maxDistParsed || 200, 200))
+          : null;
         if (maxDist) {
           profiles = profiles.filter((p) => p.distanceKm == null || p.distanceKm <= maxDist);
         }
@@ -1082,13 +1205,12 @@ export default {
           return 0;
         });
 
-        // Deduplicate cards by email/identity so no duplicates appear
-        const seenEmails = new Set<string>();
+        // Deduplicate cards by identity so no duplicates appear. Emails are no
+        // longer used here: mapProfile strips them for strangers, and uid-level
+        // dedupe already happens via the swipes/blocks sets above.
         const seenIdentities = new Set<string>();
         const uniqueProfiles: typeof profiles = [];
         for (const p of profiles) {
-          if (p.email && seenEmails.has(p.email.toLowerCase())) continue;
-          if (p.email) seenEmails.add(p.email.toLowerCase());
           const ident = `${p.fullName?.toLowerCase()}_${p.age}_${p.location?.toLowerCase()}`;
           if (seenIdentities.has(ident)) continue;
           seenIdentities.add(ident);
@@ -1102,6 +1224,9 @@ export default {
       if (method === "GET" && path === "/api/discover/daily-picks") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
+        if (!(await checkRateLimit(env.DB, `daily-picks:${auth.uid}`, 30, 60))) {
+          return err("Too many requests. Please slow down.", 429, origin);
+        }
         const date = new Date().toISOString().slice(0, 10);
         const seed = `${auth.uid}|${date}`;
         const [swiped, blocks] = await Promise.all([
@@ -1145,7 +1270,13 @@ export default {
       if (method === "POST" && path === "/api/swipe") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
-        const body = (await request.json()) as { targetUid?: string; action?: string };
+        let body: { targetUid?: string; action?: string };
+        try {
+          body = await readJson(request, 65_536) as { targetUid?: string; action?: string };
+        } catch (e) {
+          if (e instanceof BadRequest) return err(e.message, e.status, origin);
+          return err("Invalid request body", 400, origin);
+        }
         if (!body.targetUid || !body.action) return err("targetUid and action required", 400, origin);
         if (body.targetUid === auth.uid) return err("You cannot swipe on yourself", 400, origin);
         if (!(await checkRateLimit(env.DB, `swipe:${auth.uid}`, 120, 60))) {
@@ -1161,6 +1292,17 @@ export default {
           "SELECT 1 AS x FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1"
         ).bind(auth.uid, body.targetUid, body.targetUid, auth.uid).first();
         if (blocked) return err("Cannot interact with this user", 403, origin);
+
+        // The target must be a real, visible, complete profile: likes and
+        // super likes must never reach a banned or deleted user.
+        if (body.action !== "pass") {
+          const target = await env.DB.prepare(
+            "SELECT moderation_status, age FROM profiles WHERE uid = ?"
+          ).bind(body.targetUid).first<{ moderation_status: string | null; age: number | null }>();
+          if (!target || target.moderation_status !== "clear" || target.age == null) {
+            return err("This profile is not available", 410, origin);
+          }
+        }
 
         if (body.action === "super_like") {
           const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at, super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null; super_likes_remaining: number | null }>();
@@ -1181,7 +1323,7 @@ export default {
                 creditMatched = await tryCreateMatch(env, auth.uid, body.targetUid, premium);
                 if (creditMatched) {
                   await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
-                  await notifyTelegramMatch(env, auth.uid, body.targetUid, true);
+                  background(notifyTelegramMatch(env, auth.uid, body.targetUid, true), "telegram-match-superlike");
                 } else {
                   // Monthly match cap hit AFTER the credit was spent — refund it
                   // so the user doesn't silently lose a Super Like.
@@ -1225,8 +1367,8 @@ export default {
           // month. Checked only when the swipe would actually create a match.
           const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
           if (reciprocal && !isPremium) {
-            const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ?").bind(auth.uid, monthStartIso()).first<{ c: number }>();
-            if ((used?.c || 0) >= FREE_MATCHES_PER_MONTH) {
+            const used = await freeMatchesUsedThisMonth(env.DB, auth.uid);
+            if (used >= FREE_MATCHES_PER_MONTH) {
               return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
             }
           }
@@ -1243,13 +1385,20 @@ export default {
           if (reciprocal) {
             matched = await tryCreateMatch(env, auth.uid, body.targetUid, isPremium);
             if (!matched) {
+              // Undo this swipe + like so the pair can still match later —
+              // leaving them inserted would permanently dead-end the pair at
+              // the monthly cap check.
+              await env.DB.batch([
+                env.DB.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ?").bind(auth.uid, body.targetUid),
+                env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? AND target_uid = ? AND action = ?").bind(auth.uid, body.targetUid, body.action),
+              ]);
               return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
             }
             // Consume both like rows — the matched user must leave the
             // "who liked you" list (no stale accept buttons) and the like
             // state flips to "matched".
             await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
-            await notifyTelegramMatch(env, auth.uid, body.targetUid, body.action === "super_like");
+            background(notifyTelegramMatch(env, auth.uid, body.targetUid, body.action === "super_like"), "telegram-match");
           }
           if (!isPremium) {
             likesRemaining = await consumeDailyLike(env.DB, auth.uid);
@@ -1262,25 +1411,6 @@ export default {
           ...(likesRemaining !== null ? { likesRemaining } : {}),
           ...(body.action === "super_like" ? { superLikesRemaining: 0 } : {}),
         }, 200, origin);
-      }
-
-      // ── Rewind (undo last swipe, premium) ─────────────────────────────
-      if (method === "POST" && path === "/api/swipe/rewind") {
-        const auth = await requireAuth(request, env);
-        if (auth instanceof Response) return auth;
-        const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
-        if (!isPremiumActive(tier)) return err("Rewind is a premium feature", 403, origin);
-
-        const last = await env.DB.prepare("SELECT target_uid, action, created_at FROM swipes WHERE swiper_uid = ? ORDER BY created_at DESC LIMIT 1").bind(auth.uid).first<{ target_uid: string; action: string; created_at: string }>();
-        if (!last) return json({ ok: true, rewound: false }, 200, origin);
-
-        await env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? AND target_uid = ? AND created_at = ?").bind(auth.uid, last.target_uid, last.created_at).run();
-        if (last.action === "like" || last.action === "super_like") {
-          await env.DB.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ?").bind(auth.uid, last.target_uid).run();
-          const [u1, u2] = [auth.uid, last.target_uid].sort();
-          await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(`${u1}_${u2}`).run();
-        }
-        return json({ ok: true, rewound: true }, 200, origin);
       }
 
       // ── Compliments (super like + free-text note) ─────────────────────
@@ -1308,8 +1438,8 @@ export default {
         // cap exemptions).
         const reciprocalPre = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
         if (reciprocalPre && !premium) {
-          const usedMatches = await env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ?").bind(auth.uid, monthStartIso()).first<{ c: number }>();
-          if ((usedMatches?.c || 0) >= FREE_MATCHES_PER_MONTH) {
+          const usedMatches = await freeMatchesUsedThisMonth(env.DB, auth.uid);
+          if (usedMatches >= FREE_MATCHES_PER_MONTH) {
             return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
           }
         }
@@ -1349,7 +1479,7 @@ export default {
           }
           // Same as swipe: consume both like rows so no stale accept stays.
           await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
-          await notifyTelegramMatch(env, auth.uid, body.targetUid, true);
+          background(notifyTelegramMatch(env, auth.uid, body.targetUid, true), "telegram-compliment-match");
         }
         let likesRemaining: number | null = null;
         if (!premium && !usedCredit) {
@@ -1377,7 +1507,17 @@ export default {
         if (auth instanceof Response) return auth;
         const blocked = rows(await env.DB.prepare("SELECT blocked_uid FROM blocks WHERE blocker_uid = ?").bind(auth.uid).all());
         const blockedIds = new Set(blocked.map((b) => String(b.blocked_uid)));
-        const result = rows(await env.DB.prepare("SELECT * FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) ORDER BY last_message_at DESC NULLS LAST").bind(auth.uid).all());
+        // Pagination: optional cursor. Default bound (500) is far above the
+        // historical "return everything" behaviour; ?before= walks history.
+        const limit = clampLimit(url.searchParams.get("limit"), 500, 1000);
+        const before = url.searchParams.get("before");
+        const params: unknown[] = [auth.uid];
+        let cursorSql = "";
+        if (before) { cursorSql = " AND m.last_message_at < ?"; params.push(before); }
+        params.push(limit);
+        const result = rows(await env.DB.prepare(
+          `SELECT m.* FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ?${cursorSql} ORDER BY m.last_message_at DESC NULLS LAST LIMIT ?`
+        ).bind(...params).all());
         const mapped = result
           .map((r: Record<string, unknown>) => {
             const users = JSON.parse(r.users as string) as string[];
@@ -1406,7 +1546,10 @@ export default {
           // can like each other again after unmatching (one like per user at
           // a time is enforced by the likes rows — the activity lists and
           // the accept/like buttons follow them).
-          await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(matchId).run();
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(matchId),
+            env.DB.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
+          ]);
           if (users.length === 2) {
             await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(users[0], users[1], users[1], users[0]).run();
           }
@@ -1422,8 +1565,13 @@ export default {
         const match = await env.DB.prepare("SELECT users, unread_by FROM matches WHERE id = ?").bind(matchId).first<{ users: string; unread_by: string | null }>();
         if (match && !parseJsonArray(match.users).includes(auth.uid)) return err("Forbidden", 403, origin);
         if (match) {
-          const unread = parseJsonArray(match.unread_by).filter((u) => u !== auth.uid);
-          await env.DB.prepare("UPDATE matches SET unread_by = ? WHERE id = ?").bind(JSON.stringify(unread), matchId).run();
+          // Atomic clear: computed inside SQLite from the CURRENT value, so
+          // concurrent readers don't clobber each other's unread entries.
+          await env.DB.prepare(
+            `UPDATE matches SET unread_by = (
+               SELECT json_group_array(value) FROM json_each(matches.unread_by) WHERE value != ?
+             ) WHERE id = ?`
+          ).bind(auth.uid, matchId).run();
         }
         return json({ ok: true }, 200, origin);
       }
@@ -1436,7 +1584,10 @@ export default {
         if (!body.targetUid || body.targetUid === auth.uid) return err("Invalid target", 400, origin);
         await env.DB.prepare("INSERT OR IGNORE INTO blocks (blocker_uid, blocked_uid, created_at) VALUES (?, ?, ?)").bind(auth.uid, body.targetUid, new Date().toISOString()).run();
         const [u1, u2] = [auth.uid, body.targetUid].sort();
-        await env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(`${u1}_${u2}`).run();
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(`${u1}_${u2}`),
+          env.DB.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(`${u1}_${u2}`),
+        ]);
         await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
         return json({ ok: true }, 200, origin);
       }
@@ -1516,8 +1667,8 @@ export default {
         if (auth instanceof Response) return auth;
         const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
         if (!isPremiumActive(tier)) {
-          const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) AND created_at >= ?").bind(auth.uid, monthStartIso()).first<{ c: number }>();
-          if ((used?.c || 0) >= FREE_MATCHES_PER_MONTH) {
+          const used = await freeMatchesUsedThisMonth(env.DB, auth.uid);
+          if (used >= FREE_MATCHES_PER_MONTH) {
             return err("Upgrade to premium to see who liked you", 403, origin);
           }
         }
@@ -1604,27 +1755,39 @@ export default {
         if (auth instanceof Response) return auth;
         const uid = auth.uid;
 
-        const matchResult = rows<{ id: string }>(await env.DB.prepare("SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid).all());
-        const matchIds = matchResult.map((m) => m.id);
+        // Every delete runs in ONE batch, messages-by-match before the match
+        // rows vanish, and the profile row goes last: a failure mid-way can
+        // never leave a half-deleted account or orphan rows.
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM messages WHERE match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?))").bind(uid),
+          env.DB.prepare("DELETE FROM messages WHERE sender_uid = ?").bind(uid),
+          env.DB.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+          env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(uid, uid),
+          env.DB.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(uid, uid),
+          env.DB.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(uid, uid),
+          env.DB.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+          env.DB.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(uid, uid),
+          env.DB.prepare("DELETE FROM login_logs WHERE uid = ?").bind(uid),
+          env.DB.prepare("DELETE FROM events WHERE uid = ?").bind(uid),
+          env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE ?").bind(`%${uid}`),
+          env.DB.prepare("DELETE FROM otps WHERE email IN (SELECT email FROM profiles WHERE uid = ?)").bind(uid),
+          env.DB.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+          env.DB.prepare("DELETE FROM match_participants WHERE uid = ?").bind(uid),
+          env.DB.prepare("DELETE FROM feedback WHERE uid = ?").bind(uid),
+          env.DB.prepare("DELETE FROM payments WHERE uid = ?").bind(uid),
+          env.DB.prepare("DELETE FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid),
+          env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
+        ]);
 
-        await env.DB.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid).run();
-        await env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(uid, uid).run();
-        await env.DB.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(uid, uid).run();
-        await env.DB.prepare("DELETE FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid).run();
-        for (const mid of matchIds) {
-          await env.DB.prepare("DELETE FROM messages WHERE match_id = ?").bind(mid).run();
-        }
-        await env.DB.prepare("DELETE FROM messages WHERE sender_uid = ?").bind(uid).run();
-        await env.DB.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(uid, uid).run();
-        await env.DB.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(uid, uid).run();
-        await env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid).run();
+        // R2 cleanup is acknowledged work: failures are logged, never surfaced.
+        background((async () => {
+          const listed = await env.PHOTOS.list({ prefix: `${uid}/` });
+          if (listed.objects.length) {
+            await env.PHOTOS.delete(listed.objects.map((o) => o.key));
+          }
+        })(), "account-r2-cleanup");
 
-        // Clean R2 photos
-        const listed = await env.PHOTOS.list({ prefix: `${uid}/` });
-        if (listed.objects.length) {
-          await env.PHOTOS.delete(listed.objects.map((o) => o.key));
-        }
-
+        logJson("info", "account_deleted", { uid });
         return json({ ok: true }, 200, origin);
       }
 
@@ -1644,8 +1807,7 @@ export default {
 
       // ── Internal: plan tier (for chat worker, no auth needed) ─────────
       if (method === "GET" && path.startsWith("/api/internal/plan-tier/")) {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const uid = path.split("/").pop();
         if (!uid) return err("uid required", 400, origin);
         const r = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
@@ -1654,8 +1816,7 @@ export default {
 
       // ── Internal: touch match (for chat worker, no auth needed) ───────
       if (method === "POST" && path === "/api/internal/touch-match") {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const body = (await request.json()) as { matchId?: string; targetUid?: string; lastMessage?: string };
         if (!body.matchId) return err("matchId required", 400, origin);
 
@@ -1663,24 +1824,25 @@ export default {
         const lastMsg = typeof body.lastMessage === "string" ? body.lastMessage.slice(0, 250) : null;
 
         if (body.targetUid) {
-          const matchRow = await env.DB.prepare("SELECT unread_by FROM matches WHERE id = ?").bind(body.matchId).first<{ unread_by: string | null }>();
-          let unreadSet = new Set<string>();
-          try {
-            if (matchRow?.unread_by) {
-              const parsed = JSON.parse(matchRow.unread_by);
-              if (Array.isArray(parsed)) unreadSet = new Set(parsed);
-            }
-          } catch {
-            // Corrupt unread_by resets to just the new unread user.
-          }
-          unreadSet.add(body.targetUid);
-
+          // Atomic unread bookkeeping: json_insert appends the recipient only
+          // when not already present, so parallel messages can't drop an
+          // entry the way a read-modify-write can.
           if (lastMsg) {
-            await env.DB.prepare("UPDATE matches SET last_message_at = ?, last_message = ?, unread_by = ? WHERE id = ?")
-              .bind(now, lastMsg, JSON.stringify(Array.from(unreadSet)), body.matchId).run();
+            await env.DB.prepare(
+              `UPDATE matches SET last_message_at = ?, last_message = ?, unread_by = (
+                 CASE WHEN EXISTS (
+                   SELECT 1 FROM json_each(matches.unread_by) WHERE value = ?
+                 ) THEN matches.unread_by ELSE json_insert(COALESCE(matches.unread_by, '[]'), '$[#]', ?) END
+               ) WHERE id = ?`
+            ).bind(now, lastMsg, body.targetUid, body.targetUid, body.matchId).run();
           } else {
-            await env.DB.prepare("UPDATE matches SET last_message_at = ?, unread_by = ? WHERE id = ?")
-              .bind(now, JSON.stringify(Array.from(unreadSet)), body.matchId).run();
+            await env.DB.prepare(
+              `UPDATE matches SET last_message_at = ?, unread_by = (
+                 CASE WHEN EXISTS (
+                   SELECT 1 FROM json_each(matches.unread_by) WHERE value = ?
+                 ) THEN matches.unread_by ELSE json_insert(COALESCE(matches.unread_by, '[]'), '$[#]', ?) END
+               ) WHERE id = ?`
+            ).bind(now, body.targetUid, body.targetUid, body.matchId).run();
           }
         } else {
           if (lastMsg) {
@@ -1695,8 +1857,7 @@ export default {
 
       // ── Internal: push subscription lookup (for web push sender) ───────
       if (method === "GET" && path.startsWith("/api/internal/push-subscription/")) {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const uid = path.split("/").pop();
         if (!uid) return err("uid required", 400, origin);
         const r = await env.DB.prepare("SELECT push_subscription, fcm_token FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null; fcm_token: string | null }>();
@@ -1704,8 +1865,7 @@ export default {
       }
 
       if (method === "DELETE" && path.startsWith("/api/internal/push-subscription/")) {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const uid = path.split("/").pop();
         if (!uid) return err("uid required", 400, origin);
         await env.DB.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(uid).run();
@@ -1714,8 +1874,7 @@ export default {
 
       // ── Internal: email OTP storage (for Vercel API routes) ──────────
       if (method === "POST" && path === "/api/internal/otp") {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const body = (await request.json()) as { email?: string; codeHash?: string; expiresAt?: string };
         const email = (body.email || "").trim().toLowerCase();
         if (!email || !body.codeHash || !body.expiresAt) return err("email, codeHash and expiresAt required", 400, origin);
@@ -1727,8 +1886,7 @@ export default {
       }
 
       if (method === "GET" && path === "/api/internal/otp") {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const email = (url.searchParams.get("email") || "").trim().toLowerCase();
         if (!email) return err("email required", 400, origin);
         const r = await env.DB.prepare("SELECT code_hash, expires_at, attempts FROM otps WHERE email = ?").bind(email).first<{ code_hash: string; expires_at: string; attempts: number }>();
@@ -1737,8 +1895,7 @@ export default {
       }
 
       if (method === "POST" && path === "/api/internal/otp/attempts") {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const email = (url.searchParams.get("email") || "").trim().toLowerCase();
         if (!email) return err("email required", 400, origin);
         await env.DB.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
@@ -1746,8 +1903,7 @@ export default {
       }
 
       if (method === "DELETE" && path === "/api/internal/otp") {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const email = (url.searchParams.get("email") || "").trim().toLowerCase();
         if (!email) return err("email required", 400, origin);
         await env.DB.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
@@ -1906,8 +2062,7 @@ export default {
 
       // ── Internal: sliding-window rate limit (for Vercel API routes) ────
       if (method === "POST" && path === "/api/internal/rate-limit") {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const body = (await request.json()) as { key?: string; max?: number; windowSeconds?: number };
         const key = (body.key || "").toString().slice(0, 200);
         const max = Math.max(1, Number(body.max) || 1);
@@ -1950,8 +2105,7 @@ export default {
 
       // ── Internal: blocked check (for chat worker) ──────────────────────
       if (method === "GET" && path === "/api/internal/block-check") {
-        const secret = request.headers.get("x-internal-secret");
-        if (!secret || secret !== env.INTERNAL_SECRET) return err("Forbidden", 403, origin);
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const a = url.searchParams.get("a");
         const b = url.searchParams.get("b");
         if (!a || !b) return err("a and b required", 400, origin);
@@ -1986,7 +2140,7 @@ export default {
         if (auth instanceof Response) return auth;
         const [profile, matches, likes, views, reports] = await Promise.all([
           env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>(),
-          env.DB.prepare("SELECT * FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(auth.uid).all(),
+          env.DB.prepare("SELECT m.* FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ?").bind(auth.uid).all(),
           env.DB.prepare("SELECT * FROM likes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all(),
           env.DB.prepare("SELECT * FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid).all(),
           env.DB.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid).all(),
@@ -2177,18 +2331,20 @@ export default {
       if (method === "GET" && path === "/api/admin/profiles") {
         const auth = await requireAdmin(request, env);
         if (auth instanceof Response) return auth;
-        const limit = Math.min(Number(url.searchParams.get("limit") || 100), 1000);
-        const search = (url.searchParams.get("search") || "").trim();
+        const limit = clampLimit(url.searchParams.get("limit"), 100, 1000);
+        const search = (url.searchParams.get("search") || "").trim().slice(0, 64);
         let query = "SELECT * FROM profiles";
         const vals: unknown[] = [];
         if (search) {
-          query += " WHERE full_name LIKE ? OR email LIKE ? OR uid LIKE ?";
-          vals.push(`%${search}%`, `%${search}%`, `%${search}%`);
+          // LIKE wildcards are escaped so % and _ match literally.
+          query += " WHERE full_name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR uid LIKE ? ESCAPE '\\'";
+          const like = `%${escapeLike(search)}%`;
+          vals.push(like, like, like);
         }
         query += " ORDER BY created_at DESC LIMIT ?";
         vals.push(limit);
         const r = await env.DB.prepare(query).bind(...vals).all<ProfileRow>();
-        return json(rows(r).map(mapProfile), 200, origin);
+        return json(rows(r).map((p) => mapProfile(p, true)), 200, origin);
       }
 
       // ── Admin: payments (revenue overview) ────────────────────────────
@@ -2199,7 +2355,7 @@ export default {
         const [total, month, recent] = await Promise.all([
           env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS s, COUNT(*) AS c FROM payments WHERE status IN ('captured', 'authorized')").first<{ s: number; c: number }>(),
           env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS s, COUNT(*) AS c FROM payments WHERE status IN ('captured', 'authorized') AND paid_at >= ?").bind(monthStart).first<{ s: number; c: number }>(),
-          env.DB.prepare("SELECT * FROM payments ORDER BY created_at DESC LIMIT 50").all<Record<string, unknown>>(),
+          env.DB.prepare("SELECT * FROM payments ORDER BY created_at DESC LIMIT ?").bind(clampLimit(url.searchParams.get("limit"), 50, 500)).all<Record<string, unknown>>(),
         ]);
         return json({
           totalRevenue: total?.s || 0,
@@ -2399,7 +2555,7 @@ export default {
         const uid = url.searchParams.get("uid") || "";
         if (!uid) return json({ partners: [] }, 200, origin);
         try {
-          const result = rows(await env.DB.prepare("SELECT users FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?) LIMIT 500").bind(uid).all());
+          const result = rows(await env.DB.prepare("SELECT m.users FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ? LIMIT 500").bind(uid).all());
           const partners = new Set<string>();
           for (const r of result as Array<{ users: string }>) {
             try {
@@ -2415,16 +2571,60 @@ export default {
       }
 
       // ── Health ────────────────────────────────────────────────────────
-      if (method === "GET" && path === "/api/health") {
-        return json({ ok: true, timestamp: new Date().toISOString() }, 200, origin);
+      // Deep health: verifies both bindings. Used by deploys and uptime checks.
+      if (method === "GET" && (path === "/api/health" || path === "/health/deep")) {
+        const checks: Record<string, string> = {};
+        let ok = true;
+        try {
+          await env.DB.prepare("SELECT 1 AS ok").first();
+          checks.d1 = "ok";
+        } catch (e) {
+          ok = false;
+          checks.d1 = `error: ${String(e)}`;
+        }
+        try {
+          await env.PHOTOS.head("__health_probe__");
+          checks.r2 = "ok";
+        } catch (e) {
+          ok = false;
+          checks.r2 = `error: ${String(e)}`;
+        }
+        return json({ ok, timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
       }
 
       return err("Not found", 404, origin);
     } catch (e) {
+      if (e instanceof BadRequest) return err(e.message, e.status, origin);
       const msg = e instanceof Error ? e.message : String(e);
       const stack = e instanceof Error ? (e.stack || "") : "";
-      console.error(`[worker error] ${method} ${path} - ${msg}\n${stack}`);
+      logJson("error", "unhandled_error", { method, path, err: msg, stack });
       return err("Internal error", 500, origin);
+    }
+  },
+
+  // Retention sweeps for append-only D1 tables. Runs on the cron trigger
+  // configured in wrangler.toml. Every statement is safe to re-run.
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    const now = nowIso();
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const epochAgo = (n: number) => Math.floor(Date.now() / 1000 - n * 86_400);
+    try {
+      const jobs: Array<[string, string, string | number]> = [
+        ["rate_limits", "DELETE FROM rate_limits WHERE window_start < ?", daysAgo(2)],
+        ["otps", "DELETE FROM otps WHERE expires_at < ?", now],
+        ["events", "DELETE FROM events WHERE created_at < ?", daysAgo(90)],
+        ["login_logs", "DELETE FROM login_logs WHERE created_at < ?", daysAgo(180)],
+        ["telegram_messages", "DELETE FROM telegram_messages WHERE delivered = 1 AND created_at < ?", daysAgo(14)],
+        ["telegram_update_dedupe", "DELETE FROM telegram_update_dedupe WHERE created_at < ?", epochAgo(2)],
+      ];
+      const results: Record<string, number> = {};
+      for (const [name, sql, param] of jobs) {
+        const r = await env.DB.prepare(sql).bind(param).run();
+        results[name] = r.meta.changes ?? 0;
+      }
+      logJson("info", "retention_sweep", results);
+    } catch (e) {
+      logJson("error", "retention_sweep_failed", { err: String(e) });
     }
   },
 };

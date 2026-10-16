@@ -5,6 +5,7 @@
 name = "meetzo-api"
 main = "worker.ts"
 compatibility_date = "2026-08-17"
+account_id = "d8d855fbcdc9d4ffb4d0b7ba22c03fd1"
 
 [vars]
 FIREBASE_PROJECT_ID = "meetzo-21573"
@@ -28,3 +29,8 @@ database_id = "e350751c-e5e5-4ae8-9ede-532674e66174"
 [[r2_buckets]]
 binding = "PHOTOS"
 bucket_name = "meetzo-photos"
+
+# Retention sweeps for append-only tables (rate_limits, otps, events,
+# login_logs, telegram_*). Runs the Worker's scheduled() handler.
+[triggers]
+crons = ["17 3 * * *"]
