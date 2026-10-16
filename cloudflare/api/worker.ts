@@ -1674,9 +1674,10 @@ export default {
         }
         // One row per from_uid (latest wins) so the same profile can never
         // appear twice in "who liked you" — legacy duplicates included.
+        const limit = clampLimit(url.searchParams.get("limit"), 500, 2000);
         const result = rows(await env.DB.prepare(
-          "SELECT * FROM likes WHERE id IN (SELECT MAX(id) FROM likes WHERE to_uid = ? AND from_uid != ? GROUP BY from_uid) ORDER BY created_at DESC"
-        ).bind(auth.uid, auth.uid).all());
+          "SELECT * FROM likes WHERE id IN (SELECT MAX(id) FROM likes WHERE to_uid = ? AND from_uid != ? GROUP BY from_uid) ORDER BY created_at DESC LIMIT ?"
+        ).bind(auth.uid, auth.uid, limit).all());
         return json(result.map((r: Record<string, unknown>) => ({
           id: r.id, fromUid: r.from_uid, toUid: r.to_uid,
           createdAt: r.created_at, isSuperLike: Boolean(r.is_super_like),
