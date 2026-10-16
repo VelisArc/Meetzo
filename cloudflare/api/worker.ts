@@ -660,7 +660,13 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) });
+    // Genuine CORS preflight: only answer OPTIONS when the browser asks for
+    // access-control-request-method (prevents cache poisoning on plain GETs).
+    if (request.method === "OPTIONS") {
+      const acrMethod = request.headers.get("access-control-request-method");
+      if (!acrMethod) return new Response(null, { status: 405 });
+      return new Response(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) });
+    }
 
     const url = new URL(request.url);
     const path = url.pathname;
@@ -670,7 +676,7 @@ export default {
     try {
       // ── Health check ──────────────────────────────────────────────────
       if (method === "GET" && (path === "/health" || path === "/")) {
-        return json({ ok: true, service: "meetzo-api", version: "2026.1" }, 200, origin);
+        return json({ ok: true, service: "meetzo-api", version: "2026.2" }, 200, origin);
       }
 
       // ── Profiles ──────────────────────────────────────────────────────

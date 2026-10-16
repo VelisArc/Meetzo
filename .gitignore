@@ -12,7 +12,6 @@ next-env.d.ts
 .meetzo-governance.json
 .wrangler/
 **/.wrangler/
-.github/
 
 
 # Mobile Build Artifacts
@@ -25,6 +24,7 @@ MeetzoApp/ios/App/App/build/
 MeetzoApp/ios/DerivedData/
 *.jks
 *.keystore
+*.pem
 
 # Personal cleanup config (contains account emails/UIDs — never commit)
 keep-users.txt

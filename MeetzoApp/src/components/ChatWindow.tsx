@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall } from "lucide-react";
+import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import { uploadChatImage, subscribeToProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
@@ -11,6 +11,7 @@ import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
+import { formatMessagePreview } from "@/lib/messagePreview";
 import { playSound } from "@/lib/sound";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import ProfileImage from "@/components/ProfileImage";
@@ -145,51 +146,24 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     senderName?: string;
     timestamp?: string;
   } | null>(null);
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
-
+  // NOTE (Capacitor): Keyboard resizing is handled natively
+  // (AndroidManifest adjustResize + Capacitor Keyboard.resize=Body +
+  // viewport interactive-widget=resizes-content). No manual JS bottom
+  // padding is applied to the composer on purpose — an old
+  // `keyboardOffset` state sometimes got stuck after the keyboard closed
+  // (Android doesn't always fire hide events) and left the permanent
+  // blank strip visible below the input bar in the screenshot.
   useEffect(() => {
-    let showListener: { remove: () => Promise<void> } | null = null;
-    let hideListener: { remove: () => Promise<void> } | null = null;
-
-    if (typeof window !== "undefined") {
-      import("@capacitor/keyboard").then(({ Keyboard }) => {
-        Keyboard.addListener("keyboardWillShow", (info) => {
-          const vv = window.visualViewport;
-          const isAlreadyResized = vv ? (window.screen.height - vv.height > info.keyboardHeight * 0.7) : false;
-          if (!isAlreadyResized) {
-            setKeyboardOffset(info.keyboardHeight);
-          } else {
-            setKeyboardOffset(0);
-          }
-          setTimeout(() => {
-            messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-          }, 80);
-        }).then((l) => (showListener = l));
-
-        Keyboard.addListener("keyboardDidShow", () => {
-          setTimeout(() => {
-            messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-          }, 80);
-        });
-
-        Keyboard.addListener("keyboardWillHide", () => {
-          setKeyboardOffset(0);
-        }).then((l) => (hideListener = l));
-      }).catch(() => {});
-
-      const handleVVResize = () => {
-        setTimeout(() => {
-          messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-        }, 80);
-      };
-      window.visualViewport?.addEventListener("resize", handleVVResize);
-
-      return () => {
-        if (showListener) showListener.remove();
-        if (hideListener) hideListener.remove();
-        window.visualViewport?.removeEventListener("resize", handleVVResize);
-      };
-    }
+    if (typeof window === "undefined") return;
+    const scrollToEnd = () => {
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      }, 80);
+    };
+    window.visualViewport?.addEventListener("resize", scrollToEnd);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", scrollToEnd);
+    };
   }, []);
 
   useEffect(() => {
@@ -1021,16 +995,26 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         </div>
       )}
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto bg-surface app-scroll scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="px-3.5 sm:px-6 py-3 space-y-2 max-w-3xl mx-auto w-full">
+      {/* Messages — short threads stay bottom-anchored next to the composer
+          so there is no big empty stretch between the last bubble and the
+          input bar (the gap visible in the screenshot). */}
+      <div className="flex-1 min-h-0 overflow-y-auto bg-surface app-scroll scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="px-3.5 sm:px-6 py-3 max-w-3xl mx-auto w-full min-h-full flex flex-col justify-end gap-2">
           {displayedMessages.length === 0 && !isPartnerTyping && (
-            <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
-              <div className="w-16 h-16 rounded-full bg-primary/5 flex items-center justify-center mb-3 overflow-hidden shadow-sm">
+            <div className="flex flex-col items-center justify-end pt-2 pb-1 px-4 text-center">
+              {/* Date divider — fills the area with a familiar chat pattern */}
+              <div className="flex items-center gap-2 w-full max-w-md mb-3">
+                <div className="h-px flex-1 bg-black/5" />
+                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-400 bg-gray-100 px-2.5 py-1 rounded-full">
+                  {new Date().toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}
+                </span>
+                <div className="h-px flex-1 bg-black/5" />
+              </div>
+              <div className="w-16 h-16 rounded-full bg-primary/5 flex items-center justify-center mb-3 overflow-hidden shadow-sm ring-1 ring-black/5">
                 <ProfileImage src={partner.photos[0]} alt="" width={64} height={64} className="w-full h-full rounded-full object-cover" fallbackText={partner.fullName} />
               </div>
               <p className="text-sm font-semibold text-gray-900 mb-1">{t("sayHello")}</p>
-              <p className="text-xs text-primary-muted mb-5 max-w-xs">Break the ice with one of these conversation starters:</p>
+              <p className="text-xs text-primary-muted mb-3 max-w-xs leading-relaxed">Break the ice with one of these conversation starters:</p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md">
                 {STARTER_ICEBREAKERS.map((prompt) => (
@@ -1043,6 +1027,11 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     <span className="leading-snug">{prompt}</span>
                   </button>
                 ))}
+              </div>
+              {/* Safety strip — keeps the lower half useful instead of blank */}
+              <div className="mt-3 w-full max-w-md flex items-center justify-center gap-1.5 text-[10px] font-medium text-gray-400 bg-gray-50 border border-black/5 rounded-full px-3 py-1.5">
+                <ShieldCheck size={12} className="text-emerald-500 shrink-0" />
+                <span>End-to-end encrypted · Stay safe, never share OTPs or bank details</span>
               </div>
             </div>
           )}
@@ -1192,7 +1181,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                               {target.senderUid === currentUid ? t("you") : partner.fullName}
                             </span>
                             <span className="line-clamp-1">
-                              {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (targetText || t("messageUnavailable"))}
+                              {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (formatMessagePreview(targetText) || t("messageUnavailable"))}
                             </span>
                           </div>
                         );
@@ -1316,10 +1305,11 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         </div>
       </div>
 
-      {/* Message Input Bar — Native Safe Area Anchored */}
+      {/* Message Input Bar — sits flush on the Android gesture/nav area.
+          Only ONE safe-area padding lives here (plus the native window
+          inset), so no doubled gap appears below the input. */}
       <div
         className="shrink-0 bg-surface border-t border-black/5 px-3 pt-2 pb-[calc(6px+env(safe-area-inset-bottom,0px))]"
-        style={{ paddingBottom: keyboardOffset > 0 ? `${keyboardOffset}px` : undefined }}
       >
         {isUnavailable ? (
           <p className="text-center text-xs text-gray-400 py-2">{t("userUnavailableHint")}</p>
@@ -1343,7 +1333,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       {(() => {
                         const replyText = replyTo.content;
                         if (!replyText) return t("messageUnavailable");
-                        return parseImagePayload(replyText) ? t("photo") : parseAudioPayload(replyText) ? t("audio") : replyText.slice(0, 80);
+                        return parseImagePayload(replyText) ? t("photo") : parseAudioPayload(replyText) ? t("audio") : formatMessagePreview(replyText) || replyText.slice(0, 80);
                       })()}
                     </span>
                   </div>

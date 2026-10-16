@@ -2,9 +2,10 @@
 
 import { useAppStore } from "@/lib/store";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
-import { Flame, Settings, SlidersHorizontal, Crown } from "lucide-react";
+import { Flame, Settings, SlidersHorizontal, Crown, Star, Eye, Zap } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { useTranslations } from "next-intl";
 
@@ -18,6 +19,7 @@ export default function TopBar() {
   const t = useTranslations("nav");
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [mounted, setMounted] = useState(false);
+  const [likesMenuOpen, setLikesMenuOpen] = useState(false);
   const activeMatch = useAppStore((s) => s.activeMatch);
   const activeMatchId = useAppStore((s) => s.activeMatchId);
 
@@ -25,8 +27,26 @@ export default function TopBar() {
     setMounted(true);
   }, []);
 
+  // Close the likes menu whenever the route changes.
+  useEffect(() => {
+    setLikesMenuOpen(false);
+  }, [pathname]);
+
   const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/") || pathname.endsWith("/chat");
   const isChatWindow = isChatRoute && (Boolean(activeMatch) || Boolean(activeMatchId));
+
+  // Super Like from the top bar: when already on Discover the deck reacts to
+  // the custom event; from any other route we stash a flag and land on
+  // Discover, which fires it as soon as the top card is ready.
+  const handleSuperLikeFromMenu = () => {
+    setLikesMenuOpen(false);
+    try { sessionStorage.setItem("meetzo_pending_super_like", "1"); } catch { /* private mode */ }
+    if (pathname === "/") {
+      window.dispatchEvent(new Event("meetzo-super-like"));
+    } else {
+      router.push("/");
+    }
+  };
 
   if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding)) || isChatWindow) return null;
 
@@ -51,18 +71,83 @@ export default function TopBar() {
       </Link>
       
       <div className="flex items-center gap-1 sm:gap-2">
-        {/* Likes Remaining Counter */}
-        {mounted && profile && typeof profile.likesRemaining === "number" && (
-          <button 
-            className="flex items-center gap-1.5 h-9 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 rounded-full shadow-sm transition-colors" 
-            onClick={() => router.push("/premium")}
+        {/* Likes Remaining Counter — opens the like-actions popup (Super Like, likes, premium) */}
+        <div className="relative">
+          <button
+            className="flex items-center gap-1.5 h-9 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 rounded-full shadow-sm transition-colors"
+            onClick={() => setLikesMenuOpen((v) => !v)}
+            aria-label={t("likesLeft")}
           >
             <Flame size={16} strokeWidth={2.5} fill="currentColor" />
             <span className="text-sm font-extrabold text-primary">
-              {profile?.planTier !== "free" && profile?.premiumStatus === "active" ? "∞" : profile.likesRemaining}
+              {mounted && profile
+                ? (profile.planTier !== "free" && profile.premiumStatus === "active" ? "∞" : (profile.likesRemaining ?? 0))
+                : "10"}
             </span>
           </button>
-        )}
+
+          <AnimatePresence>
+            {mounted && likesMenuOpen && (
+              <>
+                {/* dismiss on outside tap */}
+                <div className="fixed inset-0 z-[55]" onClick={() => setLikesMenuOpen(false)} />
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                  transition={{ duration: 0.15, ease: "easeOut" }}
+                  className="absolute right-0 top-11 z-[56] w-60 origin-top-right rounded-2xl border border-black/5 bg-white p-1.5 shadow-2xl shadow-black/10"
+                >
+                  {/* Super Like */}
+                  <button
+                    onClick={handleSuperLikeFromMenu}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-500">
+                      <Star size={15} fill="currentColor" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-bold text-primary">Super Like</span>
+                      <span className="block truncate text-[10px] text-primary-muted">
+                        {mounted && typeof profile?.superLikesRemaining === "number"
+                          ? `${profile.superLikesRemaining} left · send to top Discover card`
+                          : "Stand out from the crowd"}
+                      </span>
+                    </span>
+                  </button>
+
+                  {/* See who liked you */}
+                  <button
+                    onClick={() => { setLikesMenuOpen(false); router.push("/activity"); }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500">
+                      <Eye size={15} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-bold text-primary">See Who Liked You</span>
+                      <span className="block text-[10px] text-primary-muted">Likes & Super Likes received</span>
+                    </span>
+                  </button>
+
+                  {/* Unlimited likes / premium */}
+                  <button
+                    onClick={() => { setLikesMenuOpen(false); router.push("/premium"); }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+                      <Zap size={15} fill="currentColor" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-bold text-primary">Unlimited Likes</span>
+                      <span className="block text-[10px] text-primary-muted">Go premium · more Super Likes</span>
+                    </span>
+                  </button>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+        </div>
 
         {/* Filter Button */}
         <button

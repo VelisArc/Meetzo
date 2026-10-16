@@ -39,6 +39,20 @@ export default function DiscoverPage() {
   const [limitOpen, setLimitOpen] = useState(false);
   const topCardRef = useRef<SwipeCardRef | null>(null);
 
+  // Transient inline error for blocked swipes (e.g. zero super-like balance)
+  // instead of reusing the premium upsell modal for a plain "nothing to
+  // spend" state.
+  const [swipeError, setSwipeError] = useState<string | null>(null);
+  const swipeErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showSwipeError = useCallback((message: string) => {
+    setSwipeError(message);
+    if (swipeErrorTimer.current) clearTimeout(swipeErrorTimer.current);
+    swipeErrorTimer.current = setTimeout(() => setSwipeError(null), 3500);
+  }, []);
+  useEffect(() => () => {
+    if (swipeErrorTimer.current) clearTimeout(swipeErrorTimer.current);
+  }, []);
+
   // Stable scalar profile values to prevent infinite re-render loops
   const profileUid = storeProfile?.uid;
   const profileLookingFor = storeProfile?.lookingFor;
@@ -117,6 +131,14 @@ export default function DiscoverPage() {
   const swipeProfile = useCallback(async (target: UserProfile, action: "like" | "pass" | "super_like") => {
     if (!user) return;
 
+    // Zero super-like balance must never hit the server — fail fast with an
+    // explicit message so the card doesn't silently stay on screen.
+    if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 0) <= 0) {
+      showSwipeError("No super likes available. Credits reset weekly for premium or daily on the free plan — buy a pack from the premium screen.");
+      setDetailProfile(null);
+      return;
+    }
+
     if (action === "pass") playSound("swipe_pass");
     else playSound("swipe_like");
 
@@ -131,11 +153,17 @@ export default function DiscoverPage() {
       if (result.limited) {
         setLimitOpen(true);
         setDetailProfile(null);
+        if (/no super likes available/i.test(result.error || "")) {
+          showSwipeError("No super likes available. Credits reset weekly for premium or daily on the free plan — buy a pack from the premium screen.");
+        }
         return;
       }
 
       if (typeof result.likesRemaining === "number") {
         updateStoreProfile({ likesRemaining: result.likesRemaining });
+      }
+      if (typeof result.superLikesRemaining === "number") {
+        updateStoreProfile({ superLikesRemaining: result.superLikesRemaining });
       }
 
       if (result.matched) {
@@ -166,7 +194,7 @@ export default function DiscoverPage() {
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
-  }, [user, setMatches, updateStoreProfile]);
+  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;
@@ -180,6 +208,22 @@ export default function DiscoverPage() {
       void handleSwipe(action);
     }
   };
+
+  // Super Like fired from the top bar's like-actions popup. Two paths:
+  // 1. Already on Discover → the event fires immediately.
+  // 2. Navigated here from another route → the flag waits for the top card.
+  useEffect(() => {
+    const consumePendingSuperLike = () => {
+      let pending = false;
+      try { pending = sessionStorage.getItem("meetzo_pending_super_like") === "1"; } catch { /* private mode */ }
+      if (!pending || !user || profiles.length === 0) return;
+      try { sessionStorage.removeItem("meetzo_pending_super_like"); } catch { /* ignore */ }
+      handleActionButtonSwipe("super_like");
+    };
+    window.addEventListener("meetzo-super-like", consumePendingSuperLike);
+    consumePendingSuperLike();
+    return () => window.removeEventListener("meetzo-super-like", consumePendingSuperLike);
+  }, [user, profiles, handleActionButtonSwipe]);
 
   const handleOpenCompliment = (target: UserProfile) => {
     setComplimentTarget(target);
@@ -258,6 +302,24 @@ export default function DiscoverPage() {
   }, [complimentOpen, detailProfile]);
 
   const [profileWaitExpired, setProfileWaitExpired] = useState(false);
+
+  // Watchdog: profile seeding must never hang the screen. If the seed effect
+  // never runs (or runs in a broken order), force the flag after 10s so the
+  // normal load/error gates take over.
+  useEffect(() => {
+    const timer = setTimeout(() => setProfileSeeded(true), 10_000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Absolute safety net: the deck spinner can NEVER outlive this watchdog,
+  // even if an awaited promise wedges (dead socket, hung WebView, slow
+  // worker). After 15s we drop the loader and fall through to the empty
+  // state, which has its own Refresh button.
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => setLoading(false), 15_000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   // Give the profile up to 6 seconds to load after auth finishes before
   // showing a connection error. This prevents the error from flashing on
@@ -374,6 +436,15 @@ export default function DiscoverPage() {
       </div>
 
       {/* Action Buttons — Sits right above bottom tab bar */}
+      {swipeError && (
+        <div className="shrink-0 px-6 pb-1">
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 shadow-sm">
+            <X size={14} className="mt-0.5 shrink-0 text-rose-500" />
+            <p className="text-[11px] font-semibold leading-snug text-rose-700">{swipeError}</p>
+          </div>
+        </div>
+      )}
+
       {profiles.length > 0 && (
         <div className="shrink-0 flex items-center justify-center gap-3 sm:gap-4 pt-1.5 pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:pb-3 max-w-md mx-auto w-full px-3">
           {/* Pass */}

@@ -36,17 +36,23 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
   }
 
   for (let attempt = 0; attempt <= retries; attempt++) {
+    // Caller aborted (deck timeout, unmount): bail out immediately instead of
+    // burning all retry attempts against a dead signal.
+    if (init.signal?.aborted) break;
     try {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutId = controller ? setTimeout(() => controller.abort(), 25000) : null;
-      
-      const res = await fetch(`${API_URL}${path}`, {
-        ...init,
-        headers,
-        signal: init.signal || controller?.signal,
-      });
 
-      if (timeoutId) clearTimeout(timeoutId);
+      let res: Response;
+      try {
+        res = await fetch(`${API_URL}${path}`, {
+          ...init,
+          headers,
+          signal: init.signal || controller?.signal,
+        });
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+      }
 
       // Token expired: refresh via Firebase and retry once
       if (res.status === 401 && attempt === 0) {
@@ -67,6 +73,8 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
 
       return res;
     } catch (err: unknown) {
+      const aborted = err instanceof DOMException && err.name === "AbortError";
+      if (aborted) break;
       if (attempt < retries) {
         await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
         continue;
@@ -267,19 +275,22 @@ export async function discoverProfiles(
 // Swipe / Like / Match
 // ---------------------------------------------------------------------------
 
-export async function recordSwipe(swipe: SwipeAction): Promise<{ success: boolean; matched: boolean; limited: boolean; likesRemaining?: number }> {
+export async function recordSwipe(swipe: SwipeAction): Promise<{ success: boolean; matched: boolean; limited: boolean; likesRemaining?: number; superLikesRemaining?: number; error?: string }> {
   try {
     const res = await apiFetch("/api/swipe", {
       method: "POST",
       body: JSON.stringify({ targetUid: swipe.targetUid, action: swipe.action }),
     });
     if (res.ok) {
-      const data = (await res.json()) as { matched: boolean; likesRemaining?: number };
-      return { success: true, matched: data.matched, limited: false, likesRemaining: data.likesRemaining };
+      const data = (await res.json()) as { matched: boolean; likesRemaining?: number; superLikesRemaining?: number };
+      return { success: true, matched: data.matched, limited: false, likesRemaining: data.likesRemaining, superLikesRemaining: data.superLikesRemaining };
     }
     try {
-      const body = (await res.json()) as { error?: string };
-        if (/free match limit|out of daily likes|daily likes/i.test(body.error || "")) return { success: false, matched: false, limited: true };
+      const body = (await res.json()) as { error?: string; superLikesRemaining?: number };
+      // Limit responses are 403 with a JSON body — surface them as quotable
+      // limits (free match cap, daily likes, super-like quota) instead of a
+      // silent failure that leaves the swipe card stuck on screen.
+      if (/free match limit|out of daily likes|daily likes|no super likes available/i.test(body.error || "")) return { success: false, matched: false, limited: true, superLikesRemaining: body.superLikesRemaining, error: body.error };
     } catch {
       // ignore malformed error body
     }

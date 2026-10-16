@@ -1085,7 +1085,9 @@ export default function ProfilePage() {
                           const updated = [...prompts];
                           updated[idx].a = e.target.value;
                           setPrompts(updated);
-                          try { localStorage.setItem("meetzo_prompts", JSON.stringify(updated)); } catch {}
+                          try { localStorage.setItem("meetzo_prompts", JSON.stringify(updated)); } catch (storageErr) {
+                            console.warn("Prompt backup failed (storage unavailable):", storageErr);
+                          }
                         }}
                         rows={2}
                         className="w-full bg-primary/5 border border-primary/20 rounded-xl p-3 text-xs text-primary outline-none focus:border-accent"

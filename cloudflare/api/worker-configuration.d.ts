@@ -6,7 +6,7 @@ interface __BaseEnv_Env {
 	DB: D1Database;
 	FIREBASE_PROJECT_ID: "meetzo-21573";
 	R2_PUBLIC_URL: "https://pub-7bb9da87a52a46ff9b058c9269ee2d6b.r2.dev";
-	ADMIN_UIDS: "LfskuLOhHPdFf0ujioomS9F4LZH2";
+	ADMIN_UIDS: "GyGw7xbyA9fX1MYLT2GlnDxFbq82";
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

@@ -101,10 +101,11 @@
     margin: 0;
     padding: 0;
     min-height: 100dvh;
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
+    min-height: 100svh;
+    /* No global safe-area padding here on purpose: the chat composer,
+       chat header and bottom tab-bar each add their own
+       env(safe-area-inset-*) padding. A global body padding doubled the
+       bottom gap seen below the message input on Android. */
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
