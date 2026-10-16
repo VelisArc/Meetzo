@@ -65,9 +65,11 @@ const ALLOWED_ORIGINS = [
   "https://meetzo.online",
   "https://www.meetzo.online",
   "http://localhost:3000",
+  "http://localhost:3001",
   "http://localhost",
   "https://localhost",
-  "capacitor://localhost"
+  "capacitor://localhost",
+  "ionic://localhost",
 ];
 
 // Free tier gets 3 matches per calendar month; premium is unlimited.
@@ -326,14 +328,15 @@ function corsHeaders(origin: string | null): Record<string, string> {
     return {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization, x-internal-secret",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Internal-Secret, x-internal-secret, Accept, Origin, X-Requested-With, Cache-Control",
       "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Max-Age": "86400",
       "Vary": "Origin",
     };
   }
   return {
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Internal-Secret, x-internal-secret",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
@@ -886,7 +889,7 @@ export default {
     try {
       // ── Health check ──────────────────────────────────────────────────
       if (method === "GET" && (path === "/health" || path === "/")) {
-        return json({ ok: true, service: "meetzo-api", version: "2026.2" }, 200, origin);
+        return json({ ok: true, service: "meetzo-api", version: "2.13.0" }, 200, origin);
       }
 
       // ── Profiles ──────────────────────────────────────────────────────
@@ -2642,7 +2645,7 @@ export default {
           ok = false;
           checks.r2 = `error: ${String(e)}`;
         }
-        return json({ ok, timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
+        return json({ ok, service: "meetzo-api", version: "2.13.0", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
       }
 
       return err("Not found", 404, origin);

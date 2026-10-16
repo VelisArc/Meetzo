@@ -46,9 +46,11 @@ const ALLOWED_WS_ORIGINS = new Set([
   "https://meetzo.online",
   "https://www.meetzo.online",
   "http://localhost:3000",
+  "http://localhost:3001",
   "http://localhost",
   "https://localhost",
   "capacitor://localhost",
+  "ionic://localhost",
 ]);
 
 function isAllowedWsOrigin(origin) {
@@ -163,7 +165,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/health") {
-      return json({ ok: true, service: "meetzo-chat-edge" });
+      return json({ ok: true, service: "meetzo-chat-edge", version: "2.13.0" });
     }
 
     if (url.pathname !== "/chat" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
