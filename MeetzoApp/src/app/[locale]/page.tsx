@@ -36,7 +36,7 @@ export default function DiscoverPage() {
     const s = useAppStore.getState();
     return !s.hasLoadedDiscover && s.discoveredProfiles.length === 0;
   });
-  const [profileSeeded, setProfileSeeded] = useState(false);
+  const [profileSeeded, setProfileSeeded] = useState(() => Boolean(useAppStore.getState().profile));
   const hasProfilesRef = useRef(useAppStore.getState().discoveredProfiles.length > 0);
   useEffect(() => {
     hasProfilesRef.current = profiles.length > 0;
@@ -97,7 +97,7 @@ export default function DiscoverPage() {
       setLoading(false);
       return;
     }
-    if (!hasProfilesRef.current) setLoading(true);
+    if (!hasProfilesRef.current && cached.length === 0) setLoading(true);
     try {
       const isFreeUser = planTier === "free";
 
@@ -122,11 +122,15 @@ export default function DiscoverPage() {
         preferences: filters.preferences,
       }, 20, 12_000);
 
-      setProfiles(results);
-      setDiscoveredProfiles(results);
-      setHasLoadedDiscover(true);
+      // Only overwrite if we got results, or if user explicitly forced refresh.
+      // This prevents a network hiccup from wiping already loaded cards.
+      if (results.length > 0 || force) {
+        setProfiles(results);
+        setDiscoveredProfiles(results);
+        setHasLoadedDiscover(true);
+      }
     } catch {
-      if (!hasProfilesRef.current) setProfiles([]);
+      if (!hasProfilesRef.current && cached.length === 0) setProfiles([]);
     } finally {
       setLoading(false);
     }
@@ -138,6 +142,13 @@ export default function DiscoverPage() {
       return;
     }
     if (!authLoading && user && profileUid && profileSeeded && !needsOnboarding) {
+      // If we already have discovered profiles in store, keep them rendered instantly without fetching
+      const cached = useAppStore.getState().discoveredProfiles;
+      if (cached.length > 0) {
+        setProfiles(cached);
+        setLoading(false);
+        return;
+      }
       void loadProfiles();
     }
   }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router]);
@@ -354,10 +365,12 @@ export default function DiscoverPage() {
     return () => clearTimeout(timer);
   }, [authLoading, storeProfile]);
 
-  if (authLoading || (!profileSeeded && storeProfile)) {
+  // Only show full loader if we have NO profiles in memory to show.
+  // If profiles exist in memory, the user stays on their deck smoothly without any jarring reload.
+  if (profiles.length === 0 && (authLoading || (!profileSeeded && storeProfile))) {
     return (
       <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-        <DiscoveryRadar avatarUrl={storeProfile?.photos?.[0]} label={t("finding")} />
+        <Loading size="lg" label={t("finding")} />
       </div>
     );
   }
@@ -368,12 +381,12 @@ export default function DiscoverPage() {
     return null;
   }
 
-  if (!storeProfile && !authLoading) {
-    // Still waiting for profile to load — show radar not error
+  if (!storeProfile && !authLoading && profiles.length === 0) {
+    // Still waiting for profile to load — show Meetzo loader not error
     if (!profileWaitExpired) {
       return (
         <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-          <DiscoveryRadar label={t("finding")} />
+          <Loading size="lg" label={t("finding")} />
         </div>
       );
     }
@@ -397,10 +410,10 @@ export default function DiscoverPage() {
     );
   }
 
-  if (loading) {
+  if (loading && profiles.length === 0) {
     return (
       <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-        <DiscoveryRadar avatarUrl={storeProfile?.photos?.[0]} label={t("finding")} />
+        <Loading size="lg" label={t("finding")} />
       </div>
     );
   }
@@ -600,8 +613,8 @@ export default function DiscoverPage() {
       {matchAnimation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="text-center bg-white p-8 max-w-sm mx-4 rounded-3xl shadow-2xl">
-            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center bg-gradient-to-br from-rose-400 to-pink-500 rounded-full shadow-lg shadow-rose-500/30">
-              <Heart size={38} className="text-white animate-pulse" fill="currentColor" />
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center bg-gradient-to-br from-amber-400 to-rose-500 rounded-full shadow-lg shadow-rose-500/30 p-4">
+              <img src="/icon.png?v=2" alt="Meetzo" className="w-full h-full object-contain animate-heartbeat" />
             </div>
             <h2 className="text-2xl font-bold mb-1 text-primary">{t("itsAMatch")}</h2>
             <p className="text-xs text-primary-muted mb-4">{t("matchedWith", { name: matchedProfile?.fullName || "" })}</p>

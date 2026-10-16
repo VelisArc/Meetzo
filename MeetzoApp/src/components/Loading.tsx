@@ -1,14 +1,15 @@
 type LoaderSize = "sm" | "md" | "lg";
 
-const DIMS: Record<LoaderSize, { box: string; ring: string; dot: string; label: string }> = {
-  sm: { box: "h-8 w-8", ring: "border-2", dot: "h-2 w-2", label: "text-[11px]" },
-  md: { box: "h-12 w-12", ring: "border-[2.5px]", dot: "h-3 w-3", label: "text-sm" },
-  lg: { box: "h-16 w-16", ring: "border-3", dot: "h-4 w-4", label: "text-base" },
+const DIMS: Record<LoaderSize, { box: string; core: string; label: string }> = {
+  sm: { box: "h-10 w-10", core: "h-7 w-7", label: "text-[11px]" },
+  md: { box: "h-16 w-16", core: "h-11 w-11", label: "text-sm" },
+  lg: { box: "h-24 w-24", core: "h-16 w-16", label: "text-base" },
 };
 
 /**
- * Native Android Mobile Loader:
- * Replaces the web heart animation with a sleek, clean native indeterminate indicator.
+ * Meetzo Luxury Brand Loader:
+ * Official Meetzo brand animation with sweeping gold arc, expanding pulse rings,
+ * and the iconic Meetzo brand logo pulsing at the core.
  */
 export function Loading({
   label,
@@ -21,26 +22,40 @@ export function Loading({
   fullScreen?: boolean;
   className?: string;
 }) {
-  const { box, ring, label: labelCls } = DIMS[size];
+  const { box, core, label: labelCls } = DIMS[size];
 
   const visual = (
     <div className={`relative flex items-center justify-center ${box}`}>
-      {/* Outer ambient glow */}
-      <span className="absolute inset-0 rounded-full bg-accent/10 animate-pulse" />
-      {/* Native Material Circular Progress Ring */}
+      {/* Expanding gold pulse rings */}
+      <span className="absolute inset-0 rounded-full border border-accent/40 animate-ring-pulse" />
       <span
-        className={`absolute inset-0 rounded-full ${ring} border-accent/20 border-t-accent animate-spin`}
-        style={{ animationDuration: "0.85s" }}
+        className="absolute inset-0 rounded-full border border-accent/30 animate-ring-pulse"
+        style={{ animationDelay: "0.85s" }}
       />
-      {/* Inner subtle core */}
-      <span className="h-2 w-2 rounded-full bg-accent/60 animate-ping" />
+      {/* Sweeping luxury gold arc */}
+      <span
+        className="absolute inset-0 rounded-full animate-spin-slow"
+        style={{
+          background:
+            "conic-gradient(from 0deg, transparent 0deg, transparent 200deg, var(--color-accent) 250deg, transparent 300deg, transparent 360deg)",
+          filter: "drop-shadow(0 0 6px var(--color-accent))",
+        }}
+      />
+      {/* Official Meetzo brand logo core (replaces generic heart) */}
+      <span className={`relative z-10 flex items-center justify-center rounded-full bg-white shadow-lg ${core} p-2 overflow-hidden`}>
+        <img
+          src="/icon.png?v=2"
+          alt="Meetzo"
+          className="w-full h-full object-contain animate-heartbeat select-none pointer-events-none drop-shadow-xs"
+        />
+      </span>
     </div>
   );
 
   const content = (
     <div className={`flex flex-col items-center gap-3 ${className}`}>
       {visual}
-      {label ? <p className={`font-medium tracking-wide text-primary-muted ${labelCls}`}>{label}</p> : null}
+      {label ? <p className={`font-semibold tracking-wide text-primary-muted ${labelCls}`}>{label}</p> : null}
     </div>
   );
 
@@ -51,8 +66,8 @@ export function Loading({
 }
 
 /**
- * Native Discovery Radar Finder for the Discover tab:
- * Sleek native concentric radar pulses searching for nearby profiles.
+ * Meetzo Discovery Radar Finder for Discover tab:
+ * Radar waves searching for nearby profiles with Meetzo brand pulse.
  */
 export function DiscoveryRadar({
   avatarUrl,
@@ -69,15 +84,13 @@ export function DiscoveryRadar({
         <span className="absolute -inset-4 rounded-full border border-accent/20 animate-ping opacity-25" style={{ animationDuration: "2.4s", animationDelay: "0.8s" }} />
         <span className="absolute -inset-8 rounded-full border border-accent/15 animate-ping opacity-20" style={{ animationDuration: "2.4s", animationDelay: "1.6s" }} />
 
-        {/* Center avatar / radar dot */}
+        {/* Center avatar or Meetzo brand mark */}
         <div className="relative z-10 w-20 h-20 rounded-full bg-gradient-to-tr from-accent to-amber-300 p-0.5 shadow-xl shadow-accent/20">
-          <div className="w-full h-full rounded-full bg-surface overflow-hidden flex items-center justify-center">
+          <div className="w-full h-full rounded-full bg-white overflow-hidden flex items-center justify-center p-2.5">
             {avatarUrl ? (
-              <img src={avatarUrl} alt="You" className="w-full h-full object-cover" />
+              <img src={avatarUrl} alt="You" className="w-full h-full object-cover rounded-full" />
             ) : (
-              <div className="w-full h-full bg-accent/10 flex items-center justify-center">
-                <span className="w-6 h-6 rounded-full bg-accent animate-pulse" />
-              </div>
+              <img src="/icon.png?v=2" alt="Meetzo" className="w-12 h-12 object-contain animate-heartbeat select-none pointer-events-none" />
             )}
           </div>
         </div>
@@ -98,11 +111,12 @@ export function DiscoveryRadar({
 export function Spinner({ size = 16, className = "" }: { size?: number; className?: string }) {
   return (
     <span
-      className={`inline-block rounded-full border-2 border-current border-t-transparent animate-spin ${className}`}
+      className={`inline-block rounded-full animate-spin-slow ${className}`}
       style={{
         width: size,
         height: size,
-        animationDuration: "0.7s",
+        background:
+          "conic-gradient(from 0deg, transparent 0deg, transparent 240deg, currentColor 285deg, transparent 330deg, transparent 360deg)",
       }}
       aria-hidden
     />

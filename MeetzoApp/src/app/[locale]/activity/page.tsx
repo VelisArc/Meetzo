@@ -709,8 +709,8 @@ export default function ActivityPage() {
         {matchAnimation && matchedProfile && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-300">
             <div className="text-center bg-white p-8 max-w-sm mx-4 rounded-3xl shadow-2xl animate-in zoom-in-95 duration-200">
-              <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center bg-gradient-to-br from-rose-400 to-pink-500 rounded-full shadow-lg shadow-rose-500/30">
-                <Heart size={38} className="text-white animate-pulse" fill="currentColor" />
+              <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center bg-gradient-to-br from-amber-400 to-rose-500 rounded-full shadow-lg shadow-rose-500/30 p-4">
+                <img src="/icon.png?v=2" alt="Meetzo" className="w-full h-full object-contain animate-heartbeat" />
               </div>
               <h2 className="text-2xl font-bold mb-1 text-primary">It&apos;s a Match!</h2>
               <p className="text-xs text-primary-muted mb-6">You and {matchedProfile.fullName} liked each other.</p>
