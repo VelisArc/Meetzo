@@ -2,6 +2,57 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.13.0] - 2026-10-16
+
+### 🔒 Cloudflare backend hardening — account-takeover fix + industry-grade edge
+
+**Critical security**
+- **Account takeover removed**: `POST /api/profile` used to accept an `email`
+  from the request body and, on a match with a complete profile row, rewrite
+  the UID across 13 tables — one API call hijacked another account (matches,
+  messages, likes, payments). A companion statement could also delete another
+  user's incomplete profile. Identity is now the verified Firebase UID only.
+- Admin routes no longer accept `INTERNAL_SECRET` as a credential (it was a
+  full admin pass); all internal routes share one constant-time check.
+- `?limit=-1`/`NaN` no longer unbounds full-table scans; every body is read
+  through a byte-budgeted `readJson` (400/413/415 instead of 500); photo
+  uploads sniff magic bytes instead of trusting the declared Content-Type;
+  CORS no longer allows arbitrary `*.vercel.app` origins.
+
+**Correctness**
+- **Quota bug fixed**: `datetime('now')` rows (`YYYY-MM-DD HH:MM:SS`) compared
+  against ISO-8601 bounds (`T`/`Z`) — a space sorts before `T`, so same-day
+  rows fell outside weekly/monthly windows and free super-likes + the monthly
+  match cap silently undercounted. All rows normalized (migration 0015).
+- Free-match cap and like quotas are now atomic conditional updates; swipe
+  failures unwind so pairs can't get dead-ended at the cap.
+- Chat: `message_delivered` only fires when the socket write succeeded; a
+  message idempotency replay by a different sender returns `id_conflict`
+  instead of silently dropping the real message; read receipts are per-reader.
+
+**Reliability**
+- ChatHub routing is derived from durable WebSocket attachments, so state
+  survives DO hibernation (previously: spurious "offline", lost delivery,
+  bogus push/Telegram alerts). Upgrades are origin-gated and capacity-capped
+  before `acceptWebSocket`; `?token=` handshake verifies identity pre-upgrade
+  with the old `authenticate` event as fallback.
+- Message TTL is enforced by an alarm (was: only when someone reopens the
+  chat), sweeping `m:`/`i:`/`clearedAt:` keys together.
+- Per-event rate limits (typing/history/webrtc/presence), 30s notification
+  cooldown + daily cap, 30s match-access cache.
+
+**Schema & ops**
+- Recovered the two uncommitted Telegram group migrations from production
+  (0013–0014) — repo and DB are in sync again.
+- `match_participants` replaces the `json_each(users)` full-table scan behind
+  every match list/quota/presence lookup (0016).
+- Missing indexes added (swipe quota, feedback triage, telegram queue, likes
+  grouping, profile views, referral codes).
+- `deploy.ps1` now applies D1 migrations **before** deploying, verifies
+  auth first, and smoke-tests both workers; CI does the same.
+- Deep `/api/health` (D1 + R2 probes), structured JSON logs with request ids,
+  daily retention cron for append-only tables.
+
 ## [2.12.0] - 2026-09-24
 
 ### 🤖 Telegram Group Manager 3.0 — multi-group, multi-account, millions-scale
