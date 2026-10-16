@@ -22,7 +22,7 @@ import { Loading } from "@/components/Loading";
 import {
   Shield, ShieldCheck, Flag, Users, Check, X, Ban, LayoutDashboard,
   MessageSquare, Mail, Copy, CheckCircle2, Search, IndianRupee, FileDown,
-  Filter, Send, AlertCircle, CheckCircle,
+  Filter, Send, AlertCircle, CheckCircle, RefreshCw, Inbox, Clock,
 } from "lucide-react";
 
 const ADMIN_UIDS = (process.env.NEXT_PUBLIC_ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -280,210 +280,312 @@ export default function AdminPage() {
     { id: "email", label: t("email"), icon: Mail },
   ];
 
+  const refresh = () => void loadAll();
+
   return (
-    <div className="min-h-screen max-w-6xl mx-auto px-4 py-8">
-      <div className="flex items-center gap-3 mb-8">
-        <Shield size={28} className="text-primary" />
-        <div>
-          <h1 className="text-2xl font-bold text-primary">{t("title")}</h1>
-          <p className="text-xs text-primary-muted">{t("subtitle")}</p>
+    <div className="min-h-screen bg-gray-50/60 flex">
+      {/* ── Sidebar (desktop) ── */}
+      <aside className="hidden lg:flex w-56 shrink-0 flex-col border-r border-primary/10 bg-white sticky top-0 h-screen">
+        <div className="flex items-center gap-2.5 px-5 h-14 border-b border-primary/10">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent text-white shrink-0">
+            <Shield size={14} strokeWidth={2.5} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold text-primary leading-none">Meetzo</p>
+            <p className="text-[9px] uppercase tracking-[0.18em] text-primary-muted mt-0.5">Admin</p>
+          </div>
         </div>
-      </div>
+        <nav className="flex-1 overflow-y-auto p-2.5 space-y-0.5">
+          {tabs.map((tb) => (
+            <button
+              key={tb.id}
+              onClick={() => setTab(tb.id)}
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all ${
+                tab === tb.id
+                  ? "bg-primary text-white shadow-sm shadow-primary/20"
+                  : "text-primary/70 hover:bg-primary/5 hover:text-primary"
+              }`}
+            >
+              <tb.icon size={15} className="shrink-0" />
+              <span className="flex-1 text-left truncate">{tb.label}</span>
+              {typeof tb.count === "number" && (
+                <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${tab === tb.id ? "bg-white/20" : "bg-primary/10 text-primary"}`}>{tb.count}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+        {user?.uid && (
+          <div className="border-t border-primary/10 px-3 py-2.5">
+            <p className="text-[9px] uppercase tracking-[0.18em] text-primary-muted">Signed in</p>
+            <p className="text-[11px] font-semibold text-primary truncate">{user.uid.slice(0, 14)}…</p>
+          </div>
+        )}
+      </aside>
 
-      <div className="flex gap-2 mb-6 flex-wrap">
-        {tabs.map((tb) => (
+      {/* ── Main column ── */}
+      <div className="flex-1 min-w-0">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-primary/10 bg-white/90 px-4 backdrop-blur-md lg:px-6">
+          <span className="flex lg:hidden h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent text-white shrink-0">
+            <Shield size={14} strokeWidth={2.5} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[15px] font-bold text-primary leading-tight">{t("title")}</h1>
+            <p className="hidden sm:block truncate text-[10px] text-primary-muted leading-tight">{t("subtitle")}</p>
+          </div>
           <button
-            key={tb.id}
-            onClick={() => setTab(tb.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl transition-all ${
-              tab === tb.id ? "bg-primary text-white" : "bg-white border border-primary/10 text-primary hover:border-primary/30"
-            }`}
+            onClick={refresh}
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-primary/15 px-2.5 text-[11px] font-semibold text-primary transition-all hover:bg-primary/5"
           >
-            <tb.icon size={15} />
-            {tb.label}
-            {typeof tb.count === "number" && (
-              <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${tab === tb.id ? "bg-white/20" : "bg-primary/10"}`}>{tb.count}</span>
-            )}
+            <RefreshCw size={13} /> <span className="hidden sm:inline">Refresh</span>
           </button>
-        ))}
-      </div>
+        </header>
 
+        {/* Mobile nav */}
+        <div className="lg:hidden flex gap-1.5 overflow-x-auto border-b border-primary/10 bg-white px-3 py-2">
+          {tabs.map((tb) => (
+            <button
+              key={tb.id}
+              onClick={() => setTab(tb.id)}
+              className={`shrink-0 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-all ${
+                tab === tb.id ? "bg-primary text-white" : "text-primary/70 hover:bg-primary/5"
+              }`}
+            >
+              <tb.icon size={13} />
+              {tb.label}
+              {typeof tb.count === "number" && (
+                <span className={`rounded-full px-1 text-[9px] font-bold ${tab === tb.id ? "bg-white/20" : "bg-primary/10"}`}>{tb.count}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <main className="mx-auto w-full max-w-6xl px-3 py-4 lg:px-6 lg:py-6">
       {loadError && (
-        <div className="mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-sm text-rose-700">
+        <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-medium text-rose-700">
           {t("loadError", { message: loadError })}
         </div>
       )}
 
       {loading ? (
-        <div className="flex justify-center py-16"><Loading /></div>
+        <div className="flex justify-center py-14"><Loading /></div>
       ) : tab === "dashboard" ? (
-        <DashboardTab stats={stats} t={t} />
+        <DashboardTab stats={stats} t={t} onNavigate={setTab} />
       ) : tab === "verifications" ? (
-        <div className="space-y-3">
-          {pendingVerifications.length === 0 && (
-            <p className="text-sm text-primary-muted text-center py-12">{t("noVerifications")}</p>
+        <div className="space-y-2">
+          {pendingVerifications.length === 0 ? (
+            <EmptyState icon={<ShieldCheck size={18} />} label={t("noVerifications")} />
+          ) : (
+            pendingVerifications.map((p) => (
+              <div key={p.uid} className="flex items-center gap-3 rounded-xl border border-primary/10 bg-white p-3">
+                {p.verifiedPhotoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.verifiedPhotoUrl} alt="Verification selfie" className="h-10 w-10 shrink-0 rounded-lg object-cover bg-primary/5" />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-sm font-bold text-primary/40">{p.fullName?.[0]}</div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-primary">{p.fullName}</p>
+                  <p className="truncate text-[11px] text-primary-muted">{p.email}</p>
+                </div>
+                <p className="hidden shrink-0 text-[10px] text-primary-muted sm:block">
+                  {t("requested", { date: new Date(p.updatedAt).toLocaleDateString() })}
+                </p>
+                <div className="flex shrink-0 gap-1.5">
+                  <button
+                    onClick={() => { if (tapConfirm(`verify-${p.uid}`)) void handleVerify(p.uid, "verified"); }}
+                    disabled={busyId === p.uid}
+                    className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-white transition-all disabled:opacity-50 ${confirm === `verify-${p.uid}` ? "bg-amber-500" : "bg-emerald-500 hover:bg-emerald-600"}`}
+                  >
+                    <Check size={12} /> {confirm === `verify-${p.uid}` ? t("confirmTap") : t("approve")}
+                  </button>
+                  <button
+                    onClick={() => { if (tapConfirm(`verifyrej-${p.uid}`)) void handleVerify(p.uid, "rejected"); }}
+                    disabled={busyId === p.uid}
+                    className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-white transition-all disabled:opacity-50 ${confirm === `verifyrej-${p.uid}` ? "bg-amber-500" : "bg-rose-500 hover:bg-rose-600"}`}
+                  >
+                    <X size={12} /> {confirm === `verifyrej-${p.uid}` ? t("confirmTap") : t("reject")}
+                  </button>
+                </div>
+              </div>
+            ))
           )}
-          {pendingVerifications.map((p) => (
-            <div key={p.uid} className="bg-white border border-primary/10 rounded-2xl p-4 flex items-center gap-4">
-              {p.verifiedPhotoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.verifiedPhotoUrl} alt="Verification selfie" className="w-14 h-14 rounded-xl object-cover bg-primary/5" />
-              ) : (
-                <div className="w-14 h-14 rounded-xl bg-primary/5 flex items-center justify-center text-primary/30 text-xl">{p.fullName?.[0]}</div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-primary truncate">{p.fullName}</p>
-                <p className="text-xs text-primary-muted truncate">{p.email}</p>
-                <p className="text-xs text-primary-muted">{t("requested", { date: new Date(p.updatedAt).toLocaleDateString() })}</p>
-              </div>
-              <div className="flex gap-2 shrink-0">
-                <button
-                  onClick={() => { if (tapConfirm(`verify-${p.uid}`)) void handleVerify(p.uid, "verified"); }}
-                  disabled={busyId === p.uid}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white rounded-xl transition-all disabled:opacity-50 ${confirm === `verify-${p.uid}` ? "bg-amber-500 hover:bg-amber-600" : "bg-emerald-500 hover:bg-emerald-600"}`}
-                >
-                  <Check size={13} /> {confirm === `verify-${p.uid}` ? t("confirmTap") : t("approve")}
-                </button>
-                <button
-                  onClick={() => { if (tapConfirm(`verifyrej-${p.uid}`)) void handleVerify(p.uid, "rejected"); }}
-                  disabled={busyId === p.uid}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white rounded-xl transition-all disabled:opacity-50 ${confirm === `verifyrej-${p.uid}` ? "bg-amber-500 hover:bg-amber-600" : "bg-rose-500 hover:bg-rose-600"}`}
-                >
-                  <X size={13} /> {confirm === `verifyrej-${p.uid}` ? t("confirmTap") : t("reject")}
-                </button>
-              </div>
-            </div>
-          ))}
         </div>
       ) : tab === "reports" ? (
-        <div className="space-y-3">
-          {reports.length === 0 && (
-            <p className="text-sm text-primary-muted text-center py-12">{t("noReports")}</p>
-          )}
-          {reports.map((r) => (
-            <div key={r.id} className="bg-white border border-primary/10 rounded-2xl p-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-semibold text-primary">{t("reportedUser", { uid: (r.reported_uid || "").slice(0, 8) })}…</span>
-                    <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${r.status === "open" ? "bg-rose-50 text-rose-600" : r.status === "resolved" ? "bg-emerald-50 text-emerald-600" : "bg-gray-100 text-gray-500"}`}>
-                      {r.status.toUpperCase()}
-                    </span>
+        <div className="space-y-2">
+          {reports.length === 0 ? (
+            <EmptyState icon={<Flag size={18} />} label={t("noReports")} />
+          ) : (
+            reports.map((r) => (
+              <div key={r.id} className="rounded-xl border border-primary/10 bg-white p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-bold text-primary">{t("reportedUser", { uid: (r.reported_uid || "").slice(0, 8) })}</span>
+                      <StatusChip status={r.status} />
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-primary-muted">
+                      <span className="font-semibold text-primary/70">{t("reason")}:</span> {r.reason}
+                    </p>
+                    {r.details && (
+                      <p className="text-[11px] leading-relaxed text-primary-muted">
+                        <span className="font-semibold text-primary/70">{t("details")}:</span> {r.details}
+                      </p>
+                    )}
+                    <p className="mt-1 text-[10px] text-primary/40">
+                      {new Date(r.created_at).toLocaleString()} · {t("reportedBy", { uid: (r.reporter_uid || "").slice(0, 8) })}
+                    </p>
                   </div>
-                  <p className="text-xs text-primary-muted mt-1"><span className="font-medium">{t("reason")}</span> {r.reason}</p>
-                  {r.details && <p className="text-xs text-primary-muted mt-0.5"><span className="font-medium">{t("details")}</span> {r.details}</p>}
-                  <p className="text-[11px] text-primary/40 mt-1">{new Date(r.created_at).toLocaleString()} · {t("reportedBy", { uid: (r.reporter_uid || "").slice(0, 8) })}…</p>
-                </div>
-                <div className="flex gap-2 shrink-0 flex-wrap">
-                  {r.status === "open" && (
-                    <>
-                      <button onClick={() => handleReportStatus(r.id, "reviewing")} disabled={busyId === r.id} className="px-3 py-1.5 text-xs font-medium bg-primary/5 text-primary rounded-lg hover:bg-primary/10 transition-all">{t("reviewing")}</button>
-                      <button
-                        onClick={() => { if (tapConfirm(`repdismiss-${r.id}`)) void handleReportStatus(r.id, "dismissed"); }}
-                        disabled={busyId === r.id}
-                        className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${confirm === `repdismiss-${r.id}` ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-                      >
-                        {confirm === `repdismiss-${r.id}` ? t("confirmTap") : t("dismiss")}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    onClick={() => { if (tapConfirm(`represolve-${r.id}`)) void handleReportStatus(r.id, "resolved"); }}
-                    disabled={busyId === r.id}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${confirm === `represolve-${r.id}` ? "bg-amber-100 text-amber-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"}`}
-                  >
-                    {confirm === `represolve-${r.id}` ? t("confirmTap") : t("resolve")}
-                  </button>
-                  <button
-                    onClick={() => { if (tapConfirm(`repban-${r.reported_uid}`)) void handleBan(r.reported_uid, true); }}
-                    disabled={busyId === r.id}
-                    className={`flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${confirm === `repban-${r.reported_uid}` ? "bg-amber-100 text-amber-700" : "bg-rose-50 text-rose-600 hover:bg-rose-100"}`}
-                  >
-                    <Ban size={12} /> {confirm === `repban-${r.reported_uid}` ? t("confirmTap") : t("banUser")}
-                  </button>
+                  <div className="flex flex-wrap gap-1.5">
+                    {r.status === "open" && (
+                      <>
+                        <MiniBtn tone="primary" onClick={() => handleReportStatus(r.id, "reviewing")} disabled={busyId === r.id}>{t("reviewing")}</MiniBtn>
+                        <MiniBtn confirm={confirm === `repdismiss-${r.id}`} onClick={() => { if (tapConfirm(`repdismiss-${r.id}`)) void handleReportStatus(r.id, "dismissed"); }} disabled={busyId === r.id}>
+                          {confirm === `repdismiss-${r.id}` ? t("confirmTap") : t("dismiss")}
+                        </MiniBtn>
+                      </>
+                    )}
+                    <MiniBtn tone="emerald" confirm={confirm === `represolve-${r.id}`} onClick={() => { if (tapConfirm(`represolve-${r.id}`)) void handleReportStatus(r.id, "resolved"); }} disabled={busyId === r.id}>
+                      {confirm === `represolve-${r.id}` ? t("confirmTap") : t("resolve")}
+                    </MiniBtn>
+                    <MiniBtn tone="rose" icon={<Ban size={11} />} confirm={confirm === `repban-${r.reported_uid}`} onClick={() => { if (tapConfirm(`repban-${r.reported_uid}`)) void handleBan(r.reported_uid, true); }} disabled={busyId === r.id}>
+                      {confirm === `repban-${r.reported_uid}` ? t("confirmTap") : t("banUser")}
+                    </MiniBtn>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       ) : tab === "users" ? (
-        <div className="space-y-4">
-          <div className="flex gap-2 items-center">
+        <div className="space-y-3">
+          <div className="flex gap-2">
             <div className="relative flex-1">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-primary-muted" />
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-primary-muted" />
               <input
                 type="text"
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder={t("searchUsers")}
-                className="w-full pl-10 pr-4 py-2.5 bg-white border border-primary/10 rounded-xl text-xs text-primary focus:outline-none focus:border-primary/30"
+                className="w-full rounded-lg border border-primary/10 bg-white py-2 pl-9 pr-3 text-[11px] text-primary outline-none transition-colors focus:border-primary/30"
               />
             </div>
             <button
               onClick={exportCsv}
-              className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-primary rounded-xl hover:opacity-90 transition-all shrink-0"
+              className="flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-[11px] font-semibold text-white transition-all hover:opacity-90"
             >
-              <FileDown size={14} /> {t("exportCsv")}
+              <FileDown size={13} /> <span className="hidden sm:inline">{t("exportCsv")}</span>
             </button>
           </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
             {userFilters.map((f) => (
               <button
                 key={f.id}
                 onClick={() => setUserFilter(f.id)}
-                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                className={`flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all ${
                   userFilter === f.id
-                    ? "bg-primary text-white border-primary"
-                    : "bg-white text-primary border-primary/10 hover:border-primary/30"
+                    ? "border-primary bg-primary text-white"
+                    : "border-primary/10 bg-white text-primary hover:border-primary/30"
                 }`}
               >
                 {f.label}
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${userFilter === f.id ? "bg-white/20" : "bg-primary/10"}`}>{f.count}</span>
+                <span className={`rounded-full px-1 text-[9px] font-bold ${userFilter === f.id ? "bg-white/20" : "bg-primary/10"}`}>{f.count}</span>
               </button>
             ))}
           </div>
 
-          <div className="space-y-3">
-            {filteredAdminProfiles.length === 0 && (
-              <p className="text-sm text-primary-muted text-center py-12">{t("noUsers")}</p>
-            )}
-            {filteredAdminProfiles.map((p) => (
-              <div
-                key={p.uid}
-                onClick={() => void openDetail(p.uid)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void openDetail(p.uid); } }}
-                className="bg-white border border-primary/10 rounded-2xl p-4 flex items-center gap-4 cursor-pointer hover:border-primary/30 hover:shadow-sm transition-all"
-              >
-                <div className="w-11 h-11 rounded-full bg-primary/5 flex items-center justify-center text-primary/40 font-semibold shrink-0">{p.fullName?.[0] || "?"}</div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-primary truncate">{p.fullName}</p>
-                  <p className="text-xs text-primary-muted truncate">{p.email || p.uid}</p>
-                  <div className="flex gap-1.5 mt-1 flex-wrap">
-                    <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded-full ${p.verified === "verified" ? "bg-blue-50 text-blue-600" : "bg-gray-100 text-gray-500"}`}>{p.verified.toUpperCase()}</span>
-                    <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded-full ${p.planTier !== "free" ? "bg-amber-50 text-amber-600" : "bg-gray-100 text-gray-500"}`}>{p.planTier.toUpperCase()}</span>
-                    <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded-full ${p.moderationStatus !== "clear" ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"}`}>{p.moderationStatus.toUpperCase()}</span>
-                  </div>
-                </div>
-                <button
-                  onClick={(e) => { e.stopPropagation(); if (tapConfirm(`userban-${p.uid}`)) void handleBan(p.uid, p.moderationStatus !== "banned"); }}
-                  disabled={busyId === p.uid}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all shrink-0 disabled:opacity-50 ${
-                    confirm === `userban-${p.uid}`
-                      ? "bg-amber-100 text-amber-700"
-                      : p.moderationStatus === "banned"
-                        ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-                        : "bg-rose-50 text-rose-600 hover:bg-rose-100"
-                  }`}
-                >
-                  <Ban size={13} />
-                  {confirm === `userban-${p.uid}` ? t("confirmTap") : p.moderationStatus === "banned" ? t("unban") : t("ban")}
-                </button>
+          {filteredAdminProfiles.length === 0 ? (
+            <EmptyState icon={<Users size={18} />} label={t("noUsers")} />
+          ) : (
+            <>
+              {/* Desktop — dense table */}
+              <div className="hidden overflow-hidden rounded-xl border border-primary/10 bg-white md:block">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="border-b border-primary/10 text-[10px] uppercase tracking-wider text-primary-muted">
+                      <th className="px-3 py-2 font-semibold">{t("thUser")}</th>
+                      <th className="px-3 py-2 font-semibold">{t("thPlan")}</th>
+                      <th className="px-3 py-2 font-semibold">{t("thStatus")}</th>
+                      <th className="px-3 py-2 font-semibold">{t("thDate")}</th>
+                      <th className="px-3 py-2 text-right font-semibold">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredAdminProfiles.map((p) => (
+                      <tr key={p.uid} className="border-b border-primary/5 last:border-0 hover:bg-primary/[0.02]">
+                        <td className="px-3 py-2">
+                          <button onClick={() => void openDetail(p.uid)} className="flex min-w-0 items-center gap-2 text-left">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/5 text-[11px] font-bold text-primary/50">{p.fullName?.[0] || "?"}</span>
+                            <span className="min-w-0">
+                              <span className="block max-w-[180px] truncate text-[11px] font-semibold text-primary">{p.fullName}</span>
+                              <span className="block max-w-[180px] truncate text-[10px] text-primary-muted">{p.email || p.uid}</span>
+                            </span>
+                          </button>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${p.planTier !== "free" ? "bg-amber-50 text-amber-600" : "bg-gray-100 text-gray-500"}`}>{p.planTier.toUpperCase()}</span>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap gap-1">
+                            <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${p.verified === "verified" ? "bg-blue-50 text-blue-600" : "bg-gray-100 text-gray-500"}`}>{p.verified.toUpperCase()}</span>
+                            <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${p.moderationStatus !== "clear" ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"}`}>{p.moderationStatus.toUpperCase()}</span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2 text-[10px] text-primary-muted">{new Date(p.createdAt).toLocaleDateString()}</td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            onClick={() => { if (tapConfirm(`userban-${p.uid}`)) void handleBan(p.uid, p.moderationStatus !== "banned"); }}
+                            disabled={busyId === p.uid}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-all disabled:opacity-50 ${
+                              confirm === `userban-${p.uid}`
+                                ? "bg-amber-100 text-amber-700"
+                                : p.moderationStatus === "banned"
+                                  ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                                  : "bg-rose-50 text-rose-600 hover:bg-rose-100"
+                            }`}
+                          >
+                            <Ban size={11} />
+                            {confirm === `userban-${p.uid}` ? t("confirmTap") : p.moderationStatus === "banned" ? t("unban") : t("ban")}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </div>
+
+              {/* Mobile — compact cards */}
+              <div className="space-y-2 md:hidden">
+                {filteredAdminProfiles.map((p) => (
+                  <div key={p.uid} onClick={() => void openDetail(p.uid)} role="button" tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void openDetail(p.uid); } }}
+                    className="rounded-xl border border-primary/10 bg-white p-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/5 text-[11px] font-bold text-primary/50">{p.fullName?.[0] || "?"}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[11px] font-semibold text-primary">{p.fullName}</p>
+                        <p className="truncate text-[10px] text-primary-muted">{p.email || p.uid}</p>
+                      </div>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); if (tapConfirm(`userban-${p.uid}`)) void handleBan(p.uid, p.moderationStatus !== "banned"); }}
+                        disabled={busyId === p.uid}
+                        className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold transition-all disabled:opacity-50 ${
+                          confirm === `userban-${p.uid}` ? "bg-amber-100 text-amber-700" : p.moderationStatus === "banned" ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
+                        }`}
+                      >
+                        {confirm === `userban-${p.uid}` ? t("confirmTap") : p.moderationStatus === "banned" ? t("unban") : t("ban")}
+                      </button>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${p.planTier !== "free" ? "bg-amber-50 text-amber-600" : "bg-gray-100 text-gray-500"}`}>{p.planTier.toUpperCase()}</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${p.verified === "verified" ? "bg-blue-50 text-blue-600" : "bg-gray-100 text-gray-500"}`}>{p.verified.toUpperCase()}</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${p.moderationStatus !== "clear" ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-600"}`}>{p.moderationStatus.toUpperCase()}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       ) : tab === "payments" ? (
         <PaymentsTab payments={payments} t={t} />
@@ -508,29 +610,101 @@ export default function AdminPage() {
         confirm={confirm}
         tapConfirm={tapConfirm}
       />
+        </main>
+      </div>
     </div>
   );
 }
 
-function DashboardTab({ stats, t }: { stats: AdminStats | null; t: (k: string) => string }) {
+function DashboardTab({ stats, t, onNavigate }: { stats: AdminStats | null; t: (k: string) => string; onNavigate?: (tab: Tab) => void }) {
   const cards = [
-    { label: t("statUsers"), value: stats?.users ?? 0, icon: Users },
-    { label: t("statNewToday"), value: stats?.newToday ?? 0, icon: Users },
-    { label: t("statMatches"), value: stats?.matches ?? 0, icon: ShieldCheck },
-    { label: t("statMessages"), value: stats?.messages ?? 0, icon: MessageSquare },
-    { label: t("statOpenReports"), value: stats?.openReports ?? 0, icon: Flag },
-    { label: t("statOpenFeedback"), value: stats?.openFeedback ?? 0, icon: MessageSquare },
+    { label: t("statUsers"), value: stats?.users ?? 0, icon: Users, tone: "text-primary bg-primary/10" },
+    { label: t("statNewToday"), value: stats?.newToday ?? 0, icon: Users, tone: "text-sky-600 bg-sky-50" },
+    { label: t("statMatches"), value: stats?.matches ?? 0, icon: ShieldCheck, tone: "text-rose-500 bg-rose-50" },
+    { label: t("statMessages"), value: stats?.messages ?? 0, icon: MessageSquare, tone: "text-violet-600 bg-violet-50" },
+    { label: t("statOpenReports"), value: stats?.openReports ?? 0, icon: Flag, tone: "text-amber-600 bg-amber-50" },
+    { label: t("statOpenFeedback"), value: stats?.openFeedback ?? 0, icon: MessageSquare, tone: "text-emerald-600 bg-emerald-50" },
   ];
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-      {cards.map((c) => (
-        <div key={c.label} className="bg-white border border-primary/10 rounded-2xl p-5">
-          <c.icon size={18} className="text-primary/50 mb-2" />
-          <p className="text-3xl font-bold text-primary">{c.value}</p>
-          <p className="text-xs text-primary-muted mt-1">{c.label}</p>
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        {cards.map((c) => (
+          <div key={c.label} className="rounded-xl border border-primary/10 bg-white p-3">
+            <span className={`mb-2 inline-flex h-7 w-7 items-center justify-center rounded-lg ${c.tone}`}>
+              <c.icon size={14} />
+            </span>
+            <p className="text-xl font-bold leading-none text-primary">{c.value}</p>
+            <p className="mt-1 text-[10px] font-medium leading-tight text-primary-muted">{c.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {onNavigate && (
+        <div className="rounded-xl border border-primary/10 bg-white p-3">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-muted">Moderation queues</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {([
+              { tab: "verifications", label: t("verifications") },
+              { tab: "reports", label: t("reports") },
+              { tab: "appeals", label: t("appeals") },
+              { tab: "feedback", label: t("feedback") },
+            ] as { tab: Tab; label: string }[]).map((s) => (
+              <button
+                key={s.tab}
+                onClick={() => onNavigate(s.tab)}
+                className="flex items-center justify-between gap-2 rounded-lg border border-primary/10 px-3 py-2 text-[11px] font-semibold text-primary transition-all hover:border-primary/30 hover:bg-primary/5"
+              >
+                <span className="truncate">{s.label}</span>
+                <span className="text-primary/30">›</span>
+              </button>
+            ))}
+          </div>
         </div>
-      ))}
+      )}
     </div>
+  );
+}
+
+function EmptyState({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-primary/15 py-10 text-center">
+      <span className="text-primary/25">{icon}</span>
+      <p className="text-[11px] text-primary-muted">{label}</p>
+    </div>
+  );
+}
+
+function StatusChip({ status }: { status: string }) {
+  const tone =
+    status === "open" || status === "reviewing" ? "bg-amber-50 text-amber-600"
+    : status === "resolved" || status === "replied" ? "bg-emerald-50 text-emerald-600"
+    : "bg-gray-100 text-gray-500";
+  return <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase ${tone}`}>{status}</span>;
+}
+
+function MiniBtn({ children, onClick, disabled, confirm, tone = "gray", icon }: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  confirm?: boolean;
+  tone?: "gray" | "emerald" | "rose" | "primary";
+  icon?: ReactNode;
+}) {
+  const tones = {
+    gray: confirm ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-600 hover:bg-gray-200",
+    emerald: confirm ? "bg-amber-100 text-amber-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100",
+    rose: confirm ? "bg-amber-100 text-amber-700" : "bg-rose-50 text-rose-600 hover:bg-rose-100",
+    primary: "bg-primary/5 text-primary hover:bg-primary/10",
+  } as const;
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-all disabled:opacity-50 ${tones[tone]}`}
+    >
+      {icon}
+      {children}
+    </button>
   );
 }
 
@@ -557,75 +731,63 @@ function FeedbackTab({ feedback, busyId, onStatus, t }: {
   };
 
   return (
-    <div className="space-y-3">
-      {feedback.length === 0 && (
-        <p className="text-sm text-primary-muted text-center py-12">{t("noFeedback")}</p>
-      )}
-      {feedback.map((f) => (
-        <div key={f.id} className="bg-white border border-primary/10 rounded-2xl p-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold text-primary">{f.subject || t("feedback")}</span>
-                <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${f.status === "open" ? "bg-amber-50 text-amber-600" : f.status === "replied" ? "bg-emerald-50 text-emerald-600" : "bg-gray-100 text-gray-500"}`}>
-                  {f.status.toUpperCase()}
-                </span>
+    <div className="space-y-2">
+      {feedback.length === 0 ? (
+        <EmptyState icon={<MessageSquare size={18} />} label={t("noFeedback")} />
+      ) : (
+        feedback.map((f) => (
+          <div key={f.id} className="rounded-xl border border-primary/10 bg-white p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-bold text-primary">{f.subject || t("feedback")}</span>
+                  <StatusChip status={f.status} />
+                </div>
+                <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-primary">{f.message}</p>
+                {f.image_url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={f.image_url} alt="Feedback" className="mt-1.5 h-32 w-32 rounded-lg border border-primary/10 object-cover" />
+                )}
+                {f.admin_reply && (
+                  <p className="mt-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-700"><span className="font-semibold">{t("yourReply")}:</span> {f.admin_reply}</p>
+                )}
+                <p className="mt-1 text-[10px] text-primary/40">{new Date(f.created_at).toLocaleString()} · {f.email || (f.uid || "").slice(0, 8)}</p>
               </div>
-              <p className="text-sm text-primary mt-1.5 whitespace-pre-wrap">{f.message}</p>
-              {f.image_url && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={f.image_url} alt="Feedback" className="mt-2 w-40 h-40 object-cover rounded-xl border border-primary/10" />
+              {f.status === "open" && (
+                <div className="flex flex-wrap gap-1.5">
+                  <MiniBtn tone="primary" onClick={() => { setReplyFor(f.id); setReplyText(f.admin_reply || ""); }}>{t("reply")}</MiniBtn>
+                  <MiniBtn confirm={confirm === `fbdismiss-${f.id}`} onClick={() => { if (tapConfirm(`fbdismiss-${f.id}`)) onStatus(f.id, "dismissed"); }} disabled={busyId === f.id}>
+                    {confirm === `fbdismiss-${f.id}` ? t("confirmTap") : t("dismiss")}
+                  </MiniBtn>
+                </div>
               )}
-              {f.admin_reply && (
-                <p className="text-xs text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2 mt-2"><span className="font-semibold">{t("yourReply")}:</span> {f.admin_reply}</p>
-              )}
-              <p className="text-[11px] text-primary/40 mt-1.5">{new Date(f.created_at).toLocaleString()} · {f.email || (f.uid || "").slice(0, 8)}</p>
             </div>
-          </div>
-          <div className="flex gap-2 mt-3 flex-wrap">
-            {f.status === "open" && (
-              <>
-                <button
-                  onClick={() => { setReplyFor(f.id); setReplyText(f.admin_reply || ""); }}
-                  className="px-3 py-1.5 text-xs font-medium bg-primary/5 text-primary rounded-lg hover:bg-primary/10 transition-all"
-                >
-                  {t("reply")}
-                </button>
-                <button
-                  onClick={() => { if (tapConfirm(`fbdismiss-${f.id}`)) onStatus(f.id, "dismissed"); }}
-                  disabled={busyId === f.id}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${confirm === `fbdismiss-${f.id}` ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-                >
-                  {confirm === `fbdismiss-${f.id}` ? t("confirmTap") : t("dismiss")}
-                </button>
-              </>
+            {replyFor === f.id && (
+              <div className="mt-2 space-y-2">
+                <textarea
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder={t("replyPlaceholder")}
+                  className="w-full rounded-lg border border-primary/20 bg-white px-2.5 py-2 text-[11px] text-primary outline-none focus:border-primary"
+                  rows={3}
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => onStatus(f.id, "replied", replyText)}
+                    disabled={busyId === f.id || !replyText.trim()}
+                    className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-semibold text-white transition-all hover:bg-emerald-600 disabled:opacity-50"
+                  >
+                    {t("saveReply")}
+                  </button>
+                  <button onClick={() => setReplyFor(null)} className="px-3 py-1.5 text-[11px] font-medium text-primary-muted transition-all hover:text-primary">
+                    {t("cancel")}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
-          {replyFor === f.id && (
-            <div className="mt-3 space-y-2">
-              <textarea
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder={t("replyPlaceholder")}
-                className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2 text-sm text-primary focus:outline-none focus:border-primary"
-                rows={3}
-              />
-              <div className="flex gap-2">
-                <button
-                  onClick={() => onStatus(f.id, "replied", replyText)}
-                  disabled={busyId === f.id || !replyText.trim()}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-emerald-500 hover:bg-emerald-600 rounded-xl transition-all disabled:opacity-50"
-                >
-                  {t("saveReply")}
-                </button>
-                <button onClick={() => setReplyFor(null)} className="px-4 py-2 text-xs font-medium text-primary-muted hover:text-primary transition-all">
-                  {t("cancel")}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      ))}
+        ))
+      )}
     </div>
   );
 }
@@ -635,54 +797,56 @@ function PaymentsTab({ payments, t }: {
   t: (key: string, values?: Record<string, string | number | Date>) => string;
 }) {
   const cards = [
-    { label: t("revenueTotal"), value: payments ? `₹${(payments.totalRevenue / 100).toLocaleString("en-IN")}` : "—" },
-    { label: t("revenueMonth"), value: payments ? `₹${(payments.monthRevenue / 100).toLocaleString("en-IN")}` : "—" },
-    { label: t("paymentsTotal"), value: payments?.totalPayments ?? 0 },
-    { label: t("paymentsMonth"), value: payments?.monthPayments ?? 0 },
+    { label: t("revenueTotal"), value: payments ? `₹${(payments.totalRevenue / 100).toLocaleString("en-IN")}` : "—", tone: "text-emerald-600 bg-emerald-50" },
+    { label: t("revenueMonth"), value: payments ? `₹${(payments.monthRevenue / 100).toLocaleString("en-IN")}` : "—", tone: "text-primary bg-primary/10" },
+    { label: t("paymentsTotal"), value: payments?.totalPayments ?? 0, tone: "text-sky-600 bg-sky-50" },
+    { label: t("paymentsMonth"), value: payments?.monthPayments ?? 0, tone: "text-violet-600 bg-violet-50" },
   ];
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {cards.map((c) => (
-          <div key={c.label} className="bg-white border border-primary/10 rounded-2xl p-5">
-            <IndianRupee size={18} className="text-primary/50 mb-2" />
-            <p className="text-2xl font-bold text-primary">{c.value}</p>
-            <p className="text-xs text-primary-muted mt-1">{c.label}</p>
+          <div key={c.label} className="rounded-xl border border-primary/10 bg-white p-3">
+            <span className={`mb-2 inline-flex h-7 w-7 items-center justify-center rounded-lg ${c.tone}`}>
+              <IndianRupee size={14} />
+            </span>
+            <p className="text-lg font-bold leading-none text-primary">{c.value}</p>
+            <p className="mt-1 text-[10px] font-medium text-primary-muted">{c.label}</p>
           </div>
         ))}
       </div>
-      <div className="bg-white border border-primary/10 rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-primary/10 flex items-center gap-2">
-          <IndianRupee size={14} className="text-primary/50" />
-          <p className="text-sm font-semibold text-primary">{t("recentPayments")}</p>
+      <div className="overflow-hidden rounded-xl border border-primary/10 bg-white">
+        <div className="flex items-center gap-2 border-b border-primary/10 px-3 py-2">
+          <IndianRupee size={13} className="text-primary/50" />
+          <p className="text-[11px] font-bold uppercase tracking-wider text-primary">{t("recentPayments")}</p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-[11px]">
             <thead>
-              <tr className="text-primary-muted border-b border-primary/5">
-                <th className="px-4 py-2.5 font-medium">{t("thUser")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("thPlan")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("thAmount")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("thStatus")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("thDate")}</th>
+              <tr className="border-b border-primary/5 text-[10px] uppercase tracking-wider text-primary-muted">
+                <th className="px-3 py-2 font-semibold">{t("thUser")}</th>
+                <th className="px-3 py-2 font-semibold">{t("thPlan")}</th>
+                <th className="px-3 py-2 font-semibold">{t("thAmount")}</th>
+                <th className="px-3 py-2 font-semibold">{t("thStatus")}</th>
+                <th className="px-3 py-2 font-semibold">{t("thDate")}</th>
               </tr>
             </thead>
             <tbody>
               {(payments?.recent ?? []).map((p) => (
                 <tr key={p.id} className="border-b border-primary/5 last:border-0">
-                  <td className="px-4 py-2.5 text-primary font-medium">{(p.uid || "").slice(0, 8)}…</td>
-                  <td className="px-4 py-2.5 text-primary">{p.plan_id}</td>
-                  <td className="px-4 py-2.5 text-primary font-semibold">₹{(p.amount / 100).toLocaleString("en-IN")}</td>
-                  <td className="px-4 py-2.5">
-                    <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${p.status === "captured" ? "bg-emerald-50 text-emerald-600" : p.status === "authorized" ? "bg-amber-50 text-amber-600" : "bg-rose-50 text-rose-600"}`}>
+                  <td className="px-3 py-2 font-medium text-primary">{(p.uid || "").slice(0, 8)}…</td>
+                  <td className="px-3 py-2 text-primary">{p.plan_id}</td>
+                  <td className="px-3 py-2 font-semibold text-primary">₹{(p.amount / 100).toLocaleString("en-IN")}</td>
+                  <td className="px-3 py-2">
+                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${p.status === "captured" ? "bg-emerald-50 text-emerald-600" : p.status === "authorized" ? "bg-amber-50 text-amber-600" : "bg-rose-50 text-rose-600"}`}>
                       {p.status.toUpperCase()}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 text-primary-muted">{new Date(p.paid_at || p.created_at).toLocaleString()}</td>
+                  <td className="px-3 py-2 text-primary-muted">{new Date(p.paid_at || p.created_at).toLocaleDateString()}</td>
                 </tr>
               ))}
               {(payments?.recent ?? []).length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-10 text-center text-primary-muted">{t("noPayments")}</td></tr>
+                <tr><td colSpan={5} className="px-3 py-8 text-center text-[11px] text-primary-muted">{t("noPayments")}</td></tr>
               )}
             </tbody>
           </table>
@@ -715,78 +879,62 @@ function AppealsTab({ appeals, busyId, onStatus, t }: {
   };
 
   return (
-    <div className="space-y-3">
-      {appeals.length === 0 && (
-        <p className="text-sm text-primary-muted text-center py-12">{t("noAppeals")}</p>
-      )}
-      {appeals.map((a) => (
-        <div key={a.id} className="bg-white border border-primary/10 rounded-2xl p-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold text-primary">{t("appealUser", { uid: (a.uid || "").slice(0, 8) })}…</span>
-                <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${a.status === "open" ? "bg-rose-50 text-rose-600" : a.status === "resolved" ? "bg-emerald-50 text-emerald-600" : "bg-gray-100 text-gray-500"}`}>
-                  {a.status.toUpperCase()}
-                </span>
+    <div className="space-y-2">
+      {appeals.length === 0 ? (
+        <EmptyState icon={<ShieldCheck size={18} />} label={t("noAppeals")} />
+      ) : (
+        appeals.map((a) => (
+          <div key={a.id} className="rounded-xl border border-primary/10 bg-white p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-bold text-primary">{t("appealUser", { uid: (a.uid || "").slice(0, 8) })}</span>
+                  <StatusChip status={a.status} />
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-primary-muted"><span className="font-semibold text-primary/70">{t("reason")}:</span> {a.reason}</p>
+                {a.details && <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-primary-muted"><span className="font-semibold text-primary/70">{t("details")}:</span> {a.details}</p>}
+                {a.admin_reply && <p className="mt-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-700"><span className="font-semibold">{t("yourReply")}:</span> {a.admin_reply}</p>}
+                {a.action && <p className="mt-1 text-[11px] text-primary"><span className="font-semibold text-primary/70">{t("action")}:</span> {a.action}</p>}
+                <p className="mt-1 text-[10px] text-primary/40">{new Date(a.created_at).toLocaleString()}</p>
               </div>
-              <p className="text-xs text-primary-muted mt-1"><span className="font-medium">{t("reason")}</span> {a.reason}</p>
-              {a.details && <p className="text-xs text-primary-muted mt-0.5 whitespace-pre-wrap"><span className="font-medium">{t("details")}</span> {a.details}</p>}
-              {a.admin_reply && <p className="text-xs text-emerald-700 bg-emerald-50 rounded-lg px-3 py-2 mt-2"><span className="font-semibold">{t("yourReply")}:</span> {a.admin_reply}</p>}
-              {a.action && <p className="text-xs text-primary mt-1"><span className="font-medium">{t("action")}:</span> {a.action}</p>}
-              <p className="text-[11px] text-primary/40 mt-1">{new Date(a.created_at).toLocaleString()}</p>
+              {a.status === "open" && (
+                <div className="flex flex-wrap gap-1.5">
+                  <MiniBtn tone="primary" onClick={() => { setReplyFor(a.id); setReplyText(a.admin_reply || ""); }}>{t("reply")}</MiniBtn>
+                  <MiniBtn tone="emerald" confirm={confirm === `appealres-${a.id}`} onClick={() => { if (tapConfirm(`appealres-${a.id}`)) onStatus(a.id, "resolved", { action: "unban" }); }} disabled={busyId === a.id}>
+                    {confirm === `appealres-${a.id}` ? t("confirmTap") : t("resolveUnban")}
+                  </MiniBtn>
+                  <MiniBtn confirm={confirm === `appealdismiss-${a.id}`} onClick={() => { if (tapConfirm(`appealdismiss-${a.id}`)) onStatus(a.id, "dismissed"); }} disabled={busyId === a.id}>
+                    {confirm === `appealdismiss-${a.id}` ? t("confirmTap") : t("dismiss")}
+                  </MiniBtn>
+                </div>
+              )}
             </div>
-          </div>
-          <div className="flex gap-2 mt-3 flex-wrap">
-            {a.status === "open" && (
-              <>
-                <button
-                  onClick={() => { setReplyFor(a.id); setReplyText(a.admin_reply || ""); }}
-                  className="px-3 py-1.5 text-xs font-medium bg-primary/5 text-primary rounded-lg hover:bg-primary/10 transition-all"
-                >
-                  {t("reply")}
-                </button>
-                <button
-                  onClick={() => { if (tapConfirm(`appealres-${a.id}`)) onStatus(a.id, "resolved", { action: "unban" }); }}
-                  disabled={busyId === a.id}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${confirm === `appealres-${a.id}` ? "bg-amber-100 text-amber-700" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"}`}
-                >
-                  {confirm === `appealres-${a.id}` ? t("confirmTap") : t("resolveUnban")}
-                </button>
-                <button
-                  onClick={() => { if (tapConfirm(`appealdismiss-${a.id}`)) onStatus(a.id, "dismissed"); }}
-                  disabled={busyId === a.id}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-all ${confirm === `appealdismiss-${a.id}` ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-                >
-                  {confirm === `appealdismiss-${a.id}` ? t("confirmTap") : t("dismiss")}
-                </button>
-              </>
+            {replyFor === a.id && (
+              <div className="mt-2 space-y-2">
+                <textarea
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder={t("replyPlaceholder")}
+                  className="w-full rounded-lg border border-primary/20 bg-white px-2.5 py-2 text-[11px] text-primary outline-none focus:border-primary"
+                  rows={3}
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => onStatus(a.id, "resolved", { adminReply: replyText, action: "unban" })}
+                    disabled={busyId === a.id || !replyText.trim()}
+                    className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-semibold text-white transition-all hover:bg-emerald-600 disabled:opacity-50"
+                  >
+                    {t("saveReply")}
+                  </button>
+                  <button onClick={() => setReplyFor(null)} className="px-3 py-1.5 text-[11px] font-medium text-primary-muted transition-all hover:text-primary">
+                    {t("cancel")}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
-          {replyFor === a.id && (
-            <div className="mt-3 space-y-2">
-              <textarea
-                value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
-                placeholder={t("replyPlaceholder")}
-                className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2 text-sm text-primary focus:outline-none focus:border-primary"
-                rows={3}
-              />
-              <div className="flex gap-2">
-                <button
-                  onClick={() => onStatus(a.id, "resolved", { adminReply: replyText, action: "unban" })}
-                  disabled={busyId === a.id || !replyText.trim()}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-emerald-500 hover:bg-emerald-600 rounded-xl transition-all disabled:opacity-50"
-                >
-                  {t("saveReply")}
-                </button>
-                <button onClick={() => setReplyFor(null)} className="px-4 py-2 text-xs font-medium text-primary-muted hover:text-primary transition-all">
-                  {t("cancel")}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      ))}
+        ))
+      )}
     </div>
   );
 }
@@ -916,194 +1064,142 @@ function EmailTab({ profiles, user, t }: {
   const allFilteredSelected = filteredProfiles.length > 0 && filteredProfiles.every((p) => selected.has(p.uid));
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      {/* Left Column: Filterable Recipient Selector (7 cols) */}
-      <div className="lg:col-span-7 space-y-3">
-        <div className="bg-white border border-primary/10 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
-            <div>
-              <h3 className="text-sm font-bold text-primary flex items-center gap-2">
-                <Users size={16} />
-                <span>{t("selectRecipients")}</span>
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+      {/* Left: recipients */}
+      <div className="space-y-3 xl:col-span-7">
+        <div className="space-y-3 rounded-xl border border-primary/10 bg-white p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-primary/5 pb-2.5">
+            <div className="min-w-0">
+              <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+                <Users size={13} /> {t("selectRecipients")}
               </h3>
-              <p className="text-[11px] text-primary-muted mt-0.5">
+              <p className="mt-0.5 text-[10px] text-primary-muted">
                 {t("emailHint", { withEmail: withEmailCount, withoutEmail: profiles.length - withEmailCount })}
               </p>
             </div>
-            <div className="text-xs font-semibold text-primary/80 bg-primary/5 px-2.5 py-1 rounded-lg">
-              Selected: <strong className="text-primary">{selected.size}</strong> ({selectedWithEmail} valid emails)
+            <div className="rounded-lg bg-primary/5 px-2 py-1 text-[10px] font-semibold text-primary/80">
+              Selected: <strong className="text-primary">{selected.size}</strong> ({selectedWithEmail} valid)
             </div>
           </div>
 
-          {/* Search Input */}
           <div className="relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, email, city, country, or UID..."
-              className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-primary outline-none transition-all"
+              placeholder="Search name, email, city, country, UID..."
+              className="w-full rounded-lg border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-7 text-[11px] outline-none transition-all focus:border-primary focus:bg-white"
             />
             {search && (
-              <button onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer">
-                <X size={13} />
+              <button onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <X size={12} />
               </button>
             )}
           </div>
 
-          {/* Filter Pills & Dropdowns */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider shrink-0 flex items-center gap-1">
-                <Filter size={11} /> Filter:
-              </span>
-              {[
-                { id: "all", label: "All Users", count: profiles.length },
-                { id: "has_email", label: "Has Email", count: withEmailCount },
-                { id: "verified", label: "Verified", count: profiles.filter((p) => p.verified === "verified").length },
-                { id: "unverified", label: "Unverified", count: profiles.filter((p) => p.verified !== "verified").length },
-                { id: "premium", label: "Premium", count: profiles.filter((p) => p.planTier !== "free").length },
-                { id: "free", label: "Free", count: profiles.filter((p) => p.planTier === "free").length },
-                { id: "banned", label: "Banned", count: profiles.filter((p) => p.moderationStatus === "banned").length },
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => setStatusFilter(f.id as typeof statusFilter)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition-all cursor-pointer ${
-                    statusFilter === f.id
-                      ? "bg-primary text-white shadow-sm"
-                      : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                  }`}
-                >
-                  {f.label} ({f.count})
-                </button>
-              ))}
-            </div>
-
-            {/* Sub-filters: Gender & Country */}
-            <div className="flex items-center gap-2 pt-1">
-              <select
-                value={genderFilter}
-                onChange={(e) => setGenderFilter(e.target.value as typeof genderFilter)}
-                className="text-xs py-1.5 px-2.5 bg-gray-50 border border-gray-200 rounded-lg text-gray-700 outline-none cursor-pointer"
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <span className="flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-gray-400">
+              <Filter size={10} /> Filter
+            </span>
+            {[
+              { id: "all", label: "All Users", count: profiles.length },
+              { id: "has_email", label: "Has Email", count: withEmailCount },
+              { id: "verified", label: "Verified", count: profiles.filter((p) => p.verified === "verified").length },
+              { id: "unverified", label: "Unverified", count: profiles.filter((p) => p.verified !== "verified").length },
+              { id: "premium", label: "Premium", count: profiles.filter((p) => p.planTier !== "free").length },
+              { id: "free", label: "Free", count: profiles.filter((p) => p.planTier === "free").length },
+              { id: "banned", label: "Banned", count: profiles.filter((p) => p.moderationStatus === "banned").length },
+            ].map((f) => (
+              <button
+                key={f.id}
+                onClick={() => setStatusFilter(f.id as typeof statusFilter)}
+                className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold transition-all ${
+                  statusFilter === f.id ? "bg-primary text-white shadow-sm" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }`}
               >
-                <option value="all">All Genders</option>
-                <option value="woman">Women</option>
-                <option value="man">Men</option>
-                <option value="other">Other</option>
-              </select>
-
-              {countries.length > 0 && (
-                <select
-                  value={countryFilter}
-                  onChange={(e) => setCountryFilter(e.target.value)}
-                  className="text-xs py-1.5 px-2.5 bg-gray-50 border border-gray-200 rounded-lg text-gray-700 outline-none cursor-pointer max-w-[160px] truncate"
-                >
-                  <option value="all">All Countries</option>
-                  {countries.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              )}
-
-              <div className="ml-auto text-[11px] text-gray-400">
-                Showing {filteredProfiles.length} of {profiles.length}
-              </div>
-            </div>
+                {f.label} ({f.count})
+              </button>
+            ))}
           </div>
 
-          {/* Quick Selection Buttons */}
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
+          <div className="flex items-center gap-2">
+            <select
+              value={genderFilter}
+              onChange={(e) => setGenderFilter(e.target.value as typeof genderFilter)}
+              className="rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-[10px] text-gray-700 outline-none"
+            >
+              <option value="all">All Genders</option>
+              <option value="woman">Women</option>
+              <option value="man">Men</option>
+              <option value="other">Other</option>
+            </select>
+            {countries.length > 0 && (
+              <select
+                value={countryFilter}
+                onChange={(e) => setCountryFilter(e.target.value)}
+                className="max-w-[150px] truncate rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-[10px] text-gray-700 outline-none"
+              >
+                <option value="all">All Countries</option>
+                {countries.map((c) => (<option key={c} value={c}>{c}</option>))}
+              </select>
+            )}
+            <span className="ml-auto text-[10px] text-gray-400">Showing {filteredProfiles.length} of {profiles.length}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-primary/5 pt-2.5">
             <button
               onClick={allFilteredSelected ? deselectFiltered : selectFiltered}
-              className="text-xs px-3 py-1.5 rounded-lg border border-primary/20 text-primary font-medium hover:bg-primary/5 transition-all cursor-pointer flex items-center gap-1.5"
+              className="flex items-center gap-1 rounded-lg border border-primary/20 px-2.5 py-1 text-[10px] font-semibold text-primary transition-all hover:bg-primary/5"
             >
-              <CheckCircle2 size={13} />
+              <CheckCircle2 size={11} />
               {allFilteredSelected ? `Deselect Filtered (${filteredProfiles.length})` : `Select Filtered (${filteredProfiles.length})`}
             </button>
-
             <button
               onClick={selectAllWithEmail}
-              className="text-xs px-3 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 font-medium hover:bg-emerald-50 transition-all cursor-pointer"
+              className="rounded-lg border border-emerald-200 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 transition-all hover:bg-emerald-50"
             >
               Select All With Email ({withEmailCount})
             </button>
-
             {selected.size > 0 && (
-              <button
-                onClick={clearAll}
-                className="text-xs px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-all cursor-pointer ml-auto"
-              >
+              <button onClick={clearAll} className="ml-auto rounded-lg px-2 py-1 text-[10px] font-semibold text-rose-600 transition-all hover:bg-rose-50">
                 Clear Selection
               </button>
             )}
           </div>
 
-          {/* User List */}
-          <div className="max-h-80 overflow-y-auto space-y-1.5 pr-1 divide-y divide-gray-50">
+          <div className="max-h-[22rem] space-y-1.5 overflow-y-auto pr-0.5">
             {filteredProfiles.length === 0 && (
-              <div className="text-center py-10 text-gray-400 text-xs">
-                No users found matching your filters.
-              </div>
+              <div className="py-8 text-center text-[11px] text-gray-400">No users found matching your filters.</div>
             )}
             {filteredProfiles.map((p) => {
               const isChecked = selected.has(p.uid);
               const hasEmail = Boolean(p.email);
               const avatar = (p.photos && p.photos.length > 0) ? p.photos[0] : null;
-
               return (
                 <label
                   key={p.uid}
-                  className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ${
-                    isChecked
-                      ? "border-primary/40 bg-primary/5 shadow-xs"
-                      : "border-gray-100 hover:border-gray-300 bg-white"
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-lg border p-2 transition-all ${
+                    isChecked ? "border-primary/40 bg-primary/5" : "border-gray-100 bg-white hover:border-gray-300"
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={() => toggle(p.uid)}
-                    className="accent-primary w-4 h-4 rounded cursor-pointer shrink-0"
-                  />
-
-                  {/* Avatar */}
+                  <input type="checkbox" checked={isChecked} onChange={() => toggle(p.uid)} className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-primary" />
                   {avatar ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={avatar} alt="" className="w-9 h-9 rounded-full object-cover shrink-0 border border-gray-200" />
+                    <img src={avatar} alt="" className="h-7 w-7 shrink-0 rounded-full border border-gray-200 object-cover" />
                   ) : (
-                    <span className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center text-gray-600 text-xs font-bold shrink-0">
-                      {p.fullName?.[0]?.toUpperCase() || "?"}
-                    </span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-100 text-[10px] font-bold text-gray-600">{p.fullName?.[0]?.toUpperCase() || "?"}</span>
                   )}
-
-                  {/* Details */}
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-gray-900 truncate">
-                        {p.fullName || p.uid}
-                      </span>
-                      {p.age && <span className="text-[10px] text-gray-400">({p.age})</span>}
-                      {p.verified === "verified" && (
-                        <span className="text-[9px] bg-blue-50 text-blue-600 px-1.5 py-0.2 rounded font-bold">✓</span>
-                      )}
-                      {p.planTier !== "free" && (
-                        <span className="text-[9px] bg-amber-50 text-amber-600 px-1.5 py-0.2 rounded font-bold">★ {p.planTier}</span>
-                      )}
-                      {p.moderationStatus === "banned" && (
-                        <span className="text-[9px] bg-rose-50 text-rose-600 px-1 py-0.2 rounded font-bold">Banned</span>
-                      )}
+                      <span className="truncate text-[11px] font-semibold text-gray-900">{p.fullName || p.uid}</span>
+                      {p.age && <span className="text-[9px] text-gray-400">({p.age})</span>}
+                      {p.verified === "verified" && <span className="rounded bg-blue-50 px-1 text-[8px] font-bold text-blue-600">✓</span>}
+                      {p.planTier !== "free" && <span className="rounded bg-amber-50 px-1 text-[8px] font-bold text-amber-600">★ {p.planTier}</span>}
+                      {p.moderationStatus === "banned" && <span className="rounded bg-rose-50 px-1 text-[8px] font-bold text-rose-600">Banned</span>}
                     </div>
-
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className={`text-[11px] truncate ${hasEmail ? "text-gray-600 font-medium" : "text-gray-400 italic"}`}>
-                        {p.email || "No email on record"}
-                      </span>
-                      {p.location && (
-                        <span className="text-[10px] text-gray-400 truncate shrink-0">
-                          • {p.location}
-                        </span>
-                      )}
+                    <div className="mt-0.5 flex items-center gap-2">
+                      <span className={`truncate text-[10px] ${hasEmail ? "font-medium text-gray-600" : "italic text-gray-400"}`}>{p.email || "No email on record"}</span>
+                      {p.location && <span className="shrink-0 truncate text-[9px] text-gray-400">• {p.location}</span>}
                     </div>
                   </div>
                 </label>
@@ -1112,68 +1208,58 @@ function EmailTab({ profiles, user, t }: {
           </div>
 
           {selectedWithoutEmail > 0 && (
-            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 flex items-center gap-1.5">
-              <AlertCircle size={13} className="shrink-0 text-amber-600" />
-              <span>{selectedWithoutEmail} selected users do not have an email and will be automatically skipped.</span>
+            <p className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[10px] font-medium text-amber-700">
+              <AlertCircle size={12} className="shrink-0 text-amber-600" />
+              {selectedWithoutEmail} selected users do not have an email and will be skipped.
             </p>
           )}
         </div>
       </div>
 
-      {/* Right Column: Compose Message (5 cols) */}
-      <div className="lg:col-span-5 space-y-3">
-        <div className="bg-white border border-primary/10 rounded-2xl p-5 shadow-sm space-y-4">
-          <div className="border-b border-gray-100 pb-3">
-            <h3 className="text-sm font-bold text-primary flex items-center gap-2">
-              <Mail size={16} />
-              <span>Compose Broadcast Email</span>
+      {/* Right: compose */}
+      <div className="space-y-3 xl:col-span-5">
+        <div className="space-y-3 rounded-xl border border-primary/10 bg-white p-3">
+          <div className="border-b border-primary/5 pb-2.5">
+            <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
+              <Mail size={13} /> Compose Broadcast
             </h3>
-            <p className="text-[11px] text-primary-muted mt-0.5">
-              Emails are delivered individually in private batches (Resend API).
-            </p>
+            <p className="mt-0.5 text-[10px] text-primary-muted">Delivered individually in private batches (Resend API).</p>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1">
-              Subject <span className="text-rose-500">*</span>
-            </label>
+            <label className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-gray-500">Subject <span className="text-rose-500">*</span></label>
             <input
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="e.g. Important update regarding your Meetzo profile"
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 focus:bg-white px-3.5 py-2.5 text-xs text-primary focus:outline-none focus:border-primary transition-all"
+              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-[11px] text-primary outline-none transition-all focus:border-primary focus:bg-white"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1">
-              Message <span className="text-rose-500">*</span>
-            </label>
+            <label className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-gray-500">Message <span className="text-rose-500">*</span></label>
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Write your email body message here..."
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 focus:bg-white px-3.5 py-2.5 text-xs text-primary focus:outline-none focus:border-primary transition-all"
-              rows={8}
+              rows={7}
+              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-[11px] text-primary outline-none transition-all focus:border-primary focus:bg-white"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1">
-              Custom Additional Emails <span className="text-gray-400 font-normal">(optional)</span>
-            </label>
+            <label className="mb-1 block text-[9px] font-bold uppercase tracking-wider text-gray-500">Custom Additional Emails <span className="font-normal text-gray-400">(optional)</span></label>
             <input
               value={customEmails}
               onChange={(e) => setCustomEmails(e.target.value)}
-              placeholder="comma or space separated emails (e.g. user@gmail.com)"
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 focus:bg-white px-3.5 py-2 text-xs text-primary focus:outline-none focus:border-primary transition-all"
+              placeholder="comma or space separated emails"
+              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-[11px] text-primary outline-none transition-all focus:border-primary focus:bg-white"
             />
           </div>
 
-          {/* Delivery Summary */}
-          <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs space-y-1">
+          <div className="space-y-1 rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-[10px]">
             <div className="flex justify-between text-gray-600">
-              <span>Recipients from user selection:</span>
+              <span>Recipients from selection:</span>
               <strong className="text-gray-900">{selectedWithEmail}</strong>
             </div>
             {parsedCustom.length > 0 && (
@@ -1182,7 +1268,7 @@ function EmailTab({ profiles, user, t }: {
                 <strong className="text-gray-900">{parsedCustom.length}</strong>
               </div>
             )}
-            <div className="flex justify-between text-primary font-bold pt-1 border-t border-gray-200">
+            <div className="flex justify-between border-t border-gray-200 pt-1 font-bold text-primary">
               <span>Total Private Deliveries:</span>
               <span>{selectedWithEmail + parsedCustom.length}</span>
             </div>
@@ -1191,17 +1277,17 @@ function EmailTab({ profiles, user, t }: {
           <button
             onClick={send}
             disabled={sending || (selectedWithEmail === 0 && parsedCustom.length === 0) || !subject.trim() || !message.trim()}
-            className="w-full flex items-center justify-center gap-2 px-5 py-3 text-xs font-semibold text-white bg-primary rounded-xl hover:opacity-90 transition-all disabled:opacity-50 cursor-pointer shadow-md"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[11px] font-semibold text-white shadow-sm transition-all hover:opacity-90 disabled:opacity-50"
           >
-            {sending ? <Loading /> : <Send size={14} />}
+            {sending ? <Loading /> : <Send size={13} />}
             <span>{sending ? "Sending Private Batches..." : `Send Email to ${selectedWithEmail + parsedCustom.length} Recipients`}</span>
           </button>
 
           {result && (
-            <div className={`p-3 rounded-xl border text-xs font-medium flex items-start gap-2 ${
-              result.ok ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-rose-50 border-rose-200 text-rose-700"
+            <div className={`flex items-start gap-2 rounded-lg border p-2.5 text-[10px] font-medium ${
+              result.ok ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700"
             }`}>
-              {result.ok ? <CheckCircle size={15} className="mt-0.5 shrink-0" /> : <AlertCircle size={15} className="mt-0.5 shrink-0" />}
+              {result.ok ? <CheckCircle size={13} className="mt-0.5 shrink-0" /> : <AlertCircle size={13} className="mt-0.5 shrink-0" />}
               <span>{result.text}</span>
             </div>
           )}
@@ -1240,80 +1326,61 @@ function UserDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-primary/10">
-        <div className="sticky top-0 bg-white border-b border-primary/10 px-5 py-4 flex items-center justify-between z-10">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-primary/5 flex items-center justify-center text-primary/40 font-semibold shrink-0">{p?.fullName?.[0] || "?"}</div>
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border border-primary/10 bg-white shadow-2xl sm:rounded-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-primary/10 bg-white px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/5 text-[13px] font-bold text-primary/40">{p?.fullName?.[0] || "?"}</div>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-primary truncate">{p?.fullName || detailUid}</p>
-              <p className="text-[11px] text-primary-muted truncate">{p?.email || (detailUid || "").slice(0, 8)}</p>
+              <p className="truncate text-[13px] font-bold text-primary">{p?.fullName || detailUid}</p>
+              <p className="truncate text-[10px] text-primary-muted">{p?.email || (detailUid || "").slice(0, 12)}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 text-primary-muted hover:text-primary rounded-full hover:bg-primary/5 shrink-0" aria-label={t("cancel")}>
-            <X size={18} />
+          <button onClick={onClose} className="shrink-0 rounded-full p-1.5 text-primary-muted transition-all hover:bg-primary/5 hover:text-primary" aria-label={t("cancel")}>
+            <X size={16} />
           </button>
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-16"><Loading /></div>
+          <div className="flex justify-center py-14"><Loading /></div>
         ) : !p ? (
-          <p className="text-sm text-rose-600 text-center py-10 px-4">{t("loadError", { message: "profile not found" })}</p>
+          <p className="px-4 py-10 text-center text-[11px] text-rose-600">{t("loadError", { message: "profile not found" })}</p>
         ) : (
-          <div className="p-5 space-y-6">
+          <div className="space-y-4 p-4">
             {/* Quick actions */}
-            <div className="flex gap-2 flex-wrap">
-              <button
-                onClick={() => { if (tapConfirm(`detailban-${p.uid}`)) onBan(p.uid, p.moderationStatus !== "banned"); }}
-                disabled={busyId === p.uid}
-                className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all disabled:opacity-50 ${confirm === `detailban-${p.uid}` ? "bg-amber-100 text-amber-700" : p.moderationStatus === "banned" ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"}`}
-              >
-                <Ban size={12} />
+            <div className="flex flex-wrap gap-1.5">
+              <MiniBtn tone="rose" icon={<Ban size={11} />} confirm={confirm === `detailban-${p.uid}`} onClick={() => { if (tapConfirm(`detailban-${p.uid}`)) onBan(p.uid, p.moderationStatus !== "banned"); }} disabled={busyId === p.uid}>
                 {confirm === `detailban-${p.uid}` ? t("confirmTap") : p.moderationStatus === "banned" ? t("unban") : t("ban")}
-              </button>
-              <button
-                onClick={() => { if (tapConfirm(`detailv-${p.uid}`)) onVerify(p.uid, "verified"); }}
-                disabled={busyId === p.uid}
-                className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all disabled:opacity-50 ${confirm === `detailv-${p.uid}` ? "bg-amber-100 text-amber-700" : "bg-emerald-50 text-emerald-600"}`}
-              >
-                <Check size={12} />
+              </MiniBtn>
+              <MiniBtn tone="emerald" icon={<Check size={11} />} confirm={confirm === `detailv-${p.uid}`} onClick={() => { if (tapConfirm(`detailv-${p.uid}`)) onVerify(p.uid, "verified"); }} disabled={busyId === p.uid}>
                 {confirm === `detailv-${p.uid}` ? t("confirmTap") : t("approve")}
-              </button>
-              <button
-                onClick={() => { if (tapConfirm(`detailvr-${p.uid}`)) onVerify(p.uid, "rejected"); }}
-                disabled={busyId === p.uid}
-                className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all disabled:opacity-50 ${confirm === `detailvr-${p.uid}` ? "bg-amber-100 text-amber-700" : "bg-rose-50 text-rose-600"}`}
-              >
-                <X size={12} />
+              </MiniBtn>
+              <MiniBtn tone="rose" icon={<X size={11} />} confirm={confirm === `detailvr-${p.uid}`} onClick={() => { if (tapConfirm(`detailvr-${p.uid}`)) onVerify(p.uid, "rejected"); }} disabled={busyId === p.uid}>
                 {confirm === `detailvr-${p.uid}` ? t("confirmTap") : t("reject")}
-              </button>
-              <button
-                onClick={() => void copyUid(p.uid)}
-                className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-primary bg-primary/5 hover:bg-primary/10 rounded-xl transition-all"
-              >
-                {copiedUid ? <Check size={12} /> : <Copy size={12} />}
+              </MiniBtn>
+              <MiniBtn tone="primary" icon={copiedUid ? <Check size={11} /> : <Copy size={11} />} onClick={() => void copyUid(p.uid)}>
                 {copiedUid ? t("uidCopied") : t("copyUid")}
-              </button>
+              </MiniBtn>
             </div>
 
             {/* Photos */}
             {(p.photos || []).length > 0 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5">
                 {(p.photos || []).map((src, i) => (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img key={i} src={src} alt={`Photo ${i + 1}`} className="w-16 h-16 rounded-xl object-cover border border-primary/10 shrink-0 bg-primary/5" />
+                  <img key={i} src={src} alt={`Photo ${i + 1}`} className="h-14 w-14 shrink-0 rounded-lg border border-primary/10 bg-primary/5 object-cover" />
                 ))}
                 {p.verifiedPhotoUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.verifiedPhotoUrl} alt="Verification selfie" className="w-16 h-16 rounded-xl object-cover border-2 border-blue-200 shrink-0 bg-primary/5" />
+                  <img src={p.verifiedPhotoUrl} alt="Verification selfie" className="h-14 w-14 shrink-0 rounded-lg border-2 border-blue-200 bg-primary/5 object-cover" />
                 )}
               </div>
             )}
 
             {/* Profile details */}
             <div>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-primary-muted font-semibold mb-2">{t("profileDetails")}</p>
-              <div className="bg-white border border-primary/10 rounded-xl px-3 py-1">
+              <p className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.2em] text-primary-muted">{t("profileDetails")}</p>
+              <div className="grid grid-cols-1 gap-x-5 rounded-xl border border-primary/10 bg-white px-3 py-1 sm:grid-cols-2">
                 <Field label={t("fieldUid")} value={p.uid} />
                 <Field label={t("fieldEmail")} value={p.email} />
                 <Field label={t("fieldAge")} value={p.age != null ? String(p.age) : null} />
@@ -1356,8 +1423,8 @@ function UserDetailModal({
             {/* Stats */}
             {detail && (
               <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-primary-muted font-semibold mb-2">{t("activityHistory")}</p>
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                <p className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.2em] text-primary-muted">{t("activityHistory")}</p>
+                <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
                   {[
                     { label: t("statSwipes"), value: detail.stats.swipesGiven },
                     { label: t("statLikesRecv"), value: detail.stats.likesReceived },
@@ -1371,9 +1438,9 @@ function UserDetailModal({
                     { label: t("statMessages"), value: detail.stats.messagesSent },
                     { label: t("statLogins"), value: detail.stats.logins },
                   ].map((s) => (
-                    <div key={s.label} className="bg-primary/[0.03] border border-primary/10 rounded-xl p-2.5 text-center">
-                      <p className="text-lg font-bold text-primary leading-none">{s.value}</p>
-                      <p className="text-[9px] text-primary-muted uppercase tracking-wider mt-1">{s.label}</p>
+                    <div key={s.label} className="rounded-lg border border-primary/10 bg-primary/[0.03] p-2 text-center">
+                      <p className="text-sm font-bold leading-none text-primary">{s.value}</p>
+                      <p className="mt-0.5 text-[8px] uppercase leading-tight tracking-wider text-primary-muted">{s.label}</p>
                     </div>
                   ))}
                 </div>
@@ -1382,7 +1449,7 @@ function UserDetailModal({
 
             {/* Recent history */}
             {detail && (
-              <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Hist title={t("histSwipes")} empty={t("noHistory")}>
                   {detail.recent.swipes.map((s, i) => (
                     <Line key={i}>{s.action} → {(s.target_uid || "").slice(0, 8)} · {fmt(s.created_at)}</Line>
@@ -1451,9 +1518,9 @@ function UserDetailModal({
 
 function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 py-1.5 border-b border-primary/5 last:border-0">
-      <span className="text-[11px] text-primary-muted uppercase tracking-wider shrink-0">{label}</span>
-      <span className="text-xs text-primary text-right font-medium break-all">{value || "—"}</span>
+    <div className="flex items-start justify-between gap-3 border-b border-primary/5 py-1.5 last:border-0">
+      <span className="shrink-0 text-[9px] uppercase tracking-wider text-primary-muted">{label}</span>
+      <span className="break-all text-right text-[11px] font-medium text-primary">{value || "—"}</span>
     </div>
   );
 }
@@ -1461,16 +1528,16 @@ function Field({ label, value }: { label: string; value: ReactNode }) {
 function Hist({ title, empty, children }: { title: string; empty: string; children: ReactNode }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-[0.2em] text-primary-muted font-semibold mb-2">{title}</p>
+      <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.18em] text-primary-muted">{title}</p>
       {children ? (
-        <div className="space-y-1.5">{children}</div>
+        <div className="space-y-1">{children}</div>
       ) : (
-        <p className="text-xs text-primary/40 py-1">{empty}</p>
+        <p className="py-0.5 text-[10px] text-primary/40">{empty}</p>
       )}
     </div>
   );
 }
 
 function Line({ children }: { children: ReactNode }) {
-  return <div className="text-xs text-primary bg-primary/[0.03] border border-primary/10 rounded-lg px-3 py-2">{children}</div>;
+  return <div className="rounded-lg border border-primary/10 bg-primary/[0.03] px-2.5 py-1.5 text-[10px] leading-relaxed text-primary">{children}</div>;
 }
