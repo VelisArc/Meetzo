@@ -10,7 +10,7 @@ import { discoverProfiles, recordSwipe, getMatches, sendCompliment, ensureDailyL
 import { playSound } from "@/lib/sound";
 import SwipeCard, { type SwipeCardRef } from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
-import { Loading, DiscoveryRadar } from "@/components/Loading";
+import { Loading, MeetzoSplashScreen } from "@/components/Loading";
 import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 import { getApiUrl } from "@/lib/api";
@@ -355,11 +355,7 @@ export default function DiscoverPage() {
   }, [authLoading, storeProfile]);
 
   if (authLoading || (!profileSeeded && storeProfile)) {
-    return (
-      <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-        <DiscoveryRadar avatarUrl={storeProfile?.photos?.[0]} label={t("finding")} />
-      </div>
-    );
+    return <MeetzoSplashScreen label={t("finding")} />;
   }
 
   // If user is not authenticated or needs onboarding, they will be redirected.
@@ -369,13 +365,9 @@ export default function DiscoverPage() {
   }
 
   if (!storeProfile && !authLoading) {
-    // Still waiting for profile to load — show radar not error
+    // Still waiting for profile to load — show Meetzo splash, not error
     if (!profileWaitExpired) {
-      return (
-        <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-          <DiscoveryRadar label={t("finding")} />
-        </div>
-      );
+      return <MeetzoSplashScreen label={t("finding")} />;
     }
     return (
       <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center px-4 text-center bg-surface">
@@ -400,7 +392,7 @@ export default function DiscoverPage() {
   if (loading) {
     return (
       <div className="flex-1 min-h-0 w-full flex items-center justify-center bg-surface">
-        <DiscoveryRadar avatarUrl={storeProfile?.photos?.[0]} label={t("finding")} />
+        <Loading label={t("finding")} size="lg" />
       </div>
     );
   }

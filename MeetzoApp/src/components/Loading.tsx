@@ -1,14 +1,16 @@
+import { Loader2 } from "lucide-react";
+
 type LoaderSize = "sm" | "md" | "lg";
 
-const DIMS: Record<LoaderSize, { box: string; ring: string; dot: string; label: string }> = {
-  sm: { box: "h-8 w-8", ring: "border-2", dot: "h-2 w-2", label: "text-[11px]" },
-  md: { box: "h-12 w-12", ring: "border-[2.5px]", dot: "h-3 w-3", label: "text-sm" },
-  lg: { box: "h-16 w-16", ring: "border-3", dot: "h-4 w-4", label: "text-base" },
+const DIMS: Record<LoaderSize, { box: string; icon: number; label: string }> = {
+  sm: { box: "h-8 w-8", icon: 16, label: "text-[11px]" },
+  md: { box: "h-12 w-12", icon: 24, label: "text-sm" },
+  lg: { box: "h-16 w-16", icon: 32, label: "text-base" },
 };
 
 /**
- * Native Android Mobile Loader:
- * Replaces the web heart animation with a sleek, clean native indeterminate indicator.
+ * Meetzo luxury loader: clean indeterminate indicator with primary gold/rose accent.
+ * Replaces dummy heart/radar animations.
  */
 export function Loading({
   label,
@@ -21,19 +23,11 @@ export function Loading({
   fullScreen?: boolean;
   className?: string;
 }) {
-  const { box, ring, label: labelCls } = DIMS[size];
+  const { box, icon, label: labelCls } = DIMS[size];
 
   const visual = (
     <div className={`relative flex items-center justify-center ${box}`}>
-      {/* Outer ambient glow */}
-      <span className="absolute inset-0 rounded-full bg-accent/10 animate-pulse" />
-      {/* Native Material Circular Progress Ring */}
-      <span
-        className={`absolute inset-0 rounded-full ${ring} border-accent/20 border-t-accent animate-spin`}
-        style={{ animationDuration: "0.85s" }}
-      />
-      {/* Inner subtle core */}
-      <span className="h-2 w-2 rounded-full bg-accent/60 animate-ping" />
+      <Loader2 size={icon} className="text-primary animate-spin" />
     </div>
   );
 
@@ -45,49 +39,36 @@ export function Loading({
   );
 
   if (fullScreen) {
-    return <div className="flex min-h-[50vh] w-full items-center justify-center">{content}</div>;
+    return <div className="flex-1 w-full h-full flex items-center justify-center min-h-[50vh]">{content}</div>;
   }
   return content;
 }
 
 /**
- * Native Discovery Radar Finder for the Discover tab:
- * Sleek native concentric radar pulses searching for nearby profiles.
+ * Meetzo Brand Splash Screen (restored from 48h ago in GitHub):
+ * Displays the luxury animated Meetzo wordmark with gold-rose gradient.
  */
-export function DiscoveryRadar({
-  avatarUrl,
-  label = "Searching nearby...",
-}: {
-  avatarUrl?: string;
-  label?: string;
-}) {
+export function MeetzoSplashScreen({ label }: { label?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 px-4">
-      <div className="relative flex items-center justify-center w-36 h-36">
-        {/* Concentric radar waves */}
-        <span className="absolute inset-0 rounded-full border border-accent/25 animate-ping opacity-30" style={{ animationDuration: "2.4s" }} />
-        <span className="absolute -inset-4 rounded-full border border-accent/20 animate-ping opacity-25" style={{ animationDuration: "2.4s", animationDelay: "0.8s" }} />
-        <span className="absolute -inset-8 rounded-full border border-accent/15 animate-ping opacity-20" style={{ animationDuration: "2.4s", animationDelay: "1.6s" }} />
-
-        {/* Center avatar / radar dot */}
-        <div className="relative z-10 w-20 h-20 rounded-full bg-gradient-to-tr from-accent to-amber-300 p-0.5 shadow-xl shadow-accent/20">
-          <div className="w-full h-full rounded-full bg-surface overflow-hidden flex items-center justify-center">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="You" className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full bg-accent/10 flex items-center justify-center">
-                <span className="w-6 h-6 rounded-full bg-accent animate-pulse" />
-              </div>
-            )}
-          </div>
+    <div className="flex-1 w-full h-[100dvh] flex flex-col items-center justify-center bg-surface relative z-50">
+      <div className="flex flex-col items-center gap-8 -mt-20">
+        {/* Animated Meetzo Wordmark */}
+        <div className="animate-pulse">
+          <span className="font-serif text-5xl font-medium tracking-tight bg-gradient-to-r from-primary to-[#D4AF37] bg-clip-text text-transparent">
+            Meetzo
+          </span>
         </div>
-      </div>
 
-      {label ? (
-        <p className="mt-6 text-xs font-semibold text-primary-muted tracking-wider uppercase">
-          {label}
-        </p>
-      ) : null}
+        {/* Sleek Loading Spinner underneath */}
+        <div className="opacity-60 scale-75">
+          <Loading size="md" />
+        </div>
+        {label ? (
+          <p className="text-xs font-medium tracking-widest text-primary-muted uppercase mt-2">
+            {label}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -124,3 +105,4 @@ export function Skeleton({ className = "" }: { className?: string }) {
     />
   );
 }
+

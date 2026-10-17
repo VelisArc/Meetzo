@@ -16,8 +16,13 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
+let isPushRegisteredForUid: string | null = null;
+let lastSyncedFcmToken: string | null = null;
+
 export async function registerForPushNotifications(uid: string): Promise<void> {
   if (typeof window === "undefined" || !uid) return;
+  if (isPushRegisteredForUid === uid) return;
+  isPushRegisteredForUid = uid;
 
   try {
     if (Capacitor.isNativePlatform()) {
@@ -43,8 +48,19 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
 
       PushNotifications.addListener("registration", (token) => {
         if (token?.value) {
+          const storedTokenKey = `meetzo_fcm_${uid}`;
+          const currentStored = typeof window !== "undefined" ? localStorage.getItem(storedTokenKey) : null;
+          if (token.value === currentStored || token.value === lastSyncedFcmToken) {
+            return;
+          }
+          lastSyncedFcmToken = token.value;
           updateProfile(uid, { fcmToken: token.value })
-            .catch((err) => console.error("[Push] Failed to sync fcmToken:", err));
+            .then(() => {
+              if (typeof window !== "undefined") {
+                localStorage.setItem(storedTokenKey, token.value);
+              }
+            })
+            .catch((err) => console.warn("[Push] FCM token sync skipped or throttled:", err?.message || err));
         }
       });
 

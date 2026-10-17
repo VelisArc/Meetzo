@@ -1,7 +1,10 @@
+import { MeetzoSplashScreen } from "@/components/Loading";
+
 /**
- * In native mobile app, route transitions between bottom tabs (Discover, Activity,
- * Matches, Chat, Profile) must be instant without flashing an intermediate full-page loader.
+ * Global loading state — shown during route transitions and startup.
+ * Acts as the official Meetzo brand splash screen.
  */
 export default function Loading() {
-  return null;
+  return <MeetzoSplashScreen />;
 }
+
