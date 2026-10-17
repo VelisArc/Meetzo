@@ -4,8 +4,6 @@ import type { Match, ChatMessage } from "@/types";
 
 interface AppState {
   profile: UserProfile | null;
-  discoveredProfiles: UserProfile[];
-  hasLoadedDiscover: boolean;
   matches: Match[];
   activeMatch: Match | null;
   activeMatchId: string | null;
@@ -16,9 +14,6 @@ interface AppState {
 
   setProfile: (profile: UserProfile | null) => void;
   updateProfile: (updates: Partial<UserProfile>) => void;
-  setDiscoveredProfiles: (profiles: UserProfile[]) => void;
-  removeDiscoveredProfile: (uid: string) => void;
-  setHasLoadedDiscover: (val: boolean) => void;
   setMatches: (matches: Match[]) => void;
   addMatch: (match: Match) => void;
   setActiveMatch: (match: Match | null) => void;
@@ -33,8 +28,6 @@ interface AppState {
 
 export const useAppStore = create<AppState>((set) => ({
   profile: null,
-  discoveredProfiles: [],
-  hasLoadedDiscover: false,
   matches: [],
   activeMatch: null,
   activeMatchId: null,
@@ -48,12 +41,6 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => ({
       profile: state.profile ? { ...state.profile, ...updates } : null,
     })),
-  setDiscoveredProfiles: (discoveredProfiles) => set({ discoveredProfiles, hasLoadedDiscover: true }),
-  removeDiscoveredProfile: (uid) =>
-    set((state) => ({
-      discoveredProfiles: state.discoveredProfiles.filter((p) => p.uid !== uid),
-    })),
-  setHasLoadedDiscover: (hasLoadedDiscover) => set({ hasLoadedDiscover }),
   setMatches: (matches) => set({ matches }),
   addMatch: (match) =>
     set((state) => ({
@@ -80,8 +67,6 @@ export const useAppStore = create<AppState>((set) => ({
   reset: () =>
     set({
       profile: null,
-      discoveredProfiles: [],
-      hasLoadedDiscover: false,
       matches: [],
       activeMatch: null,
       activeMatchId: null,

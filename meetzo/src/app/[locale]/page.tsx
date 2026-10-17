@@ -43,10 +43,10 @@ export default function DiscoverPage() {
   const t = useTranslations("discover");
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const { filters, seedFromProfile, setFilter } = useFiltersStore();
-  const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile, discoveredProfiles, setDiscoveredProfiles, removeDiscoveredProfile } = useAppStore();
-  const [profiles, setProfiles] = useState<UserProfile[]>(() => useAppStore.getState().discoveredProfiles || []);
-  const [loading, setLoading] = useState(() => (useAppStore.getState().discoveredProfiles || []).length === 0);
-  const [profileSeeded, setProfileSeeded] = useState(() => Boolean(useAppStore.getState().profile));
+  const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile } = useAppStore();
+  const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [profileSeeded, setProfileSeeded] = useState(false);
   // If the profile never loads (API down, network error), stop the spinner
   // after 6s and offer a retry instead of an infinite loader.
   const [profileWaitExpired, setProfileWaitExpired] = useState(false);
@@ -207,14 +207,11 @@ export default function DiscoverPage() {
       });
 
       setProfiles(filtered);
-      setDiscoveredProfiles(filtered);
     } catch {
-      if ((useAppStore.getState().discoveredProfiles || []).length === 0) {
-        setProfiles([]);
-      }
+      setProfiles([]);
     }
     setLoading(false);
-  }, [user, profileUid, planTier, filters, storeProfile, setDiscoveredProfiles]);
+  }, [user, profileUid, planTier, filters, storeProfile]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -297,11 +294,10 @@ export default function DiscoverPage() {
     }
 
     setProfiles((prev) => prev.filter((p) => p.uid !== target.uid));
-    removeDiscoveredProfile(target.uid);
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
-  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, removeDiscoveredProfile]);
+  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;
@@ -400,7 +396,7 @@ export default function DiscoverPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [complimentOpen, detailProfile]);
 
-  if (profiles.length === 0 && (authLoading || !profileSeeded || loading)) {
+  if (authLoading || !profileSeeded || loading) {
     return (
       <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
         <Loading label={t("finding")} size="lg" />
@@ -629,8 +625,8 @@ export default function DiscoverPage() {
       {matchAnimation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="text-center bg-white p-8 max-w-sm mx-4 rounded-3xl shadow-2xl">
-            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center bg-gradient-to-br from-amber-400 to-rose-500 rounded-full shadow-lg shadow-rose-500/30 p-4">
-              <img src="/icon.png?v=2" alt="Meetzo" className="w-full h-full object-contain animate-heartbeat" />
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center bg-gradient-to-br from-rose-400 to-pink-500 rounded-full shadow-lg shadow-rose-500/30">
+              <Heart size={38} className="text-white animate-pulse" fill="currentColor" />
             </div>
             <h2 className="text-2xl font-bold mb-1 text-primary">{t("itsAMatch")}</h2>
             <p className="text-xs text-primary-muted mb-4">{t("matchedWith", { name: matchedProfile?.fullName || "" })}</p>

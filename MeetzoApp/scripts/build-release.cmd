@@ -8,23 +8,17 @@ set "PATH=%NODE%;%GRADLE%;%JAVA_HOME%\bin;%PATH%"
 set "SRC=C:\Users\MANOJ\Downloads\Meetzo\MeetzoApp"
 set "BLD=C:\Users\MANOJ\AndroidBuild\mbuild"
 set "KEY_DIR=C:\Users\MANOJ\Downloads\Meetzo-release-2.13.0-keys"
-set "NEXT_TELEMETRY_DISABLED=1"
 
 echo === 1/6 Sync changed source files ===
 robocopy "%SRC%\src" "%BLD%\src" /MIR /NFL /NDL /NJH /NJS /NP >nul
 if exist "%BLD%\src\app\opengraph-image.tsx" del /f /q "%BLD%\src\app\opengraph-image.tsx"
 if exist "%BLD%\src\app\twitter-image.tsx" del /f /q "%BLD%\src\app\twitter-image.tsx"
-copy /y "%SRC%\next.config.ts" "%BLD%\next.config.ts" >nul 2>&1
 echo Sync complete.
 
 echo === 2/6 Web production export ===
 cd /d "%BLD%"
-node --max-old-space-size=2048 ./node_modules/next/dist/bin/next build --webpack
-if %ERRORLEVEL% neq 0 (
-    echo Retrying web build with fresh cache...
-    if exist "%BLD%\.next" rd /s /q "%BLD%\.next" 2>nul
-    node --max-old-space-size=2048 ./node_modules/next/dist/bin/next build --webpack
-)
+if exist "%BLD%\.next" rd /s /q "%BLD%\.next" 2>nul
+node --max-old-space-size=2560 ./node_modules/next/dist/bin/next build --webpack
 if %ERRORLEVEL% neq 0 (
     echo WEB_BUILD_FAILED=%ERRORLEVEL%
     exit /b %ERRORLEVEL%
