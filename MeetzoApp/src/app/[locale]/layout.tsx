@@ -35,7 +35,7 @@ export default async function LocaleLayout({
       <AuthProvider>
         <EmailVerifyGate>
           <OnboardingProvider>
-            <div className="flex h-full w-full overflow-hidden relative z-10">
+            <div className="flex-1 flex h-full min-h-0 w-full overflow-hidden relative z-10">
               <Navigation />
               <main className="flex-1 flex flex-col min-h-0 min-w-0 w-full max-w-full overflow-x-hidden relative bg-surface">
                 <TopBar />

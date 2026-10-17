@@ -92,6 +92,14 @@
     -webkit-tap-highlight-color: transparent;
   }
   
+  html {
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+  }
+
   body {
     background-color: var(--color-surface-muted);
     color: var(--color-primary);
@@ -100,8 +108,12 @@
     -moz-osx-font-smoothing: grayscale;
     margin: 0;
     padding: 0;
-    min-height: 100dvh;
-    min-height: 100svh;
+    height: 100%;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100vw;
     /* No global safe-area padding here on purpose: the chat composer,
        chat header and bottom tab-bar each add their own
        env(safe-area-inset-*) padding. A global body padding doubled the
@@ -111,8 +123,7 @@
     -webkit-touch-callout: none;
     overscroll-behavior-y: none;
     touch-action: manipulation;
-    overflow-x: hidden;
-    max-width: 100vw;
+    overflow: hidden;
   }
 
   button, a {

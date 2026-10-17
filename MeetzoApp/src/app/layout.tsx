@@ -34,7 +34,6 @@ export const metadata: Metadata = {
   applicationName: "Meetzo",
   icons: {
     icon: "/icon.png",
-    shortcut: "/icon.png",
     apple: "/apple-icon.png",
   },
   manifest: "/manifest.webmanifest",
@@ -46,13 +45,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable} h-full w-full`}>
-      <head>
-        <link rel="icon" href="/icon.png" />
-        <link rel="apple-touch-icon" href="/apple-icon.png" />
-        <link rel="manifest" href="/manifest.webmanifest" />
-      </head>
-      <body className="antialiased overscroll-none overflow-hidden h-full w-full bg-surface">
+    <html lang="en" className={`${inter.variable} ${playfair.variable} h-full w-full overflow-hidden`}>
+      <body className="antialiased overscroll-none overflow-hidden h-[100dvh] h-full w-full flex flex-col bg-surface m-0 p-0">
         {/* Architectural 4-column visible grid lines */}
         <div className="fixed inset-0 pointer-events-none z-0 hidden lg:block" aria-hidden="true">
           <div className="max-w-[1600px] mx-auto h-full flex justify-between px-16">

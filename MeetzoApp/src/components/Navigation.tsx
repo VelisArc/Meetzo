@@ -85,6 +85,7 @@ function NavigationInner() {
                 key={item.href}
                 href={item.href}
                 prefetch={false}
+                scroll={false}
                 className="relative flex flex-col items-center justify-center w-16 h-14 group"
               >
                 <div 

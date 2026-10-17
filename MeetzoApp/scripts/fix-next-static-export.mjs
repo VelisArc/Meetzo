@@ -44,12 +44,13 @@ function processDir(dir) {
 console.log('Fixing Next.js static export payloads for Capacitor...');
 processDir(outDir);
 
-// Ensure out/index.html is synced with out/en/index.html so Capacitor loads the full layout on startup
+// Ensure out/index.html is synced with out/en/index.html so Capacitor's WebViewLocalServer
+// serves the complete application bundle with all Next.js chunks, fonts, and styles.
 const enIndexHtml = path.join(outDir, 'en', 'index.html');
 const rootIndexHtml = path.join(outDir, 'index.html');
 if (fs.existsSync(enIndexHtml)) {
   fs.copyFileSync(enIndexHtml, rootIndexHtml);
-  console.log('[Fix] Synced out/en/index.html -> out/index.html for clean Capacitor startup');
+  console.log('[Fix] Synced out/en/index.html -> out/index.html for complete Capacitor startup');
 }
 
 console.log('Done fixing payloads.');

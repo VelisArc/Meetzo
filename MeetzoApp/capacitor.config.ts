@@ -5,6 +5,9 @@ const config: CapacitorConfig = {
   appId: 'online.meetzo.app',
   appName: 'Meetzo',
   webDir: 'out',
+  server: {
+    appStartPath: '/en/',
+  },
   plugins: {
     FirebaseAuthentication: {
       skipNativeAuth: false,
