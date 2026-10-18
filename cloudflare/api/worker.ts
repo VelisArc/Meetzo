@@ -77,7 +77,8 @@ const FREE_MATCHES_PER_MONTH = 3;
 // Free tier gets 10 normal likes per day (resets daily); premium is unlimited.
 const FREE_DAILY_LIKES = 10;
 // Free tier gets 7 Super Likes per week (strictly non-accumulating, no rollover); premium has 5/week or VIP.
-const FREE_WEEKLY_SUPER_LIKES = 7;
+// Weekly Super Like grant for paid members (Super Likes are Premium-only).
+const PAID_WEEKLY_SUPER_LIKES = 5;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
@@ -205,16 +206,19 @@ async function consumeDailyLike(db: D1Database, uid: string): Promise<number> {
 }
 const consumeLike = consumeDailyLike;
 
-// Resets a free user's Super Like quota on a weekly cycle (every 7 days).
-// Strictly non-accumulating (never rolls over or adds up).
+// Resets the weekly Super Like quota on a rolling 7-day cycle. Paid members
+// get PAID_WEEKLY_SUPER_LIKES (5) every week; free accounts always stay at 0 —
+// Super Likes are a Premium-only feature. Strictly non-accumulating (never
+// rolls over or adds up).
 async function resetWeeklySuperLikesIfDue(db: D1Database, uid: string): Promise<void> {
-  const row = await db.prepare("SELECT super_likes_remaining, super_likes_reset FROM profiles WHERE uid = ?").bind(uid).first<{ super_likes_remaining: number | null; super_likes_reset: string | null }>();
+  const row = await db.prepare("SELECT plan_tier, super_likes_remaining, super_likes_reset FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null; super_likes_remaining: number | null; super_likes_reset: string | null }>();
   if (!row) return;
   const resetAt = row.super_likes_reset ? new Date(row.super_likes_reset).getTime() : 0;
   const now = Date.now();
   if (!resetAt || now - resetAt >= WEEK_MS) {
+    const grant = row.plan_tier && row.plan_tier !== "free" ? PAID_WEEKLY_SUPER_LIKES : 0;
     await db.prepare("UPDATE profiles SET super_likes_remaining = ?, super_likes_reset = ? WHERE uid = ?")
-      .bind(FREE_WEEKLY_SUPER_LIKES, new Date().toISOString(), uid).run();
+      .bind(grant, new Date().toISOString(), uid).run();
   }
 }
 
@@ -828,7 +832,7 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     moderationStatus: isOwnerOrAdmin ? (r.moderation_status ?? "clear") : "clear",
     likesRemaining: isOwnerOrAdmin ? (r.likes_remaining ?? FREE_DAILY_LIKES) : null,
     dailyLikesReset: isOwnerOrAdmin ? r.daily_likes_reset : null,
-    superLikesRemaining: isOwnerOrAdmin ? (r.super_likes_remaining ?? (r.plan_tier && r.plan_tier !== "free" ? 5 : FREE_WEEKLY_SUPER_LIKES)) : null,
+    superLikesRemaining: isOwnerOrAdmin ? (r.plan_tier && r.plan_tier !== "free" ? (r.super_likes_remaining ?? PAID_WEEKLY_SUPER_LIKES) : 0) : null,
     superLikesReset: isOwnerOrAdmin ? r.super_likes_reset : null,
     complimentsRemaining: isOwnerOrAdmin ? (r.compliments_remaining ?? 0) : null,
     distanceKm: null as number | null,
@@ -1078,7 +1082,7 @@ export default {
         if (!existing) {
           if (snake.likes_remaining === undefined) snake.likes_remaining = FREE_DAILY_LIKES;
           if (snake.daily_likes_reset === undefined) snake.daily_likes_reset = nowIso();
-          if (snake.super_likes_remaining === undefined) snake.super_likes_remaining = FREE_WEEKLY_SUPER_LIKES;
+          if (snake.super_likes_remaining === undefined) snake.super_likes_remaining = 0; // Super Likes are Premium-only
           if (snake.super_likes_reset === undefined) snake.super_likes_reset = nowIso();
         }
 
@@ -1395,14 +1399,17 @@ export default {
         const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
         isPremium = isPremiumActive(tier);
 
-        // Super Like quota check: 7 Super Likes per week for free users
+        // Super Likes are a Premium-only feature. Paid members get 5 free
+        // Super Likes every week (plus top-up packs); free users get an
+        // upgrade prompt instead of a swipe.
         if (body.action === "super_like") {
           if (!isPremium) {
-            await resetWeeklySuperLikesIfDue(env.DB, auth.uid);
-            const quota = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
-            if ((quota?.super_likes_remaining ?? 0) <= 0) {
-              return json({ error: "No super likes available. Free tier includes 7 Super Likes per week (resets weekly). Upgrade for unlimited.", superLikesRemaining: 0 }, 403, origin);
-            }
+            return json({ error: "Super Likes are a Premium feature. Upgrade to unlock 5 Super Likes every week.", superLikesRemaining: 0 }, 403, origin);
+          }
+          await resetWeeklySuperLikesIfDue(env.DB, auth.uid);
+          const quota = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
+          if ((quota?.super_likes_remaining ?? 0) <= 0) {
+            return json({ error: "No Super Likes left this week. They refresh weekly — or grab a Super Like pack in the store.", superLikesRemaining: 0 }, 403, origin);
           }
         } else if (body.action === "like") {
           // Free users have 10 daily likes (resets daily); premium is unlimited.
@@ -1448,12 +1455,12 @@ export default {
             background(notifyTelegramMatch(env, auth.uid, body.targetUid, body.action === "super_like"), "telegram-match");
           }
 
-          if (!isPremium) {
-            if (body.action === "super_like") {
-              superLikesRemaining = await consumeSuperLike(env.DB, auth.uid);
-            } else {
-              likesRemaining = await consumeDailyLike(env.DB, auth.uid);
-            }
+          if (body.action === "super_like") {
+            // Paid-only feature: every sent Super Like decrements the weekly
+            // quota (or a top-up pack balance) server-side.
+            superLikesRemaining = await consumeSuperLike(env.DB, auth.uid);
+          } else if (!isPremium) {
+            likesRemaining = await consumeDailyLike(env.DB, auth.uid);
           }
         }
 

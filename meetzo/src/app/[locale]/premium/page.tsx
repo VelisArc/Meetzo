@@ -564,8 +564,8 @@ export default function PremiumPage() {
                   <td className="py-3 px-2 text-center text-emerald-600 font-bold bg-amber-50/50">✓ Full Access HD</td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-medium text-primary">Priority Super Likes</td>
-                  <td className="py-3 px-2 text-center text-gray-500">1 / day</td>
+                  <td className="py-3 px-3 font-medium text-primary">Super Likes (Premium)</td>
+                  <td className="py-3 px-2 text-center text-gray-400">✕ Not included</td>
                   <td className="py-3 px-2 text-center text-amber-600 font-bold bg-amber-50/50">5 / Week ⭐</td>
                 </tr>
                 <tr>

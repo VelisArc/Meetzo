@@ -349,7 +349,7 @@ export function createDefaultProfile(uid: string, email: string | null, displayN
     moderationStatus: "clear",
     likesRemaining: 10,
     dailyLikesReset: null,
-    superLikesRemaining: 7,
+    superLikesRemaining: 0,
     superLikesReset: null,
     lastSeenAt: null,
     notificationPrefs: null,

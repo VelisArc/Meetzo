@@ -290,7 +290,7 @@ export async function recordSwipe(swipe: SwipeAction): Promise<{ success: boolea
       // Limit responses are 403 with a JSON body — surface them as quotable
       // limits (free match cap, daily likes, super-like quota) instead of a
       // silent failure that leaves the swipe card stuck on screen.
-      if (/free match limit|out of daily likes|daily likes|no super likes available/i.test(body.error || "")) return { success: false, matched: false, limited: true, superLikesRemaining: body.superLikesRemaining, error: body.error };
+      if (/free match limit|out of daily likes|daily likes|super ?like/i.test(body.error || "")) return { success: false, matched: false, limited: true, superLikesRemaining: body.superLikesRemaining, error: body.error };
     } catch {
       // ignore malformed error body
     }
@@ -582,7 +582,7 @@ export async function ensureDailyLikesReset(uid: string): Promise<void> {
 export const resetWeeklyLikes = resetDailyLikes;
 export const ensureWeeklyLikesReset = ensureDailyLikesReset;
 
-export async function resetSuperLikes(uid: string, count = 7): Promise<void> {
+export async function resetSuperLikes(uid: string, count = 5): Promise<void> {
   const p = profileCache.get(uid);
   if (p) profileCache.set(uid, { ...p, superLikesRemaining: count, superLikesReset: new Date().toISOString() });
 }
@@ -593,7 +593,7 @@ export async function ensureSuperLikesReset(uid: string): Promise<void> {
   const isPaid = p.planTier !== "free";
   const resetAt = p.superLikesReset ? new Date(p.superLikesReset).getTime() : 0;
   const intervalMs = 7 * 24 * 60 * 60 * 1000;
-  const resetCount = isPaid ? 5 : 7;
+  const resetCount = isPaid ? 5 : 0;
 
   if (!resetAt || Date.now() - resetAt >= intervalMs) {
     await resetSuperLikes(uid, resetCount);

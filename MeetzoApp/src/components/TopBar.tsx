@@ -32,8 +32,17 @@ export default function TopBar() {
   // Super Like from the top bar: when already on Discover the deck reacts to
   // the custom event; from any other route we stash a flag and land on
   // Discover, which fires it as soon as the top card is ready.
+  const isSuperLikeUnlocked =
+    profile != null && profile.planTier !== "free" && profile.premiumStatus === "active";
+
   const handleSuperLikeFromMenu = () => {
     setLikesMenuOpen(false);
+    // Super Likes are Premium-only: send free users to the upgrade page
+    // instead of dispatching an intent the server now rejects.
+    if (!isSuperLikeUnlocked) {
+      router.push("/premium");
+      return;
+    }
     try { sessionStorage.setItem("meetzo_pending_super_like", "1"); } catch { /* private mode */ }
     if (pathname === "/") {
       window.dispatchEvent(new Event("meetzo-super-like"));
@@ -86,11 +95,13 @@ export default function TopBar() {
 
           {likesMenuOpen && (
             <>
-              {/* dismiss on outside tap - improved hit testing */}
-              <div 
-                className="fixed inset-0 z-[55] bg-transparent" 
-                onClick={() => setLikesMenuOpen(false)} 
-                onTouchStart={() => setLikesMenuOpen(false)}
+              {/* Dismiss on outside tap. Close on click only — closing on
+                  touchstart let the follow-up synthesized click fall through
+                  to the likes button underneath and instantly re-open the
+                  popup, which is why the menu felt impossible to close. */}
+              <div
+                className="fixed inset-0 z-[55] bg-transparent"
+                onClick={() => setLikesMenuOpen(false)}
               />
               <div
                 className="absolute right-0 top-11 z-[56] w-60 origin-top-right rounded-2xl border border-black/5 bg-white p-1.5 shadow-2xl shadow-black/10 animate-in fade-in-0 zoom-in-95 duration-150"
@@ -106,9 +117,9 @@ export default function TopBar() {
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-bold text-primary">Super Like</span>
                       <span className="block truncate text-[10px] text-primary-muted">
-                        {typeof profile?.superLikesRemaining === "number"
-                          ? `${profile.superLikesRemaining} / 7 left · Resets weekly`
-                          : "7 / 7 left · Resets weekly"}
+                        {isSuperLikeUnlocked
+                          ? `${profile?.superLikesRemaining ?? 5} / 5 left · Resets weekly`
+                          : "Premium only · Tap to unlock"}
                       </span>
                     </span>
                   </button>

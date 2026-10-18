@@ -623,7 +623,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
-          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v2.12.0</p>
+          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v2.14.0</p>
         </div>
 
         <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />

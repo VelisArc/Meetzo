@@ -150,10 +150,18 @@ export default function DiscoverPage() {
   const swipeProfile = useCallback(async (target: UserProfile, action: "like" | "pass" | "super_like") => {
     if (!user) return;
 
+    // Super Likes are a Premium-only feature (5 per week + top-up packs):
+    // free users get an upsell instead of a swipe the server would reject.
+    if (action === "super_like" && storeProfile?.planTier === "free") {
+      showSwipeError("Super Likes are a Premium feature. Upgrade to unlock 5 Super Likes every week.");
+      setDetailProfile(null);
+      return;
+    }
+
     // Zero super-like balance must never hit the server — fail fast with an
     // explicit message so the card doesn't silently stay on screen.
-    if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 7) <= 0) {
-      showSwipeError("No super likes available. Free tier includes 7 Super Likes per week (resets weekly). Upgrade for unlimited.");
+    if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 0) <= 0) {
+      showSwipeError("No Super Likes left this week. They refresh weekly — or grab a Super Like pack in the store.");
       setDetailProfile(null);
       return;
     }
@@ -166,9 +174,6 @@ export default function DiscoverPage() {
 
     if (action === "like" && storeProfile?.planTier === "free" && typeof storeProfile?.likesRemaining === "number") {
       updateStoreProfile({ likesRemaining: Math.max(0, storeProfile.likesRemaining - 1) });
-    }
-    if (action === "super_like" && storeProfile?.planTier === "free" && typeof storeProfile?.superLikesRemaining === "number") {
-      updateStoreProfile({ superLikesRemaining: Math.max(0, storeProfile.superLikesRemaining - 1) });
     }
 
     if (action === "pass") playSound("swipe_pass");
@@ -183,13 +188,17 @@ export default function DiscoverPage() {
       });
 
       if (result.limited) {
-        setLimitOpen(true);
-        setDetailProfile(null);
-        if (/no super likes available/i.test(result.error || "")) {
-          showSwipeError("No super likes available. Free tier includes 7 Super Likes per week (resets weekly). Upgrade for unlimited.");
+        if (/super ?like/i.test(result.error || "")) {
+          // Super-like limits get an inline notice only — the monthly
+          // match-limit modal copy does not apply to them.
+          showSwipeError(result.error || "No Super Likes left this week. Upgrade to keep standing out.");
+        } else {
+          setLimitOpen(true);
         }
+        setDetailProfile(null);
         return;
       }
+      if (!result.success) return;
 
       if (typeof result.likesRemaining === "number") {
         updateStoreProfile({ likesRemaining: result.likesRemaining });

@@ -126,6 +126,12 @@ export default function Navigation() {
                       <button
                         onClick={() => {
                           setLikesMenuOpen(false);
+                          // Super Likes are Premium-only: upsell free users
+                          // instead of dispatching an intent the server rejects.
+                          if (!profile || profile.planTier === "free" || profile.premiumStatus !== "active") {
+                            router.push("/premium");
+                            return;
+                          }
                           try { sessionStorage.setItem("meetzo_pending_super_like", "1"); } catch { /* private mode */ }
                           if (pathname === "/" || pathname === "") {
                             window.dispatchEvent(new Event("meetzo-super-like"));
@@ -141,9 +147,9 @@ export default function Navigation() {
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13px] font-bold text-primary">Super Like</span>
                           <span className="block truncate text-[10px] text-primary-muted">
-                            {typeof profile?.superLikesRemaining === "number"
-                              ? `${profile.superLikesRemaining} / 7 left · Resets weekly`
-                              : "7 / 7 left · Resets weekly"}
+                            {profile && profile.planTier !== "free" && profile.premiumStatus === "active"
+                              ? `${profile.superLikesRemaining ?? 5} / 5 left · Resets weekly`
+                              : "Premium only · Tap to unlock"}
                           </span>
                         </span>
                       </button>
