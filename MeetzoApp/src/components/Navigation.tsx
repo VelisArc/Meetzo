@@ -3,10 +3,11 @@
 import { useState, useEffect, Suspense } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { Link, usePathname } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { useAppStore } from "@/lib/store";
-import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings } from "lucide-react";
+import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings, Star, Eye, Zap } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import SettingsSheet from "@/components/SettingsSheet";
 
 const navItems = [
@@ -22,12 +23,14 @@ import { useAuth } from "@/components/AuthProvider";
 function NavigationInner() {
   const t = useTranslations("nav");
   const pathname = usePathname();
+  const router = useRouter();
   const filters = useFiltersStore((s) => s.filters);
   const { profile, matches, activeMatch, activeMatchId } = useAppStore();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [likesMenuOpen, setLikesMenuOpen] = useState(false);
   const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/") || pathname.endsWith("/chat");
   const isChatWindow = isChatRoute && (Boolean(activeMatch) || Boolean(activeMatchId));
 
@@ -110,6 +113,94 @@ function NavigationInner() {
           })}
         </div>
       </nav>
+
+      {/* Likes popup menu — same items as TopBar for consistency */}
+      <AnimatePresence>
+        {mounted && likesMenuOpen && (
+          <>
+            <div className="fixed inset-0 z-[55]" onClick={() => setLikesMenuOpen(false)} />
+            <motion.div
+              initial={{ opacity: 0, y: -6, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.96 }}
+              transition={{ duration: 0.15, ease: "easeOut" }}
+              className="absolute right-4 bottom-20 z-[56] w-60 origin-bottom-right rounded-2xl border border-black/5 bg-white p-1.5 shadow-2xl shadow-black/10 lg:hidden"
+            >
+              {/* Super Like */}
+              <button
+                onClick={() => {
+                  setLikesMenuOpen(false);
+                  try { sessionStorage.setItem("meetzo_pending_super_like", "1"); } catch { /* private mode */ }
+                  if (pathname === "/") {
+                    window.dispatchEvent(new Event("meetzo-super-like"));
+                  } else {
+                    router.push("/");
+                  }
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-500">
+                  <Star size={15} fill="currentColor" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-bold text-primary">Super Like</span>
+                  <span className="block truncate text-[10px] text-primary-muted">
+                    {mounted && typeof profile?.superLikesRemaining === "number"
+                      ? `${profile.superLikesRemaining} / 7 left · Resets weekly`
+                      : "7 / 7 left · Resets weekly"}
+                  </span>
+                </span>
+              </button>
+
+              {/* Daily Likes */}
+              <button
+                onClick={() => { setLikesMenuOpen(false); router.push("/premium"); }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+                  <Flame size={15} fill="currentColor" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-bold text-primary">
+                    {profile?.planTier !== "free" ? "Unlimited Daily Likes" : "Daily Likes"}
+                  </span>
+                  <span className="block text-[10px] text-primary-muted">
+                    {profile?.planTier !== "free" ? "Meetzo Premium Active" : `${profile?.likesRemaining ?? 10} / 10 left · Resets daily`}
+                  </span>
+                </span>
+              </button>
+
+              {/* See who liked you */}
+              <button
+                onClick={() => { setLikesMenuOpen(false); router.push("/activity"); }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500">
+                  <Eye size={15} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-bold text-primary">See Who Liked You</span>
+                  <span className="block text-[10px] text-primary-muted">Likes & Super Likes received</span>
+                </span>
+              </button>
+
+              {/* Unlimited likes / premium */}
+              <button
+                onClick={() => { setLikesMenuOpen(false); router.push("/premium"); }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+                  <Zap size={15} fill="currentColor" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-bold text-primary">Meetzo VIP / Premium</span>
+                  <span className="block text-[10px] text-primary-muted">Unlimited likes, rewinds & more</span>
+                </span>
+              </button>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </>
   );
 }

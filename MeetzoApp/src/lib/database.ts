@@ -573,12 +573,16 @@ export async function ensureDailyLikesReset(uid: string): Promise<void> {
   const p = profileCache.get(uid);
   if (!p || p.planTier !== "free") return;
   const resetAt = p.dailyLikesReset ? new Date(p.dailyLikesReset).getTime() : 0;
-  if (Date.now() - resetAt > 24 * 60 * 60 * 1000) {
+  if (!resetAt || Date.now() - resetAt >= 24 * 60 * 60 * 1000) {
     await resetDailyLikes(uid);
   }
 }
 
-export async function resetSuperLikes(uid: string, count: number): Promise<void> {
+// Backward-compatible aliases
+export const resetWeeklyLikes = resetDailyLikes;
+export const ensureWeeklyLikesReset = ensureDailyLikesReset;
+
+export async function resetSuperLikes(uid: string, count = 7): Promise<void> {
   const p = profileCache.get(uid);
   if (p) profileCache.set(uid, { ...p, superLikesRemaining: count, superLikesReset: new Date().toISOString() });
 }
@@ -588,10 +592,10 @@ export async function ensureSuperLikesReset(uid: string): Promise<void> {
   if (!p) return;
   const isPaid = p.planTier !== "free";
   const resetAt = p.superLikesReset ? new Date(p.superLikesReset).getTime() : 0;
-  const intervalMs = isPaid ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
-  const resetCount = isPaid ? 5 : 1;
+  const intervalMs = 7 * 24 * 60 * 60 * 1000;
+  const resetCount = isPaid ? 5 : 7;
 
-  if (Date.now() - resetAt > intervalMs) {
+  if (!resetAt || Date.now() - resetAt >= intervalMs) {
     await resetSuperLikes(uid, resetCount);
   }
 }

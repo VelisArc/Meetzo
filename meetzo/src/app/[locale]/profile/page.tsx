@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import ProfileImage from "@/components/ProfileImage";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
@@ -12,9 +13,10 @@ import {
   Camera, MapPin, Briefcase, GraduationCap, Ruler, Wine, Cigarette,
   Heart, CheckCircle, Crown, Edit3, X, Check, Dumbbell,
   Moon, Baby, Vote, Church, Globe, Star, Languages, Sparkles,
-  Loader2, Trash2, ImagePlus, ChevronDown, Search, Navigation,
+  Loader2, Trash2, ImagePlus, ChevronDown, Search, Navigation, Share2,
 } from "lucide-react";
 import { Loading } from "@/components/Loading";
+import PublicProfileView from "@/components/PublicProfileView";
 import {
   type UserProfile,
 } from "@/types/profile";
@@ -42,14 +44,17 @@ function calculateProfileStrength(p: UserProfile): { score: number; tip: string 
   return { score, tip };
 }
 
-export default function ProfilePage() {
+function ProfileContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const targetUid = searchParams.get("uid");
   const t = useTranslations("profile");
   const tp = useTranslations("premium");
   const tl = useTranslations("labels");
   const tc = useTranslations("common");
   const { user, loading: authLoading } = useAuth();
   const { profile, updateProfile: updateStore } = useAppStore();
+  const [shareCopied, setShareCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -99,11 +104,12 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const tick = () => {
-      const resetAt = profile?.dailyLikesReset ? new Date(profile.dailyLikesReset).getTime() + 24 * 60 * 60 * 1000 : Date.now();
+      const resetAt = profile?.dailyLikesReset ? new Date(profile.dailyLikesReset).getTime() + 7 * 24 * 60 * 60 * 1000 : Date.now();
       const remaining = Math.max(0, resetAt - Date.now());
-      const hours = Math.floor(remaining / 3600000);
+      const days = Math.floor(remaining / (24 * 3600000));
+      const hours = Math.floor((remaining % (24 * 3600000)) / 3600000);
       const mins = Math.floor((remaining % 3600000) / 60000);
-      setResetLabel(hours > 0 ? `${hours}h ${mins}m` : `${mins}m`);
+      setResetLabel(days > 0 ? `${days}d ${hours}h` : (hours > 0 ? `${hours}h ${mins}m` : `${mins}m`));
     };
     tick();
     const interval = setInterval(tick, 30000);
@@ -111,8 +117,9 @@ export default function ProfilePage() {
   }, [profile?.dailyLikesReset]);
 
   useEffect(() => {
+    if (targetUid) return;
     if (!authLoading && !user) router.push("/auth");
-  }, [authLoading, user, router]);
+  }, [authLoading, user, router, targetUid]);
 
   useEffect(() => {
     if (profile) setForm(profile);
@@ -260,6 +267,33 @@ export default function ProfilePage() {
     }).catch(console.error);
   }, [user, profile, updateStore]);
 
+  const handleShareProfile = async () => {
+    if (!user) return;
+    const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online").replace(/\/$/, "");
+    const shareUrl = `${shareOrigin}/en/profile?uid=${encodeURIComponent(user.uid)}`;
+    const shareData = {
+      title: `${profile?.fullName || "My Profile"} on Meetzo`,
+      text: `Check out my profile on Meetzo! ✨`,
+      url: shareUrl,
+    };
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 2000);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  // If viewing a shared public profile link
+  if (targetUid && (!user || targetUid !== user.uid)) {
+    return <PublicProfileView targetUid={targetUid} onBack={() => router.push("/")} />;
+  }
+
   if (authLoading || !profile) {
     if (loadTimedOut && !profile) {
       return (
@@ -320,6 +354,16 @@ export default function ProfilePage() {
               <Moon size={14} className={snoozed ? "text-amber-500" : "text-gray-400"} />
               <span>{snoozed ? "Snoozed" : "Snooze Discovery"}</span>
             </button>
+
+            {user && (
+              <button
+                onClick={handleShareProfile}
+                className="flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium uppercase tracking-wider rounded-xl border border-primary/15 bg-white text-primary hover:border-primary/30 transition-all shadow-sm"
+              >
+                {shareCopied ? <Check size={14} className="text-emerald-600" /> : <Share2 size={14} />}
+                <span>{shareCopied ? "Link Copied!" : "Share Profile"}</span>
+              </button>
+            )}
 
             {editing ? (
               <>
@@ -628,7 +672,7 @@ export default function ProfilePage() {
                   ) : (
                     <>
                       <span className="text-4xl font-serif text-primary">{profile.likesRemaining}</span>
-                      <span className="text-sm font-serif text-primary/40">/10</span>
+                      <span className="text-sm font-serif text-primary/40">/7</span>
                     </>
                   )}
                 </div>
@@ -1244,3 +1288,11 @@ const LANGUAGE_KEYS = [
   "swedish", "hungarian", "romanian", "bulgarian", "croatian", "slovak", "serbian",
   "danish", "norwegian",
 ];
+
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ProfileContent />
+    </Suspense>
+  );
+}

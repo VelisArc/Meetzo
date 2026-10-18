@@ -8,6 +8,7 @@
     "scripts": {
         "dev": "next dev",
         "build": "next build",
+        "postbuild": "node scripts/fix-next-static-export.mjs",
         "start": "next start",
         "lint": "eslint",
         "cleanup:auth": "node scripts/cleanup-firebase-auth.mjs",

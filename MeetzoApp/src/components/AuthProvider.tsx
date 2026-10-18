@@ -330,18 +330,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     if (!auth) throw new Error("Auth not configured");
-    await signInWithEmailAndPassword(auth, email, password);
+    setLoading(true);
+    const cred = await signInWithEmailAndPassword(auth, email, password);
+    setUser(cred.user);
+    setAuthenticated(true);
   };
 
   const signUp = async (email: string, password: string, name: string) => {
     if (!auth) throw new Error("Auth not configured");
+    setLoading(true);
     pendingSignUpName.current = name;
     const cred = await createUserWithEmailAndPassword(auth, email, password);
+    setUser(cred.user);
+    setAuthenticated(true);
     await updateProfile(cred.user, { displayName: name });
   };
 
   const signInWithGoogle = async () => {
     if (!auth || !googleProvider) throw new Error("Auth not configured");
+    setLoading(true);
     if (Capacitor.isNativePlatform()) {
       try {
         let result;
@@ -351,6 +358,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch (credErr: unknown) {
           const msg = String(credErr instanceof Error ? credErr.message : credErr || "");
           if (msg.includes("12501") || msg.toLowerCase().includes("cancel")) {
+            setLoading(false);
             return;
           }
           console.warn("Credential Manager sign in failed, trying legacy GoogleSignIn:", msg);
@@ -373,8 +381,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         const credential = GoogleAuthProvider.credential(idToken);
-        await signInWithCredential(auth, credential);
+        const cred = await signInWithCredential(auth, credential);
+        setUser(cred.user);
+        setAuthenticated(true);
       } catch (err: unknown) {
+        setLoading(false);
         const msg = String(err instanceof Error ? err.message : err || "");
         if (msg.includes("12501") || msg.toLowerCase().includes("cancel")) {
           return;
@@ -386,7 +397,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     } else {
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      setUser(cred.user);
+      setAuthenticated(true);
     }
   };
 

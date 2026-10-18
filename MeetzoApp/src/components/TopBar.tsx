@@ -74,14 +74,15 @@ export default function TopBar() {
         {/* Likes Remaining Counter — opens the like-actions popup (Super Like, likes, premium) */}
         <div className="relative">
           <button
-            className="flex items-center gap-1.5 h-9 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 rounded-full shadow-sm transition-colors"
+            className="flex items-center gap-1.5 h-9 px-2.5 sm:px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 rounded-full shadow-sm transition-colors"
             onClick={() => setLikesMenuOpen((v) => !v)}
             aria-label={t("likesLeft")}
+            title="Daily Likes (10/day)"
           >
             <Flame size={16} strokeWidth={2.5} fill="currentColor" />
             <span className="text-sm font-extrabold text-primary">
               {mounted && profile
-                ? (profile.planTier !== "free" && profile.premiumStatus === "active" ? "∞" : (profile.likesRemaining ?? 0))
+                ? (profile.planTier !== "free" && profile.premiumStatus === "active" ? "∞" : (profile.likesRemaining ?? 10))
                 : "10"}
             </span>
           </button>
@@ -110,8 +111,26 @@ export default function TopBar() {
                       <span className="block text-[13px] font-bold text-primary">Super Like</span>
                       <span className="block truncate text-[10px] text-primary-muted">
                         {mounted && typeof profile?.superLikesRemaining === "number"
-                          ? `${profile.superLikesRemaining} left · send to top Discover card`
-                          : "Stand out from the crowd"}
+                          ? `${profile.superLikesRemaining} / 7 left · Resets weekly`
+                          : "7 / 7 left · Resets weekly"}
+                      </span>
+                    </span>
+                  </button>
+
+                  {/* Daily Likes */}
+                  <button
+                    onClick={() => { setLikesMenuOpen(false); router.push("/premium"); }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+                      <Flame size={15} fill="currentColor" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-bold text-primary">
+                        {profile?.planTier !== "free" ? "Unlimited Daily Likes" : "Daily Likes"}
+                      </span>
+                      <span className="block text-[10px] text-primary-muted">
+                        {profile?.planTier !== "free" ? "Meetzo Premium Active" : `${profile?.likesRemaining ?? 10} / 10 left · Resets daily`}
                       </span>
                     </span>
                   </button>
@@ -139,8 +158,8 @@ export default function TopBar() {
                       <Zap size={15} fill="currentColor" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-bold text-primary">Unlimited Likes</span>
-                      <span className="block text-[10px] text-primary-muted">Go premium · more Super Likes</span>
+                      <span className="block text-[13px] font-bold text-primary">Meetzo VIP / Premium</span>
+                      <span className="block text-[10px] text-primary-muted">Unlimited likes, rewinds & more</span>
                     </span>
                   </button>
                 </motion.div>

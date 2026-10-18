@@ -103,9 +103,9 @@ export default function Navigation() {
               <button
                 onClick={() => setLikesMenuOpen((v) => !v)}
                 title={t("likesLeft", { count: String(profile?.likesRemaining ?? 10) })}
-                className="flex items-center gap-1.5 h-8.5 px-2.5 sm:px-3 hover:bg-amber-500/10 rounded-full transition-all duration-200 group shrink-0"
+                className="flex items-center gap-1.5 h-8.5 px-2.5 sm:px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 rounded-full transition-all duration-200 group shrink-0"
               >
-                <Flame size={13} className="text-amber-500 group-hover:scale-110 transition-transform" />
+                <Flame size={13} strokeWidth={2.5} fill="currentColor" className="group-hover:scale-110 transition-transform" />
                 <span className="text-xs font-bold text-primary leading-none">
                   {profile?.planTier !== "free" && profile?.premiumStatus === "active" ? "∞" : (profile?.likesRemaining ?? 10)}
                 </span>
@@ -142,8 +142,26 @@ export default function Navigation() {
                           <span className="block text-[13px] font-bold text-primary">Super Like</span>
                           <span className="block truncate text-[10px] text-primary-muted">
                             {typeof profile?.superLikesRemaining === "number"
-                              ? `${profile.superLikesRemaining} left · send to top Discover card`
-                              : "Stand out from the crowd"}
+                              ? `${profile.superLikesRemaining} / 7 left · Resets weekly`
+                              : "7 / 7 left · Resets weekly"}
+                          </span>
+                        </span>
+                      </button>
+
+                      {/* Daily Likes */}
+                      <button
+                        onClick={() => { setLikesMenuOpen(false); router.push("/premium"); }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+                          <Flame size={15} fill="currentColor" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-bold text-primary">
+                            {profile?.planTier !== "free" ? "Unlimited Daily Likes" : "Daily Likes"}
+                          </span>
+                          <span className="block text-[10px] text-primary-muted">
+                            {profile?.planTier !== "free" ? "Meetzo Premium Active" : `${profile?.likesRemaining ?? 10} / 10 left · Resets daily`}
                           </span>
                         </span>
                       </button>
@@ -171,8 +189,8 @@ export default function Navigation() {
                           <Zap size={15} fill="currentColor" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[13px] font-bold text-primary">Unlimited Likes</span>
-                          <span className="block text-[10px] text-primary-muted">Go premium · more Super Likes</span>
+                          <span className="block text-[13px] font-bold text-primary">Meetzo VIP / Premium</span>
+                          <span className="block text-[10px] text-primary-muted">Unlimited likes, rewinds & more</span>
                         </span>
                       </button>
                     </motion.div>

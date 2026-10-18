@@ -44,11 +44,16 @@ function processDir(dir) {
 console.log('Fixing Next.js static export payloads for Capacitor...');
 processDir(outDir);
 
-// Ensure out/index.html is synced with out/en/index.html so Capacitor's WebViewLocalServer
-// serves the complete application bundle with all Next.js chunks, fonts, and styles.
 const enIndexHtml = path.join(outDir, 'en', 'index.html');
 const rootIndexHtml = path.join(outDir, 'index.html');
-if (fs.existsSync(enIndexHtml)) {
+
+// Ensure out/index.html is synced with out/en/index.html so Capacitor's WebViewLocalServer
+// serves the complete application bundle with all Next.js chunks, fonts, and styles.
+// This is also what serves the bare `/` route now that app/page.tsx is not exported.
+if (!fs.existsSync(enIndexHtml)) {
+  console.error('[Fix] ERROR: out/en/index.html was not found — did `next build` complete?');
+  process.exitCode = 1;
+} else {
   fs.copyFileSync(enIndexHtml, rootIndexHtml);
   console.log('[Fix] Synced out/en/index.html -> out/index.html for complete Capacitor startup');
 }

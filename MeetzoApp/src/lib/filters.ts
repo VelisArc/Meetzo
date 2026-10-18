@@ -83,17 +83,33 @@ export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
   closeFilters: () => set({ isOpen: false }),
 
   hydrate: () => {
-    // No-op: persistence removed.
+    if (typeof window === "undefined") return;
+    try {
+      const stored = localStorage.getItem("meetzo-filters");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const clean = sanitizeFilters(parsed);
+        set({ filters: clean });
+      }
+    } catch {
+      // ignore corrupted storage
+    }
   },
 
   applyFilters: (filters) => {
     const clean = sanitizeFilters(filters);
     set({ filters: clean, isOpen: false });
+    if (typeof window !== "undefined") {
+      try { localStorage.setItem("meetzo-filters", JSON.stringify(clean)); } catch {}
+    }
   },
 
   setFilter: (key, value) => {
     const newFilters = sanitizeFilters({ ...get().filters, [key]: value });
     set({ filters: newFilters });
+    if (typeof window !== "undefined") {
+      try { localStorage.setItem("meetzo-filters", JSON.stringify(newFilters)); } catch {}
+    }
   },
 
   seedFromProfile: (profile) => {
@@ -107,6 +123,9 @@ export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
         ageMax: profile.ageMax ?? FILTER_AGE_MAX,
       };
       set({ filters, uid: profile.uid });
+      if (typeof window !== "undefined") {
+        try { localStorage.setItem("meetzo-filters", JSON.stringify(filters)); } catch {}
+      }
     }
   },
 
@@ -118,9 +137,16 @@ export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
       ageMax: ageMax ?? FILTER_AGE_MAX,
     };
     set({ filters, uid });
+    if (typeof window !== "undefined") {
+      try { localStorage.setItem("meetzo-filters", JSON.stringify(filters)); } catch {}
+    }
   },
 
   resetUser: () => {
     set({ uid: null, filters: defaultFilters, isOpen: false });
+    if (typeof window !== "undefined") {
+      try { localStorage.setItem("meetzo-filters", JSON.stringify(defaultFilters)); } catch {}
+    }
+  },
   },
 }));

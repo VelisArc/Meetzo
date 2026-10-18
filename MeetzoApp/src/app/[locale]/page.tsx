@@ -10,7 +10,7 @@ import { discoverProfiles, recordSwipe, getMatches, sendCompliment, ensureDailyL
 import { playSound } from "@/lib/sound";
 import SwipeCard, { type SwipeCardRef } from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
-import { Loading, MeetzoSplashScreen } from "@/components/Loading";
+import { Loading } from "@/components/Loading";
 import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 import { getApiUrl } from "@/lib/api";
@@ -152,10 +152,23 @@ export default function DiscoverPage() {
 
     // Zero super-like balance must never hit the server — fail fast with an
     // explicit message so the card doesn't silently stay on screen.
-    if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 0) <= 0) {
-      showSwipeError("No super likes available. Credits reset weekly for premium or daily on the free plan — buy a pack from the premium screen.");
+    if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 7) <= 0) {
+      showSwipeError("No super likes available. Free tier includes 7 Super Likes per week (resets weekly). Upgrade for unlimited.");
       setDetailProfile(null);
       return;
+    }
+
+    if (action === "like" && storeProfile?.planTier === "free" && (storeProfile?.likesRemaining ?? 10) <= 0) {
+      showSwipeError("You're out of daily likes. Free tier includes 10 likes per day (resets daily) — upgrade for unlimited likes.");
+      setDetailProfile(null);
+      return;
+    }
+
+    if (action === "like" && storeProfile?.planTier === "free" && typeof storeProfile?.likesRemaining === "number") {
+      updateStoreProfile({ likesRemaining: Math.max(0, storeProfile.likesRemaining - 1) });
+    }
+    if (action === "super_like" && storeProfile?.planTier === "free" && typeof storeProfile?.superLikesRemaining === "number") {
+      updateStoreProfile({ superLikesRemaining: Math.max(0, storeProfile.superLikesRemaining - 1) });
     }
 
     if (action === "pass") playSound("swipe_pass");
@@ -173,7 +186,7 @@ export default function DiscoverPage() {
         setLimitOpen(true);
         setDetailProfile(null);
         if (/no super likes available/i.test(result.error || "")) {
-          showSwipeError("No super likes available. Credits reset weekly for premium or daily on the free plan — buy a pack from the premium screen.");
+          showSwipeError("No super likes available. Free tier includes 7 Super Likes per week (resets weekly). Upgrade for unlimited.");
         }
         return;
       }
@@ -354,20 +367,23 @@ export default function DiscoverPage() {
     return () => clearTimeout(timer);
   }, [authLoading, storeProfile]);
 
-  if (authLoading || (!profileSeeded && storeProfile)) {
-    return <MeetzoSplashScreen label={t("finding")} />;
+  if (authLoading) {
+    return null;
   }
 
   // If user is not authenticated or needs onboarding, they will be redirected.
-  // Return null to prevent the Dashboard UI from flashing.
   if (!user || needsOnboarding) {
     return null;
   }
 
+  if (!profileSeeded && storeProfile) {
+    return null;
+  }
+
   if (!storeProfile && !authLoading) {
-    // Still waiting for profile to load — show Meetzo splash, not error
+    // Still waiting for profile to load — show nothing, not error
     if (!profileWaitExpired) {
-      return <MeetzoSplashScreen label={t("finding")} />;
+      return null;
     }
     return (
       <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center px-4 text-center bg-surface">

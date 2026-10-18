@@ -9,8 +9,8 @@ import GlobalFilterSheet from "@/components/GlobalFilterSheet";
 import Navigation from "@/components/Navigation";
 import TopBar from "@/components/TopBar";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
-import EmailVerifyGate from "@/components/EmailVerifyGate";
 import MainLayoutWrapper from "@/components/MainLayoutWrapper";
+import ClientOnly from "@/components/ClientOnly";
 import { routing } from "@/i18n/routing";
 
 export function generateStaticParams() {
@@ -31,9 +31,9 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
 
   return (
-    <NextIntlClientProvider>
-      <AuthProvider>
-        <EmailVerifyGate>
+    <ClientOnly>
+      <NextIntlClientProvider>
+        <AuthProvider>
           <OnboardingProvider>
             <div className="flex-1 flex h-full min-h-0 w-full overflow-hidden relative z-10">
               <Navigation />
@@ -49,8 +49,8 @@ export default async function LocaleLayout({
             <GlobalFilterSheet />
             <PwaInstallPrompt />
           </OnboardingProvider>
-        </EmailVerifyGate>
-      </AuthProvider>
-    </NextIntlClientProvider>
+        </AuthProvider>
+      </NextIntlClientProvider>
+    </ClientOnly>
   );
 }

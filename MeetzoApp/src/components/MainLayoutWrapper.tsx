@@ -12,9 +12,10 @@ function WrapperContent({ children }: { children: React.ReactNode }) {
     if (document.body) document.body.scrollTop = 0;
   }, [pathname]);
 
-  const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/") || pathname.endsWith("/chat");
-  const isAuthPage = pathname === "/auth" || pathname.startsWith("/auth/") || pathname.endsWith("/auth");
-  const isDiscoverRoute = pathname === "/" || pathname === "";
+  const normalizedPath = pathname ? pathname.replace(/^\/[a-z]{2}(\/|$)/, "/") : "/";
+  const isChatRoute = normalizedPath === "/chat" || normalizedPath.startsWith("/chat/") || normalizedPath.endsWith("/chat");
+  const isAuthPage = normalizedPath === "/auth" || normalizedPath.startsWith("/auth/") || normalizedPath.endsWith("/auth");
+  const isDiscoverRoute = normalizedPath === "/" || normalizedPath === "" || normalizedPath === "/en" || normalizedPath === "/en/";
   const isFullViewportRoute = isChatRoute || isAuthPage || isDiscoverRoute;
 
   const paddingClass = isFullViewportRoute

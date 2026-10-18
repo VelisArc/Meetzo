@@ -18,9 +18,20 @@ export default function AuthPage() {
   const t = useTranslations("auth");
   const tc = useTranslations("common");
   const tn = useTranslations("nav");
-  const { signIn, signUp, signInWithGoogle, resetPassword, getSignInMethods, linkGoogleWithPassword } = useAuth();
+  const { user, loading: authLoading, needsOnboarding, signIn, signUp, signInWithGoogle, resetPassword, getSignInMethods, linkGoogleWithPassword } = useAuth();
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
+
+  // Auto-redirect if user is already authenticated or becomes authenticated
+  useEffect(() => {
+    if (!authLoading && user) {
+      if (needsOnboarding) {
+        router.replace("/profile");
+      } else {
+        router.replace("/");
+      }
+    }
+  }, [authLoading, user, needsOnboarding, router]);
 
   // Account-linking state: when Google sign-in hits an email that already has
   // a password account, we ask for that password and link the two together so

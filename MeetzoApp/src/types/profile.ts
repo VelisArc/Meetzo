@@ -102,6 +102,8 @@ export interface UserProfile {
   superLikesReset?: string | null;
   lastSeenAt: string | null;
   notificationPrefs?: Record<string, boolean> | null;
+  icebreakerQuestion?: string | null;
+  icebreakerAnswer?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -347,7 +349,7 @@ export function createDefaultProfile(uid: string, email: string | null, displayN
     moderationStatus: "clear",
     likesRemaining: 10,
     dailyLikesReset: null,
-    superLikesRemaining: 1,
+    superLikesRemaining: 7,
     superLikesReset: null,
     lastSeenAt: null,
     notificationPrefs: null,

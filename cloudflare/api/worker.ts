@@ -74,8 +74,11 @@ const ALLOWED_ORIGINS = [
 
 // Free tier gets 3 matches per calendar month; premium is unlimited.
 const FREE_MATCHES_PER_MONTH = 3;
-// Free tier gets 10 likes per calendar day; premium is unlimited.
+// Free tier gets 10 normal likes per day (resets daily); premium is unlimited.
 const FREE_DAILY_LIKES = 10;
+// Free tier gets 7 Super Likes per week (strictly non-accumulating, no rollover); premium has 5/week or VIP.
+const FREE_WEEKLY_SUPER_LIKES = 7;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
 // Hardening layer — structured logging, request plumbing, validation helpers
@@ -184,8 +187,7 @@ function monthStartIso(): string {
   return d.toISOString();
 }
 
-// Resets a free user's daily like quota on a new calendar day.
-// Persisted so the counter is authoritative even across devices.
+// Resets a free user's daily likes quota (10 likes per day, resets every calendar day).
 async function resetDailyLikesIfDue(db: D1Database, uid: string): Promise<void> {
   const row = await db.prepare("SELECT daily_likes_reset FROM profiles WHERE uid = ?").bind(uid).first<{ daily_likes_reset: string | null }>();
   const today = new Date().toISOString().slice(0, 10);
@@ -200,6 +202,26 @@ async function consumeDailyLike(db: D1Database, uid: string): Promise<number> {
   await db.prepare("UPDATE profiles SET likes_remaining = likes_remaining - 1 WHERE uid = ? AND likes_remaining > 0").bind(uid).run();
   const row = await db.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(uid).first<{ likes_remaining: number | null }>();
   return Math.max(0, row?.likes_remaining ?? 0);
+}
+const consumeLike = consumeDailyLike;
+
+// Resets a free user's Super Like quota on a weekly cycle (every 7 days).
+// Strictly non-accumulating (never rolls over or adds up).
+async function resetWeeklySuperLikesIfDue(db: D1Database, uid: string): Promise<void> {
+  const row = await db.prepare("SELECT super_likes_remaining, super_likes_reset FROM profiles WHERE uid = ?").bind(uid).first<{ super_likes_remaining: number | null; super_likes_reset: string | null }>();
+  if (!row) return;
+  const resetAt = row.super_likes_reset ? new Date(row.super_likes_reset).getTime() : 0;
+  const now = Date.now();
+  if (!resetAt || now - resetAt >= WEEK_MS) {
+    await db.prepare("UPDATE profiles SET super_likes_remaining = ?, super_likes_reset = ? WHERE uid = ?")
+      .bind(FREE_WEEKLY_SUPER_LIKES, new Date().toISOString(), uid).run();
+  }
+}
+
+async function consumeSuperLike(db: D1Database, uid: string): Promise<number> {
+  await db.prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining - 1 WHERE uid = ? AND super_likes_remaining > 0").bind(uid).run();
+  const row = await db.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(uid).first<{ super_likes_remaining: number | null }>();
+  return Math.max(0, row?.super_likes_remaining ?? 0);
 }
 
 // Single source of truth for "does this user currently hold premium".
@@ -804,9 +826,9 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     boostActive: Boolean(r.boost_active),
     boostExpiresAt: r.boost_expires_at ?? null,
     moderationStatus: isOwnerOrAdmin ? (r.moderation_status ?? "clear") : "clear",
-    likesRemaining: isOwnerOrAdmin ? (r.likes_remaining ?? 10) : null,
+    likesRemaining: isOwnerOrAdmin ? (r.likes_remaining ?? FREE_DAILY_LIKES) : null,
     dailyLikesReset: isOwnerOrAdmin ? r.daily_likes_reset : null,
-    superLikesRemaining: isOwnerOrAdmin ? (r.super_likes_remaining ?? (r.plan_tier && r.plan_tier !== "free" ? 5 : 1)) : null,
+    superLikesRemaining: isOwnerOrAdmin ? (r.super_likes_remaining ?? (r.plan_tier && r.plan_tier !== "free" ? 5 : FREE_WEEKLY_SUPER_LIKES)) : null,
     superLikesReset: isOwnerOrAdmin ? r.super_likes_reset : null,
     complimentsRemaining: isOwnerOrAdmin ? (r.compliments_remaining ?? 0) : null,
     distanceKm: null as number | null,
@@ -893,24 +915,29 @@ export default {
       }
 
       // ── Profiles ──────────────────────────────────────────────────────
-      if (method === "GET" && path === "/api/profile") {
+      if (method === "GET" && (path === "/api/profile" || path === "/api/profile/public")) {
+        const targetUid = url.searchParams.get("uid");
         const auth = await requireAuth(request, env);
-        if (auth instanceof Response) return auth;
-        // ?uid= fetches another user's profile (activity likes/views,
-        // matches partners, chat); without it, own profile.
-        const targetUid = url.searchParams.get("uid") || auth.uid;
-        const isOwner = targetUid === auth.uid;
+        // If unauthenticated but a targetUid is provided, allow public profile viewing for share links
+        if (auth instanceof Response) {
+          if (targetUid) {
+            const pubRow = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ? AND incognito = 0").bind(targetUid).first<ProfileRow>();
+            return pubRow ? json(mapProfile(pubRow, false), 200, origin) : err("Profile not found", 404, origin);
+          }
+          return auth;
+        }
+
+        const effectiveUid = targetUid || auth.uid;
+        const isOwner = effectiveUid === auth.uid;
         if (isOwner) {
-          // Only reset likes for non-premium users
+          // Reset daily likes and weekly super likes for non-premium users
           const profile = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
           if (!isPremiumActive(profile)) {
             await resetDailyLikesIfDue(env.DB, auth.uid);
+            await resetWeeklySuperLikesIfDue(env.DB, auth.uid);
           }
         }
-        const r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(targetUid).first<ProfileRow>();
-        // Identity is the verified Firebase UID only. A legacy "merge by
-        // email" path used to copy another account's data on an email match;
-        // it was removed because it allowed cross-account hijacking.
+        const r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(effectiveUid).first<ProfileRow>();
         return r ? json(mapProfile(r, isOwner), 200, origin) : err("Profile not found", 404, origin);
       }
 
@@ -1047,8 +1074,13 @@ export default {
           if (!isPremiumActive(tier)) snake.incognito = 0;
         }
 
-        let existing = await env.DB.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ uid: string; email: string | null }>();
-        void existing; // existence is handled by the atomic upsert below
+        const existing = await env.DB.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ uid: string; email: string | null }>();
+        if (!existing) {
+          if (snake.likes_remaining === undefined) snake.likes_remaining = FREE_DAILY_LIKES;
+          if (snake.daily_likes_reset === undefined) snake.daily_likes_reset = nowIso();
+          if (snake.super_likes_remaining === undefined) snake.super_likes_remaining = FREE_WEEKLY_SUPER_LIKES;
+          if (snake.super_likes_reset === undefined) snake.super_likes_reset = nowIso();
+        }
 
         // Atomic upsert keyed on the token's uid. created_at is preserved on
         // update, updated_at refreshes. Column names come from the whitelist
@@ -1359,67 +1391,32 @@ export default {
           }
         }
 
-        if (body.action === "super_like") {
-          const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at, super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null; super_likes_remaining: number | null }>();
-          const premium = isPremiumActive(tier);
-          
-          if ((tier?.super_likes_remaining ?? 0) > 0) {
-            const spent = await env.DB.prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining - 1 WHERE uid = ? AND super_likes_remaining > 0").bind(auth.uid).run();
-            if (!spent.meta.changes) {
-              // Lost the race for the last credit — fall through to quota counting.
-              tier!.super_likes_remaining = 0;
-            } else {
-              // Credit spent — skip daily/weekly counting for this swipe.
-              await env.DB.prepare("INSERT OR IGNORE INTO swipes (swiper_uid, target_uid, action, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, body.action, new Date().toISOString()).run();
-              await env.DB.prepare("INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, 1, new Date().toISOString()).run();
-              const reciprocalFirst = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
-              let creditMatched = false;
-              if (reciprocalFirst) {
-                creditMatched = await tryCreateMatch(env, auth.uid, body.targetUid, premium);
-                if (creditMatched) {
-                  await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
-                  background(notifyTelegramMatch(env, auth.uid, body.targetUid, true), "telegram-match-superlike");
-                } else {
-                  // Monthly match cap hit AFTER the credit was spent — refund it
-                  // so the user doesn't silently lose a Super Like.
-                  await env.DB.prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining + 1 WHERE uid = ?").bind(auth.uid).run();
-                  await env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? AND target_uid = ? AND action = ?").bind(auth.uid, body.targetUid, body.action).run();
-                  await env.DB.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ?").bind(auth.uid, body.targetUid).run();
-                  const refunded = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
-                  return json({ error: "Monthly free match limit reached. Upgrade for unlimited matches", superLikesRemaining: refunded?.super_likes_remaining ?? 0 }, 403, origin);
-                }
-              }
-              const afterSpend = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
-              return json({ matched: creditMatched, superLikesRemaining: afterSpend?.super_likes_remaining ?? 0 }, 200, origin);
-            }
-          }
-          {
-            if (!premium) {
-              const today = new Date().toISOString().slice(0, 10);
-              const used = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, today).first<{ c: number }>();
-              if ((used?.c || 0) >= 1) return json({ error: "No super likes available. Free tier includes 1 Super Like per day — buy a pack or wait until tomorrow.", superLikesRemaining: 0 }, 403, origin);
-            } else {
-              const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-              const usedWeekly = await env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ? AND action = 'super_like' AND created_at >= ?").bind(auth.uid, weekAgo).first<{ c: number }>();
-              if ((usedWeekly?.c || 0) >= 5) return json({ error: "No super likes available. Weekly limit reached: 5 Super Likes per week. Buy a refill pack.", superLikesRemaining: 0 }, 403, origin);
-            }
-          }
-        }
-
-        // Free users have a finite daily like quota; premium is unlimited.
         let isPremium = false;
-        if (body.action === "like" || body.action === "super_like") {
-          const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
-          isPremium = isPremiumActive(tier);
+        const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+        isPremium = isPremiumActive(tier);
+
+        // Super Like quota check: 7 Super Likes per week for free users
+        if (body.action === "super_like") {
+          if (!isPremium) {
+            await resetWeeklySuperLikesIfDue(env.DB, auth.uid);
+            const quota = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
+            if ((quota?.super_likes_remaining ?? 0) <= 0) {
+              return json({ error: "No super likes available. Free tier includes 7 Super Likes per week (resets weekly). Upgrade for unlimited.", superLikesRemaining: 0 }, 403, origin);
+            }
+          }
+        } else if (body.action === "like") {
+          // Free users have 10 daily likes (resets daily); premium is unlimited.
           if (!isPremium) {
             await resetDailyLikesIfDue(env.DB, auth.uid);
             const quota = await env.DB.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ likes_remaining: number | null }>();
             if ((quota?.likes_remaining ?? 0) <= 0) {
-              return err("You're out of daily likes. Come back tomorrow or upgrade for unlimited likes.", 403, origin);
+              return err("You're out of daily likes. Resets tomorrow or upgrade to Meetzo Premium for unlimited likes.", 403, origin);
             }
           }
-          // Monthly free match cap: free users get 3 matches per calendar
-          // month. Checked only when the swipe would actually create a match.
+        }
+
+        // Monthly free match cap: free users get 3 matches per calendar month.
+        if (body.action === "like" || body.action === "super_like") {
           const reciprocal = await env.DB.prepare("SELECT id FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(body.targetUid, auth.uid).first();
           if (reciprocal && !isPremium) {
             const used = await freeMatchesUsedThisMonth(env.DB, auth.uid);
@@ -1433,6 +1430,7 @@ export default {
 
         let matched = false;
         let likesRemaining: number | null = null;
+        let superLikesRemaining: number | null = null;
         if (body.action === "like" || body.action === "super_like") {
           await env.DB.prepare("INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, body.action === "super_like" ? 1 : 0, new Date().toISOString()).run();
 
@@ -1440,31 +1438,29 @@ export default {
           if (reciprocal) {
             matched = await tryCreateMatch(env, auth.uid, body.targetUid, isPremium);
             if (!matched) {
-              // Undo this swipe + like so the pair can still match later —
-              // leaving them inserted would permanently dead-end the pair at
-              // the monthly cap check.
               await env.DB.batch([
                 env.DB.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ?").bind(auth.uid, body.targetUid),
                 env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? AND target_uid = ? AND action = ?").bind(auth.uid, body.targetUid, body.action),
               ]);
               return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
             }
-            // Consume both like rows — the matched user must leave the
-            // "who liked you" list (no stale accept buttons) and the like
-            // state flips to "matched".
             await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
             background(notifyTelegramMatch(env, auth.uid, body.targetUid, body.action === "super_like"), "telegram-match");
           }
+
           if (!isPremium) {
-            likesRemaining = await consumeDailyLike(env.DB, auth.uid);
+            if (body.action === "super_like") {
+              superLikesRemaining = await consumeSuperLike(env.DB, auth.uid);
+            } else {
+              likesRemaining = await consumeDailyLike(env.DB, auth.uid);
+            }
           }
         }
-        // Super Likes spent from the daily/weekly quota (no credits left)
-        // always report 0 remaining; like credits are reported when consumed.
+
         return json({
           matched,
           ...(likesRemaining !== null ? { likesRemaining } : {}),
-          ...(body.action === "super_like" ? { superLikesRemaining: 0 } : {}),
+          ...(superLikesRemaining !== null ? { superLikesRemaining } : {}),
         }, 200, origin);
       }
 
@@ -1538,7 +1534,7 @@ export default {
         }
         let likesRemaining: number | null = null;
         if (!premium && !usedCredit) {
-          likesRemaining = await consumeDailyLike(env.DB, auth.uid);
+          likesRemaining = await consumeLike(env.DB, auth.uid);
         }
         return json({ matched, id, ...(likesRemaining !== null ? { likesRemaining } : {}) }, 200, origin);
       }

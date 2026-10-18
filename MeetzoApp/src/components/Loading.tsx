@@ -10,7 +10,6 @@ const DIMS: Record<LoaderSize, { box: string; icon: number; label: string }> = {
 
 /**
  * Meetzo luxury loader: clean indeterminate indicator with primary gold/rose accent.
- * Replaces dummy heart/radar animations.
  */
 export function Loading({
   label,
@@ -50,7 +49,7 @@ export function Loading({
  */
 export function MeetzoSplashScreen({ label }: { label?: string }) {
   return (
-    <div className="flex-1 w-full h-[100dvh] flex flex-col items-center justify-center bg-surface relative z-50">
+    <div className="flex-1 w-full min-h-0 flex flex-col items-center justify-center bg-surface relative z-50 overflow-hidden py-10">
       <div className="flex flex-col items-center gap-8 -mt-20">
         {/* Animated Meetzo Wordmark */}
         <div className="animate-pulse">

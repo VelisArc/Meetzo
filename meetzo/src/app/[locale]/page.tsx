@@ -235,10 +235,23 @@ export default function DiscoverPage() {
 
     // Zero super-like balance must never hit the server — fail fast with an
     // explicit message so the card doesn't silently stay on screen.
-    if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 0) <= 0) {
-      showSwipeError("No super likes available. Credits reset weekly for premium or daily on the free plan — buy a pack from the premium screen.");
+    if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 7) <= 0) {
+      showSwipeError("No super likes available. Free tier includes 7 Super Likes per week (resets weekly). Upgrade for unlimited.");
       setDetailProfile(null);
       return;
+    }
+
+    if (action === "like" && storeProfile?.planTier === "free" && (storeProfile?.likesRemaining ?? 10) <= 0) {
+      showSwipeError("You're out of daily likes. Free tier includes 10 likes per day (resets daily) — upgrade for unlimited likes.");
+      setDetailProfile(null);
+      return;
+    }
+
+    if (action === "like" && storeProfile?.planTier === "free" && typeof storeProfile?.likesRemaining === "number") {
+      updateStoreProfile({ likesRemaining: Math.max(0, storeProfile.likesRemaining - 1) });
+    }
+    if (action === "super_like" && storeProfile?.planTier === "free" && typeof storeProfile?.superLikesRemaining === "number") {
+      updateStoreProfile({ superLikesRemaining: Math.max(0, storeProfile.superLikesRemaining - 1) });
     }
 
     if (action === "pass") playSound("swipe_pass");
@@ -256,7 +269,7 @@ export default function DiscoverPage() {
         setLimitOpen(true);
         setDetailProfile(null);
         if (/no super likes available/i.test(result.error || "")) {
-          showSwipeError("No super likes available. Credits reset weekly for premium or daily on the free plan — buy a pack from the premium screen.");
+          showSwipeError("No super likes available. Free tier includes 7 Super Likes per week (resets weekly). Upgrade for unlimited.");
         }
         return;
       }
