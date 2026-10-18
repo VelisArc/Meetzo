@@ -1,6 +1,6 @@
 {
     "name": "meetzo",
-    "version": "2.13.0",
+    "version": "2.13.1",
     "private": true,
     "engines": {
         "node": "22.x"
@@ -8,7 +8,6 @@
     "scripts": {
         "dev": "next dev",
         "build": "next build",
-        "postbuild": "node scripts/fix-next-static-export.mjs",
         "start": "next start",
         "lint": "eslint",
         "cleanup:auth": "node scripts/cleanup-firebase-auth.mjs",
@@ -18,7 +17,7 @@
         "scan:bots": "node scripts/scan-bots.mjs",
         "cleanup:bots": "node scripts/cleanup-bots.mjs",
         "sync": "npx cap sync",
-        "build:mobile": "npm run build && node scripts/fix-next-static-export.mjs && npm run sync"
+        "build:mobile": "npm run build && npm run sync"
     },
     "dependencies": {
         "@capacitor-firebase/authentication": "^7.5.0",

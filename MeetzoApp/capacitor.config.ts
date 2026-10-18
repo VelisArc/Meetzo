@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   appName: 'Meetzo',
   webDir: 'out',
   server: {
-    appStartPath: '/en/',
+    appStartPath: '/',
   },
   plugins: {
     FirebaseAuthentication: {

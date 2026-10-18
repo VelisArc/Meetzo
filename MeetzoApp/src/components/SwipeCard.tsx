@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { motion, useMotionValue, useTransform, animate, type PanInfo } from "framer-motion";
 import { MapPin, Briefcase, CheckCircle, Crown, GraduationCap, Info, ChevronRight, ChevronLeft } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
+import OptimizedImage from "@/components/OptimizedImage";
 
 export interface SwipeCardRef {
   swipe: (action: "like" | "pass" | "super_like") => void;
@@ -147,13 +148,13 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
         {/* Full Bleed Profile Photo */}
         <div className="absolute inset-0 z-0 overflow-hidden bg-[#1f1d24]">
           {currentPhoto ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <OptimizedImage
               src={currentPhoto}
               alt={profile.fullName}
-              className="w-full h-full object-cover object-center select-none pointer-events-none"
-              draggable={false}
-              loading="eager"
+              fill
+              priority={isTop}
+              sizes="100vw"
+              placeholder="blur"
             />
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center">

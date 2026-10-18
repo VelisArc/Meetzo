@@ -5,7 +5,6 @@ import { Link, useRouter, usePathname } from "@/i18n/navigation";
 import { Flame, Settings, SlidersHorizontal, Crown, Star, Eye, Zap } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { useTranslations } from "next-intl";
 
@@ -18,14 +17,9 @@ export default function TopBar() {
   const pathname = usePathname();
   const t = useTranslations("nav");
   const { user, loading: authLoading, needsOnboarding } = useAuth();
-  const [mounted, setMounted] = useState(false);
   const [likesMenuOpen, setLikesMenuOpen] = useState(false);
   const activeMatch = useAppStore((s) => s.activeMatch);
   const activeMatchId = useAppStore((s) => s.activeMatchId);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Close the likes menu whenever the route changes.
   useEffect(() => {
@@ -48,9 +42,12 @@ export default function TopBar() {
     }
   };
 
-  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding)) || isChatWindow) return null;
+  // Never render the dashboard header while auth is still resolving or for
+  // signed-out / onboarding users — otherwise the app shell flashes before
+  // the account exists (visible on every cold start).
+  if (pathname === "/auth" || authLoading || !user || needsOnboarding || isChatWindow) return null;
 
-  const activeFilterCount = mounted ? [
+  const activeFilterCount = [
     filters.gender !== "everyone" ? 1 : 0,
     Number.isFinite(filters.ageMin) && filters.ageMin > FILTER_AGE_MIN ? 1 : 0,
     Number.isFinite(filters.ageMax) && filters.ageMax < FILTER_AGE_MAX ? 1 : 0,
@@ -58,7 +55,7 @@ export default function TopBar() {
     filters.country ? 1 : 0,
     filters.verifiedOnly ? 1 : 0,
     (filters.preferences || []).length > 0 ? 1 : 0,
-  ].reduce((a, b) => a + b, 0) : 0;
+  ].reduce((a, b) => a + b, 0);
 
   return (
     <div className="lg:hidden flex items-center justify-between px-3.5 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5 shrink-0 bg-surface border-b border-black/5 relative z-50">
@@ -81,24 +78,23 @@ export default function TopBar() {
           >
             <Flame size={16} strokeWidth={2.5} fill="currentColor" />
             <span className="text-sm font-extrabold text-primary">
-              {mounted && profile
+              {profile
                 ? (profile.planTier !== "free" && profile.premiumStatus === "active" ? "∞" : (profile.likesRemaining ?? 10))
                 : "10"}
             </span>
           </button>
 
-          <AnimatePresence>
-            {mounted && likesMenuOpen && (
-              <>
-                {/* dismiss on outside tap */}
-                <div className="fixed inset-0 z-[55]" onClick={() => setLikesMenuOpen(false)} />
-                <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                  transition={{ duration: 0.15, ease: "easeOut" }}
-                  className="absolute right-0 top-11 z-[56] w-60 origin-top-right rounded-2xl border border-black/5 bg-white p-1.5 shadow-2xl shadow-black/10"
-                >
+          {likesMenuOpen && (
+            <>
+              {/* dismiss on outside tap - improved hit testing */}
+              <div 
+                className="fixed inset-0 z-[55] bg-transparent" 
+                onClick={() => setLikesMenuOpen(false)} 
+                onTouchStart={() => setLikesMenuOpen(false)}
+              />
+              <div
+                className="absolute right-0 top-11 z-[56] w-60 origin-top-right rounded-2xl border border-black/5 bg-white p-1.5 shadow-2xl shadow-black/10 animate-in fade-in-0 zoom-in-95 duration-150"
+              >
                   {/* Super Like */}
                   <button
                     onClick={handleSuperLikeFromMenu}
@@ -110,7 +106,7 @@ export default function TopBar() {
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-bold text-primary">Super Like</span>
                       <span className="block truncate text-[10px] text-primary-muted">
-                        {mounted && typeof profile?.superLikesRemaining === "number"
+                        {typeof profile?.superLikesRemaining === "number"
                           ? `${profile.superLikesRemaining} / 7 left · Resets weekly`
                           : "7 / 7 left · Resets weekly"}
                       </span>
@@ -162,10 +158,9 @@ export default function TopBar() {
                       <span className="block text-[10px] text-primary-muted">Unlimited likes, rewinds & more</span>
                     </span>
                   </button>
-                </motion.div>
-              </>
-            )}
-          </AnimatePresence>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Filter Button */}

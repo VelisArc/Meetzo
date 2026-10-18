@@ -1,13 +1,11 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
-import Image from "next/image";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { useAppStore } from "@/lib/store";
-import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings, Star, Eye, Zap } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings } from "lucide-react";
 import SettingsSheet from "@/components/SettingsSheet";
 
 const navItems = [
@@ -28,14 +26,22 @@ function NavigationInner() {
   const { profile, matches, activeMatch, activeMatchId } = useAppStore();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
-  const [likesMenuOpen, setLikesMenuOpen] = useState(false);
   const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/") || pathname.endsWith("/chat");
   const isChatWindow = isChatRoute && (Boolean(activeMatch) || Boolean(activeMatchId));
 
+  // The layout keeps Navigation mounted while signed out (it renders null),
+  // so the sheet's open state survived a logout → login round-trip and the
+  // Settings sheet re-opened by itself right after the next sign-in. Reset it
+  // during render whenever the signed-in account changes — no stale flash.
+  const authUid = user?.uid ?? null;
+  const prevAuthUidRef = useRef<string | null>(null);
+  if (prevAuthUidRef.current !== authUid) {
+    prevAuthUidRef.current = authUid;
+    if (settingsOpen) setSettingsOpen(false);
+  }
+
   useEffect(() => {
-    setMounted(true);
     const handleOpenSettings = () => setSettingsOpen(true);
     window.addEventListener("open-settings", handleOpenSettings);
 
@@ -56,9 +62,12 @@ function NavigationInner() {
     };
   }, []);
 
-  if (pathname === "/auth" || (!authLoading && (!user || needsOnboarding))) return null;
+  // Never render the dashboard nav (or its settings sheet) while auth is
+  // still resolving or for signed-out / onboarding users — the shell must not
+  // flash on app open before the account exists.
+  if (pathname === "/auth" || authLoading || !user || needsOnboarding) return null;
 
-  const activeFilterCount = mounted ? [
+  const activeFilterCount = [
     filters.gender !== "everyone" ? 1 : 0,
     Number.isFinite(filters.ageMin) && filters.ageMin > FILTER_AGE_MIN ? 1 : 0,
     Number.isFinite(filters.ageMax) && filters.ageMax < FILTER_AGE_MAX ? 1 : 0,
@@ -66,9 +75,9 @@ function NavigationInner() {
     filters.country ? 1 : 0,
     filters.verifiedOnly ? 1 : 0,
     (filters.preferences || []).length > 0 ? 1 : 0,
-  ].reduce((a, b) => a + b, 0) : 0;
+  ].reduce((a, b) => a + b, 0);
 
-  const unreadMatchesCount = mounted ? matches.filter((m) => (m.unreadBy || []).includes(profile?.uid || "")).length : 0;
+  const unreadMatchesCount = matches.filter((m) => (m.unreadBy || []).includes(profile?.uid || "")).length;
 
   return (
     <>
@@ -114,93 +123,7 @@ function NavigationInner() {
         </div>
       </nav>
 
-      {/* Likes popup menu — same items as TopBar for consistency */}
-      <AnimatePresence>
-        {mounted && likesMenuOpen && (
-          <>
-            <div className="fixed inset-0 z-[55]" onClick={() => setLikesMenuOpen(false)} />
-            <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.96 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
-              className="absolute right-4 bottom-20 z-[56] w-60 origin-bottom-right rounded-2xl border border-black/5 bg-white p-1.5 shadow-2xl shadow-black/10 lg:hidden"
-            >
-              {/* Super Like */}
-              <button
-                onClick={() => {
-                  setLikesMenuOpen(false);
-                  try { sessionStorage.setItem("meetzo_pending_super_like", "1"); } catch { /* private mode */ }
-                  if (pathname === "/") {
-                    window.dispatchEvent(new Event("meetzo-super-like"));
-                  } else {
-                    router.push("/");
-                  }
-                }}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-500">
-                  <Star size={15} fill="currentColor" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-bold text-primary">Super Like</span>
-                  <span className="block truncate text-[10px] text-primary-muted">
-                    {mounted && typeof profile?.superLikesRemaining === "number"
-                      ? `${profile.superLikesRemaining} / 7 left · Resets weekly`
-                      : "7 / 7 left · Resets weekly"}
-                  </span>
-                </span>
-              </button>
-
-              {/* Daily Likes */}
-              <button
-                onClick={() => { setLikesMenuOpen(false); router.push("/premium"); }}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
-                  <Flame size={15} fill="currentColor" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-bold text-primary">
-                    {profile?.planTier !== "free" ? "Unlimited Daily Likes" : "Daily Likes"}
-                  </span>
-                  <span className="block text-[10px] text-primary-muted">
-                    {profile?.planTier !== "free" ? "Meetzo Premium Active" : `${profile?.likesRemaining ?? 10} / 10 left · Resets daily`}
-                  </span>
-                </span>
-              </button>
-
-              {/* See who liked you */}
-              <button
-                onClick={() => { setLikesMenuOpen(false); router.push("/activity"); }}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500">
-                  <Eye size={15} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-bold text-primary">See Who Liked You</span>
-                  <span className="block text-[10px] text-primary-muted">Likes & Super Likes received</span>
-                </span>
-              </button>
-
-              {/* Unlimited likes / premium */}
-              <button
-                onClick={() => { setLikesMenuOpen(false); router.push("/premium"); }}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600">
-                  <Zap size={15} fill="currentColor" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-bold text-primary">Meetzo VIP / Premium</span>
-                  <span className="block text-[10px] text-primary-muted">Unlimited likes, rewinds & more</span>
-                </span>
-              </button>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      {/* Likes popup removed — use TopBar popup instead (causes hydration mismatch in Navigation) */}
     </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { Loading } from "@/components/Loading";
+import { Loading as LoadingComponent } from "@/components/Loading";
 
 export default function Loading() {
-  return <Loading fullScreen label="Loading…" />;
+  return <LoadingComponent fullScreen label="Loading…" />;
 }

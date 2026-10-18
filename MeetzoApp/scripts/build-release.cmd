@@ -24,21 +24,14 @@ if %ERRORLEVEL% neq 0 (
     exit /b %ERRORLEVEL%
 )
 
-echo === 3/6 Static export payload fix ===
-node scripts/fix-next-static-export.mjs
-if %ERRORLEVEL% neq 0 (
-    echo EXPORT_FIX_FAILED=%ERRORLEVEL%
-    exit /b %ERRORLEVEL%
-)
-
-echo === 4/6 Capacitor sync android ===
+echo === 3/6 Capacitor sync android ===
 call npx.cmd cap sync android
 if %ERRORLEVEL% neq 0 (
     echo CAP_SYNC_FAILED=%ERRORLEVEL%
     exit /b %ERRORLEVEL%
 )
 
-echo === 5/6 Gradle assembleRelease (Signed) ===
+echo === 4/6 Gradle assembleRelease (Signed) ===
 cd /d "%BLD%\android"
 set "MEETZO_KEYSTORE_FILE=%KEY_DIR%\meetzo-play-upload-v2.jks"
 set "MEETZO_KEYSTORE_PASSWORD=gSCJyDXXHKivBvqqkuwZ"
@@ -50,15 +43,15 @@ if %ERRORLEVEL% neq 0 (
     exit /b %ERRORLEVEL%
 )
 
-echo === 6/6 Gradle bundleRelease (Signed) ===
+echo === 5/6 Gradle bundleRelease (Signed) ===
 call gradle.bat bundleRelease --no-daemon --max-workers=1 --console=plain -Dorg.gradle.vfs.watch=false "-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC"
 if %ERRORLEVEL% neq 0 (
     echo BUNDLE_RELEASE_FAILED=%ERRORLEVEL%
     exit /b %ERRORLEVEL%
 )
 
-echo === 7/7 Copy artifacts to release folder ===
-copy /y "%BLD%\android\app\build\outputs\apk\release\app-release.apk" "%KEY_DIR%\meetzo-release-20261016.apk"
-copy /y "%BLD%\android\app\build\outputs\bundle\release\app-release.aab" "%KEY_DIR%\meetzo-release-20261016.aab"
+echo === 6/6 Copy artifacts to release folder ===
+copy /y "%BLD%\android\app\build\outputs\apk\release\app-release.apk" "%KEY_DIR%\meetzo-release-20261018.apk"
+copy /y "%BLD%\android\app\build\outputs\bundle\release\app-release.aab" "%KEY_DIR%\meetzo-release-20261018.aab"
 
 echo === ALL BUILDS COMPLETED SUCCESSFULLY ===

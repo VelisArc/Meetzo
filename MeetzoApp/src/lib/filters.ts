@@ -148,5 +148,4 @@ export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
       try { localStorage.setItem("meetzo-filters", JSON.stringify(defaultFilters)); } catch {}
     }
   },
-  },
 }));
