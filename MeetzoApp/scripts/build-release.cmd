@@ -37,14 +37,14 @@ set "MEETZO_KEYSTORE_FILE=%KEY_DIR%\meetzo-play-upload-v2.jks"
 set "MEETZO_KEYSTORE_PASSWORD=gSCJyDXXHKivBvqqkuwZ"
 set "MEETZO_KEY_ALIAS=meetzo-upload"
 set "MEETZO_KEY_PASSWORD=gSCJyDXXHKivBvqqkuwZ"
-call gradle.bat assembleRelease --no-daemon --max-workers=1 --console=plain -Dorg.gradle.vfs.watch=false "-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC"
+call gradle.bat assembleRelease --no-daemon --max-workers=1 --console=plain -Dorg.gradle.vfs.watch=false "-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m -XX:+UseSerialGC"
 if %ERRORLEVEL% neq 0 (
     echo ASSEMBLE_RELEASE_FAILED=%ERRORLEVEL%
     exit /b %ERRORLEVEL%
 )
 
 echo === 5/6 Gradle bundleRelease (Signed) ===
-call gradle.bat bundleRelease --no-daemon --max-workers=1 --console=plain -Dorg.gradle.vfs.watch=false "-Dorg.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC"
+call gradle.bat bundleRelease --no-daemon --max-workers=1 --console=plain -Dorg.gradle.vfs.watch=false "-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m -XX:+UseSerialGC"
 if %ERRORLEVEL% neq 0 (
     echo BUNDLE_RELEASE_FAILED=%ERRORLEVEL%
     exit /b %ERRORLEVEL%
