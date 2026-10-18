@@ -46,6 +46,7 @@ import {
   ensureIdToken,
   getLinkedProfile,
   unlinkStaleTelegram,
+  disconnectTelegram,
   queueChatMessage,
   getPendingMessages,
   markMessagesDelivered,
@@ -203,7 +204,9 @@ async function partnerPresence(
   if (contact?.telegramId) {
     const partnerState = await getBotState(contact.telegramId).catch(() => null);
     botSeen = partnerState?.lastBotSeen;
-    chatId = partnerState?.chatId;
+    // A chat that logged out must not receive live relays or show as
+    // "chatting now" — treat it like the bot was never opened (queue instead).
+    chatId = partnerState?.loggedOut ? undefined : partnerState?.chatId;
   }
   return {
     line: presenceLine(botSeen, prof?.lastSeenAt),
@@ -530,6 +533,13 @@ async function handleCommand(
       state.draft = undefined;
       state.loggedOut = true;
       await setBotState(tid, state);
+      // Also clear profiles.telegram_id here. The match + chat notification
+      // workers resolve their target chat from that column, so a state-only
+      // logout would keep paging this chat. Best-effort: state.loggedOut
+      // already gates notifications on its own.
+      try {
+        await disconnectTelegram(tid);
+      } catch { /* best-effort */ }
       await sendMessage(chatId, "👋 Logged out on this chat. Your profile is safe — send /start anytime to come back.", removeKeyboard());
       return;
     }
@@ -1994,10 +2004,11 @@ async function celebrateMatch(chatId: number, state: BotState, partnerUid: strin
     await sendMessage(chatId, textA, chatButtons);
   }
 
-  // Notify the other side inside THEIR Telegram chat, if they use the bot.
+  // Notify the other side inside THEIR Telegram chat, if they use the bot
+  // and haven't logged out of it.
   if (partnerContact.found && partnerContact.telegramId) {
     const bState = await getBotState(partnerContact.telegramId);
-    if (bState.chatId) {
+    if (bState.chatId && !bState.loggedOut) {
       const linkForB = contactLink(myContact);
       const textB =
         `${isSuper ? "⭐💘" : "🎉"} *It's a match${isSuper ? " (Super Like!)" : ""}!*\n\n*${me?.fullName || "Someone"}* liked you back.\n\n` +

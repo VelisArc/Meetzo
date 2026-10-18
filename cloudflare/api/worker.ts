@@ -545,8 +545,10 @@ async function notifyTelegramMatch(env: Env, uidA: string, uidB: string, isSuper
     ).bind(uidA, uidB).all<{ uid: string; state: string }>();
     for (const link of rows(links)) {
       try {
-        const state = JSON.parse(link.state) as { chatId?: number };
-        if (typeof state.chatId === "number") chatByUid.set(link.uid, state.chatId);
+        // Respect /logout: a chat that explicitly logged out must never get
+        // match pages, even if a stale profile link still exists.
+        const state = JSON.parse(link.state) as { chatId?: number; loggedOut?: boolean };
+        if (typeof state.chatId === "number" && state.loggedOut !== true) chatByUid.set(link.uid, state.chatId);
       } catch { /* ignore malformed state */ }
     }
 
@@ -2005,13 +2007,20 @@ export default {
       // Clear a stale Telegram link from every account except one. Used
       // when the owner of a Telegram id proves email ownership (OTP) of
       // another account and moves the link — one Telegram id, one account.
+      // Without exceptUid this is a full disconnect (bot /logout): the link
+      // is cleared on every account so the match + chat notification paths
+      // can never resolve this chat again.
       if (method === "POST" && path === "/api/internal/telegram-unlink") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const body = (await request.json()) as { telegramId?: string; exceptUid?: string };
         const telegramId = (body.telegramId || "").trim();
         const exceptUid = (body.exceptUid || "").trim();
-        if (!telegramId || !exceptUid) return err("telegramId and exceptUid required", 400, origin);
-        await env.DB.prepare("UPDATE profiles SET telegram_id = NULL, telegram_username = NULL, telegram_visible = 1 WHERE telegram_id = ? AND uid != ?").bind(telegramId, exceptUid).run();
+        if (!telegramId) return err("telegramId required", 400, origin);
+        if (exceptUid) {
+          await env.DB.prepare("UPDATE profiles SET telegram_id = NULL, telegram_username = NULL, telegram_visible = 1 WHERE telegram_id = ? AND uid != ?").bind(telegramId, exceptUid).run();
+        } else {
+          await env.DB.prepare("UPDATE profiles SET telegram_id = NULL, telegram_username = NULL, telegram_visible = 1 WHERE telegram_id = ?").bind(telegramId).run();
+        }
         return json({ ok: true }, 200, origin);
       }
 
@@ -2080,8 +2089,9 @@ export default {
           const st = await env.DB.prepare("SELECT state FROM telegram_state WHERE telegram_id = ?").bind(prof.telegram_id).first<{ state: string }>();
           if (st) {
             try {
-              const parsed = JSON.parse(st.state) as { chatId?: number };
-              if (typeof parsed.chatId === "number") chatId = parsed.chatId;
+              // /logout must silence "sent you a message" pages too.
+              const parsed = JSON.parse(st.state) as { chatId?: number; loggedOut?: boolean };
+              if (typeof parsed.chatId === "number" && parsed.loggedOut !== true) chatId = parsed.chatId;
             } catch { /* ignore malformed state */ }
           }
         }

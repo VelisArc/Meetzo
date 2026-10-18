@@ -17,12 +17,12 @@ import { disconnectSocket } from "@/lib/socket";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
 import { getApiUrl } from "@/lib/api";
-import { openPolicy } from "@/lib/external";
+import { openExternal, openPolicy } from "@/lib/external";
 import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
   Heart, Star, Zap, Megaphone, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye,
+  RotateCcw, Flag, UserX, Eye, Send, Globe,
 } from "lucide-react";
 
 const DEFAULT_NOTIFICATION_PREFS: Record<string, boolean> = {
@@ -615,6 +615,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
               <RowLink icon={MessageCircle} label={t("feedback")} onClick={() => setFeedbackOpen(true)} />
               <RowLink icon={Scale} label={t("appeal")} onClick={() => { onClose(); router.push("/appeal"); }} />
+              <RowLink icon={Send} label={t("telegramBot")} desc="@MeetzoExclusiveBot" onClick={() => { onClose(); void openExternal("https://t.me/MeetzoExclusiveBot"); }} />
+              <RowLink icon={Globe} label={t("website")} desc="meetzo.online" onClick={() => { onClose(); void openExternal("https://www.meetzo.online"); }} />
               <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); void openPolicy(locale, "safety"); }} />
               <RowLink icon={FileText} label={t("guidelines")} onClick={() => { onClose(); void openPolicy(locale, "guidelines"); }} />
               <RowLink icon={FileText} label={t("terms")} onClick={() => { onClose(); void openPolicy(locale, "terms"); }} />
@@ -625,7 +627,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
-          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v2.14.0</p>
+          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v2.14.1</p>
         </div>
 
         <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />

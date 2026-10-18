@@ -434,3 +434,16 @@ export async function unlinkStaleTelegram(telegramId: string, exceptUid: string)
   });
   if (!res.ok) throw new Error(`Unlink failed (${res.status})`);
 }
+
+// Fully unlink a Telegram chat from its Meetzo account (bot /logout). The
+// match + chat notification workers resolve their target chat from
+// profiles.telegram_id, so a session-only logout would keep paging the chat
+// with "it's a match" / "sent you a message" until the link is cleared here.
+export async function disconnectTelegram(telegramId: string): Promise<void> {
+  const res = await internalFetch("/api/internal/telegram-unlink", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ telegramId }),
+  });
+  if (!res.ok) throw new Error(`Disconnect failed (${res.status})`);
+}

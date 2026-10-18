@@ -20,7 +20,7 @@ import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
   Heart, Star, Zap, Megaphone, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye, Download,
+  RotateCcw, Flag, UserX, Eye, Download, Send,
 } from "lucide-react";
 import { PWA_OPEN_EVENT } from "@/components/PwaInstallPrompt";
 
@@ -613,6 +613,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               />
               <RowLink icon={MessageCircle} label={t("feedback")} onClick={() => setFeedbackOpen(true)} />
               <RowLink icon={Scale} label={t("appeal")} onClick={() => { onClose(); router.push("/appeal"); }} />
+              <RowLink icon={Send} label={t("telegramBot")} desc="@MeetzoExclusiveBot" onClick={() => { onClose(); window.open("https://t.me/MeetzoExclusiveBot", "_blank", "noopener,noreferrer"); }} />
               <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); router.push("/safety"); }} />
               <RowLink icon={FileText} label={t("guidelines")} onClick={() => { onClose(); router.push("/guidelines"); }} />
               <RowLink icon={FileText} label={t("terms")} onClick={() => { onClose(); router.push("/terms"); }} />
@@ -623,7 +624,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
-          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v2.14.0</p>
+          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v2.14.1</p>
         </div>
 
         <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
