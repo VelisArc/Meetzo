@@ -54,7 +54,7 @@ export default function TopBar() {
   // Never render the dashboard header while auth is still resolving or for
   // signed-out / onboarding users — otherwise the app shell flashes before
   // the account exists (visible on every cold start).
-  if (pathname === "/auth" || authLoading || !user || needsOnboarding || isChatWindow) return null;
+  if (pathname === "/auth" || pathname === "/admin" || authLoading || !user || needsOnboarding || isChatWindow) return null;
 
   const activeFilterCount = [
     filters.gender !== "everyone" ? 1 : 0,

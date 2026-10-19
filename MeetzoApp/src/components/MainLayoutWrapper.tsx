@@ -17,8 +17,11 @@ function WrapperContent({ children }: { children: React.ReactNode }) {
   const isAuthPage = normalizedPath === "/auth" || normalizedPath.startsWith("/auth/") || normalizedPath.endsWith("/auth");
   const isDiscoverRoute = normalizedPath === "/" || normalizedPath === "" || normalizedPath === "/en" || normalizedPath === "/en/";
   const isFullViewportRoute = isChatRoute || isAuthPage || isDiscoverRoute;
+  // The admin console hides the bottom nav and handles its own safe-area
+  // padding, so the shell's nav spacer must not be applied there.
+  const isAdminRoute = normalizedPath === "/admin" || normalizedPath.startsWith("/admin/");
 
-  const paddingClass = isFullViewportRoute
+  const paddingClass = isFullViewportRoute || isAdminRoute
     ? "" 
     : "pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0";
 

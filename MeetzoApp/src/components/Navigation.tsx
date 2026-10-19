@@ -65,7 +65,7 @@ function NavigationInner() {
   // Never render the dashboard nav (or its settings sheet) while auth is
   // still resolving or for signed-out / onboarding users — the shell must not
   // flash on app open before the account exists.
-  if (pathname === "/auth" || authLoading || !user || needsOnboarding) return null;
+  if (pathname === "/auth" || pathname === "/admin" || authLoading || !user || needsOnboarding) return null;
 
   const activeFilterCount = [
     filters.gender !== "everyone" ? 1 : 0,

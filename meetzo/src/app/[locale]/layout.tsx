@@ -10,6 +10,7 @@ import OnboardingModal from "@/components/onboarding/OnboardingModal";
 import OnboardingTrigger from "@/components/onboarding/OnboardingTrigger";
 import GlobalFilterSheet from "@/components/GlobalFilterSheet";
 import Navigation from "@/components/Navigation";
+import ShellMain from "@/components/ShellMain";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 import EmailVerifyGate from "@/components/EmailVerifyGate";
 import { routing } from "@/i18n/routing";
@@ -243,11 +244,7 @@ export default async function RootLayout({
               <OnboardingProvider>
                 <div className="flex h-[100dvh] w-full overflow-hidden relative z-10">
                   <Navigation />
-                  <main className="flex-1 flex flex-col min-h-0 pt-16 pb-16 lg:pb-0 relative">
-                    <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
-                      {children}
-                    </div>
-                  </main>
+                  <ShellMain>{children}</ShellMain>
                 </div>
                 <OnboardingModal />
                 <OnboardingTrigger />

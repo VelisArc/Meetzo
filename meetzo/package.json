@@ -1,6 +1,6 @@
 {
   "name": "meetzo",
-  "version": "2.14.2",
+  "version": "2.15.0",
   "private": true,
   "overrides": {
     "postcss": "8.5.26",
