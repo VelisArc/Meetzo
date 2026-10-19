@@ -27,11 +27,12 @@ export default function DiscoverPage() {
   const [loading, setLoading] = useState(true);
   const [profileSeeded, setProfileSeeded] = useState(false);
   // If the profile never loads (API down, network error), stop the spinner
-  // after 6s and offer a retry instead of an infinite loader.
+  // after 12s (background auto-retries run meanwhile) and offer a retry
+  // instead of an infinite loader.
   const [profileWaitExpired, setProfileWaitExpired] = useState(false);
   useEffect(() => {
     if (authLoading || storeProfile) { setProfileWaitExpired(false); return; }
-    const timer = setTimeout(() => setProfileWaitExpired(true), 6000);
+    const timer = setTimeout(() => setProfileWaitExpired(true), 12000);
     return () => clearTimeout(timer);
   }, [authLoading, storeProfile]);
   const hasProfilesRef = useRef(false);
@@ -220,7 +221,7 @@ export default function DiscoverPage() {
     let cancelled = false;
     (async () => {
       try {
-        const data = await getProfile(sharedUid);
+        const data = await getProfile(sharedUid, true);
         if (cancelled) return;
         if (data?.uid) setSharedProfile(data);
         else setSharedLookupFailed(true);

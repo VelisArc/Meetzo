@@ -95,7 +95,50 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
 // Profile CRUD — via Cloudflare Worker API
 // ---------------------------------------------------------------------------
 
-const profileCache = new Map<string, UserProfile>();
+// Last-known profile per uid, mirrored into localStorage. A cold start on a
+// slow or flaky network renders instantly from this cache instead of falling
+// into the "Connection Error" screen; fresh data still arrives via the
+// network fetch (getProfile + background refresh) and the listener registry.
+const PROFILE_CACHE_PREFIX = "meetzo.profile.";
+
+class PersistentProfileCache extends Map<string, UserProfile> {
+  override set(uid: string, profile: UserProfile): this {
+    try {
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(PROFILE_CACHE_PREFIX + uid, JSON.stringify(profile));
+      }
+    } catch {
+      // Storage full/blocked — keep the in-memory cache only.
+    }
+    return super.set(uid, profile);
+  }
+
+  override get(uid: string): UserProfile | undefined {
+    const hit = super.get(uid);
+    if (hit) return hit;
+    try {
+      if (typeof window !== "undefined") {
+        const raw = window.localStorage.getItem(PROFILE_CACHE_PREFIX + uid);
+        if (raw) {
+          const profile = JSON.parse(raw) as UserProfile;
+          if (profile && profile.uid === uid) {
+            super.set(uid, profile);
+            return profile;
+          }
+        }
+      }
+    } catch {
+      // Corrupt entry — ignore and fall through to the network.
+    }
+    return undefined;
+  }
+
+  override has(uid: string): boolean {
+    return super.has(uid) || this.get(uid) !== undefined;
+  }
+}
+
+const profileCache = new PersistentProfileCache();
 type ProfileListener = (profile: UserProfile | null) => void;
 type MatchesListener = (matches: Match[]) => void;
 const profileListeners = new Map<string, Set<ProfileListener>>();

@@ -165,7 +165,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/health") {
-      return json({ ok: true, service: "meetzo-chat-edge", version: "2.17.0" });
+      return json({ ok: true, service: "meetzo-chat-edge", version: "2.17.1" });
     }
 
     // Internal, server-to-server live stats for the admin console. Guarded by
@@ -184,7 +184,7 @@ export default {
         if (!res.ok || typeof stats.sockets !== "number") {
           return json({ ok: false, error: "stats unavailable" });
         }
-        return json({ ok: true, service: "meetzo-chat-edge", version: "2.17.0", ...stats });
+        return json({ ok: true, service: "meetzo-chat-edge", version: "2.17.1", ...stats });
       } catch {
         return json({ ok: false, error: "unavailable" });
       }

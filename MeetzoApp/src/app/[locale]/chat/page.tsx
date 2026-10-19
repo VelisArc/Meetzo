@@ -82,7 +82,7 @@ function ChatContent() {
           .filter((uid): uid is string => Boolean(uid))
       )
     );
-    const profiles = await Promise.all(partnerUids.map((uid) => getProfile(uid)));
+    const profiles = await Promise.all(partnerUids.map((uid) => getProfile(uid, true)));
     const map = new Map<string, UserProfile>();
     partnerUids.forEach((uid, index) => {
       const p = profiles[index];

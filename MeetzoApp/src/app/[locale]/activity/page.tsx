@@ -109,7 +109,7 @@ export default function ActivityPage() {
         complimentRows.forEach((c) => neededUids.add(c.sent ? c.toUid : c.fromUid));
 
         const profilesArray = await Promise.all(Array.from(neededUids).map(async (uid) => {
-          const p = await getProfile(uid);
+          const p = await getProfile(uid, true);
           return [uid, p] as const;
         }));
 

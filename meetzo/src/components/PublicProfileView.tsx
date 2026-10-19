@@ -41,7 +41,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
       try {
         // Fetched through database.ts (apiFetch → API worker). /api/profile
         // does not exist on the site origin, so a same-origin fetch 404s.
-        const data = await getProfile(targetUid);
+        const data = await getProfile(targetUid, true);
         if (cancelled) return;
         if (data?.uid) {
           setProfile(data);

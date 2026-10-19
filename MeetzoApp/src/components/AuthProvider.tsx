@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "@/i18n/navigation";
 import { auth, isFirebaseConfigured, signInWithEmailAndPassword, createUserWithEmailAndPassword, firebaseSignOut, signInWithPopup, googleProvider, updateProfile, sendEmailVerification, sendPasswordResetEmail, fetchSignInMethodsForEmail, signInWithCredential, linkWithCredential, EmailAuthProvider, reauthenticateWithCredential, updatePassword, GoogleAuthProvider, type User, type AuthCredential } from "@/lib/firebase";
 import { useAppStore } from "@/lib/store";
-import { createDefaultProfile } from "@/types/profile";
+import { createDefaultProfile, type UserProfile } from "@/types/profile";
 
 import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos } from "@/lib/database";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
@@ -230,12 +230,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (firebaseUser) {
         try {
-          // Store ID token for API calls
-          const token = await firebaseUser.getIdToken();
-          setIdToken(token);
+          // Store ID token for API calls (best-effort — offline must not block)
+          try {
+            const token = await firebaseUser.getIdToken();
+            setIdToken(token);
+          } catch (tokenErr) {
+            console.error("ID token fetch failed:", tokenErr);
+          }
 
-          let profile = await getProfile(firebaseUser.uid);
-          if (!profile) {
+          // Fetch the profile, or create the default record on first sign-in.
+          // createProfile keeps a local copy, so this only throws when the
+          // network is unreachable AND no cached profile exists yet.
+          const loadOrCreateProfile = async (): Promise<UserProfile> => {
+            const existing = await getProfile(firebaseUser.uid);
+            if (existing) return existing;
             const pending = loadPendingProfile(firebaseUser.uid);
             const displayName = pending?.fullName || pendingSignUpName.current || firebaseUser.displayName;
             const newProfile = createDefaultProfile(
@@ -248,49 +256,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
             await createProfile(newProfile);
             pendingSignUpName.current = null;
-            profile = newProfile;
-          }
-          setProfile(profile);
+            return newProfile;
+          };
 
-          // Persist the Firebase email so the admin console can reach users.
-          if (firebaseUser.email && profile.email !== firebaseUser.email) {
-            updateProfileDb(firebaseUser.uid, { email: firebaseUser.email }).catch(() => {});
-          }
-
-          // Best-effort push notification registration (env-gated)
-          void registerForPushNotifications(firebaseUser.uid).catch(() => {});
-
-          // One-time cleanup: migrate legacy base64 photos into storage
-          if (profile.photos && profile.photos.some((p) => typeof p === "string" && p.startsWith("data:"))) {
-            void migrateBase64Photos(firebaseUser.uid, profile.photos).then((migrated) => {
-              if (migrated !== profile.photos) {
-                setProfile({ ...profile, photos: migrated });
-                updateProfileDb(firebaseUser.uid, { photos: migrated }).catch(() => {});
-              }
-            });
+          // A flaky network must never wipe the whole session into the
+          // connection-error screen: failures here are auto-retried below and
+          // the profile subscription picks up whatever arrives later.
+          let profile: UserProfile | null = null;
+          let profileLoadFailed = false;
+          try {
+            profile = await loadOrCreateProfile();
+          } catch (profileErr) {
+            console.error("Profile load failed (will retry):", profileErr);
+            profileLoadFailed = true;
           }
 
-          // If a completed onboarding backup exists locally (the database save
-          // may have failed before), restore it so the popup never returns on
-          // refresh, then retry the database save.
-          const pending = loadPendingProfile(firebaseUser.uid);
-          let currentProfile = profile;
-          if (pending) {
-            const needsSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || currentProfile.photos.length === 0 || !currentProfile.languages || currentProfile.languages.length === 0;
-            if (needsSetup) {
-              currentProfile = { ...currentProfile, ...pending };
-              setProfile(currentProfile);
-              updateProfileDb(firebaseUser.uid, pending)
-                .then(() => clearPendingProfile(firebaseUser.uid))
-                .catch(() => {});
-            } else {
-              clearPendingProfile(firebaseUser.uid);
+          const activeProfile = profile;
+          if (activeProfile) {
+            setProfile(activeProfile);
+
+            // Persist the Firebase email so the admin console can reach users.
+            if (firebaseUser.email && activeProfile.email !== firebaseUser.email) {
+              updateProfileDb(firebaseUser.uid, { email: firebaseUser.email }).catch(() => {});
             }
-          }
 
-          // Check if user needs onboarding using the active currentProfile
-          const needsProfileSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || (currentProfile.photos && currentProfile.photos.length > 0 ? false : true) || !currentProfile.languages || currentProfile.languages.length === 0;
-          setNeedsOnboarding(needsProfileSetup);
+            // Best-effort push notification registration (env-gated)
+            void registerForPushNotifications(firebaseUser.uid).catch(() => {});
+
+            // One-time cleanup: migrate legacy base64 photos into storage
+            if (activeProfile.photos && activeProfile.photos.some((p) => typeof p === "string" && p.startsWith("data:"))) {
+              void migrateBase64Photos(firebaseUser.uid, activeProfile.photos).then((migrated) => {
+                if (migrated !== activeProfile.photos) {
+                  setProfile({ ...activeProfile, photos: migrated });
+                  updateProfileDb(firebaseUser.uid, { photos: migrated }).catch(() => {});
+                }
+              });
+            }
+
+            // If a completed onboarding backup exists locally (the database save
+            // may have failed before), restore it so the popup never returns on
+            // refresh, then retry the database save.
+            const pending = loadPendingProfile(firebaseUser.uid);
+            let currentProfile = activeProfile;
+            if (pending) {
+              const needsSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || currentProfile.photos.length === 0 || !currentProfile.languages || currentProfile.languages.length === 0;
+              if (needsSetup) {
+                currentProfile = { ...currentProfile, ...pending };
+                setProfile(currentProfile);
+                updateProfileDb(firebaseUser.uid, pending)
+                  .then(() => clearPendingProfile(firebaseUser.uid))
+                  .catch(() => {});
+              } else {
+                clearPendingProfile(firebaseUser.uid);
+              }
+            }
+
+            // Check if user needs onboarding using the active currentProfile
+            const needsProfileSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || (currentProfile.photos && currentProfile.photos.length > 0 ? false : true) || !currentProfile.languages || currentProfile.languages.length === 0;
+            setNeedsOnboarding(needsProfileSetup);
+          }
 
           const initialMatches = await getMatches(firebaseUser.uid);
           setMatches(initialMatches);
@@ -298,17 +322,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setMatches(newMatches);
           });
 
-          // Keep the profile (and premium status) in sync with the database
+          // Keep the profile (and premium status) in sync with the database —
+          // registered even when the first load failed so late data lands in
+          // the UI automatically.
           unsubscribeProfile = subscribeToProfile(firebaseUser.uid, (freshProfile) => {
             if (freshProfile) {
               setProfile(freshProfile);
               setNeedsOnboarding(!freshProfile.fullName || !freshProfile.age || !freshProfile.gender || !freshProfile.location || freshProfile.photos.length === 0 || !freshProfile.languages || freshProfile.languages.length === 0);
             }
           });
+
+          if (profile) {
+            // The cached profile painted instantly; refresh in the background
+            // so the stored copy never goes stale (premium status, photos…).
+            getProfile(firebaseUser.uid, true).catch(() => {});
+          } else if (profileLoadFailed) {
+            // Auto-retry with backoff — the connection-error screen heals
+            // itself without the user tapping Retry or reloading the app.
+            const retryDelays = [2000, 4000, 6000, 10000, 15000, 20000];
+            const retryLoad = (attempt: number) => {
+              if (attempt >= retryDelays.length) return;
+              setTimeout(() => {
+                void loadOrCreateProfile()
+                  .then((loaded) => {
+                    // Skip if the session changed while the retry was in flight.
+                    if (auth?.currentUser?.uid !== firebaseUser.uid) return;
+                    setProfile(loaded);
+                    setNeedsOnboarding(!loaded.fullName || !loaded.age || !loaded.gender || !loaded.location || loaded.photos.length === 0 || !loaded.languages || loaded.languages.length === 0);
+                  })
+                  .catch(() => retryLoad(attempt + 1));
+              }, retryDelays[attempt]);
+            };
+            retryLoad(0);
+          }
         } catch (err) {
           console.error("Auth state initialization error:", err);
-          setProfile(null);
-          setMatches([]);
+          // Never wipe an already-loaded session on an unexpected late error.
         }
       } else {
         setProfile(null);

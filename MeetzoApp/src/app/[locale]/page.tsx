@@ -165,7 +165,7 @@ export default function DiscoverPage() {
     let cancelled = false;
     (async () => {
       try {
-        const data = await getProfile(sharedUid);
+        const data = await getProfile(sharedUid, true);
         if (cancelled) return;
         if (data?.uid) setSharedProfile(data);
         else setSharedLookupFailed(true);
@@ -483,15 +483,15 @@ export default function DiscoverPage() {
     return () => clearTimeout(timer);
   }, [loading]);
 
-  // Give the profile up to 6 seconds to load after auth finishes before
-  // showing a connection error. This prevents the error from flashing on
-  // first visit while Firestore is still returning the profile.
+  // Give the profile up to 12 seconds (background auto-retries run meanwhile)
+  // before showing the connection error. Cached profiles render instantly, so
+  // this only affects genuinely-first loads on a slow network.
   useEffect(() => {
     if (authLoading || storeProfile) {
       setProfileWaitExpired(false);
       return;
     }
-    const timer = setTimeout(() => setProfileWaitExpired(true), 6000);
+    const timer = setTimeout(() => setProfileWaitExpired(true), 12000);
     return () => clearTimeout(timer);
   }, [authLoading, storeProfile]);
 

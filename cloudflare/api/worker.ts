@@ -1017,7 +1017,7 @@ export default {
     try {
       // ── Health check ──────────────────────────────────────────────────
       if (method === "GET" && (path === "/health" || path === "/")) {
-        return json({ ok: true, service: "meetzo-api", version: "2.17.0" }, 200, origin);
+        return json({ ok: true, service: "meetzo-api", version: "2.17.1" }, 200, origin);
       }
 
       // ── Profiles ──────────────────────────────────────────────────────
@@ -3073,7 +3073,7 @@ export default {
           ok = false;
           checks.r2 = `error: ${String(e)}`;
         }
-        return json({ ok, service: "meetzo-api", version: "2.17.0", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
+        return json({ ok, service: "meetzo-api", version: "2.17.1", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
       }
 
       return err("Not found", 404, origin);
