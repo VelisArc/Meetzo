@@ -52,20 +52,21 @@ export default function WelcomePage() {
       {/* Nav — hidden when logged in (app navbar already shows) */}
       {!loggedIn && (
         <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-xl border-b border-gray-100">
-          <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-            <Link href="/welcome" className="flex items-center gap-3">
-              <Image src="/logo.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain" />
-              <span className="text-xl font-bold text-gray-900">Meetzo</span>
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <Link href="/welcome" className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <Image src="/logo.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
+              <span className="text-base sm:text-xl font-bold text-gray-900 truncate">Meetzo</span>
             </Link>
-            <div className="flex items-center gap-3">
-              <div className="relative">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+              <div className="relative shrink-0">
                 <button
                   onClick={() => setLangOpen(!langOpen)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg text-gray-600 hover:border-gray-400 transition-all"
+                  aria-label="Change language"
+                  className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg text-gray-600 hover:border-gray-400 transition-all"
                 >
                   <Globe size={13} />
-                  <span>{currentLang}</span>
-                  <ChevronDown size={12} />
+                  <span className="hidden sm:inline">{currentLang}</span>
+                  <ChevronDown size={12} className="hidden sm:block" />
                 </button>
                 {langOpen && (
                   <div className="absolute right-0 top-10 w-56 bg-white border border-gray-200 shadow-2xl rounded-xl overflow-hidden z-50 max-h-80 overflow-y-auto">
@@ -84,13 +85,13 @@ export default function WelcomePage() {
               </div>
               <Link
                 href="/auth"
-                className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
+                className="text-xs sm:text-sm text-gray-500 hover:text-gray-900 transition-colors whitespace-nowrap"
               >
                 Sign In
               </Link>
               <Link
                 href="/auth?mode=signup"
-                className="px-5 py-2 bg-gray-900 text-white text-sm font-semibold rounded-full hover:bg-gray-800 transition-all"
+                className="px-3 py-2 sm:px-5 bg-gray-900 text-white text-xs sm:text-sm font-semibold rounded-full hover:bg-gray-800 transition-all whitespace-nowrap"
               >
                 Get Started
               </Link>
