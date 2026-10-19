@@ -494,16 +494,66 @@ async function requireAuth(request: Request, env: Env): Promise<{ uid: string; o
   return { uid: verified.uid, email: verified.email, origin };
 }
 
-// Admin routes accept ONLY a verified Firebase UID listed in ADMIN_UIDS.
-// INTERNAL_SECRET is a machine-to-machine credential shared with multiple
-// internal callers (Vercel routes, chat worker) and must never grant admin.
-async function requireAdmin(request: Request, env: Env): Promise<{ uid: string; origin: string } | Response> {
+// Admin routes accept ONLY a verified Firebase identity that holds a console
+// role: env-listed owners (ADMIN_UIDS) plus D1-granted admins / managers /
+// viewers. INTERNAL_SECRET is a machine-to-machine credential shared with
+// multiple internal callers (Vercel routes, chat worker) and must never
+// grant admin.
+type AdminRole = "owner" | "admin" | "manager" | "viewer";
+
+const ROLE_RANK: Record<AdminRole, number> = { viewer: 1, manager: 2, admin: 3, owner: 4 };
+
+let adminRolesTableReady = false;
+async function ensureAdminRolesTable(env: Env): Promise<void> {
+  if (adminRolesTableReady) return;
+  try {
+    await env.DB.prepare(
+      `CREATE TABLE IF NOT EXISTS admin_roles (
+         uid TEXT PRIMARY KEY,
+         role TEXT NOT NULL,
+         email TEXT,
+         granted_by TEXT,
+         granted_at TEXT,
+         updated_at TEXT
+       )`
+    ).run();
+    adminRolesTableReady = true;
+  } catch (e) {
+    console.warn("admin_roles table unavailable:", e);
+  }
+}
+
+function envOwnerUids(env: Env): string[] {
+  return (env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+async function getAdminRole(env: Env, uid: string): Promise<AdminRole | null> {
+  if (envOwnerUids(env).includes(uid)) return "owner";
+  try {
+    await ensureAdminRolesTable(env);
+    const row = await env.DB.prepare("SELECT role FROM admin_roles WHERE uid = ?").bind(uid).first<{ role: string }>();
+    const role = row?.role as AdminRole | undefined;
+    if (role && role in ROLE_RANK) return role;
+  } catch {
+    // Table missing / DB hiccup: no granted role (fail closed).
+  }
+  return null;
+}
+
+async function requireRole(request: Request, env: Env, minRank: number): Promise<{ uid: string; origin: string; role: AdminRole } | Response> {
   const auth = await requireAuth(request, env);
   if (auth instanceof Response) return auth;
-  const admins = (env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (!admins.includes(auth.uid)) return err("Forbidden — not an admin", 403, auth.origin);
-  return auth;
+  const role = await getAdminRole(env, auth.uid);
+  if (!role || ROLE_RANK[role] < minRank) return err("Forbidden — insufficient admin role", 403, auth.origin);
+  return { uid: auth.uid, origin: auth.origin, role };
 }
+
+// Any console role (viewer+): read-only endpoints.
+const requireAdmin = (request: Request, env: Env) => requireRole(request, env, 1);
+// Moderation mutations (manager+): reports, appeals, feedback, bans, verifications.
+const requireModerator = (request: Request, env: Env) => requireRole(request, env, 2);
+// Team & access management (owner only).
+const requireOwner = (request: Request, env: Env) => requireRole(request, env, 4);
 
 // ---------------------------------------------------------------------------
 // Web Push (VAPID JWT + aes128gcm payload encryption, WebCrypto only)
@@ -2358,7 +2408,7 @@ export default {
       if (method === "GET" && path === "/api/admin/check") {
         const auth = await requireAdmin(request, env);
         if (auth instanceof Response) return auth;
-        return json({ admin: true }, 200, origin);
+        return json({ admin: true, role: auth.role }, 200, origin);
       }
 
       // ── Admin: stats ──────────────────────────────────────────────────
@@ -2401,7 +2451,7 @@ export default {
       }
 
       if (method === "PATCH" && path.startsWith("/api/admin/report/")) {
-        const auth = await requireAdmin(request, env);
+        const auth = await requireModerator(request, env);
         if (auth instanceof Response) return auth;
         const id = path.split("/").pop();
         const body = (await request.json()) as { status?: string; adminUid?: string };
@@ -2463,7 +2513,7 @@ export default {
       }
 
       if (method === "PATCH" && path.startsWith("/api/admin/appeal/")) {
-        const auth = await requireAdmin(request, env);
+        const auth = await requireModerator(request, env);
         if (auth instanceof Response) return auth;
         const id = path.split("/").pop();
         const body = (await request.json()) as { status?: string; adminReply?: string; action?: string };
@@ -2477,7 +2527,7 @@ export default {
       }
 
       if (method === "PATCH" && path.startsWith("/api/admin/user/")) {
-        const auth = await requireAdmin(request, env);
+        const auth = await requireModerator(request, env);
         if (auth instanceof Response) return auth;
         const uid = path.split("/").pop();
         const body = (await request.json()) as { moderationStatus?: string; verified?: string };
@@ -2506,13 +2556,58 @@ export default {
       }
 
       if (method === "PATCH" && path.startsWith("/api/admin/feedback/")) {
-        const auth = await requireAdmin(request, env);
+        const auth = await requireModerator(request, env);
         if (auth instanceof Response) return auth;
         const id = path.split("/").pop();
         const body = (await request.json()) as { status?: string; adminReply?: string };
         if (!id || !body.status || !["open", "replied", "dismissed"].includes(body.status)) return err("invalid status", 400, origin);
         await env.DB.prepare("UPDATE feedback SET status = ?, admin_reply = ?, updated_at = ? WHERE id = ?")
           .bind(body.status, body.adminReply || null, new Date().toISOString(), id).run();
+        return json({ ok: true }, 200, origin);
+      }
+
+      // ── Admin: team & access control (owner-only) ─────────────────────
+      // Granular console access. Owners come from the environment; admins,
+      // managers and viewers are granted here and enforced on every admin
+      // route above (viewer = read-only, manager = moderation, admin = full
+      // console except team management).
+      if (method === "GET" && path === "/api/admin/team") {
+        const auth = await requireOwner(request, env);
+        if (auth instanceof Response) return auth;
+        await ensureAdminRolesTable(env);
+        const members = await env.DB.prepare(
+          "SELECT uid, role, email, granted_by, granted_at, updated_at FROM admin_roles ORDER BY granted_at DESC"
+        ).all().catch(() => ({ results: [] }) as unknown as D1Result<unknown>);
+        return json({ owners: envOwnerUids(env), members: rows(members) }, 200, origin);
+      }
+
+      if (method === "PUT" && path === "/api/admin/team") {
+        const auth = await requireOwner(request, env);
+        if (auth instanceof Response) return auth;
+        const body = (await request.json().catch(() => null)) as { uid?: string; email?: string; role?: string } | null;
+        const uid = (body?.uid || "").trim();
+        const email = (body?.email || "").trim().toLowerCase().slice(0, 254) || null;
+        const role = (body?.role || "").trim();
+        if (!uid || uid.length > 128) return err("uid required", 400, origin);
+        if (!["admin", "manager", "viewer"].includes(role)) return err("role must be admin, manager or viewer", 400, origin);
+        if (envOwnerUids(env).includes(uid)) return err("This user is already an env-configured owner", 400, origin);
+        await ensureAdminRolesTable(env);
+        const now = new Date().toISOString();
+        await env.DB.prepare(
+          `INSERT INTO admin_roles (uid, role, email, granted_by, granted_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(uid) DO UPDATE SET role = excluded.role, email = COALESCE(excluded.email, admin_roles.email), updated_at = excluded.updated_at`
+        ).bind(uid, role, email, auth.uid, now, now).run();
+        return json({ ok: true, uid, role }, 200, origin);
+      }
+
+      if (method === "DELETE" && path === "/api/admin/team") {
+        const auth = await requireOwner(request, env);
+        if (auth instanceof Response) return auth;
+        const uid = (url.searchParams.get("uid") || "").trim();
+        if (!uid) return err("uid required", 400, origin);
+        if (envOwnerUids(env).includes(uid)) return err("Owner access comes from the environment and cannot be removed here", 400, origin);
+        await ensureAdminRolesTable(env);
+        await env.DB.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(uid).run();
         return json({ ok: true }, 200, origin);
       }
 

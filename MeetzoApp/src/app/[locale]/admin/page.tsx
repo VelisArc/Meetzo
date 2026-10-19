@@ -8,12 +8,13 @@ import {
   getPendingVerifications, getProfilesForAdmin, getReports,
   updateReportStatus, setModerationStatus, setVerificationStatus,
   getAdminStats, getFeedback, updateFeedbackStatus,
-  getAdminPayments, getAppeals, updateAppealStatus, checkAdminAccess,
-  getAdminUserDetail, type AdminUserDetail,
+  getAdminPayments, getAppeals, updateAppealStatus, getAdminRole,
+  getAdminTeam, upsertAdminTeamMember, removeAdminTeamMember,
+  getAdminUserDetail, type AdminUserDetail, type AdminRole, type AdminTeamMember,
   type ReportRow, type FeedbackRow, type PaymentRow, type AppealRow,
 } from "@/lib/database";
-import type { UserProfile } from "@/types/profile";
 import { getApiUrl } from "@/lib/api";
+import type { UserProfile } from "@/types/profile";
 import { countries as ALL_COUNTRIES } from "@/lib/countries";
 
 // countries is a literal tuple (as const); a Set gives O(1) membership with
@@ -29,7 +30,7 @@ import {
   Shield, ShieldCheck, Flag, Users, Check, X, Ban, LayoutDashboard,
   MessageSquare, Mail, Copy, CheckCircle2, Search, IndianRupee, FileDown,
   Filter, Send, AlertCircle, CheckCircle, RefreshCw, Gavel,
-  LogOut, ChevronRight, UserPlus, Heart, Inbox,
+  LogOut, ChevronRight, UserPlus, Heart, Inbox, UserCog, Eye,
   TrendingUp, CreditCard, CalendarDays,
   type LucideIcon,
 } from "lucide-react";
@@ -38,7 +39,7 @@ const ADMIN_UIDS = (process.env.NEXT_PUBLIC_ADMIN_UIDS || "").split(",").map((s)
 
 const DEAD_PROFILE_CUTOFF_MS = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
-type Tab = "dashboard" | "verifications" | "reports" | "users" | "payments" | "appeals" | "feedback" | "email";
+type Tab = "dashboard" | "verifications" | "reports" | "users" | "payments" | "appeals" | "feedback" | "email" | "team";
 
 type Tone = "neutral" | "info" | "ok" | "warn" | "danger" | "gold" | "violet";
 
@@ -60,6 +61,20 @@ const TONE_DOT: Record<Tone, string> = {
   danger: "bg-rose-500",
   gold: "bg-accent",
   violet: "bg-violet-500",
+};
+
+const ROLE_LABEL: Record<AdminRole, string> = {
+  owner: "Owner",
+  admin: "Administrator",
+  manager: "Manager",
+  viewer: "Viewer",
+};
+
+const ROLE_TONE: Record<AdminRole, Tone> = {
+  owner: "gold",
+  admin: "info",
+  manager: "violet",
+  viewer: "neutral",
 };
 
 const inputCls =
@@ -102,7 +117,7 @@ export default function AdminPage() {
   const [copied, setCopied] = useState(false);
   const [userSearch, setUserSearch] = useState("");
   const [userFilter, setUserFilter] = useState<"all" | "dead" | "badloc" | "banned" | "suspended" | "verified" | "unverified" | "premium">("all");
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [role, setRole] = useState<AdminRole | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -171,17 +186,17 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (authLoading || !user || isAdmin !== null) return;
+    if (authLoading || !user || role !== undefined) return;
     if (envAdmin) {
-      setIsAdmin(true);
+      setRole("owner");
       return;
     }
-    void checkAdminAccess().then(setIsAdmin);
-  }, [authLoading, user, isAdmin, envAdmin]);
+    void getAdminRole().then(setRole);
+  }, [authLoading, user, role, envAdmin]);
 
   useEffect(() => {
-    if (!authLoading && user && isAdmin === true) void loadAll();
-  }, [authLoading, user, isAdmin, loadAll]);
+    if (!authLoading && user && role !== undefined && role !== null) void loadAll();
+  }, [authLoading, user, role, loadAll]);
 
   useEffect(() => {
     const q = userSearch.trim();
@@ -195,11 +210,11 @@ export default function AdminPage() {
     return () => clearTimeout(timer);
   }, [userSearch]);
 
-  if (authLoading || isAdmin === null) {
-    return <div className="flex min-h-screen items-center justify-center bg-surface-muted"><Loading /></div>;
+  if (authLoading || role === undefined) {
+    return <div className="flex h-full items-center justify-center bg-surface-muted"><Loading /></div>;
   }
   if (!user) { router.push("/auth"); return null; }
-  if (!isAdmin) {
+  if (role === null) {
     const copyUid = async () => {
       try {
         await navigator.clipboard.writeText(user.uid);
@@ -208,7 +223,7 @@ export default function AdminPage() {
       } catch { /* ignore */ }
     };
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface-muted px-6 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-4 bg-surface-muted px-6 text-center">
         <span className="flex h-16 w-16 items-center justify-center border border-black/[0.06] bg-surface text-primary/25">
           <Shield size={28} />
         </span>
@@ -226,6 +241,10 @@ export default function AdminPage() {
       </div>
     );
   }
+
+  const canModerate = role === "owner" || role === "admin" || role === "manager";
+  const canBroadcast = role === "owner" || role === "admin";
+  const canManageTeam = role === "owner";
 
   const handleVerify = async (uid: string, status: "verified" | "rejected") => {
     setBusyId(uid);
@@ -320,24 +339,32 @@ export default function AdminPage() {
     { id: "feedback", label: t("feedback"), icon: MessageSquare, count: feedback.filter((f) => f.status === "open").length },
     { id: "payments", label: t("payments"), icon: IndianRupee },
     { id: "email", label: t("email"), icon: Mail },
+    { id: "team", label: "Team & access", icon: UserCog },
   ];
 
+  // Role-scoped navigation: broadcast and team management are surfaced only
+  // to the roles that can actually use them (server enforces the same).
+  const visibleTabs = allTabs.filter((tb) =>
+    (tb.id !== "email" || canBroadcast) && (tb.id !== "team" || canManageTeam)
+  );
+
   const navGroups: { label: string; items: typeof allTabs }[] = [
-    { label: "Overview", items: allTabs.filter((tb) => tb.id === "dashboard") },
-    { label: "Moderation", items: allTabs.filter((tb) => tb.id === "verifications" || tb.id === "reports" || tb.id === "appeals") },
-    { label: "Community", items: allTabs.filter((tb) => tb.id === "users" || tb.id === "feedback") },
-    { label: "Operations", items: allTabs.filter((tb) => tb.id === "payments" || tb.id === "email") },
-  ];
+    { label: "Overview", items: visibleTabs.filter((tb) => tb.id === "dashboard") },
+    { label: "Moderation", items: visibleTabs.filter((tb) => tb.id === "verifications" || tb.id === "reports" || tb.id === "appeals") },
+    { label: "Community", items: visibleTabs.filter((tb) => tb.id === "users" || tb.id === "feedback") },
+    { label: "Operations", items: visibleTabs.filter((tb) => tb.id === "payments" || tb.id === "email") },
+    { label: "Access", items: visibleTabs.filter((tb) => tb.id === "team") },
+  ].filter((g) => g.items.length > 0);
 
   const refresh = () => void loadAll();
   const exit = () => router.push("/");
 
   return (
-    <div className="flex min-h-screen w-full bg-surface-muted text-primary">
+    <div className="flex h-full min-h-0 w-full overflow-hidden bg-surface-muted text-primary">
       {/* ── Sidebar (desktop) ── */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-black/[0.07] bg-surface lg:flex">
-        <div className="h-[3px] w-full bg-accent" />
-        <div className="flex items-center gap-2.5 border-b border-black/[0.06] px-4 py-3.5">
+      <aside className="hidden h-full w-64 shrink-0 flex-col border-r border-black/[0.07] bg-surface lg:flex">
+        <div className="h-[3px] w-full shrink-0 bg-accent" />
+        <div className="flex shrink-0 items-center gap-2.5 border-b border-black/[0.06] px-4 py-3.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-primary text-white">
             <Shield size={15} strokeWidth={2.4} />
           </span>
@@ -347,7 +374,7 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {navGroups.map((g) => (
             <div key={g.label}>
               <p className="px-3 pb-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-primary/35">{g.label}</p>
@@ -376,11 +403,11 @@ export default function AdminPage() {
           ))}
         </nav>
 
-        <div className="border-t border-black/[0.06] px-4 py-3.5">
+        <div className="shrink-0 border-t border-black/[0.06] px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <Avatar size="sm" name="Admin" />
+            <Avatar size="sm" name={user.displayName || ROLE_LABEL[role]} />
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-primary">Administrator</p>
+              <p className="text-[11px] font-semibold text-primary">{ROLE_LABEL[role]}</p>
               <p className="truncate font-mono text-[9.5px] text-primary-muted">{user.uid.slice(0, 14)}…</p>
             </div>
           </div>
@@ -388,14 +415,17 @@ export default function AdminPage() {
       </aside>
 
       {/* ── Main column ── */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-surface/95 backdrop-blur-xl">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+        <header className="relative shrink-0 border-b border-black/[0.06] bg-surface">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-accent lg:hidden" />
           <div className="flex items-center gap-3 px-4 pt-[calc(0.9rem+env(safe-area-inset-top))] pb-3 lg:px-8 lg:py-3.5">
             <div className="min-w-0 flex-1">
               <h1 className="truncate font-serif text-[17px] font-bold leading-tight tracking-tight text-primary lg:text-[20px]">{t("title")}</h1>
               <p className="hidden truncate text-[10.5px] text-primary-muted sm:block">{t("subtitle")}</p>
             </div>
+            <span className="hidden shrink-0 sm:block">
+              <Chip tone={ROLE_TONE[role]} dot>{ROLE_LABEL[role]}</Chip>
+            </span>
             {loading && (
               <span className="hidden items-center gap-1.5 text-[10px] font-medium text-primary-muted md:flex">
                 <span className="h-1.5 w-1.5 animate-pulse bg-emerald-500" />
@@ -419,7 +449,7 @@ export default function AdminPage() {
 
           {/* Mobile / tablet tab strip */}
           <nav className="flex gap-1.5 overflow-x-auto px-4 pb-2.5 lg:hidden">
-            {allTabs.map((tb) => (
+            {visibleTabs.map((tb) => (
               <button
                 key={tb.id}
                 onClick={() => setTab(tb.id)}
@@ -439,7 +469,14 @@ export default function AdminPage() {
           </nav>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-5 lg:px-8 lg:pt-6 lg:pb-10">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {role === "viewer" && (
+            <div className="flex items-center gap-2 border-b border-sky-500/15 bg-sky-500/[0.05] px-4 py-2.5 text-[10.5px] font-medium text-sky-700 lg:px-8">
+              <Eye size={13} className="shrink-0" />
+              View-only access — moderation and broadcast actions are disabled for your role.
+            </div>
+          )}
+          <div className="mx-auto w-full max-w-7xl px-3.5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-5 lg:px-8 lg:pt-6 lg:pb-10">
           {loadError && (
             <div className="mb-4 flex items-center gap-3 border border-rose-500/20 bg-rose-500/[0.06] px-3.5 py-3 text-[11px] font-medium text-rose-700">
               <AlertCircle size={14} className="shrink-0" />
@@ -479,26 +516,30 @@ export default function AdminPage() {
                       <Btn size="sm" variant="ghost" icon={<ChevronRight size={12} />} onClick={() => void openDetail(p.uid)}>
                         Profile
                       </Btn>
-                      <Btn
-                        size="sm"
-                        variant="successSoft"
-                        confirm={confirm === `verify-${p.uid}`}
-                        disabled={busyId === p.uid}
-                        icon={<Check size={12} />}
-                        onClick={() => { if (tapConfirm(`verify-${p.uid}`)) void handleVerify(p.uid, "verified"); }}
-                      >
-                        {confirm === `verify-${p.uid}` ? t("confirmTap") : t("approve")}
-                      </Btn>
-                      <Btn
-                        size="sm"
-                        variant="dangerSoft"
-                        confirm={confirm === `verifyrej-${p.uid}`}
-                        disabled={busyId === p.uid}
-                        icon={<X size={12} />}
-                        onClick={() => { if (tapConfirm(`verifyrej-${p.uid}`)) void handleVerify(p.uid, "rejected"); }}
-                      >
-                        {confirm === `verifyrej-${p.uid}` ? t("confirmTap") : t("reject")}
-                      </Btn>
+                      {canModerate && (
+                        <>
+                          <Btn
+                            size="sm"
+                            variant="successSoft"
+                            confirm={confirm === `verify-${p.uid}`}
+                            disabled={busyId === p.uid}
+                            icon={<Check size={12} />}
+                            onClick={() => { if (tapConfirm(`verify-${p.uid}`)) void handleVerify(p.uid, "verified"); }}
+                          >
+                            {confirm === `verify-${p.uid}` ? t("confirmTap") : t("approve")}
+                          </Btn>
+                          <Btn
+                            size="sm"
+                            variant="dangerSoft"
+                            confirm={confirm === `verifyrej-${p.uid}`}
+                            disabled={busyId === p.uid}
+                            icon={<X size={12} />}
+                            onClick={() => { if (tapConfirm(`verifyrej-${p.uid}`)) void handleVerify(p.uid, "rejected"); }}
+                          >
+                            {confirm === `verifyrej-${p.uid}` ? t("confirmTap") : t("reject")}
+                          </Btn>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))
@@ -529,43 +570,45 @@ export default function AdminPage() {
                           {new Date(r.created_at).toLocaleString()} · {t("reportedBy", { uid: (r.reporter_uid || "").slice(0, 8) })}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {r.status === "open" && (
-                          <>
-                            <Btn size="sm" variant="secondary" onClick={() => handleReportStatus(r.id, "reviewing")} disabled={busyId === r.id}>
-                              {t("reviewing")}
-                            </Btn>
-                            <Btn
-                              size="sm"
-                              variant="ghost"
-                              confirm={confirm === `repdismiss-${r.id}`}
-                              onClick={() => { if (tapConfirm(`repdismiss-${r.id}`)) void handleReportStatus(r.id, "dismissed"); }}
-                              disabled={busyId === r.id}
-                            >
-                              {confirm === `repdismiss-${r.id}` ? t("confirmTap") : t("dismiss")}
-                            </Btn>
-                          </>
-                        )}
-                        <Btn
-                          size="sm"
-                          variant="successSoft"
-                          confirm={confirm === `represolve-${r.id}`}
-                          onClick={() => { if (tapConfirm(`represolve-${r.id}`)) void handleReportStatus(r.id, "resolved"); }}
-                          disabled={busyId === r.id}
-                        >
-                          {confirm === `represolve-${r.id}` ? t("confirmTap") : t("resolve")}
-                        </Btn>
-                        <Btn
-                          size="sm"
-                          variant="dangerSoft"
-                          icon={<Ban size={12} />}
-                          confirm={confirm === `repban-${r.reported_uid}`}
-                          onClick={() => { if (tapConfirm(`repban-${r.reported_uid}`)) void handleBan(r.reported_uid, true); }}
-                          disabled={busyId === r.id}
-                        >
-                          {confirm === `repban-${r.reported_uid}` ? t("confirmTap") : t("banUser")}
-                        </Btn>
-                      </div>
+                      {canModerate && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {r.status === "open" && (
+                            <>
+                              <Btn size="sm" variant="secondary" onClick={() => handleReportStatus(r.id, "reviewing")} disabled={busyId === r.id}>
+                                {t("reviewing")}
+                              </Btn>
+                              <Btn
+                                size="sm"
+                                variant="ghost"
+                                confirm={confirm === `repdismiss-${r.id}`}
+                                onClick={() => { if (tapConfirm(`repdismiss-${r.id}`)) void handleReportStatus(r.id, "dismissed"); }}
+                                disabled={busyId === r.id}
+                              >
+                                {confirm === `repdismiss-${r.id}` ? t("confirmTap") : t("dismiss")}
+                              </Btn>
+                            </>
+                          )}
+                          <Btn
+                            size="sm"
+                            variant="successSoft"
+                            confirm={confirm === `represolve-${r.id}`}
+                            onClick={() => { if (tapConfirm(`represolve-${r.id}`)) void handleReportStatus(r.id, "resolved"); }}
+                            disabled={busyId === r.id}
+                          >
+                            {confirm === `represolve-${r.id}` ? t("confirmTap") : t("resolve")}
+                          </Btn>
+                          <Btn
+                            size="sm"
+                            variant="dangerSoft"
+                            icon={<Ban size={12} />}
+                            confirm={confirm === `repban-${r.reported_uid}`}
+                            onClick={() => { if (tapConfirm(`repban-${r.reported_uid}`)) void handleBan(r.reported_uid, true); }}
+                            disabled={busyId === r.id}
+                          >
+                            {confirm === `repban-${r.reported_uid}` ? t("confirmTap") : t("banUser")}
+                          </Btn>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))
@@ -592,7 +635,7 @@ export default function AdminPage() {
                 </Btn>
               </div>
 
-              <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+              <div className="flex flex-wrap gap-1.5">
                 {userFilters.map((f) => (
                   <button
                     key={f.id}
@@ -619,12 +662,12 @@ export default function AdminPage() {
                       <table className="w-full text-left">
                         <thead>
                           <tr className="border-b border-black/[0.06] bg-surface-muted/70 text-[9.5px] font-bold uppercase tracking-[0.14em] text-primary-muted">
-                            <th className="px-3.5 py-2.5 font-bold">{t("thUser")}</th>
-                            <th className="px-3.5 py-2.5 font-bold">{t("thPlan")}</th>
-                            <th className="px-3.5 py-2.5 font-bold">Location</th>
-                            <th className="px-3.5 py-2.5 font-bold">{t("thStatus")}</th>
-                            <th className="px-3.5 py-2.5 font-bold">{t("thDate")}</th>
-                            <th className="px-3.5 py-2.5 text-right font-bold">Actions</th>
+                            <th className="w-[34%] px-3.5 py-2.5 font-bold">{t("thUser")}</th>
+                            <th className="w-[86px] px-3.5 py-2.5 font-bold">{t("thPlan")}</th>
+                            <th className="w-[19%] px-3.5 py-2.5 font-bold">Location</th>
+                            <th className="w-[190px] px-3.5 py-2.5 font-bold">{t("thStatus")}</th>
+                            <th className="w-[104px] px-3.5 py-2.5 font-bold">{t("thDate")}</th>
+                            {canModerate && <th className="px-3.5 py-2.5 text-right font-bold">Actions</th>}
                           </tr>
                         </thead>
                         <tbody>
@@ -661,19 +704,21 @@ export default function AdminPage() {
                                     <Chip tone={p.moderationStatus === "banned" ? "danger" : p.moderationStatus === "warned" ? "warn" : "ok"} dot>{p.moderationStatus}</Chip>
                                   </div>
                                 </td>
-                                <td className="px-3.5 py-2.5 text-[10.5px] text-primary-muted">{new Date(p.createdAt).toLocaleDateString()}</td>
-                                <td className="px-3.5 py-2.5 text-right">
-                                  <Btn
-                                    size="xs"
-                                    variant={p.moderationStatus === "banned" ? "successSoft" : "dangerSoft"}
-                                    icon={<Ban size={11} />}
-                                    confirm={confirm === `userban-${p.uid}`}
-                                    disabled={busyId === p.uid}
-                                    onClick={(e) => { e.stopPropagation(); if (tapConfirm(`userban-${p.uid}`)) void handleBan(p.uid, p.moderationStatus !== "banned"); }}
-                                  >
-                                    {confirm === `userban-${p.uid}` ? t("confirmTap") : p.moderationStatus === "banned" ? t("unban") : t("ban")}
-                                  </Btn>
-                                </td>
+                                <td className="whitespace-nowrap px-3.5 py-2.5 text-[10.5px] text-primary-muted">{new Date(p.createdAt).toLocaleDateString()}</td>
+                                {canModerate && (
+                                  <td className="px-3.5 py-2.5 text-right">
+                                    <Btn
+                                      size="xs"
+                                      variant={p.moderationStatus === "banned" ? "successSoft" : "dangerSoft"}
+                                      icon={<Ban size={11} />}
+                                      confirm={confirm === `userban-${p.uid}`}
+                                      disabled={busyId === p.uid}
+                                      onClick={(e) => { e.stopPropagation(); if (tapConfirm(`userban-${p.uid}`)) void handleBan(p.uid, p.moderationStatus !== "banned"); }}
+                                    >
+                                      {confirm === `userban-${p.uid}` ? t("confirmTap") : p.moderationStatus === "banned" ? t("unban") : t("ban")}
+                                    </Btn>
+                                  </td>
+                                )}
                               </tr>
                             );
                           })}
@@ -699,15 +744,17 @@ export default function AdminPage() {
                             <p className="truncate text-[11.5px] font-semibold text-primary">{p.fullName}</p>
                             <p className="truncate text-[10px] text-primary-muted">{p.email || p.uid}</p>
                           </div>
-                          <Btn
-                            size="xs"
-                            variant={p.moderationStatus === "banned" ? "successSoft" : "dangerSoft"}
-                            confirm={confirm === `userban-${p.uid}`}
-                            disabled={busyId === p.uid}
-                            onClick={(e) => { e.stopPropagation(); if (tapConfirm(`userban-${p.uid}`)) void handleBan(p.uid, p.moderationStatus !== "banned"); }}
-                          >
-                            {confirm === `userban-${p.uid}` ? t("confirmTap") : p.moderationStatus === "banned" ? t("unban") : t("ban")}
-                          </Btn>
+                          {canModerate && (
+                            <Btn
+                              size="xs"
+                              variant={p.moderationStatus === "banned" ? "successSoft" : "dangerSoft"}
+                              confirm={confirm === `userban-${p.uid}`}
+                              disabled={busyId === p.uid}
+                              onClick={(e) => { e.stopPropagation(); if (tapConfirm(`userban-${p.uid}`)) void handleBan(p.uid, p.moderationStatus !== "banned"); }}
+                            >
+                              {confirm === `userban-${p.uid}` ? t("confirmTap") : p.moderationStatus === "banned" ? t("unban") : t("ban")}
+                            </Btn>
+                          )}
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-1">
                           <Chip tone={p.planTier !== "free" ? "gold" : "neutral"}>{p.planTier}</Chip>
@@ -725,11 +772,13 @@ export default function AdminPage() {
           ) : tab === "payments" ? (
             <PaymentsTab payments={payments} t={t} />
           ) : tab === "appeals" ? (
-            <AppealsTab appeals={appeals} busyId={busyId} onStatus={handleAppealStatus} t={t} />
+            <AppealsTab appeals={appeals} busyId={busyId} onStatus={handleAppealStatus} t={t} canModerate={canModerate} />
           ) : tab === "feedback" ? (
-            <FeedbackTab feedback={feedback} busyId={busyId} onStatus={handleFeedbackStatus} t={t} />
-          ) : (
+            <FeedbackTab feedback={feedback} busyId={busyId} onStatus={handleFeedbackStatus} t={t} canModerate={canModerate} />
+          ) : tab === "email" ? (
             <EmailTab profiles={profiles} user={user} t={t} />
+          ) : (
+            <TeamTab profiles={profiles} t={t} selfUid={user.uid} />
           )}
 
           {/* User Report Card (details + history) */}
@@ -744,7 +793,9 @@ export default function AdminPage() {
             busyId={busyId}
             confirm={confirm}
             tapConfirm={tapConfirm}
+            canModerate={canModerate}
           />
+          </div>
         </main>
       </div>
     </div>
@@ -1032,10 +1083,11 @@ function PaymentsTab({ payments, t }: {
   );
 }
 
-function FeedbackTab({ feedback, busyId, onStatus, t }: {
+function FeedbackTab({ feedback, busyId, onStatus, t, canModerate }: {
   feedback: FeedbackRow[]; busyId: string | null;
   onStatus: (id: string, status: FeedbackRow["status"], reply?: string) => void;
   t: (key: string, values?: Record<string, string | number | Date>) => string;
+  canModerate: boolean;
 }) {
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -1079,7 +1131,7 @@ function FeedbackTab({ feedback, busyId, onStatus, t }: {
                 )}
                 <p className="mt-1.5 text-[10px] text-primary-muted">{new Date(f.created_at).toLocaleString()} · {f.email || (f.uid || "").slice(0, 8)}</p>
               </div>
-              {f.status === "open" && (
+              {canModerate && f.status === "open" && (
                 <div className="flex flex-wrap gap-1.5">
                   <Btn size="sm" variant="secondary" onClick={() => { setReplyFor(f.id); setReplyText(f.admin_reply || ""); }}>
                     {t("reply")}
@@ -1096,7 +1148,7 @@ function FeedbackTab({ feedback, busyId, onStatus, t }: {
                 </div>
               )}
             </div>
-            {replyFor === f.id && (
+            {canModerate && replyFor === f.id && (
               <div className="mt-2.5 space-y-2">
                 <textarea
                   value={replyText}
@@ -1120,10 +1172,11 @@ function FeedbackTab({ feedback, busyId, onStatus, t }: {
   );
 }
 
-function AppealsTab({ appeals, busyId, onStatus, t }: {
+function AppealsTab({ appeals, busyId, onStatus, t, canModerate }: {
   appeals: AppealRow[]; busyId: string | null;
   onStatus: (id: string, status: AppealRow["status"], input?: { adminReply?: string; action?: string }) => void;
   t: (key: string, values?: Record<string, string | number | Date>) => string;
+  canModerate: boolean;
 }) {
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
@@ -1175,7 +1228,7 @@ function AppealsTab({ appeals, busyId, onStatus, t }: {
                 )}
                 <p className="mt-1.5 text-[10px] text-primary-muted">{new Date(a.created_at).toLocaleString()}</p>
               </div>
-              {a.status === "open" && (
+              {canModerate && a.status === "open" && (
                 <div className="flex flex-wrap gap-1.5">
                   <Btn size="sm" variant="secondary" onClick={() => { setReplyFor(a.id); setReplyText(a.admin_reply || ""); }}>
                     {t("reply")}
@@ -1201,7 +1254,7 @@ function AppealsTab({ appeals, busyId, onStatus, t }: {
                 </div>
               )}
             </div>
-            {replyFor === a.id && (
+            {canModerate && replyFor === a.id && (
               <div className="mt-2.5 space-y-2">
                 <textarea
                   value={replyText}
@@ -1384,7 +1437,7 @@ function EmailTab({ profiles, user, t }: {
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="flex shrink-0 items-center gap-1 text-[9px] font-bold uppercase tracking-[0.16em] text-primary/35">
               <Filter size={10} /> Filter
             </span>
@@ -1592,11 +1645,218 @@ function EmailTab({ profiles, user, t }: {
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
+   Team & access — owner-only role management (admin / manager / viewer)
+   ──────────────────────────────────────────────────────────────────────────── */
+
+function TeamTab({ profiles, t, selfUid }: {
+  profiles: UserProfile[];
+  t: (key: string, values?: Record<string, string | number | Date>) => string;
+  selfUid: string;
+}) {
+  const [team, setTeam] = useState<{ owners: string[]; members: AdminTeamMember[] } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [input, setInput] = useState("");
+  const [newRole, setNewRole] = useState<"admin" | "manager" | "viewer">("manager");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const tapConfirm = (key: string) => {
+    if (confirm === key) {
+      if (confirmTimer.current) clearTimeout(confirmTimer.current);
+      setConfirm(null);
+      return true;
+    }
+    setConfirm(key);
+    if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    confirmTimer.current = setTimeout(() => setConfirm(null), 4000);
+    return false;
+  };
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const data = await getAdminTeam();
+    setTeam(data);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const profileFor = (uid: string) => profiles.find((p) => p.uid === uid);
+
+  const add = async () => {
+    const q = input.trim();
+    if (!q || busy) return;
+    setMsg(null);
+    let uid = q;
+    let email: string | undefined;
+    if (q.includes("@")) {
+      const match = profiles.find((p) => (p.email || "").toLowerCase() === q.toLowerCase());
+      if (!match) {
+        setMsg({ ok: false, text: "No Meetzo account found with this email. The person must sign up first — or paste their UID instead." });
+        return;
+      }
+      uid = match.uid;
+      email = match.email || undefined;
+    }
+    setBusy(true);
+    const ok = await upsertAdminTeamMember(uid, newRole, email);
+    if (ok) {
+      setMsg({ ok: true, text: `Access granted — role: ${newRole}.` });
+      setInput("");
+      await load();
+    } else {
+      setMsg({ ok: false, text: "Could not save the role. Try again." });
+    }
+    setBusy(false);
+  };
+
+  const changeRole = async (uid: string, nextRole: "admin" | "manager" | "viewer") => {
+    setBusy(true);
+    const ok = await upsertAdminTeamMember(uid, nextRole);
+    setMsg(ok ? { ok: true, text: "Role updated." } : { ok: false, text: "Could not update the role." });
+    if (ok) await load();
+    setBusy(false);
+  };
+
+  const remove = async (uid: string) => {
+    setBusy(true);
+    const ok = await removeAdminTeamMember(uid);
+    setMsg(ok ? { ok: true, text: "Access removed." } : { ok: false, text: "Could not remove access." });
+    if (ok) await load();
+    setBusy(false);
+  };
+
+  const roleTone = (r: string): Tone =>
+    r === "owner" ? "gold" : r === "admin" ? "info" : r === "manager" ? "violet" : "neutral";
+
+  return (
+    <div className="space-y-4">
+      {msg && (
+        <div className={`flex items-start gap-2 border p-2.5 text-[11px] font-medium ${
+          msg.ok
+            ? "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-700"
+            : "border-rose-500/20 bg-rose-500/[0.06] text-rose-700"
+        }`}>
+          {msg.ok ? <CheckCircle size={13} className="mt-0.5 shrink-0" /> : <AlertCircle size={13} className="mt-0.5 shrink-0" />}
+          <span>{msg.text}</span>
+        </div>
+      )}
+
+      <Panel title="Access levels" icon={Shield}>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { role: "owner", desc: "Full control incl. team management. Configured via environment." },
+            { role: "admin", desc: "Full console: moderation, payments view and email broadcasts." },
+            { role: "manager", desc: "Moderation only: verifications, reports, appeals, feedback and bans." },
+            { role: "viewer", desc: "Read-only: can view every queue and profile but cannot act." },
+          ].map((r) => (
+            <div key={r.role} className="border border-black/[0.06] bg-surface-muted/50 p-3">
+              <Chip tone={roleTone(r.role)}>{r.role}</Chip>
+              <p className="mt-2 text-[10.5px] leading-relaxed text-primary-muted">{r.desc}</p>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel title={`Team members (${(team?.owners.length ?? 0) + (team?.members.length ?? 0)})`} icon={Users} bodyClassName="">
+        {loading ? (
+          <div className="space-y-2 p-3.5">
+            <div className="h-12 animate-pulse border border-black/[0.06] bg-surface-muted/60" />
+            <div className="h-12 animate-pulse border border-black/[0.06] bg-surface-muted/60" />
+          </div>
+        ) : (
+          <div className="divide-y divide-black/[0.04]">
+            {(team?.owners ?? []).map((uid) => {
+              const p = profileFor(uid);
+              return (
+                <div key={uid} className="flex flex-wrap items-center gap-3 px-3.5 py-3">
+                  <Avatar size="sm" src={p?.photos?.[0]} name={p?.fullName || uid} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11.5px] font-semibold text-primary">
+                      {p?.fullName || "Owner"}{uid === selfUid ? " (you)" : ""}
+                    </p>
+                    <p className="truncate font-mono text-[10px] text-primary-muted">{uid}</p>
+                  </div>
+                  <Chip tone="gold" dot>owner</Chip>
+                  <span className="text-[10px] text-primary/40">Env-configured — cannot be changed here</span>
+                </div>
+              );
+            })}
+            {(team?.members ?? []).map((m) => {
+              const p = profileFor(m.uid);
+              return (
+                <div key={m.uid} className="flex flex-wrap items-center gap-3 px-3.5 py-3">
+                  <Avatar size="sm" src={p?.photos?.[0]} name={p?.fullName || m.uid} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11.5px] font-semibold text-primary">
+                      {p?.fullName || m.uid}{m.uid === selfUid ? " (you)" : ""}
+                    </p>
+                    <p className="truncate text-[10px] text-primary-muted">{m.email || p?.email || m.uid}</p>
+                  </div>
+                  <select
+                    value={m.role}
+                    disabled={busy}
+                    onChange={(e) => void changeRole(m.uid, e.target.value as "admin" | "manager" | "viewer")}
+                    className={selectCls}
+                  >
+                    <option value="admin">Admin</option>
+                    <option value="manager">Manager</option>
+                    <option value="viewer">Viewer</option>
+                  </select>
+                  <Btn
+                    size="xs"
+                    variant="dangerSoft"
+                    confirm={confirm === `team-${m.uid}`}
+                    disabled={busy}
+                    onClick={() => { if (tapConfirm(`team-${m.uid}`)) void remove(m.uid); }}
+                  >
+                    {confirm === `team-${m.uid}` ? t("confirmTap") : "Remove"}
+                  </Btn>
+                </div>
+              );
+            })}
+            {(team?.members.length ?? 0) === 0 && (
+              <p className="px-3.5 py-6 text-center text-[11px] text-primary-muted">
+                No additional team members yet — grant manager or viewer access below.
+              </p>
+            )}
+          </div>
+        )}
+      </Panel>
+
+      <Panel title="Grant access" icon={UserPlus}>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="User UID or account email"
+            className={`${inputCls} min-w-[220px] flex-1`}
+          />
+          <select value={newRole} onChange={(e) => setNewRole(e.target.value as typeof newRole)} className={selectCls}>
+            <option value="manager">Manager — moderation</option>
+            <option value="admin">Admin — full console</option>
+            <option value="viewer">Viewer — read-only</option>
+          </select>
+          <Btn size="md" variant="primary" icon={<UserPlus size={13} />} disabled={busy || !input.trim()} onClick={() => void add()}>
+            Grant access
+          </Btn>
+        </div>
+        <p className="mt-2 text-[10px] leading-relaxed text-primary/45">
+          The person signs in to Meetzo with this account and opens /admin — their role is enforced server-side on every action.
+        </p>
+      </Panel>
+    </div>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
    User Report Card (details + history)
    ──────────────────────────────────────────────────────────────────────────── */
 
 function UserDetailModal({
-  detailUid, detail, loading, t, onClose, onBan, onVerify, busyId, confirm, tapConfirm,
+  detailUid, detail, loading, t, onClose, onBan, onVerify, busyId, confirm, tapConfirm, canModerate,
 }: {
   detailUid: string | null;
   detail: AdminUserDetail | null;
@@ -1608,6 +1868,7 @@ function UserDetailModal({
   busyId: string | null;
   confirm: string | null;
   tapConfirm: (key: string) => boolean;
+  canModerate: boolean;
 }) {
   const [copiedUid, setCopiedUid] = useState(false);
 
@@ -1645,7 +1906,7 @@ function UserDetailModal({
             </button>
           </div>
 
-          {p && (
+          {p && canModerate && (
             <div className="flex flex-wrap gap-1.5 border-t border-black/[0.04] px-4 py-2.5 sm:px-5">
               <Btn
                 size="xs"

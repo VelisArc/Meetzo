@@ -69,34 +69,28 @@ export default function OptimizedImage({
     );
   }
 
-  const containerStyle = useMemo(() => ({
+  const containerStyle = useMemo<React.CSSProperties>(() => ({
     ...style,
     position: "relative",
     overflow: "hidden",
     ...(fill ? { width: "100%", height: "100%" } : {}),
   }), [style, fill]);
 
-  const imgStyle = useMemo(() => ({
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-    objectPosition: "center",
+  const imgStyle = useMemo<React.CSSProperties>(() => ({
     transition: "opacity 700ms cubic-bezier(0.25, 0.46, 0.45, 0.94), transform 700ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
     opacity: isLoaded ? 1 : 0,
     transform: isLoaded ? "scale(1)" : "scale(1.02)",
     position: fill ? "absolute" : "relative",
     inset: fill ? 0 : undefined,
-    width: fill ? "100%" : "100%",
+    width: "100%",
     height: fill ? "100%" : "auto",
     objectFit: "cover",
     objectPosition: "center",
   }), [fill, isLoaded]);
 
-  const placeholderStyle = useMemo(() => ({
+  const placeholderStyle = useMemo<React.CSSProperties>(() => ({
     position: "absolute",
     inset: 0,
-    backgroundSize: "cover",
-    backgroundPosition: "center",
     backgroundRepeat: "no-repeat",
     filter: "blur(20px)",
     transform: isLoaded ? "scale(1)" : "scale(1.1)",
@@ -108,7 +102,7 @@ export default function OptimizedImage({
     backgroundPosition: "center",
   }), [blurDataURLMemo, isLoaded]);
 
-  const containerStyleWithFill = useMemo(() => ({
+  const containerStyleWithFill = useMemo<React.CSSProperties>(() => ({
     ...containerStyle,
     ...(fill ? { position: "relative", width: "100%", height: "100%" } : {}),
   }), [containerStyle, fill]);
@@ -156,7 +150,7 @@ export default function OptimizedImage({
           setHasError(true);
           setIsLoaded(true);
         }}
-        decode="async"
+        decoding="async"
       />
     </div>
   );

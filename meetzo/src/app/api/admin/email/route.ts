@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyFirebaseToken } from "@/lib/server/verifyToken";
+import { rateLimit } from "@/lib/server/rateLimit";
 
 const FIREBASE_PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
@@ -14,11 +15,43 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const uid = await verifyFirebaseToken(token, FIREBASE_PROJECT_ID);
-  // Enforce the env-based UID list only when configured; otherwise let the
-  // API worker's ADMIN_UIDS decide (it gates the profile fetch below).
-  const configuredAdmins = (process.env.ADMIN_UIDS || process.env.NEXT_PUBLIC_ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (!uid || (configuredAdmins.length > 0 && !configuredAdmins.includes(uid))) {
+  if (!uid) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // Role gate — the API worker is the single source of truth for console
+  // access (owner / admin / manager / viewer). Broadcasting is allowed for
+  // owner + admin only; manager and viewer must never send mail. Fails
+  // CLOSED when the worker cannot confirm the role.
+  let role: string | null = null;
+  if (API_URL) {
+    try {
+      const checkRes = await fetch(`${API_URL}/api/admin/check`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (checkRes.ok) {
+        const checkData = (await checkRes.json().catch(() => null)) as { admin?: boolean; role?: string } | null;
+        if (checkData?.admin) role = checkData.role || "admin";
+      }
+    } catch {
+      // Worker unreachable — fall through to the env allowlist fallback.
+    }
+  }
+  if (!role) {
+    const configuredAdmins = (process.env.ADMIN_UIDS || process.env.NEXT_PUBLIC_ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (configuredAdmins.includes(uid)) role = "owner";
+  }
+  if (!role) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (role !== "owner" && role !== "admin") {
+    return NextResponse.json({ error: "Your access level cannot send broadcast emails." }, { status: 403 });
+  }
+
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const sendLimit = await rateLimit({ key: `admin_email_${uid}_${ip}`, maxRequests: 10, windowMs: 3600000 });
+  if (!sendLimit.allowed) {
+    return NextResponse.json({ error: "Too many broadcasts. Try again later." }, { status: 429 });
   }
 
   let body: { uids?: string[]; emails?: string[]; subject?: string; message?: string };

@@ -872,6 +872,69 @@ export async function checkAdminAccess(): Promise<boolean> {
   }
 }
 
+export type AdminRole = "owner" | "admin" | "manager" | "viewer";
+
+// Resolves the caller's console role: owner (env-configured), or a granted
+// admin / manager / viewer. Returns null when the account has no access.
+export async function getAdminRole(): Promise<AdminRole | null> {
+  try {
+    const res = await apiFetch("/api/admin/check");
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as { admin?: boolean; role?: string } | null;
+    if (!data?.admin) return null;
+    if (data.role === "owner" || data.role === "admin" || data.role === "manager" || data.role === "viewer") {
+      return data.role;
+    }
+    // Legacy worker that only returns { admin: true }: full console, no team.
+    return "admin";
+  } catch (e) {
+    console.error("getAdminRole API failed:", e);
+    return null;
+  }
+}
+
+export interface AdminTeamMember {
+  uid: string;
+  role: "admin" | "manager" | "viewer";
+  email: string | null;
+  granted_by: string | null;
+  granted_at: string | null;
+  updated_at: string | null;
+}
+
+export async function getAdminTeam(): Promise<{ owners: string[]; members: AdminTeamMember[] } | null> {
+  try {
+    const res = await apiFetch("/api/admin/team");
+    if (res.ok) return (await res.json()) as { owners: string[]; members: AdminTeamMember[] };
+  } catch (e) {
+    console.error("getAdminTeam API failed:", e);
+  }
+  return null;
+}
+
+export async function upsertAdminTeamMember(uid: string, role: "admin" | "manager" | "viewer", email?: string): Promise<boolean> {
+  try {
+    const res = await apiFetch("/api/admin/team", {
+      method: "PUT",
+      body: JSON.stringify({ uid, role, email }),
+    });
+    return res.ok;
+  } catch (e) {
+    console.error("upsertAdminTeamMember API failed:", e);
+    return false;
+  }
+}
+
+export async function removeAdminTeamMember(uid: string): Promise<boolean> {
+  try {
+    const res = await apiFetch(`/api/admin/team?uid=${encodeURIComponent(uid)}`, { method: "DELETE" });
+    return res.ok;
+  } catch (e) {
+    console.error("removeAdminTeamMember API failed:", e);
+    return false;
+  }
+}
+
 export async function getPendingVerifications(): Promise<UserProfile[]> {
   try {
     const res = await apiFetch(`/api/admin/profiles?limit=200`);
