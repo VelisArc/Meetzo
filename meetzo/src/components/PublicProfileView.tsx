@@ -6,7 +6,6 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { recordSwipe, getProfile } from "@/lib/database";
-import { getApiUrl } from "@/lib/api";
 import { playSound } from "@/lib/sound";
 import type { UserProfile } from "@/types/profile";
 import {
@@ -40,25 +39,15 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
       setLoading(true);
       setError(null);
       try {
-        const idToken = user ? await user.getIdToken().catch(() => null) : null;
-        const headers: Record<string, string> = {};
-        if (idToken) headers["Authorization"] = `Bearer ${idToken}`;
-
-        const res = await fetch(getApiUrl(`/api/profile?uid=${encodeURIComponent(targetUid)}`), {
-          headers,
-        });
-
-        if (!res.ok) {
-          // fallback to public route
-          const pubRes = await fetch(getApiUrl(`/api/profile/public?uid=${encodeURIComponent(targetUid)}`));
-          if (!pubRes.ok) throw new Error("Profile not found");
-          const data = await pubRes.json();
-          if (!cancelled) setProfile(data as UserProfile);
-          return;
+        // Fetched through database.ts (apiFetch → API worker). /api/profile
+        // does not exist on the site origin, so a same-origin fetch 404s.
+        const data = await getProfile(targetUid);
+        if (cancelled) return;
+        if (data?.uid) {
+          setProfile(data);
+        } else {
+          setError("Profile not found");
         }
-
-        const data = await res.json();
-        if (!cancelled) setProfile(data as UserProfile);
       } catch (err: unknown) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Could not load profile");

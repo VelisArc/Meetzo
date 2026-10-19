@@ -7,7 +7,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { useFiltersStore, FILTER_DISTANCE_MAX } from "@/lib/filters";
-import { discoverProfiles, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset } from "@/lib/database";
+import { discoverProfiles, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
 import { playSound } from "@/lib/sound";
 import SwipeCard, { type SwipeCardRef } from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
@@ -157,20 +157,18 @@ export default function DiscoverPage() {
     }
   }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router, sharedUid, locale]);
 
-  // Fetch the shared profile once the visitor is signed in.
+  // Fetch the shared profile once the visitor is signed in. Goes through
+  // database.ts (apiFetch → the API worker) — the site origin has no
+  // /api/profile route, so a getApiUrl fetch would 404.
   useEffect(() => {
     if (!user || !sharedUid || sharedUid === user.uid) return;
     let cancelled = false;
     (async () => {
       try {
-        const token = await user.getIdToken().catch(() => null);
-        let res = await fetch(getApiUrl(`/api/profile?uid=${encodeURIComponent(sharedUid)}`), {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        if (!res.ok) res = await fetch(getApiUrl(`/api/profile/public?uid=${encodeURIComponent(sharedUid)}`));
-        if (!res.ok) throw new Error(`lookup ${res.status}`);
-        const data = (await res.json()) as UserProfile;
-        if (!cancelled && data?.uid) setSharedProfile(data);
+        const data = await getProfile(sharedUid);
+        if (cancelled) return;
+        if (data?.uid) setSharedProfile(data);
+        else setSharedLookupFailed(true);
       } catch {
         if (!cancelled) setSharedLookupFailed(true);
       }
