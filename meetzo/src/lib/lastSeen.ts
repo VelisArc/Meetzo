@@ -6,7 +6,6 @@
 // lastSeenYesterday / lastSeenDate).
 
 export const ONLINE_GRACE_MS = 90_000; // last_seen fresher than this ⇒ online
-const STALE_AFTER_DAYS = 7; // older than this ⇒ plain "offline", no timestamp
 
 export type LastSeenParts =
   | { kind: "justNow" }
@@ -31,7 +30,6 @@ export function formatLastSeenParts(lastSeenAt: string | null | undefined, local
   if (Number.isNaN(then.getTime())) return null;
   const now = new Date();
   const elapsed = now.getTime() - then.getTime();
-  if (elapsed > STALE_AFTER_DAYS * 24 * 60 * 60 * 1000) return null;
   if (elapsed < 0) return { kind: "justNow" };
 
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

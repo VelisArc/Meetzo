@@ -781,6 +781,8 @@ const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
   "email",
   "created_at",
   "updated_at",
+  // last_seen_at stays forbidden for direct writes; the POST handler
+  // server-stamps it via the lastSeenAt heartbeat special case.
   "last_seen_at",
 ]);
 
@@ -950,8 +952,10 @@ export default {
       if (method === "POST" && path === "/api/profile") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
-        // Rate limit profile writes (R2 + D1 churn guard).
-        if (!(await checkRateLimit(env.DB, `profile-write:${auth.uid}`, 10, 3600))) {
+        // Coarse pre-read guard: presence heartbeats fire every 30 s
+        // (~120/h per open client) — the strict edit budget below only
+        // applies to real profile edits.
+        if (!(await checkRateLimit(env.DB, `profile-post:${auth.uid}`, 600, 3600))) {
           return err("Too many profile updates. Please try again later.", 429, origin);
         }
         let body: Record<string, unknown>;
@@ -963,12 +967,25 @@ export default {
           logJson("warn", "profile_body_read_failed", { uid: auth.uid, err: String(e) });
           return err("Invalid request body", 400, origin);
         }
+        // Heartbeat-only writes (presence) skip the strict edit budget so
+        // "Last seen …" keeps refreshing while clients stay open.
+        const bodyKeys = Object.keys(body);
+        const isHeartbeatOnly = bodyKeys.length > 0 && bodyKeys.every((k) => k === "lastSeenAt");
+        if (!isHeartbeatOnly && !(await checkRateLimit(env.DB, `profile-write:${auth.uid}`, 10, 3600))) {
+          return err("Too many profile updates. Please try again later.", 429, origin);
+        }
         const snake: Record<string, unknown> = {};
         // referral_code is one-time: it can only be set when currently empty.
         const existingCodeRow = await env.DB.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null }>().catch(() => null);
         for (const [k, v] of Object.entries(body)) {
           if (v === undefined || v === null) continue;
           const sk = k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+          // Presence heartbeat: stamp SERVER time (never the client-supplied
+          // value) — the only writer of this protected column.
+          if (sk === "last_seen_at") {
+            snake[sk] = nowIso();
+            continue;
+          }
           // Disallow write to protected columns or unknown keys
           if (!PROFILE_COLUMNS.has(sk) || FORBIDDEN_PROFILE_WRITE_COLUMNS.has(sk)) continue;
           // `location` is a COUNTRY field: only real countries may be written,

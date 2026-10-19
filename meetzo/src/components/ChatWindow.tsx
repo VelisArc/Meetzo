@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
-import { uploadChatImage, subscribeToProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
+import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
@@ -223,6 +223,29 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     });
     return () => { unsubscribe(); };
   }, [partner.uid, partner.lastSeenAt]);
+
+  // Heartbeats refresh profiles.last_seen_at every 30 s; re-fetch the
+  // partner profile on an interval so "Last seen …" stays accurate even
+  // when the cached copy went stale during a long-open chat.
+  useEffect(() => {
+    if (!partner.uid) return;
+    let cancelled = false;
+    const refresh = () => {
+      getProfile(partner.uid, true)
+        .then((fresh) => {
+          if (!cancelled && fresh && fresh.lastSeenAt !== undefined) {
+            setPartnerLastSeenAt(fresh.lastSeenAt ?? null);
+          }
+        })
+        .catch(() => {});
+    };
+    refresh();
+    const interval = setInterval(refresh, 60_000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [partner.uid]);
 
   // Re-evaluate "recently seen" as the grace window passes.
   useEffect(() => {
