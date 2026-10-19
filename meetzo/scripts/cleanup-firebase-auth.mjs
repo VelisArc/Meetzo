@@ -49,11 +49,24 @@ function readKeepList() {
     .map((l) => l.toLowerCase());
 }
 
+function normalizePrivateKey(account) {
+  // .env values sometimes store the PEM key double-escaped ("\\n" instead of
+  // a real newline). firebaseAdmin.ts applies the same fix at runtime, so
+  // mirror it here or cert() throws "Invalid PEM formatted message".
+  if (account && typeof account.private_key === "string") {
+    account.private_key = account.private_key.replace(/\\n/g, "\n");
+  }
+  return account;
+}
+
 function readServiceAccount() {
   // 1. Env var (JSON string).
   if (process.env.FIREBASE_SERVICE_ACCOUNT) {
     try {
-      return { account: JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT), source: "FIREBASE_SERVICE_ACCOUNT env" };
+      return {
+        account: normalizePrivateKey(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)),
+        source: "FIREBASE_SERVICE_ACCOUNT env",
+      };
     } catch {
       throw new Error("FIREBASE_SERVICE_ACCOUNT is not valid JSON.");
     }
@@ -62,12 +75,12 @@ function readServiceAccount() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_FILE) {
     const p = path.resolve(ROOT, process.env.FIREBASE_SERVICE_ACCOUNT_FILE);
     if (!fs.existsSync(p)) throw new Error(`FIREBASE_SERVICE_ACCOUNT_FILE not found: ${p}`);
-    return { account: JSON.parse(fs.readFileSync(p, "utf8")), source: p };
+    return { account: normalizePrivateKey(JSON.parse(fs.readFileSync(p, "utf8"))), source: p };
   }
   // 3. Default file in the meetzo/ folder.
   const def = path.join(ROOT, "serviceAccountKey.json");
   if (fs.existsSync(def)) {
-    return { account: JSON.parse(fs.readFileSync(def, "utf8")), source: def };
+    return { account: normalizePrivateKey(JSON.parse(fs.readFileSync(def, "utf8"))), source: def };
   }
   throw new Error(
     "No service account found. Easiest: save the Firebase key as meetzo/serviceAccountKey.json " +
