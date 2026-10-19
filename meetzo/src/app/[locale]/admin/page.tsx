@@ -1098,6 +1098,46 @@ function fmtDayShort(day: string): string {
 
 // Full ecosystem snapshot: traffic, community, engagement, storage and live
 // connection health. Read-only — safe for every console role (viewer+).
+// Capacity meter: used bytes against a ceiling, with "how much is left" in
+// plain words so the admin console reads at a glance.
+function StorageMeter({ icon: Icon, label, used, limit, detail, tracked }: {
+  icon: LucideIcon; label: string; used: number | null; limit: number; detail: string; tracked: boolean;
+}) {
+  const pct = used !== null && limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
+  const freeBytes = used !== null ? Math.max(0, limit - used) : null;
+  const barColor = pct >= 90 ? "bg-rose-500" : pct >= 60 ? "bg-amber-500" : "bg-emerald-500";
+  return (
+    <div className="border border-black/[0.06] bg-surface-muted/40 px-3.5 py-3">
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-violet-500/20 bg-violet-500/10 text-violet-700">
+          <Icon size={13} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold text-primary">{label}</p>
+          <p className="truncate text-[10px] text-primary-muted">{detail}</p>
+        </div>
+        <span className="shrink-0 text-right">
+          <span className="block text-sm font-black tabular-nums text-primary">{used !== null ? fmtBytes(used) : "—"}</span>
+          <span className="block text-[9.5px] text-primary-muted">of {fmtBytes(limit)} free</span>
+        </span>
+      </div>
+      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
+        <div
+          className={`h-full rounded-full ${barColor}`}
+          style={{ width: `${used !== null && used > 0 ? Math.max(2, Math.round(pct * 10) / 10) : 0}%` }}
+        />
+      </div>
+      <p className="mt-1 text-[9.5px] text-primary-muted">
+        {used === null && !tracked
+          ? "not tracked — Cloudflare API token needed"
+          : used === null
+          ? "size probe unavailable right now"
+          : `${Math.round(pct * 10) / 10}% used · ${fmtBytes(freeBytes ?? 0)} still available`}
+      </p>
+    </div>
+  );
+}
+
 function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRefresh }: {
   analytics: AdminAnalytics | null;
   integrations: AdminIntegrations | null;
@@ -1129,8 +1169,8 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
   const err7d = (traffic.statusClasses["4xx"] || 0) + (traffic.statusClasses["5xx"] || 0);
   const errPct = statusTotal > 0 ? Math.round((err7d / statusTotal) * 1000) / 10 : 0;
   const connections = [...analytics.connections, ...(integrations?.services ?? [])];
-  const d1Size = integrations?.d1?.fileSize ?? null;
-  const d1Tables = integrations?.d1?.numTables ?? null;
+  const d1Size = storage.d1Bytes ?? integrations?.d1?.fileSize ?? null;
+  const d1Tables = storage.d1Tables ?? integrations?.d1?.numTables ?? null;
   const fbUsers = integrations?.firebase?.users ?? null;
   const chat = integrations?.chat ?? null;
 
@@ -1215,6 +1255,11 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
             ))}
           </div>
         </div>
+
+        <p className="text-[9.5px] leading-relaxed text-primary-muted">
+          Har request jo API worker tak aati hai (web, app, bots) yahan count hoti hai — browser/capacitor assets
+          aur health pings exclude hain. Log 30 din tak rakha jaata hai, uske baad auto-delete.
+        </p>
 
         <div className="grid gap-3 lg:grid-cols-3">
           <div>
@@ -1316,16 +1361,27 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
 
       {/* Storage & data */}
       <Panel title="Storage & data" icon={Database} bodyClassName="space-y-3 p-3.5">
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-          <StatTile label="R2 photos" value={fmtNum(storage.r2Objects)} icon={HardDrive} tone="info" hint={fmtBytes(storage.r2Bytes)} />
-          <StatTile
-            label="D1 database"
-            value={d1Size !== null ? fmtBytes(d1Size) : (d1Tables !== null ? `${d1Tables} tables` : "—")}
+        {/* Capacity meters — free-tier ceilings so "how much is left" is obvious. */}
+        <div className="grid gap-2.5 lg:grid-cols-2">
+          <StorageMeter
             icon={Database}
-            tone="violet"
-            hint={d1Tables !== null ? `${d1Tables} tables` : "size via Cloudflare API"}
+            label="D1 database"
+            used={d1Size}
+            limit={storage.limits?.d1FreeBytes ?? 5 * 1024 ** 3}
+            detail={`${d1Tables !== null ? `${d1Tables} tables` : "tables n/a"} · accounts, matches, chat metadata`}
+            tracked={d1Size !== null || storage.d1Tracked === true}
           />
-          <StatTile label="Firebase Auth" value={fbUsers !== null ? fmtNum(fbUsers) : "—"} icon={ShieldCheck} tone="ok" hint="auth accounts" />
+          <StorageMeter
+            icon={HardDrive}
+            label="R2 photo storage"
+            used={storage.r2Bytes}
+            limit={storage.limits?.r2FreeBytes ?? 10 * 1024 ** 3}
+            detail={`${fmtNum(storage.r2Objects)} photos · ${fmtBytes(storage.r2Objects > 0 ? Math.round(storage.r2Bytes / storage.r2Objects) : 0)} avg size`}
+            tracked
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+          <StatTile label="Firebase Auth" value={fbUsers !== null ? fmtNum(fbUsers) : "—"} icon={ShieldCheck} tone="ok" hint="login accounts" />
           <StatTile
             label="Chat edge"
             value={chat?.ok ? `${chat.sockets ?? 0}` : "0"}
@@ -1333,6 +1389,8 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
             tone={chat?.ok ? "gold" : "neutral"}
             hint={chat?.ok ? `${chat.onlineUsers ?? 0} users online` : "no live sockets"}
           />
+          <StatTile label="Profiles (D1)" value={fmtNum(users.total)} icon={Users} tone="info" hint="rows in profiles table" />
+          <StatTile label="Messages (D1)" value={fmtNum(engagement.messages)} icon={MessageSquare} tone="violet" hint="chat messages stored" />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Chip tone={telegram.configured ? "ok" : "danger"} dot>
@@ -1342,7 +1400,6 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
           <Chip tone="neutral">linked {fmtNum(telegram.linkedUsers)}</Chip>
           <Chip tone="neutral">queued {fmtNum(telegram.queued)}</Chip>
           {telegram.undelivered > 0 && <Chip tone="warn">undelivered {fmtNum(telegram.undelivered)}</Chip>}
-          <Chip tone="neutral">{fmtBytes(storage.r2Objects > 0 ? Math.round(storage.r2Bytes / storage.r2Objects) : 0)} avg photo</Chip>
         </div>
       </Panel>
 
@@ -1610,6 +1667,17 @@ function AppealsTab({ appeals, busyId, onStatus, t, canModerate }: {
   );
 }
 
+// Accounts that never finished setting up: missing photos, bio, location or
+// age — the onboarding essentials. Feeds the email tab's "Incomplete" filter so
+// abandoned sign-ups can be targeted with a nudge campaign.
+function isProfileIncomplete(p: UserProfile): boolean {
+  const noPhotos = !p.photos || p.photos.length === 0;
+  const noBio = !p.bio || !p.bio.trim();
+  const noLocation = !p.location || !p.location.trim();
+  const noAge = p.age == null;
+  return noPhotos || noBio || noLocation || noAge;
+}
+
 function EmailTab({ profiles, user, t }: {
   profiles: UserProfile[]; user: { uid: string; getIdToken: () => Promise<string> };
   t: (key: string, values?: Record<string, string | number | Date>) => string;
@@ -1623,7 +1691,7 @@ function EmailTab({ profiles, user, t }: {
 
   // Filters & Search
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "has_email" | "verified" | "unverified" | "premium" | "free" | "banned" | "active">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "has_email" | "verified" | "unverified" | "premium" | "free" | "banned" | "active" | "incomplete">("all");
   const [genderFilter, setGenderFilter] = useState<"all" | "woman" | "man" | "other">("all");
   const [countryFilter, setCountryFilter] = useState<string>("all");
 
@@ -1661,6 +1729,7 @@ function EmailTab({ profiles, user, t }: {
     if (statusFilter === "premium" && p.planTier === "free") return false;
     if (statusFilter === "free" && p.planTier !== "free") return false;
     if (statusFilter === "banned" && p.moderationStatus !== "banned") return false;
+    if (statusFilter === "incomplete" && !isProfileIncomplete(p)) return false;
     if (statusFilter === "active") {
       const lastSeen = p.lastSeenAt ? new Date(p.lastSeenAt).getTime() : 0;
       if (lastSeen < DEAD_PROFILE_CUTOFF_MS) return false;
@@ -1781,6 +1850,8 @@ function EmailTab({ profiles, user, t }: {
               { id: "premium", label: "Premium", count: profiles.filter((p) => p.planTier !== "free").length },
               { id: "free", label: "Free", count: profiles.filter((p) => p.planTier === "free").length },
               { id: "banned", label: "Banned", count: profiles.filter((p) => p.moderationStatus === "banned").length },
+              { id: "incomplete", label: "Incomplete", count: profiles.filter(isProfileIncomplete).length },
+              { id: "active", label: "Active", count: profiles.filter((p) => p.lastSeenAt && new Date(p.lastSeenAt).getTime() >= DEAD_PROFILE_CUTOFF_MS).length },
             ].map((f) => (
               <button
                 key={f.id}

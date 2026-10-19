@@ -11,7 +11,7 @@ import { isRecentlySeen } from "@/lib/lastSeen";
 import ProfileImage from "@/components/ProfileImage";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
-import { Sparkles, MessageCircle, MapPin, CheckCircle, Crown, Search, X, MoreVertical, ShieldAlert, UserX, User, Pin, ArrowUpDown, Flame } from "lucide-react";
+import { Sparkles, MessageCircle, MapPin, CheckCircle, Crown, Search, X, MoreVertical, ShieldAlert, UserX, User, Pin, ArrowUpDown, Flame, Zap } from "lucide-react";
 import type { UserProfile, Match } from "@/types";
 
 export default function MatchesPage() {
@@ -398,7 +398,7 @@ export default function MatchesPage() {
                         >
                           <div className="relative">
                             {/* Radiant Gradient Border Ring */}
-                            <div className="w-18 h-18 sm:w-20 sm:h-20 p-[2.5px] rounded-full bg-gradient-to-tr from-rose-500 via-pink-500 to-amber-400 group-hover:scale-105 transition-transform duration-200 shadow-md shadow-rose-500/20">
+                            <div className={`w-18 h-18 sm:w-20 sm:h-20 p-[2.5px] rounded-full bg-gradient-to-tr group-hover:scale-105 transition-transform duration-200 shadow-md ${match.viaSuperLike ? "from-violet-500 via-purple-500 to-fuchsia-400 shadow-violet-500/20" : "from-rose-500 via-pink-500 to-amber-400 shadow-rose-500/20"}`}>
                               <div className="w-full h-full rounded-full overflow-hidden bg-white p-[2px]">
                                 {partner?.photos[0] ? (
                                   <ProfileImage
@@ -469,6 +469,8 @@ export default function MatchesPage() {
                             ? "bg-rose-50/20 border-rose-200/60 shadow-xs"
                             : isPinned
                             ? "bg-amber-50/20 border-amber-200/60 shadow-xs"
+                            : match.viaSuperLike
+                            ? "bg-violet-50/30 border-violet-200/70 shadow-xs"
                             : "hover:bg-black/[0.01] hover:border-black/10 shadow-xs"
                         }`}
                       >
@@ -517,6 +519,14 @@ export default function MatchesPage() {
                                 )}
                                 {isPinned && (
                                   <Pin size={11} className="text-amber-500 fill-amber-500 shrink-0 rotate-45" />
+                                )}
+                                {match.viaSuperLike && (
+                                  <span
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[9px] font-extrabold uppercase tracking-wide shrink-0"
+                                    title="Matched via Super Like"
+                                  >
+                                    <Zap size={8} className="fill-violet-700" /> Super
+                                  </span>
                                 )}
                               </div>
                               {timeFormatted && (

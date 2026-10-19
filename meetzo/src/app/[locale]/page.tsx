@@ -15,30 +15,6 @@ import { Loading } from "@/components/Loading";
 import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
-// Flexible preference matching: profile passes if it matches ANY selected tag (OR logic).
-function profileMatchesPreferences(profile: UserProfile, preferences: string[]): boolean {
-  if (!preferences || preferences.length === 0) return true;
-
-  const profileTags = new Set<string>([
-    `kids:${profile.kids}`,
-    `drinking:${profile.drinking}`,
-    `smoking:${profile.smoking}`,
-    `exercise:${profile.exercise}`,
-    `religion:${profile.religion}`,
-    `politics:${profile.politics}`,
-  ]);
-
-  if (profile.education) {
-    profileTags.add("education:university");
-    const edu = profile.education.toLowerCase();
-    if (edu.includes("master") || edu.includes("phd") || edu.includes("mba") || edu.includes("md ")) {
-      profileTags.add("education:graduate");
-    }
-  }
-
-  return preferences.some((pref) => profileTags.has(pref));
-}
-
 export default function DiscoverPage() {
   const router = useRouter();
   const t = useTranslations("discover");
@@ -156,19 +132,14 @@ export default function DiscoverPage() {
         maxDistanceKm: effectiveDistance,
         country: effectiveCountry,
         countries: targetCountries,
+        verifiedOnly: filters.verifiedOnly,
+        preferences: filters.preferences,
       });
 
-      let filtered = [...results];
+      const filtered = [...results];
 
-      // Temporary Strict filters
-      if (filters.verifiedOnly) {
-        filtered = filtered.filter((p) => p.verified === "verified");
-      }
-
-      // Temporary Flexible preference matching (hides profiles completely if UI filter is used)
-      if (filters.preferences && filters.preferences.length > 0) {
-        filtered = filtered.filter((p) => profileMatchesPreferences(p, filters.preferences));
-      }
+      // Verified-only and preference filtering happen server-side now (see
+      // /api/discover in the worker) so the deck is filtered before the LIMIT.
 
       // V1 Matching Algorithm:
       // Sort profiles so the most relevant ones appear first in the feed.

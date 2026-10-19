@@ -62,7 +62,8 @@ export default function AuthPage() {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  const [isLogin, setIsLogin] = useState(true);
+  // ?mode=signup opens the create-account form directly (welcome page CTA).
+  const [isLogin, setIsLogin] = useState(() => searchParams.get("mode") !== "signup");
   const [signupStep, setSignupStep] = useState<"form" | "otp">("form");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

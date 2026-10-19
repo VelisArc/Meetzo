@@ -9,6 +9,8 @@ export interface Match {
   unreadBy: string[];
   unreadCount?: Record<string, number>;
   hiddenBy?: string[];
+  // True when the two users matched through a super like (either direction).
+  viaSuperLike?: boolean;
 }
 
 export interface Like {

@@ -16,6 +16,11 @@ export interface Env {
   // Optional Telegram Bot API token. When present, matches made on web/app
   // also notify the user's Telegram chat. Keep it as a Worker secret.
   TELEGRAM_BOT_TOKEN?: string;
+  // Admin analytics: D1 has no SQL surface for its own file size, so the
+  // database id + a Cloudflare API token are used for a best-effort probe.
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  D1_DATABASE_ID?: string;
+  CLOUDFLARE_API_TOKEN?: string;
 }
 
 // ── Country validation (server-side guarantee) ─────────────────────────────
@@ -1012,7 +1017,7 @@ export default {
     try {
       // ── Health check ──────────────────────────────────────────────────
       if (method === "GET" && (path === "/health" || path === "/")) {
-        return json({ ok: true, service: "meetzo-api", version: "2.16.0" }, 200, origin);
+        return json({ ok: true, service: "meetzo-api", version: "2.17.0" }, 200, origin);
       }
 
       // ── Profiles ──────────────────────────────────────────────────────
@@ -1353,7 +1358,7 @@ export default {
             const [category, value] = p.split(":");
             if (category && value) {
               // Ensure we only query valid columns to prevent SQL injection or bad queries
-              const validColumns = ["smoking", "drinking", "exercise", "kids", "education", "religion", "politics"];
+              const validColumns = ["smoking", "drinking", "exercise", "kids", "education", "religion", "politics", "diet", "chronotype", "zodiac", "ethnicity", "languages"];
               if (validColumns.includes(category)) {
                 if (!prefsByCategory.has(category)) prefsByCategory.set(category, []);
                 prefsByCategory.get(category)!.push(value);
@@ -1362,7 +1367,22 @@ export default {
           }
 
           for (const [category, values] of Array.from(prefsByCategory.entries())) {
-            if (values.length > 0) {
+            if (values.length === 0) continue;
+            if (category === "education") {
+              // education is free text on profiles — the two filter buckets map
+              // to pattern matches instead of an exact IN list.
+              const clauses: string[] = [];
+              for (const v of values) {
+                if (v === "university") clauses.push("(education IS NOT NULL AND TRIM(education) != '')");
+                else if (v === "graduate") clauses.push("(LOWER(education) LIKE '%master%' OR LOWER(education) LIKE '%phd%' OR LOWER(education) LIKE '%doctor%' OR LOWER(education) LIKE '%mba%' OR LOWER(education) LIKE '%graduate%' OR LOWER(education) LIKE '%postgrad%')");
+              }
+              if (clauses.length > 0) query += ` AND (${clauses.join(" OR ")})`;
+            } else if (category === "languages") {
+              // languages is a JSON array stored as text — substring match on
+              // the quoted value keeps "hindi" from matching "hindi_x".
+              query += ` AND (${values.map(() => "LOWER(languages) LIKE ?").join(" OR ")})`;
+              for (const v of values) params.push(`%"${v.toLowerCase()}"%`);
+            } else {
               query += ` AND ${category} IN (${values.map(() => "?").join(", ")})`;
               params.push(...values);
             }
@@ -1688,6 +1708,12 @@ export default {
         const result = rows(await env.DB.prepare(
           `SELECT m.* FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ?${cursorSql} ORDER BY m.last_message_at DESC NULLS LAST LIMIT ?`
         ).bind(...params).all());
+        // Super-like origin: likes rows persist after a match, so any
+        // super like between the two users marks the chat for highlighting.
+        const superRows = rows(await env.DB.prepare(
+          "SELECT from_uid, to_uid FROM likes WHERE is_super_like = 1 AND (from_uid = ? OR to_uid = ?)"
+        ).bind(auth.uid, auth.uid).all());
+        const superPairs = new Set(superRows.map((r) => `${r.from_uid}|${r.to_uid}`));
         const mapped = result
           .map((r: Record<string, unknown>) => {
             const users = JSON.parse(r.users as string) as string[];
@@ -1696,6 +1722,7 @@ export default {
               lastMessageAt: r.last_message_at, lastMessage: r.last_message,
               unreadBy: parseJsonArray(r.unread_by as string), hiddenBy: parseJsonArray(r.hidden_by as string),
               partner: users.find((u) => u !== auth.uid) ?? null,
+              viaSuperLike: superPairs.has(`${users[0]}|${users[1]}`) || superPairs.has(`${users[1]}|${users[0]}`),
             };
           })
           .filter((m) => m.partner && !blockedIds.has(m.partner) && !(m.hiddenBy as string[]).includes(auth.uid));
@@ -2618,6 +2645,29 @@ export default {
           env.DB.prepare("SELECT COUNT(*) AS c FROM telegram_messages WHERE delivered = 0"),
         ]);
 
+        // D1 database size + table count via the Cloudflare API (D1 has no SQL
+        // surface for its own file size). Best-effort — when the token secret
+        // is absent the fields stay null and the console marks them untracked.
+        let d1Bytes: number | null = null;
+        let d1Tables: number | null = null;
+        if (env.CLOUDFLARE_API_TOKEN && env.D1_DATABASE_ID && env.CLOUDFLARE_ACCOUNT_ID) {
+          try {
+            const probe = await fetch(
+              `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${env.D1_DATABASE_ID}`,
+              { headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}` }, signal: AbortSignal.timeout(5000) }
+            );
+            if (probe.ok) {
+              const j = (await probe.json()) as { result?: { file_size?: number; num_tables?: number } };
+              const size = Number(j.result?.file_size);
+              const tables = Number(j.result?.num_tables);
+              if (Number.isFinite(size)) d1Bytes = size;
+              if (Number.isFinite(tables)) d1Tables = tables;
+            }
+          } catch {
+            /* probe failed — keep nulls */
+          }
+        }
+
         const avgRow = (tr[8].results?.[0] || {}) as { avg?: number; max?: number };
 
         return json({
@@ -2668,6 +2718,11 @@ export default {
           storage: {
             r2Objects,
             r2Bytes,
+            d1Bytes,
+            d1Tables,
+            d1Tracked: Boolean(env.CLOUDFLARE_API_TOKEN && env.D1_DATABASE_ID),
+            // Free-tier ceilings so the console can show "used / available".
+            limits: { d1FreeBytes: 5 * 1024 * 1024 * 1024, r2FreeBytes: 10 * 1024 * 1024 * 1024 },
           },
           telegram: {
             configured: tgConfigured,
@@ -3018,7 +3073,7 @@ export default {
           ok = false;
           checks.r2 = `error: ${String(e)}`;
         }
-        return json({ ok, service: "meetzo-api", version: "2.16.0", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
+        return json({ ok, service: "meetzo-api", version: "2.17.0", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
       }
 
       return err("Not found", 404, origin);

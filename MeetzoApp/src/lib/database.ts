@@ -1056,7 +1056,15 @@ export interface AdminAnalytics {
     revenue: number;
     messages: number;
   };
-  storage: { r2Objects: number; r2Bytes: number };
+  storage: {
+    r2Objects: number;
+    r2Bytes: number;
+    // Cloudflare API probe — optional because the token may be absent.
+    d1Bytes?: number | null;
+    d1Tables?: number | null;
+    d1Tracked?: boolean;
+    limits?: { d1FreeBytes: number; r2FreeBytes: number };
+  };
   telegram: {
     configured: boolean;
     botUsername: string | null;

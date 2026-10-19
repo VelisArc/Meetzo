@@ -42,12 +42,12 @@ export const SUBSCRIPTION_PLANS: BillingPlan[] = [
   {
     id: "premium_yearly",
     label: "Yearly",
-    price: "₹891",
+    price: "₹2970",
     period: "/year",
-    amount: 89100,
+    amount: 297000,
     type: "subscription",
     durationDays: 365,
-    savings: "Save 17%",
+    savings: "10× monthly · 2 months free",
     features: ["Everything in Monthly", "5 Super Likes weekly", "Profile boost weekly", "Read receipts", "Incognito mode"],
   },
 ];

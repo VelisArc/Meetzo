@@ -89,7 +89,7 @@ export default function WelcomePage() {
                 Sign In
               </Link>
               <Link
-                href="/auth"
+                href="/auth?mode=signup"
                 className="px-5 py-2 bg-gray-900 text-white text-sm font-semibold rounded-full hover:bg-gray-800 transition-all"
               >
                 Get Started
@@ -295,7 +295,7 @@ export default function WelcomePage() {
               {loggedIn ? "Your matches are waiting for you." : "Join thousands of people already connecting on Meetzo."}
             </p>
             <Link
-              href={loggedIn ? "/" : "/auth"}
+              href={loggedIn ? "/" : "/auth?mode=signup"}
               className="inline-flex items-center gap-2 px-10 py-4 bg-gray-900 text-white font-semibold rounded-full hover:bg-gray-800 transition-all text-lg"
             >
               {loggedIn ? "Open Dashboard" : "Get Started Free"}
