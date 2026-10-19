@@ -1668,15 +1668,19 @@ function AppealsTab({ appeals, busyId, onStatus, t, canModerate }: {
   );
 }
 
-// Accounts that never finished setting up: missing photos, bio, location or
-// age — the onboarding essentials. Feeds the email tab's "Incomplete" filter so
-// abandoned sign-ups can be targeted with a nudge campaign.
+// "Incomplete" = account exists (they signed in) but the profile never met the
+// dashboard-access gate — mirrors AuthProvider: full name (not the "New User"
+// placeholder), age, gender, location, ≥1 photo and ≥1 language. These are the
+// users who left onboarding midway and never reached the dashboard, so a nudge
+// email can bring them back.
 function isProfileIncomplete(p: UserProfile): boolean {
-  const noPhotos = !p.photos || p.photos.length === 0;
-  const noBio = !p.bio || !p.bio.trim();
-  const noLocation = !p.location || !p.location.trim();
-  const noAge = p.age == null;
-  return noPhotos || noBio || noLocation || noAge;
+  if (!p.fullName || p.fullName === "New User") return true;
+  if (p.age == null) return true;
+  if (!p.gender) return true;
+  if (!p.location || !p.location.trim()) return true;
+  if (!p.photos || p.photos.length === 0) return true;
+  if (!p.languages || p.languages.length === 0) return true;
+  return false;
 }
 
 function EmailTab({ profiles, user, t }: {
@@ -1867,6 +1871,13 @@ function EmailTab({ profiles, user, t }: {
               </button>
             ))}
           </div>
+
+          {statusFilter === "incomplete" && (
+            <p className="text-[10px] leading-relaxed text-primary-muted">
+              Signed up but left onboarding midway — missing at least one dashboard requirement
+              (name, age, gender, location, photo or language). These accounts never reached the dashboard.
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <select value={genderFilter} onChange={(e) => setGenderFilter(e.target.value as typeof genderFilter)} className={selectCls}>
