@@ -10,8 +10,10 @@ import {
   getAdminStats, getFeedback, updateFeedbackStatus,
   getAdminPayments, getAppeals, updateAppealStatus, getAdminRole,
   getAdminTeam, upsertAdminTeamMember, removeAdminTeamMember,
-  getAdminUserDetail, type AdminUserDetail, type AdminRole, type AdminTeamMember,
+  getAdminUserDetail, getAdminAnalytics, getAdminIntegrations,
+  type AdminUserDetail, type AdminRole, type AdminTeamMember,
   type ReportRow, type FeedbackRow, type PaymentRow, type AppealRow,
+  type AdminAnalytics, type AdminIntegrations,
 } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
 import type { UserProfile } from "@/types/profile";
@@ -31,7 +33,8 @@ import {
   MessageSquare, Mail, Copy, CheckCircle2, Search, IndianRupee, FileDown,
   Filter, Send, AlertCircle, CheckCircle, RefreshCw, Gavel,
   LogOut, ChevronRight, UserPlus, Heart, Inbox, UserCog, Eye,
-  TrendingUp, CreditCard, CalendarDays,
+  TrendingUp, CreditCard, CalendarDays, Activity, BarChart3,
+  Database, HardDrive, Bot, Globe, Server,
   type LucideIcon,
 } from "lucide-react";
 
@@ -39,7 +42,7 @@ const ADMIN_UIDS = (process.env.NEXT_PUBLIC_ADMIN_UIDS || "").split(",").map((s)
 
 const DEAD_PROFILE_CUTOFF_MS = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
-type Tab = "dashboard" | "verifications" | "reports" | "users" | "payments" | "appeals" | "feedback" | "email" | "team";
+type Tab = "dashboard" | "analytics" | "verifications" | "reports" | "users" | "payments" | "appeals" | "feedback" | "email" | "team";
 
 type Tone = "neutral" | "info" | "ok" | "warn" | "danger" | "gold" | "violet";
 
@@ -124,8 +127,41 @@ export default function AdminPage() {
   const [detailUid, setDetailUid] = useState<string | null>(null);
   const [detailData, setDetailData] = useState<AdminUserDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
+  const [integrations, setIntegrations] = useState<AdminIntegrations | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [analyticsUpdatedAt, setAnalyticsUpdatedAt] = useState<string | null>(null);
 
   const detailReqRef = useRef(0);
+
+  // Analytics + ecosystem snapshot: loaded lazily the first time the tab is
+  // opened (and on manual refresh), so the console's initial paint stays fast.
+  const loadAnalytics = useCallback(async () => {
+    if (!user) return;
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    try {
+      const [snapshot, ext] = await Promise.all([getAdminAnalytics(), getAdminIntegrations()]);
+      if (snapshot) {
+        setAnalytics(snapshot);
+      } else {
+        setAnalyticsError("Analytics snapshot unavailable. The API worker did not answer.");
+      }
+      setIntegrations(ext);
+      setAnalyticsUpdatedAt(new Date().toISOString());
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (tab === "analytics" && user && !analytics && !analyticsLoading) {
+      void loadAnalytics();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, user]);
+
 
   const openDetail = useCallback(async (uid: string) => {
     const seq = ++detailReqRef.current;
@@ -332,6 +368,7 @@ export default function AdminPage() {
 
   const allTabs: { id: Tab; label: string; icon: LucideIcon; count?: number }[] = [
     { id: "dashboard", label: t("dashboard"), icon: LayoutDashboard },
+    { id: "analytics", label: "Analytics", icon: Activity },
     { id: "verifications", label: t("verifications"), icon: ShieldCheck, count: pendingVerifications.length },
     { id: "reports", label: t("reports"), icon: Flag, count: reports.filter((r) => r.status === "open").length },
     { id: "appeals", label: t("appeals"), icon: Gavel, count: appeals.filter((a) => a.status === "open").length },
@@ -349,7 +386,7 @@ export default function AdminPage() {
   );
 
   const navGroups: { label: string; items: typeof allTabs }[] = [
-    { label: "Overview", items: visibleTabs.filter((tb) => tb.id === "dashboard") },
+    { label: "Overview", items: visibleTabs.filter((tb) => tb.id === "dashboard" || tb.id === "analytics") },
     { label: "Moderation", items: visibleTabs.filter((tb) => tb.id === "verifications" || tb.id === "reports" || tb.id === "appeals") },
     { label: "Community", items: visibleTabs.filter((tb) => tb.id === "users" || tb.id === "feedback") },
     { label: "Operations", items: visibleTabs.filter((tb) => tb.id === "payments" || tb.id === "email") },
@@ -498,6 +535,15 @@ export default function AdminPage() {
                 feedback: feedback.filter((f) => f.status === "open").length,
               }}
               onNavigate={setTab}
+            />
+          ) : tab === "analytics" ? (
+            <AnalyticsTab
+              analytics={analytics}
+              integrations={integrations}
+              loading={analyticsLoading}
+              error={analyticsError}
+              updatedAt={analyticsUpdatedAt}
+              onRefresh={() => void loadAnalytics()}
             />
           ) : tab === "verifications" ? (
             <div className="space-y-2">
@@ -1026,6 +1072,293 @@ function DashboardTab({ stats, t, counts, onNavigate }: {
             </button>
           ))}
         </div>
+      </Panel>
+    </div>
+  );
+}
+
+function fmtNum(n: number): string {
+  if (!n) return "0";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 100_000) return `${Math.round(n / 1000)}k`;
+  if (n >= 10_000) return `${(n / 1000).toFixed(1)}k`;
+  return n.toLocaleString("en-IN");
+}
+
+function fmtBytes(n: number): string {
+  if (!n) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+  return `${(n / 1024 ** i).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+function fmtDayShort(day: string): string {
+  if (!day) return "";
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+// Full ecosystem snapshot: traffic, community, engagement, storage and live
+// connection health. Read-only — safe for every console role (viewer+).
+function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRefresh }: {
+  analytics: AdminAnalytics | null;
+  integrations: AdminIntegrations | null;
+  loading: boolean;
+  error: string | null;
+  updatedAt: string | null;
+  onRefresh: () => void;
+}) {
+  if (!analytics) {
+    return (
+      <div className="space-y-4">
+        {error ? (
+          <div className="flex items-center gap-3 border border-rose-500/20 bg-rose-500/[0.06] px-3.5 py-3 text-[11px] font-medium text-rose-700">
+            <AlertCircle size={14} className="shrink-0" />
+            <span className="min-w-0 flex-1">{error}</span>
+            <Btn size="xs" variant="danger" onClick={onRefresh}>Retry</Btn>
+          </div>
+        ) : (
+          <SkeletonPage />
+        )}
+      </div>
+    );
+  }
+
+  const { traffic, users, engagement, storage, telegram } = analytics;
+  const maxDaily = Math.max(1, ...traffic.daily.map((d) => d.total));
+  const maxHourly = Math.max(1, ...traffic.hourly.map((h) => h.total));
+  const statusTotal = Object.values(traffic.statusClasses).reduce((sum, v) => sum + v, 0);
+  const err7d = (traffic.statusClasses["4xx"] || 0) + (traffic.statusClasses["5xx"] || 0);
+  const errPct = statusTotal > 0 ? Math.round((err7d / statusTotal) * 1000) / 10 : 0;
+  const connections = [...analytics.connections, ...(integrations?.services ?? [])];
+  const d1Size = integrations?.d1?.fileSize ?? null;
+  const d1Tables = integrations?.d1?.numTables ?? null;
+  const fbUsers = integrations?.firebase?.users ?? null;
+  const chat = integrations?.chat ?? null;
+
+  return (
+    <div className="space-y-4">
+      {/* Live header */}
+      <div className="flex flex-wrap items-center gap-2 border border-black/[0.06] bg-surface px-3.5 py-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-sky-500/20 bg-sky-500/10 text-sky-700">
+          <Activity size={13} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Live ecosystem</p>
+          <p className="text-[10px] text-primary-muted">
+            {updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString()}` : "Loading…"}
+            {integrations?.version ? ` · web v${integrations.version}` : ""}
+          </p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Chip tone={chat?.ok ? "ok" : "neutral"} dot>{chat?.ok ? `${chat.sockets ?? 0} chat sockets` : "chat idle"}</Chip>
+          <Chip tone={(fbUsers ?? 0) > 0 ? "info" : "neutral"} dot>{fbUsers !== null ? `${fmtNum(fbUsers)} auth users` : "auth n/a"}</Chip>
+          <Btn size="xs" variant="secondary" icon={<RefreshCw size={11} className={loading ? "animate-spin" : ""} />} onClick={onRefresh} disabled={loading}>
+            Refresh
+          </Btn>
+        </div>
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-3 border border-amber-500/25 bg-amber-500/[0.08] px-3.5 py-2.5 text-[11px] font-medium text-amber-700">
+          <AlertCircle size={13} className="shrink-0" />
+          <span className="min-w-0 flex-1">{error} Showing the last snapshot.</span>
+        </div>
+      )}
+
+      {/* Traffic */}
+      <Panel title="Traffic · API requests" icon={BarChart3} bodyClassName="space-y-4 p-3.5">
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+          <StatTile label="Requests 24h" value={fmtNum(traffic.last24h)} icon={Activity} tone="info" hint={`avg ${traffic.avgMs} ms · max ${traffic.maxMs} ms`} />
+          <StatTile label="Requests 7d" value={fmtNum(traffic.last7d)} icon={BarChart3} tone="violet" />
+          <StatTile label="Requests 30d" value={fmtNum(traffic.last30d)} icon={BarChart3} tone="neutral" />
+          <StatTile
+            label="Errors 7d"
+            value={`${errPct}%`}
+            icon={AlertCircle}
+            tone={errPct > 5 ? "danger" : errPct > 0 ? "warn" : "ok"}
+            hint={`${fmtNum(err7d)} of ${fmtNum(statusTotal)} responses`}
+          />
+        </div>
+
+        <div>
+          <p className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Last 14 days</p>
+          <div className="flex h-24 items-end gap-[3px]">
+            {traffic.daily.map((d) => (
+              <div
+                key={d.day}
+                className="group relative flex h-full min-w-0 flex-1 items-end"
+                title={`${fmtDayShort(d.day)} · ${d.total} requests${d.errors ? ` · ${d.errors} errors` : ""}`}
+              >
+                <div
+                  className="w-full bg-sky-500/70 transition-colors group-hover:bg-sky-600"
+                  style={{ height: `${Math.max(d.total > 0 ? 4 : 1, Math.round((d.total / maxDaily) * 100))}%` }}
+                />
+                {d.errors > 0 && (
+                  <div className="absolute bottom-0 w-full bg-rose-500" style={{ height: `${Math.max(3, Math.round((d.errors / maxDaily) * 100))}%` }} />
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="mt-1 flex justify-between text-[9px] text-primary-muted">
+            <span>{fmtDayShort(traffic.daily[0]?.day || "")}</span>
+            <span>{fmtDayShort(traffic.daily[Math.floor(traffic.daily.length / 2)]?.day || "")}</span>
+            <span>today</span>
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Last 24 hours (UTC)</p>
+          <div className="flex h-14 items-end gap-[2px]">
+            {traffic.hourly.map((h, i) => (
+              <div key={`${h.hour}-${i}`} className="flex h-full min-w-0 flex-1 items-end" title={`${h.hour}:00 · ${h.total} requests`}>
+                <div className="w-full bg-violet-500/70" style={{ height: `${Math.max(h.total > 0 ? 5 : 1, Math.round((h.total / maxHourly) * 100))}%` }} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-3 lg:grid-cols-3">
+          <div>
+            <p className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Top endpoints · 7d</p>
+            <div className="space-y-1">
+              {traffic.topPaths.length === 0 && <p className="text-[10.5px] text-primary-muted">No traffic recorded yet.</p>}
+              {traffic.topPaths.map((p) => (
+                <div key={p.path} className="flex items-center gap-2 text-[10.5px]">
+                  <span className="min-w-0 flex-1 truncate font-mono text-primary/80">{p.path}</span>
+                  <span className="font-semibold tabular-nums text-primary">{fmtNum(p.count)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Responses · 7d</p>
+            <div className="space-y-1.5">
+              {(["2xx", "3xx", "4xx", "5xx"] as const).map((cls) => {
+                const v = traffic.statusClasses[cls] || 0;
+                const pct = statusTotal > 0 ? Math.round((v / statusTotal) * 100) : 0;
+                const tone: Tone = cls === "2xx" ? "ok" : cls === "3xx" ? "info" : cls === "4xx" ? "warn" : "danger";
+                const bar = cls === "2xx" ? "bg-emerald-500" : cls === "3xx" ? "bg-sky-500" : cls === "4xx" ? "bg-amber-500" : "bg-rose-500";
+                return (
+                  <div key={cls} className="flex items-center gap-2 text-[10.5px]">
+                    <Chip tone={tone}>{cls}</Chip>
+                    <div className="h-1.5 min-w-0 flex-1 bg-black/[0.05]">
+                      <div className={`h-full ${bar}`} style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="w-14 text-right font-semibold tabular-nums text-primary">{fmtNum(v)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Top countries · 7d</p>
+            <div className="space-y-1">
+              {traffic.countries.length === 0 && <p className="text-[10.5px] text-primary-muted">No geo data yet.</p>}
+              {traffic.countries.map((c) => (
+                <div key={c.name} className="flex items-center gap-2 text-[10.5px]">
+                  <Globe size={11} className="shrink-0 text-primary/40" />
+                  <span className="min-w-0 flex-1 truncate text-primary/80">{c.name}</span>
+                  <span className="font-semibold tabular-nums text-primary">{fmtNum(c.count)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Panel>
+
+      {/* Community */}
+      <Panel title="Community" icon={Users} bodyClassName="space-y-3 p-3.5">
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+          <StatTile label="Total profiles" value={fmtNum(users.total)} icon={Users} tone="neutral" hint={`${users.newToday} new today`} />
+          <StatTile label="New · 7d" value={fmtNum(users.new7d)} icon={UserPlus} tone="info" hint={`${fmtNum(users.new30d)} in 30 days`} />
+          <StatTile label="Active · 24h" value={fmtNum(users.active24h)} icon={Activity} tone="violet" hint={`${fmtNum(users.active7d)} in 7 days`} />
+          <StatTile label="Online now" value={fmtNum(users.onlineNow)} icon={Server} tone="ok" hint="seen in the last 5 minutes" />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip tone="gold">premium {fmtNum(users.premium)}</Chip>
+          <Chip tone="info" dot>verified {fmtNum(users.verified)}</Chip>
+          <Chip tone="danger" dot>banned {fmtNum(users.banned)}</Chip>
+          {users.byGender.map((g) => (
+            <Chip key={g.name} tone="neutral">{g.name} {fmtNum(g.count)}</Chip>
+          ))}
+        </div>
+        {users.byCountry.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Top countries</p>
+            <div className="grid gap-1 sm:grid-cols-2">
+              {users.byCountry.map((c) => (
+                <div key={c.name} className="flex items-center gap-2 text-[10.5px]">
+                  <Globe size={11} className="shrink-0 text-primary/40" />
+                  <span className="min-w-0 flex-1 truncate text-primary/80">{c.name}</span>
+                  <span className="font-semibold tabular-nums text-primary">{fmtNum(c.count)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Panel>
+
+      {/* Engagement */}
+      <Panel title="Engagement" icon={Heart} bodyClassName="space-y-3 p-3.5">
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+          <StatTile label="Swipes · 7d" value={fmtNum(engagement.swipes7d)} icon={Heart} tone="violet" hint={`${fmtNum(engagement.swipesTotal)} all time`} />
+          <StatTile label="Matches" value={fmtNum(engagement.matchesTotal)} icon={Heart} tone="gold" hint={`${fmtNum(engagement.matches7d)} new in 7 days`} />
+          <StatTile label="Profile views · 7d" value={fmtNum(engagement.profileViews7d)} icon={Eye} tone="info" hint={`${fmtNum(engagement.profileViewsTotal)} all time`} />
+          <StatTile label="Revenue" value={`₹${(engagement.revenue / 100).toLocaleString("en-IN")}`} icon={IndianRupee} tone="ok" hint="captured + authorized" />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip tone="warn">super likes {fmtNum(engagement.superLikes)}</Chip>
+          <Chip tone="violet">compliments {fmtNum(engagement.compliments)}</Chip>
+          <Chip tone="danger">reports {fmtNum(engagement.reports)}</Chip>
+          <Chip tone="neutral">messages {fmtNum(engagement.messages)}</Chip>
+          <Chip tone="neutral">swipes 24h {fmtNum(engagement.swipes24h)}</Chip>
+        </div>
+      </Panel>
+
+      {/* Storage & data */}
+      <Panel title="Storage & data" icon={Database} bodyClassName="space-y-3 p-3.5">
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+          <StatTile label="R2 photos" value={fmtNum(storage.r2Objects)} icon={HardDrive} tone="info" hint={fmtBytes(storage.r2Bytes)} />
+          <StatTile
+            label="D1 database"
+            value={d1Size !== null ? fmtBytes(d1Size) : (d1Tables !== null ? `${d1Tables} tables` : "—")}
+            icon={Database}
+            tone="violet"
+            hint={d1Tables !== null ? `${d1Tables} tables` : "size via Cloudflare API"}
+          />
+          <StatTile label="Firebase Auth" value={fbUsers !== null ? fmtNum(fbUsers) : "—"} icon={ShieldCheck} tone="ok" hint="auth accounts" />
+          <StatTile
+            label="Chat edge"
+            value={chat?.ok ? `${chat.sockets ?? 0}` : "0"}
+            icon={MessageSquare}
+            tone={chat?.ok ? "gold" : "neutral"}
+            hint={chat?.ok ? `${chat.onlineUsers ?? 0} users online` : "no live sockets"}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip tone={telegram.configured ? "ok" : "danger"} dot>
+            telegram {telegram.botUsername ? `@${telegram.botUsername}` : telegram.configured ? "configured" : "off"}
+          </Chip>
+          <Chip tone="neutral">groups {fmtNum(telegram.groups)}</Chip>
+          <Chip tone="neutral">linked {fmtNum(telegram.linkedUsers)}</Chip>
+          <Chip tone="neutral">queued {fmtNum(telegram.queued)}</Chip>
+          {telegram.undelivered > 0 && <Chip tone="warn">undelivered {fmtNum(telegram.undelivered)}</Chip>}
+          <Chip tone="neutral">{fmtBytes(storage.r2Objects > 0 ? Math.round(storage.r2Bytes / storage.r2Objects) : 0)} avg photo</Chip>
+        </div>
+      </Panel>
+
+      {/* Connected services */}
+      <Panel title="Connected services" icon={Server} bodyClassName="grid gap-2 p-3.5 sm:grid-cols-2 xl:grid-cols-3">
+        {connections.map((c) => (
+          <div key={c.id} className="flex items-center gap-2.5 border border-black/[0.06] bg-surface-muted/40 px-3 py-2.5">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${c.connected ? "bg-emerald-500" : "bg-rose-400"}`} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px] font-semibold text-primary">{c.name}</p>
+              <p className="truncate text-[10px] text-primary-muted">{c.detail}</p>
+            </div>
+            <Chip tone={c.connected ? "ok" : "danger"}>{c.connected ? "live" : "off"}</Chip>
+          </div>
+        ))}
       </Panel>
     </div>
   );

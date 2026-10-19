@@ -78,7 +78,10 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
 
   const handleShare = async () => {
     if (!profile) return;
-    const shareUrl = typeof window !== "undefined" ? window.location.href : `https://meetzo.online/en/profile?uid=${targetUid}`;
+    // Share links always point at the discover deck, where the profile opens
+    // as a popup for both members and (after sign-in) new visitors.
+    const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online").replace(/\/$/, "");
+    const shareUrl = `${shareOrigin}/en?profile=${encodeURIComponent(targetUid)}`;
     const shareData = {
       title: `${profile.fullName} on Meetzo`,
       text: `Check out ${profile.fullName}'s profile on Meetzo! ✨`,
@@ -100,9 +103,11 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
   const handleLike = async () => {
     if (!profile || liking || liked) return;
     if (!user) {
-      // Prompt sign in
-      const currentUrl = typeof window !== "undefined" ? window.location.pathname + window.location.search : `/profile?uid=${targetUid}`;
-      router.push(`/auth?returnUrl=${encodeURIComponent(currentUrl)}`);
+      // Not signed in yet: resume on the discover deck after sign-in, where
+      // the shared profile opens as a popup.
+      const locale = typeof window !== "undefined" ? (window.location.pathname.split("/")[1] || "en") : "en";
+      const returnUrl = `/${locale}?profile=${encodeURIComponent(targetUid)}`;
+      router.push(`/auth?returnUrl=${encodeURIComponent(returnUrl)}`);
       return;
     }
 

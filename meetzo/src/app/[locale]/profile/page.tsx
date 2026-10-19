@@ -121,6 +121,14 @@ function ProfileContent() {
     if (!authLoading && !user) router.push("/auth");
   }, [authLoading, user, router, targetUid]);
 
+  // Old-style share links (/profile?uid=) funnel signed-in members to the
+  // discover deck, where the shared profile now opens as a popup.
+  useEffect(() => {
+    if (user && targetUid && targetUid !== user.uid) {
+      router.replace(`/?profile=${encodeURIComponent(targetUid)}`);
+    }
+  }, [user, targetUid, router]);
+
   useEffect(() => {
     if (profile) setForm(profile);
   }, [profile]);
@@ -270,7 +278,7 @@ function ProfileContent() {
   const handleShareProfile = async () => {
     if (!user) return;
     const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online").replace(/\/$/, "");
-    const shareUrl = `${shareOrigin}/en/profile?uid=${encodeURIComponent(user.uid)}`;
+    const shareUrl = `${shareOrigin}/en?profile=${encodeURIComponent(user.uid)}`;
     const shareData = {
       title: `${profile?.fullName || "My Profile"} on Meetzo`,
       text: `Check out my profile on Meetzo! ✨`,
@@ -289,9 +297,17 @@ function ProfileContent() {
     }
   };
 
-  // If viewing a shared public profile link
-  if (targetUid && (!user || targetUid !== user.uid)) {
+  // Shared public profile link: strangers see the public page; signed-in
+  // members are redirected to the deck (popup experience) by the effect above.
+  if (targetUid && !user) {
     return <PublicProfileView targetUid={targetUid} onBack={() => router.push("/")} />;
+  }
+  if (targetUid && user && targetUid !== user.uid) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
+      </div>
+    );
   }
 
   if (authLoading || !profile) {

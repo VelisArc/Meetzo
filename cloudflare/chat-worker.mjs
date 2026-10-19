@@ -165,7 +165,29 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/health") {
-      return json({ ok: true, service: "meetzo-chat-edge", version: "2.13.0" });
+      return json({ ok: true, service: "meetzo-chat-edge", version: "2.16.0" });
+    }
+
+    // Internal, server-to-server live stats for the admin console. Guarded by
+    // the shared worker secret so socket/online counts are never public.
+    if (url.pathname === "/internal/stats") {
+      if (!env.INTERNAL_SECRET || request.headers.get("x-internal-secret") !== env.INTERNAL_SECRET) {
+        return json({ error: "forbidden" }, { status: 403 });
+      }
+      try {
+        const id = env.CHAT_HUB.idFromName("global");
+        const res = await env.CHAT_HUB.get(id).fetch("https://hub/stats");
+        const stats = await res.json().catch(() => ({}));
+        // A hibernating hub may briefly still run the previous script after a
+        // deploy; treat a malformed reply as "stats unavailable" instead of
+        // reporting fake zeroes.
+        if (!res.ok || typeof stats.sockets !== "number") {
+          return json({ ok: false, error: "stats unavailable" });
+        }
+        return json({ ok: true, service: "meetzo-chat-edge", version: "2.16.0", ...stats });
+      } catch {
+        return json({ ok: false, error: "unavailable" });
+      }
     }
 
     if (url.pathname !== "/chat" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
@@ -566,6 +588,16 @@ export class ChatHub {
 
   async fetch(request) {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      // Internal stats probe (entry worker -> hub), never exposed publicly.
+      const url = new URL(request.url);
+      if (url.pathname === "/stats") {
+        return json({
+          ok: true,
+          sockets: this.liveSockets().length,
+          onlineUsers: this.getOnlineUids().size,
+          maxSockets: MAX_SOCKETS,
+        });
+      }
       return json({ error: "expected websocket" }, { status: 426 });
     }
 

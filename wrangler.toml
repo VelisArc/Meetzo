@@ -38,3 +38,10 @@ new_sqlite_classes = ["ChatHub"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["MessageHub"]
+
+# No-op migration applied with the v2.16.0 analytics round. Applying a new
+# migration tag forces long-lived (hibernating) Durable Object instances to
+# restart on the freshly deployed script so live stats code takes effect.
+[[migrations]]
+tag = "v3"
+deleted_classes = []

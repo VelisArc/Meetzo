@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { Mail, Lock, User, Eye, EyeOff, Loader2, Languages, Check, X, ArrowLeft, MailCheck, RefreshCw } from "lucide-react";
@@ -19,8 +20,22 @@ export default function AuthPage() {
   const tc = useTranslations("common");
   const tn = useTranslations("nav");
   const { user, loading: authLoading, needsOnboarding, signIn, signUp, signInWithGoogle, resetPassword, getSignInMethods, linkGoogleWithPassword } = useAuth();
+  const searchParams = useSearchParams();
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
+
+  // Post-auth destination: honor ?returnUrl= (e.g. a shared profile deep
+  // link) so signing in resumes exactly where the visitor was headed. Only
+  // same-site absolute paths are accepted — never open redirects.
+  const goAfterAuth = () => {
+    const rv = searchParams.get("returnUrl");
+    const safe = rv && rv.startsWith("/") && !rv.startsWith("//") ? rv : null;
+    if (safe) {
+      window.location.assign(safe);
+      return;
+    }
+    router.push("/");
+  };
 
   // Auto-redirect if user is already authenticated or becomes authenticated
   useEffect(() => {
@@ -28,9 +43,10 @@ export default function AuthPage() {
       if (needsOnboarding) {
         router.replace("/profile");
       } else {
-        router.replace("/");
+        goAfterAuth();
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user, needsOnboarding, router]);
 
   // Account-linking state: when Google sign-in hits an email that already has
@@ -114,7 +130,7 @@ export default function AuthPage() {
       setLoading(true);
       try {
         await signIn(email.trim(), password);
-        router.push("/");
+        goAfterAuth();
       } catch (err: unknown) {
         const code = (err as { code?: string })?.code;
         if (code === "auth/email-already-in-use" || code === "auth/user-not-found" || code === "auth/wrong-password" || code === "auth/invalid-credential") {
@@ -295,7 +311,7 @@ export default function AuthPage() {
     setLoading(true);
     try {
       await signInWithGoogle();
-      router.push("/");
+      goAfterAuth();
     } catch (err: unknown) {
       const firebaseErr = err as { code?: string; customData?: { email?: string }; credential?: AuthCredential };
       if (firebaseErr.code === "auth/account-exists-with-different-credential" && firebaseErr.credential) {
@@ -336,7 +352,7 @@ export default function AuthPage() {
       await linkGoogleWithPassword(linkEmail, linkPassword, pendingGoogleCred.current);
       pendingGoogleCred.current = null;
       setLinkOpen(false);
-      router.push("/");
+      goAfterAuth();
     } catch {
       setLinkError(t("linkError"));
     } finally {

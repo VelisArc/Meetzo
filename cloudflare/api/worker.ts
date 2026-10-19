@@ -920,6 +920,47 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 }
 
 // ---------------------------------------------------------------------------
+// Traffic analytics (admin "Analytics" tab)
+// ---------------------------------------------------------------------------
+// One row per API request, written fire-and-forget after the response is
+// built. Analytics must never add latency or fail a request, so every error
+// is swallowed. Health probes and CORS preflights are skipped — they are
+// monitoring noise, not product traffic.
+function recordTraffic(
+  request: Request,
+  env: Env,
+  ctx: { waitUntil?: (p: Promise<unknown>) => void },
+  status: number,
+  ms: number,
+): void {
+  try {
+    if (request.method === "OPTIONS") return;
+    const path = new URL(request.url).pathname;
+    if (path === "/" || path === "/health" || path === "/api/health" || path === "/api/health/deep" || path.startsWith("/health/")) return;
+    const task = env.DB.prepare(
+      "INSERT INTO traffic_log (method, path, status, country, ms, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+      .bind(
+        request.method,
+        path.slice(0, 120),
+        status,
+        (request.headers.get("CF-IPCountry") || "").slice(0, 8) || null,
+        Math.max(0, Math.min(Math.round(ms), 600_000)),
+        new Date().toISOString(),
+      )
+      .run()
+      .catch(() => { /* analytics is best-effort */ });
+    try {
+      ctx?.waitUntil?.(task);
+    } catch {
+      /* no execution context (local dev) — the insert still runs */
+    }
+  } catch {
+    /* never fail traffic because of analytics */
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Route handler
 // ---------------------------------------------------------------------------
 
@@ -932,7 +973,9 @@ export default {
     const route = `${request.method} ${new URL(request.url).pathname}`;
     try {
       const response = await this.handleRequest(request, env, ctx);
-      logJson("info", "request", { requestId, route, status: response.status, ms: Date.now() - startedAt });
+      const ms = Date.now() - startedAt;
+      logJson("info", "request", { requestId, route, status: response.status, ms });
+      recordTraffic(request, env, ctx, response.status, ms);
       return response;
     } catch (e) {
       logJson("error", "request_failed", { requestId, route, err: e instanceof Error ? e.message : String(e), ms: Date.now() - startedAt });
@@ -969,7 +1012,7 @@ export default {
     try {
       // ── Health check ──────────────────────────────────────────────────
       if (method === "GET" && (path === "/health" || path === "/")) {
-        return json({ ok: true, service: "meetzo-api", version: "2.15.1" }, 200, origin);
+        return json({ ok: true, service: "meetzo-api", version: "2.16.0" }, 200, origin);
       }
 
       // ── Profiles ──────────────────────────────────────────────────────
@@ -2440,6 +2483,211 @@ export default {
         }, 200, origin);
       }
 
+      // ── Admin: analytics ecosystem ────────────────────────────────────
+      // Read-only aggregate snapshot for the Analytics tab: traffic,
+      // users, engagement, storage and live connection health.
+      if (method === "GET" && path === "/api/admin/analytics") {
+        const auth = await requireAdmin(request, env);
+        if (auth instanceof Response) return auth;
+
+        const nowMs = Date.now();
+        const iso = (ms: number) => new Date(ms).toISOString();
+        const since = (days: number) => iso(nowMs - days * 86_400_000);
+        const dayStart = iso(nowMs - (nowMs % 86_400_000));
+
+        const count = (r: D1Result | undefined, key = "c"): number => {
+          const row = r?.results?.[0] as Record<string, unknown> | undefined;
+          return Number(row?.[key] ?? 0) || 0;
+        };
+        const groups = (r: D1Result | undefined, keyName: string): Array<{ name: string; count: number }> =>
+          (r?.results || []).map((row) => {
+            const rec = row as Record<string, unknown>;
+            return { name: String(rec[keyName] ?? "unknown"), count: Number(rec.c ?? 0) || 0 };
+          });
+
+        // Traffic — one batched round trip for every aggregate. Rows are
+        // written by recordTraffic() so created_at is always ISO-8601.
+        const tr = await env.DB.batch([
+          env.DB.prepare("SELECT COUNT(*) AS c FROM traffic_log WHERE created_at >= ?").bind(since(1)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM traffic_log WHERE created_at >= ?").bind(since(7)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM traffic_log WHERE created_at >= ?").bind(since(30)),
+          env.DB.prepare("SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS c, SUM(CASE WHEN status >= 400 THEN 1 ELSE 0 END) AS errors FROM traffic_log WHERE created_at >= ? GROUP BY day ORDER BY day").bind(since(14)),
+          env.DB.prepare("SELECT substr(created_at, 12, 2) AS hour, COUNT(*) AS c FROM traffic_log WHERE created_at >= ? GROUP BY hour ORDER BY hour").bind(since(1)),
+          env.DB.prepare("SELECT path, COUNT(*) AS c FROM traffic_log WHERE created_at >= ? GROUP BY path ORDER BY c DESC LIMIT 10").bind(since(7)),
+          env.DB.prepare("SELECT CASE WHEN status < 300 THEN '2xx' WHEN status < 400 THEN '3xx' WHEN status < 500 THEN '4xx' ELSE '5xx' END AS cls, COUNT(*) AS c FROM traffic_log WHERE created_at >= ? GROUP BY cls").bind(since(7)),
+          env.DB.prepare("SELECT country, COUNT(*) AS c FROM traffic_log WHERE created_at >= ? AND country IS NOT NULL AND country != '' GROUP BY country ORDER BY c DESC LIMIT 8").bind(since(7)),
+          env.DB.prepare("SELECT COALESCE(AVG(ms), 0) AS avg, COALESCE(MAX(ms), 0) AS max FROM traffic_log WHERE created_at >= ?").bind(since(1)),
+        ]);
+
+        // Zero-filled 14-day series (UTC) for the bar chart.
+        const byDay = new Map<string, { total: number; errors: number }>();
+        for (const row of (tr[3].results || []) as Array<{ day: string; c: number; errors: number }>) {
+          byDay.set(row.day, { total: Number(row.c) || 0, errors: Number(row.errors) || 0 });
+        }
+        const daily: Array<{ day: string; total: number; errors: number }> = [];
+        for (let i = 13; i >= 0; i--) {
+          const day = iso(nowMs - i * 86_400_000).slice(0, 10);
+          const hit = byDay.get(day);
+          daily.push({ day, total: hit?.total || 0, errors: hit?.errors || 0 });
+        }
+
+        // Zero-filled 24-hour series (UTC).
+        const byHour = new Map<string, number>();
+        for (const row of (tr[4].results || []) as Array<{ hour: string; c: number }>) {
+          byHour.set(row.hour, Number(row.c) || 0);
+        }
+        const hourly: Array<{ hour: string; total: number }> = [];
+        for (let i = 23; i >= 0; i--) {
+          const hour = iso(nowMs - i * 3_600_000).slice(11, 13);
+          hourly.push({ hour, total: byHour.get(hour) || 0 });
+        }
+
+        const statusClasses: Record<string, number> = { "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0 };
+        for (const row of (tr[6].results || []) as Array<{ cls: string; c: number }>) {
+          if (row.cls in statusClasses) statusClasses[row.cls] = Number(row.c) || 0;
+        }
+
+        // Users — created_at / last_seen_at may be ISO or SQLite datetime(),
+        // so normalize both sides before comparing.
+        const ur = await env.DB.batch([
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime(?)").bind(dayStart),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime(?)").bind(since(7)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime(?)").bind(since(30)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(last_seen_at) >= datetime(?)").bind(since(1)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(last_seen_at) >= datetime(?)").bind(since(7)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(last_seen_at) >= datetime(?)").bind(iso(nowMs - 5 * 60_000)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE plan_tier IS NOT NULL AND plan_tier != 'free' AND premium_status = 'active'"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE verified = 'verified'"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE moderation_status = 'banned'"),
+          env.DB.prepare("SELECT gender, COUNT(*) AS c FROM profiles WHERE gender IS NOT NULL AND gender != '' GROUP BY gender ORDER BY c DESC"),
+          env.DB.prepare("SELECT location, COUNT(*) AS c FROM profiles WHERE location IS NOT NULL AND location != '' GROUP BY location ORDER BY c DESC LIMIT 8"),
+        ]);
+
+        // Engagement.
+        const er = await env.DB.batch([
+          env.DB.prepare("SELECT COUNT(*) AS c FROM swipes"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE datetime(created_at) >= datetime(?)").bind(since(1)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM swipes WHERE datetime(created_at) >= datetime(?)").bind(since(7)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM likes WHERE is_super_like = 1"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM matches"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM matches WHERE datetime(created_at) >= datetime(?)").bind(since(7)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profile_views"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profile_views WHERE datetime(viewed_at) >= datetime(?)").bind(since(7)),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM compliments"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM reports"),
+          env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE status IN ('captured', 'authorized')"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM messages"),
+        ]);
+
+        // R2 bucket usage — paginate the listing (caps at 20k objects).
+        let r2Objects = 0;
+        let r2Bytes = 0;
+        try {
+          let cursor: string | undefined;
+          for (let page = 0; page < 20; page++) {
+            const listing = await env.PHOTOS.list(cursor ? { limit: 1000, cursor } : { limit: 1000 });
+            for (const obj of listing.objects) {
+              r2Objects += 1;
+              r2Bytes += obj.size;
+            }
+            if (!listing.truncated) break;
+            cursor = listing.cursor;
+            if (!cursor) break;
+          }
+        } catch {
+          /* bucket listing unavailable — keep zeros */
+        }
+
+        // Telegram bot identity (live getMe) + queue counters.
+        const tgConfigured = Boolean(env.TELEGRAM_BOT_TOKEN);
+        let botUsername: string | null = null;
+        if (tgConfigured) {
+          try {
+            const res = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`, { signal: AbortSignal.timeout(4000) });
+            const j = (await res.json()) as { ok?: boolean; result?: { username?: string } };
+            if (j?.ok && j.result?.username) botUsername = j.result.username;
+          } catch {
+            /* timeout / network */
+          }
+        }
+        const tgr = await env.DB.batch([
+          env.DB.prepare("SELECT COUNT(*) AS c FROM telegram_groups"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM profiles WHERE telegram_id IS NOT NULL"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM telegram_messages"),
+          env.DB.prepare("SELECT COUNT(*) AS c FROM telegram_messages WHERE delivered = 0"),
+        ]);
+
+        const avgRow = (tr[8].results?.[0] || {}) as { avg?: number; max?: number };
+
+        return json({
+          generatedAt: new Date().toISOString(),
+          traffic: {
+            last24h: count(tr[0]),
+            last7d: count(tr[1]),
+            last30d: count(tr[2]),
+            daily,
+            hourly,
+            topPaths: (tr[5].results || []).map((row) => {
+              const rec = row as Record<string, unknown>;
+              return { path: String(rec.path ?? ""), count: Number(rec.c ?? 0) || 0 };
+            }),
+            statusClasses,
+            countries: groups(tr[7], "country"),
+            avgMs: Math.round(Number(avgRow.avg || 0)),
+            maxMs: Math.round(Number(avgRow.max || 0)),
+          },
+          users: {
+            total: count(ur[0]),
+            newToday: count(ur[1]),
+            new7d: count(ur[2]),
+            new30d: count(ur[3]),
+            active24h: count(ur[4]),
+            active7d: count(ur[5]),
+            onlineNow: count(ur[6]),
+            premium: count(ur[7]),
+            verified: count(ur[8]),
+            banned: count(ur[9]),
+            byGender: groups(ur[10], "gender"),
+            byCountry: groups(ur[11], "location"),
+          },
+          engagement: {
+            swipesTotal: count(er[0]),
+            swipes24h: count(er[1]),
+            swipes7d: count(er[2]),
+            superLikes: count(er[3]),
+            matchesTotal: count(er[4]),
+            matches7d: count(er[5]),
+            profileViewsTotal: count(er[6]),
+            profileViews7d: count(er[7]),
+            compliments: count(er[8]),
+            reports: count(er[9]),
+            revenue: Number((er[10].results?.[0] as { s?: number } | undefined)?.s || 0),
+            messages: count(er[11]),
+          },
+          storage: {
+            r2Objects,
+            r2Bytes,
+          },
+          telegram: {
+            configured: tgConfigured,
+            botUsername,
+            groups: count(tgr[0]),
+            linkedUsers: count(tgr[1]),
+            queued: count(tgr[2]),
+            undelivered: count(tgr[3]),
+          },
+          connections: [
+            { id: "d1", name: "Cloudflare D1", detail: "meetzo-db", connected: true },
+            { id: "r2", name: "Cloudflare R2", detail: "meetzo-photos", connected: true },
+            { id: "firebase", name: "Firebase Auth", detail: env.FIREBASE_PROJECT_ID || "not configured", connected: Boolean(env.FIREBASE_PROJECT_ID) },
+            { id: "telegram", name: "Telegram Bot", detail: botUsername ? `@${botUsername}` : (tgConfigured ? "token configured" : "not configured"), connected: tgConfigured },
+            { id: "push", name: "Web Push (VAPID)", detail: "browser notifications", connected: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) },
+            { id: "internal", name: "Internal API bridge", detail: "worker-to-worker", connected: Boolean(env.INTERNAL_SECRET) },
+          ],
+        }, 200, origin);
+      }
+
       // ── Admin: reports ────────────────────────────────────────────────
       if (method === "GET" && path === "/api/admin/reports") {
         const auth = await requireAdmin(request, env);
@@ -2770,7 +3018,7 @@ export default {
           ok = false;
           checks.r2 = `error: ${String(e)}`;
         }
-        return json({ ok, service: "meetzo-api", version: "2.15.1", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
+        return json({ ok, service: "meetzo-api", version: "2.16.0", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
       }
 
       return err("Not found", 404, origin);
@@ -2792,6 +3040,7 @@ export default {
     try {
       const jobs: Array<[string, string, string | number]> = [
         ["rate_limits", "DELETE FROM rate_limits WHERE window_start < ?", daysAgo(2)],
+        ["traffic_log", "DELETE FROM traffic_log WHERE created_at < ?", daysAgo(30)],
         ["otps", "DELETE FROM otps WHERE expires_at < ?", now],
         ["events", "DELETE FROM events WHERE created_at < ?", daysAgo(90)],
         ["login_logs", "DELETE FROM login_logs WHERE created_at < ?", daysAgo(180)],

@@ -1,5 +1,6 @@
 import { auth } from "./firebase";
 import { useAppStore } from "./store";
+import { getApiUrl } from "./api";
 import type { UserProfile } from "@/types/profile";
 import type { Match, Like, SwipeAction } from "@/types";
 
@@ -1007,6 +1008,101 @@ export async function getAdminStats(): Promise<{
     console.error("getAdminStats API failed:", e);
   }
   return { users: 0, newToday: 0, matches: 0, messages: 0, openReports: 0, openFeedback: 0, totalFeedback: 0 };
+}
+
+// ── Admin: analytics ecosystem ─────────────────────────────────────────────
+// Full snapshot for the Analytics tab: traffic, users, engagement, storage
+// and connection health. Served by the worker's /api/admin/analytics.
+
+export interface AdminAnalytics {
+  generatedAt: string;
+  traffic: {
+    last24h: number;
+    last7d: number;
+    last30d: number;
+    daily: Array<{ day: string; total: number; errors: number }>;
+    hourly: Array<{ hour: string; total: number }>;
+    topPaths: Array<{ path: string; count: number }>;
+    statusClasses: Record<string, number>;
+    countries: Array<{ name: string; count: number }>;
+    avgMs: number;
+    maxMs: number;
+  };
+  users: {
+    total: number;
+    newToday: number;
+    new7d: number;
+    new30d: number;
+    active24h: number;
+    active7d: number;
+    onlineNow: number;
+    premium: number;
+    verified: number;
+    banned: number;
+    byGender: Array<{ name: string; count: number }>;
+    byCountry: Array<{ name: string; count: number }>;
+  };
+  engagement: {
+    swipesTotal: number;
+    swipes24h: number;
+    swipes7d: number;
+    superLikes: number;
+    matchesTotal: number;
+    matches7d: number;
+    profileViewsTotal: number;
+    profileViews7d: number;
+    compliments: number;
+    reports: number;
+    revenue: number;
+    messages: number;
+  };
+  storage: { r2Objects: number; r2Bytes: number };
+  telegram: {
+    configured: boolean;
+    botUsername: string | null;
+    groups: number;
+    linkedUsers: number;
+    queued: number;
+    undelivered: number;
+  };
+  connections: Array<{ id: string; name: string; detail: string; connected: boolean }>;
+}
+
+export async function getAdminAnalytics(): Promise<AdminAnalytics | null> {
+  try {
+    const res = await apiFetch("/api/admin/analytics");
+    if (res.ok) return (await res.json()) as AdminAnalytics;
+  } catch (e) {
+    console.error("getAdminAnalytics API failed:", e);
+  }
+  return null;
+}
+
+// ── Admin: integrations probe (site API route, not the worker) ────────────
+// Needs server-only keys (firebase-admin, Cloudflare API) so it lives on the
+// web app origin: relative on web, absolute (getApiUrl) in the native app.
+
+export interface AdminIntegrations {
+  version: string;
+  role: string;
+  firebase: { users: number | null; projectId: string };
+  chat: { ok?: boolean; version?: string; sockets?: number; onlineUsers?: number; maxSockets?: number } | null;
+  d1: { fileSize: number | null; numTables: number | null } | null;
+  services: Array<{ id: string; name: string; connected: boolean; detail: string }>;
+}
+
+export async function getAdminIntegrations(): Promise<AdminIntegrations | null> {
+  try {
+    const token = await auth?.currentUser?.getIdToken().catch(() => null);
+    const res = await fetch(getApiUrl("/api/admin/integrations"), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    });
+    if (res.ok) return (await res.json()) as AdminIntegrations;
+  } catch (e) {
+    console.error("getAdminIntegrations API failed:", e);
+  }
+  return null;
 }
 
 export interface PaymentRow {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
@@ -11,6 +12,7 @@ import { playSound } from "@/lib/sound";
 import SwipeCard from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
+import { getApiUrl } from "@/lib/api";
 import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
@@ -41,6 +43,8 @@ function profileMatchesPreferences(profile: UserProfile, preferences: string[]):
 export default function DiscoverPage() {
   const router = useRouter();
   const t = useTranslations("discover");
+  const locale = useLocale();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const { filters, seedFromProfile, setFilter } = useFiltersStore();
   const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile } = useAppStore();
@@ -69,6 +73,13 @@ export default function DiscoverPage() {
   const [complimentError, setComplimentError] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
   const [swipeError, setSwipeError] = useState<string | null>(null);
+
+  // Shared-profile popup: /?profile=<uid> opens the shared profile as a popup
+  // on top of the deck. Every share button now produces this URL, and old
+  // /profile?uid= links funnel signed-in users here too.
+  const sharedUid = searchParams.get("profile");
+  const [sharedProfile, setSharedProfile] = useState<UserProfile | null>(null);
+  const [sharedLookupFailed, setSharedLookupFailed] = useState(false);
 
   // Watchdogs: neither the seeding wait nor the deck loader can ever hang the
   // screen. If profile seeding never completes (broken effect order, slow
@@ -215,6 +226,12 @@ export default function DiscoverPage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
+      // A shared profile link works for strangers too: after sign-in they
+      // return to this exact URL and the popup opens over the deck.
+      if (sharedUid) {
+        router.push(`/auth?returnUrl=${encodeURIComponent(`/${locale}?profile=${encodeURIComponent(sharedUid)}`)}`);
+        return;
+      }
       // Logged-out visitors (e.g. from Google) land on the welcome page,
       // not the sign-in form.
       router.push("/welcome");
@@ -223,7 +240,114 @@ export default function DiscoverPage() {
     if (!authLoading && user && profileUid && profileSeeded && !needsOnboarding) {
       void loadProfiles();
     }
-  }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router]);
+  }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router, sharedUid, locale]);
+
+  // Fetch the shared profile once the visitor is signed in. Authenticated read
+  // first (full profile), public fallback so the popup also works for
+  // accounts without a session-level token yet.
+  useEffect(() => {
+    if (!user || !sharedUid || sharedUid === user.uid) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await user.getIdToken().catch(() => null);
+        let res = await fetch(getApiUrl(`/api/profile?uid=${encodeURIComponent(sharedUid)}`), {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) res = await fetch(getApiUrl(`/api/profile/public?uid=${encodeURIComponent(sharedUid)}`));
+        if (!res.ok) throw new Error(`lookup ${res.status}`);
+        const data = (await res.json()) as UserProfile;
+        if (!cancelled && data?.uid) setSharedProfile(data);
+      } catch {
+        if (!cancelled) setSharedLookupFailed(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user, sharedUid]);
+
+  // Close the shared popup and strip ?profile= from the URL so a refresh
+  // doesn't reopen it.
+  const dismissSharedProfile = useCallback(() => {
+    setSharedProfile(null);
+    setSharedLookupFailed(false);
+    try {
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete("profile");
+      window.history.replaceState({}, "", clean.pathname + (clean.search || "") + clean.hash);
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    if (!sharedLookupFailed) return;
+    const timer = setTimeout(() => setSharedLookupFailed(false), 4500);
+    return () => clearTimeout(timer);
+  }, [sharedLookupFailed]);
+
+  // Like the shared profile from its popup. Mirrors the deck's like path
+  // (limits, push, match splash) but never touches the visible card stack.
+  const likeSharedProfile = useCallback(async () => {
+    if (!user || !sharedProfile) return;
+    const target = sharedProfile;
+
+    if (storeProfile?.planTier === "free" && (storeProfile?.likesRemaining ?? 10) <= 0) {
+      showSwipeError("You're out of daily likes. Free tier includes 10 likes per day (resets daily) — upgrade for unlimited likes.");
+      return;
+    }
+    if (storeProfile?.planTier === "free" && typeof storeProfile?.likesRemaining === "number") {
+      updateStoreProfile({ likesRemaining: Math.max(0, storeProfile.likesRemaining - 1) });
+    }
+
+    playSound("swipe_like");
+    try {
+      const result = await recordSwipe({
+        swiperUid: user.uid,
+        targetUid: target.uid,
+        action: "like",
+        createdAt: new Date().toISOString(),
+      });
+
+      if (result.limited) {
+        if (/super ?like/i.test(result.error || "")) {
+          showSwipeError(result.error || "No Super Likes left this week. Upgrade to keep standing out.");
+        } else {
+          setLimitOpen(true);
+        }
+        return;
+      }
+      if (!result.success) return;
+
+      if (typeof result.likesRemaining === "number") {
+        updateStoreProfile({ likesRemaining: result.likesRemaining });
+      }
+
+      setProfiles((prev) => prev.filter((p) => p.uid !== target.uid));
+
+      if (result.matched) {
+        playSound("match");
+        void user.getIdToken().then((idToken) =>
+          fetch("/api/push", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+            body: JSON.stringify({
+              toUid: target.uid,
+              kind: "match",
+              name: myNameRef.current,
+            }),
+          }).catch(() => {})
+        ).catch(() => {});
+
+        void getMatches(user.uid).then(setMatches).catch(() => {});
+
+        setMatchedProfile(target);
+        setMatchAnimation(true);
+        setTimeout(() => setMatchAnimation(false), 3500);
+      }
+
+      dismissSharedProfile();
+    } catch (err) {
+      console.error("Shared profile like failed:", err);
+    }
+  }, [user, sharedProfile, storeProfile, setMatches, updateStoreProfile, showSwipeError, dismissSharedProfile]);
 
   const myNameRef = useRef("Someone");
   useEffect(() => {
@@ -640,6 +764,34 @@ export default function DiscoverPage() {
               : undefined
           }
         />
+      )}
+
+      {/* Shared profile popup — opened from /?profile=<uid> share links */}
+      {sharedProfile && (
+        <ProfileDetailSheet
+          profile={sharedProfile}
+          isOpen={true}
+          onClose={dismissSharedProfile}
+          onLike={() => void likeSharedProfile()}
+          currentUid={user.uid}
+          matched={storeMatches.some((m) => m.users.includes(sharedProfile.uid))}
+          onMessage={
+            storeMatches.some((m) => m.users.includes(sharedProfile.uid))
+              ? () => {
+                  const match = storeMatches.find((m) => m.users.includes(sharedProfile.uid));
+                  router.push(`/chat?match=${match ? match.id : ""}`);
+                  dismissSharedProfile();
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {/* Shared link couldn't be resolved */}
+      {sharedLookupFailed && !sharedProfile && (
+        <div className="fixed left-1/2 top-4 z-[60] w-max max-w-[90vw] -translate-x-1/2 border border-rose-500/20 bg-white px-4 py-2.5 text-[11px] font-medium text-rose-700 shadow-xl">
+          This shared profile isn&apos;t available right now.
+        </div>
       )}
 
       {/* Match Animation */}
