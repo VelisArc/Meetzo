@@ -1243,6 +1243,30 @@ export default {
             snake[sk] = JSON.stringify(Object.fromEntries(entries));
           } else if (typeof v === "boolean") {
             snake[sk] = v ? 1 : 0;
+          } else if (sk === "public_key") {
+            // E2EE: every device publishes its own RSA public key, stored as
+            // either a legacy single base64 string or a JSON array of device
+            // keys. The generic 1000-char cap would truncate multi-device
+            // arrays and corrupt the key list, so validate here instead.
+            if (typeof v === "string" && v.length <= 4000) {
+              if (v.startsWith("[")) {
+                try {
+                  const list = JSON.parse(v) as unknown;
+                  if (
+                    Array.isArray(list) &&
+                    list.length > 0 &&
+                    list.length <= 4 &&
+                    list.every((k) => typeof k === "string" && k.length > 0 && k.length <= 1000)
+                  ) {
+                    snake[sk] = JSON.stringify(Array.from(new Set(list)));
+                  }
+                } catch {
+                  // Ignore malformed key lists instead of storing broken JSON.
+                }
+              } else {
+                snake[sk] = v;
+              }
+            }
           } else if (typeof v === "string") {
             snake[sk] = v.substring(0, 1000); // Cap string fields at 1000 characters for safety
           } else {
