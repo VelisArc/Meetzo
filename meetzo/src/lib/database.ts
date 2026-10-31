@@ -1361,18 +1361,53 @@ export async function submitAppeal(input: { reason: string; details: string }): 
 
 const E2EE_PUBLIC_KEY_PREFIX = "meetzo_public_key";
 
-// Kill switch: keys are device-local, so an account signed in on a second
-// device cannot read messages addressed to the first device's key. Enabling
-// encryption before key backup/sync ships would break chat for anyone using
-// both web and the native app. Legacy envelopes still decrypt when present.
-const E2EE_ENABLED = false;
+// Each device keeps its own private key and publishes the public half. A
+// profile therefore advertises a JSON array of device keys (legacy rows hold
+// a single base64 key). Messages wrap their AES key for every published
+// device on both sides, so web + native and reinstalled clients can keep
+// reading each other's history instead of showing a locked placeholder.
+const E2EE_MAX_DEVICE_KEYS = 4;
 export const ENCRYPTED_MESSAGE_PLACEHOLDER = "🔒 Encrypted message";
 
 interface EncryptedEnvelope {
   e2ee: 1;
   c: string;
-  k: string;
+  k: string | string[] | { keys?: string[]; r?: string; s?: string };
   iv: string;
+}
+
+function parsePublicKeys(value?: string | null): string[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (Array.isArray(parsed)) {
+      return parsed.filter((v): v is string => typeof v === "string" && v.length > 0);
+    }
+    if (parsed && typeof parsed === "object") {
+      const keys = (parsed as { keys?: unknown }).keys;
+      if (Array.isArray(keys)) {
+        return keys.filter((v): v is string => typeof v === "string" && v.length > 0);
+      }
+    }
+  } catch {
+    // Legacy single-key value: base64 never parses as JSON.
+  }
+  return [value];
+}
+
+function mergePublicKeys(lists: Array<Array<string | null | undefined> | string | null | undefined>): string[] {
+  const keys: string[] = [];
+  for (const list of lists) {
+    const items = Array.isArray(list) ? list : [list];
+    for (const key of items) {
+      if (typeof key === "string" && key.length > 0 && !keys.includes(key)) keys.push(key);
+    }
+  }
+  return keys.slice(-E2EE_MAX_DEVICE_KEYS);
+}
+
+function serializePublicKeys(keys: string[]): string {
+  return keys.length === 1 ? keys[0] : JSON.stringify(keys);
 }
 
 function e2eePublicKeyName(uid: string): string {
@@ -1389,16 +1424,31 @@ export function getStoredPublicKey(uid?: string): string | null {
 }
 
 /**
- * Ensures this device has a key pair and the profile advertises its public
- * half. Safe to call on every login; never overwrites another device's key.
+ * Ensures this device has a key pair and that the profile advertises its
+ * public half alongside other signed-in devices. Safe to call on every login.
  */
 export async function ensureE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
-  if (!E2EE_ENABLED || typeof window === "undefined" || !uid) return;
+  if (typeof window === "undefined" || !uid) return;
   try {
     const existingPrivate = getStoredPrivateKey(uid);
     const existingPublic = getStoredPublicKey(uid);
     if (existingPrivate && existingPublic) {
-      if (!serverPublicKey) await updateProfile(uid, { publicKey: existingPublic });
+      let serverKeys = parsePublicKeys(serverPublicKey ?? profileCache.get(uid)?.publicKey);
+      if (!serverKeys.includes(existingPublic)) {
+        // Re-read right before writing so two devices registering at the same
+        // time do not clobber each other's key.
+        try {
+          const fresh = await getProfile(uid, true);
+          serverKeys = parsePublicKeys(fresh?.publicKey);
+        } catch {
+          // Keep the list seen at login.
+        }
+        if (!serverKeys.includes(existingPublic)) {
+          await updateProfile(uid, {
+            publicKey: serializePublicKeys(mergePublicKeys([serverKeys, existingPublic])),
+          });
+        }
+      }
       return;
     }
     const keyPair = await generateKeyPair();
@@ -1408,7 +1458,16 @@ export async function ensureE2EEKeys(uid: string, serverPublicKey?: string | nul
     } catch {
       return;
     }
-    await updateProfile(uid, { publicKey: keyPair.publicKey });
+    let serverKeys = parsePublicKeys(serverPublicKey ?? profileCache.get(uid)?.publicKey);
+    try {
+      const fresh = await getProfile(uid, true);
+      if (fresh) serverKeys = parsePublicKeys(fresh.publicKey);
+    } catch {
+      // Fall back to the value passed by the caller.
+    }
+    await updateProfile(uid, {
+      publicKey: serializePublicKeys(mergePublicKeys([serverKeys, keyPair.publicKey])),
+    });
   } catch (err) {
     console.warn("[e2ee] key setup failed:", err instanceof Error ? err.message : err);
   }
@@ -1420,8 +1479,9 @@ export function isEncryptedContent(raw?: string | null): boolean {
     const parsed = JSON.parse(raw) as Partial<EncryptedEnvelope>;
     return parsed?.e2ee === 1
       && typeof parsed.c === "string"
-      && typeof parsed.k === "string"
-      && typeof parsed.iv === "string";
+      && typeof parsed.iv === "string"
+      && parsed.k !== undefined
+      && parsed.k !== null;
   } catch {
     return false;
   }
@@ -1433,13 +1493,20 @@ export async function encryptMessageContent(
   partnerPublicKey: string | null | undefined,
   uid: string
 ): Promise<string> {
-  if (!E2EE_ENABLED || !partnerPublicKey || !uid) return plaintext;
+  if (!partnerPublicKey || !uid) return plaintext;
+  if (isEncryptedContent(plaintext)) return plaintext;
   try {
+    const recipientKeys = parsePublicKeys(partnerPublicKey);
+    if (recipientKeys.length === 0) return plaintext;
     if (!getStoredPublicKey(uid)) await ensureE2EEKeys(uid);
+    const ownKeys = mergePublicKeys([
+      parsePublicKeys(profileCache.get(uid)?.publicKey),
+      getStoredPublicKey(uid),
+    ]);
     const { encryptedContent, encryptedKey, iv } = await encryptMessage(
       plaintext,
-      partnerPublicKey,
-      getStoredPublicKey(uid) || undefined
+      recipientKeys,
+      ownKeys.length ? ownKeys : undefined
     );
     const envelope: EncryptedEnvelope = { e2ee: 1, c: encryptedContent, k: encryptedKey, iv };
     return JSON.stringify(envelope);
@@ -1456,7 +1523,8 @@ export async function decryptMessageContent(raw: string, uid: string): Promise<s
     const envelope = JSON.parse(raw) as EncryptedEnvelope;
     const privateKey = getStoredPrivateKey(uid);
     if (!privateKey) return ENCRYPTED_MESSAGE_PLACEHOLDER;
-    return await decryptMessage(envelope.c, envelope.k, envelope.iv, privateKey);
+    const wrapped = typeof envelope.k === "string" ? envelope.k : JSON.stringify(envelope.k);
+    return await decryptMessage(envelope.c, wrapped, envelope.iv, privateKey);
   } catch {
     return ENCRYPTED_MESSAGE_PLACEHOLDER;
   }

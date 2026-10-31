@@ -1,13 +1,21 @@
 export interface BillingPlan {
   id: string;
+  /** English fallback used by server-side surfaces (Telegram, invoices). */
   label: string;
+  /** i18n key (inside the `premium` namespace) for the plan name. */
+  nameKey: string;
   price: string;
+  /** English fallback; UI renders `periodKey` instead. */
   period: string;
+  periodKey: string;
   amount: number;
   type: "subscription" | "consumable";
+  /** English fallback; UI renders `featureKeys` instead. */
   features: string[];
+  featureKeys: string[];
   popular?: boolean;
   savings?: string;
+  savingsKey?: string;
   durationDays?: number;
   consumableCredits?: {
     superLikes?: number;
@@ -20,35 +28,65 @@ export const SUBSCRIPTION_PLANS: BillingPlan[] = [
   {
     id: "premium_weekly",
     label: "Weekly",
+    nameKey: "plans.premium_weekly",
     price: "₹89",
     period: "/week",
+    periodKey: "plans.perWeek",
     amount: 8900,
     type: "subscription",
     durationDays: 7,
     features: ["Unlimited likes", "See who liked you", "5 Super Likes weekly", "Advanced filters", "Verified badge"],
+    featureKeys: [
+      "planFeatures.unlimitedLikes",
+      "planFeatures.seeWhoLiked",
+      "planFeatures.superLikesWeekly",
+      "planFeatures.advancedFilters",
+      "planFeatures.verifiedBadge",
+    ],
   },
   {
     id: "premium_monthly",
     label: "Monthly",
+    nameKey: "plans.premium_monthly",
     price: "₹297",
     period: "/month",
+    periodKey: "plans.perMonth",
     amount: 29700,
     type: "subscription",
     durationDays: 30,
     popular: true,
     savings: "Best value",
+    savingsKey: "plans.bestValue",
     features: ["Unlimited likes", "See who liked you", "5 Super Likes weekly", "Advanced filters", "Verified badge", "Priority matching"],
+    featureKeys: [
+      "planFeatures.unlimitedLikes",
+      "planFeatures.seeWhoLiked",
+      "planFeatures.superLikesWeekly",
+      "planFeatures.advancedFilters",
+      "planFeatures.verifiedBadge",
+      "planFeatures.priorityMatching",
+    ],
   },
   {
     id: "premium_yearly",
     label: "Yearly",
+    nameKey: "plans.premium_yearly",
     price: "₹2970",
     period: "/year",
+    periodKey: "plans.perYear",
     amount: 297000,
     type: "subscription",
     durationDays: 365,
     savings: "10× monthly · 2 months free",
+    savingsKey: "plans.yearlySavings",
     features: ["Everything in Monthly", "5 Super Likes weekly", "Profile boost weekly", "Read receipts", "Incognito mode"],
+    featureKeys: [
+      "planFeatures.everythingMonthly",
+      "planFeatures.superLikesWeekly",
+      "planFeatures.boostWeekly",
+      "planFeatures.readReceipts",
+      "planFeatures.incognitoMode",
+    ],
   },
 ];
 
@@ -56,53 +94,70 @@ export const CONSUMABLE_PACKS: BillingPlan[] = [
   {
     id: "pack_superlikes_5",
     label: "5 Super Likes",
+    nameKey: "plans.pack_superlikes_5",
     price: "₹49",
     period: "one-time",
+    periodKey: "plans.oneTime",
     amount: 4900,
     type: "consumable",
     features: ["5 Direct Priority Super Likes"],
+    featureKeys: ["planFeatures.superLikes5"],
     consumableCredits: { superLikes: 5 },
   },
   {
     id: "pack_superlikes_15",
     label: "15 Super Likes",
+    nameKey: "plans.pack_superlikes_15",
     price: "₹129",
     period: "one-time",
+    periodKey: "plans.oneTime",
     amount: 12900,
     type: "consumable",
     savings: "Save 12%",
+    savingsKey: "plans.save12",
     features: ["15 Direct Priority Super Likes"],
+    featureKeys: ["planFeatures.superLikes15"],
     consumableCredits: { superLikes: 15 },
   },
   {
     id: "pack_boost_1",
     label: "24-Hour Boost",
+    nameKey: "plans.pack_boost_1",
     price: "₹79",
     period: "one-time",
+    periodKey: "plans.oneTime",
     amount: 7900,
     type: "consumable",
     features: ["1x Top Profile Boost (24h)"],
+    featureKeys: ["planFeatures.boost1"],
     consumableCredits: { boosts: 1 },
   },
   {
     id: "pack_boost_5",
     label: "5-Pack Boosts",
+    nameKey: "plans.pack_boost_5",
     price: "₹299",
     period: "one-time",
+    periodKey: "plans.oneTime",
     amount: 29900,
     type: "consumable",
     savings: "Save 25%",
+    savingsKey: "plans.save25",
     features: ["5x Top Profile Boosts"],
+    featureKeys: ["planFeatures.boost5"],
     consumableCredits: { boosts: 5 },
   },
   {
     id: "pack_compliments_5",
     label: "5 Compliments",
+    nameKey: "plans.pack_compliments_5",
     price: "₹39",
     period: "one-time",
+    periodKey: "plans.oneTime",
     amount: 3900,
     type: "consumable",
     features: ["5 Direct Compliments before Match"],
+    featureKeys: ["planFeatures.compliments5"],
     consumableCredits: { compliments: 5 },
   },
 ];

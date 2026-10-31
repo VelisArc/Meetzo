@@ -43,8 +43,8 @@ function b64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
 
 export async function encryptMessage(
   plaintext: string,
-  recipientPublicKeyBase64: string,
-  senderPublicKeyBase64?: string
+  recipientPublicKeyBase64: string | string[],
+  senderPublicKeyBase64?: string | string[]
 ): Promise<{ encryptedContent: string; encryptedKey: string; iv: string }> {
   const aesKey = await crypto.subtle.generateKey(
     { name: AES_ALGORITHM, length: AES_KEY_LENGTH },
@@ -64,44 +64,58 @@ export async function encryptMessage(
 
   const rawAesKey = await crypto.subtle.exportKey("raw", aesKey);
 
-  const recipientBuffer = b64ToUint8(recipientPublicKeyBase64);
-  const recipientKey = await crypto.subtle.importKey(
-    "spki",
-    recipientBuffer,
-    { name: ALGORITHM, hash: HASH },
-    false,
-    ["encrypt"]
+  const wrapFor = async (publicKeyBase64: string): Promise<string> => {
+    const key = await crypto.subtle.importKey(
+      "spki",
+      b64ToUint8(publicKeyBase64),
+      { name: ALGORITHM, hash: HASH },
+      false,
+      ["encrypt"]
+    );
+    const wrapped = await crypto.subtle.encrypt({ name: ALGORITHM }, key, rawAesKey);
+    return btoa(String.fromCharCode(...new Uint8Array(wrapped)));
+  };
+
+  const toList = (value: string | string[] | undefined): string[] => {
+    if (!value) return [];
+    return (Array.isArray(value) ? value : [value]).filter(
+      (key): key is string => typeof key === "string" && key.length > 0
+    );
+  };
+
+  // A profile may publish one key per signed-in device. Wrap the message key
+  // for every recipient device plus every sender device, so history stays
+  // readable on any device that contributed a key. Dedupe to keep the
+  // envelope small when both sides used the same key.
+  const recipientKeys = Array.from(new Set(toList(recipientPublicKeyBase64)));
+  const senderKeys = Array.from(new Set(toList(senderPublicKeyBase64))).filter(
+    (key) => !recipientKeys.includes(key)
   );
+  if (recipientKeys.length === 0) {
+    throw new Error("No recipient public key");
+  }
 
-  const encryptedKeyRecipient = await crypto.subtle.encrypt(
-    { name: ALGORITHM },
-    recipientKey,
-    rawAesKey
-  );
-  const recKeyB64 = btoa(String.fromCharCode(...new Uint8Array(encryptedKeyRecipient)));
+  const recipientWrapped: string[] = [];
+  for (const key of recipientKeys) recipientWrapped.push(await wrapFor(key));
 
-  let finalEncryptedKey = recKeyB64;
-
-  if (senderPublicKeyBase64) {
+  const senderWrapped: string[] = [];
+  for (const key of senderKeys) {
     try {
-      const senderBuffer = b64ToUint8(senderPublicKeyBase64);
-      const senderKey = await crypto.subtle.importKey(
-        "spki",
-        senderBuffer,
-        { name: ALGORITHM, hash: HASH },
-        false,
-        ["encrypt"]
-      );
-      const encryptedKeySender = await crypto.subtle.encrypt(
-        { name: ALGORITHM },
-        senderKey,
-        rawAesKey
-      );
-      const sndKeyB64 = btoa(String.fromCharCode(...new Uint8Array(encryptedKeySender)));
-      finalEncryptedKey = JSON.stringify({ r: recKeyB64, s: sndKeyB64 });
+      senderWrapped.push(await wrapFor(key));
     } catch {
-      finalEncryptedKey = recKeyB64;
+      // Skip a corrupt sibling-device key instead of losing the message.
     }
+  }
+
+  let finalEncryptedKey: string;
+  if (recipientWrapped.length === 1 && senderWrapped.length === 0) {
+    finalEncryptedKey = recipientWrapped[0];
+  } else if (recipientWrapped.length === 1 && senderWrapped.length === 1) {
+    // Legacy shape: older clients can still decrypt the common single-device
+    // conversation.
+    finalEncryptedKey = JSON.stringify({ r: recipientWrapped[0], s: senderWrapped[0] });
+  } else {
+    finalEncryptedKey = JSON.stringify({ keys: [...recipientWrapped, ...senderWrapped] });
   }
 
   return {
@@ -144,8 +158,14 @@ export async function decryptMessage(
 
   let candidateKeys: string[] = [];
   try {
-    const parsed = JSON.parse(encryptedKey) as { r?: string; s?: string };
-    if (parsed && (parsed.r || parsed.s)) {
+    const parsed = JSON.parse(encryptedKey) as {
+      r?: string;
+      s?: string;
+      keys?: unknown;
+    };
+    if (parsed && Array.isArray(parsed.keys)) {
+      candidateKeys = parsed.keys.filter((v): v is string => typeof v === "string" && v.length > 0);
+    } else if (parsed && (parsed.r || parsed.s)) {
       if (parsed.r) candidateKeys.push(parsed.r);
       if (parsed.s) candidateKeys.push(parsed.s);
     } else {

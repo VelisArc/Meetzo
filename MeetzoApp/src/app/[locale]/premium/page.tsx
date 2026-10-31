@@ -39,8 +39,8 @@ declare global {
 const features = [
   { icon: Heart, labelKey: "unlimitedLikes", descKey: "unlimitedLikesDesc", color: "text-rose-500" },
   { icon: Eye, labelKey: "seeWhoLiked", descKey: "seeWhoLikedDesc", color: "text-blue-500" },
-  { icon: Globe, labelKey: "verifiedBadge", descKey: "verifiedBadgeDesc", color: "text-emerald-500", customLabel: "Global Passport", customDesc: "Match anywhere worldwide without borders" },
-  { icon: Zap, labelKey: "superLikes", descKey: "superLikesDesc", color: "text-amber-500", customLabel: "5 Weekly Super Likes", customDesc: "5 VIP Super Likes refreshed every week" },
+  { icon: Globe, labelKey: "verifiedBadge", descKey: "verifiedBadgeDesc", color: "text-emerald-500", customLabelKey: "passport", customDescKey: "passportDesc" },
+  { icon: Zap, labelKey: "superLikes", descKey: "superLikesDesc", color: "text-amber-500", customLabelKey: "weeklySuperLikes", customDescKey: "weeklySuperLikesDesc" },
   { icon: Flame, labelKey: "profileBoost", descKey: "profileBoostDesc", color: "text-orange-500" },
   { icon: Star, labelKey: "premiumBadge", descKey: "premiumBadgeDesc", color: "text-purple-500" },
 ];
@@ -130,7 +130,7 @@ export default function PremiumPage() {
 
       const plan = PLANS_BY_ID[selectedPlan];
       if (!plan) throw new Error("Unknown plan");
-      const desc = `${plan.label} Premium Subscription`;
+      const desc = `${t(plan.nameKey)} Premium Subscription`;
       const options = {
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
         amount: data.amount,
@@ -158,7 +158,7 @@ export default function PremiumPage() {
             } catch {
               // ignore
             }
-            setPurchaseSuccessMsg("🎉 Premium membership activated successfully!");
+            setPurchaseSuccessMsg(`🎉 ${t("premiumActivated")}`);
             setTimeout(() => {
               router.push("/profile");
             }, 1200);
@@ -235,7 +235,7 @@ export default function PremiumPage() {
         amount: data.amount,
         currency: data.currency,
         name: "Meetzo",
-        description: pack ? pack.label : "Top-up pack",
+        description: pack ? t(pack.nameKey) : t("plans.topUpTitle"),
         order_id: data.orderId,
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           const verifyRes = await fetch(getApiUrl("/api/billing/verify-payment"), {
@@ -257,7 +257,7 @@ export default function PremiumPage() {
             } catch {
               // ignore
             }
-            setPurchaseSuccessMsg(`🎉 Pack "${pack?.label || packId}" added to your account!`);
+            setPurchaseSuccessMsg(`🎉 ${t("packAdded", { plan: pack ? t(pack.nameKey) : packId })}`);
           }
         },
         prefill: { email: user.email, name: profile?.fullName },
@@ -300,8 +300,8 @@ export default function PremiumPage() {
               <div className="inline-flex items-center justify-center w-8 h-8 bg-primary/5 rounded-full mb-1.5">
                 <item.icon size={16} className={item.color} />
               </div>
-              <h3 className="text-xs font-semibold text-primary">{item.customLabel || t(item.labelKey)}</h3>
-              <p className="text-[10px] text-primary-muted mt-0.5">{item.customDesc || t(item.descKey)}</p>
+              <h3 className="text-xs font-semibold text-primary">{item.customLabelKey ? t(item.customLabelKey) : t(item.labelKey)}</h3>
+              <p className="text-[10px] text-primary-muted mt-0.5">{item.customDescKey ? t(item.customDescKey) : t(item.descKey)}</p>
             </div>
           ))}
         </div>
@@ -354,10 +354,10 @@ export default function PremiumPage() {
               )}
               <div className="flex items-start justify-between mb-2">
                 <div>
-                  <h3 className="font-semibold text-primary text-sm">{plan.label}</h3>
-                  {plan.savings && (
+                  <h3 className="font-semibold text-primary text-sm">{t(plan.nameKey)}</h3>
+                  {plan.savingsKey && (
                     <span className="inline-block mt-0.5 px-1.5 py-0.5 text-[9px] font-medium text-emerald-600 bg-emerald-50 rounded-full">
-                      {plan.savings}
+                      {t(plan.savingsKey)}
                     </span>
                   )}
                 </div>
@@ -371,13 +371,13 @@ export default function PremiumPage() {
                 <span className="text-2xl font-bold text-primary">
                   {discountPercent ? `₹${Math.round(parseInt(plan.price.replace(/\D/g, "")) * (1 - discountPercent / 100))}` : plan.price}
                 </span>
-                <span className="text-xs text-primary-muted">{plan.period}</span>
+                <span className="text-xs text-primary-muted">{t(plan.periodKey)}</span>
               </div>
               <ul className="space-y-1.5">
-                {(plan.features || []).slice(0, 4).map((f) => (
-                  <li key={f} className="flex items-center gap-1.5 text-[11px] text-primary-muted">
+                {plan.featureKeys.slice(0, 4).map((key) => (
+                  <li key={key} className="flex items-center gap-1.5 text-[11px] text-primary-muted">
                     <Check size={12} className="text-emerald-500 shrink-0" />
-                    <span>{f}</span>
+                    <span>{t(key)}</span>
                   </li>
                 ))}
               </ul>
@@ -388,15 +388,15 @@ export default function PremiumPage() {
         {/* Promo Code Input Box */}
         <div className="mb-6 p-4 bg-white border border-primary/10 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
           <div className="flex-1 w-full">
-            <h4 className="text-xs font-bold text-primary mb-0.5">Have a Promo or Coupon Code?</h4>
-            <p className="text-[10px] text-primary-muted">Try &apos;WELCOME2026&apos; for an instant discount.</p>
+            <h4 className="text-xs font-bold text-primary mb-0.5">{t("promoTitle")}</h4>
+            <p className="text-[10px] text-primary-muted">{t("promoHint")}</p>
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <input
               type="text"
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-              placeholder="ENTER CODE"
+              placeholder={t("promoPlaceholder")}
               className="px-3 py-2 text-xs font-bold uppercase border border-primary/20 rounded-xl focus:outline-none focus:border-amber-500 w-32"
             />
             <button
@@ -405,7 +405,7 @@ export default function PremiumPage() {
               className="px-4 py-2 text-xs font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl transition-all disabled:opacity-50 flex items-center gap-1"
             >
               {couponValidating && <Loader2 size={12} className="animate-spin" />}
-              <span>Apply</span>
+              <span>{t("apply")}</span>
             </button>
           </div>
         </div>
@@ -429,7 +429,7 @@ export default function PremiumPage() {
         <div id="top-up-packs" className="mb-8 scroll-mt-24">
           <h3 className="text-sm font-bold text-primary mb-3 uppercase tracking-wider flex items-center gap-2">
             <Sparkles size={16} className="text-amber-500" />
-            <span>A-La-Carte Top-Up Packs (Instant Delivery)</span>
+            <span>{t("plans.topUpTitle")}</span>
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {CONSUMABLE_PACKS.map((pack) => (
@@ -443,9 +443,9 @@ export default function PremiumPage() {
                     ) : (
                       <MessageSquareHeart size={14} className="text-purple-500 shrink-0" />
                     )}
-                    <span className="truncate">{pack.label}</span>
+                    <span className="truncate">{t(pack.nameKey)}</span>
                   </div>
-                  <p className="text-[10px] text-primary-muted mt-0.5">{pack.price} one-time</p>
+                  <p className="text-[10px] text-primary-muted mt-0.5">{pack.price} {t(pack.periodKey)}</p>
                 </div>
                 <button
                   onClick={() => void handleBuyPack(pack.id)}
@@ -453,7 +453,7 @@ export default function PremiumPage() {
                   className="px-3.5 py-1.5 text-xs font-bold text-primary bg-primary/5 hover:bg-primary/10 rounded-xl transition-all disabled:opacity-50 shrink-0 flex items-center gap-1 cursor-pointer"
                 >
                   {purchasingPackId === pack.id && <Loader2 size={12} className="animate-spin" />}
-                  <span>Buy</span>
+                  <span>{t("plans.buy")}</span>
                 </button>
               </div>
             ))}
@@ -495,7 +495,7 @@ export default function PremiumPage() {
           ) : (
             <>
               {t("subscribeTo", {
-                plan: PLANS_BY_ID[selectedPlan]?.label || "",
+                plan: t(`plans.${selectedPlan}`),
                 price: discountPercent
                   ? `₹${Math.round(parseInt((PLANS_BY_ID[selectedPlan]?.price || "0").replace(/\D/g, "")) * (1 - discountPercent / 100))}`
                   : (PLANS_BY_ID[selectedPlan]?.price || ""),
