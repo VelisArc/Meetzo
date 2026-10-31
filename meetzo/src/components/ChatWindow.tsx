@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
-import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
+import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, encryptMessageContent, decryptMessageContent } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";

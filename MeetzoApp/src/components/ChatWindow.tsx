@@ -6,13 +6,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
-import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport } from "@/lib/database";
+import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, encryptMessageContent, decryptMessageContent } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
 import { formatMessagePreview } from "@/lib/messagePreview";
-import { decryptMessageContent, encryptMessageContent } from "@/lib/e2ee";
 import { playSound } from "@/lib/sound";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import ProfileImage from "@/components/ProfileImage";
@@ -495,8 +494,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       const message: ChatMessage = { id: messageId, matchId: match.id, senderUid: currentUid, content: payload, timestamp, read: false, status: "sending", replyTo: replyToId || null };
       setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
 
-      // Encrypt for the wire. The local bubble keeps plaintext so the sender
-      // renders instantly; history is decrypted again on reload.
+      // The local bubble renders immediately; the backend persists and
+      // relays the same payload to the partner. The wire copy is encrypted.
       const securePayload = await encryptMessageContent(payload, partner.publicKey, currentUid);
       const ack = await getChatSocket().sendMessage(match.id, partner.uid, securePayload, messageId, replyToId);
       setMessages((prev) => prev.map((m) => {

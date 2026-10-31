@@ -1348,3 +1348,243 @@ export async function submitAppeal(input: { reason: string; details: string }): 
     return { ok: false, error: "Network error" };
   }
 }
+
+// ---------------------------------------------------------------------------
+// End-to-end encryption (1:1 chat)
+// ---------------------------------------------------------------------------
+// Self-contained Web Crypto implementation: RSA-OAEP key pair per account
+// (public half on the profile, private half only in this WebView) and a fresh
+// AES-GCM-256 key per message, wrapped for recipient and sender.
+
+const E2EE_PUBLIC_KEY_PREFIX = "meetzo_public_key";
+const E2EE_PRIVATE_KEY = "meetzo_private_key";
+const E2EE_RSA = "RSA-OAEP";
+const E2EE_HASH = "SHA-256";
+const E2EE_AES = "AES-GCM";
+const E2EE_AES_BITS = 256;
+export const ENCRYPTED_MESSAGE_PLACEHOLDER = "🔒 Encrypted message";
+
+interface EncryptedEnvelope {
+  e2ee: 1;
+  c: string;
+  k: string;
+  iv: string;
+}
+
+function e2eeB64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function e2eeBytesToB64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+async function e2eeGenerateKeyPair(): Promise<{ publicKey: string; privateKey: string }> {
+  const pair = await crypto.subtle.generateKey(
+    { name: E2EE_RSA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: E2EE_HASH },
+    true,
+    ["encrypt", "decrypt"]
+  );
+  const pub = await crypto.subtle.exportKey("spki", pair.publicKey);
+  const priv = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
+  return {
+    publicKey: e2eeBytesToB64(new Uint8Array(pub)),
+    privateKey: e2eeBytesToB64(new Uint8Array(priv)),
+  };
+}
+
+async function e2eeEncrypt(
+  plaintext: string,
+  recipientPublicKey: string,
+  senderPublicKey?: string
+): Promise<{ c: string; k: string; iv: string }> {
+  const aesKey = await crypto.subtle.generateKey(
+    { name: E2EE_AES, length: E2EE_AES_BITS },
+    true,
+    ["encrypt", "decrypt"]
+  );
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: E2EE_AES, iv },
+    aesKey,
+    new TextEncoder().encode(plaintext)
+  );
+  const rawKey = await crypto.subtle.exportKey("raw", aesKey);
+
+  const wrapFor = async (spkiB64: string): Promise<string> => {
+    const key = await crypto.subtle.importKey(
+      "spki",
+      e2eeB64ToBytes(spkiB64),
+      { name: E2EE_RSA, hash: E2EE_HASH },
+      false,
+      ["encrypt"]
+    );
+    const wrapped = await crypto.subtle.encrypt({ name: E2EE_RSA }, key, rawKey);
+    return e2eeBytesToB64(new Uint8Array(wrapped));
+  };
+
+  const recipientWrapped = await wrapFor(recipientPublicKey);
+  let keyField = recipientWrapped;
+  if (senderPublicKey) {
+    try {
+      const senderWrapped = await wrapFor(senderPublicKey);
+      keyField = JSON.stringify({ r: recipientWrapped, s: senderWrapped });
+    } catch {
+      keyField = recipientWrapped;
+    }
+  }
+
+  return {
+    c: e2eeBytesToB64(new Uint8Array(ciphertext)),
+    k: keyField,
+    iv: e2eeBytesToB64(iv),
+  };
+}
+
+async function e2eeDecrypt(
+  encryptedContent: string,
+  encryptedKey: string,
+  ivB64: string,
+  privateKeyB64: string
+): Promise<string> {
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8",
+    e2eeB64ToBytes(privateKeyB64),
+    { name: E2EE_RSA, hash: E2EE_HASH },
+    false,
+    ["decrypt"]
+  );
+
+  let candidates: string[];
+  try {
+    const parsed = JSON.parse(encryptedKey) as { r?: string; s?: string };
+    candidates = parsed && (parsed.r || parsed.s)
+      ? [parsed.r, parsed.s].filter((v): v is string => Boolean(v))
+      : [encryptedKey];
+  } catch {
+    candidates = [encryptedKey];
+  }
+
+  let aesKey: CryptoKey | null = null;
+  let lastError: unknown = null;
+  for (const candidate of candidates) {
+    try {
+      const raw = await crypto.subtle.decrypt(
+        { name: E2EE_RSA },
+        privateKey,
+        e2eeB64ToBytes(candidate)
+      );
+      aesKey = await crypto.subtle.importKey(
+        "raw",
+        raw,
+        { name: E2EE_AES, length: E2EE_AES_BITS },
+        false,
+        ["decrypt"]
+      );
+      break;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  if (!aesKey) throw lastError || new Error("Failed to decrypt key");
+
+  const plain = await crypto.subtle.decrypt(
+    { name: E2EE_AES, iv: e2eeB64ToBytes(ivB64) },
+    aesKey,
+    e2eeB64ToBytes(encryptedContent)
+  );
+  return new TextDecoder().decode(plain);
+}
+
+function e2eePublicKeyName(uid: string): string {
+  return `${E2EE_PUBLIC_KEY_PREFIX}_${uid}`;
+}
+
+export function getStoredPublicKey(uid?: string): string | null {
+  if (typeof window === "undefined" || !uid) return null;
+  try {
+    return localStorage.getItem(e2eePublicKeyName(uid));
+  } catch {
+    return null;
+  }
+}
+
+function getStoredPrivateKey(uid?: string): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return (uid ? localStorage.getItem(`${E2EE_PRIVATE_KEY}_${uid}`) : null)
+      || localStorage.getItem(E2EE_PRIVATE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Publishes this device's E2EE public key once per install/login. */
+export async function ensureE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
+  if (typeof window === "undefined" || !uid) return;
+  try {
+    const existingPrivate = getStoredPrivateKey(uid);
+    const existingPublic = getStoredPublicKey(uid);
+    if (existingPrivate && existingPublic) {
+      if (!serverPublicKey) await updateProfile(uid, { publicKey: existingPublic });
+      return;
+    }
+    const keyPair = await e2eeGenerateKeyPair();
+    localStorage.setItem(`${E2EE_PRIVATE_KEY}_${uid}`, keyPair.privateKey);
+    localStorage.setItem(e2eePublicKeyName(uid), keyPair.publicKey);
+    await updateProfile(uid, { publicKey: keyPair.publicKey });
+  } catch (err) {
+    console.warn("[e2ee] key setup failed:", err instanceof Error ? err.message : err);
+  }
+}
+
+export function isEncryptedContent(raw?: string | null): boolean {
+  if (!raw || raw.charCodeAt(0) !== 123 /* { */) return false;
+  try {
+    const parsed = JSON.parse(raw) as Partial<EncryptedEnvelope>;
+    return parsed?.e2ee === 1
+      && typeof parsed.c === "string"
+      && typeof parsed.k === "string"
+      && typeof parsed.iv === "string";
+  } catch {
+    return false;
+  }
+}
+
+/** Encrypts a chat payload for one partner (falls back to plaintext on error). */
+export async function encryptMessageContent(
+  plaintext: string,
+  partnerPublicKey: string | null | undefined,
+  uid: string
+): Promise<string> {
+  if (!partnerPublicKey || !uid) return plaintext;
+  try {
+    if (!getStoredPublicKey(uid)) await ensureE2EEKeys(uid);
+    const envelope = await e2eeEncrypt(
+      plaintext,
+      partnerPublicKey,
+      getStoredPublicKey(uid) || undefined
+    );
+    return JSON.stringify({ e2ee: 1, ...envelope } as EncryptedEnvelope);
+  } catch {
+    return plaintext;
+  }
+}
+
+/** Decrypts a stored message; legacy plaintext rows pass through unchanged. */
+export async function decryptMessageContent(raw: string, uid: string): Promise<string> {
+  if (!isEncryptedContent(raw)) return raw;
+  try {
+    const envelope = JSON.parse(raw) as EncryptedEnvelope;
+    const privateKey = getStoredPrivateKey(uid);
+    if (!privateKey) return ENCRYPTED_MESSAGE_PLACEHOLDER;
+    return await e2eeDecrypt(envelope.c, envelope.k, envelope.iv, privateKey);
+  } catch {
+    return ENCRYPTED_MESSAGE_PLACEHOLDER;
+  }
+}

@@ -7,7 +7,7 @@ import { auth, isFirebaseConfigured, signInWithEmailAndPassword, createUserWithE
 import { useAppStore } from "@/lib/store";
 import { createDefaultProfile, type UserProfile } from "@/types/profile";
 
-import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos } from "@/lib/database";
+import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys } from "@/lib/database";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications } from "@/lib/push";
 import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";

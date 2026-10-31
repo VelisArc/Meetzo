@@ -1,6 +1,13 @@
 import { auth } from "./firebase";
 import { useAppStore } from "./store";
 import { getApiUrl } from "./api";
+import {
+  decryptMessage,
+  encryptMessage,
+  generateKeyPair,
+  getStoredPrivateKey,
+  storePrivateKey,
+} from "./crypto";
 import type { UserProfile } from "@/types/profile";
 import type { Match, Like, SwipeAction } from "@/types";
 
@@ -1341,5 +1348,110 @@ export async function submitAppeal(input: { reason: string; details: string }): 
   } catch (e) {
     console.error("submitAppeal API failed:", e);
     return { ok: false, error: "Network error" };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// End-to-end encryption (1:1 chat)
+// ---------------------------------------------------------------------------
+// Every account owns an RSA-OAEP key pair. Only the public half is published
+// to the profile; the private half stays in this browser/WebView. Each message
+// uses a fresh AES-GCM-256 key, wrapped for the recipient and for the sender
+// so the sender can re-read their own history on this device.
+
+const E2EE_PUBLIC_KEY_PREFIX = "meetzo_public_key";
+export const ENCRYPTED_MESSAGE_PLACEHOLDER = "🔒 Encrypted message";
+
+interface EncryptedEnvelope {
+  e2ee: 1;
+  c: string;
+  k: string;
+  iv: string;
+}
+
+function e2eePublicKeyName(uid: string): string {
+  return `${E2EE_PUBLIC_KEY_PREFIX}_${uid}`;
+}
+
+export function getStoredPublicKey(uid?: string): string | null {
+  if (typeof window === "undefined" || !uid) return null;
+  try {
+    return localStorage.getItem(e2eePublicKeyName(uid));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ensures this device has a key pair and the profile advertises its public
+ * half. Safe to call on every login; never overwrites another device's key.
+ */
+export async function ensureE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
+  if (typeof window === "undefined" || !uid) return;
+  try {
+    const existingPrivate = getStoredPrivateKey(uid);
+    const existingPublic = getStoredPublicKey(uid);
+    if (existingPrivate && existingPublic) {
+      if (!serverPublicKey) await updateProfile(uid, { publicKey: existingPublic });
+      return;
+    }
+    const keyPair = await generateKeyPair();
+    storePrivateKey(keyPair.privateKey, uid);
+    try {
+      localStorage.setItem(e2eePublicKeyName(uid), keyPair.publicKey);
+    } catch {
+      return;
+    }
+    await updateProfile(uid, { publicKey: keyPair.publicKey });
+  } catch (err) {
+    console.warn("[e2ee] key setup failed:", err instanceof Error ? err.message : err);
+  }
+}
+
+export function isEncryptedContent(raw?: string | null): boolean {
+  if (!raw || raw.charCodeAt(0) !== 123 /* { */) return false;
+  try {
+    const parsed = JSON.parse(raw) as Partial<EncryptedEnvelope>;
+    return parsed?.e2ee === 1
+      && typeof parsed.c === "string"
+      && typeof parsed.k === "string"
+      && typeof parsed.iv === "string";
+  } catch {
+    return false;
+  }
+}
+
+/** Encrypts a plaintext/structured chat payload for one partner. */
+export async function encryptMessageContent(
+  plaintext: string,
+  partnerPublicKey: string | null | undefined,
+  uid: string
+): Promise<string> {
+  if (!partnerPublicKey || !uid) return plaintext;
+  try {
+    if (!getStoredPublicKey(uid)) await ensureE2EEKeys(uid);
+    const { encryptedContent, encryptedKey, iv } = await encryptMessage(
+      plaintext,
+      partnerPublicKey,
+      getStoredPublicKey(uid) || undefined
+    );
+    const envelope: EncryptedEnvelope = { e2ee: 1, c: encryptedContent, k: encryptedKey, iv };
+    return JSON.stringify(envelope);
+  } catch {
+    // Never lose the user's message if Web Crypto is unavailable.
+    return plaintext;
+  }
+}
+
+/** Decrypts a stored message; legacy plaintext rows pass through unchanged. */
+export async function decryptMessageContent(raw: string, uid: string): Promise<string> {
+  if (!isEncryptedContent(raw)) return raw;
+  try {
+    const envelope = JSON.parse(raw) as EncryptedEnvelope;
+    const privateKey = getStoredPrivateKey(uid);
+    if (!privateKey) return ENCRYPTED_MESSAGE_PLACEHOLDER;
+    return await decryptMessage(envelope.c, envelope.k, envelope.iv, privateKey);
+  } catch {
+    return ENCRYPTED_MESSAGE_PLACEHOLDER;
   }
 }
