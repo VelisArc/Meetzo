@@ -72,6 +72,9 @@ class ChatSocket {
   private presenceTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
   private historyResolvers = new Map<string, HistoryResolver>();
   private historyTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+  // Edits/unsends/clears issued while the socket is down used to vanish.
+  // Queue them and replay once authentication succeeds.
+  private pendingActions: Array<{ event: string; payload: unknown }> = [];
   private reconnectAttempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private shouldReconnect = false;
@@ -216,6 +219,7 @@ class ChatSocket {
     if (event === "authenticated") {
       this.authenticated = true;
       this.reconnectAttempt = 0;
+      this.flushPendingActions();
       this.emitLocal("connected", payload);
       return;
     }
@@ -294,6 +298,22 @@ class ChatSocket {
     } catch { /* ignore */ }
   }
 
+  private sendAction(event: string, payload: unknown) {
+    if (!this.isConnected()) {
+      this.pendingActions.push({ event, payload });
+      if (this.pendingActions.length > 100) this.pendingActions.shift();
+      return;
+    }
+    this.sendRaw(event, payload);
+  }
+
+  private flushPendingActions() {
+    if (this.pendingActions.length === 0) return;
+    const actions = this.pendingActions;
+    this.pendingActions = [];
+    for (const action of actions) this.sendRaw(action.event, action.payload);
+  }
+
 
 
   private clearMessageTimeout(id: string) {
@@ -362,32 +382,32 @@ class ChatSocket {
   }
 
   sendReadReceipt(matchId: string, targetUid: string, messageIds: string[]) {
-    this.sendRaw("message_read", { matchId, targetUid, messageIds });
+    this.sendAction("message_read", { matchId, targetUid, messageIds });
   }
 
   // Notifies the partner that a message was edited
   sendEditMessage(matchId: string, targetUid: string, messageId: string, content: string) {
-    this.sendRaw("edit_message", { matchId, targetUid, messageId, content });
+    this.sendAction("edit_message", { matchId, targetUid, messageId, content });
   }
 
   // Notifies the partner that a message was unsent (they remove it).
   sendDeleteMessage(matchId: string, targetUid: string, messageId: string) {
-    this.sendRaw("delete_message", { matchId, targetUid, messageId });
+    this.sendAction("delete_message", { matchId, targetUid, messageId });
   }
 
   // Hides a message only for the current user (backend tracks deleted_by).
   sendDeleteForMe(matchId: string, messageId: string) {
-    this.sendRaw("delete_for_me", { matchId, messageId });
+    this.sendAction("delete_for_me", { matchId, messageId });
   }
 
   // Clears the entire chat history for the current user.
   sendClearChat(matchId: string) {
-    this.sendRaw("clear_chat", { matchId });
+    this.sendAction("clear_chat", { matchId });
   }
 
   // Sets (emoji) or removes ("none") the current user's reaction on a message.
   sendMessageReaction(matchId: string, targetUid: string, messageId: string, emoji: string) {
-    this.sendRaw("react_message", { matchId, targetUid, messageId, emoji });
+    this.sendAction("react_message", { matchId, targetUid, messageId, emoji });
   }
 
   // Sends WebRTC signaling data (offer, answer, ice-candidate) to the partner.
