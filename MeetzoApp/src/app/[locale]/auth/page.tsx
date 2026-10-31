@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { Mail, Lock, User, Eye, EyeOff, Loader2, Languages, Check, X, ArrowLeft, MailCheck, RefreshCw } from "lucide-react";
 import { type AuthCredential } from "@/lib/firebase";
@@ -66,6 +66,14 @@ export default function AuthPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetError, setResetError] = useState("");
   const [resetSent, setResetSent] = useState(false);
+
+  // Security / "forgot password" emails link straight into the reset modal.
+  useEffect(() => {
+    if (searchParams.get("reset") !== "1") return;
+    setResetOpen(true);
+    const emailParam = searchParams.get("email");
+    if (emailParam) setResetEmail(emailParam);
+  }, [searchParams]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {

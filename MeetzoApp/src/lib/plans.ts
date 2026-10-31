@@ -76,7 +76,7 @@ export const CONSUMABLE_PACKS: BillingPlan[] = [
   },
   {
     id: "pack_boost_1",
-    label: "1-Hour Boost",
+    label: "24-Hour Boost",
     price: "₹79",
     period: "one-time",
     amount: 7900,
@@ -127,4 +127,26 @@ export function getPlanDurationDays(planId: string): number {
 
 export function isConsumablePlan(planId: string): boolean {
   return PLANS_BY_ID[planId]?.type === "consumable";
+}
+
+
+type PremiumLike = {
+  planTier?: string | null;
+  premiumStatus?: string | null;
+  premiumExpiresAt?: string | null;
+} | null | undefined;
+
+/**
+ * Single source of truth for premium entitlements on the client. Mirrors the
+ * worker's isPremiumActive(): a paid tier alone is not enough — the
+ * subscription must still be active and unexpired.
+ */
+export function isPremiumActive(profile: PremiumLike): boolean {
+  if (!profile || !profile.planTier || profile.planTier === "free") return false;
+  if (profile.premiumStatus !== "active") return false;
+  if (profile.premiumExpiresAt) {
+    const expires = new Date(profile.premiumExpiresAt).getTime();
+    if (Number.isFinite(expires) && expires < Date.now()) return false;
+  }
+  return true;
 }

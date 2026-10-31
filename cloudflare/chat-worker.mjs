@@ -757,7 +757,12 @@ export class ChatHub {
         const { matchId, targetUid, content, messageId, replyTo } = payload || {};
         if (typeof matchId !== "string" || typeof targetUid !== "string" ||
             typeof content !== "string" || !content || !uid ||
-            content.length > MAX_MESSAGE_CONTENT) return;
+            content.length > MAX_MESSAGE_CONTENT) {
+          if (typeof messageId === "string" && messageId) {
+            this.send(socketId, "message_error", { messageId, matchId, error: "invalid_content" });
+          }
+          return;
+        }
         if (typeof messageId === "string" && messageId && !MESSAGE_ID_RE.test(messageId)) {
           this.send(socketId, "message_error", { messageId, matchId, error: "invalid_message_id" });
           return;
@@ -881,7 +886,7 @@ export class ChatHub {
       }
 
       if (event === "typing") {
-        if (!this.checkLimit(uid, "typing", 30, 60_000)) return;
+        if (!this.checkLimit(uid, "typing", 90, 60_000)) return;
         const { matchId, targetUid } = payload || {};
         if (typeof matchId !== "string" || typeof targetUid !== "string" || !(await this.hasMatchAccess(matchId, uid, targetUid))) return;
         this.sendToUid(targetUid, "partner_typing", { matchId, fromUid: uid });
@@ -889,7 +894,7 @@ export class ChatHub {
       }
 
       if (event === "stop_typing") {
-        if (!this.checkLimit(uid, "typing", 30, 60_000)) return;
+        if (!this.checkLimit(uid, "typing", 90, 60_000)) return;
         const { matchId, targetUid } = payload || {};
         if (typeof matchId !== "string" || typeof targetUid !== "string" || !(await this.hasMatchAccess(matchId, uid, targetUid))) return;
         this.sendToUid(targetUid, "partner_stop_typing", { matchId, fromUid: uid });
@@ -984,7 +989,9 @@ export class ChatHub {
           this.send(socketId, "error", { message: "Invalid signal data" });
           return;
         }
-        if (!WEBRTC_TYPES.has(type) || dataSize > 4096) {
+        // SDP offers/answers with video routinely exceed 4 KB; 64 KB still caps
+        // the relay well below abuse territory.
+        if (!WEBRTC_TYPES.has(type) || dataSize > 65536) {
           this.send(socketId, "error", { message: "Invalid signal" });
           return;
         }

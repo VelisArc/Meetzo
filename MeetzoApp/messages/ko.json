@@ -654,7 +654,8 @@
     "sagittarius": "사수자리",
     "capricorn": "염소자리",
     "aquarius": "물병자리",
-    "pisces": "물고기자리"
+    "pisces": "물고기자리",
+    "yes_regularly": "예, 규칙적으로"
   },
   "onboarding": {
     "stepTitleName": "이름이 무엇인가요?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "시작 나이는 종료 나이보다 작거나 같아야 합니다",
     "getStarted": "시작하기",
     "locationLowAccuracy": "GPS 정확도가 {value}입니다 — 정확도가 부족합니다. 창가 근처로 이동하거나 GPS가 있는 휴대폰을 사용하세요.",
-    "saving": "저장 중..."
+    "saving": "저장 중...",
+    "uploading": "업로드 중...",
+    "location": {
+      "retry": "여기를 눌러 GPS 감지를 다시 시도하세요",
+      "liveGps": "실시간 GPS 위치",
+      "locking": "정확한 GPS 위치를 확인 중입니다(최대 1km 정확도)...",
+      "share": "현재 위치 공유(필수)",
+      "confirmed": "정확한 GPS로 위치가 확인되었습니다. 계속할 준비가 되었습니다!",
+      "mandatory": "* (필수)",
+      "mandatoryHint": "근처 매칭을 찾으려면 실시간 정확한 위치(1km 이내)가 필수입니다.",
+      "selectCountry": "계속하려면 국가를 선택하세요.",
+      "verified": "위치 확인됨(정확)",
+      "mandatoryError": "GPS 위치는 필수입니다. 현재 위치가 정확하게 확인(최대 1km)될 때까지 계속할 수 없습니다.",
+      "notSupported": "이 기기/브라우저에서는 위치 정보가 지원되지 않습니다.",
+      "detecting": "GPS 위치 감지 중...",
+      "highAccuracy": "고정밀 위치가 확인되었습니다({value} 정확도)."
+    }
   },
   "verify": {
     "title": "이메일 인증",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "문제가 발생했습니다",
+    "description": "예기치 않은 오류가 발생했습니다. 다시 시도하거나 홈으로 돌아가세요.",
+    "retry": "다시 시도",
+    "home": "홈으로 이동"
   }
 }

@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "npx rimraf .next && next build",
+    "typecheck": "tsc --noEmit --incremental false",
     "start": "next start",
     "lint": "eslint",
     "cleanup:auth": "node scripts/cleanup-firebase-auth.mjs",
@@ -19,8 +20,7 @@
     "cleanup:storage": "node scripts/cleanup-storage.mjs",
     "cleanup:storage:confirm": "node scripts/cleanup-storage.mjs --confirm",
     "scan:bots": "node scripts/scan-bots.mjs",
-    "cleanup:bots": "node scripts/cleanup-bots.mjs",
-    "build:android": "cross-env CAPACITOR_BUILD=true npm run build && npx cap sync android"
+    "cleanup:bots": "node scripts/cleanup-bots.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
@@ -55,6 +55,6 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "15.5.25",
-    "typescript": "^5"
+    "typescript": "^5.9.3"
   }
 }

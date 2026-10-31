@@ -654,7 +654,8 @@
     "sagittarius": "Sagittario",
     "capricorn": "Capricorno",
     "aquarius": "Acquario",
-    "pisces": "Pesci"
+    "pisces": "Pesci",
+    "yes_regularly": "Sì, regolarmente"
   },
   "onboarding": {
     "stepTitleName": "Come ti chiami?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "L'età da deve essere minore o uguale all'età a",
     "getStarted": "Inizia",
     "locationLowAccuracy": "Precisione GPS {value} — non abbastanza precisa. Avvicinati a una finestra o usa un telefono con GPS.",
-    "saving": "Salvataggio..."
+    "saving": "Salvataggio...",
+    "uploading": "Caricamento...",
+    "location": {
+      "retry": "Tocca qui per riprovare il rilevamento GPS",
+      "liveGps": "Posizione GPS in tempo reale",
+      "locking": "Blocco della posizione GPS precisa (precisione max 1 km)...",
+      "share": "Condividi posizione attuale (obbligatorio)",
+      "confirmed": "Posizione confermata con GPS preciso. Pronto per continuare!",
+      "mandatory": "* (Obbligatorio)",
+      "mandatoryHint": "Una posizione precisa in tempo reale (entro 1 km) è obbligatoria per trovare corrispondenze vicine.",
+      "selectCountry": "Seleziona il tuo paese per continuare.",
+      "verified": "Posizione verificata (precisa)",
+      "mandatoryError": "La posizione GPS è obbligatoria: non puoi continuare finché la tua posizione attuale non è verificata con precisione (max 1 km).",
+      "notSupported": "La geolocalizzazione non è supportata su questo dispositivo/browser.",
+      "detecting": "Rilevamento posizione GPS...",
+      "highAccuracy": "Posizione ad alta precisione bloccata (precisione {value})."
+    }
   },
   "verify": {
     "title": "Verifica la tua email",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "Qualcosa è andato storto",
+    "description": "Si è verificato un errore imprevisto. Riprova o torna alla pagina iniziale.",
+    "retry": "Riprova",
+    "home": "Vai alla home"
   }
 }

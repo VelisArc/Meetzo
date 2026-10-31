@@ -96,7 +96,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   };
 
   // Privacy (localStorage — same keys as the profile page so both stay in sync)
-  const [ghostMode, setGhostMode] = useState(false);
   const [readReceipts, setReadReceipts] = useState(true);
   const [onlineStatus, setOnlineStatus] = useState(true);
   const [distanceUnit, setDistanceUnit] = useState<"km" | "mi">("km");
@@ -136,7 +135,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   useEffect(() => {
     if (!open) return;
     try {
-      if (localStorage.getItem("meetzo_ghost_mode") === "true") setGhostMode(true);
       if (localStorage.getItem("meetzo_read_receipts") === "false") setReadReceipts(false);
       if (localStorage.getItem("meetzo_online_status") === "false") setOnlineStatus(false);
       const unit = localStorage.getItem("meetzo_distance_unit");
@@ -149,9 +147,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     try { localStorage.setItem(key, value); } catch { /* ignore */ }
   };
 
-  const toggleGhostMode = () => {
-    setGhostMode((prev) => { const next = !prev; setLocal("meetzo_ghost_mode", String(next)); return next; });
-  };
   const toggleReadReceipts = () => {
     // Read receipts are a premium (Yearly) feature — free users go to plans.
     if (!isPremium && !readReceipts) {
@@ -512,7 +507,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <h4 className="text-xs font-semibold text-primary">{t("ghostMode")}</h4>
                   <p className="text-[10px] text-primary-muted">{t("ghostModeDesc")}</p>
                 </div>
-                <Toggle on={ghostMode} onChange={toggleGhostMode} />
+                <Toggle on={isIncognito} onChange={handleIncognito} />
               </div>
               <div className="flex items-center justify-between py-3 border-b border-primary/5">
                 <div className="min-w-0 pr-3">
@@ -537,18 +532,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <button onClick={() => changeDistanceUnit("km")} className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${distanceUnit === "km" ? "bg-white text-primary shadow-xs" : "text-gray-500"}`}>km</button>
                   <button onClick={() => changeDistanceUnit("mi")} className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${distanceUnit === "mi" ? "bg-white text-primary shadow-xs" : "text-gray-500"}`}>mi</button>
                 </div>
-              </div>
-              <div className="flex items-center justify-between py-3">
-                <div className="min-w-0 pr-3">
-                  <h4 className="text-xs font-semibold text-primary">{t("incognito")}</h4>
-                  <p className="text-[10px] text-primary-muted">{t("incognitoDesc")}</p>
-                  {!isPremium && (
-                    <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 bg-amber-50 text-amber-600 text-[9px] font-bold rounded-full">
-                      <Crown size={9} /> {t("premiumOnly")}
-                    </span>
-                  )}
-                </div>
-                <Toggle on={isIncognito} onChange={handleIncognito} />
               </div>
             </div>
 
@@ -619,6 +602,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
               <RowLink icon={Globe} label={t("website")} desc="meetzo.online" onClick={() => { onClose(); void openExternal("https://www.meetzo.online"); }} />
               <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); void openPolicy(locale, "safety"); }} />
               <RowLink icon={FileText} label={t("guidelines")} onClick={() => { onClose(); void openPolicy(locale, "guidelines"); }} />
+              <RowLink icon={ShieldCheck} label={t("childSafety")} onClick={() => { onClose(); void openPolicy(locale, "child-safety"); }} />
               <RowLink icon={FileText} label={t("terms")} onClick={() => { onClose(); void openPolicy(locale, "terms"); }} />
               <RowLink icon={Eye} label={t("privacyPolicy")} onClick={() => { onClose(); void openPolicy(locale, "privacy"); }} />
               <RowLink icon={Cookie} label={t("cookies")} onClick={() => { onClose(); void openPolicy(locale, "cookies"); }} />

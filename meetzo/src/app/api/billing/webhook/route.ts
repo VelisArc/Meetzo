@@ -59,7 +59,10 @@ export async function POST(req: NextRequest) {
           });
         }
       } catch (err) {
-        console.warn("Webhook activation skipped:", err);
+        // Returning 200 here would permanently lose a paid order after a
+        // transient backend failure. Let Razorpay retry the delivery.
+        console.error("Webhook activation failed:", err);
+        return NextResponse.json({ error: "Activation failed" }, { status: 500 });
       }
     }
 
@@ -82,7 +85,8 @@ export async function POST(req: NextRequest) {
           });
         }
       } catch (err) {
-        console.warn("Webhook deactivation skipped:", err);
+        console.error("Webhook deactivation failed:", err);
+        return NextResponse.json({ error: "Deactivation failed" }, { status: 500 });
       }
     }
 

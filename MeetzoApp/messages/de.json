@@ -654,7 +654,8 @@
     "sagittarius": "Schütze",
     "capricorn": "Steinbock",
     "aquarius": "Wassermann",
-    "pisces": "Fische"
+    "pisces": "Fische",
+    "yes_regularly": "Ja, regelmäßig"
   },
   "onboarding": {
     "stepTitleName": "Wie heißt du?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "Von-Alter muss niedriger oder gleich dem Bis-Alter sein",
     "getStarted": "Loslegen",
     "locationLowAccuracy": "GPS-Genauigkeit {value} — nicht präzise genug. Geh näher ans Fenster oder nutze ein Telefon mit GPS.",
-    "saving": "Wird gespeichert..."
+    "saving": "Wird gespeichert...",
+    "uploading": "Wird hochgeladen...",
+    "location": {
+      "retry": "Hier tippen, um die GPS-Erkennung erneut zu starten",
+      "liveGps": "Live-GPS-Standort",
+      "locking": "Präzise GPS-Position wird ermittelt (max. 1 km Genauigkeit)...",
+      "share": "Aktuellen Standort teilen (erforderlich)",
+      "confirmed": "Standort mit präzisem GPS bestätigt. Bereit zum Fortfahren!",
+      "mandatory": "* (Erforderlich)",
+      "mandatoryHint": "Ein präziser Live-Standort (innerhalb von 1 km) ist erforderlich, um Matches in der Nähe zu finden.",
+      "selectCountry": "Bitte wähle dein Land aus, um fortzufahren.",
+      "verified": "Standort verifiziert (präzise)",
+      "mandatoryError": "GPS-Standort ist erforderlich: Du kannst erst fortfahren, wenn dein aktueller Standort genau verifiziert ist (max. 1 km).",
+      "notSupported": "Geolokalisierung wird auf diesem Gerät/Browser nicht unterstützt.",
+      "detecting": "GPS-Standort wird ermittelt...",
+      "highAccuracy": "Hochpräziser Standort ermittelt ({value} Genauigkeit)."
+    }
   },
   "verify": {
     "title": "Bestätige deine E-Mail",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "Etwas ist schiefgelaufen",
+    "description": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut oder kehre zur Startseite zurück.",
+    "retry": "Erneut versuchen",
+    "home": "Zur Startseite"
   }
 }

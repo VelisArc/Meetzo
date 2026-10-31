@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { verifyFirebaseToken } from "@/lib/server/verifyToken";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { corsPreflight } from "@/lib/server/cors";
+
+export async function OPTIONS() {
+  return corsPreflight("GET, OPTIONS");
+}
 
 // Read-only ecosystem probe for the admin Analytics tab. Sits on Vercel
 // (Node runtime) because it needs firebase-admin + server-only env vars that

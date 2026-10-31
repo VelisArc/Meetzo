@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { rateLimit } from "@/lib/server/rateLimit";
+import { corsPreflight } from "@/lib/server/cors";
 
 export const runtime = "nodejs";
+
+export async function OPTIONS() {
+  return corsPreflight("GET, OPTIONS");
+}
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const APP_NAME = "export";

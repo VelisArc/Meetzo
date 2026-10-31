@@ -10,6 +10,7 @@ import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, 
 import { motion, AnimatePresence } from "framer-motion";
 import SettingsSheet from "@/components/SettingsSheet";
 import { useAuth } from "@/components/AuthProvider";
+import { isPremiumActive } from "@/lib/plans";
 
 const navItems = [
   { href: "/" as const, icon: Flame, labelKey: "discover" },
@@ -107,7 +108,7 @@ export default function Navigation() {
               >
                 <Flame size={13} strokeWidth={2.5} fill="currentColor" className="group-hover:scale-110 transition-transform" />
                 <span className="text-xs font-bold text-primary leading-none">
-                  {profile?.planTier !== "free" && profile?.premiumStatus === "active" ? "∞" : (profile?.likesRemaining ?? 10)}
+                  {isPremiumActive(profile) ? "∞" : (profile?.likesRemaining ?? 10)}
                 </span>
               </button>
 
@@ -128,7 +129,7 @@ export default function Navigation() {
                           setLikesMenuOpen(false);
                           // Super Likes are Premium-only: upsell free users
                           // instead of dispatching an intent the server rejects.
-                          if (!profile || profile.planTier === "free" || profile.premiumStatus !== "active") {
+                          if (!isPremiumActive(profile)) {
                             router.push("/premium");
                             return;
                           }
@@ -147,8 +148,8 @@ export default function Navigation() {
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13px] font-bold text-primary">Super Like</span>
                           <span className="block truncate text-[10px] text-primary-muted">
-                            {profile && profile.planTier !== "free" && profile.premiumStatus === "active"
-                              ? `${profile.superLikesRemaining ?? 5} / 5 left · Resets weekly`
+                            {isPremiumActive(profile)
+                              ? `${profile?.superLikesRemaining ?? 5} / 5 left · Resets weekly`
                               : "Premium only · Tap to unlock"}
                           </span>
                         </span>
@@ -164,10 +165,10 @@ export default function Navigation() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13px] font-bold text-primary">
-                            {profile?.planTier !== "free" ? "Unlimited Daily Likes" : "Daily Likes"}
+                            {isPremiumActive(profile) ? "Unlimited Daily Likes" : "Daily Likes"}
                           </span>
                           <span className="block text-[10px] text-primary-muted">
-                            {profile?.planTier !== "free" ? "Meetzo Premium Active" : `${profile?.likesRemaining ?? 10} / 10 left · Resets daily`}
+                            {isPremiumActive(profile) ? "Meetzo Premium Active" : `${profile?.likesRemaining ?? 10} / 10 left · Resets daily`}
                           </span>
                         </span>
                       </button>

@@ -36,7 +36,14 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
     headers["Content-Type"] = "application/json";
   }
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  // Only replay idempotent requests after a network failure. Retrying a POST
+  // (compliment, report, appeal) whose response was lost can charge the same
+  // action twice — the server has no idempotency key for those writes.
+  const method = (init.method || "GET").toUpperCase();
+  const maxNetworkRetries = ["GET", "HEAD", "PUT", "DELETE"].includes(method) ? retries : 0;
+  let authRetried = false;
+
+  for (let attempt = 0; ; attempt++) {
     // Caller aborted (deck timeout, unmount): bail out immediately instead of
     // burning all retry attempts against a dead signal.
     if (init.signal?.aborted) break;
@@ -55,8 +62,9 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
         if (timeoutId) clearTimeout(timeoutId);
       }
 
-      // Token expired: refresh via Firebase and retry once
-      if (res.status === 401 && attempt === 0) {
+      // Token expired: refresh via Firebase and retry once (any method).
+      if (res.status === 401 && !authRetried) {
+        authRetried = true;
         const user = auth?.currentUser;
         if (user) {
           try {
@@ -76,7 +84,7 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
     } catch (err: unknown) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
       if (aborted) break;
-      if (attempt < retries) {
+      if (attempt < maxNetworkRetries) {
         await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
         continue;
       }
@@ -280,6 +288,14 @@ export interface DiscoverFilters {
   countries?: string[];
 }
 
+// Last discover failure, surfaced to the deck so an API outage shows a
+// retryable error instead of "no more profiles".
+let lastDiscoverError: string | null = null;
+
+export function getLastDiscoverError(): string | null {
+  return lastDiscoverError;
+}
+
 export async function discoverProfiles(
   _currentUid: string,
   filters: DiscoverFilters,
@@ -304,13 +320,19 @@ export async function discoverProfiles(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await apiFetch(`/api/discover?${params.toString()}`, { signal: controller.signal });
-      if (!res.ok) return [];
-      return (await res.json()) as UserProfile[];
+      if (!res.ok) {
+        lastDiscoverError = `HTTP ${res.status}`;
+        return [];
+      }
+      const data = (await res.json()) as UserProfile[];
+      lastDiscoverError = null;
+      return data;
     } finally {
       clearTimeout(timer);
     }
   } catch (e) {
     console.error("discoverProfiles API failed:", e);
+    lastDiscoverError = e instanceof Error ? e.message : "network";
     return [];
   }
 }

@@ -7,6 +7,7 @@ import { FILTER_AGE_MIN, FILTER_AGE_MAX, FILTER_DISTANCE_MAX, defaultFilters, ty
 import { countries } from "@/lib/countries";
 import { useTranslations } from "next-intl";
 import { useAppStore } from "@/lib/store";
+import { isPremiumActive } from "@/lib/plans";
 import { useRouter } from "@/i18n/navigation";
 
 interface FilterSheetProps {
@@ -134,7 +135,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
   const t = useTranslations("filters");
   const tc = useTranslations("common");
   const { profile } = useAppStore();
-  const isFreeTier = !profile || profile.planTier === "free";
+  const isFreeTier = !isPremiumActive(profile);
   const [local, setLocal] = useState<FilterState>(filters);
   const [expandedGroups, setExpandedGroups] = useState<string[]>(["lifestyle"]);
   const [countrySearch, setCountrySearch] = useState("");

@@ -85,10 +85,16 @@ class ChatSocket {
   // is the Firebase ID token fetched fresh on every (re)connect. uid is also
   // sent for a smooth rollout against workers that still accept it.
   connect(uid: string, getIdToken: TokenGetter): ChatSocket {
+    const sameUser = this.uid === uid;
     this.uid = uid;
     this.getIdToken = getIdToken;
 
-    if (this.authenticated && this.uid === uid && this.ws?.readyState === WebSocket.OPEN) {
+    if (sameUser && this.authenticated && this.ws?.readyState === WebSocket.OPEN) {
+      return this;
+    }
+    // A handshake for the same user is already in flight — let it finish
+    // instead of tearing it down and opening a second socket.
+    if (sameUser && this.shouldReconnect && this.ws?.readyState === WebSocket.CONNECTING) {
       return this;
     }
 

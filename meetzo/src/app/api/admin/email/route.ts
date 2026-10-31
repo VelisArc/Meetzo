@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { verifyFirebaseToken } from "@/lib/server/verifyToken";
 import { rateLimit } from "@/lib/server/rateLimit";
+import { corsPreflight } from "@/lib/server/cors";
+
+export async function OPTIONS() {
+  return corsPreflight("POST, OPTIONS");
+}
 
 const FIREBASE_PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";

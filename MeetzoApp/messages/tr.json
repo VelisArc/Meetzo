@@ -654,7 +654,8 @@
     "sagittarius": "Yay",
     "capricorn": "Oğlak",
     "aquarius": "Kova",
-    "pisces": "Balık"
+    "pisces": "Balık",
+    "yes_regularly": "Evet, düzenli olarak"
   },
   "onboarding": {
     "stepTitleName": "Adın ne?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "Başlangıç yaşı, bitiş yaşından küçük veya eşit olmalı",
     "getStarted": "Başlayalım",
     "locationLowAccuracy": "GPS doğruluğu {value} — yeterince hassas değil. Pencereye yaklaşın veya GPS li bir telefon kullanın.",
-    "saving": "Kaydediliyor..."
+    "saving": "Kaydediliyor...",
+    "uploading": "Yükleniyor...",
+    "location": {
+      "retry": "GPS algılamayı yeniden denemek için buraya dokunun",
+      "liveGps": "Canlı GPS Konumu",
+      "locking": "Doğru GPS konumu alınıyor (en fazla 1 km hassasiyet)...",
+      "share": "Mevcut Konumu Paylaş (Zorunlu)",
+      "confirmed": "Konum hassas GPS ile doğrulandı. Devam etmeye hazır!",
+      "mandatory": "* (Zorunlu)",
+      "mandatoryHint": "Yakındaki eşleşmeleri bulmak için canlı ve doğru konum (1 km içinde) zorunludur.",
+      "selectCountry": "Devam etmek için lütfen ülkeni seç.",
+      "verified": "Konum Doğrulandı (Hassas)",
+      "mandatoryError": "GPS konumu zorunludur: Mevcut konumun hassas şekilde doğrulanana kadar (en fazla 1 km) devam edemezsin.",
+      "notSupported": "Bu cihazda/tarayıcıda coğrafi konum desteklenmiyor.",
+      "detecting": "GPS konumu algılanıyor...",
+      "highAccuracy": "Yüksek hassasiyetli konum alındı ({value} hassasiyet)."
+    }
   },
   "verify": {
     "title": "E-postanı doğrula",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "Bir şeyler ters gitti",
+    "description": "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin veya ana sayfaya dönün.",
+    "retry": "Tekrar Dene",
+    "home": "Ana Sayfaya Dön"
   }
 }

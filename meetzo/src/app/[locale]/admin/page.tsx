@@ -33,7 +33,7 @@ import {
   Filter, Send, AlertCircle, CheckCircle, RefreshCw, Gavel,
   LogOut, ChevronRight, UserPlus, Heart, Inbox, UserCog, Eye,
   TrendingUp, CreditCard, CalendarDays, Activity, BarChart3,
-  Database, HardDrive, Bot, Globe, Server,
+  Database, HardDrive, Globe, Server,
   type LucideIcon,
 } from "lucide-react";
 
@@ -106,6 +106,10 @@ export default function AdminPage() {
   const t = useTranslations("admin");
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  // Redirect after commit, never as a render side effect.
+  useEffect(() => {
+    if (!authLoading && !user) router.push("/auth");
+  }, [authLoading, user, router]);
   const [tab, setTab] = useState<Tab>("dashboard");
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [pendingVerifications, setPendingVerifications] = useState<UserProfile[]>([]);
@@ -248,7 +252,7 @@ export default function AdminPage() {
   if (authLoading || role === undefined) {
     return <div className="flex h-full items-center justify-center bg-surface-muted"><Loading /></div>;
   }
-  if (!user) { router.push("/auth"); return null; }
+  if (!user) return null;
   if (role === null) {
     const copyUid = async () => {
       try {

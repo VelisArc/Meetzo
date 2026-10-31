@@ -82,6 +82,16 @@ export default function OnboardingTrigger() {
         if (!location) {
           throw new Error("Please select your location / country.");
         }
+        // Live GPS is a product requirement (anti-fake verification). The
+        // country dropdown alone must never be enough to finish onboarding.
+        if (
+          typeof currentData.latitude !== "number" ||
+          !Number.isFinite(currentData.latitude) ||
+          typeof currentData.longitude !== "number" ||
+          !Number.isFinite(currentData.longitude)
+        ) {
+          throw new Error("Please verify your live GPS location before continuing.");
+        }
         if (photos.length === 0) {
           throw new Error("Please add at least one photo.");
         }

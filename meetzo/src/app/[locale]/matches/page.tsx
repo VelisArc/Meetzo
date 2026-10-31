@@ -8,6 +8,7 @@ import { useAppStore } from "@/lib/store";
 import { getProfile, unmatchUser } from "@/lib/database";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { isRecentlySeen } from "@/lib/lastSeen";
+import { isPremiumActive } from "@/lib/plans";
 import ProfileImage from "@/components/ProfileImage";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
@@ -169,8 +170,11 @@ export default function MatchesPage() {
     });
   }, [matches, matchProfiles, user?.uid, category, searchQuery, sortBy, pinnedMatchIds, isUserOnline]);
 
-  const recentMatches = filteredMatches.filter((m) => !m.lastMessageAt && !m.unreadBy?.includes(user?.uid || ""));
-  const conversations = filteredMatches.filter((m) => Boolean(m.lastMessageAt) || Boolean(m.unreadBy?.includes(user?.uid || "")));
+  // A match belongs to "Conversations" once a message exists; until then it
+  // is a fresh match — legacy rows with both users marked unread must not
+  // masquerade as an empty conversation.
+  const recentMatches = filteredMatches.filter((m) => !m.lastMessageAt);
+  const conversations = filteredMatches.filter((m) => Boolean(m.lastMessageAt));
 
   const unreadMatchesTotal = matches.filter((m) => m.unreadBy?.includes(user?.uid || "")).length;
   const onlineMatchesTotal = matches.filter((m) => {
@@ -180,7 +184,7 @@ export default function MatchesPage() {
   }).length;
 
   const { profile: myProfile } = useAppStore();
-  const isFreePlan = !myProfile || myProfile.planTier === "free";
+  const isFreePlan = !isPremiumActive(myProfile);
   const monthlyMatchesUsed = useMemo(() => {
     const nowDate = new Date();
     return storeMatches.filter((m) => {

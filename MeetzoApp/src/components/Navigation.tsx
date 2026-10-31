@@ -2,10 +2,9 @@
 
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useTranslations } from "next-intl";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } from "@/lib/filters";
+import { Link, usePathname } from "@/i18n/navigation";
 import { useAppStore } from "@/lib/store";
-import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings } from "lucide-react";
+import { Flame, Activity, Heart, MessageCircle, User } from "lucide-react";
 import SettingsSheet from "@/components/SettingsSheet";
 
 const navItems = [
@@ -21,8 +20,6 @@ import { useAuth } from "@/components/AuthProvider";
 function NavigationInner() {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const router = useRouter();
-  const filters = useFiltersStore((s) => s.filters);
   const { profile, matches, activeMatch, activeMatchId } = useAppStore();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -45,20 +42,33 @@ function NavigationInner() {
     const handleOpenSettings = () => setSettingsOpen(true);
     window.addEventListener("open-settings", handleOpenSettings);
 
-    // Listen for keyboard to hide bottom nav on Android
-    let showListener: { remove: () => Promise<void> } | null = null;
-    let hideListener: { remove: () => Promise<void> } | null = null;
+    // Hide the bottom bar while typing. iOS emits keyboardWillShow/Hide,
+    // Android only keyboardDidShow/Hide — listen to both or Android keeps
+    // the tab bar over the composer.
+    const keyboardListeners: Array<{ remove: () => Promise<void> }> = [];
     if (typeof window !== 'undefined') {
       import('@capacitor/keyboard').then(({ Keyboard }) => {
-        Keyboard.addListener('keyboardWillShow', () => setKeyboardOpen(true)).then(l => showListener = l);
-        Keyboard.addListener('keyboardWillHide', () => setKeyboardOpen(false)).then(l => hideListener = l);
+        // Capacitor types overload addListener per event name; a shared
+        // helper needs the widened signature.
+        const addListener = Keyboard.addListener as unknown as (
+          eventName: string,
+          listener: () => void
+        ) => Promise<{ remove: () => Promise<void> }>;
+        const attach = (event: string, handler: () => void) => {
+          addListener(event, handler)
+            .then((listener) => keyboardListeners.push(listener))
+            .catch(() => {});
+        };
+        attach('keyboardWillShow', () => setKeyboardOpen(true));
+        attach('keyboardDidShow', () => setKeyboardOpen(true));
+        attach('keyboardWillHide', () => setKeyboardOpen(false));
+        attach('keyboardDidHide', () => setKeyboardOpen(false));
       }).catch(() => {});
     }
 
     return () => {
       window.removeEventListener("open-settings", handleOpenSettings);
-      if (showListener) showListener.remove();
-      if (hideListener) hideListener.remove();
+      for (const listener of keyboardListeners) void listener.remove();
     };
   }, []);
 
@@ -66,16 +76,6 @@ function NavigationInner() {
   // still resolving or for signed-out / onboarding users — the shell must not
   // flash on app open before the account exists.
   if (pathname === "/auth" || pathname === "/admin" || authLoading || !user || needsOnboarding) return null;
-
-  const activeFilterCount = [
-    filters.gender !== "everyone" ? 1 : 0,
-    Number.isFinite(filters.ageMin) && filters.ageMin > FILTER_AGE_MIN ? 1 : 0,
-    Number.isFinite(filters.ageMax) && filters.ageMax < FILTER_AGE_MAX ? 1 : 0,
-    Number.isFinite(filters.distance) && !filters.anywhere && filters.distance < FILTER_DISTANCE_MAX ? 1 : 0,
-    filters.country ? 1 : 0,
-    filters.verifiedOnly ? 1 : 0,
-    (filters.preferences || []).length > 0 ? 1 : 0,
-  ].reduce((a, b) => a + b, 0);
 
   const unreadMatchesCount = matches.filter((m) => (m.unreadBy || []).includes(profile?.uid || "")).length;
 

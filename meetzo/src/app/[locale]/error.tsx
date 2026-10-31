@@ -37,13 +37,10 @@ export default function GlobalError({
         {/* Error Message */}
         <div className="space-y-3">
           <h1 className="font-serif text-2xl tracking-tight text-primary">
-            {t("title", { defaultMessage: "Something went wrong" })}
+            {t("title")}
           </h1>
           <p className="text-sm text-primary-muted leading-relaxed max-w-sm mx-auto">
-            {t("description", {
-              defaultMessage:
-                "An unexpected error occurred. Please try again or return to the home page.",
-            })}
+            {t("description")}
           </p>
           {process.env.NODE_ENV === "development" && error?.message && (
             <div className="mt-4 p-3 bg-red-50 border border-red-200 text-left">
@@ -62,14 +59,14 @@ export default function GlobalError({
             className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary text-accent-foreground text-sm font-medium tracking-wide uppercase hover:bg-primary/90 transition-colors btn-gold-overlay"
           >
             <RotateCcw className="w-4 h-4" />
-            {t("retry", { defaultMessage: "Try Again" })}
+            {t("retry")}
           </button>
           <Link
             href="/"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 border border-primary/15 text-primary text-sm font-medium tracking-wide uppercase hover:bg-surface-muted transition-colors"
           >
             <Home className="w-4 h-4" />
-            {t("home", { defaultMessage: "Go Home" })}
+            {t("home")}
           </Link>
         </div>
 

@@ -654,7 +654,8 @@
     "sagittarius": "射手座",
     "capricorn": "山羊座",
     "aquarius": "水瓶座",
-    "pisces": "魚座"
+    "pisces": "魚座",
+    "yes_regularly": "はい、定期的に"
   },
   "onboarding": {
     "stepTitleName": "お名前は?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "開始年齢は終了年齢以下にしてください",
     "getStarted": "始める",
     "locationLowAccuracy": "GPSの精度は{value}です — 精度が不十分です。窓の近くに移動するか、GPS搭載の携帯電話を使用してください。",
-    "saving": "保存中..."
+    "saving": "保存中...",
+    "uploading": "アップロード中...",
+    "location": {
+      "retry": "ここをタップして GPS の検出を再試行",
+      "liveGps": "リアルタイムGPS位置情報",
+      "locking": "正確なGPS位置を取得中（最大1kmの精度）...",
+      "share": "現在地を共有（必須）",
+      "confirmed": "正確なGPSで位置を確認しました。続行できます！",
+      "mandatory": "*（必須）",
+      "mandatoryHint": "近くのマッチを見つけるには、リアルタイムの正確な位置情報（1km以内）が必須です。",
+      "selectCountry": "続行するには国を選択してください。",
+      "verified": "位置情報を確認済み（正確）",
+      "mandatoryError": "GPS位置情報は必須です。現在地が正確に確認される（最大1km）まで続行できません。",
+      "notSupported": "このデバイス/ブラウザでは位置情報がサポートされていません。",
+      "detecting": "GPS位置情報を検出中...",
+      "highAccuracy": "高精度の位置情報を取得しました（精度 {value}）。"
+    }
   },
   "verify": {
     "title": "メールアドレスを認証",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "問題が発生しました",
+    "description": "予期しないエラーが発生しました。もう一度お試しいただくか、ホームページに戻ってください。",
+    "retry": "再試行",
+    "home": "ホームへ戻る"
   }
 }

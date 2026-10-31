@@ -342,6 +342,7 @@ function ChatContent() {
       <div className={`flex-1 min-w-0 min-h-0 flex flex-col h-full ${!selectedMatchId ? "hidden md:flex" : "flex"}`}>
         {currentMatch && currentPartner ? (
           <ChatWindow
+            key={currentMatch.id}
             match={currentMatch}
             currentUid={user.uid}
             partner={currentPartner}

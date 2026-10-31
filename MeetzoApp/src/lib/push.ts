@@ -68,14 +68,28 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
         console.error("[Push] FCM registration error:", err);
       });
 
-      PushNotifications.addListener("pushNotificationReceived", (notification) => {
+      PushNotifications.addListener("pushNotificationReceived", (_notification) => {
         playSound("message_send");
       });
 
       PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
         const url = action.notification.data?.url;
         if (url && typeof window !== "undefined") {
-          window.location.href = url;
+          // Static export runs with `trailingSlash: true`, so a notification
+          // URL like "/chat?match=..." must become "/chat/?match=..." or the
+          // Capacitor file server cannot resolve the route.
+          try {
+            const target = new URL(url, window.location.origin);
+            const path = target.pathname.endsWith("/")
+              ? target.pathname
+              : `${target.pathname}/`;
+            // Native push deep links must reload the WebView route, not run
+            // the Next router (which does not exist outside the React tree).
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.href = `${target.origin}${path}${target.search}${target.hash}`;
+          } catch {
+            window.location.href = url;
+          }
         }
       });
 

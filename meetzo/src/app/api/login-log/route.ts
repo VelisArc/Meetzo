@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { rateLimit } from "@/lib/server/rateLimit";
+import { corsPreflight } from "@/lib/server/cors";
 
 export const runtime = "nodejs";
+
+export async function OPTIONS() {
+  return corsPreflight("POST, OPTIONS");
+}
 
 const APP_NAME = "login-log";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
@@ -105,7 +110,7 @@ export async function POST(req: NextRequest) {
           from: RESEND_FROM,
           to: [email],
           subject,
-          html: `<p>We noticed a new sign-in to your Meetzo account.</p>${deviceLine}${ipLine}${countryLine}${timeLine}<p>If this was you, you can ignore this email. If not, <a href="${APP_URL}/forgot-password">reset your password</a> and contact support.</p>`,
+          html: `<p>We noticed a new sign-in to your Meetzo account.</p>${deviceLine}${ipLine}${countryLine}${timeLine}<p>If this was you, you can ignore this email. If not, <a href="${APP_URL}/${locale || "en"}/auth?reset=1&email=${encodeURIComponent(email)}">reset your password</a> and contact support.</p>`,
         }),
       }).catch(() => {});
     }

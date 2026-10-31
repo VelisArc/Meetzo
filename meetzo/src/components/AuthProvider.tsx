@@ -172,6 +172,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user || !profileUid || incognito) return;
     const beat = () => {
+      // "Online Status" off means no presence heartbeat: the account stops
+      // refreshing last_seen_at, so other users see it as offline.
+      try {
+        if (localStorage.getItem("meetzo_online_status") === "false") return;
+      } catch { /* storage unavailable */ }
       updateProfileDb(user.uid, { lastSeenAt: new Date().toISOString() }).catch(() => {});
     };
     beat();

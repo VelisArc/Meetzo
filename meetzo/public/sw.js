@@ -7,7 +7,7 @@
 //   • Pages → Network First with offline fallback
 // ---------------------------------------------------------------------------
 
-const CACHE_VERSION = "meetzo-v8";
+const CACHE_VERSION = "meetzo-v9";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -74,9 +74,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // ---- API Calls: Network First ----
+  // ---- API Calls: Network Only ----
+  // Authenticated API responses (profile, export, billing, chat history)
+  // must never be written to CacheStorage: on a shared device the next
+  // person could read another account's data from the cache.
   if (url.pathname.startsWith("/api/") || url.hostname.includes("workers.dev")) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkOnly(request));
     return;
   }
 
@@ -166,18 +169,10 @@ async function cacheFirst(request) {
   }
 }
 
-async function networkFirst(request) {
+async function networkOnly(request) {
   try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(DYNAMIC_CACHE);
-      cache.put(request, response.clone());
-    }
-    return response;
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-    const cached = await caches.match(request);
-    if (cached) return cached;
+    return await fetch(request);
+  } catch {
     return new Response(JSON.stringify({ error: "offline" }), {
       status: 503,
       headers: { "Content-Type": "application/json" },

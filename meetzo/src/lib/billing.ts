@@ -2,6 +2,10 @@ import Razorpay from "razorpay";
 import crypto from "crypto";
 import { PLANS_BY_ID } from "./plans";
 import { _seedProfileCache } from "./database";
+import {
+  claimPaymentFulfillment,
+  releasePaymentFulfillment,
+} from "./server/workerInternal";
 
 const KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
 const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "";
@@ -46,6 +50,11 @@ export interface ActivatedPlanResult {
   uid: string;
   planId: string;
   expiresAt: string;
+  /** Amount actually charged (paise), after any coupon discount. */
+  amount?: number;
+  currency?: string;
+  /** True when another path (webhook / verify route) already fulfilled it. */
+  alreadyFulfilled?: boolean;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
@@ -54,27 +63,30 @@ const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
 async function updateProfilePremium(uid: string, planId: string, expiresAt: string, paymentId?: string): Promise<void> {
   const nowIso = new Date().toISOString();
 
-  if (API_URL && INTERNAL_SECRET) {
-    try {
-      await fetch(`${API_URL}/api/internal/user/premium`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-internal-secret": INTERNAL_SECRET,
-        },
-        body: JSON.stringify({
-          uid,
-          planTier: planId,
-          expiresAt,
-          likesRemaining: 99999,
-          superLikesRemaining: 5,
-          superLikesReset: nowIso,
-          paymentId,
-        }),
-      });
-    } catch (err) {
-      console.warn("Failed to sync remote worker profile premium:", err);
-    }
+  // The worker/D1 is the source of truth. `_seedProfileCache` only touches
+  // this process's memory, so swallowing a failed sync here would report a
+  // successful purchase while the user stays on the free plan.
+  if (!API_URL || !INTERNAL_SECRET) {
+    throw new Error("Billing backend is not configured (NEXT_PUBLIC_API_URL / INTERNAL_SECRET).");
+  }
+  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": INTERNAL_SECRET,
+    },
+    body: JSON.stringify({
+      uid,
+      planTier: planId,
+      expiresAt,
+      likesRemaining: 99999,
+      superLikesRemaining: 5,
+      superLikesReset: nowIso,
+      paymentId,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Premium sync failed (HTTP ${res.status}).`);
   }
 
   _seedProfileCache({
@@ -106,25 +118,25 @@ async function fulfillConsumablePack(uid: string, planId: string): Promise<void>
   const addSuperLikes = plan.consumableCredits.superLikes ?? 0;
   const addCompliments = plan.consumableCredits.compliments ?? 0;
 
-  if (API_URL && INTERNAL_SECRET) {
-    try {
-      await fetch(`${API_URL}/api/internal/user/premium`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-internal-secret": INTERNAL_SECRET,
-        },
-        body: JSON.stringify({
-          uid,
-          boostActive: updates.boostActive,
-          boostExpiresAt: updates.boostExpiresAt,
-          addSuperLikes,
-          addCompliments,
-        }),
-      });
-    } catch (err) {
-      console.warn("Failed to sync remote worker consumable pack:", err);
-    }
+  if (!API_URL || !INTERNAL_SECRET) {
+    throw new Error("Billing backend is not configured (NEXT_PUBLIC_API_URL / INTERNAL_SECRET).");
+  }
+  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": INTERNAL_SECRET,
+    },
+    body: JSON.stringify({
+      uid,
+      boostActive: updates.boostActive,
+      boostExpiresAt: updates.boostExpiresAt,
+      addSuperLikes,
+      addCompliments,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Consumable sync failed (HTTP ${res.status}).`);
   }
 
   _seedProfileCache({
@@ -138,6 +150,7 @@ export async function activatePremiumForOrder(orderId: string, paymentId: string
   const order = (await razorpay.orders.fetch(orderId)) as {
     id?: string;
     amount?: number;
+    currency?: string;
     status?: string;
     notes?: { uid?: string; planId?: string; couponCode?: string; discountPercent?: string };
   };
@@ -162,37 +175,70 @@ export async function activatePremiumForOrder(orderId: string, paymentId: string
     throw new Error("Payment is not captured for this order.");
   }
 
-  if (plan.type === "consumable") {
-    await fulfillConsumablePack(uid, planId);
-    return { uid, planId, expiresAt: new Date().toISOString() };
+  // Idempotency gate: verify-payment and the webhook can both process the
+  // same capture. Only the first caller may grant the plan.
+  const claim = await claimPaymentFulfillment({ paymentId, uid, planId });
+  if (claim === false) {
+    return {
+      uid,
+      planId,
+      expiresAt: "",
+      amount: order.amount,
+      currency: order.currency,
+      alreadyFulfilled: true,
+    };
   }
 
-  const durationDays = plan.durationDays ?? 30;
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + durationDays);
-  const expiresAtIso = expiresAt.toISOString();
+  try {
+    if (plan.type === "consumable") {
+      await fulfillConsumablePack(uid, planId);
+      return {
+        uid,
+        planId,
+        expiresAt: new Date().toISOString(),
+        amount: order.amount,
+        currency: order.currency,
+      };
+    }
 
-  await updateProfilePremium(uid, planId, expiresAtIso, paymentId);
-  return { uid, planId, expiresAt: expiresAtIso };
+    const durationDays = plan.durationDays ?? 30;
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + durationDays);
+    const expiresAtIso = expiresAt.toISOString();
+
+    await updateProfilePremium(uid, planId, expiresAtIso, paymentId);
+    return {
+      uid,
+      planId,
+      expiresAt: expiresAtIso,
+      amount: order.amount,
+      currency: order.currency,
+    };
+  } catch (err) {
+    // Release the claim so a webhook retry can fulfil after a transient
+    // backend failure; otherwise the user would pay and never get premium.
+    if (claim === true) await releasePaymentFulfillment(paymentId);
+    throw err;
+  }
 }
 
 // Revokes premium after a refund, chargeback, or cancellation.
 // Sets an empty expiry so the worker flips premium_status to inactive.
 export async function deactivatePremiumForOrder(uid: string, paymentId?: string): Promise<void> {
   const nowIso = new Date().toISOString();
-  if (API_URL && INTERNAL_SECRET) {
-    try {
-      await fetch(`${API_URL}/api/internal/user/premium`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-internal-secret": INTERNAL_SECRET,
-        },
-        body: JSON.stringify({ uid, expiresAt: "", paymentId }),
-      });
-    } catch (err) {
-      console.warn("Failed to sync remote worker premium deactivation:", err);
-    }
+  if (!API_URL || !INTERNAL_SECRET) {
+    throw new Error("Billing backend is not configured (NEXT_PUBLIC_API_URL / INTERNAL_SECRET).");
+  }
+  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": INTERNAL_SECRET,
+    },
+    body: JSON.stringify({ uid, expiresAt: "", paymentId }),
+  });
+  if (!res.ok) {
+    throw new Error(`Premium deactivation failed (HTTP ${res.status}).`);
   }
   _seedProfileCache({
     uid,

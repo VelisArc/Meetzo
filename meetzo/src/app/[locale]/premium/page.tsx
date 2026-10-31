@@ -82,6 +82,10 @@ export default function PremiumPage() {
   const t = useTranslations("premium");
   const tc = useTranslations("common");
   const { user, loading: authLoading } = useAuth();
+  // Redirect after commit, never as a render side effect.
+  useEffect(() => {
+    if (!authLoading && !user) router.push("/auth");
+  }, [authLoading, user, router]);
   const { profile, setProfile } = useAppStore();
   const [selectedPlan, setSelectedPlan] = useState("premium_yearly");
   const [processing, setProcessing] = useState(false);
@@ -306,7 +310,7 @@ export default function PremiumPage() {
   };
 
   if (authLoading) return null;
-  if (!user) { router.push("/auth"); return null; }
+  if (!user) return null;
 
   return (
     <div className="min-h-screen pb-14 lg:pb-0">

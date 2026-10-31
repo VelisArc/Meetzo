@@ -11,7 +11,7 @@ import type { UserProfile } from "@/types/profile";
 import {
   Heart, CheckCircle, Crown, MapPin, Briefcase, GraduationCap,
   Sparkles, Share2, Check, ArrowLeft, ExternalLink, MessageCircle,
-  Wine, Cigarette, Dumbbell, Moon, Baby, Vote, Church, Globe, ChevronLeft, ChevronRight, Loader2
+  Wine, Cigarette, Dumbbell, Moon, Baby, Church, ChevronLeft, ChevronRight, Loader2
 } from "lucide-react";
 
 interface PublicProfileViewProps {
@@ -21,7 +21,7 @@ interface PublicProfileViewProps {
 
 export default function PublicProfileView({ targetUid, onBack }: PublicProfileViewProps) {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
   const { profile: myProfile, updateProfile: updateMyProfile } = useAppStore();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);

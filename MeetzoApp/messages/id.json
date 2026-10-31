@@ -654,7 +654,8 @@
     "sagittarius": "Sagitarius",
     "capricorn": "Capricorn",
     "aquarius": "Aquarius",
-    "pisces": "Pisces"
+    "pisces": "Pisces",
+    "yes_regularly": "Ya, rutin"
   },
   "onboarding": {
     "stepTitleName": "Siapa nama Anda?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "Usia dari harus lebih rendah atau sama dengan usia sampai",
     "getStarted": "Mulai",
     "locationLowAccuracy": "Akurasi GPS {value} — tidak cukup presisi. Mendekatlah ke jendela atau gunakan ponsel dengan GPS.",
-    "saving": "Menyimpan..."
+    "saving": "Menyimpan...",
+    "uploading": "Mengunggah...",
+    "location": {
+      "retry": "Ketuk di sini untuk mencoba lagi deteksi GPS",
+      "liveGps": "Lokasi GPS Langsung",
+      "locking": "Mengunci posisi GPS akurat (akurasi maks. 1 km)...",
+      "share": "Bagikan Lokasi Saat Ini (Wajib)",
+      "confirmed": "Lokasi dikonfirmasi dengan GPS akurat. Siap melanjutkan!",
+      "mandatory": "* (Wajib)",
+      "mandatoryHint": "Lokasi akurat langsung (dalam 1 km) wajib untuk menemukan kecocokan di sekitar.",
+      "selectCountry": "Silakan pilih negaramu untuk melanjutkan.",
+      "verified": "Lokasi Terverifikasi (Akurat)",
+      "mandatoryError": "Lokasi GPS wajib: kamu tidak dapat melanjutkan hingga lokasi saat ini terverifikasi secara akurat (maks. 1 km).",
+      "notSupported": "Geolokasi tidak didukung di perangkat/browser ini.",
+      "detecting": "Mendeteksi Lokasi GPS...",
+      "highAccuracy": "Lokasi akurasi tinggi terkunci ({value} presisi)."
+    }
   },
   "verify": {
     "title": "Verifikasi email Anda",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "Terjadi kesalahan",
+    "description": "Terjadi kesalahan tak terduga. Silakan coba lagi atau kembali ke halaman utama.",
+    "retry": "Coba Lagi",
+    "home": "Ke Beranda"
   }
 }

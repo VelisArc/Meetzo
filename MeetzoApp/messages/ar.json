@@ -654,7 +654,8 @@
     "sagittarius": "القوس",
     "capricorn": "الجدي",
     "aquarius": "الدلو",
-    "pisces": "الحوت"
+    "pisces": "الحوت",
+    "yes_regularly": "نعم، بانتظام"
   },
   "onboarding": {
     "stepTitleName": "ما اسمك؟",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "يجب أن يكون العمر من أقل من أو يساوي العمر إلى",
     "getStarted": "ابدأ",
     "locationLowAccuracy": "دقة GPS هي {value} — ليست دقيقة بدرجة كافية. انتقل قرب نافذة أو استخدم هاتفًا يحتوي على GPS.",
-    "saving": "جارٍ الحفظ..."
+    "saving": "جارٍ الحفظ...",
+    "uploading": "جارٍ الرفع...",
+    "location": {
+      "retry": "اضغط هنا لإعادة محاولة تحديد موقع GPS",
+      "liveGps": "الموقع عبر GPS في الوقت الفعلي",
+      "locking": "جارٍ تثبيت موقع GPS دقيق (دقة 1 كم كحد أقصى)...",
+      "share": "مشاركة الموقع الحالي (إلزامي)",
+      "confirmed": "تم تأكيد الموقع عبر GPS دقيق. جاهز للمتابعة!",
+      "mandatory": "* (إلزامي)",
+      "mandatoryHint": "الموقع الدقيق المباشر (ضمن 1 كم) إلزامي للعثور على مطابقات قريبة.",
+      "selectCountry": "يرجى اختيار بلدك للمتابعة.",
+      "verified": "تم التحقق من الموقع (دقيق)",
+      "mandatoryError": "موقع GPS إلزامي: لا يمكنك المتابعة حتى يتم التحقق من موقعك الحالي بدقة (1 كم كحد أقصى).",
+      "notSupported": "الموقع الجغرافي غير مدعوم على هذا الجهاز/المتصفح.",
+      "detecting": "جارٍ اكتشاف موقع GPS...",
+      "highAccuracy": "تم تثبيت موقع عالي الدقة (دقة {value})."
+    }
   },
   "verify": {
     "title": "تحقق من بريدك الإلكتروني",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "حدث خطأ ما",
+    "description": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى أو العودة إلى الصفحة الرئيسية.",
+    "retry": "إعادة المحاولة",
+    "home": "العودة إلى الرئيسية"
   }
 }

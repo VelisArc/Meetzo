@@ -271,10 +271,14 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         replyTo: row.replyTo ?? null,
       }));
       setMessages((prev) => {
-        const map = new Map(prev.map((m) => [m.id, m]));
-        for (const m of incoming) {
-          const existing = map.get(m.id);
-          map.set(m.id, existing ? { ...existing, ...m, status: existing.status } : m);
+        const map = new Map(incoming.map((m) => [m.id, m]));
+        // Keep optimistic bubbles that the server has not acknowledged yet
+        // (or that permanently failed); drop everything else so messages
+        // deleted on another device / expired by TTL disappear here too.
+        for (const m of prev) {
+          if ((m.status === "sending" || m.status === "failed") && !map.has(m.id)) {
+            map.set(m.id, m);
+          }
         }
         return [...map.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
       });
@@ -311,6 +315,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
     const handleNewMessage = async (payload: unknown) => {
       const data = payload as { id: string; matchId: string; senderUid: string; content: string; timestamp: string; read: boolean; replyTo?: string | null };
+      // The socket fans every conversation's messages to the user; only the
+      // open thread may consume them (otherwise B's text lands in A's view).
+      if (data.matchId !== match.id) return;
       const message: ChatMessage = { id: data.id, matchId: data.matchId, senderUid: data.senderUid, content: data.content, timestamp: data.timestamp, read: data.read, replyTo: data.replyTo ?? null };
       setMessages((prev) => prev.find((m) => m.id === message.id) ? prev : [...prev, message]);
       onNewMessageRef.current(message);
@@ -448,11 +455,19 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
 
       const ack = await getChatSocket().sendMessage(match.id, partner.uid, payload, messageId, replyToId);
-      const finalStatus: MessageDeliveryStatus = ack ? "sent" : "failed";
-      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, status: finalStatus } : m)));
-      return finalStatus !== "failed";
+      setMessages((prev) => prev.map((m) => {
+        if (m.id !== messageId) return m;
+        // A delivery receipt may have arrived before the send ack; never
+        // downgrade a delivered bubble back to a single tick.
+        if (m.status === "delivered") return m;
+        return { ...m, status: ack ? "sent" : "failed" };
+      }));
+      return Boolean(ack);
     } catch (err) {
       console.error("Send error:", err);
+      // Mark the bubble failed so the retry affordance appears instead of a
+      // permanent "sending" clock.
+      setMessages((prev) => prev.map((m) => (m.status === "sending" ? { ...m, status: "failed" } : m)));
       return false;
     }
   }, [match.id, partner.uid, currentUid]);

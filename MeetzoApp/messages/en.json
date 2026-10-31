@@ -654,7 +654,8 @@
     "sagittarius": "Sagittarius",
     "capricorn": "Capricorn",
     "aquarius": "Aquarius",
-    "pisces": "Pisces"
+    "pisces": "Pisces",
+    "yes_regularly": "Yes, regularly"
   },
   "onboarding": {
     "stepTitleName": "What's your name?",
@@ -750,7 +751,23 @@
     "selectAge": "Select age",
     "ageRangeInvalid": "From age must be lower than or equal to To age",
     "getStarted": "Get Started",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "uploading": "Uploading...",
+    "location": {
+      "liveGps": "Live GPS Location",
+      "locking": "Locking onto accurate GPS position (max 1km accuracy)...",
+      "share": "Share Current Location (Mandatory)",
+      "confirmed": "Location confirmed with accurate GPS. Ready to continue!",
+      "mandatory": "* (Mandatory)",
+      "mandatoryHint": "Live accurate location (within 1km) is mandatory to find nearby matches.",
+      "selectCountry": "Please select your country to continue.",
+      "verified": "Location Verified (Accurate)",
+      "mandatoryError": "GPS Location is mandatory: You cannot continue until your current location is accurately verified (max 1km accuracy).",
+      "notSupported": "Geolocation is not supported on this device/browser.",
+      "detecting": "Detecting GPS Location...",
+      "retry": "Tap here to retry GPS detection",
+      "highAccuracy": "High-accuracy location locked ({value} precision)."
+    }
   },
   "verify": {
     "title": "Verify your email",
@@ -1349,7 +1366,8 @@
     "deleteIncorrectCode": "Incorrect code. Try again.",
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
-    "language": "Language"
+    "language": "Language",
+    "childSafety": "Child Safety"
   },
   "appeal": {
     "back": "Back",
@@ -1368,5 +1386,11 @@
     "submit": "Submit appeal",
     "submitted": "Appeal submitted! Our team will review it within 24–48 hours.",
     "failed": "Could not submit your appeal. Try again."
+  },
+  "error": {
+    "title": "Something went wrong",
+    "description": "An unexpected error occurred. Please try again or return to the home page.",
+    "retry": "Try Again",
+    "home": "Go Home"
   }
 }

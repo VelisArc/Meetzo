@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { AnimatePresence, motion } from "framer-motion";
+import { Capacitor } from "@capacitor/core";
 import { X, Download, Smartphone } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -29,6 +30,13 @@ export default function PwaInstallPrompt() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+
+    // The native binary is already installed — an "Install app" banner is
+    // meaningless (and impossible) inside the Capacitor WebView.
+    if (Capacitor.isNativePlatform()) {
+      setInstalled(true);
+      return;
+    }
 
     // Already running as an installed PWA — never prompt.
     const standalone =

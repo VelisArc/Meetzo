@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { validateCoupon } from "@/lib/coupons";
 import { PLANS_BY_ID } from "@/lib/plans";
 import { rateLimit } from "@/lib/server/rateLimit";
+import { corsPreflight } from "@/lib/server/cors";
+
+export async function OPTIONS() {
+  return corsPreflight("POST, OPTIONS");
+}
 
 export async function POST(req: NextRequest) {
   try {

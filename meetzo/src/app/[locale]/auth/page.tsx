@@ -54,6 +54,14 @@ export default function AuthPage() {
   const [resetError, setResetError] = useState("");
   const [resetSent, setResetSent] = useState(false);
 
+  // Security / "forgot password" emails link straight into the reset modal.
+  useEffect(() => {
+    if (searchParams.get("reset") !== "1") return;
+    setResetOpen(true);
+    const emailParam = searchParams.get("email");
+    if (emailParam) setResetEmail(emailParam);
+  }, [searchParams]);
+
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (langRef.current && !langRef.current.contains(e.target as Node)) setLangOpen(false);

@@ -654,7 +654,8 @@
     "sagittarius": "射手座",
     "capricorn": "摩羯座",
     "aquarius": "水瓶座",
-    "pisces": "双鱼座"
+    "pisces": "双鱼座",
+    "yes_regularly": "是的，经常"
   },
   "onboarding": {
     "stepTitleName": "你叫什么名字？",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "起始年龄必须小于或等于结束年龄",
     "getStarted": "开始使用",
     "locationLowAccuracy": "GPS 精度为 {value} — 不够精确。请靠近窗户或使用带 GPS 的手机。",
-    "saving": "保存中..."
+    "saving": "保存中...",
+    "uploading": "正在上传...",
+    "location": {
+      "retry": "点此重试 GPS 定位",
+      "liveGps": "实时 GPS 定位",
+      "locking": "正在锁定精确的 GPS 位置（精度最高 1 公里）...",
+      "share": "分享当前位置（必填）",
+      "confirmed": "已通过精确 GPS 确认位置。可以继续了！",
+      "mandatory": "*（必填）",
+      "mandatoryHint": "必须使用实时精确位置（1 公里以内）才能查找附近匹配。",
+      "selectCountry": "请选择你的国家以继续。",
+      "verified": "位置已验证（精确）",
+      "mandatoryError": "GPS 定位为必填项：在当前位置被精确验证（精度最高 1 公里）之前，你无法继续。",
+      "notSupported": "此设备/浏览器不支持地理定位。",
+      "detecting": "正在检测 GPS 位置...",
+      "highAccuracy": "已锁定高精度位置（精度 {value}）。"
+    }
   },
   "verify": {
     "title": "验证你的邮箱",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "出了点问题",
+    "description": "发生了意外错误。请重试或返回首页。",
+    "retry": "重试",
+    "home": "返回首页"
   }
 }

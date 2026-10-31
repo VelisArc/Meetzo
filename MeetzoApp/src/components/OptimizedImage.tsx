@@ -1,5 +1,9 @@
 "use client";
 
+/* Native builds must render plain <img>: blob:/data: URLs never go through
+   the Next image optimizer, and `next/image` cannot serve them locally. */
+/* eslint-disable @next/next/no-img-element */
+
 import { useState, useEffect, useRef, useMemo } from "react";
 
 interface OptimizedImageProps {
@@ -14,13 +18,16 @@ interface OptimizedImageProps {
   style?: React.CSSProperties;
 }
 
+const DEFAULT_BLUR =
+  "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCwAB//2Q==";
+
 export default function OptimizedImage({
   src,
   alt,
   className = "",
   priority = false,
   fill = false,
-  sizes = "100vw",
+  sizes: _sizes = "100vw",
   placeholder = "blur",
   blurDataURL,
   style,
@@ -30,13 +37,50 @@ export default function OptimizedImage({
   const [isInView, setIsInView] = useState(priority);
   const imgRef = useRef<HTMLImageElement>(null);
 
-  const blurDataURLMemo = useMemo(() => {
-    if (blurDataURL) return blurDataURL;
-    return "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCwAB//2Q==";
-  }, [blurDataURL]);
+  // Hooks must run unconditionally on every render — never after an early
+  // return, otherwise the hook order changes when lazy-loading flips.
+  const blurDataURLMemo = useMemo(
+    () => blurDataURL || DEFAULT_BLUR,
+    [blurDataURL]
+  );
+
+  const containerStyle = useMemo<React.CSSProperties>(
+    () => ({
+      ...style,
+      position: "relative",
+      overflow: "hidden",
+      ...(fill ? { width: "100%", height: "100%" } : {}),
+    }),
+    [style, fill]
+  );
+
+  const imgStyle = useMemo<React.CSSProperties>(
+    () => ({
+      transition:
+        "opacity 700ms cubic-bezier(0.25, 0.46, 0.45, 0.94), transform 700ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+      opacity: isLoaded ? 1 : 0,
+      transform: isLoaded ? "scale(1)" : "scale(1.02)",
+      position: fill ? "absolute" : "relative",
+      inset: fill ? 0 : undefined,
+      width: "100%",
+      height: fill ? "100%" : "auto",
+      objectFit: "cover",
+      objectPosition: "center",
+    }),
+    [fill, isLoaded]
+  );
+
+  useEffect(() => {
+    setHasError(false);
+    setIsLoaded(false);
+  }, [src]);
 
   useEffect(() => {
     if (priority || isInView) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setIsInView(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -50,66 +94,11 @@ export default function OptimizedImage({
     );
     if (imgRef.current) observer.observe(imgRef.current);
     return () => observer.disconnect();
-  }, [priority]);
+  }, [priority, isInView]);
 
   if (hasError) {
     return (
-      <div
-        className={`w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center ${className}`}
-        style={style}
-      >
-        <span className="text-8xl font-bold text-white/20" aria-hidden="true">?</span>
-      </div>
-    );
-  }
-
-  if (!isInView && !priority) {
-    return (
-      <div className={`w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 animate-pulse ${className}`} style={style} />
-    );
-  }
-
-  const containerStyle = useMemo<React.CSSProperties>(() => ({
-    ...style,
-    position: "relative",
-    overflow: "hidden",
-    ...(fill ? { width: "100%", height: "100%" } : {}),
-  }), [style, fill]);
-
-  const imgStyle = useMemo<React.CSSProperties>(() => ({
-    transition: "opacity 700ms cubic-bezier(0.25, 0.46, 0.45, 0.94), transform 700ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-    opacity: isLoaded ? 1 : 0,
-    transform: isLoaded ? "scale(1)" : "scale(1.02)",
-    position: fill ? "absolute" : "relative",
-    inset: fill ? 0 : undefined,
-    width: "100%",
-    height: fill ? "100%" : "auto",
-    objectFit: "cover",
-    objectPosition: "center",
-  }), [fill, isLoaded]);
-
-  const placeholderStyle = useMemo<React.CSSProperties>(() => ({
-    position: "absolute",
-    inset: 0,
-    backgroundRepeat: "no-repeat",
-    filter: "blur(20px)",
-    transform: isLoaded ? "scale(1)" : "scale(1.1)",
-    opacity: isLoaded ? 0 : 1,
-    transition: "opacity 700ms cubic-bezier(0.25, 0.46, 0.45, 0.94), transform 700ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-    zIndex: 0,
-    backgroundImage: `url(${blurDataURLMemo})`,
-    backgroundSize: "cover",
-    backgroundPosition: "center",
-  }), [blurDataURLMemo, isLoaded]);
-
-  const containerStyleWithFill = useMemo<React.CSSProperties>(() => ({
-    ...containerStyle,
-    ...(fill ? { position: "relative", width: "100%", height: "100%" } : {}),
-  }), [containerStyle, fill]);
-
-  if (hasError) {
-    return (
-      <div className={className} style={containerStyleWithFill}>
+      <div className={className} style={containerStyle}>
         <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center">
           <span className="text-8xl font-bold text-white/20" aria-hidden="true">?</span>
         </div>
@@ -119,12 +108,15 @@ export default function OptimizedImage({
 
   if (!isInView && !priority) {
     return (
-      <div className={`bg-gradient-to-br from-zinc-800 to-zinc-900 animate-pulse ${className}`} style={containerStyleWithFill} />
+      <div
+        className={`bg-gradient-to-br from-zinc-800 to-zinc-900 animate-pulse ${className}`}
+        style={containerStyle}
+      />
     );
   }
 
   return (
-    <div className={className} style={containerStyleWithFill}>
+    <div className={className} style={containerStyle}>
       {placeholder === "blur" && !isLoaded && (
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat filter blur-[20px] transform scale-110 transition-all duration-700 ease-out"

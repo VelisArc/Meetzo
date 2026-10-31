@@ -1,7 +1,7 @@
 // Map profile option values to translation keys under the "labels" namespace.
 export const LABEL_KEYS: Record<string, string> = {
   woman: "women", man: "men", everyone: "everyone",
-  no: "no", yes_occasionally: "occasionally", yes_regularly: "regularly", socially: "socially", regularly: "regularly",
+  no: "no", yes_occasionally: "occasionally", yes_regularly: "yes_regularly", socially: "socially", regularly: "regularly",
   everyday: "everyDay", often: "often", sometimes: "sometimes", never: "never",
   vegan: "vegan", vegetarian: "vegetarian", pescatarian: "pescatarian", kosher: "kosher", halal: "halal",
   carnivore: "carnivore", omnivore: "omnivore",

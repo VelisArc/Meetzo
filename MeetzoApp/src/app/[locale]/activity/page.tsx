@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { getProfile, getWhoLikedMe, recordSwipe, getMatches, getProfileViews, clearProfileViews, getCompliments, type ComplimentRecord } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
+import { isPremiumActive } from "@/lib/plans";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
 import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame } from "lucide-react";
@@ -47,7 +48,7 @@ export default function ActivityPage() {
   const [viewOnlyProfile, setViewOnlyProfile] = useState(false);
   const [limitOpen, setLimitOpen] = useState(false);
 
-  const isFreeUser = !myProfile || myProfile.planTier === "free";
+  const isFreeUser = !isPremiumActive(myProfile);
 
   const monthlyMatchesUsed = useMemo(() => {
     const nowDate = new Date();
@@ -727,7 +728,11 @@ export default function ActivityPage() {
                 <button
                   onClick={() => {
                     setMatchAnimation(false);
-                    router.push("/chat");
+                    // Open the freshly created conversation, not an empty chat.
+                    const matchId = user
+                      ? [user.uid, matchedProfile.uid].sort().join("_")
+                      : "";
+                    router.push(matchId ? `/chat?match=${encodeURIComponent(matchId)}` : "/chat");
                   }}
                   className="flex-1 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 transition-colors shadow-md"
                 >

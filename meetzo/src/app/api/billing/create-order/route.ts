@@ -4,6 +4,11 @@ import { getPlanAmountCents, isValidPlanId, PLANS_BY_ID } from "@/lib/plans";
 import { validateCoupon, calculateDiscountedAmount } from "@/lib/coupons";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { requireUser } from "@/lib/server/requireUser";
+import { corsPreflight } from "@/lib/server/cors";
+
+export async function OPTIONS() {
+  return corsPreflight("POST, OPTIONS");
+}
 
 interface CreateOrderBody {
   planId?: unknown;
@@ -60,11 +65,17 @@ export async function POST(req: NextRequest) {
 
     if (couponCode) {
       const couponCheck = validateCoupon(couponCode, plan?.type);
-      if (couponCheck.valid && couponCheck.discountPercent) {
-        appliedDiscount = couponCheck.discountPercent;
-        validCouponCode = couponCheck.code || couponCode;
-        finalAmount = calculateDiscountedAmount(baseAmount, appliedDiscount);
+      // Never silently charge full price for a coupon the user believes is
+      // applied — reject the order and let the UI show the reason.
+      if (!couponCheck.valid || !couponCheck.discountPercent) {
+        return NextResponse.json(
+          { error: couponCheck.error || "This promo code is no longer valid." },
+          { status: 400 }
+        );
       }
+      appliedDiscount = couponCheck.discountPercent;
+      validCouponCode = couponCheck.code || couponCode;
+      finalAmount = calculateDiscountedAmount(baseAmount, appliedDiscount);
     }
 
     const razorpay = getRazorpayServer();

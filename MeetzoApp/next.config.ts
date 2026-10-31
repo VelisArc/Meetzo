@@ -3,16 +3,19 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
-// ---------------------------------------------------------------------------
-// Content Security Policy — allows Firebase, Razorpay, Cloudflare Workers,
 const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   turbopack: {
     root: __dirname,
+  },
+  experimental: {
+    // Static export pre-renders 20 locales × every page (200+ routes). On an
+    // 8 GB Windows machine unlimited build workers exhaust commit memory and
+    // the worker dies with a native OOM. Capping concurrency keeps `npm run
+    // build` reproducible on developer laptops and CI.
+    cpus: 2,
+    webpackMemoryOptimizations: true,
   },
   poweredByHeader: false,
   compress: true,

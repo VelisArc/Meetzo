@@ -1,4 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { corsPreflight } from "@/lib/server/cors";
+import {
+  claimPaymentFulfillment,
+  releasePaymentFulfillment,
+} from "@/lib/server/workerInternal";
+
+export async function OPTIONS() {
+  return corsPreflight("POST, OPTIONS");
+}
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
@@ -9,8 +18,10 @@ const REVENUECAT_WEBHOOK_SECRET = process.env.REVENUECAT_WEBHOOK_SECRET || "";
 const KNOWN_SUBSCRIPTION_TIERS = new Set(["premium_weekly", "premium_monthly", "premium_yearly"]);
 
 async function setPremiumInactive(uid: string): Promise<void> {
-  if (!API_URL || !INTERNAL_SECRET) return;
-  await fetch(`${API_URL}/api/internal/user/premium`, {
+  if (!API_URL || !INTERNAL_SECRET) {
+    throw new Error("Billing backend is not configured.");
+  }
+  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -18,6 +29,7 @@ async function setPremiumInactive(uid: string): Promise<void> {
     },
     body: JSON.stringify({ uid, expiresAt: "" }),
   });
+  if (!res.ok) throw new Error(`Premium deactivation failed (HTTP ${res.status}).`);
 }
 
 export async function POST(req: NextRequest) {
@@ -47,7 +59,8 @@ export async function POST(req: NextRequest) {
       try {
         await setPremiumInactive(uid);
       } catch (err) {
-        console.warn("RevenueCat deactivation skipped:", err);
+        console.error("RevenueCat deactivation failed:", err);
+        return NextResponse.json({ error: "Deactivation failed" }, { status: 500 });
       }
       return NextResponse.json({ success: true });
     }
@@ -60,22 +73,39 @@ export async function POST(req: NextRequest) {
           ? new Date(event.expiration_at_ms).toISOString()
           : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
-        await fetch(`${API_URL}/api/internal/user/premium`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-internal-secret": INTERNAL_SECRET,
-          },
-          body: JSON.stringify({
-            uid,
-            planTier: productId,
-            expiresAt,
-            likesRemaining: 99999,
-            superLikesRemaining: 5,
-            superLikesReset: new Date().toISOString(),
-            paymentId: event.id,
-          }),
-        });
+        // RevenueCat retries deliveries; claim the event so a retry cannot
+        // extend the subscription a second time.
+        const eventKey = String(
+          event.id ||
+            `${uid}_${productId}_${event.purchased_at_ms || event.expiration_at_ms || ""}`
+        );
+        const claim = eventKey
+          ? await claimPaymentFulfillment({ paymentId: eventKey, uid, planId: productId })
+          : null;
+        if (claim === false) return NextResponse.json({ success: true });
+
+        try {
+          const res = await fetch(`${API_URL}/api/internal/user/premium`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-internal-secret": INTERNAL_SECRET,
+            },
+            body: JSON.stringify({
+              uid,
+              planTier: productId,
+              expiresAt,
+              likesRemaining: 99999,
+              superLikesRemaining: 5,
+              superLikesReset: new Date().toISOString(),
+              paymentId: event.id,
+            }),
+          });
+          if (!res.ok) throw new Error(`Premium sync failed (HTTP ${res.status}).`);
+        } catch (err) {
+          if (claim === true) await releasePaymentFulfillment(eventKey);
+          throw err;
+        }
       }
     }
 

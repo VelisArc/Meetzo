@@ -9,12 +9,12 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 // ---------------------------------------------------------------------------
 const CSP_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.razorpay.com https://apis.google.com https://*.firebaseapp.com",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.razorpay.com https://*.razorpay.com https://apis.google.com https://www.google.com https://www.gstatic.com https://*.firebaseapp.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com https://checkout-static-next.razorpay.com",
   "img-src 'self' data: blob: https://*.r2.dev https://*.googleapis.com https://*.googleusercontent.com https://images.unsplash.com",
-  "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.workers.dev https://*.workers.dev https://checkout.razorpay.com https://api.razorpay.com https://lumberjack.razorpay.com https://cdn.razorpay.com https://*.r2.dev wss://meetzo-chat-edge.gamermanoj1432.workers.dev https://apis.google.com https://*.firebaseapp.com",
-  "frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://*.firebaseapp.com https://accounts.google.com",
+  "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.workers.dev https://*.workers.dev https://*.razorpay.com https://checkout.razorpay.com https://api.razorpay.com https://lumberjack.razorpay.com https://cdn.razorpay.com https://*.r2.dev wss://meetzo-chat-edge.gamermanoj1432.workers.dev https://apis.google.com https://*.firebaseapp.com https://accounts.google.com https://api.bigdatacloud.net https://nominatim.openstreetmap.org",
+  "frame-src 'self' https://*.razorpay.com https://checkout.razorpay.com https://api.razorpay.com https://*.firebaseapp.com https://accounts.google.com https://www.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -62,6 +62,18 @@ const isCapacitor = process.env.CAPACITOR_BUILD === "true";
 const nextConfig: NextConfig = {
   output: isCapacitor ? "export" : undefined,
   outputFileTracingRoot: __dirname,
+  // Next's bundled type-check worker crashes with "Zone Allocation failed" on
+  // Windows/Node 24 for this project's route graph. The exact same checks run
+  // reliably (and completely) via `npm run typecheck` + `npm run lint`, which
+  // CI executes before `npm run build`.
+  typescript: { ignoreBuildErrors: true },
+  eslint: { ignoreDuringBuilds: true },
+  experimental: {
+    // 408 static pages (20 locales × 20 routes); uncapped build workers
+    // exhaust Windows commit memory and kill the prerender worker.
+    cpus: 2,
+    webpackMemoryOptimizations: true,
+  },
   pageExtensions: isCapacitor ? ["tsx", "jsx"] : ["tsx", "ts", "jsx", "js"],
   poweredByHeader: false,
   compress: true,

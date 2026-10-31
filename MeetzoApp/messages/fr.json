@@ -654,7 +654,8 @@
     "sagittarius": "Sagittaire",
     "capricorn": "Capricorne",
     "aquarius": "Verseau",
-    "pisces": "Poissons"
+    "pisces": "Poissons",
+    "yes_regularly": "Oui, régulièrement"
   },
   "onboarding": {
     "stepTitleName": "Quel est ton nom ?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "L'âge de départ doit être inférieur ou égal à l'âge de fin",
     "getStarted": "Commencer",
     "locationLowAccuracy": "Précision GPS de {value} — insuffisante. Rapproche-toi d une fenêtre ou utilise un téléphone avec GPS.",
-    "saving": "Enregistrement..."
+    "saving": "Enregistrement...",
+    "uploading": "Envoi en cours...",
+    "location": {
+      "retry": "Touchez ici pour relancer la détection GPS",
+      "liveGps": "Localisation GPS en direct",
+      "locking": "Verrouillage d'une position GPS précise (précision max. 1 km)...",
+      "share": "Partager la position actuelle (obligatoire)",
+      "confirmed": "Position confirmée par GPS précis. Prêt à continuer !",
+      "mandatory": "* (Obligatoire)",
+      "mandatoryHint": "Une position précise en direct (à 1 km près) est obligatoire pour trouver des correspondances à proximité.",
+      "selectCountry": "Veuillez sélectionner votre pays pour continuer.",
+      "verified": "Position vérifiée (précise)",
+      "mandatoryError": "La position GPS est obligatoire : vous ne pouvez pas continuer tant que votre position actuelle n'est pas vérifiée avec précision (max. 1 km).",
+      "notSupported": "La géolocalisation n'est pas prise en charge sur cet appareil/navigateur.",
+      "detecting": "Détection de la position GPS...",
+      "highAccuracy": "Position de haute précision verrouillée (précision {value})."
+    }
   },
   "verify": {
     "title": "Vérifie ton e-mail",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "Une erreur est survenue",
+    "description": "Une erreur inattendue s'est produite. Réessayez ou revenez à l'accueil.",
+    "retry": "Réessayer",
+    "home": "Aller à l'accueil"
   }
 }

@@ -7,8 +7,9 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { useFiltersStore, FILTER_DISTANCE_MAX } from "@/lib/filters";
-import { discoverProfiles, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
+import { discoverProfiles, getLastDiscoverError, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
 import { playSound } from "@/lib/sound";
+import { isPremiumActive } from "@/lib/plans";
 import SwipeCard from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
@@ -18,6 +19,7 @@ import type { UserProfile } from "@/types/profile";
 export default function DiscoverPage() {
   const router = useRouter();
   const t = useTranslations("discover");
+  const te = useTranslations("error");
   const locale = useLocale();
   const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
@@ -49,6 +51,7 @@ export default function DiscoverPage() {
   const [complimentError, setComplimentError] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
   const [swipeError, setSwipeError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   // Shared-profile popup: /?profile=<uid> opens the shared profile as a popup
   // on top of the deck. Every share button now produces this URL, and old
@@ -91,7 +94,6 @@ export default function DiscoverPage() {
   const profileLookingFor = storeProfile?.lookingFor;
   const profileAgeMin = storeProfile?.ageMin;
   const profileAgeMax = storeProfile?.ageMax;
-  const planTier = storeProfile?.planTier;
 
   // Sync profile's lookingFor/ageMin/ageMax to filters FIRST before fetching
   useEffect(() => {
@@ -114,7 +116,7 @@ export default function DiscoverPage() {
     // after a filter change keeps the current cards visible (no flashing).
     if (!hasProfilesRef.current) setLoading(true);
     try {
-      const isFreeUser = planTier === "free";
+      const isFreeUser = !isPremiumActive(storeProfile);
 
       // Location modes are exclusive: Nearby (my country OR my location) or
       // Global (anywhere). Only ONE restriction applies at a time —
@@ -189,11 +191,13 @@ export default function DiscoverPage() {
       });
 
       setProfiles(filtered);
+      setLoadError(filtered.length === 0 && Boolean(getLastDiscoverError()));
     } catch {
       setProfiles([]);
+      setLoadError(true);
     }
     setLoading(false);
-  }, [user, profileUid, planTier, filters, storeProfile]);
+  }, [user, profileUid, filters, storeProfile]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -256,11 +260,11 @@ export default function DiscoverPage() {
     if (!user || !sharedProfile) return;
     const target = sharedProfile;
 
-    if (storeProfile?.planTier === "free" && (storeProfile?.likesRemaining ?? 10) <= 0) {
+    if (!isPremiumActive(storeProfile) && (storeProfile?.likesRemaining ?? 10) <= 0) {
       showSwipeError("You're out of daily likes. Free tier includes 10 likes per day (resets daily) — upgrade for unlimited likes.");
       return;
     }
-    if (storeProfile?.planTier === "free" && typeof storeProfile?.likesRemaining === "number") {
+    if (!isPremiumActive(storeProfile) && typeof storeProfile?.likesRemaining === "number") {
       updateStoreProfile({ likesRemaining: Math.max(0, storeProfile.likesRemaining - 1) });
     }
 
@@ -326,7 +330,7 @@ export default function DiscoverPage() {
 
     // Super Likes are a Premium-only feature (5 per week + top-up packs):
     // free users get an upsell instead of a swipe the server would reject.
-    if (action === "super_like" && storeProfile?.planTier === "free") {
+    if (action === "super_like" && !isPremiumActive(storeProfile)) {
       showSwipeError("Super Likes are a Premium feature. Upgrade to unlock 5 Super Likes every week.");
       setDetailProfile(null);
       return;
@@ -340,13 +344,13 @@ export default function DiscoverPage() {
       return;
     }
 
-    if (action === "like" && storeProfile?.planTier === "free" && (storeProfile?.likesRemaining ?? 10) <= 0) {
+    if (action === "like" && !isPremiumActive(storeProfile) && (storeProfile?.likesRemaining ?? 10) <= 0) {
       showSwipeError("You're out of daily likes. Free tier includes 10 likes per day (resets daily) — upgrade for unlimited likes.");
       setDetailProfile(null);
       return;
     }
 
-    if (action === "like" && storeProfile?.planTier === "free" && typeof storeProfile?.likesRemaining === "number") {
+    if (action === "like" && !isPremiumActive(storeProfile) && typeof storeProfile?.likesRemaining === "number") {
       updateStoreProfile({ likesRemaining: Math.max(0, storeProfile.likesRemaining - 1) });
     }
 
@@ -484,7 +488,7 @@ export default function DiscoverPage() {
   };
 
   const handleExpandSearch = () => {
-    if (storeProfile?.planTier === "free") {
+    if (!isPremiumActive(storeProfile)) {
       window.dispatchEvent(new Event("open-filters"));
       return;
     }
@@ -556,8 +560,8 @@ export default function DiscoverPage() {
               <div className="mb-5 h-20 w-20 flex items-center justify-center bg-gradient-to-br from-amber-400/20 to-primary/10 rounded-full">
                 <Flame size={36} className="text-primary/40" />
               </div>
-              <h3 className="text-xl font-bold text-primary mb-1.5">{t("noMoreProfiles")}</h3>
-              <p className="text-xs text-primary-muted max-w-xs mb-6 leading-relaxed">{t("noMoreProfilesDesc")}</p>
+              <h3 className="text-xl font-bold text-primary mb-1.5">{loadError ? te("title") : t("noMoreProfiles")}</h3>
+              <p className="text-xs text-primary-muted max-w-xs mb-6 leading-relaxed">{loadError ? te("description") : t("noMoreProfilesDesc")}</p>
               
               <div className="flex flex-col gap-2.5 w-full max-w-xs">
                 <button
@@ -568,7 +572,7 @@ export default function DiscoverPage() {
                   <span>Expand Distance & Filters</span>
                 </button>
                 <button
-                  onClick={loadProfiles}
+                  onClick={() => { setLoadError(false); void loadProfiles(); }}
                   className="w-full px-5 py-3 text-xs font-semibold uppercase tracking-wider text-primary bg-primary/5 hover:bg-primary/10 transition-all rounded-xl"
                 >
                   {t("refresh")}
@@ -772,7 +776,7 @@ export default function DiscoverPage() {
             <p className="text-xs text-primary-muted mb-4">{t("matchedWith", { name: matchedProfile?.fullName || "" })}</p>
 
             {/* Free Tier Monthly Matches Info */}
-            {storeProfile?.planTier === "free" && (
+            {!isPremiumActive(storeProfile) && (
               <div className="mb-4 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 font-medium flex items-center justify-between">
                 <span>Free Monthly Matches:</span>
                 <span className="font-bold">

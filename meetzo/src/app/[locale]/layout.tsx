@@ -198,11 +198,9 @@ export default async function RootLayout({
             so the app never switches to dark surfaces in Android WebViews. */}
         <meta name="color-scheme" content="light only" />
         <meta name="supported-color-schemes" content="light" />
-        <link rel="canonical" href={`${SITE_URL}/${locale}`} />
-        {routing.locales.map((l) => (
-          <link key={l} rel="alternate" hrefLang={l} href={`${SITE_URL}/${l}`} />
-        ))}
-        <link rel="alternate" hrefLang="x-default" href={`${SITE_URL}/en`} />
+        {/* Canonical + hreflang are page-specific. Emitting the locale root
+            here made every page claim to be a duplicate of /{locale}, so the
+            per-page metadata (localizedMetadata) owns these tags instead. */}
         <link rel="icon" type="image/png" sizes="512x512" href="/logo.png" />
         <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
         <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />

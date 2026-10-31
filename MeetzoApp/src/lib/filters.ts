@@ -73,6 +73,33 @@ interface FiltersStoreState {
   resetUser: () => void;
 }
 
+const FILTERS_STORAGE_KEY = "meetzo-filters";
+
+function readStoredFilters(): { filters: FilterState; uid: string | null } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(FILTERS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { filters?: unknown; uid?: unknown };
+    const source = parsed && typeof parsed === "object" && "filters" in parsed ? parsed.filters : parsed;
+    return {
+      filters: sanitizeFilters(source as Partial<FilterState> | null),
+      uid: typeof (parsed as { uid?: unknown })?.uid === "string" ? (parsed as { uid: string }).uid : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function persistFilters(filters: FilterState, uid: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ filters, uid }));
+  } catch {
+    // Private mode / quota — filters stay in memory.
+  }
+}
+
 export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
   filters: defaultFilters,
   isOpen: false,
@@ -83,50 +110,41 @@ export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
   closeFilters: () => set({ isOpen: false }),
 
   hydrate: () => {
-    if (typeof window === "undefined") return;
-    try {
-      const stored = localStorage.getItem("meetzo-filters");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const clean = sanitizeFilters(parsed);
-        set({ filters: clean });
-      }
-    } catch {
-      // ignore corrupted storage
-    }
+    const stored = readStoredFilters();
+    if (stored) set({ filters: stored.filters, uid: stored.uid });
   },
 
   applyFilters: (filters) => {
     const clean = sanitizeFilters(filters);
     set({ filters: clean, isOpen: false });
-    if (typeof window !== "undefined") {
-      try { localStorage.setItem("meetzo-filters", JSON.stringify(clean)); } catch {}
-    }
+    persistFilters(clean, get().uid);
   },
 
   setFilter: (key, value) => {
     const newFilters = sanitizeFilters({ ...get().filters, [key]: value });
     set({ filters: newFilters });
-    if (typeof window !== "undefined") {
-      try { localStorage.setItem("meetzo-filters", JSON.stringify(newFilters)); } catch {}
-    }
+    persistFilters(newFilters, get().uid);
   },
 
   seedFromProfile: (profile) => {
     if (!profile || !profile.uid) return;
     const current = get();
-    if (current.uid !== profile.uid) {
-      const filters = {
-        ...defaultFilters,
-        gender: (profile.lookingFor as GenderFilter) || "everyone",
-        ageMin: profile.ageMin ?? FILTER_AGE_MIN,
-        ageMax: profile.ageMax ?? FILTER_AGE_MAX,
-      };
-      set({ filters, uid: profile.uid });
-      if (typeof window !== "undefined") {
-        try { localStorage.setItem("meetzo-filters", JSON.stringify(filters)); } catch {}
-      }
+    if (current.uid === profile.uid) return;
+    // Restore this user's own last-used filters instead of resetting to the
+    // profile defaults on every reload.
+    const stored = readStoredFilters();
+    if (stored && stored.uid === profile.uid) {
+      set({ filters: stored.filters, uid: profile.uid });
+      return;
     }
+    const filters = {
+      ...defaultFilters,
+      gender: (profile.lookingFor as GenderFilter) || "everyone",
+      ageMin: profile.ageMin ?? FILTER_AGE_MIN,
+      ageMax: profile.ageMax ?? FILTER_AGE_MAX,
+    };
+    set({ filters, uid: profile.uid });
+    persistFilters(filters, profile.uid);
   },
 
   setOnboardingFilters: (uid, lookingFor, ageMin, ageMax) => {
@@ -137,15 +155,11 @@ export const useFiltersStore = create<FiltersStoreState>((set, get) => ({
       ageMax: ageMax ?? FILTER_AGE_MAX,
     };
     set({ filters, uid });
-    if (typeof window !== "undefined") {
-      try { localStorage.setItem("meetzo-filters", JSON.stringify(filters)); } catch {}
-    }
+    persistFilters(filters, uid);
   },
 
   resetUser: () => {
     set({ uid: null, filters: defaultFilters, isOpen: false });
-    if (typeof window !== "undefined") {
-      try { localStorage.setItem("meetzo-filters", JSON.stringify(defaultFilters)); } catch {}
-    }
+    persistFilters(defaultFilters, null);
   },
 }));

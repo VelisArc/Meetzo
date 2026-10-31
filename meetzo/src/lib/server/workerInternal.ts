@@ -31,6 +31,36 @@ export interface RecordPaymentInput {
   status: string;
 }
 
+/**
+ * Claims one payment for fulfilment. Returns:
+ *   true  — this caller owns the fulfilment and must grant the plan
+ *   false — another caller already fulfilled it (skip, never extend again)
+ *   null  — ledger unreachable/unknown; caller must decide (fail-open)
+ */
+export async function claimPaymentFulfillment(input: {
+  paymentId: string;
+  uid: string;
+  planId?: string;
+}): Promise<boolean | null> {
+  const res = await internalPost("/api/internal/payment/claim", input);
+  if (!res?.ok) return null;
+  const data = (await res.json().catch(() => null)) as { claimed?: unknown } | null;
+  return typeof data?.claimed === "boolean" ? data.claimed : null;
+}
+
+/** Releases a claim when fulfilment threw, so a webhook retry can try again. */
+export async function releasePaymentFulfillment(paymentId: string): Promise<void> {
+  if (!API_URL || !INTERNAL_SECRET) return;
+  try {
+    await fetch(
+      `${API_URL}/api/internal/payment/claim?paymentId=${encodeURIComponent(paymentId)}`,
+      { method: "DELETE", headers: { "x-internal-secret": INTERNAL_SECRET } }
+    );
+  } catch {
+    // Best effort — the claim expires with the payment row if unreleased.
+  }
+}
+
 export async function recordPayment(input: RecordPaymentInput): Promise<boolean> {
   const res = await internalPost("/api/internal/payment", {
     id: `${input.orderId}_${input.rzpPaymentId || "pending"}`,

@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { getProfile, getWhoLikedMe, recordSwipe, getMatches, getProfileViews, clearProfileViews, getCompliments, type ComplimentRecord } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
+import { isPremiumActive } from "@/lib/plans";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
 import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame } from "lucide-react";
@@ -47,7 +48,7 @@ export default function ActivityPage() {
   const [viewOnlyProfile, setViewOnlyProfile] = useState(false);
   const [limitOpen, setLimitOpen] = useState(false);
 
-  const isFreeUser = !myProfile || myProfile.planTier === "free";
+  const isFreeUser = !isPremiumActive(myProfile);
 
   const monthlyMatchesUsed = useMemo(() => {
     const nowDate = new Date();
@@ -157,6 +158,14 @@ export default function ActivityPage() {
         setAcceptingUid(null);
         return;
       }
+      // A network/500 failure must not look like a successful like: keep the
+      // card in the list and surface an error instead of silently dropping it.
+      if (!result.success) {
+        setClearMsg(tc("error"));
+        setTimeout(() => setClearMsg(null), 3500);
+        setAcceptingUid(null);
+        return;
+      }
       setLikedUids((prev) => new Set(prev).add(profile.uid));
       setLikes((prev) => prev.filter((l) => l.fromUid !== profile.uid));
       setSuperLikes((prev) => prev.filter((l) => l.fromUid !== profile.uid));
@@ -175,7 +184,7 @@ export default function ActivityPage() {
     }
     setAcceptingUid(null);
     setSelectedProfile(null);
-  }, [user, acceptingUid, likedUids, myProfile, updateStoreProfile, setMatches]);
+  }, [user, acceptingUid, likedUids, myProfile, updateStoreProfile, setMatches, tc]);
 
   const handlePass = useCallback(async (profile: UserProfile) => {
     if (!user) return;
@@ -727,7 +736,11 @@ export default function ActivityPage() {
                 <button
                   onClick={() => {
                     setMatchAnimation(false);
-                    router.push("/chat");
+                    // Open the freshly created conversation, not an empty chat.
+                    const matchId = user
+                      ? [user.uid, matchedProfile.uid].sort().join("_")
+                      : "";
+                    router.push(matchId ? `/chat?match=${encodeURIComponent(matchId)}` : "/chat");
                   }}
                   className="flex-1 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 transition-colors shadow-md"
                 >

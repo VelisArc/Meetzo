@@ -140,12 +140,18 @@ function maxRestorableStep(d: Partial<OnboardingData> | null | undefined): numbe
   const age = (d.age || "").trim();
   const location = (d.location || "").trim();
   const photos = Array.isArray(d.photos) ? d.photos.filter(Boolean) : [];
+  // Location is only considered complete when the live GPS coordinates were
+  // captured too — otherwise a restored step could bypass the mandatory
+  // anti-fake GPS check entirely.
+  const hasGps =
+    typeof d.latitude === "number" && Number.isFinite(d.latitude) &&
+    typeof d.longitude === "number" && Number.isFinite(d.longitude);
   let step = 0;
   if (name) step = 1;
   if (name && age) step = 2;
-  if (name && age && location) step = 3;
-  if (name && age && location && d.gender) step = 4;
-  if (name && age && location && d.gender && photos.length > 0) step = 8;
+  if (name && age && location && hasGps) step = 3;
+  if (name && age && location && hasGps && d.gender) step = 4;
+  if (name && age && location && hasGps && d.gender && photos.length > 0) step = 8;
   return step;
 }
 

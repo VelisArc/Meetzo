@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyOtpProof } from "@/lib/otpProof";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { corsPreflight } from "@/lib/server/cors";
+
+export async function OPTIONS() {
+  return corsPreflight("POST, OPTIONS");
+}
 
 // Mints a Firebase custom token for OTP login.
 // Requires FIREBASE_SERVICE_ACCOUNT (JSON) — feature is disabled without it.

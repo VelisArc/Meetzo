@@ -654,7 +654,8 @@
     "sagittarius": "Nhân Mã",
     "capricorn": "Ma Kết",
     "aquarius": "Bảo Bình",
-    "pisces": "Song Ngư"
+    "pisces": "Song Ngư",
+    "yes_regularly": "Có, thường xuyên"
   },
   "onboarding": {
     "stepTitleName": "Tên của bạn là gì?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "Tuổi từ phải nhỏ hơn hoặc bằng tuổi đến",
     "getStarted": "Bắt Đầu",
     "locationLowAccuracy": "Độ chính xác GPS là {value} — chưa đủ chính xác. lại gần cửa sổ hoặc dùng điện thoại có GPS.",
-    "saving": "Đang lưu..."
+    "saving": "Đang lưu...",
+    "uploading": "Đang tải lên...",
+    "location": {
+      "retry": "Chạm vào đây để thử lại định vị GPS",
+      "liveGps": "Vị trí GPS trực tiếp",
+      "locking": "Đang khóa vị trí GPS chính xác (độ chính xác tối đa 1 km)...",
+      "share": "Chia sẻ vị trí hiện tại (bắt buộc)",
+      "confirmed": "Đã xác nhận vị trí bằng GPS chính xác. Sẵn sàng tiếp tục!",
+      "mandatory": "* (Bắt buộc)",
+      "mandatoryHint": "Vị trí trực tiếp chính xác (trong phạm vi 1 km) là bắt buộc để tìm các kết đôi gần đây.",
+      "selectCountry": "Vui lòng chọn quốc gia của bạn để tiếp tục.",
+      "verified": "Đã xác minh vị trí (chính xác)",
+      "mandatoryError": "Vị trí GPS là bắt buộc: bạn không thể tiếp tục cho đến khi vị trí hiện tại được xác minh chính xác (tối đa 1 km).",
+      "notSupported": "Thiết bị/trình duyệt này không hỗ trợ định vị.",
+      "detecting": "Đang phát hiện vị trí GPS...",
+      "highAccuracy": "Đã khóa vị trí có độ chính xác cao ({value} độ chính xác)."
+    }
   },
   "verify": {
     "title": "Xác minh email của bạn",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "Đã xảy ra lỗi",
+    "description": "Đã xảy ra lỗi không mong muốn. Vui lòng thử lại hoặc quay về trang chủ.",
+    "retry": "Thử lại",
+    "home": "Về trang chủ"
   }
 }

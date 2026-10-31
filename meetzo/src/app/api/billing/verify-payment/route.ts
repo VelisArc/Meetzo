@@ -3,6 +3,11 @@ import { isRazorpayConfigured, verifyPaymentSignature, activatePremiumForOrder }
 import { isValidPlanId, PLANS_BY_ID } from "@/lib/plans";
 import { recordPayment } from "@/lib/server/workerInternal";
 import { requireUser } from "@/lib/server/requireUser";
+import { corsPreflight } from "@/lib/server/cors";
+
+export async function OPTIONS() {
+  return corsPreflight("POST, OPTIONS");
+}
 
 interface VerifyPaymentBody {
   razorpay_order_id?: unknown;
@@ -63,8 +68,10 @@ export async function POST(req: NextRequest) {
       uid,
       orderId,
       rzpPaymentId: paymentId,
-      amount,
-      currency: "INR",
+      // Record what Razorpay actually charged (coupon-adjusted), not the
+      // list price — admin revenue totals must match the gateway.
+      amount: result.amount ?? amount,
+      currency: result.currency || "INR",
       planId,
       planName: plan?.label || planId,
       status: "captured",

@@ -322,9 +322,12 @@ async function tryCreateMatch(env: Env, authUid: string, targetUid: string, isPr
   const [u1, u2] = [authUid, targetUid].sort();
   const matchId = `${u1}_${u2}`;
   const stamp = nowIso();
+  // A brand-new match has no messages yet → no unread state. Marking both
+  // users unread pushed fresh matches into "Conversations" with a fake
+  // "new message" preview instead of the New Matches row.
   const ins = await env.DB.prepare(
     "INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)"
-  ).bind(matchId, JSON.stringify([u1, u2]), stamp, JSON.stringify([u1, u2])).run();
+  ).bind(matchId, JSON.stringify([u1, u2]), stamp, "[]").run();
   if (!ins.meta.changes) return true; // already matched earlier under the cap
   // Dual-write the participants index (backfilled in migration 0017) so match
   // lookups no longer need a json_each full-table scan.
@@ -2058,8 +2061,10 @@ export default {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const uid = path.split("/").pop();
         if (!uid) return err("uid required", 400, origin);
-        const r = await env.DB.prepare("SELECT push_subscription, fcm_token FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null; fcm_token: string | null }>();
-        return json({ pushSubscription: r?.push_subscription || null, fcmToken: r?.fcm_token || null }, 200, origin);
+        const r = await env.DB.prepare("SELECT push_subscription, fcm_token, notification_prefs FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null; fcm_token: string | null; notification_prefs: string | null }>();
+        let prefs: Record<string, boolean> | null = null;
+        try { prefs = r?.notification_prefs ? JSON.parse(r.notification_prefs) : null; } catch { prefs = null; }
+        return json({ pushSubscription: r?.push_subscription || null, fcmToken: r?.fcm_token || null, notificationPrefs: prefs }, 200, origin);
       }
 
       if (method === "DELETE" && path.startsWith("/api/internal/push-subscription/")) {
@@ -3009,6 +3014,35 @@ export default {
         return json({ ok: true }, 200, origin);
       }
 
+
+      // ── Internal: payment fulfilment claim (idempotency) ─────────────
+      // Razorpay delivers a capture through both verify-payment and the
+      // webhook. The first caller wins the claim; the second one skips
+      // fulfilment instead of extending premium twice.
+      if (method === "POST" && path === "/api/internal/payment/claim") {
+        if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
+        const body = (await request.json().catch(() => ({}))) as {
+          paymentId?: string;
+          uid?: string;
+          planId?: string;
+        };
+        const paymentId = (body.paymentId || "").trim();
+        const uid = (body.uid || "").trim();
+        if (!paymentId || !uid) return err("paymentId and uid required", 400, origin);
+        const result = await env.DB.prepare(
+          "INSERT OR IGNORE INTO payment_fulfillments (payment_id, uid, plan_id, created_at) VALUES (?, ?, ?, ?)"
+        ).bind(paymentId, uid, body.planId || null, nowIso()).run();
+        const claimed = Number(result.meta?.changes || 0) > 0;
+        return json({ ok: true, claimed }, 200, origin);
+      }
+
+      if (method === "DELETE" && path === "/api/internal/payment/claim") {
+        if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
+        const paymentId = (url.searchParams.get("paymentId") || "").trim();
+        if (!paymentId) return err("paymentId required", 400, origin);
+        await env.DB.prepare("DELETE FROM payment_fulfillments WHERE payment_id = ?").bind(paymentId).run();
+        return json({ ok: true }, 200, origin);
+      }
 
       // ── Internal: match-access (used by chat worker) ─────────────────
       // Checks whether a given uid is a participant of matchId. When targetUid

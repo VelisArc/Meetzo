@@ -654,7 +654,8 @@
     "sagittarius": "Sagitario",
     "capricorn": "Capricornio",
     "aquarius": "Acuario",
-    "pisces": "Piscis"
+    "pisces": "Piscis",
+    "yes_regularly": "Sí, habitualmente"
   },
   "onboarding": {
     "stepTitleName": "¿Cómo te llamas?",
@@ -750,7 +751,23 @@
     "ageRangeInvalid": "La edad desde debe ser menor o igual que la edad hasta",
     "getStarted": "Empezar",
     "locationLowAccuracy": "La precisión del GPS es de {value}: no es suficiente. Acércate a una ventana o usa un teléfono con GPS.",
-    "saving": "Guardando..."
+    "saving": "Guardando...",
+    "uploading": "Subiendo...",
+    "location": {
+      "retry": "Toca aquí para reintentar la detección de GPS",
+      "liveGps": "Ubicación GPS en vivo",
+      "locking": "Fijando una posición GPS precisa (precisión máx. 1 km)...",
+      "share": "Compartir ubicación actual (obligatorio)",
+      "confirmed": "Ubicación confirmada con GPS preciso. ¡Listo para continuar!",
+      "mandatory": "* (Obligatorio)",
+      "mandatoryHint": "La ubicación precisa en vivo (dentro de 1 km) es obligatoria para encontrar coincidencias cercanas.",
+      "selectCountry": "Selecciona tu país para continuar.",
+      "verified": "Ubicación verificada (precisa)",
+      "mandatoryError": "La ubicación GPS es obligatoria: no puedes continuar hasta que tu ubicación actual esté verificada con precisión (máx. 1 km).",
+      "notSupported": "La geolocalización no es compatible con este dispositivo/navegador.",
+      "detecting": "Detectando ubicación GPS...",
+      "highAccuracy": "Ubicación de alta precisión fijada ({value} de precisión)."
+    }
   },
   "verify": {
     "title": "Verifica tu email",
@@ -1368,5 +1385,11 @@
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
     "language": "Language"
+  },
+  "error": {
+    "title": "Algo salió mal",
+    "description": "Ocurrió un error inesperado. Inténtalo de nuevo o vuelve a la página de inicio.",
+    "retry": "Reintentar",
+    "home": "Ir al inicio"
   }
 }

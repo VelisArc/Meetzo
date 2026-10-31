@@ -62,7 +62,11 @@ export default function CallWindow({
   const localStream = useRef<MediaStream | null>(null);
   const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
 
+  const endedRef = useRef(false);
   const cleanup = useCallback(() => {
+    // Idempotent: a partner end_call and the local End button can race.
+    if (endedRef.current) return;
+    endedRef.current = true;
     if (localStream.current) {
       localStream.current.getTracks().forEach((track) => track.stop());
       localStream.current = null;
@@ -220,6 +224,14 @@ export default function CallWindow({
           await pc.setRemoteDescription(new RTCSessionDescription(data.data as RTCSessionDescriptionInit));
           setCallState("active");
           setCallStartTime(Date.now());
+
+          // Caller-side candidates generated before the answer arrived were
+          // queued while remoteDescription was null. Without draining them
+          // here the media connection never completes on real NATs.
+          while (pendingCandidates.current.length) {
+            const candidate = pendingCandidates.current.shift();
+            if (candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          }
         }
       }
 
@@ -241,6 +253,20 @@ export default function CallWindow({
       socket.off("webrtc_signal", handleSignal);
     };
   }, [socket, matchId, partnerUid, cleanup]);
+
+  // Leaving the chat (or navigating away) must never keep the camera/mic
+  // live or leave the partner staring at a frozen call screen.
+  useEffect(() => {
+    return () => {
+      try {
+        if (!endedRef.current) socket.sendWebRTCSignal(matchId, partnerUid, "end_call", {});
+      } catch { /* socket already gone */ }
+      localStream.current?.getTracks().forEach((track) => track.stop());
+      localStream.current = null;
+      peerConnection.current?.close();
+      peerConnection.current = null;
+    };
+  }, [socket, matchId, partnerUid]);
 
   return (
     <AnimatePresence>

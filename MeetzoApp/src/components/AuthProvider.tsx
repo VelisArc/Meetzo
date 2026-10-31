@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
+  const { profile: storeProfile, setProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
   const pendingSignUpName = useRef<string | null>(null);
 
   // Update needsOnboarding when profile changes (e.g. after onboarding completes)
@@ -69,12 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [storeProfile]);
 
-  // Sync profile edits back to backend
-  useEffect(() => {
-    if (storeProfile?.uid) {
-      // Local sync handled by store
-    }
-  }, [storeProfile, updateStoreProfile]);
+  // Profile edits are written through `updateProfileDb` by the screens that
+  // own them; the store mirrors the server snapshot. No duplicate sink here.
 
   // Global chat socket: stays connected while signed in so real-time chat,
   // typing indicators and online/offline presence work on every page.
@@ -199,6 +195,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user || !profileUid || incognito) return;
     const beat = () => {
+      // "Online Status" off means no presence heartbeat: the account stops
+      // refreshing last_seen_at, so other users see it as offline.
+      try {
+        if (localStorage.getItem("meetzo_online_status") === "false") return;
+      } catch { /* storage unavailable */ }
       updateProfileDb(user.uid, { lastSeenAt: new Date().toISOString() }).catch(() => {});
     };
     beat();
@@ -379,7 +380,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     if (!auth) throw new Error("Auth not configured");
-    setLoading(true);
     const cred = await signInWithEmailAndPassword(auth, email, password);
     setUser(cred.user);
     setAuthenticated(true);
@@ -387,7 +387,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, name: string) => {
     if (!auth) throw new Error("Auth not configured");
-    setLoading(true);
     pendingSignUpName.current = name;
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     setUser(cred.user);
