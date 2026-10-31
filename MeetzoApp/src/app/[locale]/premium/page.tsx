@@ -96,6 +96,14 @@ export default function PremiumPage() {
   const [couponValidating, setCouponValidating] = useState(false);
   const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
   const [purchaseSuccessMsg, setPurchaseSuccessMsg] = useState<string | null>(null);
+  // Resolved after hydration: the static shell is rendered on a build host
+  // where Capacitor is never native, so reading it during render would cause a
+  // hydration mismatch inside the app.
+  const [nativeStoreActive, setNativeStoreActive] = useState(false);
+
+  useEffect(() => {
+    setNativeStoreActive(isNativeIapConfigured());
+  }, []);
 
   useEffect(() => {
     setIsBoostActive(!!(
@@ -558,10 +566,10 @@ export default function PremiumPage() {
         </button>
 
         <p className="mt-3 text-center text-xs text-primary-muted">
-          {isNativeIapConfigured() ? t("storeBilling") : t("securePayment")}
+          {nativeStoreActive ? t("storeBilling") : t("securePayment")}
         </p>
 
-        {isNativeIapConfigured() && (
+        {nativeStoreActive && (
           <button
             onClick={async () => {
               if (!user) return;
