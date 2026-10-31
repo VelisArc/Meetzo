@@ -1,0 +1,47 @@
+name: Web CI
+
+# Type-check and lint run as explicit, standalone steps. `next build` skips
+# its bundled checker because that worker crashes with a V8 zone OOM on
+# Windows/Node 24; tsc covers the same graph completely.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "meetzo/**"
+      - ".github/workflows/web-ci.yml"
+  pull_request:
+    paths:
+      - "meetzo/**"
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: meetzo
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: meetzo/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://meetzo.online
+          NEXT_PUBLIC_APP_URL: https://meetzo.online
+          NEXT_PUBLIC_API_URL: https://meetzo-api.gamermanoj1432.workers.dev
+          NEXT_PUBLIC_SOCKET_URL: wss://meetzo-chat-edge.gamermanoj1432.workers.dev/chat
