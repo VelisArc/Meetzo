@@ -12,6 +12,14 @@ function hashCode(code: string): string {
   return crypto.createHmac("sha256", OTP_SECRET).update(code).digest("hex");
 }
 
+// Constant-time comparison so response timing cannot be used to guess the code.
+function hashMatches(code: string, expected: string): boolean {
+  const actual = Buffer.from(hashCode(code), "hex");
+  const stored = Buffer.from(expected || "", "hex");
+  if (actual.length !== stored.length) return false;
+  return crypto.timingSafeEqual(actual, stored);
+}
+
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -54,7 +62,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Too many attempts. Request a new code." }, { status: 429, headers: corsHeaders });
     }
 
-    if (hashCode(code) !== otp.code_hash) {
+    if (!hashMatches(code, otp.code_hash)) {
       await incrementOtpAttempts(email);
       return NextResponse.json({ error: "Incorrect code" }, { status: 400, headers: corsHeaders });
     }

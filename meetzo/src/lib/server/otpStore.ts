@@ -4,6 +4,7 @@
 
 const WORKER_API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
+const OTP_TIMEOUT_MS = 8_000;
 
 interface OtpRecord {
   code_hash: string;
@@ -12,10 +13,19 @@ interface OtpRecord {
 }
 
 async function internalFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${WORKER_API_URL}${path}`, {
-    ...init,
-    headers: { "x-internal-secret": INTERNAL_SECRET, ...(init.headers || {}) },
-  });
+  // A hung worker must not stall the webhook/serverless request until the
+  // platform kills it; fail fast and let the caller report a retry.
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), OTP_TIMEOUT_MS) : null;
+  try {
+    return await fetch(`${WORKER_API_URL}${path}`, {
+      ...init,
+      headers: { "x-internal-secret": INTERNAL_SECRET, ...(init.headers || {}) },
+      signal: controller?.signal,
+    });
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
 }
 
 export async function saveOtp(email: string, codeHash: string, expiresAt: string): Promise<void> {

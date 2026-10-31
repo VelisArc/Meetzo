@@ -35,7 +35,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
 };
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

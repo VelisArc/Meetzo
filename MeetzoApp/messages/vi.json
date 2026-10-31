@@ -1384,7 +1384,8 @@
     "deleteIncorrectCode": "Incorrect code. Try again.",
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
-    "language": "Language"
+    "language": "Language",
+    "childSafety": "An toàn trẻ em"
   },
   "error": {
     "title": "Đã xảy ra lỗi",

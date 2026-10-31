@@ -3,6 +3,7 @@ import webpush from "web-push";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { getAdminAuth, getAdminMessaging } from "@/lib/firebaseAdmin";
 import { corsPreflight } from "@/lib/server/cors";
+import { getProfileName } from "@/lib/server/workerInternal";
 
 export const runtime = "nodejs";
 
@@ -23,6 +24,7 @@ interface PushRequest {
   kind?: unknown;
   name?: unknown;
   matchId?: unknown;
+  fromUid?: unknown;
 }
 
 interface StoredSubscription {
@@ -55,18 +57,26 @@ export async function POST(req: NextRequest) {
   }
 
   let fromUid: string = "";
+  // Trusted sender uid used to resolve the display name server-side.
+  let senderUid = "";
+  // Untrusted display name supplied by the caller (only a fallback).
+  let fallbackName = "";
 
   const body = (await req.json().catch(() => ({}))) as PushRequest;
 
   if (isInternalCall) {
-    // Server-to-server call bypasses Firebase Auth
+    // Server-to-server call bypasses Firebase Auth. The chat worker passes
+    // the real sender uid so the notification can show a trustworthy name.
     fromUid = "backend";
+    const claimedSender = typeof body.fromUid === "string" ? body.fromUid.trim() : "";
+    if (claimedSender) senderUid = claimedSender;
   } else {
     if (!idToken) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     try {
       const adminAuth = await getAdminAuth(APP_NAME);
       const decoded = await adminAuth.verifyIdToken(idToken);
       fromUid = decoded.uid;
+      senderUid = decoded.uid;
     } catch {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -74,7 +84,7 @@ export async function POST(req: NextRequest) {
 
   const toUid = typeof body.toUid === "string" ? body.toUid.trim() : "";
   const kind = typeof body.kind === "string" ? body.kind.trim() : "";
-  const name = typeof body.name === "string" ? body.name.trim() : "";
+  fallbackName = typeof body.name === "string" ? body.name.trim() : "";
   const matchId = typeof body.matchId === "string" ? body.matchId.trim() : "";
 
   if (!toUid || toUid === fromUid) {
@@ -82,7 +92,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!API_URL || !INTERNAL_SECRET) {
-    return NextResponse.json({ ok: true, skipped: "backend api unconfigured" });
+    return NextResponse.json({ error: "Push backend is not configured" }, { status: 503 });
   }
 
   // A signed-in user may only nudge their actual match — never arbitrary
@@ -124,6 +134,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, skipped: "no subscription" });
     }
 
+    // Prefer the sender's real profile name; never trust a client-supplied
+    // one when the sender identity is known.
+    let name = fallbackName;
+    if (senderUid) {
+      const resolved = await getProfileName(senderUid);
+      if (resolved) name = resolved;
+    }
+
     const { title, body: msgBody, data } = buildNotification(kind, name, matchId);
     let deliveredToFcm = false;
     let deliveredToWeb = false;
@@ -147,6 +165,15 @@ export async function POST(req: NextRequest) {
         deliveredToFcm = true;
       } catch (err) {
         console.error("FCM push send error:", err);
+        const code = (err as { code?: string }).code || "";
+        if (/registration-token-not-registered|invalid-registration-token|invalid-argument|unregistered/i.test(code)) {
+          // Token is dead — clear only the native token so the account can
+          // re-register without losing a valid web subscription.
+          fetch(`${API_URL}/api/internal/push-subscription/${encodeURIComponent(toUid)}?kind=fcm`, {
+            method: "DELETE",
+            headers: { "x-internal-secret": INTERNAL_SECRET },
+          }).catch(() => {});
+        }
       }
     }
 

@@ -1,7 +1,7 @@
 export const dynamic = "force-static";
 import type { MetadataRoute } from "next";
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online";
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
 
 export default function robots(): MetadataRoute.Robots {
   return {

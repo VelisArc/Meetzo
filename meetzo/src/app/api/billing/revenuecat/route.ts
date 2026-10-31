@@ -16,6 +16,8 @@ const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
 const REVENUECAT_WEBHOOK_SECRET = process.env.REVENUECAT_WEBHOOK_SECRET || "";
 
 const KNOWN_SUBSCRIPTION_TIERS = new Set(["premium_weekly", "premium_monthly", "premium_yearly"]);
+// Optional guard so sandbox deliveries cannot mint production premium.
+const REVENUECAT_ENVIRONMENT = process.env.REVENUECAT_ENVIRONMENT || "";
 
 async function setPremiumInactive(uid: string): Promise<void> {
   if (!API_URL || !INTERNAL_SECRET) {
@@ -54,8 +56,15 @@ export async function POST(req: NextRequest) {
     const type = event.type;
     const productId = event.product_id;
 
-    // Cancellations / expirations revoke premium (no pay-then-refund abuse).
-    if (type === "CANCELLATION" || type === "EXPIRATION" || type === "BILLING_ISSUE") {
+    // Sandbox traffic must not grant (or revoke) production entitlements.
+    if (REVENUECAT_ENVIRONMENT && event.environment && event.environment !== REVENUECAT_ENVIRONMENT) {
+      return NextResponse.json({ success: true, ignored: "environment_mismatch" });
+    }
+
+    // Real revocation only: CANCELLATION just disables auto-renew — the
+    // subscription stays active until EXPIRATION, so revoking it here would
+    // cut off a paying user early.
+    if (type === "EXPIRATION" || type === "BILLING_ISSUE") {
       try {
         await setPremiumInactive(uid);
       } catch (err) {
@@ -83,6 +92,11 @@ export async function POST(req: NextRequest) {
           ? await claimPaymentFulfillment({ paymentId: eventKey, uid, planId: productId })
           : null;
         if (claim === false) return NextResponse.json({ success: true });
+        // Ledger unreachable: fail and let RevenueCat retry instead of
+        // granting the same renewal twice.
+        if (claim === null) {
+          return NextResponse.json({ error: "Ledger unavailable" }, { status: 503 });
+        }
 
         try {
           const res = await fetch(`${API_URL}/api/internal/user/premium`, {
@@ -96,14 +110,14 @@ export async function POST(req: NextRequest) {
               planTier: productId,
               expiresAt,
               likesRemaining: 99999,
-              superLikesRemaining: 5,
+              minSuperLikes: 5,
               superLikesReset: new Date().toISOString(),
               paymentId: event.id,
             }),
           });
           if (!res.ok) throw new Error(`Premium sync failed (HTTP ${res.status}).`);
         } catch (err) {
-          if (claim === true) await releasePaymentFulfillment(eventKey);
+          await releasePaymentFulfillment(eventKey);
           throw err;
         }
       }

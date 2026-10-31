@@ -3,21 +3,37 @@
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
+const INTERNAL_TIMEOUT_MS = 10_000;
 
-async function internalPost(path: string, body: unknown): Promise<Response | null> {
+async function internalFetch(
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  body?: unknown
+): Promise<Response | null> {
   if (!API_URL || !INTERNAL_SECRET) return null;
+  // Serverless handlers have their own time budget — an unresponsive worker
+  // must fail fast so the caller can retry instead of hanging the request.
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), INTERNAL_TIMEOUT_MS) : null;
   try {
     return await fetch(`${API_URL}${path}`, {
-      method: "POST",
+      method,
       headers: {
         "Content-Type": "application/json",
         "x-internal-secret": INTERNAL_SECRET,
       },
-      body: JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller?.signal,
     });
   } catch {
     return null;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
+}
+
+async function internalPost(path: string, body: unknown): Promise<Response | null> {
+  return internalFetch("POST", path, body);
 }
 
 export interface RecordPaymentInput {
@@ -35,7 +51,7 @@ export interface RecordPaymentInput {
  * Claims one payment for fulfilment. Returns:
  *   true  — this caller owns the fulfilment and must grant the plan
  *   false — another caller already fulfilled it (skip, never extend again)
- *   null  — ledger unreachable/unknown; caller must decide (fail-open)
+ *   null  — ledger unreachable/unknown; caller must decide (never grant blindly)
  */
 export async function claimPaymentFulfillment(input: {
   paymentId: string;
@@ -51,14 +67,10 @@ export async function claimPaymentFulfillment(input: {
 /** Releases a claim when fulfilment threw, so a webhook retry can try again. */
 export async function releasePaymentFulfillment(paymentId: string): Promise<void> {
   if (!API_URL || !INTERNAL_SECRET) return;
-  try {
-    await fetch(
-      `${API_URL}/api/internal/payment/claim?paymentId=${encodeURIComponent(paymentId)}`,
-      { method: "DELETE", headers: { "x-internal-secret": INTERNAL_SECRET } }
-    );
-  } catch {
-    // Best effort — the claim expires with the payment row if unreleased.
-  }
+  await internalFetch(
+    "DELETE",
+    `/api/internal/payment/claim?paymentId=${encodeURIComponent(paymentId)}`
+  );
 }
 
 export async function recordPayment(input: RecordPaymentInput): Promise<boolean> {
@@ -105,4 +117,14 @@ export interface LoginLogInput {
 export async function logLogin(input: LoginLogInput): Promise<boolean> {
   const res = await internalPost("/api/login-log", input);
   return Boolean(res?.ok);
+}
+
+/** Resolves a display name for a uid (server-side push titles). */
+export async function getProfileName(uid: string): Promise<string | null> {
+  if (!uid) return null;
+  const res = await internalFetch("GET", `/api/internal/profile-name?uid=${encodeURIComponent(uid)}`);
+  if (!res?.ok) return null;
+  const data = (await res.json().catch(() => null)) as { fullName?: unknown; name?: unknown } | null;
+  const value = typeof data?.fullName === "string" ? data.fullName : data?.name;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
 }

@@ -69,7 +69,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
     if (!profile) return;
     // Share links always point at the discover deck, where the profile opens
     // as a popup for both members and (after sign-in) new visitors.
-    const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online").replace(/\/$/, "");
+    const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/$/, "");
     const shareUrl = `${shareOrigin}/en?profile=${encodeURIComponent(targetUid)}`;
     const shareData = {
       title: `${profile.fullName} on Meetzo`,

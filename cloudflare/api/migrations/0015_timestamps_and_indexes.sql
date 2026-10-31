@@ -40,7 +40,6 @@ UPDATE login_logs SET created_at = replace(created_at, ' ', 'T') || 'Z' WHERE cr
 UPDATE payments SET created_at = replace(created_at, ' ', 'T') || 'Z' WHERE created_at LIKE '____-__-__ __:__:__';
 UPDATE payments SET paid_at = replace(paid_at, ' ', 'T') || 'Z' WHERE paid_at LIKE '____-__-__ __:__:__';
 UPDATE telegram_messages SET created_at = replace(created_at, ' ', 'T') || 'Z' WHERE created_at LIKE '____-__-__ __:__:__';
-UPDATE telegram_modlog SET created_at = replace(created_at, ' ', 'T') || 'Z' WHERE created_at LIKE '____-__-__ __:__:__';
 
 -- Atomic free-match quota: the Worker enforces the monthly cap with a single
 -- conditional UPDATE, so parallel swipes can no longer overshoot it.

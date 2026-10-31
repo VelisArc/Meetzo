@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
 
 /** Absolute website URL for a locale policy page, e.g. policyUrl("en", "terms"). */
 export function policyUrl(locale: string, page: string): string {

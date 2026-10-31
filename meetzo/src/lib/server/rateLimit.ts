@@ -38,22 +38,30 @@ export async function rateLimit(opts: {
 
   if (API_URL && INTERNAL_SECRET) {
     try {
-      const res = await fetch(`${API_URL}/api/internal/rate-limit`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-internal-secret": INTERNAL_SECRET,
-        },
-        body: JSON.stringify({ key, max: maxRequests, windowSeconds: Math.ceil(windowMs / 1000) }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as RateLimitResult;
-        if (typeof data.allowed === "boolean") return data;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch(`${API_URL}/api/internal/rate-limit`, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "x-internal-secret": INTERNAL_SECRET,
+          },
+          body: JSON.stringify({ key, max: maxRequests, windowSeconds: Math.ceil(windowMs / 1000) }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as RateLimitResult;
+          if (typeof data.allowed === "boolean") return data;
+        }
+      } finally {
+        clearTimeout(timer);
       }
-    } catch {
-      if (failClosed) {
-        return { allowed: false, remaining: 0, resetAt: Date.now() + windowMs };
-      }
+    } catch { /* worker unreachable */ }
+    // Sensitive routes (OTP, account deletion, billing) must not fail open:
+    // a down limiter would otherwise allow unlimited attempts.
+    if (failClosed) {
+      return { allowed: false, remaining: 0, resetAt: Date.now() + windowMs };
     }
   }
 

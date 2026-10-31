@@ -12,7 +12,7 @@
 // - Bot chat itself is NOT end-to-end encrypted. Matches connect directly on
 //   Telegram (t.me link). See /privacy.
 
-import { randomInt, createHmac } from "node:crypto";
+import { randomInt, createHmac, createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
 import { languageOptions } from "@/types/profile";
 import { isKnownCountry, matchCountryName, reverseGeocodeCountry } from "@/lib/server/telegramAccount";
@@ -69,7 +69,7 @@ import {
 // ---------------------------------------------------------------------------
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online").replace(/\/+$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
 
 function otpSecret(): string {
   const s = process.env.OTP_SECRET || process.env.RAZORPAY_KEY_SECRET || "";
@@ -79,6 +79,27 @@ function otpSecret(): string {
 
 function hashCode(code: string): string {
   return createHmac("sha256", otpSecret()).update(code).digest("hex");
+}
+
+// Sign-up passwords are held only until the email OTP is verified; encrypt
+// them for the bot state so plaintext never lands in D1.
+function stateKey(): Buffer {
+  return createHash("sha256").update(`telegram-reg:${otpSecret()}`).digest();
+}
+
+function encryptStateSecret(plain: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", stateKey(), iv);
+  const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  return [iv.toString("base64"), cipher.getAuthTag().toString("base64"), enc.toString("base64")].join(".");
+}
+
+function decryptStateSecret(payload: string): string {
+  const [ivB64, tagB64, dataB64] = (payload || "").split(".");
+  if (!ivB64 || !tagB64 || !dataB64) throw new Error("Missing registration password");
+  const decipher = createDecipheriv("aes-256-gcm", stateKey(), Buffer.from(ivB64, "base64"));
+  decipher.setAuthTag(Buffer.from(tagB64, "base64"));
+  return Buffer.concat([decipher.update(Buffer.from(dataB64, "base64")), decipher.final()]).toString("utf8");
 }
 
 function firstMissingStep(p: BotProfile): string | null {
@@ -1678,29 +1699,17 @@ async function regPasswordStep(chatId: number, state: BotState, text: string): P
     return;
   }
   try {
-    const adminAuth = await getAdminAuth("telegram-bot");
-    let user: { uid: string } | null = null;
-    try {
-      user = await adminAuth.createUser({ email, password: text, emailVerified: false });
-    } catch (createErr) {
-      const code = (createErr as { code?: string })?.code || "";
-      if (code === "auth/email-already-exists") {
-        state.step = "idle";
-        await setBotState(telegramId, state);
-        await sendMessage(chatId, "An account with this email already exists 🙂 — send /login to link it.");
-        return;
-      }
-      throw createErr;
-    }
+    // SECURITY: verify ownership of the email BEFORE creating the Firebase
+    // account. Creating it first lets anyone squat a victim's address with
+    // their own password and pre-hijack the account.
     await sendEmailCode(email, "Your Meetzo verification code", "Your Meetzo verification code");
+    state.regPasswordEnc = encryptStateSecret(text);
     state.regResendAt = Date.now();
     state.step = "reg_code";
-    state.uid = user.uid;
-    state.loggedOut = false;
     await setBotState(telegramId, state);
     await sendMessage(chatId, `📧 Code sent to ${email}! Type the 6 digits here (10 min expiry).`);
   } catch (err) {
-    await sendMessage(chatId, `Couldn't create the account: ${err instanceof Error ? err.message : "try again"}.`);
+    await sendMessage(chatId, `Couldn't send the code: ${err instanceof Error ? err.message : "try again"}.`);
   }
 }
 
@@ -1741,11 +1750,32 @@ async function regCodeStep(chatId: number, from: TelegramUser, state: BotState, 
   await deleteOtp(email).catch(() => {});
   try {
     const adminAuth = await getAdminAuth("telegram-bot");
-    if (state.uid) {
-      await adminAuth.updateUser(state.uid, { emailVerified: true }).catch(() => {});
+    // Email ownership is proven — only now create the account. Always create
+    // for the verified email: a stale state.uid from a previous login must
+    // never receive verification for a different address.
+    let uid = "";
+    try {
+      const password = decryptStateSecret(state.regPasswordEnc || "");
+      const user = await adminAuth.createUser({ email, password, emailVerified: true });
+      uid = user.uid;
+    } catch (createErr) {
+      const code = (createErr as { code?: string })?.code || "";
+      if (code === "auth/email-already-exists") {
+        state.step = "idle";
+        state.regEmail = undefined;
+        state.regPasswordEnc = undefined;
+        await setBotState(telegramId, state);
+        await sendMessage(chatId, "An account with this email already exists 🙂 — send /login to link it instead.");
+        return;
+      }
+      throw createErr;
     }
+    if (!uid) throw new Error("Could not create your account");
+    state.uid = uid;
+    state.loggedOut = false;
     await ensureIdToken(state, true);
     state.regEmail = undefined;
+    state.regPasswordEnc = undefined;
     state.draft = { lookingFor: "everyone", photos: [], interests: [], telegramVisible: true };
     await setBotState(telegramId, state);
     await sendMessage(chatId, "✅ *Email verified!* Now let's build your profile. Made a mistake? Send /back anytime.", removeKeyboard());
@@ -3055,6 +3085,7 @@ async function handleCallback(query: {
     await done();
     state.step = "reg_email";
     state.regEmail = undefined;
+    state.regPasswordEnc = undefined;
     await setBotState(telegramId, state);
     await sendMessage(
       chatId,

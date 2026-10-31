@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 // Strategy:
 //   • Static assets (fonts, icons, images) → Cache First (fast loads)
-//   • API calls → Network First (always fresh data, fallback to cache)
+//   • API calls → Network Only (never cache authenticated responses)
 //   • Pages → Network First with offline fallback
 // ---------------------------------------------------------------------------
 

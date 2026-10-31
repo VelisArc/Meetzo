@@ -1384,7 +1384,8 @@
     "deleteIncorrectCode": "Incorrect code. Try again.",
     "deleteError": "Could not delete your account. Please try again later.",
     "deletingAccount": "Deleting your account…",
-    "language": "Language"
+    "language": "Language",
+    "childSafety": "아동 안전"
   },
   "error": {
     "title": "문제가 발생했습니다",

@@ -77,7 +77,7 @@ export default function ProfileDetailSheet({
 
   const handleShareProfile = async () => {
     if (!profile) return;
-    const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online").replace(/\/$/, "");
+    const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/$/, "");
     const shareUrl = `${shareOrigin}/en?profile=${encodeURIComponent(profile.uid)}`;
     const shareData = {
       title: `${profile.fullName} on Meetzo`,

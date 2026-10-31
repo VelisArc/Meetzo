@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/server/rateLimit";
+import { corsPreflight } from "@/lib/server/cors";
 
 export const runtime = "nodejs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+
+export async function OPTIONS() {
+  return corsPreflight("POST, OPTIONS");
+}
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";

@@ -40,28 +40,39 @@ export async function POST(req: NextRequest) {
     const adminAuth = await getAdminAuth(APP_NAME);
     let targetUid = "";
     try {
-      const existingUser = await adminAuth.getUserByEmail(email);
-      if (existingUser?.uid) {
-        targetUid = existingUser.uid;
+      targetUid = (await adminAuth.getUserByEmail(email)).uid;
+    } catch (lookupErr) {
+      // Only a genuine "user not found" may create an account. A transient
+      // lookup failure must never mint a token for a fabricated UID — that
+      // would silently give the visitor a second, empty account.
+      const code = (lookupErr as { code?: string }).code;
+      if (code && code !== "auth/user-not-found") {
+        console.error("OTP token lookup failed:", lookupErr);
+        return NextResponse.json({ error: "Could not sign you in" }, { status: 500 });
       }
-    } catch {
       try {
-        const newUser = await adminAuth.createUser({
+        targetUid = (await adminAuth.createUser({
           email,
           emailVerified: true,
-        });
-        targetUid = newUser.uid;
+        })).uid;
       } catch (createErr) {
-        console.warn("Could not create Firebase user by email, fallback to email as UID:", createErr);
-        targetUid = email;
+        // Race: the account may have been created between lookup and create.
+        try {
+          targetUid = (await adminAuth.getUserByEmail(email)).uid;
+        } catch {
+          console.error("OTP token create failed:", createErr);
+          return NextResponse.json({ error: "Could not sign you in" }, { status: 500 });
+        }
       }
+    }
+    if (!targetUid) {
+      return NextResponse.json({ error: "Could not sign you in" }, { status: 500 });
     }
     const token = await adminAuth.createCustomToken(targetUid, { via: "otp" });
     return NextResponse.json({ ok: true, token });
   } catch (err) {
     console.error("OTP token error:", err);
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return NextResponse.json({ error: "Could not sign you in", detail: message }, { status: 500 });
+    return NextResponse.json({ error: "Could not sign you in" }, { status: 500 });
   }
 }
 

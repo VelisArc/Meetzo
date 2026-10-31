@@ -80,7 +80,9 @@ async function updateProfilePremium(uid: string, planId: string, expiresAt: stri
       planTier: planId,
       expiresAt,
       likesRemaining: 99999,
-      superLikesRemaining: 5,
+      // Baseline weekly allowance — never a hard overwrite, so super-like
+      // packs bought separately survive a renewal.
+      minSuperLikes: 5,
       superLikesReset: nowIso,
       paymentId,
     }),
@@ -95,8 +97,6 @@ async function updateProfilePremium(uid: string, planId: string, expiresAt: stri
     premiumStatus: "active",
     premiumExpiresAt: expiresAt,
     likesRemaining: 99999,
-    superLikesRemaining: 5,
-    superLikesReset: nowIso,
     updatedAt: nowIso,
   } as never);
 }
@@ -109,10 +109,10 @@ async function fulfillConsumablePack(uid: string, planId: string): Promise<void>
     updatedAt: new Date().toISOString(),
   };
 
-  if (plan.consumableCredits.boosts) {
-    const boostDurationHours = plan.consumableCredits.boosts * 24;
+  const boostHours = plan.consumableCredits.boosts ? plan.consumableCredits.boosts * 24 : 0;
+  if (boostHours > 0) {
     updates.boostActive = true;
-    updates.boostExpiresAt = new Date(Date.now() + boostDurationHours * 60 * 60 * 1000).toISOString();
+    updates.boostExpiresAt = new Date(Date.now() + boostHours * 60 * 60 * 1000).toISOString();
   }
 
   const addSuperLikes = plan.consumableCredits.superLikes ?? 0;
@@ -129,8 +129,9 @@ async function fulfillConsumablePack(uid: string, planId: string): Promise<void>
     },
     body: JSON.stringify({
       uid,
-      boostActive: updates.boostActive,
-      boostExpiresAt: updates.boostExpiresAt,
+      // Stack bought boost time onto any remaining active boost instead of
+      // overwriting it with a fresh window.
+      ...(boostHours > 0 ? { addBoostHours: boostHours } : {}),
       addSuperLikes,
       addCompliments,
     }),
@@ -176,8 +177,13 @@ export async function activatePremiumForOrder(orderId: string, paymentId: string
   }
 
   // Idempotency gate: verify-payment and the webhook can both process the
-  // same capture. Only the first caller may grant the plan.
+  // same capture. Only the first caller may grant the plan. If the ledger is
+  // unreachable we cannot tell — fail closed and let Razorpay retry, rather
+  // than granting the same payment twice.
   const claim = await claimPaymentFulfillment({ paymentId, uid, planId });
+  if (claim === null) {
+    throw new Error("Payment ledger unavailable — retry shortly.");
+  }
   if (claim === false) {
     return {
       uid,

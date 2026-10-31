@@ -1,8 +1,10 @@
 const fs = require("fs");
 const path = require("path");
 
-const root = process.argv[2];
-const msgDir = process.argv[3];
+// Usage: node tools/i18n-audit.js [projectRoot]
+// Defaults to ./meetzo and reads <projectRoot>/messages.
+const root = process.argv[2] || path.join(__dirname, "..", "meetzo");
+const msgDir = process.argv[3] || path.join(root, "messages");
 
 const flat = (o, p = "") =>
   Object.entries(o).flatMap(([k, v]) =>

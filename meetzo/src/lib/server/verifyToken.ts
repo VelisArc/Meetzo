@@ -19,7 +19,16 @@ async function getJwkKey(kid: string): Promise<CryptoKey | null> {
     if (k) return k;
   }
   try {
-    const res = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 5_000) : null;
+    let res: Response;
+    try {
+      res = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com", {
+        signal: controller?.signal,
+      });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
     if (!res.ok) return null;
     const data = (await res.json()) as { keys: Array<{ kid: string; kty: string; n: string; e: string }> };
     const keys = new Map<string, CryptoKey>();
@@ -67,9 +76,13 @@ export async function verifyFirebaseTokenPayload(token: string, projectId?: stri
       new TextEncoder().encode(`${h}.${p}`)
     );
     if (!valid) return null;
-    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; email?: string; exp?: number };
-    if (projectId && payload.aud !== projectId) return null;
-    if (payload.exp && payload.exp * 1000 < Date.now()) return null;
+    const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; email?: string; exp?: number; iss?: string };
+    // Fail closed: without a known audience an attacker could present a token
+    // minted for any other Firebase project.
+    const audience = projectId || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "meetzo-21573";
+    if (payload.aud !== audience) return null;
+    if (typeof payload.exp !== "number" || payload.exp * 1000 < Date.now()) return null;
+    if (payload.iss !== `https://securetoken.google.com/${audience}`) return null;
     if (!payload.sub) return null;
     return { uid: payload.sub, email: payload.email };
   } catch {

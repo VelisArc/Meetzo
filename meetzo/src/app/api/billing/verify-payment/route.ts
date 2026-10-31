@@ -4,6 +4,7 @@ import { isValidPlanId, PLANS_BY_ID } from "@/lib/plans";
 import { recordPayment } from "@/lib/server/workerInternal";
 import { requireUser } from "@/lib/server/requireUser";
 import { corsPreflight } from "@/lib/server/cors";
+import { rateLimit } from "@/lib/server/rateLimit";
 
 export async function OPTIONS() {
   return corsPreflight("POST, OPTIONS");
@@ -51,6 +52,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Account mismatch." }, { status: 403 });
     }
 
+    // Cap gateway lookups per account — a valid token must not be able to
+    // hammer Razorpay's API with repeated verify calls.
+    const limit = await rateLimit({ key: `verify_payment_${uid}`, maxRequests: 20, windowMs: 3_600_000 });
+    if (!limit.allowed) {
+      return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
+    }
+
+    // Billing verification hits the gateway and the ledger; cap retries per
+    // account so a stuck client cannot hammer it. Fail closed for safety.
+    const rl = await rateLimit({ key: `verify_payment_${uid}`, maxRequests: 20, windowMs: 3_600_000, failClosed: true });
+    if (!rl.allowed) {
+      return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
+    }
+
     if (!verifyPaymentSignature(orderId, paymentId, signature)) {
       return NextResponse.json({ error: "Invalid payment signature" }, { status: 400 });
     }
@@ -64,7 +79,9 @@ export async function POST(req: NextRequest) {
     const plan = PLANS_BY_ID[planId];
     const amount = plan?.amount ?? 0;
 
-    void recordPayment({
+    // Await: a serverless function may freeze right after the response, which
+    // would drop the ledger write for a payment the user already paid.
+    await recordPayment({
       uid,
       orderId,
       rzpPaymentId: paymentId,

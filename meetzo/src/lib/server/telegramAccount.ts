@@ -170,6 +170,10 @@ export interface BotState {
   loginResendAt?: number;
   regEmail?: string;
   regResendAt?: number;
+  // Password chosen during Telegram sign-up, encrypted at rest with the
+  // server key. The Firebase account is only created AFTER the email OTP is
+  // verified (prevents pre-hijacking of an email the bot user doesn't own).
+  regPasswordEnc?: string;
   editField?: string;
   filters?: BotFilters;
   pendingCountry?: string;

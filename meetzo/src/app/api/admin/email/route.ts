@@ -84,19 +84,35 @@ export async function POST(req: Request) {
   // selected users, and merge with any custom emails provided directly.
   let emails: string[] = [...customEmails];
   if (uids.length > 0) {
-    const profilesRes = await fetch(`${API_URL}/api/admin/profiles?limit=1000`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!profilesRes.ok) {
-      return NextResponse.json({ error: "Failed to load users" }, { status: 502 });
+    // Page through the directory — a single limit=1000 request silently
+    // missed every selected user past the first 1000 accounts.
+    const wanted = new Set(uids);
+    const resolved = new Map<string, string>();
+    const PAGE = 1000;
+    const MAX_PAGES = 50;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const profilesRes = await fetch(`${API_URL}/api/admin/profiles?limit=${PAGE}&offset=${page * PAGE}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!profilesRes.ok) {
+        return NextResponse.json({ error: "Failed to load users" }, { status: 502 });
+      }
+      const profiles = (await profilesRes.json()) as Array<{ uid: string; email: string | null }>;
+      if (!Array.isArray(profiles) || profiles.length === 0) break;
+      for (const p of profiles) {
+        if (wanted.has(p.uid) && p.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) {
+          resolved.set(p.uid, p.email);
+        }
+      }
+      if (resolved.size === wanted.size || profiles.length < PAGE) break;
     }
-    const profiles = (await profilesRes.json()) as Array<{ uid: string; email: string | null }>;
-    emails = [
-      ...emails,
-      ...profiles
-        .filter((p) => uids.includes(p.uid) && p.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email))
-        .map((p) => p.email as string),
-    ];
+    if (resolved.size === 0 && customEmails.length === 0) {
+      return NextResponse.json(
+        { error: "None of the selected users have a stored email address yet" },
+        { status: 400 }
+      );
+    }
+    emails = [...emails, ...resolved.values()];
   }
   emails = Array.from(new Set(emails));
 

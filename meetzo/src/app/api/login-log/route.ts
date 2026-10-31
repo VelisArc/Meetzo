@@ -13,7 +13,7 @@ const APP_NAME = "login-log";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 const RESEND_FROM = process.env.RESEND_FROM || "Meetzo <no-reply@meetzo.online>";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://meetzo.online";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://www.meetzo.online";
 
 interface RecentEntry {
   device?: string | null;
@@ -45,6 +45,17 @@ const LOCALE_SUBJECTS: Record<string, string> = {
 };
 
 const DEFAULT_SUBJECT = "New device sign-in — Meetzo";
+
+// Device strings and IP headers are user/gateway controlled — never inject
+// them into the alert email as raw HTML.
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -85,6 +96,11 @@ export async function POST(req: NextRequest) {
       recent = Array.isArray(data.recent) ? data.recent : [];
       locale = data.locale || null;
       email = data.email || null;
+    } else {
+      // Surface the failure so the client can retry the security log instead
+      // of silently losing the device history.
+      console.error("Login log backend rejected request:", res.status);
+      return NextResponse.json({ error: "Could not log login" }, { status: 502 });
     }
   } catch {
     return NextResponse.json({ error: "Could not log login" }, { status: 500 });
@@ -99,11 +115,16 @@ export async function POST(req: NextRequest) {
     const sameIp = current.ip === previous.ip;
     if (!sameDevice || !sameIp) {
       const subject = LOCALE_SUBJECTS[locale || ""] || DEFAULT_SUBJECT;
-      const deviceLine = current.device ? `<p><strong>Device:</strong> ${current.device}</p>` : "";
-      const ipLine = current.ip ? `<p><strong>IP:</strong> ${current.ip}</p>` : "";
-      const countryLine = current.country ? `<p><strong>Country:</strong> ${current.country}</p>` : "";
+      const safeDevice = current.device ? escapeHtml(current.device) : "";
+      const safeIp = current.ip ? escapeHtml(current.ip) : "";
+      const safeCountry = current.country ? escapeHtml(current.country) : "";
+      const deviceLine = safeDevice ? `<p><strong>Device:</strong> ${safeDevice}</p>` : "";
+      const ipLine = safeIp ? `<p><strong>IP:</strong> ${safeIp}</p>` : "";
+      const countryLine = safeCountry ? `<p><strong>Country:</strong> ${safeCountry}</p>` : "";
       const timeLine = `<p><strong>Time:</strong> ${new Date().toISOString()}</p>`;
-      void fetch("https://api.resend.com/emails", {
+      // Await the send: serverless runtimes freeze the function as soon as the
+      // response is returned, so a fire-and-forget request can be dropped.
+      await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -112,7 +133,7 @@ export async function POST(req: NextRequest) {
           subject,
           html: `<p>We noticed a new sign-in to your Meetzo account.</p>${deviceLine}${ipLine}${countryLine}${timeLine}<p>If this was you, you can ignore this email. If not, <a href="${APP_URL}/${locale || "en"}/auth?reset=1&email=${encodeURIComponent(email)}">reset your password</a> and contact support.</p>`,
         }),
-      }).catch(() => {});
+      }).catch(() => { /* alert is best-effort — never fail the login */ });
     }
   }
 

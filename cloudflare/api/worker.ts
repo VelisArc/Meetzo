@@ -216,14 +216,17 @@ const consumeLike = consumeDailyLike;
 // Super Likes are a Premium-only feature. Strictly non-accumulating (never
 // rolls over or adds up).
 async function resetWeeklySuperLikesIfDue(db: D1Database, uid: string): Promise<void> {
-  const row = await db.prepare("SELECT plan_tier, super_likes_remaining, super_likes_reset FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null; super_likes_remaining: number | null; super_likes_reset: string | null }>();
+  const row = await db.prepare("SELECT plan_tier, premium_status, premium_expires_at, super_likes_remaining, super_likes_reset FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null; super_likes_remaining: number | null; super_likes_reset: string | null }>();
   if (!row) return;
   const resetAt = row.super_likes_reset ? new Date(row.super_likes_reset).getTime() : 0;
   const now = Date.now();
   if (!resetAt || now - resetAt >= WEEK_MS) {
-    const grant = row.plan_tier && row.plan_tier !== "free" ? PAID_WEEKLY_SUPER_LIKES : 0;
+    // Lapsed plans get no weekly grant, and a reset must never wipe Super
+    // Like top-up packs the user paid for.
+    const grant = isPremiumActive(row) ? PAID_WEEKLY_SUPER_LIKES : 0;
+    const next = Math.max(row.super_likes_remaining ?? 0, grant);
     await db.prepare("UPDATE profiles SET super_likes_remaining = ?, super_likes_reset = ? WHERE uid = ?")
-      .bind(grant, new Date().toISOString(), uid).run();
+      .bind(next, new Date().toISOString(), uid).run();
   }
 }
 
@@ -318,9 +321,13 @@ async function freeMatchesUsedThisMonth(db: D1Database, uid: string): Promise<nu
 // by an atomic quota UPDATE before the insert, so parallel swipes cannot
 // overshoot it (the old check-after-insert pattern could).
 async function tryCreateMatch(env: Env, authUid: string, targetUid: string, isPremium: boolean): Promise<boolean> {
-  if (!(await consumeFreeMatchQuota(env.DB, authUid, isPremium))) return false;
   const [u1, u2] = [authUid, targetUid].sort();
   const matchId = `${u1}_${u2}`;
+  // Already matched (double tap / concurrent swipes): never charge the free
+  // monthly quota twice for the same pair.
+  const existing = await env.DB.prepare("SELECT 1 AS x FROM matches WHERE id = ?").bind(matchId).first();
+  if (existing) return true;
+  if (!(await consumeFreeMatchQuota(env.DB, authUid, isPremium))) return false;
   const stamp = nowIso();
   // A brand-new match has no messages yet → no unread state. Marking both
   // users unread pushed fresh matches into "Conversations" with a fake
@@ -328,7 +335,11 @@ async function tryCreateMatch(env: Env, authUid: string, targetUid: string, isPr
   const ins = await env.DB.prepare(
     "INSERT OR IGNORE INTO matches (id, users, created_at, unread_by) VALUES (?, ?, ?, ?)"
   ).bind(matchId, JSON.stringify([u1, u2]), stamp, "[]").run();
-  if (!ins.meta.changes) return true; // already matched earlier under the cap
+  if (!ins.meta.changes) {
+    // Lost a concurrency race — refund the quota unit consumed above.
+    await env.DB.prepare("UPDATE profiles SET matches_used_month = MAX(0, COALESCE(matches_used_month, 0) - 1) WHERE uid = ?").bind(authUid).run();
+    return true;
+  }
   // Dual-write the participants index (backfilled in migration 0017) so match
   // lookups no longer need a json_each full-table scan.
   try {
@@ -889,12 +900,12 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     planTier: r.plan_tier ?? "free",
     premiumStatus: r.premium_status ?? "inactive",
     premiumExpiresAt: isOwnerOrAdmin ? r.premium_expires_at : null,
-    boostActive: Boolean(r.boost_active),
+    boostActive: isBoostActive(r),
     boostExpiresAt: r.boost_expires_at ?? null,
     moderationStatus: isOwnerOrAdmin ? (r.moderation_status ?? "clear") : "clear",
     likesRemaining: isOwnerOrAdmin ? (r.likes_remaining ?? FREE_DAILY_LIKES) : null,
     dailyLikesReset: isOwnerOrAdmin ? r.daily_likes_reset : null,
-    superLikesRemaining: isOwnerOrAdmin ? (r.plan_tier && r.plan_tier !== "free" ? (r.super_likes_remaining ?? PAID_WEEKLY_SUPER_LIKES) : 0) : null,
+    superLikesRemaining: isOwnerOrAdmin ? (isPremiumActive(r) ? (r.super_likes_remaining ?? PAID_WEEKLY_SUPER_LIKES) : 0) : null,
     superLikesReset: isOwnerOrAdmin ? r.super_likes_reset : null,
     complimentsRemaining: isOwnerOrAdmin ? (r.compliments_remaining ?? 0) : null,
     distanceKm: null as number | null,
@@ -1020,7 +1031,7 @@ export default {
     try {
       // ── Health check ──────────────────────────────────────────────────
       if (method === "GET" && (path === "/health" || path === "/")) {
-        return json({ ok: true, service: "meetzo-api", version: "2.17.1" }, 200, origin);
+        return json({ ok: true, service: "meetzo-api", version: "2.17.2" }, 200, origin);
       }
 
       // ── Profiles ──────────────────────────────────────────────────────
@@ -1044,10 +1055,27 @@ export default {
           if (!isPremiumActive(profile)) {
             await resetDailyLikesIfDue(env.DB, auth.uid);
             await resetWeeklySuperLikesIfDue(env.DB, auth.uid);
+            // A lapsed subscription must not keep the 99999 unlimited balance
+            // granted while premium was active.
+            await env.DB.prepare("UPDATE profiles SET likes_remaining = ? WHERE uid = ? AND likes_remaining > ?")
+              .bind(FREE_DAILY_LIKES, auth.uid, FREE_DAILY_LIKES).run();
           }
         }
         const r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(effectiveUid).first<ProfileRow>();
-        return r ? json(mapProfile(r, isOwner), 200, origin) : err("Profile not found", 404, origin);
+        if (!r) return err("Profile not found", 404, origin);
+        if (!isOwner) {
+          // Incognito profiles and blocked pairs are private even for signed-in
+          // viewers; only the owner (or admin) may read them.
+          const isAdmin = envOwnerUids(env).includes(auth.uid);
+          if (!isAdmin && r.incognito) return err("Profile not found", 404, origin);
+          if (!isAdmin) {
+            const blocked = await env.DB.prepare(
+              "SELECT 1 AS x FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1"
+            ).bind(auth.uid, effectiveUid, effectiveUid, auth.uid).first();
+            if (blocked) return err("Profile not found", 404, origin);
+          }
+        }
+        return json(mapProfile(r, isOwner), 200, origin);
       }
 
       if (method === "POST" && path === "/api/profile") {
@@ -1623,6 +1651,15 @@ export default {
         ).bind(auth.uid, body.targetUid, body.targetUid, auth.uid).first();
         if (blocked) return err("Cannot interact with this user", 403, origin);
 
+        // Compliments carry a like: never deliver one to a banned / deleted /
+        // incomplete account.
+        const targetProfile = await env.DB.prepare(
+          "SELECT moderation_status, age FROM profiles WHERE uid = ?"
+        ).bind(body.targetUid).first<{ moderation_status: string | null; age: number | null }>();
+        if (!targetProfile || targetProfile.moderation_status !== "clear" || targetProfile.age == null) {
+          return err("This profile is not available", 410, origin);
+        }
+
         const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at, compliments_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null; compliments_remaining: number | null }>();
         const premium = isPremiumActive(tier);
 
@@ -1668,6 +1705,16 @@ export default {
         if (reciprocal) {
           matched = await tryCreateMatch(env, auth.uid, body.targetUid, premium);
           if (!matched) {
+            // Roll back the compliment, swipe, like and the spent credit so a
+            // rejected match never silently consumes a paid compliment.
+            await env.DB.batch([
+              env.DB.prepare("DELETE FROM compliments WHERE id = ?").bind(id),
+              env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? AND target_uid = ? AND action = 'super_like'").bind(auth.uid, body.targetUid),
+              env.DB.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ?").bind(auth.uid, body.targetUid),
+            ]);
+            if (usedCredit) {
+              await env.DB.prepare("UPDATE profiles SET compliments_remaining = COALESCE(compliments_remaining, 0) + 1 WHERE uid = ?").bind(auth.uid).run();
+            }
             return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
           }
           // Same as swipe: consume both like rows so no stale accept stays.
@@ -2056,6 +2103,15 @@ export default {
         return json({ ok: true }, 200, origin);
       }
 
+      // ── Internal: minimal identity lookup (push sender) ───────────────
+      if (method === "GET" && path === "/api/internal/profile-name") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const uid = url.searchParams.get("uid") || "";
+        if (!uid) return err("uid required", 400, origin);
+        const row = await env.DB.prepare("SELECT full_name FROM profiles WHERE uid = ?").bind(uid).first<{ full_name: string | null }>();
+        return json({ name: row?.full_name || "" }, 200, origin);
+      }
+
       // ── Internal: push subscription lookup (for web push sender) ───────
       if (method === "GET" && path.startsWith("/api/internal/push-subscription/")) {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
@@ -2071,7 +2127,13 @@ export default {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const uid = path.split("/").pop();
         if (!uid) return err("uid required", 400, origin);
-        await env.DB.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(uid).run();
+        // kind=fcm clears only the stale native token; the web subscription
+        // may still be valid (and vice versa).
+        if (url.searchParams.get("kind") === "fcm") {
+          await env.DB.prepare("UPDATE profiles SET fcm_token = NULL WHERE uid = ?").bind(uid).run();
+        } else {
+          await env.DB.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(uid).run();
+        }
         return json({ ok: true }, 200, origin);
       }
 
@@ -2776,6 +2838,7 @@ export default {
         const auth = await requireAdmin(request, env);
         if (auth instanceof Response) return auth;
         const limit = clampLimit(url.searchParams.get("limit"), 100, 1000);
+        const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
         const search = (url.searchParams.get("search") || "").trim().slice(0, 64);
         let query = "SELECT * FROM profiles";
         const vals: unknown[] = [];
@@ -2785,8 +2848,8 @@ export default {
           const like = `%${escapeLike(search)}%`;
           vals.push(like, like, like);
         }
-        query += " ORDER BY created_at DESC LIMIT ?";
-        vals.push(limit);
+        query += " ORDER BY created_at DESC LIMIT ? OFFSET ?";
+        vals.push(limit, offset);
         const r = await env.DB.prepare(query).bind(...vals).all<ProfileRow>();
         return json(rows(r).map((p) => mapProfile(p, true)), 200, origin);
       }
@@ -2928,17 +2991,20 @@ export default {
           expiresAt?: string;
           likesRemaining?: number;
           superLikesRemaining?: number;
+          minSuperLikes?: number;
           addSuperLikes?: number;
           addCompliments?: number;
           superLikesReset?: string;
           boostActive?: boolean;
           boostExpiresAt?: string;
+          addBoostHours?: number;
         };
         if (!body.uid) return err("uid required", 400, origin);
 
         // Only known subscription tiers can be granted — free-form strings
-        // (e.g. from payment webhooks) must never become premium.
-        const KNOWN_TIERS = new Set(["premium_weekly", "premium_monthly", "premium_yearly"]);
+        // (e.g. from payment webhooks) must never become premium. "free" is
+        // accepted so refunds/cancellations can clear a stale paid tier.
+        const KNOWN_TIERS = new Set(["free", "premium_weekly", "premium_monthly", "premium_yearly"]);
         if (body.planTier && !KNOWN_TIERS.has(body.planTier)) {
           return err("Unknown plan tier", 400, origin);
         }
@@ -2962,13 +3028,33 @@ export default {
           updates.push("premium_expires_at = ?"); vals.push(body.expiresAt);
           updates.push("premium_status = ?"); vals.push(body.expiresAt ? "active" : "inactive");
         }
+        // Revocation (empty expiry, no explicit tier) must also clear the paid
+        // tier — otherwise profiles keep plan_tier = premium_* forever and any
+        // client that only looks at the tier still shows premium UI.
+        if (body.expiresAt === "" && !body.planTier) {
+          updates.push("plan_tier = ?"); vals.push("free");
+        }
         if (body.likesRemaining !== undefined) { updates.push("likes_remaining = ?"); vals.push(body.likesRemaining); }
         if (body.superLikesRemaining !== undefined) { updates.push("super_likes_remaining = ?"); vals.push(body.superLikesRemaining); }
+        if (typeof body.minSuperLikes === "number" && body.minSuperLikes >= 0) {
+          // Plan renewals grant a baseline without wiping separately purchased
+          // super-like packs.
+          updates.push("super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?)");
+          vals.push(Math.floor(body.minSuperLikes));
+        }
         if (body.addSuperLikes !== undefined) { updates.push("super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?"); vals.push(body.addSuperLikes); }
         if (body.addCompliments !== undefined) { updates.push("compliments_remaining = COALESCE(compliments_remaining, 0) + ?"); vals.push(body.addCompliments); }
         if (body.superLikesReset !== undefined) { updates.push("super_likes_reset = ?"); vals.push(body.superLikesReset); }
         if (body.boostActive !== undefined) { updates.push("boost_active = ?"); vals.push(body.boostActive ? 1 : 0); }
         if (body.boostExpiresAt !== undefined) { updates.push("boost_expires_at = ?"); vals.push(body.boostExpiresAt); }
+        if (typeof body.addBoostHours === "number" && body.addBoostHours > 0) {
+          // Stack on top of an existing active boost instead of overwriting
+          // the remaining paid time.
+          const hours = Math.min(Math.floor(body.addBoostHours), 24 * 365);
+          updates.push("boost_active = 1");
+          updates.push("boost_expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')");
+          vals.push(hours * 3600);
+        }
 
         vals.push(body.uid);
         await env.DB.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...vals).run();
@@ -3107,7 +3193,7 @@ export default {
           ok = false;
           checks.r2 = `error: ${String(e)}`;
         }
-        return json({ ok, service: "meetzo-api", version: "2.17.1", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
+        return json({ ok, service: "meetzo-api", version: "2.17.2", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
       }
 
       return err("Not found", 404, origin);
@@ -3125,7 +3211,6 @@ export default {
   async scheduled(_event: unknown, env: Env): Promise<void> {
     const now = nowIso();
     const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
-    const epochAgo = (n: number) => Math.floor(Date.now() / 1000 - n * 86_400);
     try {
       const jobs: Array<[string, string, string | number]> = [
         ["rate_limits", "DELETE FROM rate_limits WHERE window_start < ?", daysAgo(2)],
@@ -3134,14 +3219,21 @@ export default {
         ["events", "DELETE FROM events WHERE created_at < ?", daysAgo(90)],
         ["login_logs", "DELETE FROM login_logs WHERE created_at < ?", daysAgo(180)],
         ["telegram_messages", "DELETE FROM telegram_messages WHERE delivered = 1 AND created_at < ?", daysAgo(14)],
-        ["telegram_update_dedupe", "DELETE FROM telegram_update_dedupe WHERE created_at < ?", epochAgo(2)],
       ];
       const results: Record<string, number> = {};
+      const failed: string[] = [];
       for (const [name, sql, param] of jobs) {
-        const r = await env.DB.prepare(sql).bind(param).run();
-        results[name] = r.meta.changes ?? 0;
+        // One broken statement must not skip the rest of the sweep.
+        try {
+          const r = await env.DB.prepare(sql).bind(param).run();
+          results[name] = r.meta.changes ?? 0;
+        } catch (e) {
+          results[name] = -1;
+          failed.push(name);
+          logJson("warn", "retention_job_failed", { job: name, err: String(e) });
+        }
       }
-      logJson("info", "retention_sweep", results);
+      logJson("info", "retention_sweep", { ...results, failed: failed.length });
     } catch (e) {
       logJson("error", "retention_sweep_failed", { err: String(e) });
     }

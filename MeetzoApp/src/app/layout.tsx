@@ -22,7 +22,7 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
