@@ -421,7 +421,9 @@
     "passport": "Глобальный паспорт",
     "passportDesc": "Знакомьтесь по всему миру без границ",
     "weeklySuperLikes": "5 суперлайков в неделю",
-    "weeklySuperLikesDesc": "5 VIP-суперлайков, обновляются каждую неделю"
+    "weeklySuperLikesDesc": "5 VIP-суперлайков, обновляются каждую неделю",
+    "storeBilling": "Безопасная оплата через Google Play / App Store.",
+    "restorePurchases": "Восстановить покупки"
   },
   "auth": {
     "meetSomeone": "Познакомься с кем-то",

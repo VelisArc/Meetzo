@@ -421,7 +421,9 @@
     "passport": "Passaporto globale",
     "passportDesc": "Trova match ovunque nel mondo senza confini",
     "weeklySuperLikes": "5 Super Like settimanali",
-    "weeklySuperLikesDesc": "5 Super Like VIP rinnovati ogni settimana"
+    "weeklySuperLikesDesc": "5 Super Like VIP rinnovati ogni settimana",
+    "storeBilling": "Pagamento sicuro tramite Google Play / App Store.",
+    "restorePurchases": "Ripristina acquisti"
   },
   "auth": {
     "meetSomeone": "Incontra qualcuno",

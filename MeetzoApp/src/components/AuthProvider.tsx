@@ -10,6 +10,7 @@ import { createDefaultProfile, type UserProfile } from "@/types/profile";
 import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys } from "@/lib/database";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications } from "@/lib/push";
+import { configureNativeIap } from "@/lib/iap";
 import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
@@ -303,6 +304,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Publish the device's E2EE public key. The private half never
             // leaves localStorage; idempotent and safe to call per login.
             void ensureE2EEKeys(firebaseUser.uid, activeProfile.publicKey).catch(() => {});
+
+            // Attach store purchases to this account. No-op on web or until
+            // the RevenueCat keys are configured.
+            void configureNativeIap(firebaseUser.uid).catch(() => {});
 
             // Persist the Firebase email so the admin console can reach users.
             if (firebaseUser.email && activeProfile.email !== firebaseUser.email) {

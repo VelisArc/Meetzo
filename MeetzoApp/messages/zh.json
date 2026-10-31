@@ -421,7 +421,9 @@
     "passport": "全球通行证",
     "passportDesc": "跨越边界，与全球用户匹配",
     "weeklySuperLikes": "每周 5 个超级喜欢",
-    "weeklySuperLikesDesc": "每周刷新 5 个 VIP 超级喜欢"
+    "weeklySuperLikesDesc": "每周刷新 5 个 VIP 超级喜欢",
+    "storeBilling": "通过 Google Play / App Store 安全结算。",
+    "restorePurchases": "恢复购买"
   },
   "auth": {
     "meetSomeone": "遇见一个人",

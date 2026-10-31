@@ -421,7 +421,9 @@
     "passport": "Küresel Pasaport",
     "passportDesc": "Sınır olmadan dünyanın her yerinde eşleş",
     "weeklySuperLikes": "Haftada 5 Süper Beğeni",
-    "weeklySuperLikesDesc": "Her hafta yenilenen 5 VIP Süper Beğeni"
+    "weeklySuperLikesDesc": "Her hafta yenilenen 5 VIP Süper Beğeni",
+    "storeBilling": "Google Play / App Store üzerinden güvenli ödeme.",
+    "restorePurchases": "Satın alımları geri yükle"
   },
   "auth": {
     "meetSomeone": "Biriyle tanış",

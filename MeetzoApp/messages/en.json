@@ -421,7 +421,9 @@
     "passport": "Global Passport",
     "passportDesc": "Match anywhere worldwide without borders",
     "weeklySuperLikes": "5 Weekly Super Likes",
-    "weeklySuperLikesDesc": "5 VIP Super Likes refreshed every week"
+    "weeklySuperLikesDesc": "5 VIP Super Likes refreshed every week",
+    "storeBilling": "Secure billing through Google Play / App Store.",
+    "restorePurchases": "Restore purchases"
   },
   "auth": {
     "meetSomeone": "Meet someone",

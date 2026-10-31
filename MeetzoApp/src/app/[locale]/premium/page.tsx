@@ -6,9 +6,10 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2, Sparkles, MessageSquareHeart, Globe } from "lucide-react";
-import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID } from "@/lib/plans";
+import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
+import { isNativeIapConfigured, purchaseNativePlan, restoreNativePurchases } from "@/lib/iap";
 
 interface RazorpayInstance {
   open: () => void;
@@ -104,12 +105,51 @@ export default function PremiumPage() {
     ));
   }, [profile?.boostActive, profile?.boostExpiresAt]);
 
+  // Store purchases are granted by the RevenueCat webhook, which can land a
+  // few seconds after the sheet closes. Poll briefly so the UI reflects it.
+  const waitForNativeEntitlement = async (uid: string, expectPremium: boolean): Promise<boolean> => {
+    let refreshed = false;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        const fresh = await getProfile(uid, true);
+        if (fresh) {
+          setProfile(fresh);
+          refreshed = true;
+          if (!expectPremium || isPremiumActive(fresh)) return true;
+        }
+      } catch {
+        // Keep polling; the webhook may still be in flight.
+      }
+    }
+    return refreshed;
+  };
+
   const handleSubscribe = async () => {
     if (!user) return;
     setProcessing(true);
     setCheckoutError(null);
     setPurchaseSuccessMsg(null);
     try {
+      // Native shells must use Google Play / App Store billing for digital
+      // goods. RevenueCat grants the entitlement through /api/billing/revenuecat.
+      if (isNativeIapConfigured()) {
+        const storeResult = await purchaseNativePlan(selectedPlan);
+        if (storeResult.status === "purchased") {
+          await waitForNativeEntitlement(user.uid, true);
+          setPurchaseSuccessMsg(`🎉 ${t("premiumActivated")}`);
+          setProcessing(false);
+          return;
+        }
+        if (storeResult.status === "cancelled") {
+          setProcessing(false);
+          return;
+        }
+        setCheckoutError(storeResult.message || t("paymentFailed"));
+        setProcessing(false);
+        return;
+      }
+
       const isGatewayLoaded = await loadRazorpayScript();
       if (!isGatewayLoaded || !window.Razorpay) {
         setCheckoutError(t("gatewayLoading"));
@@ -214,6 +254,18 @@ export default function PremiumPage() {
     setCheckoutError(null);
     setPurchaseSuccessMsg(null);
     try {
+      if (isNativeIapConfigured()) {
+        const storeResult = await purchaseNativePlan(packId);
+        if (storeResult.status === "purchased") {
+          await waitForNativeEntitlement(user.uid, false);
+          setPurchaseSuccessMsg(`🎉 ${t("packAdded", { plan: t(`plans.${packId}`) })}`);
+        } else if (storeResult.status !== "cancelled") {
+          setCheckoutError(t("paymentFailed"));
+        }
+        setPurchasingPackId(null);
+        return;
+      }
+
       const isGatewayLoaded = await loadRazorpayScript();
       if (!isGatewayLoaded || !window.Razorpay) {
         setCheckoutError(t("gatewayLoading"));
@@ -506,8 +558,26 @@ export default function PremiumPage() {
         </button>
 
         <p className="mt-3 text-center text-xs text-primary-muted">
-          {t("securePayment")}
+          {isNativeIapConfigured() ? t("storeBilling") : t("securePayment")}
         </p>
+
+        {isNativeIapConfigured() && (
+          <button
+            onClick={async () => {
+              if (!user) return;
+              const restored = await restoreNativePurchases();
+              if (restored.status === "purchased") {
+                const entitled = await waitForNativeEntitlement(user.uid, true);
+                if (entitled) setPurchaseSuccessMsg(`🎉 ${t("premiumActivated")}`);
+              } else if (restored.status !== "cancelled") {
+                setCheckoutError(t("paymentFailed"));
+              }
+            }}
+            className="mt-3 mx-auto block text-xs font-semibold text-primary-muted underline underline-offset-2 hover:text-primary"
+          >
+            {t("restorePurchases")}
+          </button>
+        )}
 
         {/* Feature Comparison Matrix */}
         <div className="mt-12 p-6 bg-white border border-primary/10 rounded-3xl shadow-xs">

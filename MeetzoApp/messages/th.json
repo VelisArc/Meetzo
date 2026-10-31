@@ -421,7 +421,9 @@
     "passport": "พาสปอร์ตทั่วโลก",
     "passportDesc": "จับคู่ได้ทุกที่ทั่วโลกโดยไม่มีพรมแดน",
     "weeklySuperLikes": "5 ซูเปอร์ไลก์รายสัปดาห์",
-    "weeklySuperLikesDesc": "5 ซูเปอร์ไลก์ VIP ที่รีเฟรชทุกสัปดาห์"
+    "weeklySuperLikesDesc": "5 ซูเปอร์ไลก์ VIP ที่รีเฟรชทุกสัปดาห์",
+    "storeBilling": "ชำระเงินอย่างปลอดภัยผ่าน Google Play / App Store",
+    "restorePurchases": "กู้คืนการซื้อ"
   },
   "auth": {
     "meetSomeone": "พบกับใครสักคน",

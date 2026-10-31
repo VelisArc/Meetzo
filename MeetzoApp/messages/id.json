@@ -421,7 +421,9 @@
     "passport": "Paspor Global",
     "passportDesc": "Cocok di mana saja tanpa batas",
     "weeklySuperLikes": "5 Super Like mingguan",
-    "weeklySuperLikesDesc": "5 Super Like VIP diperbarui setiap minggu"
+    "weeklySuperLikesDesc": "5 Super Like VIP diperbarui setiap minggu",
+    "storeBilling": "Pembayaran aman melalui Google Play / App Store.",
+    "restorePurchases": "Pulihkan pembelian"
   },
   "auth": {
     "meetSomeone": "Temui seseorang",

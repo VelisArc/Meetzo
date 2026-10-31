@@ -1,0 +1,105 @@
+"use client";
+
+/**
+ * Native in-app purchases (Google Play / App Store) via RevenueCat.
+ *
+ * Digital goods sold inside the Android/iOS shell must use the store's own
+ * billing, not Razorpay. The SDK is configured with the Firebase uid as the
+ * RevenueCat app user id, so the existing `/api/billing/revenuecat` webhook can
+ * grant premium server-side. Until the store keys and products are configured
+ * the helpers report `unavailable`, and the premium page keeps its existing
+ * web checkout.
+ */
+
+import { Capacitor } from "@capacitor/core";
+import { Purchases } from "@revenuecat/purchases-capacitor";
+
+export type NativeIapStatus = "purchased" | "cancelled" | "unavailable" | "error";
+
+export interface NativeIapResult {
+  status: NativeIapStatus;
+  productId?: string;
+  message?: string;
+}
+
+const ANDROID_KEY = process.env.NEXT_PUBLIC_REVENUECAT_ANDROID_KEY || "";
+const IOS_KEY = process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY || "";
+
+let configuredForUid: string | null = null;
+
+export function isNativeStore(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
+function storeKey(): string {
+  if (!isNativeStore()) return "";
+  return Capacitor.getPlatform() === "ios" ? IOS_KEY : ANDROID_KEY;
+}
+
+/** True when running inside the app shell with a store key compiled in. */
+export function isNativeIapConfigured(): boolean {
+  return Boolean(storeKey());
+}
+
+/** Configures the SDK once per signed-in uid. Best-effort, never throws. */
+export async function configureNativeIap(uid: string): Promise<boolean> {
+  const apiKey = storeKey();
+  if (!apiKey || !uid) return false;
+  if (configuredForUid === uid) return true;
+  try {
+    await Purchases.configure({ apiKey, appUserID: uid });
+    configuredForUid = uid;
+    // Flush any purchases completed while the app was offline.
+    await Purchases.syncPurchases().catch(() => {});
+    return true;
+  } catch (err) {
+    console.warn("[iap] configure failed:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+/** RevenueCat product identifiers are the same plan ids used everywhere else. */
+export async function purchaseNativePlan(planId: string): Promise<NativeIapResult> {
+  if (!isNativeIapConfigured()) return { status: "unavailable" };
+  try {
+    const offerings = await Purchases.getOfferings();
+    const packages = offerings.current?.availablePackages ?? [];
+    const match = packages.find((pkg) => pkg.product.identifier === planId);
+    if (!match) {
+      return { status: "unavailable", message: "This plan is not available in the store yet." };
+    }
+    const result = await Purchases.purchasePackage({ aPackage: match });
+    return { status: "purchased", productId: result.productIdentifier };
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : "";
+    const cancelled =
+      (err && typeof err === "object" && "userCancelled" in err && Boolean((err as { userCancelled?: unknown }).userCancelled)) ||
+      code === "1"; // PURCHASE_CANCELLED_ERROR
+    if (cancelled) return { status: "cancelled" };
+    return {
+      status: "error",
+      message: err instanceof Error ? err.message : "Store purchase failed.",
+    };
+  }
+}
+
+/** Restores purchases and lets the webhook re-assert the entitlement. */
+export async function restoreNativePurchases(): Promise<NativeIapResult> {
+  if (!isNativeIapConfigured()) return { status: "unavailable" };
+  try {
+    await Purchases.restorePurchases();
+    return { status: "purchased" };
+  } catch (err) {
+    return {
+      status: "error",
+      message: err instanceof Error ? err.message : "Restore failed.",
+    };
+  }
+}

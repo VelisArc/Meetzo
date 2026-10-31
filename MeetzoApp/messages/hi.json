@@ -421,7 +421,9 @@
     "passport": "ग्लोबल पासपोर्ट",
     "passportDesc": "बिना सीमाओं के दुनिया भर में मैच करें",
     "weeklySuperLikes": "5 साप्ताहिक सुपर लाइक्स",
-    "weeklySuperLikesDesc": "हर सप्ताह रीफ़्रेश होने वाले 5 VIP सुपर लाइक्स"
+    "weeklySuperLikesDesc": "हर सप्ताह रीफ़्रेश होने वाले 5 VIP सुपर लाइक्स",
+    "storeBilling": "Google Play / App Store के माध्यम से सुरक्षित बिलिंग।",
+    "restorePurchases": "खरीदारी पुनर्स्थापित करें"
   },
   "auth": {
     "meetSomeone": "किसी से मिलें",

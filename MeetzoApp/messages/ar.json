@@ -421,7 +421,9 @@
     "passport": "جواز عالمي",
     "passportDesc": "تطابق في أي مكان بالعالم بلا حدود",
     "weeklySuperLikes": "5 إعجابات خارقة أسبوعية",
-    "weeklySuperLikesDesc": "5 إعجابات VIP تُجدد كل أسبوع"
+    "weeklySuperLikesDesc": "5 إعجابات VIP تُجدد كل أسبوع",
+    "storeBilling": "فوترة آمنة عبر Google Play / متجر التطبيقات.",
+    "restorePurchases": "استعادة المشتريات"
   },
   "auth": {
     "meetSomeone": "قابل شخصًا",

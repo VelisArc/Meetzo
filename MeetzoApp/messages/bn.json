@@ -421,7 +421,9 @@
     "passport": "গ্লোবাল পাসপোর্ট",
     "passportDesc": "সীমানা ছাড়াই বিশ্বজুড়ে ম্যাচ",
     "weeklySuperLikes": "সাপ্তাহিক ৫টি সুপার লাইক",
-    "weeklySuperLikesDesc": "প্রতি সপ্তাহে নবায়ন করা ৫টি VIP সুপার লাইক"
+    "weeklySuperLikesDesc": "প্রতি সপ্তাহে নবায়ন করা ৫টি VIP সুপার লাইক",
+    "storeBilling": "Google Play / App Store-এর মাধ্যমে নিরাপদ বিলিং।",
+    "restorePurchases": "কেনাকাটা পুনরুদ্ধার করুন"
   },
   "auth": {
     "meetSomeone": "কারো সাথে দেখা করুন",

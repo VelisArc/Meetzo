@@ -421,7 +421,9 @@
     "passport": "グローバルパスポート",
     "passportDesc": "国境を越えて世界中でマッチ",
     "weeklySuperLikes": "毎週5つのスーパーいいね",
-    "weeklySuperLikesDesc": "毎週更新される5つのVIPスーパーいいね"
+    "weeklySuperLikesDesc": "毎週更新される5つのVIPスーパーいいね",
+    "storeBilling": "Google Play / App Store による安全な決済。",
+    "restorePurchases": "購入を復元"
   },
   "auth": {
     "meetSomeone": "誰かと出会う",

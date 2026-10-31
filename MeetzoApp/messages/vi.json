@@ -421,7 +421,9 @@
     "passport": "Hộ chiếu toàn cầu",
     "passportDesc": "Ghép đôi khắp thế giới không biên giới",
     "weeklySuperLikes": "5 lượt siêu thích hàng tuần",
-    "weeklySuperLikesDesc": "5 lượt siêu thích VIP làm mới mỗi tuần"
+    "weeklySuperLikesDesc": "5 lượt siêu thích VIP làm mới mỗi tuần",
+    "storeBilling": "Thanh toán an toàn qua Google Play / App Store.",
+    "restorePurchases": "Khôi phục giao dịch"
   },
   "auth": {
     "meetSomeone": "Gặp gỡ một người",

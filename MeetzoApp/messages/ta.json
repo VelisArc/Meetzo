@@ -421,7 +421,9 @@
     "passport": "உலகளாவிய பாஸ்போர்ட்",
     "passportDesc": "எல்லைகள் இல்லாமல் உலகெங்கும் பொருந்துங்கள்",
     "weeklySuperLikes": "5 வாராந்திர சூப்பர் லைக்குகள்",
-    "weeklySuperLikesDesc": "ஒவ்வொரு வாரமும் புதுப்பிக்கப்படும் 5 VIP சூப்பர் லைக்குகள்"
+    "weeklySuperLikesDesc": "ஒவ்வொரு வாரமும் புதுப்பிக்கப்படும் 5 VIP சூப்பர் லைக்குகள்",
+    "storeBilling": "Google Play / App Store வழியாக பாதுகாப்பான பில்லிங்.",
+    "restorePurchases": "வாங்குதல்களை மீட்டமை"
   },
   "auth": {
     "meetSomeone": "ஒருவரைச் சந்திக்கவும்",

@@ -421,7 +421,9 @@
     "passport": "عالمی پاسپورٹ",
     "passportDesc": "بغیر سرحدوں کے دنیا بھر میں میچ کریں",
     "weeklySuperLikes": "5 ہفتہ وار سپر لائکس",
-    "weeklySuperLikesDesc": "ہر ہفتے تازہ ہونے والے 5 VIP سپر لائکس"
+    "weeklySuperLikesDesc": "ہر ہفتے تازہ ہونے والے 5 VIP سپر لائکس",
+    "storeBilling": "Google Play / App Store کے ذریعے محفوظ بلنگ۔",
+    "restorePurchases": "خریداریاں بحال کریں"
   },
   "auth": {
     "meetSomeone": "کسی سے ملیں",
