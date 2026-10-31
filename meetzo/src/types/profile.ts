@@ -77,6 +77,8 @@ export interface UserProfile {
   referredBy: string | null;
   fcmToken: string | null;
   pushSubscription: string | null;
+  /** Public half of the device's E2EE key pair (private key never leaves the device). */
+  publicKey?: string | null;
   smoking: SmokingOption;
   drinking: DrinkingOption;
   exercise: ExerciseOption;

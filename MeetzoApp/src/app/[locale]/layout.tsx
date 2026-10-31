@@ -11,6 +11,7 @@ import TopBar from "@/components/TopBar";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 import MainLayoutWrapper from "@/components/MainLayoutWrapper";
 import ClientOnly from "@/components/ClientOnly";
+import LocaleHtmlAttributes from "@/components/LocaleHtmlAttributes";
 import { routing } from "@/i18n/routing";
 
 export function generateStaticParams() {
@@ -32,6 +33,7 @@ export default async function LocaleLayout({
 
   return (
     <ClientOnly>
+      <LocaleHtmlAttributes locale={locale} />
       <NextIntlClientProvider>
         <AuthProvider>
           <OnboardingProvider>

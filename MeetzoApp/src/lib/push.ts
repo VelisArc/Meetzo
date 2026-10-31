@@ -22,7 +22,6 @@ let lastSyncedFcmToken: string | null = null;
 export async function registerForPushNotifications(uid: string): Promise<void> {
   if (typeof window === "undefined" || !uid) return;
   if (isPushRegisteredForUid === uid) return;
-  isPushRegisteredForUid = uid;
 
   try {
     if (Capacitor.isNativePlatform()) {
@@ -101,6 +100,9 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
 
       if (permStatus.receive === "granted") {
         await PushNotifications.register();
+        // Only mark as done once registration was actually requested; a denied
+        // permission must be retryable from Settings.
+        isPushRegisteredForUid = uid;
       }
       return;
     }
@@ -127,7 +129,10 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
 
     const json = JSON.stringify(subscription.toJSON());
     await updateProfile(uid, { pushSubscription: json }).catch(() => {});
+    isPushRegisteredForUid = uid;
   } catch {
-    // Notifications are best-effort
+    // Notifications are best-effort; allow a later retry (e.g. after the
+    // user grants permission in system settings).
+    isPushRegisteredForUid = null;
   }
 }

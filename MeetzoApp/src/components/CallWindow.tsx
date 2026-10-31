@@ -56,6 +56,10 @@ export default function CallWindow({
   const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
 
   const endedRef = useRef(false);
+  const callStartTimeRef = useRef(callStartTime);
+  useEffect(() => {
+    callStartTimeRef.current = callStartTime;
+  }, [callStartTime]);
   const cleanup = useCallback(() => {
     // Idempotent: a partner end_call and the local End button can race.
     if (endedRef.current) return;
@@ -73,8 +77,8 @@ export default function CallWindow({
     
     // Only the caller sends the call record to avoid duplicates
     if (!isIncoming && callType) {
-      const duration = callStartTime ? Math.floor((Date.now() - callStartTime) / 1000) : 0;
-      const status = callStartTime ? "completed" : "missed"; // missed or declined
+      const duration = callStartTimeRef.current ? Math.floor((Date.now() - callStartTimeRef.current) / 1000) : 0;
+      const status = callStartTimeRef.current ? "completed" : "missed"; // missed or declined
       onCallRecord({
         type: "call_record",
         callType,
@@ -84,7 +88,7 @@ export default function CallWindow({
     }
 
     onEndCall();
-  }, [onEndCall, isIncoming, callType, callStartTime, onCallRecord]);
+  }, [onEndCall, isIncoming, callType, onCallRecord]);
 
   const toggleMute = () => {
     if (localStream.current) {

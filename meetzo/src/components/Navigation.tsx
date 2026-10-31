@@ -149,7 +149,7 @@ export default function Navigation() {
                           <span className="block text-[13px] font-bold text-primary">Super Like</span>
                           <span className="block truncate text-[10px] text-primary-muted">
                             {isPremiumActive(profile)
-                              ? `${profile?.superLikesRemaining ?? 5} / 5 left · Resets weekly`
+                              ? `${profile?.superLikesRemaining ?? 0} / 5 left · Resets weekly`
                               : "Premium only · Tap to unlock"}
                           </span>
                         </span>

@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           from: process.env.OTP_FROM_EMAIL || "Meetzo <no-reply@meetzo.online>",
           to: [email],

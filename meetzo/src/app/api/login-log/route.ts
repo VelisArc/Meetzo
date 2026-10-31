@@ -127,6 +127,7 @@ export async function POST(req: NextRequest) {
       await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(8_000),
         body: JSON.stringify({
           from: RESEND_FROM,
           to: [email],

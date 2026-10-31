@@ -1,0 +1,216 @@
+"use client";
+
+const ALGORITHM = "RSA-OAEP";
+const HASH = "SHA-256";
+const AES_ALGORITHM = "AES-GCM";
+const AES_KEY_LENGTH = 256;
+
+export interface KeyPair {
+  publicKey: string;
+  privateKey: string;
+}
+
+export async function generateKeyPair(): Promise<KeyPair> {
+  const keyPair = await crypto.subtle.generateKey(
+    {
+      name: ALGORITHM,
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: HASH,
+    },
+    true,
+    ["encrypt", "decrypt"]
+  );
+
+  const publicKeyExported = await crypto.subtle.exportKey("spki", keyPair.publicKey);
+  const privateKeyExported = await crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
+
+  return {
+    publicKey: btoa(String.fromCharCode(...new Uint8Array(publicKeyExported))),
+    privateKey: btoa(String.fromCharCode(...new Uint8Array(privateKeyExported))),
+  };
+}
+
+function b64ToUint8(b64: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(b64);
+  const buf = new ArrayBuffer(bin.length);
+  const out = new Uint8Array(buf);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+export async function encryptMessage(
+  plaintext: string,
+  recipientPublicKeyBase64: string,
+  senderPublicKeyBase64?: string
+): Promise<{ encryptedContent: string; encryptedKey: string; iv: string }> {
+  const aesKey = await crypto.subtle.generateKey(
+    { name: AES_ALGORITHM, length: AES_KEY_LENGTH },
+    true,
+    ["encrypt", "decrypt"]
+  );
+
+  const ivBuf = new ArrayBuffer(12);
+  const iv = crypto.getRandomValues(new Uint8Array(ivBuf));
+  const encoded = new TextEncoder().encode(plaintext);
+
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: AES_ALGORITHM, iv },
+    aesKey,
+    encoded
+  );
+
+  const rawAesKey = await crypto.subtle.exportKey("raw", aesKey);
+
+  const recipientBuffer = b64ToUint8(recipientPublicKeyBase64);
+  const recipientKey = await crypto.subtle.importKey(
+    "spki",
+    recipientBuffer,
+    { name: ALGORITHM, hash: HASH },
+    false,
+    ["encrypt"]
+  );
+
+  const encryptedKeyRecipient = await crypto.subtle.encrypt(
+    { name: ALGORITHM },
+    recipientKey,
+    rawAesKey
+  );
+  const recKeyB64 = btoa(String.fromCharCode(...new Uint8Array(encryptedKeyRecipient)));
+
+  let finalEncryptedKey = recKeyB64;
+
+  if (senderPublicKeyBase64) {
+    try {
+      const senderBuffer = b64ToUint8(senderPublicKeyBase64);
+      const senderKey = await crypto.subtle.importKey(
+        "spki",
+        senderBuffer,
+        { name: ALGORITHM, hash: HASH },
+        false,
+        ["encrypt"]
+      );
+      const encryptedKeySender = await crypto.subtle.encrypt(
+        { name: ALGORITHM },
+        senderKey,
+        rawAesKey
+      );
+      const sndKeyB64 = btoa(String.fromCharCode(...new Uint8Array(encryptedKeySender)));
+      finalEncryptedKey = JSON.stringify({ r: recKeyB64, s: sndKeyB64 });
+    } catch {
+      finalEncryptedKey = recKeyB64;
+    }
+  }
+
+  return {
+    encryptedContent: btoa(String.fromCharCode(...new Uint8Array(ciphertext))),
+    encryptedKey: finalEncryptedKey,
+    iv: btoa(String.fromCharCode(...new Uint8Array(iv.buffer))),
+  };
+}
+
+async function decryptAesKey(encryptedKeyBuffer: Uint8Array<ArrayBuffer>, privateKey: CryptoKey): Promise<CryptoKey> {
+  const rawAesKeyBuffer = await crypto.subtle.decrypt(
+    { name: ALGORITHM },
+    privateKey,
+    encryptedKeyBuffer
+  );
+
+  return await crypto.subtle.importKey(
+    "raw",
+    rawAesKeyBuffer,
+    { name: AES_ALGORITHM, length: AES_KEY_LENGTH },
+    false,
+    ["decrypt"]
+  );
+}
+
+export async function decryptMessage(
+  encryptedContent: string,
+  encryptedKey: string,
+  iv: string,
+  privateKeyBase64: string
+): Promise<string> {
+  const privateKeyBuffer = b64ToUint8(privateKeyBase64);
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8",
+    privateKeyBuffer,
+    { name: ALGORITHM, hash: HASH },
+    false,
+    ["decrypt"]
+  );
+
+  let candidateKeys: string[] = [];
+  try {
+    const parsed = JSON.parse(encryptedKey) as { r?: string; s?: string };
+    if (parsed && (parsed.r || parsed.s)) {
+      if (parsed.r) candidateKeys.push(parsed.r);
+      if (parsed.s) candidateKeys.push(parsed.s);
+    } else {
+      candidateKeys = [encryptedKey];
+    }
+  } catch {
+    candidateKeys = [encryptedKey];
+  }
+
+  let aesKey: CryptoKey | null = null;
+  let lastError: unknown = null;
+
+  for (const candidate of candidateKeys) {
+    try {
+      const buffer = b64ToUint8(candidate);
+      aesKey = await decryptAesKey(buffer, privateKey);
+      break;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+
+  if (!aesKey) {
+    throw lastError || new Error("Failed to decrypt AES key");
+  }
+
+  const ivBuffer = b64ToUint8(iv);
+  const ciphertextBuffer = b64ToUint8(encryptedContent);
+
+  const decrypted = await crypto.subtle.decrypt(
+    { name: AES_ALGORITHM, iv: ivBuffer },
+    aesKey,
+    ciphertextBuffer
+  );
+
+  return new TextDecoder().decode(decrypted);
+}
+
+const STORAGE_KEY = "meetzo_private_key";
+
+export function storePrivateKey(key: string, uid?: string): void {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(STORAGE_KEY, key);
+    if (uid) {
+      localStorage.setItem(`${STORAGE_KEY}_${uid}`, key);
+    }
+  }
+}
+
+export function getStoredPrivateKey(uid?: string): string | null {
+  if (typeof window !== "undefined") {
+    if (uid) {
+      const userKey = localStorage.getItem(`${STORAGE_KEY}_${uid}`);
+      if (userKey) return userKey;
+    }
+    return localStorage.getItem(STORAGE_KEY);
+  }
+  return null;
+}
+
+export function clearStoredPrivateKey(uid?: string): void {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem(STORAGE_KEY);
+    if (uid) {
+      localStorage.removeItem(`${STORAGE_KEY}_${uid}`);
+    }
+  }
+}

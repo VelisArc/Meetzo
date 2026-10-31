@@ -119,6 +119,13 @@ export async function logLogin(input: LoginLogInput): Promise<boolean> {
   return Boolean(res?.ok);
 }
 
+/** Purges all D1/R2 data for a uid. Returns false when the worker refused. */
+export async function deleteAccountDataInternal(uid: string): Promise<boolean> {
+  if (!uid) return false;
+  const res = await internalFetch("DELETE", `/api/internal/account/${encodeURIComponent(uid)}`);
+  return Boolean(res?.ok);
+}
+
 /** Resolves a display name for a uid (server-side push titles). */
 export async function getProfileName(uid: string): Promise<string | null> {
   if (!uid) return null;

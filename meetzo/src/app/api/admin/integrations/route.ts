@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyFirebaseToken } from "@/lib/server/verifyToken";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { corsPreflight } from "@/lib/server/cors";
+import { APP_VERSION } from "@/lib/version";
 
 export async function OPTIONS() {
   return corsPreflight("GET, OPTIONS");
@@ -19,8 +20,6 @@ const SOCKET_URL = (process.env.NEXT_PUBLIC_SOCKET_URL || "").replace(/\/+$/, ""
 // Public identifiers from cloudflare/api/wrangler.toml (not secrets).
 const CF_ACCOUNT_ID = "d8d855fbcdc9d4ffb4d0b7ba22c03fd1";
 const D1_DATABASE_ID = "e350751c-e5e5-4ae8-9ede-532674e66174";
-// Keep in sync with package.json / build.gradle.
-const APP_VERSION = "2.17.2";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

@@ -14,6 +14,8 @@ const CSP_POLICY = [
   "font-src 'self' https://fonts.gstatic.com https://checkout-static-next.razorpay.com",
   "img-src 'self' data: blob: https://*.r2.dev https://*.googleapis.com https://*.googleusercontent.com https://images.unsplash.com",
   "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.workers.dev https://*.workers.dev https://*.razorpay.com https://checkout.razorpay.com https://api.razorpay.com https://lumberjack.razorpay.com https://cdn.razorpay.com https://*.r2.dev wss://meetzo-chat-edge.gamermanoj1432.workers.dev https://apis.google.com https://*.firebaseapp.com https://accounts.google.com https://api.bigdatacloud.net https://nominatim.openstreetmap.org",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
   "frame-src 'self' https://*.razorpay.com https://checkout.razorpay.com https://api.razorpay.com https://*.firebaseapp.com https://accounts.google.com https://www.google.com",
   "object-src 'none'",
   "base-uri 'self'",
@@ -99,9 +101,15 @@ const nextConfig: NextConfig = {
         source: "/api/:path*",
         headers: [
           { key: "Access-Control-Allow-Origin", value: "*" },
-          { key: "Access-Control-Allow-Methods", value: "GET, POST, PUT, DELETE, OPTIONS" },
-          { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, x-forwarded-for" },
+          { key: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
+          { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, x-forwarded-for, X-Internal-Secret, x-internal-secret" },
         ],
+      },
+      {
+        // Auth-gated app routes must never be indexed, including their
+        // locale-prefixed variants (/en/admin, /hi/chat, …).
+        source: "/(.*)/(admin|chat|matches|profile|activity)(/.*)?",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       {
         source: "/(.*)",

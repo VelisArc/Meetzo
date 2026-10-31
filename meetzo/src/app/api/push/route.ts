@@ -105,6 +105,7 @@ export async function POST(req: NextRequest) {
       const q = new URLSearchParams({ matchId: effectiveMatchId, uid: fromUid, targetUid: toUid });
       const access = await fetch(`${API_URL}/api/internal/match-access?${q.toString()}`, {
         headers: { "x-internal-secret": INTERNAL_SECRET },
+        signal: AbortSignal.timeout(8_000),
       });
       const data = (await access.json().catch(() => null)) as { allowed?: boolean } | null;
       if (!data?.allowed) return NextResponse.json({ error: "Not your match" }, { status: 403 });
@@ -116,6 +117,7 @@ export async function POST(req: NextRequest) {
   try {
     const subRes = await fetch(`${API_URL}/api/internal/push-subscription/${encodeURIComponent(toUid)}`, {
       headers: { "x-internal-secret": INTERNAL_SECRET },
+      signal: AbortSignal.timeout(8_000),
     });
     if (!subRes.ok) {
       return NextResponse.json({ ok: true, skipped: "subscription lookup failed" });

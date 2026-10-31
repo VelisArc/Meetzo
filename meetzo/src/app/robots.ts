@@ -11,6 +11,13 @@ export default function robots(): MetadataRoute.Robots {
       disallow: [
         "/admin",
         "/api/",
+        // Localized private app routes (/en/admin, /hi/chat, …). A bare
+        // "/admin" rule does not cover the locale-prefixed variants.
+        "/*/admin",
+        "/*/chat",
+        "/*/matches",
+        "/*/profile",
+        "/*/activity",
       ],
     },
     sitemap: `${BASE_URL}/sitemap.xml`,

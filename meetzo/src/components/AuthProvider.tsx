@@ -13,6 +13,7 @@ import { registerForPushNotifications } from "@/lib/push";
 import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
+import { getApiUrl } from "@/lib/api";
 
 interface InAppNotification {
   matchId: string;
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const matchesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
   const pendingSignUpName = useRef<string | null>(null);
 
@@ -197,6 +199,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(firebaseUser);
       setAuthenticated(!!firebaseUser);
 
+      if (matchesPollRef.current) {
+        clearInterval(matchesPollRef.current);
+        matchesPollRef.current = null;
+      }
+
       if (unsubscribeMatches) {
         unsubscribeMatches();
         unsubscribeMatches = null;
@@ -215,6 +222,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } catch (tokenErr) {
             console.error("ID token fetch failed:", tokenErr);
           }
+
+          // New-device sign-in alert: record this session once, then let the
+          // server compare it with the stored history and email the owner if
+          // the device/IP actually changed.
+          try {
+            if (typeof sessionStorage !== "undefined" && !sessionStorage.getItem("meetzo_login_logged")) {
+              sessionStorage.setItem("meetzo_login_logged", "1");
+              const device = (typeof navigator !== "undefined" ? navigator.userAgent : "").slice(0, 200) || "Unknown device";
+              void firebaseUser.getIdToken().then((token) =>
+                fetch(getApiUrl("/api/login-log"), {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ device }),
+                }).then((res) => {
+                  if (!res.ok) sessionStorage.removeItem("meetzo_login_logged");
+                }).catch(() => {})
+              ).catch(() => {});
+            }
+          } catch { /* storage unavailable — skip the alert */ }
 
           // Fetch the profile, or create the default record on first sign-in.
           // createProfile keeps a local copy, so this only throws when the
@@ -300,6 +326,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setMatches(newMatches);
           });
 
+          // New matches arrive from the OTHER user's swipe, which has no
+          // realtime push to this device. A low-frequency poll keeps the
+          // conversation list (and its unread badges) fresh without a reload.
+          if (matchesPollRef.current) clearInterval(matchesPollRef.current);
+          matchesPollRef.current = setInterval(() => {
+            if (typeof document !== "undefined" && document.hidden) return;
+            void getMatches(firebaseUser.uid).then(setMatches).catch(() => {});
+          }, 60_000);
+
           // Keep the profile (and premium status) in sync with the database —
           // registered even when the first load failed so late data lands in
           // the UI automatically.
@@ -352,6 +387,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribe();
       if (unsubscribeMatches) unsubscribeMatches();
       if (unsubscribeProfile) unsubscribeProfile();
+      if (matchesPollRef.current) {
+        clearInterval(matchesPollRef.current);
+        matchesPollRef.current = null;
+      }
     };
   }, [setAuthenticated, setIdToken, setMatches, setProfile]);
 
@@ -416,6 +455,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOutUser = async () => {
     if (!auth) return;
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      // Detach push credentials from the departing account: on a shared
+      // device the next user must never receive this account's previews.
+      await updateProfileDb(uid, { pushSubscription: null, fcmToken: null }).catch(() => {});
+      try {
+        const registration = await navigator.serviceWorker?.getRegistration();
+        const subscription = await registration?.pushManager.getSubscription();
+        await subscription?.unsubscribe();
+      } catch {
+        // Best effort — the profile row was already cleared.
+      }
+    }
     await firebaseSignOut(auth);
     reset();
   };

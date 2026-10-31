@@ -36,7 +36,7 @@ export const SUBSCRIPTION_PLANS: BillingPlan[] = [
     type: "subscription",
     durationDays: 30,
     popular: true,
-    savings: "Best value weekly",
+    savings: "Best value",
     features: ["Unlimited likes", "See who liked you", "5 Super Likes weekly", "Advanced filters", "Verified badge", "Priority matching"],
   },
   {

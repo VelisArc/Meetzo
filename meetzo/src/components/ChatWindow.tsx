@@ -290,7 +290,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         return next;
       });
     }).catch(() => {});
-  }, [match.id]);
+  }, [match.id, currentUid]);
 
   useEffect(() => { refreshHistory(); }, [refreshHistory]);
 
@@ -454,6 +454,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       const message: ChatMessage = { id: messageId, matchId: match.id, senderUid: currentUid, content: payload, timestamp, read: false, status: "sending", replyTo: replyToId || null };
       setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
 
+      // The local bubble renders immediately; the backend persists and
+      // relays the same payload to the partner.
       const ack = await getChatSocket().sendMessage(match.id, partner.uid, payload, messageId, replyToId);
       setMessages((prev) => prev.map((m) => {
         if (m.id !== messageId) return m;

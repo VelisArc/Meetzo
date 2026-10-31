@@ -7,7 +7,7 @@
 //   • Pages → Network First with offline fallback
 // ---------------------------------------------------------------------------
 
-const CACHE_VERSION = "meetzo-v9";
+const CACHE_VERSION = "meetzo-v10";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -84,8 +84,31 @@ self.addEventListener("fetch", (event) => {
   }
 
   // ---- Pages: Network First with offline fallback ----
+  // Never persist authenticated app shells (profile, chat, matches, admin):
+  // their RSC payloads can contain personal data on a shared device.
+  if (!isCacheablePage(url.pathname)) {
+    event.respondWith(networkOnly(request));
+    return;
+  }
   event.respondWith(networkFirstWithFallback(request));
 });
+
+const PRIVATE_PAGE_PREFIXES = [
+  "/chat",
+  "/matches",
+  "/profile",
+  "/activity",
+  "/admin",
+];
+
+function isCacheablePage(pathname) {
+  // A localized private route is /<locale>/chat..., so check every segment
+  // that follows an optional two-letter locale prefix.
+  const withoutLocale = pathname.replace(/^\/[a-z]{2}(?=\/|$)/, "");
+  return !PRIVATE_PAGE_PREFIXES.some(
+    (prefix) => withoutLocale === prefix || withoutLocale.startsWith(`${prefix}/`)
+  );
+}
 
 // ---- Push notifications ----
 self.addEventListener("push", (event) => {

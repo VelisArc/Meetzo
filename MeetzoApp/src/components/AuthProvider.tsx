@@ -13,6 +13,8 @@ import { registerForPushNotifications } from "@/lib/push";
 import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
+import { getApiUrl } from "@/lib/api";
+import { ensureE2EEKeys } from "@/lib/e2ee";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
@@ -48,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const matchesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { profile: storeProfile, setProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
   const pendingSignUpName = useRef<string | null>(null);
 
@@ -220,6 +223,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(firebaseUser);
       setAuthenticated(!!firebaseUser);
 
+      if (matchesPollRef.current) {
+        clearInterval(matchesPollRef.current);
+        matchesPollRef.current = null;
+      }
+
       if (unsubscribeMatches) {
         unsubscribeMatches();
         unsubscribeMatches = null;
@@ -238,6 +246,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } catch (tokenErr) {
             console.error("ID token fetch failed:", tokenErr);
           }
+
+          // New-device sign-in alert (once per app session).
+          try {
+            if (typeof sessionStorage !== "undefined" && !sessionStorage.getItem("meetzo_login_logged")) {
+              sessionStorage.setItem("meetzo_login_logged", "1");
+              const device = (typeof navigator !== "undefined" ? navigator.userAgent : "").slice(0, 200) || "Unknown device";
+              void firebaseUser.getIdToken().then((token) =>
+                fetch(getApiUrl("/api/login-log"), {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ device }),
+                }).then((res) => {
+                  if (!res.ok) sessionStorage.removeItem("meetzo_login_logged");
+                }).catch(() => {})
+              ).catch(() => {});
+            }
+          } catch { /* storage unavailable — skip the alert */ }
 
           // Fetch the profile, or create the default record on first sign-in.
           // createProfile keeps a local copy, so this only throws when the
@@ -275,6 +300,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const activeProfile = profile;
           if (activeProfile) {
             setProfile(activeProfile);
+
+            // Publish the device's E2EE public key. The private half never
+            // leaves localStorage; idempotent and safe to call per login.
+            void ensureE2EEKeys(firebaseUser.uid, activeProfile.publicKey).catch(() => {});
 
             // Persist the Firebase email so the admin console can reach users.
             if (firebaseUser.email && activeProfile.email !== firebaseUser.email) {
@@ -322,6 +351,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           unsubscribeMatches = subscribeToMatches(firebaseUser.uid, (newMatches) => {
             setMatches(newMatches);
           });
+
+          // New matches come from the other user's swipe and have no push to
+          // this device — poll slowly so the list stays current.
+          if (matchesPollRef.current) clearInterval(matchesPollRef.current);
+          matchesPollRef.current = setInterval(() => {
+            if (typeof document !== "undefined" && document.hidden) return;
+            void getMatches(firebaseUser.uid).then(setMatches).catch(() => {});
+          }, 60_000);
 
           // Keep the profile (and premium status) in sync with the database —
           // registered even when the first load failed so late data lands in
@@ -375,6 +412,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribe();
       if (unsubscribeMatches) unsubscribeMatches();
       if (unsubscribeProfile) unsubscribeProfile();
+      if (matchesPollRef.current) {
+        clearInterval(matchesPollRef.current);
+        matchesPollRef.current = null;
+      }
     };
   }, [setAuthenticated, setIdToken, setMatches, setProfile]);
 
@@ -495,6 +536,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOutUser = async () => {
     if (!auth) return;
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      // Clear the device push credentials so the next account on this phone
+      // cannot receive the previous user's notification previews.
+      await updateProfileDb(uid, { pushSubscription: null, fcmToken: null }).catch(() => {});
+    }
     await firebaseSignOut(auth);
     reset();
   };

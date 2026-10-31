@@ -31,6 +31,15 @@ export default function PwaInstallPrompt() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    // Register the service worker for offline support and PWA installability.
+    // Push setup registers it again on demand; doing it here means the app
+    // still works offline when the user never grants notification permission.
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+        // Offline support is best-effort — never block the UI.
+      });
+    }
+
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;

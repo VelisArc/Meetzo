@@ -983,6 +983,46 @@ function recordTraffic(
 // Route handler
 // ---------------------------------------------------------------------------
 
+/**
+ * Purges every row owned by (or referencing) a uid, then the R2 photos.
+ * Shared by the authenticated DELETE /api/account route and the internal
+ * endpoint the web app uses so account deletion stays correct even when the
+ * client crashes mid-flow. Safe to call twice.
+ */
+async function purgeAccountData(env: Env, uid: string): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM messages WHERE match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?))").bind(uid),
+    env.DB.prepare("DELETE FROM messages WHERE sender_uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+    env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(uid, uid),
+    env.DB.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(uid, uid),
+    env.DB.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(uid, uid),
+    env.DB.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+    env.DB.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(uid, uid),
+    env.DB.prepare("DELETE FROM login_logs WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM events WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE ?").bind(`%${uid}`),
+    env.DB.prepare("DELETE FROM otps WHERE email IN (SELECT email FROM profiles WHERE uid = ?)").bind(uid),
+    env.DB.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    env.DB.prepare("DELETE FROM match_participants WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM feedback WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM payments WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid),
+    env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
+  ]);
+
+  // Photo cleanup is best-effort: a missing R2 object must never keep the
+  // account alive.
+  try {
+    const listed = await env.PHOTOS.list({ prefix: `${uid}/` });
+    if (listed.objects.length) {
+      await env.PHOTOS.delete(listed.objects.map((o) => o.key));
+    }
+  } catch (e) {
+    logJson("warn", "account_r2_cleanup_failed", { uid, err: String(e) });
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil?: (p: Promise<unknown>) => void } = {}): Promise<Response> {
     // Observability wrapper: attaches a correlation id and logs one
@@ -1107,8 +1147,15 @@ export default {
         // referral_code is one-time: it can only be set when currently empty.
         const existingCodeRow = await env.DB.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null }>().catch(() => null);
         for (const [k, v] of Object.entries(body)) {
-          if (v === undefined || v === null) continue;
           const sk = k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+          if (v === undefined) continue;
+          // Push credentials must be clearable on sign-out: otherwise the next
+          // account on a shared device keeps receiving the previous user's
+          // notification previews.
+          if (v === null) {
+            if (sk === "push_subscription" || sk === "fcm_token") snake[sk] = null;
+            continue;
+          }
           // Presence heartbeat: stamp SERVER time (never the client-supplied
           // value) — the only writer of this protected column.
           if (sk === "last_seen_at") {
@@ -1921,10 +1968,15 @@ export default {
         }
         // One row per from_uid (latest wins) so the same profile can never
         // appear twice in "who liked you" — legacy duplicates included.
+        // Blocked pairs and non-visible (banned/removed) accounts never show.
         const limit = clampLimit(url.searchParams.get("limit"), 500, 2000);
         const result = rows(await env.DB.prepare(
-          "SELECT * FROM likes WHERE id IN (SELECT MAX(id) FROM likes WHERE to_uid = ? AND from_uid != ? GROUP BY from_uid) ORDER BY created_at DESC LIMIT ?"
-        ).bind(auth.uid, auth.uid, limit).all());
+          "SELECT l.* FROM likes l " +
+          "JOIN profiles p ON p.uid = l.from_uid AND p.moderation_status = 'clear' " +
+          "WHERE l.id IN (SELECT MAX(id) FROM likes WHERE to_uid = ? AND from_uid != ? GROUP BY from_uid) " +
+          "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_uid = ? AND b.blocked_uid = l.from_uid) OR (b.blocker_uid = l.from_uid AND b.blocked_uid = ?)) " +
+          "ORDER BY l.created_at DESC LIMIT ?"
+        ).bind(auth.uid, auth.uid, auth.uid, auth.uid, limit).all());
         return json(result.map((r: Record<string, unknown>) => ({
           id: r.id, fromUid: r.from_uid, toUid: r.to_uid,
           createdAt: r.created_at, isSuperLike: Boolean(r.is_super_like),
@@ -2006,34 +2058,7 @@ export default {
         // Every delete runs in ONE batch, messages-by-match before the match
         // rows vanish, and the profile row goes last: a failure mid-way can
         // never leave a half-deleted account or orphan rows.
-        await env.DB.batch([
-          env.DB.prepare("DELETE FROM messages WHERE match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?))").bind(uid),
-          env.DB.prepare("DELETE FROM messages WHERE sender_uid = ?").bind(uid),
-          env.DB.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
-          env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(uid, uid),
-          env.DB.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(uid, uid),
-          env.DB.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(uid, uid),
-          env.DB.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
-          env.DB.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(uid, uid),
-          env.DB.prepare("DELETE FROM login_logs WHERE uid = ?").bind(uid),
-          env.DB.prepare("DELETE FROM events WHERE uid = ?").bind(uid),
-          env.DB.prepare("DELETE FROM rate_limits WHERE key LIKE ?").bind(`%${uid}`),
-          env.DB.prepare("DELETE FROM otps WHERE email IN (SELECT email FROM profiles WHERE uid = ?)").bind(uid),
-          env.DB.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
-          env.DB.prepare("DELETE FROM match_participants WHERE uid = ?").bind(uid),
-          env.DB.prepare("DELETE FROM feedback WHERE uid = ?").bind(uid),
-          env.DB.prepare("DELETE FROM payments WHERE uid = ?").bind(uid),
-          env.DB.prepare("DELETE FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid),
-          env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
-        ]);
-
-        // R2 cleanup is acknowledged work: failures are logged, never surfaced.
-        background((async () => {
-          const listed = await env.PHOTOS.list({ prefix: `${uid}/` });
-          if (listed.objects.length) {
-            await env.PHOTOS.delete(listed.objects.map((o) => o.key));
-          }
-        })(), "account-r2-cleanup");
+        await purgeAccountData(env, uid);
 
         logJson("info", "account_deleted", { uid });
         return json({ ok: true }, 200, origin);
@@ -2110,6 +2135,16 @@ export default {
         if (!uid) return err("uid required", 400, origin);
         const row = await env.DB.prepare("SELECT full_name FROM profiles WHERE uid = ?").bind(uid).first<{ full_name: string | null }>();
         return json({ name: row?.full_name || "" }, 200, origin);
+      }
+
+      // ── Internal: full account purge (used by the web delete route) ──
+      if (method === "DELETE" && path.startsWith("/api/internal/account/")) {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const uid = decodeURIComponent(path.slice("/api/internal/account/".length));
+        if (!uid) return err("uid required", 400, origin);
+        await purgeAccountData(env, uid);
+        logJson("info", "account_deleted_internal", { uid });
+        return json({ ok: true }, 200, origin);
       }
 
       // ── Internal: push subscription lookup (for web push sender) ───────
@@ -2411,12 +2446,16 @@ export default {
       if (method === "GET" && path === "/api/export") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
-        const [profile, matches, likes, views, reports] = await Promise.all([
+        const [profile, matches, likes, views, reports, payments, blocks, compliments, referrals] = await Promise.all([
           env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>(),
           env.DB.prepare("SELECT m.* FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ?").bind(auth.uid).all(),
           env.DB.prepare("SELECT * FROM likes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all(),
           env.DB.prepare("SELECT * FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid).all(),
           env.DB.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid).all(),
+          env.DB.prepare("SELECT * FROM payments WHERE uid = ?").bind(auth.uid).all(),
+          env.DB.prepare("SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(auth.uid, auth.uid).all(),
+          env.DB.prepare("SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all(),
+          env.DB.prepare("SELECT uid, full_name, referral_code, referred_by, created_at FROM profiles WHERE uid = ? OR referred_by = ?").bind(auth.uid, auth.uid).all(),
         ]);
         return json({
           exportedAt: new Date().toISOString(),
@@ -2425,7 +2464,11 @@ export default {
           likes: rows(likes),
           profileViews: rows(views),
           reports: rows(reports),
-          note: "Chat messages are end-to-end encrypted and cannot be exported.",
+          payments: rows(payments),
+          blocks: rows(blocks),
+          compliments: rows(compliments),
+          referrals: rows(referrals),
+          note: "Chat history is not included in this export.",
         }, 200, origin);
       }
 

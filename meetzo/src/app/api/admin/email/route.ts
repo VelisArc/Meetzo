@@ -145,6 +145,7 @@ export async function POST(req: Request) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${RESEND_API_KEY}`,
         },
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({
           from: RESEND_FROM,
           to: chunk[0],
@@ -174,6 +175,7 @@ export async function POST(req: Request) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${RESEND_API_KEY}`,
         },
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify(batchPayload),
       });
 
@@ -190,6 +192,7 @@ export async function POST(req: Request) {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${RESEND_API_KEY}`,
               },
+              signal: AbortSignal.timeout(15_000),
               body: JSON.stringify({
                 from: RESEND_FROM,
                 to: toEmail,

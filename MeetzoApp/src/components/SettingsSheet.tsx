@@ -8,7 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { routing } from "@/i18n/routing";
 import {
-  updateProfile, getBlockedUsers, unblockUser, deleteAccountData,
+  updateProfile, getBlockedUsers, unblockUser,
   type BlockedUser,
 } from "@/lib/database";
 
@@ -17,6 +17,7 @@ import { disconnectSocket } from "@/lib/socket";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
 import { getApiUrl } from "@/lib/api";
+import { APP_VERSION } from "@/lib/version";
 import { openExternal, openPolicy } from "@/lib/external";
 import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
@@ -327,27 +328,19 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleting(true);
     setDeleteError(null);
     try {
-      // 1. Wipe all profile, matches, messages, likes, and photos from Cloudflare D1 & R2
-      await deleteAccountData(user.uid);
-
-      // 2. Remove Firebase Auth user record (client SDK first, server fallback)
-      try {
-        if (typeof user.delete === "function") {
-          await user.delete();
-        }
-      } catch {
-        try {
-          const idToken = await user.getIdToken(true);
-          await fetch(getApiUrl("/api/account/delete"), {
-            method: "POST",
-            headers: { Authorization: `Bearer ${idToken}` },
-          });
-        } catch {
-          // Best effort for auth record since database is already 100% purged
-        }
+      // One server-side call: token verification, D1/R2 purge and the
+      // Firebase auth record are handled atomically-ish by the web route.
+      const idToken = await user.getIdToken(true);
+      const res = await fetch(getApiUrl("/api/account/delete"), {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "Delete failed");
       }
 
-      // 3. Clean local state and redirect to auth
+      // Clean local state and redirect to auth
       clearPendingProfile(user.uid);
       disconnectSocket();
       await signOut();
@@ -611,7 +604,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
-          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v2.17.2</p>
+          <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v{APP_VERSION}</p>
         </div>
 
         <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />

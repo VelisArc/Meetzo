@@ -825,7 +825,11 @@ export class ChatHub {
         let preview = content.slice(0, 250);
         try {
           const parsed = JSON.parse(content);
-          if (parsed && typeof parsed === "object" && typeof parsed.type === "string") {
+          if (parsed && parsed.e2ee === 1 && typeof parsed.c === "string") {
+            // Server-side ciphertext: the conversation-list preview must not
+            // show the raw envelope.
+            preview = "🔒 Encrypted message";
+          } else if (parsed && typeof parsed === "object" && typeof parsed.type === "string") {
             if (parsed.type === "image") {
               const caption = typeof parsed.caption === "string" ? parsed.caption.trim() : "";
               preview = caption ? `📷 ${caption}` : "📷 Photo";

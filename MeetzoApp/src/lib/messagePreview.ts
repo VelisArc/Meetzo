@@ -32,6 +32,16 @@ export type MessagePayload =
   | MessageCallRecordPayload
   | { type: string }
 
+function isEncryptedEnvelope(raw: string): boolean {
+  if (raw.charCodeAt(0) !== 123 /* { */) return false;
+  try {
+    const parsed = JSON.parse(raw) as { e2ee?: unknown; c?: unknown };
+    return parsed?.e2ee === 1 && typeof parsed.c === "string";
+  } catch {
+    return false;
+  }
+}
+
 function parsePayload(raw: string): MessagePayload | null {
   // Only treat text that decodes to a JSON *object* with a string `type` as a
   // structured payload. Plain text messages never reach the switch below.
@@ -58,6 +68,9 @@ export function formatCallDuration(seconds: number): string {
  */
 export function formatMessagePreview(raw?: string | null): string {
   if (!raw) return "";
+  // Ciphertext cannot be summarised client-side without the conversation's
+  // key; never leak the envelope JSON into the list.
+  if (isEncryptedEnvelope(raw)) return "🔒 Encrypted message";
   const payload = parsePayload(raw);
   if (!payload) return raw;
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { APP_VERSION } from "@/lib/version";
 
 /**
  * Health check endpoint — /api/health
@@ -117,7 +118,7 @@ export async function GET() {
   const response: HealthResponse = {
     status: overallStatus,
     timestamp: new Date().toISOString(),
-    version: process.env.npm_package_version || "1.0.0",
+    version: APP_VERSION,
     uptime: Math.floor((Date.now() - startTime) / 1000),
     services,
   };
