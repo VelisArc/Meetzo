@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "İşlem tamamlanamadı. Lütfen tekrar deneyin."
   },
   "activity": {
     "title": "Aktivite",
@@ -410,7 +411,9 @@
       "superLikes15": "15 doğrudan öncelikli Süper Beğeni",
       "boost1": "1x üst profil öne çıkarma (24s)",
       "boost5": "5x üst profil öne çıkarma",
-      "compliments5": "Eşleşmeden önce 5 doğrudan iltifat"
+      "compliments5": "Eşleşmeden önce 5 doğrudan iltifat",
+      "premiumBadge": "Premium rozet",
+      "boostIncluded": "24 saatlik profil öne çıkarma dahil"
     },
     "premiumActivated": "Premium üyelik başarıyla etkinleştirildi!",
     "packAdded": "\"{plan}\" paketi hesabına eklendi!",
@@ -423,7 +426,8 @@
     "weeklySuperLikes": "Haftada 5 Süper Beğeni",
     "weeklySuperLikesDesc": "Her hafta yenilenen 5 VIP Süper Beğeni",
     "storeBilling": "Google Play / App Store üzerinden güvenli ödeme.",
-    "restorePurchases": "Satın alımları geri yükle"
+    "restorePurchases": "Satın alımları geri yükle",
+    "storePending": "Satın alma alındı. Etkinleşmesi biraz sürebilir."
   },
   "auth": {
     "meetSomeone": "Biriyle tanış",

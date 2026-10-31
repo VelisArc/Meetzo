@@ -328,10 +328,14 @@ export default function DiscoverPage() {
   const swipeProfile = useCallback(async (target: UserProfile, action: "like" | "pass" | "super_like") => {
     if (!user) return;
 
-    // Super Likes are a Premium-only feature (5 per week + top-up packs):
-    // free users get an upsell instead of a swipe the server would reject.
-    if (action === "super_like" && !isPremiumActive(storeProfile)) {
-      showSwipeError("Super Likes are a Premium feature. Upgrade to unlock 5 Super Likes every week.");
+    // Super Likes are paid: Premium gets a weekly allowance, and top-up packs
+    // work for free accounts too, so only block when both are exhausted.
+    if (
+      action === "super_like" &&
+      !isPremiumActive(storeProfile) &&
+      (storeProfile?.superLikesRemaining ?? 0) <= 0
+    ) {
+      showSwipeError("Super Likes need a pack or Premium. Buy a top-up pack or upgrade for 5 every week.");
       setDetailProfile(null);
       return;
     }

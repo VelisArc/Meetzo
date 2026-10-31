@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "操作を完了できませんでした。もう一度お試しください。"
   },
   "activity": {
     "title": "アクティビティ",
@@ -410,7 +411,9 @@
       "superLikes15": "15の直接優先スーパーいいね",
       "boost1": "1x トッププロフィールブースト（24時間）",
       "boost5": "5x トッププロフィールブースト",
-      "compliments5": "マッチ前に5つの直接コンプリメント"
+      "compliments5": "マッチ前に5つの直接コンプリメント",
+      "premiumBadge": "プレミアムバッジ",
+      "boostIncluded": "24時間プロフィールブースト付き"
     },
     "premiumActivated": "プレミアム会員が正常に有効化されました！",
     "packAdded": "パック「{plan}」をアカウントに追加しました！",
@@ -423,7 +426,8 @@
     "weeklySuperLikes": "毎週5つのスーパーいいね",
     "weeklySuperLikesDesc": "毎週更新される5つのVIPスーパーいいね",
     "storeBilling": "Google Play / App Store による安全な決済。",
-    "restorePurchases": "購入を復元"
+    "restorePurchases": "購入を復元",
+    "storePending": "購入を受け付けました。有効化に少し時間がかかる場合があります。"
   },
   "auth": {
     "meetSomeone": "誰かと出会う",

@@ -17,8 +17,10 @@ import { disconnectSocket } from "@/lib/socket";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
 import { getApiUrl } from "@/lib/api";
+import { isPremiumActive } from "@/lib/plans";
 import { APP_VERSION } from "@/lib/version";
 import { openExternal, openPolicy } from "@/lib/external";
+import { saveLocale } from "@/lib/localePref";
 import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
@@ -93,6 +95,10 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const switchLang = (next: string) => {
     setLangOpen(false);
     if (next === locale) return;
+    saveLocale(next);
+    // Persist the choice on the profile: push notifications are rendered
+    // server-side and deep-link into the localized route.
+    if (user) void updateProfile(user.uid, { locale: next }).catch(() => {});
     router.replace(pathname, { locale: next });
   };
 
@@ -191,7 +197,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     updateStore({ notificationPrefs: next });
   };
 
-  const isPremium = profile?.planTier !== "free" && profile?.premiumStatus === "active";
+  const isPremium = isPremiumActive(profile);
   const isIncognito = !!profile?.incognito;
 
   const handleIncognito = () => {

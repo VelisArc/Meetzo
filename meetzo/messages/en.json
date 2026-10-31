@@ -190,7 +190,8 @@
     "unmatch": "Unmatch",
     "viewProfile": "View profile",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "Couldn't complete that action. Please try again."
   },
   "activity": {
     "title": "Activity",
@@ -410,7 +411,9 @@
       "superLikes15": "15 Direct Priority Super Likes",
       "boost1": "1x Top Profile Boost (24h)",
       "boost5": "5x Top Profile Boosts",
-      "compliments5": "5 Direct Compliments before Match"
+      "compliments5": "5 Direct Compliments before Match",
+      "premiumBadge": "Premium badge",
+      "boostIncluded": "24-hour profile boost included"
     },
     "premiumActivated": "Premium membership activated successfully!",
     "packAdded": "Pack \"{plan}\" added to your account!",
@@ -421,7 +424,8 @@
     "passport": "Global Passport",
     "passportDesc": "Match anywhere worldwide without borders",
     "weeklySuperLikes": "5 Weekly Super Likes",
-    "weeklySuperLikesDesc": "5 VIP Super Likes refreshed every week"
+    "weeklySuperLikesDesc": "5 VIP Super Likes refreshed every week",
+    "storePending": "Purchase received. It may take a moment to activate."
   },
   "auth": {
     "meetSomeone": "Meet someone",

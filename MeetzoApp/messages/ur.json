@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "یہ عمل مکمل نہیں ہو سکا۔ دوبارہ کوشش کریں۔"
   },
   "activity": {
     "title": "سرگرمی",
@@ -410,7 +411,9 @@
       "superLikes15": "15 براہ راست ترجیحی سپر لائکس",
       "boost1": "1x ٹاپ پروفائل بوسٹ (24 گھنٹے)",
       "boost5": "5x ٹاپ پروفائل بوسٹس",
-      "compliments5": "میچ سے پہلے 5 براہ راست تعریفیں"
+      "compliments5": "میچ سے پہلے 5 براہ راست تعریفیں",
+      "premiumBadge": "پریمیم بیج",
+      "boostIncluded": "24 گھنٹے کا پروفائل بوسٹ شامل"
     },
     "premiumActivated": "پریمیم ممبرشپ کامیابی سے فعال ہو گئی!",
     "packAdded": "پیک \"{plan}\" آپ کے اکاؤنٹ میں شامل ہو گیا!",
@@ -423,7 +426,8 @@
     "weeklySuperLikes": "5 ہفتہ وار سپر لائکس",
     "weeklySuperLikesDesc": "ہر ہفتے تازہ ہونے والے 5 VIP سپر لائکس",
     "storeBilling": "Google Play / App Store کے ذریعے محفوظ بلنگ۔",
-    "restorePurchases": "خریداریاں بحال کریں"
+    "restorePurchases": "خریداریاں بحال کریں",
+    "storePending": "خریداری موصول ہو گئی۔ فعال ہونے میں کچھ وقت لگ سکتا ہے۔"
   },
   "auth": {
     "meetSomeone": "کسی سے ملیں",

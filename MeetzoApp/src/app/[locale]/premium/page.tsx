@@ -133,6 +133,33 @@ export default function PremiumPage() {
     return refreshed;
   };
 
+  // Packs are fulfilled by the webhook too. Confirm the specific credit
+  // actually landed instead of declaring success on an unchanged profile.
+  const waitForPackCredit = async (uid: string, packId: string): Promise<boolean> => {
+    const credits = PLANS_BY_ID[packId]?.consumableCredits;
+    if (!credits) return false;
+    const beforeSuper = profile?.superLikesRemaining ?? 0;
+    const beforeCompliments = profile?.complimentsRemaining ?? 0;
+    const beforeBoost = profile?.boostExpiresAt ? new Date(profile.boostExpiresAt).getTime() : 0;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        const fresh = await getProfile(uid, true);
+        if (!fresh) continue;
+        setProfile(fresh);
+        if (credits.superLikes && (fresh.superLikesRemaining ?? 0) > beforeSuper) return true;
+        if (credits.compliments && (fresh.complimentsRemaining ?? 0) > beforeCompliments) return true;
+        if (credits.boosts) {
+          const expiry = fresh.boostExpiresAt ? new Date(fresh.boostExpiresAt).getTime() : 0;
+          if (expiry > beforeBoost) return true;
+        }
+      } catch {
+        // Keep polling; the webhook may still be in flight.
+      }
+    }
+    return false;
+  };
+
   const handleSubscribe = async () => {
     if (!user) return;
     setProcessing(true);
@@ -144,8 +171,8 @@ export default function PremiumPage() {
       if (isNativeIapConfigured()) {
         const storeResult = await purchaseNativePlan(selectedPlan);
         if (storeResult.status === "purchased") {
-          await waitForNativeEntitlement(user.uid, true);
-          setPurchaseSuccessMsg(`🎉 ${t("premiumActivated")}`);
+          const entitled = await waitForNativeEntitlement(user.uid, true);
+          setPurchaseSuccessMsg(entitled ? `🎉 ${t("premiumActivated")}` : t("storePending"));
           setProcessing(false);
           return;
         }
@@ -265,8 +292,12 @@ export default function PremiumPage() {
       if (isNativeIapConfigured()) {
         const storeResult = await purchaseNativePlan(packId);
         if (storeResult.status === "purchased") {
-          await waitForNativeEntitlement(user.uid, false);
-          setPurchaseSuccessMsg(`🎉 ${t("packAdded", { plan: t(`plans.${packId}`) })}`);
+          const credited = await waitForPackCredit(user.uid, packId);
+          setPurchaseSuccessMsg(
+            credited
+              ? `🎉 ${t("packAdded", { plan: t(`plans.${packId}`) })}`
+              : t("storePending")
+          );
         } else if (storeResult.status !== "cancelled") {
           setCheckoutError(t("paymentFailed"));
         }

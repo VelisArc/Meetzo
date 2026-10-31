@@ -9,6 +9,7 @@ import { useFiltersStore, FILTER_AGE_MAX, FILTER_AGE_MIN, FILTER_DISTANCE_MAX } 
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/components/AuthProvider";
+import { isPremiumActive } from "@/lib/plans";
 
 export default function TopBar() {
   const { profile } = useAppStore();
@@ -32,13 +33,15 @@ export default function TopBar() {
   // Super Like from the top bar: when already on Discover the deck reacts to
   // the custom event; from any other route we stash a flag and land on
   // Discover, which fires it as soon as the top card is ready.
-  const isSuperLikeUnlocked =
-    profile != null && profile.planTier !== "free" && profile.premiumStatus === "active";
+  // Super Likes come from the Premium weekly allowance or from top-up packs,
+  // which free accounts can buy too. Only block when both are exhausted.
+  const isPremiumNow = isPremiumActive(profile);
+  const isSuperLikeUnlocked = profile != null && (isPremiumNow || (profile.superLikesRemaining ?? 0) > 0);
 
   const handleSuperLikeFromMenu = () => {
     setLikesMenuOpen(false);
-    // Super Likes are Premium-only: send free users to the upgrade page
-    // instead of dispatching an intent the server now rejects.
+    // Nothing to send: offer the pack/Premium page instead of dispatching an
+    // intent the server rejects.
     if (!isSuperLikeUnlocked) {
       router.push("/premium");
       return;
@@ -88,7 +91,7 @@ export default function TopBar() {
             <Flame size={16} strokeWidth={2.5} fill="currentColor" />
             <span className="text-sm font-extrabold text-primary">
               {profile
-                ? (profile.planTier !== "free" && profile.premiumStatus === "active" ? "∞" : (profile.likesRemaining ?? 10))
+                ? (isPremiumNow ? "∞" : (profile.likesRemaining ?? 10))
                 : "10"}
             </span>
           </button>
@@ -117,9 +120,11 @@ export default function TopBar() {
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-bold text-primary">Super Like</span>
                       <span className="block truncate text-[10px] text-primary-muted">
-                        {isSuperLikeUnlocked
+                        {isPremiumNow
                           ? `${profile?.superLikesRemaining ?? 0} / 5 left · Resets weekly`
-                          : "Premium only · Tap to unlock"}
+                          : (profile?.superLikesRemaining ?? 0) > 0
+                            ? `${profile?.superLikesRemaining ?? 0} left · Top-up packs`
+                            : "Buy a pack or unlock Premium"}
                       </span>
                     </span>
                   </button>

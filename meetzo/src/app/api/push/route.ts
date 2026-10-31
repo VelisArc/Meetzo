@@ -32,12 +32,26 @@ interface StoredSubscription {
   keys?: { p256dh?: string; auth?: string };
 }
 
-function buildNotification(kind: string, name: string, matchId?: string): { title: string; body: string; data: { url: string } } {
+// Must match next-intl's routing.locales. Notifications deep-link straight
+// into the localized route: the native static export only emits /<locale>/…
+// pages (its WebView has no middleware to add the prefix).
+const SUPPORTED_LOCALES = new Set([
+  "en", "hi", "es", "fr", "de", "pt", "it", "ru", "ar", "zh",
+  "ja", "ko", "tr", "id", "vi", "th", "bn", "ta", "te", "ur",
+]);
+
+function buildNotification(
+  kind: string,
+  name: string,
+  matchId?: string,
+  locale?: string | null
+): { title: string; body: string; data: { url: string } } {
   const safeName = (name || "Someone").slice(0, 40);
+  const prefix = locale && SUPPORTED_LOCALES.has(locale) ? `/${locale}` : "";
   if (kind === "match") {
-    return { title: "It's a match! 💕", body: `${safeName} liked you too. Say hi now!`, data: { url: "/matches" } };
+    return { title: "It's a match! 💕", body: `${safeName} liked you too. Say hi now!`, data: { url: `${prefix}/matches` } };
   }
-  const url = matchId ? `/chat?match=${encodeURIComponent(matchId)}` : "/chat";
+  const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}` : `${prefix}/chat`;
   return { title: "Meetzo", body: `${safeName} sent you a message.`, data: { url } };
 }
 
@@ -122,7 +136,7 @@ export async function POST(req: NextRequest) {
     if (!subRes.ok) {
       return NextResponse.json({ ok: true, skipped: "subscription lookup failed" });
     }
-    const subData = (await subRes.json()) as { pushSubscription?: string | null; fcmToken?: string | null; notificationPrefs?: Record<string, boolean> | null };
+    const subData = (await subRes.json()) as { pushSubscription?: string | null; fcmToken?: string | null; notificationPrefs?: Record<string, boolean> | null; locale?: string | null };
 
     // Respect the recipient's notification toggles (matches / messages).
     if (subData.notificationPrefs) {
@@ -144,7 +158,7 @@ export async function POST(req: NextRequest) {
       if (resolved) name = resolved;
     }
 
-    const { title, body: msgBody, data } = buildNotification(kind, name, matchId);
+    const { title, body: msgBody, data } = buildNotification(kind, name, matchId, subData.locale);
     let deliveredToFcm = false;
     let deliveredToWeb = false;
 

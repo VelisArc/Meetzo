@@ -22,6 +22,7 @@ import {
 } from "@/types/profile";
 import { countries } from "@/lib/countries";
 import { getAccuratePosition, gpsSupported, GpsError, formatAccuracy, reverseGeocode } from "@/lib/geo";
+import { isPremiumActive } from "@/lib/plans";
 
 function calculateProfileStrength(p: UserProfile): { score: number; tip: string } {
   let score = 0;
@@ -589,6 +590,13 @@ function ProfileContent() {
               <button
                 onClick={async () => {
                   if (!user) return;
+                  // The worker refuses incognito for non-premium accounts, so
+                  // send them to the upgrade page instead of flipping a switch
+                  // that will silently revert on the next refresh.
+                  if (!isPremiumActive(profile)) {
+                    router.push("/premium");
+                    return;
+                  }
                   const next = !profile.incognito;
                   updateStore({ incognito: next });
                   try {

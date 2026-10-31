@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "No se pudo completar esa acción. Inténtalo de nuevo."
   },
   "activity": {
     "title": "Actividad",
@@ -410,7 +411,9 @@
       "superLikes15": "15 Super Likes prioritarios directos",
       "boost1": "1x impulso de perfil destacado (24 h)",
       "boost5": "5x impulsos de perfil destacados",
-      "compliments5": "5 cumplidos directos antes de una coincidencia"
+      "compliments5": "5 cumplidos directos antes de una coincidencia",
+      "premiumBadge": "Insignia premium",
+      "boostIncluded": "Impulso de perfil de 24 horas incluido"
     },
     "premiumActivated": "¡Membresía premium activada con éxito!",
     "packAdded": "¡Paquete \"{plan}\" añadido a tu cuenta!",
@@ -421,7 +424,8 @@
     "passport": "Pasaporte global",
     "passportDesc": "Conecta en todo el mundo sin fronteras",
     "weeklySuperLikes": "5 Super Likes semanales",
-    "weeklySuperLikesDesc": "5 Super Likes VIP renovados cada semana"
+    "weeklySuperLikesDesc": "5 Super Likes VIP renovados cada semana",
+    "storePending": "Compra recibida. Puede tardar un momento en activarse."
   },
   "auth": {
     "meetSomeone": "Conoce a alguien",

@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "ดำเนินการไม่สำเร็จ โปรดลองอีกครั้ง"
   },
   "activity": {
     "title": "กิจกรรม",
@@ -410,7 +411,9 @@
       "superLikes15": "15 ซูเปอร์ไลก์ลำดับความสำคัญโดยตรง",
       "boost1": "บูสต์โปรไฟล์ยอดนิยม 1x (24 ชม.)",
       "boost5": "5x บูสต์โปรไฟล์ยอดนิยม",
-      "compliments5": "5 คำชมโดยตรงก่อนจับคู่"
+      "compliments5": "5 คำชมโดยตรงก่อนจับคู่",
+      "premiumBadge": "ป้ายพรีเมียม",
+      "boostIncluded": "รวมการดันโปรไฟล์ 24 ชั่วโมง"
     },
     "premiumActivated": "เปิดใช้งานสมาชิกพรีเมียมสำเร็จ!",
     "packAdded": "เพิ่มแพ็ก \"{plan}\" ลงในบัญชีของคุณแล้ว!",
@@ -423,7 +426,8 @@
     "weeklySuperLikes": "5 ซูเปอร์ไลก์รายสัปดาห์",
     "weeklySuperLikesDesc": "5 ซูเปอร์ไลก์ VIP ที่รีเฟรชทุกสัปดาห์",
     "storeBilling": "ชำระเงินอย่างปลอดภัยผ่าน Google Play / App Store",
-    "restorePurchases": "กู้คืนการซื้อ"
+    "restorePurchases": "กู้คืนการซื้อ",
+    "storePending": "ได้รับการซื้อแล้ว อาจใช้เวลาสักครู่ในการเปิดใช้งาน"
   },
   "auth": {
     "meetSomeone": "พบกับใครสักคน",

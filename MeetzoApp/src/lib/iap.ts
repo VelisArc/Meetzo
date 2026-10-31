@@ -25,7 +25,11 @@ export interface NativeIapResult {
 const ANDROID_KEY = process.env.NEXT_PUBLIC_REVENUECAT_ANDROID_KEY || "";
 const IOS_KEY = process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY || "";
 
-let configuredForUid: string | null = null;
+// The native SDK may only be `configure`d once per process. Account switches
+// must go through `logIn`/`logOut`; calling configure again with a different
+// uid leaves purchases attributed to the first account.
+let sdkConfigured = false;
+let activeUid: string | null = null;
 
 export function isNativeStore(): boolean {
   try {
@@ -49,10 +53,17 @@ export function isNativeIapConfigured(): boolean {
 export async function configureNativeIap(uid: string): Promise<boolean> {
   const apiKey = storeKey();
   if (!apiKey || !uid) return false;
-  if (configuredForUid === uid) return true;
+  if (sdkConfigured && activeUid === uid) return true;
   try {
-    await Purchases.configure({ apiKey, appUserID: uid });
-    configuredForUid = uid;
+    if (!sdkConfigured) {
+      await Purchases.configure({ apiKey, appUserID: uid });
+      sdkConfigured = true;
+    } else {
+      // Same process, different account: RevenueCat requires logIn instead of
+      // a second configure. Anonymous → identified switches work the same way.
+      await Purchases.logIn({ appUserID: uid });
+    }
+    activeUid = uid;
     // Flush any purchases completed while the app was offline.
     await Purchases.syncPurchases().catch(() => {});
     return true;
@@ -62,12 +73,32 @@ export async function configureNativeIap(uid: string): Promise<boolean> {
   }
 }
 
+/**
+ * Detaches the store identity on sign-out so the next account on a shared
+ * device cannot inherit the previous user's purchases (or receive their
+ * restored entitlements). Best-effort; the next login re-identifies.
+ */
+export async function resetNativeIapUser(): Promise<void> {
+  if (!sdkConfigured) return;
+  try {
+    await Purchases.logOut();
+  } catch {
+    // Not signed in to RevenueCat / already anonymous — nothing to clear.
+  }
+  activeUid = null;
+}
+
 /** RevenueCat product identifiers are the same plan ids used everywhere else. */
 export async function purchaseNativePlan(planId: string): Promise<NativeIapResult> {
   if (!isNativeIapConfigured()) return { status: "unavailable" };
   try {
     const offerings = await Purchases.getOfferings();
-    const packages = offerings.current?.availablePackages ?? [];
+    // Packs may live in a different offering than the subscription page, so
+    // search every offering instead of only the current one.
+    const packages = Object.values(offerings.all ?? {}).flatMap(
+      (offering) => offering?.availablePackages ?? []
+    );
+    if (offerings.current) packages.push(...offerings.current.availablePackages);
     const match = packages.find((pkg) => pkg.product.identifier === planId);
     if (!match) {
       return { status: "unavailable", message: "This plan is not available in the store yet." };

@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "Impossibile completare l'azione. Riprova."
   },
   "activity": {
     "title": "Attività",
@@ -410,7 +411,9 @@
       "superLikes15": "15 Super Like prioritari diretti",
       "boost1": "1x boost profilo in evidenza (24 h)",
       "boost5": "5x boost profilo in evidenza",
-      "compliments5": "5 complimenti diretti prima di un match"
+      "compliments5": "5 complimenti diretti prima di un match",
+      "premiumBadge": "Distintivo premium",
+      "boostIncluded": "Boost del profilo di 24 ore incluso"
     },
     "premiumActivated": "Abbonamento Premium attivato con successo!",
     "packAdded": "Pacchetto \"{plan}\" aggiunto al tuo account!",
@@ -423,7 +426,8 @@
     "weeklySuperLikes": "5 Super Like settimanali",
     "weeklySuperLikesDesc": "5 Super Like VIP rinnovati ogni settimana",
     "storeBilling": "Pagamento sicuro tramite Google Play / App Store.",
-    "restorePurchases": "Ripristina acquisti"
+    "restorePurchases": "Ripristina acquisti",
+    "storePending": "Acquisto ricevuto. L'attivazione può richiedere un momento."
   },
   "auth": {
     "meetSomeone": "Incontra qualcuno",

@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "Aktion konnte nicht abgeschlossen werden. Bitte erneut versuchen."
   },
   "activity": {
     "title": "Aktivität",
@@ -410,7 +411,9 @@
       "superLikes15": "15 direkte Prioritäts-Super-Likes",
       "boost1": "1x Top-Profil-Boost (24 Std.)",
       "boost5": "5x Top-Profil-Boosts",
-      "compliments5": "5 direkte Komplimente vor einem Match"
+      "compliments5": "5 direkte Komplimente vor einem Match",
+      "premiumBadge": "Premium-Abzeichen",
+      "boostIncluded": "24-Stunden-Profil-Boost inklusive"
     },
     "premiumActivated": "Premium-Mitgliedschaft erfolgreich aktiviert!",
     "packAdded": "Paket \"{plan}\" wurde deinem Konto hinzugefügt!",
@@ -421,7 +424,8 @@
     "passport": "Globaler Passport",
     "passportDesc": "Match weltweit ohne Grenzen",
     "weeklySuperLikes": "5 wöchentliche Super-Likes",
-    "weeklySuperLikesDesc": "5 VIP-Super-Likes, jede Woche neu"
+    "weeklySuperLikesDesc": "5 VIP-Super-Likes, jede Woche neu",
+    "storePending": "Kauf erhalten. Die Aktivierung kann einen Moment dauern."
   },
   "auth": {
     "meetSomeone": "Lern jemanden kennen",

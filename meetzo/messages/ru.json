@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "Не удалось выполнить действие. Попробуйте ещё раз."
   },
   "activity": {
     "title": "Активность",
@@ -410,7 +411,9 @@
       "superLikes15": "15 прямых приоритетных суперлайков",
       "boost1": "1x топ-буст профиля (24 ч)",
       "boost5": "5x топ-бустов профиля",
-      "compliments5": "5 прямых комплиментов до мэтча"
+      "compliments5": "5 прямых комплиментов до мэтча",
+      "premiumBadge": "Премиум-значок",
+      "boostIncluded": "Буст профиля на 24 часа включён"
     },
     "premiumActivated": "Премиум-подписка успешно активирована!",
     "packAdded": "Пакет \"{plan}\" добавлен в ваш аккаунт!",
@@ -421,7 +424,8 @@
     "passport": "Глобальный паспорт",
     "passportDesc": "Знакомьтесь по всему миру без границ",
     "weeklySuperLikes": "5 суперлайков в неделю",
-    "weeklySuperLikesDesc": "5 VIP-суперлайков, обновляются каждую неделю"
+    "weeklySuperLikesDesc": "5 VIP-суперлайков, обновляются каждую неделю",
+    "storePending": "Покупка получена. Активация может занять некоторое время."
   },
   "auth": {
     "meetSomeone": "Познакомься с кем-то",

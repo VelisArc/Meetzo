@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     let validCouponCode = "";
 
     if (couponCode) {
-      const couponCheck = validateCoupon(couponCode, plan?.type);
+      const couponCheck = validateCoupon(couponCode, plan?.type, baseAmount);
       // Never silently charge full price for a coupon the user believes is
       // applied — reject the order and let the UI show the reason.
       if (!couponCheck.valid || !couponCheck.discountPercent) {

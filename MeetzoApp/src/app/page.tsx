@@ -2,17 +2,16 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { getSavedLocale, localizePath } from "@/lib/localePref";
 
 export default function RootPage() {
   const router = useRouter();
 
   useEffect(() => {
-    // Client-side soft navigation to the default locale. This must NOT be a
-    // full document navigation (window.location): Capacitor's HTML5-mode
-    // asset server serves the root index.html for every dot-less path, so a
-    // hard navigation to /en/ would load this very page again under /en/ and
-    // reload forever.
-    router.replace("/en");
+    // Restore the last language instead of always landing in English. The
+    // native shell restarts at "/" on every cold start, so without this the
+    // user's language choice is silently forgotten.
+    router.replace(localizePath("/", getSavedLocale()));
   }, [router]);
 
   // Intentionally blank — no loading/dashboard animation may appear before

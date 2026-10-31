@@ -127,9 +127,9 @@ export default function Navigation() {
                       <button
                         onClick={() => {
                           setLikesMenuOpen(false);
-                          // Super Likes are Premium-only: upsell free users
-                          // instead of dispatching an intent the server rejects.
-                          if (!isPremiumActive(profile)) {
+                          // Premium gets the weekly allowance; top-up packs
+                          // let free accounts send Super Likes too.
+                          if (!isPremiumActive(profile) && (profile?.superLikesRemaining ?? 0) <= 0) {
                             router.push("/premium");
                             return;
                           }
@@ -150,7 +150,9 @@ export default function Navigation() {
                           <span className="block truncate text-[10px] text-primary-muted">
                             {isPremiumActive(profile)
                               ? `${profile?.superLikesRemaining ?? 0} / 5 left · Resets weekly`
-                              : "Premium only · Tap to unlock"}
+                              : (profile?.superLikesRemaining ?? 0) > 0
+                                ? `${profile?.superLikesRemaining ?? 0} left · Top-up packs`
+                                : "Buy a pack or unlock Premium"}
                           </span>
                         </span>
                       </button>

@@ -56,6 +56,7 @@ export default function CallWindow({
   const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
 
   const endedRef = useRef(false);
+  const outgoingStartedRef = useRef(false);
   const callStartTimeRef = useRef(callStartTime);
   useEffect(() => {
     callStartTimeRef.current = callStartTime;
@@ -178,7 +179,8 @@ export default function CallWindow({
   }, [initWebRTC, callType, matchId, partnerUid, socket]);
 
   useEffect(() => {
-    if (!isIncoming && callState === "ringing") {
+    if (!isIncoming && callState === "ringing" && !outgoingStartedRef.current) {
+      outgoingStartedRef.current = true;
       startOutgoingCall();
     }
   }, [isIncoming, callState, startOutgoingCall]);

@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "تعذّر إكمال هذا الإجراء. حاول مرة أخرى."
   },
   "activity": {
     "title": "النشاط",
@@ -410,7 +411,9 @@
       "superLikes15": "15 إعجابًا خارقًا مباشرًا ذا أولوية",
       "boost1": "دفعة ملف شخصي مميزة 1x (24 ساعة)",
       "boost5": "5x دفعات ملف شخصي مميزة",
-      "compliments5": "5 مجاملات مباشرة قبل المطابقة"
+      "compliments5": "5 مجاملات مباشرة قبل المطابقة",
+      "premiumBadge": "شارة مميزة",
+      "boostIncluded": "تعزيز الملف الشخصي لمدة 24 ساعة مشمول"
     },
     "premiumActivated": "تم تفعيل العضوية المميزة بنجاح!",
     "packAdded": "تمت إضافة الحزمة \"{plan}\" إلى حسابك!",
@@ -423,7 +426,8 @@
     "weeklySuperLikes": "5 إعجابات خارقة أسبوعية",
     "weeklySuperLikesDesc": "5 إعجابات VIP تُجدد كل أسبوع",
     "storeBilling": "فوترة آمنة عبر Google Play / متجر التطبيقات.",
-    "restorePurchases": "استعادة المشتريات"
+    "restorePurchases": "استعادة المشتريات",
+    "storePending": "تم استلام الشراء. قد يستغرق التفعيل لحظة."
   },
   "auth": {
     "meetSomeone": "قابل شخصًا",

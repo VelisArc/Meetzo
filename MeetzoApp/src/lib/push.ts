@@ -2,6 +2,7 @@ import { updateProfile } from "@/lib/database";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import { playSound } from "@/lib/sound";
+import { localizePath } from "@/lib/localePref";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY || "";
 
@@ -74,11 +75,12 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
       PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
         const url = action.notification.data?.url;
         if (url && typeof window !== "undefined") {
-          // Static export runs with `trailingSlash: true`, so a notification
-          // URL like "/chat?match=..." must become "/chat/?match=..." or the
-          // Capacitor file server cannot resolve the route.
+          // Notification payloads carry app paths without a locale (the same
+          // payload serves the web, whose middleware adds the prefix). Static
+          // export only emits /<locale>/… routes, so add the saved locale and
+          // the trailing slash Capacitor's file server expects.
           try {
-            const target = new URL(url, window.location.origin);
+            const target = new URL(localizePath(url), window.location.origin);
             const path = target.pathname.endsWith("/")
               ? target.pathname
               : `${target.pathname}/`;
@@ -87,7 +89,7 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.href = `${target.origin}${path}${target.search}${target.hash}`;
           } catch {
-            window.location.href = url;
+            window.location.href = localizePath(url);
           }
         }
       });

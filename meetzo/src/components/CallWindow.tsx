@@ -63,6 +63,7 @@ export default function CallWindow({
   const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
 
   const endedRef = useRef(false);
+  const outgoingStartedRef = useRef(false);
   const cleanup = useCallback(() => {
     // Idempotent: a partner end_call and the local End button can race.
     if (endedRef.current) return;
@@ -181,7 +182,8 @@ export default function CallWindow({
   }, [initWebRTC, callType, matchId, partnerUid, socket]);
 
   useEffect(() => {
-    if (!isIncoming && callState === "ringing") {
+    if (!isIncoming && callState === "ringing" && !outgoingStartedRef.current) {
+      outgoingStartedRef.current = true;
       startOutgoingCall();
     }
   }, [isIncoming, callState, startOutgoingCall]);

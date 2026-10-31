@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "Tindakan tidak dapat diselesaikan. Coba lagi."
   },
   "activity": {
     "title": "Aktivitas",
@@ -410,7 +411,9 @@
       "superLikes15": "15 Super Like prioritas langsung",
       "boost1": "Boost profil unggulan 1x (24 jam)",
       "boost5": "5x Boost profil unggulan",
-      "compliments5": "5 pujian langsung sebelum cocok"
+      "compliments5": "5 pujian langsung sebelum cocok",
+      "premiumBadge": "Lencana premium",
+      "boostIncluded": "Boost profil 24 jam disertakan"
     },
     "premiumActivated": "Keanggotaan Premium berhasil diaktifkan!",
     "packAdded": "Paket \"{plan}\" ditambahkan ke akunmu!",
@@ -423,7 +426,8 @@
     "weeklySuperLikes": "5 Super Like mingguan",
     "weeklySuperLikesDesc": "5 Super Like VIP diperbarui setiap minggu",
     "storeBilling": "Pembayaran aman melalui Google Play / App Store.",
-    "restorePurchases": "Pulihkan pembelian"
+    "restorePurchases": "Pulihkan pembelian",
+    "storePending": "Pembelian diterima. Aktivasi mungkin butuh beberapa saat."
   },
   "auth": {
     "meetSomeone": "Temui seseorang",

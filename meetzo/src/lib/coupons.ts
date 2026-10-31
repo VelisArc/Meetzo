@@ -26,7 +26,11 @@ export interface CouponValidationResult {
   error?: string;
 }
 
-export function validateCoupon(code: string, planType?: "subscription" | "consumable"): CouponValidationResult {
+export function validateCoupon(
+  code: string,
+  planType?: "subscription" | "consumable",
+  amountPaise?: number
+): CouponValidationResult {
   const normalized = (code || "").trim().toUpperCase();
   if (!normalized) {
     return { valid: false, error: "Please enter a promo code." };
@@ -43,6 +47,17 @@ export function validateCoupon(code: string, planType?: "subscription" | "consum
 
   if (planType && coupon.applicablePlanTypes && !coupon.applicablePlanTypes.includes(planType)) {
     return { valid: false, error: "This promo code is only valid for subscriptions." };
+  }
+
+  if (
+    typeof amountPaise === "number" &&
+    typeof coupon.minAmountPaise === "number" &&
+    amountPaise < coupon.minAmountPaise
+  ) {
+    return {
+      valid: false,
+      error: `This promo code requires a minimum purchase of ₹${Math.ceil(coupon.minAmountPaise / 100)}.`,
+    };
   }
 
   return {

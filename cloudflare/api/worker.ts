@@ -879,7 +879,7 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     photos: parseJsonArray(r.photos),
     verified: r.verified ?? "unverified",
     verifiedPhotoUrl: isOwnerOrAdmin ? r.verified_photo_url : null,
-    incognito: isOwnerOrAdmin ? Boolean(r.incognito) : false,
+    incognito: isOwnerOrAdmin ? (isPremiumActive(r) && Boolean(r.incognito)) : false,
     referralCode: isOwnerOrAdmin ? r.referral_code : null,
     referredBy: isOwnerOrAdmin ? r.referred_by : null,
     fcmToken: isOwnerOrAdmin ? r.fcm_token : null,
@@ -905,7 +905,7 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     moderationStatus: isOwnerOrAdmin ? (r.moderation_status ?? "clear") : "clear",
     likesRemaining: isOwnerOrAdmin ? (r.likes_remaining ?? FREE_DAILY_LIKES) : null,
     dailyLikesReset: isOwnerOrAdmin ? r.daily_likes_reset : null,
-    superLikesRemaining: isOwnerOrAdmin ? (isPremiumActive(r) ? (r.super_likes_remaining ?? PAID_WEEKLY_SUPER_LIKES) : 0) : null,
+    superLikesRemaining: isOwnerOrAdmin ? (r.super_likes_remaining ?? (isPremiumActive(r) ? PAID_WEEKLY_SUPER_LIKES : 0)) : null,
     superLikesReset: isOwnerOrAdmin ? r.super_likes_reset : null,
     complimentsRemaining: isOwnerOrAdmin ? (r.compliments_remaining ?? 0) : null,
     distanceKm: null as number | null,
@@ -1071,7 +1071,7 @@ export default {
     try {
       // ── Health check ──────────────────────────────────────────────────
       if (method === "GET" && (path === "/health" || path === "/")) {
-        return json({ ok: true, service: "meetzo-api", version: "2.17.2" }, 200, origin);
+        return json({ ok: true, service: "meetzo-api", version: "2.18.0" }, 200, origin);
       }
 
       // ── Profiles ──────────────────────────────────────────────────────
@@ -1526,6 +1526,10 @@ export default {
         profiles.sort((a, b) => {
           const boost = ((b.boostActive && (!b.boostExpiresAt || b.boostExpiresAt > new Date().toISOString())) ? 1 : 0) - ((a.boostActive && (!a.boostExpiresAt || a.boostExpiresAt > new Date().toISOString())) ? 1 : 0);
           if (boost !== 0) return boost;
+          // Premium profiles get priority placement (promised by the plan).
+          const aPremium = a.planTier !== "free" && a.premiumStatus === "active" ? 1 : 0;
+          const bPremium = b.planTier !== "free" && b.premiumStatus === "active" ? 1 : 0;
+          if (aPremium !== bPremium) return bPremium - aPremium;
           if (a.distanceKm != null && b.distanceKm != null) return a.distanceKm - b.distanceKm;
           return 0;
         });
@@ -1569,6 +1573,7 @@ export default {
           .map((p) => {
             let score = 0;
             if (isBoostActive(p)) score += 100;
+            if (isPremiumActive(p)) score += 40;
             if (p.verified === "verified") score += 20;
             const seen = p.last_seen_at ? now - new Date(p.last_seen_at).getTime() : Infinity;
             if (seen <= 6 * 3600_000) score += 30;
@@ -1633,17 +1638,19 @@ export default {
         const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
         isPremium = isPremiumActive(tier);
 
-        // Super Likes are a Premium-only feature. Paid members get 5 free
-        // Super Likes every week (plus top-up packs); free users get an
-        // upgrade prompt instead of a swipe.
+        // Super Likes are a paid feature: Premium gets a weekly allowance and
+        // anyone may hold top-up packs. Never gate the action on the tier when
+        // the account still has paid credits left.
         if (body.action === "super_like") {
-          if (!isPremium) {
-            return json({ error: "Super Likes are a Premium feature. Upgrade to unlock 5 Super Likes every week.", superLikesRemaining: 0 }, 403, origin);
-          }
           await resetWeeklySuperLikesIfDue(env.DB, auth.uid);
           const quota = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
           if ((quota?.super_likes_remaining ?? 0) <= 0) {
-            return json({ error: "No Super Likes left this week. They refresh weekly — or grab a Super Like pack in the store.", superLikesRemaining: 0 }, 403, origin);
+            return json({
+              error: isPremium
+                ? "No Super Likes left this week. They refresh weekly — or grab a Super Like pack in the store."
+                : "No Super Likes left. Grab a Super Like pack or upgrade to Premium for 5 every week.",
+              superLikesRemaining: 0,
+            }, 403, origin);
           }
         } else if (body.action === "like") {
           // Free users have 10 daily likes (resets daily); premium is unlimited.
@@ -1667,7 +1674,24 @@ export default {
           }
         }
 
-        await env.DB.prepare("INSERT OR IGNORE INTO swipes (swiper_uid, target_uid, action, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, body.action, new Date().toISOString()).run();
+        const swipeWrite = await env.DB.prepare("INSERT OR IGNORE INTO swipes (swiper_uid, target_uid, action, created_at) VALUES (?, ?, ?, ?)").bind(auth.uid, body.targetUid, body.action, new Date().toISOString()).run();
+
+        // A retried request (lost response / double tap) must not charge the
+        // daily-like or super-like quota twice. The unique (swiper, target)
+        // index makes the first write authoritative; later writes are no-ops.
+        if (!swipeWrite.meta.changes) {
+          const pairId = [auth.uid, body.targetUid].sort().join("_");
+          const [existingMatch, balances] = await Promise.all([
+            env.DB.prepare("SELECT 1 AS x FROM matches WHERE id = ?").bind(pairId).first(),
+            env.DB.prepare("SELECT likes_remaining, super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ likes_remaining: number | null; super_likes_remaining: number | null }>(),
+          ]);
+          return json({
+            matched: Boolean(existingMatch),
+            ...(isPremium ? {} : { likesRemaining: balances?.likes_remaining ?? null }),
+            ...(isPremium ? { superLikesRemaining: balances?.super_likes_remaining ?? null } : {}),
+            duplicate: true,
+          }, 200, origin);
+        }
 
         let matched = false;
         let likesRemaining: number | null = null;
@@ -2176,10 +2200,10 @@ export default {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
         const uid = path.split("/").pop();
         if (!uid) return err("uid required", 400, origin);
-        const r = await env.DB.prepare("SELECT push_subscription, fcm_token, notification_prefs FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null; fcm_token: string | null; notification_prefs: string | null }>();
+        const r = await env.DB.prepare("SELECT push_subscription, fcm_token, notification_prefs, locale FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null; fcm_token: string | null; notification_prefs: string | null; locale: string | null }>();
         let prefs: Record<string, boolean> | null = null;
         try { prefs = r?.notification_prefs ? JSON.parse(r.notification_prefs) : null; } catch { prefs = null; }
-        return json({ pushSubscription: r?.push_subscription || null, fcmToken: r?.fcm_token || null, notificationPrefs: prefs }, 200, origin);
+        return json({ pushSubscription: r?.push_subscription || null, fcmToken: r?.fcm_token || null, notificationPrefs: prefs, locale: r?.locale || null }, 200, origin);
       }
 
       if (method === "DELETE" && path.startsWith("/api/internal/push-subscription/")) {
@@ -2927,8 +2951,8 @@ export default {
         if (auth instanceof Response) return auth;
         const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
         const [total, month, recent] = await Promise.all([
-          env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS s, COUNT(*) AS c FROM payments WHERE status IN ('captured', 'authorized')").first<{ s: number; c: number }>(),
-          env.DB.prepare("SELECT COALESCE(SUM(amount), 0) AS s, COUNT(*) AS c FROM payments WHERE status IN ('captured', 'authorized') AND paid_at >= ?").bind(monthStart).first<{ s: number; c: number }>(),
+          env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN status IN ('captured', 'authorized') THEN amount WHEN status IN ('refunded', 'partially_refunded') THEN -ABS(amount) ELSE 0 END), 0) AS s, SUM(CASE WHEN status IN ('captured', 'authorized') THEN 1 ELSE 0 END) AS c FROM payments WHERE status IN ('captured', 'authorized', 'refunded', 'partially_refunded')").first<{ s: number; c: number }>(),
+          env.DB.prepare("SELECT COALESCE(SUM(CASE WHEN status IN ('captured', 'authorized') THEN amount WHEN status IN ('refunded', 'partially_refunded') THEN -ABS(amount) ELSE 0 END), 0) AS s, SUM(CASE WHEN status IN ('captured', 'authorized') THEN 1 ELSE 0 END) AS c FROM payments WHERE status IN ('captured', 'authorized', 'refunded', 'partially_refunded') AND paid_at >= ?").bind(monthStart).first<{ s: number; c: number }>(),
           env.DB.prepare("SELECT * FROM payments ORDER BY created_at DESC LIMIT ?").bind(clampLimit(url.searchParams.get("limit"), 50, 500)).all<Record<string, unknown>>(),
         ]);
         return json({
@@ -3065,6 +3089,10 @@ export default {
           boostActive?: boolean;
           boostExpiresAt?: string;
           addBoostHours?: number;
+          extendDays?: number;
+          // Deactivation guard: skip when the account has since moved to a
+          // different (newer) plan, e.g. a late EXPIRATION for last week's tier.
+          onlyIfPlanTier?: string;
         };
         if (!body.uid) return err("uid required", 400, origin);
 
@@ -3090,6 +3118,13 @@ export default {
         const updates: string[] = ["updated_at = ?"];
         const vals: unknown[] = [now.toISOString()];
 
+        if (body.onlyIfPlanTier && body.expiresAt === "" && !body.planTier) {
+          const current = await env.DB.prepare("SELECT plan_tier FROM profiles WHERE uid = ?").bind(body.uid).first<{ plan_tier: string | null }>();
+          if (current?.plan_tier !== body.onlyIfPlanTier) {
+            return json({ ok: true, skipped: "tier_mismatch" }, 200, origin);
+          }
+        }
+
         if (body.planTier) { updates.push("plan_tier = ?"); vals.push(body.planTier); }
         if (body.expiresAt !== undefined) {
           updates.push("premium_expires_at = ?"); vals.push(body.expiresAt);
@@ -3109,8 +3144,8 @@ export default {
           updates.push("super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?)");
           vals.push(Math.floor(body.minSuperLikes));
         }
-        if (body.addSuperLikes !== undefined) { updates.push("super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?"); vals.push(body.addSuperLikes); }
-        if (body.addCompliments !== undefined) { updates.push("compliments_remaining = COALESCE(compliments_remaining, 0) + ?"); vals.push(body.addCompliments); }
+        if (body.addSuperLikes !== undefined) { updates.push("super_likes_remaining = MAX(0, COALESCE(super_likes_remaining, 0) + ?)"); vals.push(body.addSuperLikes); }
+        if (body.addCompliments !== undefined) { updates.push("compliments_remaining = MAX(0, COALESCE(compliments_remaining, 0) + ?)"); vals.push(body.addCompliments); }
         if (body.superLikesReset !== undefined) { updates.push("super_likes_reset = ?"); vals.push(body.superLikesReset); }
         if (body.boostActive !== undefined) { updates.push("boost_active = ?"); vals.push(body.boostActive ? 1 : 0); }
         if (body.boostExpiresAt !== undefined) { updates.push("boost_expires_at = ?"); vals.push(body.boostExpiresAt); }
@@ -3122,9 +3157,22 @@ export default {
           updates.push("boost_expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')");
           vals.push(hours * 3600);
         }
+        if (typeof body.extendDays === "number" && body.extendDays > 0) {
+          // Renewals stack: a user who pays before the current term ends keeps
+          // the remaining days instead of losing them to a fresh window.
+          const days = Math.min(Math.floor(body.extendDays), 3650);
+          updates.push("premium_expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', MAX(COALESCE(strftime('%s', premium_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')");
+          updates.push("premium_status = 'active'");
+          vals.push(days * 86400);
+        }
 
         vals.push(body.uid);
         await env.DB.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...vals).run();
+        // Renewal callers need the authoritative stacked expiry for their UI.
+        if (typeof body.extendDays === "number" && body.extendDays > 0) {
+          const row = await env.DB.prepare("SELECT premium_expires_at FROM profiles WHERE uid = ?").bind(body.uid).first<{ premium_expires_at: string | null }>();
+          return json({ ok: true, expiresAt: row?.premium_expires_at || null }, 200, origin);
+        }
         return json({ ok: true }, 200, origin);
       }
 
@@ -3162,7 +3210,7 @@ export default {
           body.planName || null,
           body.status || "captured",
           now,
-          body.status === "captured" ? now : null
+          body.status === "captured" || body.status === "refunded" || body.status === "partially_refunded" ? now : null
         ).run();
         return json({ ok: true }, 200, origin);
       }
@@ -3260,7 +3308,7 @@ export default {
           ok = false;
           checks.r2 = `error: ${String(e)}`;
         }
-        return json({ ok, service: "meetzo-api", version: "2.17.2", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
+        return json({ ok, service: "meetzo-api", version: "2.18.0", timestamp: nowIso(), checks }, ok ? 200 : 503, origin);
       }
 
       return err("Not found", 404, origin);

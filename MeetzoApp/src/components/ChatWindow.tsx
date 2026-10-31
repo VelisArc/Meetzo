@@ -8,6 +8,7 @@ import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, encryptMessageContent, decryptMessageContent } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
+import { isPremiumActive } from "@/lib/plans";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
@@ -109,6 +110,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const locale = useLocale();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [actionError, setActionError] = useState<string | null>(null);
   // Format the match date outside render: calling `new Date()` during render
   // violates React's purity rules (and shifts with the server timezone).
   const [matchDateLabel, setMatchDateLabel] = useState("");
@@ -121,8 +123,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       })
     );
   }, [match.createdAt]);
-  const myPlanTier = useAppStore((s) => s.profile?.planTier);
-  const myPremiumStatus = useAppStore((s) => s.profile?.premiumStatus);
+  const myProfile = useAppStore((s) => s.profile);
   const [reactions, setReactions] = useState<Record<string, Record<string, string>>>({});
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [mediaDrawerOpen, setMediaDrawerOpen] = useState(false);
@@ -469,7 +470,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     if (partnerUnread.length === 0) return;
     const ids = partnerUnread.map((m) => m.id);
     ids.forEach((id) => readNotifiedRef.current.add(id));
-    let receiptsOn = myPlanTier !== "free" && myPremiumStatus === "active";
+    let receiptsOn = isPremiumActive(myProfile);
     try {
       if (localStorage.getItem("meetzo_read_receipts") === "false") receiptsOn = false;
     } catch { /* storage unavailable — keep plan default */ }
@@ -480,19 +481,24 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     const socket = getChatSocket();
     socket.sendReadReceipt(match.id, partner.uid, ids);
     setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read: true } : m)));
-  }, [messages, match.id, partner.uid, myPlanTier, myPremiumStatus]);
+  }, [messages, match.id, partner.uid, myProfile]);
 
   // Core send path: encrypt → backend (persists in the conversation's
   // Durable Object + instantly relays to the recipient if online). The
   // display text for the sender is the raw payload itself (image JSON
   // included), so outgoing images render as images on the sender's side.
-  const sendPayload = useCallback(async (payload: string, replyToId?: string | null): Promise<boolean> => {
+  const sendPayload = useCallback(async (payload: string, replyToId?: string | null, existingId?: string): Promise<boolean> => {
     playSound("message_send");
+    const messageId = existingId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
     try {
-      const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
       const timestamp = new Date().toISOString();
-      const message: ChatMessage = { id: messageId, matchId: match.id, senderUid: currentUid, content: payload, timestamp, read: false, status: "sending", replyTo: replyToId || null };
-      setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
+      if (existingId) {
+        // Retry keeps the original id (server idempotency) and reply context.
+        setMessages((prev) => prev.map((m) => (m.id === existingId ? { ...m, content: payload, status: "sending" } : m)));
+      } else {
+        const message: ChatMessage = { id: messageId, matchId: match.id, senderUid: currentUid, content: payload, timestamp, read: false, status: "sending", replyTo: replyToId || null };
+        setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
+      }
 
       // The local bubble renders immediately; the backend persists and
       // relays the same payload to the partner. The wire copy is encrypted.
@@ -508,9 +514,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       return Boolean(ack);
     } catch (err) {
       console.error("Send error:", err);
-      // Mark the bubble failed so the retry affordance appears instead of a
-      // permanent "sending" clock.
-      setMessages((prev) => prev.map((m) => (m.status === "sending" ? { ...m, status: "failed" } : m)));
+      // Mark only this bubble failed; concurrent sends must not be affected.
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, status: "failed" } : m)));
       return false;
     }
   }, [match.id, partner.uid, partner.publicKey, currentUid]);
@@ -613,8 +618,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const retryMessage = useCallback(async (messageId: string) => {
     const msg = messages.find((m) => m.id === messageId);
     if (!msg || !msg.content) return;
-    setMessages((prev) => prev.filter((m) => m.id !== messageId));
-    await sendPayload(msg.content);
+    await sendPayload(msg.content, msg.replyTo, msg.id);
   }, [messages, sendPayload]);
 
   // ----- Message actions: copy / edit / unsend / delete-for-me -----
@@ -669,15 +673,23 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
   const doUnmatch = useCallback(async () => {
     setConfirmAction(null);
-    await unmatchMatch(match.id);
+    const ok = await unmatchMatch(match.id);
+    if (!ok) {
+      setActionError(t("actionFailed"));
+      return;
+    }
     onBack();
-  }, [match.id, onBack]);
+  }, [match.id, onBack, t]);
 
   const doBlock = useCallback(async () => {
     setConfirmAction(null);
-    await blockUser(partner.uid);
+    const ok = await blockUser(partner.uid);
+    if (!ok) {
+      setActionError(t("actionFailed"));
+      return;
+    }
     onBack();
-  }, [partner.uid, onBack]);
+  }, [partner.uid, onBack, t]);
 
   const doReportMessage = useCallback(async () => {
     if (!actionMessage) return;
@@ -870,12 +882,29 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     });
   }, [messages, searchQuery]);
 
+  // Stable call callbacks: inline lambdas here made CallWindow's cleanup →
+  // initWebRTC → startOutgoingCall chain change every render, restarting the
+  // ring and opening extra microphone/camera streams.
+  const handleCallEnd = useCallback(() => setActiveCallType(null), []);
+  const handleCallRecord = useCallback((payload: unknown) => {
+    void sendPayload(JSON.stringify(payload));
+  }, [sendPayload]);
+
   return (
     <div className="flex flex-col h-full bg-surface">
       <style>{`
         nav.fixed.bottom-0 { display: none !important; }
         main { padding-bottom: 0 !important; }
       `}</style>
+      {actionError && (
+        <button
+          type="button"
+          onClick={() => setActionError(null)}
+          className="fixed left-1/2 top-16 z-[70] -translate-x-1/2 rounded-full bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-lg"
+        >
+          {actionError}
+        </button>
+      )}
       {activeCallType && (
         <CallWindow
           socket={getChatSocket()}
@@ -886,10 +915,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           partnerImage={partner.photos?.[0]}
           callType={activeCallType}
           isIncoming={isIncomingCall}
-          onEndCall={() => setActiveCallType(null)}
-          onCallRecord={(payload) => {
-            void sendPayload(JSON.stringify(payload));
-          }}
+          onEndCall={handleCallEnd}
+          onCallRecord={handleCallRecord}
         />
       )}
       {/* Native Top App Bar */}

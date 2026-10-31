@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "কাজটি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।"
   },
   "activity": {
     "title": "কার্যকলাপ",
@@ -410,7 +411,9 @@
       "superLikes15": "১৫টি সরাসরি অগ্রাধিকার সুপার লাইক",
       "boost1": "১x শীর্ষ প্রোফাইল বুস্ট (২৪ ঘণ্টা)",
       "boost5": "৫x শীর্ষ প্রোফাইল বুস্ট",
-      "compliments5": "ম্যাচের আগে ৫টি সরাসরি প্রশংসা"
+      "compliments5": "ম্যাচের আগে ৫টি সরাসরি প্রশংসা",
+      "premiumBadge": "প্রিমিয়াম ব্যাজ",
+      "boostIncluded": "২৪ ঘণ্টার প্রোফাইল বুস্ট অন্তর্ভুক্ত"
     },
     "premiumActivated": "প্রিমিয়াম সদস্যপদ সফলভাবে সক্রিয় হয়েছে!",
     "packAdded": "প্যাক \"{plan}\" আপনার অ্যাকাউন্টে যোগ হয়েছে!",
@@ -421,7 +424,8 @@
     "passport": "গ্লোবাল পাসপোর্ট",
     "passportDesc": "সীমানা ছাড়াই বিশ্বজুড়ে ম্যাচ",
     "weeklySuperLikes": "সাপ্তাহিক ৫টি সুপার লাইক",
-    "weeklySuperLikesDesc": "প্রতি সপ্তাহে নবায়ন করা ৫টি VIP সুপার লাইক"
+    "weeklySuperLikesDesc": "প্রতি সপ্তাহে নবায়ন করা ৫টি VIP সুপার লাইক",
+    "storePending": "ক্রয় পাওয়া গেছে। সক্রিয় হতে কিছু সময় লাগতে পারে।"
   },
   "auth": {
     "meetSomeone": "কারো সাথে দেখা করুন",

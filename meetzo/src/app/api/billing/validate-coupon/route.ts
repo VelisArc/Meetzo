@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     }
 
     const plan = planId ? PLANS_BY_ID[planId] : undefined;
-    const result = validateCoupon(code, plan?.type);
+    const result = validateCoupon(code, plan?.type, plan?.amount);
 
     if (!result.valid) {
       return NextResponse.json({ valid: false, error: result.error || "Invalid coupon." }, { status: 200 });

@@ -3,14 +3,15 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "@/i18n/navigation";
+import { useLocale } from "next-intl";
 import { auth, isFirebaseConfigured, signInWithEmailAndPassword, createUserWithEmailAndPassword, firebaseSignOut, signInWithPopup, googleProvider, updateProfile, sendEmailVerification, sendPasswordResetEmail, fetchSignInMethodsForEmail, signInWithCredential, linkWithCredential, EmailAuthProvider, reauthenticateWithCredential, updatePassword, GoogleAuthProvider, type User, type AuthCredential } from "@/lib/firebase";
 import { useAppStore } from "@/lib/store";
 import { createDefaultProfile, type UserProfile } from "@/types/profile";
 
-import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys } from "@/lib/database";
+import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications } from "@/lib/push";
-import { configureNativeIap } from "@/lib/iap";
+import { configureNativeIap, resetNativeIapUser } from "@/lib/iap";
 import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
@@ -45,6 +46,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const locale = useLocale();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
@@ -125,8 +127,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const isViewingChat = activeMatch?.id === data.matchId;
 
       // Structured payloads (photos, voice notes, call records) become
-      // friendly preview text — raw JSON must never reach the UI.
-      const preview = formatMessagePreview(data.content) || "Sent a message";
+      // friendly preview text — raw JSON must never reach the UI. The wire
+      // copy is E2EE, so decrypt locally before formatting; the server-side
+      // preview stays a generic lock.
+      const plaintext = await decryptMessageContent(data.content || "", user.uid).catch(() => "");
+      const preview = formatMessagePreview(plaintext) || "Sent a message";
 
       useAppStore.setState((state) => {
         const updated = state.matches.map((m) => {
@@ -314,6 +319,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               updateProfileDb(firebaseUser.uid, { email: firebaseUser.email }).catch(() => {});
             }
 
+            // Keep the server-side locale in sync so push notifications
+            // deep-link into the language the user actually reads.
+            if (/^[a-z]{2}$/.test(locale) && activeProfile.locale !== locale) {
+              updateProfileDb(firebaseUser.uid, { locale }).catch(() => {});
+            }
+
             // Best-effort push notification registration (env-gated)
             void registerForPushNotifications(firebaseUser.uid).catch(() => {});
 
@@ -421,7 +432,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         matchesPollRef.current = null;
       }
     };
-  }, [setAuthenticated, setIdToken, setMatches, setProfile]);
+  }, [setAuthenticated, setIdToken, setMatches, setProfile, locale]);
 
   const signIn = async (email: string, password: string) => {
     if (!auth) throw new Error("Auth not configured");
@@ -547,6 +558,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await updateProfileDb(uid, { pushSubscription: null, fcmToken: null }).catch(() => {});
     }
     await firebaseSignOut(auth);
+    // Store identity is per-account: detach it before the next user signs in.
+    void resetNativeIapUser().catch(() => {});
     reset();
   };
 

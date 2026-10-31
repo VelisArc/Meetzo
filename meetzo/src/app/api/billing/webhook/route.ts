@@ -100,18 +100,19 @@ export async function POST(req: NextRequest) {
     // ── Successful capture: grant the plan ─────────────────────────────
     if (event.event === "payment.captured" && paymentEntity?.order_id && paymentEntity?.id) {
       try {
+        // Payment notes are usually empty — uid/planId live on the order.
+        // Resolve before recording so the admin ledger never loses a sale.
+        const resolved = await resolvePayment(paymentEntity.id, paymentEntity);
         await activatePremiumForOrder(paymentEntity.order_id, paymentEntity.id);
-        const uid = paymentEntity.notes?.uid || "";
-        const planId = paymentEntity.notes?.planId || "";
-        if (uid && planId) {
+        if (resolved.uid && resolved.planId) {
           await recordPayment({
-            uid,
+            uid: resolved.uid,
             orderId: paymentEntity.order_id,
             rzpPaymentId: paymentEntity.id,
-            amount: paymentEntity.amount || 0,
-            currency: paymentEntity.currency || "INR",
-            planId,
-            planName: planId,
+            amount: resolved.amount,
+            currency: resolved.currency,
+            planId: resolved.planId,
+            planName: resolved.planId,
             status: "captured",
           });
         }
@@ -120,6 +121,25 @@ export async function POST(req: NextRequest) {
         // transient backend failure. Let Razorpay retry the delivery.
         console.error("Webhook activation failed:", err);
         return NextResponse.json({ error: "Activation failed" }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── Manual-capture accounts: capture, then wait for the captured event ─
+    if (event.event === "payment.authorized" && paymentEntity?.id) {
+      if (!paymentEntity.amount || !paymentEntity.currency) {
+        return NextResponse.json({ error: "Missing amount/currency" }, { status: 400 });
+      }
+      try {
+        await getRazorpayServer().payments.capture(
+          paymentEntity.id,
+          paymentEntity.amount,
+          paymentEntity.currency
+        );
+      } catch (err) {
+        // Already captured / auto-capture account — Razorpay still delivers
+        // payment.captured for the real grant. Don't retry forever.
+        console.warn("Authorized payment capture skipped:", err instanceof Error ? err.message : err);
       }
       return NextResponse.json({ ok: true });
     }
@@ -170,13 +190,16 @@ export async function POST(req: NextRequest) {
       // refund.created can precede the money movement; only record it.
       const processed = event.event === "refund.processed";
 
-      if (payment.uid && payment.planId && payment.order_id) {
+      if (payment.uid && payment.planId && payment.order_id && processed) {
         try {
+          // Refund gets its own ledger row with a negative amount so the
+          // original capture stays intact and net revenue is correct. Keying
+          // it by the capture id would overwrite the sale and null paid_at.
           await recordPayment({
             uid: payment.uid,
             orderId: payment.order_id,
-            rzpPaymentId: refundEntity.payment_id,
-            amount: refundedTotal,
+            rzpPaymentId: refundEntity.id || `${refundEntity.payment_id}_refund`,
+            amount: -Math.abs(refundEntity.amount || refundedTotal),
             currency: payment.currency || "INR",
             planId: payment.planId,
             planName: payment.planId,
@@ -189,10 +212,10 @@ export async function POST(req: NextRequest) {
 
       // Consumable packs never granted a tier — deactivating would wipe an
       // unrelated active subscription. Only full refunds of subscriptions
-      // revoke premium.
+      // revoke premium, and only if that plan is still the active one.
       if (processed && fullyRefunded && plan?.type === "subscription" && payment.uid) {
         try {
-          await deactivatePremiumForOrder(payment.uid, refundEntity.payment_id);
+          await deactivatePremiumForOrder(payment.uid, refundEntity.payment_id, payment.planId);
         } catch (err) {
           console.error("Webhook deactivation failed:", err);
           return NextResponse.json({ error: "Deactivation failed" }, { status: 500 });

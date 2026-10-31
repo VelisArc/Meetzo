@@ -60,7 +60,7 @@ export interface ActivatedPlanResult {
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
 
-async function updateProfilePremium(uid: string, planId: string, expiresAt: string, paymentId?: string): Promise<void> {
+async function updateProfilePremium(uid: string, planId: string, durationDays: number, paymentId?: string): Promise<string> {
   const nowIso = new Date().toISOString();
 
   // The worker/D1 is the source of truth. `_seedProfileCache` only touches
@@ -78,27 +78,38 @@ async function updateProfilePremium(uid: string, planId: string, expiresAt: stri
     body: JSON.stringify({
       uid,
       planTier: planId,
-      expiresAt,
+      // Stack on the remaining term instead of resetting it: an early renewal
+      // must never shorten the subscription the user already paid for.
+      extendDays: durationDays,
       likesRemaining: 99999,
       // Baseline weekly allowance — never a hard overwrite, so super-like
       // packs bought separately survive a renewal.
       minSuperLikes: 5,
       superLikesReset: nowIso,
       paymentId,
+      // Yearly plans include one 24-hour profile boost per term. The worker
+      // stacks it onto any remaining boost time instead of overwriting it.
+      ...(planId === "premium_yearly" ? { addBoostHours: 24 } : {}),
     }),
   });
   if (!res.ok) {
     throw new Error(`Premium sync failed (HTTP ${res.status}).`);
   }
 
+  const data = (await res.json().catch(() => null)) as { expiresAt?: string | null } | null;
+  const finalExpiresAt =
+    data?.expiresAt || new Date(Date.now() + durationDays * 86_400_000).toISOString();
+
   _seedProfileCache({
     uid,
     planTier: planId as never,
     premiumStatus: "active",
-    premiumExpiresAt: expiresAt,
+    premiumExpiresAt: finalExpiresAt,
     likesRemaining: 99999,
     updatedAt: nowIso,
   } as never);
+
+  return finalExpiresAt;
 }
 
 async function fulfillConsumablePack(uid: string, planId: string): Promise<void> {
@@ -208,11 +219,8 @@ export async function activatePremiumForOrder(orderId: string, paymentId: string
     }
 
     const durationDays = plan.durationDays ?? 30;
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + durationDays);
-    const expiresAtIso = expiresAt.toISOString();
+    const expiresAtIso = await updateProfilePremium(uid, planId, durationDays, paymentId);
 
-    await updateProfilePremium(uid, planId, expiresAtIso, paymentId);
     return {
       uid,
       planId,
@@ -229,8 +237,10 @@ export async function activatePremiumForOrder(orderId: string, paymentId: string
 }
 
 // Revokes premium after a refund, chargeback, or cancellation.
-// Sets an empty expiry so the worker flips premium_status to inactive.
-export async function deactivatePremiumForOrder(uid: string, paymentId?: string): Promise<void> {
+// Sets an empty expiry so the worker flips premium_status to inactive. When
+// the plan tier is known, a late refund/expiry for an older purchase cannot
+// wipe a newer active plan.
+export async function deactivatePremiumForOrder(uid: string, paymentId?: string, planTier?: string): Promise<void> {
   const nowIso = new Date().toISOString();
   if (!API_URL || !INTERNAL_SECRET) {
     throw new Error("Billing backend is not configured (NEXT_PUBLIC_API_URL / INTERNAL_SECRET).");
@@ -241,11 +251,13 @@ export async function deactivatePremiumForOrder(uid: string, paymentId?: string)
       "Content-Type": "application/json",
       "x-internal-secret": INTERNAL_SECRET,
     },
-    body: JSON.stringify({ uid, expiresAt: "", paymentId }),
+    body: JSON.stringify({ uid, expiresAt: "", paymentId, ...(planTier ? { onlyIfPlanTier: planTier } : {}) }),
   });
   if (!res.ok) {
     throw new Error(`Premium deactivation failed (HTTP ${res.status}).`);
   }
+  const data = (await res.json().catch(() => ({}))) as { skipped?: string };
+  if (data.skipped) return;
   _seedProfileCache({
     uid,
     planTier: "free" as never,

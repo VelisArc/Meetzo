@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "无法完成该操作，请重试。"
   },
   "activity": {
     "title": "动态",
@@ -410,7 +411,9 @@
       "superLikes15": "15 个直接优先超级喜欢",
       "boost1": "1 次顶级资料曝光（24 小时）",
       "boost5": "5 次顶级资料曝光",
-      "compliments5": "匹配前 5 个直接赞美"
+      "compliments5": "匹配前 5 个直接赞美",
+      "premiumBadge": "高级徽章",
+      "boostIncluded": "包含24小时个人资料提升"
     },
     "premiumActivated": "高级会员已成功激活！",
     "packAdded": "套餐“{plan}”已添加到您的账户！",
@@ -423,7 +426,8 @@
     "weeklySuperLikes": "每周 5 个超级喜欢",
     "weeklySuperLikesDesc": "每周刷新 5 个 VIP 超级喜欢",
     "storeBilling": "通过 Google Play / App Store 安全结算。",
-    "restorePurchases": "恢复购买"
+    "restorePurchases": "恢复购买",
+    "storePending": "已收到购买，激活可能需要片刻。"
   },
   "auth": {
     "meetSomeone": "遇见一个人",

@@ -190,7 +190,8 @@
     "viewProfile": "View profile",
     "audio": "Audio",
     "videoCall": "Video Call",
-    "voiceCall": "Voice Call"
+    "voiceCall": "Voice Call",
+    "actionFailed": "यह कार्रवाई पूरी नहीं हो सकी। कृपया दोबारा प्रयास करें।"
   },
   "activity": {
     "title": "गतिविधि",
@@ -410,7 +411,9 @@
       "superLikes15": "15 सीधे प्राथमिकता सुपर लाइक्स",
       "boost1": "1x टॉप प्रोफ़ाइल बूस्ट (24 घंटे)",
       "boost5": "5x टॉप प्रोफ़ाइल बूस्ट",
-      "compliments5": "मैच से पहले 5 सीधी प्रशंसाएँ"
+      "compliments5": "मैच से पहले 5 सीधी प्रशंसाएँ",
+      "premiumBadge": "प्रीमियम बैज",
+      "boostIncluded": "24 घंटे का प्रोफ़ाइल बूस्ट शामिल"
     },
     "premiumActivated": "प्रीमियम सदस्यता सफलतापूर्वक सक्रिय हो गई!",
     "packAdded": "पैक \"{plan}\" आपके खाते में जोड़ा गया!",
@@ -421,7 +424,8 @@
     "passport": "ग्लोबल पासपोर्ट",
     "passportDesc": "बिना सीमाओं के दुनिया भर में मैच करें",
     "weeklySuperLikes": "5 साप्ताहिक सुपर लाइक्स",
-    "weeklySuperLikesDesc": "हर सप्ताह रीफ़्रेश होने वाले 5 VIP सुपर लाइक्स"
+    "weeklySuperLikesDesc": "हर सप्ताह रीफ़्रेश होने वाले 5 VIP सुपर लाइक्स",
+    "storePending": "खरीद प्राप्त हुई। सक्रिय होने में थोड़ा समय लग सकता है।"
   },
   "auth": {
     "meetSomeone": "किसी से मिलें",

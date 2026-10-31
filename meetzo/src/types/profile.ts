@@ -102,6 +102,9 @@ export interface UserProfile {
   dailyLikesReset: string | null;
   superLikesRemaining?: number;
   superLikesReset?: string | null;
+  complimentsRemaining?: number;
+  /** UI language chosen by the user; drives localized push/email deep links. */
+  locale?: string | null;
   lastSeenAt: string | null;
   notificationPrefs?: Record<string, boolean> | null;
   icebreakerQuestion?: string | null;

@@ -112,7 +112,19 @@ class ChatSocket {
     }
   }
 
-  private async openSocket() {
+  private opening: Promise<void> | null = null;
+
+  private openSocket(): Promise<void> {
+    // Single-flight: two quick sends during a reconnect must share one
+    // handshake instead of closing each other's socket.
+    if (this.opening) return this.opening;
+    this.opening = this.openSocketInner().finally(() => {
+      this.opening = null;
+    });
+    return this.opening;
+  }
+
+  private async openSocketInner() {
     if (!this.url || typeof window === "undefined") return;
     this.closeSocket(false);
     // Preferred handshake: a verified ID token in ?token= lets the server
@@ -426,12 +438,17 @@ class ChatSocket {
   disconnect() {
     this.shouldReconnect = false;
     this.closeSocket(true);
+    // Settle every in-flight promise: otherwise a caller awaiting a send or
+    // history request hangs forever after sign-out.
+    this.messageResolvers.forEach((resolve) => resolve(null));
     this.messageResolvers.clear();
     this.messageTimeouts.forEach((t) => clearTimeout(t));
     this.messageTimeouts.clear();
+    this.presenceResolvers.forEach((resolve) => resolve({}));
     this.presenceResolvers.clear();
     this.presenceTimeouts.forEach((t) => clearTimeout(t));
     this.presenceTimeouts.clear();
+    this.historyResolvers.forEach((resolve) => resolve(null));
     this.historyResolvers.clear();
     this.historyTimeouts.forEach((t) => clearTimeout(t));
     this.historyTimeouts.clear();

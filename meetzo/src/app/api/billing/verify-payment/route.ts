@@ -52,13 +52,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Account mismatch." }, { status: 403 });
     }
 
-    // Cap gateway lookups per account — a valid token must not be able to
-    // hammer Razorpay's API with repeated verify calls.
-    const limit = await rateLimit({ key: `verify_payment_${uid}`, maxRequests: 20, windowMs: 3_600_000 });
-    if (!limit.allowed) {
-      return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
-    }
-
     // Billing verification hits the gateway and the ledger; cap retries per
     // account so a stuck client cannot hammer it. Fail closed for safety.
     const rl = await rateLimit({ key: `verify_payment_${uid}`, maxRequests: 20, windowMs: 3_600_000, failClosed: true });

@@ -662,7 +662,10 @@ export async function ensureSuperLikesReset(uid: string): Promise<void> {
   const resetCount = isPaid ? 5 : 0;
 
   if (!resetAt || Date.now() - resetAt >= intervalMs) {
-    await resetSuperLikes(uid, resetCount);
+    // Top-up packs are purchasable by free accounts too: a weekly reset may
+    // raise the balance but must never wipe paid credits.
+    const next = Math.max(p.superLikesRemaining ?? 0, resetCount);
+    await resetSuperLikes(uid, next);
   }
 }
 
