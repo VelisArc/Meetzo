@@ -1360,6 +1360,12 @@ export async function submitAppeal(input: { reason: string; details: string }): 
 // so the sender can re-read their own history on this device.
 
 const E2EE_PUBLIC_KEY_PREFIX = "meetzo_public_key";
+
+// Kill switch: keys are device-local, so an account signed in on a second
+// device cannot read messages addressed to the first device's key. Enabling
+// encryption before key backup/sync ships would break chat for anyone using
+// both web and the native app. Legacy envelopes still decrypt when present.
+const E2EE_ENABLED = false;
 export const ENCRYPTED_MESSAGE_PLACEHOLDER = "🔒 Encrypted message";
 
 interface EncryptedEnvelope {
@@ -1387,7 +1393,7 @@ export function getStoredPublicKey(uid?: string): string | null {
  * half. Safe to call on every login; never overwrites another device's key.
  */
 export async function ensureE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
-  if (typeof window === "undefined" || !uid) return;
+  if (!E2EE_ENABLED || typeof window === "undefined" || !uid) return;
   try {
     const existingPrivate = getStoredPrivateKey(uid);
     const existingPublic = getStoredPublicKey(uid);
@@ -1427,7 +1433,7 @@ export async function encryptMessageContent(
   partnerPublicKey: string | null | undefined,
   uid: string
 ): Promise<string> {
-  if (!partnerPublicKey || !uid) return plaintext;
+  if (!E2EE_ENABLED || !partnerPublicKey || !uid) return plaintext;
   try {
     if (!getStoredPublicKey(uid)) await ensureE2EEKeys(uid);
     const { encryptedContent, encryptedKey, iv } = await encryptMessage(

@@ -1357,6 +1357,12 @@ export async function submitAppeal(input: { reason: string; details: string }): 
 // AES-GCM-256 key per message, wrapped for recipient and sender.
 
 const E2EE_PUBLIC_KEY_PREFIX = "meetzo_public_key";
+
+// Kill switch: keys are device-local, so an account signed in on a second
+// device cannot read messages addressed to the first device's key. Enabling
+// encryption before key backup/sync ships would break chat for anyone using
+// both web and the native app. Legacy envelopes still decrypt when present.
+const E2EE_ENABLED = false;
 const E2EE_PRIVATE_KEY = "meetzo_private_key";
 const E2EE_RSA = "RSA-OAEP";
 const E2EE_HASH = "SHA-256";
@@ -1527,7 +1533,7 @@ function getStoredPrivateKey(uid?: string): string | null {
 
 /** Publishes this device's E2EE public key once per install/login. */
 export async function ensureE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
-  if (typeof window === "undefined" || !uid) return;
+  if (!E2EE_ENABLED || typeof window === "undefined" || !uid) return;
   try {
     const existingPrivate = getStoredPrivateKey(uid);
     const existingPublic = getStoredPublicKey(uid);
@@ -1563,7 +1569,7 @@ export async function encryptMessageContent(
   partnerPublicKey: string | null | undefined,
   uid: string
 ): Promise<string> {
-  if (!partnerPublicKey || !uid) return plaintext;
+  if (!E2EE_ENABLED || !partnerPublicKey || !uid) return plaintext;
   if (isEncryptedContent(plaintext)) return plaintext;
   try {
     if (!getStoredPublicKey(uid)) await ensureE2EEKeys(uid);
