@@ -279,6 +279,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (activeProfile) {
             setProfile(activeProfile);
 
+            // Publish the device's E2EE public key. The private half never
+            // leaves localStorage; idempotent and safe to call per login.
+            void ensureE2EEKeys(firebaseUser.uid, activeProfile.publicKey).catch(() => {});
+
             // Persist the Firebase email so the admin console can reach users.
             if (firebaseUser.email && activeProfile.email !== firebaseUser.email) {
               updateProfileDb(firebaseUser.uid, { email: firebaseUser.email }).catch(() => {});

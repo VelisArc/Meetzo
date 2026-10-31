@@ -1371,9 +1371,10 @@ interface EncryptedEnvelope {
   iv: string;
 }
 
-function e2eeB64ToBytes(b64: string): Uint8Array {
+function e2eeB64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
+  const buf = new ArrayBuffer(bin.length);
+  const out = new Uint8Array(buf);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
@@ -1563,6 +1564,7 @@ export async function encryptMessageContent(
   uid: string
 ): Promise<string> {
   if (!partnerPublicKey || !uid) return plaintext;
+  if (isEncryptedContent(plaintext)) return plaintext;
   try {
     if (!getStoredPublicKey(uid)) await ensureE2EEKeys(uid);
     const envelope = await e2eeEncrypt(

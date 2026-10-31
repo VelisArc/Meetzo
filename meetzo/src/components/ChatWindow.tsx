@@ -257,9 +257,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
   // History loads straight from the chat backend (Durable Object storage)
   const refreshHistory = useCallback(() => {
-    void getChatSocket().requestHistory(match.id, 200).then((rows) => {
+    void getChatSocket().requestHistory(match.id, 200).then(async (rows) => {
       if (!rows) return;
-      const incoming: ChatMessage[] = rows.map((row: HistoryRow) => ({
+      // Rows may be E2EE envelopes (new) or plaintext (legacy/Telegram).
+      const decryptedRows = await Promise.all(
+        rows.map(async (row: HistoryRow) => ({
+          ...row,
+          content: await decryptMessageContent(row.content, currentUid),
+        }))
+      );
+      const incoming: ChatMessage[] = decryptedRows.map((row: HistoryRow) => ({
         id: row.id,
         matchId: match.id,
         senderUid: row.senderUid,
@@ -318,7 +325,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       // The socket fans every conversation's messages to the user; only the
       // open thread may consume them (otherwise B's text lands in A's view).
       if (data.matchId !== match.id) return;
-      const message: ChatMessage = { id: data.id, matchId: data.matchId, senderUid: data.senderUid, content: data.content, timestamp: data.timestamp, read: data.read, replyTo: data.replyTo ?? null };
+      const plaintext = await decryptMessageContent(data.content, currentUid);
+      const message: ChatMessage = { id: data.id, matchId: data.matchId, senderUid: data.senderUid, content: plaintext, timestamp: data.timestamp, read: data.read, replyTo: data.replyTo ?? null };
       setMessages((prev) => prev.find((m) => m.id === message.id) ? prev : [...prev, message]);
       onNewMessageRef.current(message);
     };
@@ -346,9 +354,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     const handleMessageUpdated = async (payload: unknown) => {
       const data = payload as { matchId: string; messageId: string; content: string };
       if (!data?.messageId) return;
+      const plaintext = await decryptMessageContent(data.content, currentUid);
       setMessages((prev) => prev.map((m) => (
         m.id === data.messageId
-          ? { ...m, content: data.content, edited: true }
+          ? { ...m, content: plaintext, edited: true }
           : m
       )));
     };
@@ -455,8 +464,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
 
       // The local bubble renders immediately; the backend persists and
-      // relays the same payload to the partner.
-      const ack = await getChatSocket().sendMessage(match.id, partner.uid, payload, messageId, replyToId);
+      // relays the same payload to the partner. The wire copy is encrypted.
+      const securePayload = await encryptMessageContent(payload, partner.publicKey, currentUid);
+      const ack = await getChatSocket().sendMessage(match.id, partner.uid, securePayload, messageId, replyToId);
       setMessages((prev) => prev.map((m) => {
         if (m.id !== messageId) return m;
         // A delivery receipt may have arrived before the send ack; never
@@ -472,7 +482,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       setMessages((prev) => prev.map((m) => (m.status === "sending" ? { ...m, status: "failed" } : m)));
       return false;
     }
-  }, [match.id, partner.uid, currentUid]);
+  }, [match.id, partner.uid, partner.publicKey, currentUid]);
 
   const stopTypingSignal = useCallback(() => {
     if (!wasTypingRef.current) return;
@@ -605,9 +615,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, content: newText, edited: true } : m)));
       setEditText("");
       // Backend verifies ownership, persists the edit and relays it live.
-      getChatSocket().sendEditMessage(match.id, partner.uid, messageId, newText);
+      // The wire copy is encrypted exactly like a new message.
+      void encryptMessageContent(newText, partner.publicKey, currentUid).then((secureText) => {
+        getChatSocket().sendEditMessage(match.id, partner.uid, messageId, secureText);
+      });
     } catch { /* edit failed — keep the old message */ }
-  }, [editingMessageId, editText, messages, match.id, partner.uid]);
+  }, [editingMessageId, editText, messages, match.id, partner.uid, partner.publicKey, currentUid]);
 
   const doUnsend = useCallback(async (message: ChatMessage) => {
     setActionMessage(null);
