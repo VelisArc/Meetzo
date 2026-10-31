@@ -942,7 +942,7 @@
       {
         "id": "messages",
         "title": "Messages & End-to-End Encryption",
-        "content": "All 1-to-1 conversations are end-to-end encrypted (E2EE) on your device using Web Crypto ECDH key agreements and AES-GCM-256 ciphers. Private cryptographic keys are stored solely on your local device and never transmitted to our servers. Automated edge systems perform rate-limiting and anti-spam protection without accessing decrypted conversation content."
+        "content": "All 1-to-1 conversations are end-to-end encrypted (E2EE) on your device using Web Crypto RSA-OAEP-2048 key wrapping and AES-GCM-256 ciphers. Private cryptographic keys are stored solely on your local device and never transmitted to our servers. Automated edge systems perform rate-limiting and anti-spam protection without accessing decrypted conversation content."
       },
       {
         "id": "cookies",
@@ -952,7 +952,7 @@
       {
         "id": "security",
         "title": "Data Security & Cryptography",
-        "content": "We implement industry-leading multi-layered security measures:\n• Hardware-accelerated client-side E2EE encryption (AES-GCM-256 / ECDH P-256)\n• Transport layer security (TLS 1.3 with HSTS preload)\n• Edge security on Cloudflare with distributed D1 database isolation\n• Strict role-based access control and regular automated vulnerability auditing"
+        "content": "We implement industry-leading multi-layered security measures:\n• Hardware-accelerated client-side E2EE encryption (AES-GCM-256 / RSA-OAEP-2048)\n• Transport layer security (TLS 1.3 with HSTS preload)\n• Edge security on Cloudflare with distributed D1 database isolation\n• Strict role-based access control and regular automated vulnerability auditing"
       },
       {
         "id": "retention",
