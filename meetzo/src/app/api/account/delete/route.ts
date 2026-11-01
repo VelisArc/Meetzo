@@ -3,6 +3,7 @@ import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { deleteAccountDataInternal } from "@/lib/server/workerInternal";
 import { corsPreflight } from "@/lib/server/cors";
+import { verifyOtpProof } from "@/lib/otpProof";
 
 // Deletes the whole account in a safe order, server-side:
 //   1. verify the caller's Firebase ID token,
@@ -51,6 +52,17 @@ export async function POST(req: NextRequest) {
   try {
     const adminAuth = await getAdminAuth(APP_NAME);
     const decoded = await adminAuth.verifyIdToken(idToken);
+
+    // A live session alone is not enough to erase an account: prove control
+    // of the account email with the OTP proof minted by /api/otp/verify.
+    const body = (await req.json().catch(() => null)) as { email?: unknown; proof?: unknown } | null;
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!email || email !== (decoded.email || "").trim().toLowerCase() || !verifyOtpProof(email, body?.proof)) {
+      return NextResponse.json(
+        { error: "Verify the code sent to your account email before deleting." },
+        { status: 401 }
+      );
+    }
 
     // 1. Data first: if this fails nothing has been removed from Firebase,
     //    so the same token can be used to retry.

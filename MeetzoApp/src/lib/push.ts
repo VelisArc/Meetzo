@@ -18,7 +18,15 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 let isPushRegisteredForUid: string | null = null;
-let lastSyncedFcmToken: string | null = null;
+const lastSyncedByUid = new Map<string, string>();
+
+/** Clears per-account guards on sign-out so the next user still registers. */
+export function resetPushRegistration(): void {
+  isPushRegisteredForUid = null;
+  if (Capacitor.isNativePlatform()) {
+    void PushNotifications.removeAllListeners().catch(() => {});
+  }
+}
 
 export async function registerForPushNotifications(uid: string): Promise<void> {
   if (typeof window === "undefined" || !uid) return;
@@ -50,10 +58,10 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
         if (token?.value) {
           const storedTokenKey = `meetzo_fcm_${uid}`;
           const currentStored = typeof window !== "undefined" ? localStorage.getItem(storedTokenKey) : null;
-          if (token.value === currentStored || token.value === lastSyncedFcmToken) {
+          if (token.value === currentStored || token.value === lastSyncedByUid.get(uid)) {
             return;
           }
-          lastSyncedFcmToken = token.value;
+          lastSyncedByUid.set(uid, token.value);
           updateProfile(uid, { fcmToken: token.value })
             .then(() => {
               if (typeof window !== "undefined") {

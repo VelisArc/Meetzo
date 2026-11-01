@@ -87,6 +87,10 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const pathname = usePathname();
   const router = useRouter();
   const { user, changePassword, signOut } = useAuth();
+  // Google-only accounts have no password to change; showing the form only
+  // produced an "invalid credential" error. The row appears once a password
+  // provider is linked.
+  const hasPasswordProvider = Boolean(user?.providerData?.some((p) => p.providerId === "password"));
   const profile = useAppStore((s) => s.profile);
   const updateStore = useAppStore((s) => s.updateProfile);
   const [langOpen, setLangOpen] = useState(false);
@@ -133,6 +137,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const [deleting, setDeleting] = useState(false);
   const [deleteEmail, setDeleteEmail] = useState("");
   const [deleteCode, setDeleteCode] = useState("");
+  const [deleteProof, setDeleteProof] = useState("");
   const [deleteSendingCode, setDeleteSendingCode] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -320,7 +325,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
         body: JSON.stringify({ email: deleteEmail, code: deleteCode }),
       });
       const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || t("deleteIncorrectCode"));
+      if (!res.ok || !data.ok || typeof data.proof !== "string") throw new Error(data.error || t("deleteIncorrectCode"));
+      setDeleteProof(data.proof);
       setDeleteStep(4);
     } catch {
       console.error("Verify delete code failed:");
@@ -341,7 +347,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       const idToken = await user.getIdToken(true);
       const res = await fetch(getApiUrl("/api/account/delete"), {
         method: "POST",
-        headers: { Authorization: `Bearer ${idToken}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ email: deleteEmail, proof: deleteProof }),
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!res.ok || !data?.ok) {
@@ -451,22 +458,26 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   ))}
                 </div>
               )}
-              <RowLink icon={KeyRound} label={t("changePassword")} onClick={() => setPwOpen((o) => !o)} right={pwOpen ? <ChevronRight size={14} className="text-primary/30 shrink-0 rotate-90" /> : <ChevronRight size={14} className="text-primary/30 shrink-0" />} />
-              {pwOpen && (
-                <div className="px-1 pb-3 space-y-2">
-                  <input type="password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} placeholder={t("currentPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
-                  <input type="password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} placeholder={t("newPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
-                  <input type="password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} placeholder={t("confirmPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
-                  {pwMsg && <p className={`text-xs font-medium ${pwMsg.ok ? "text-emerald-600" : "text-rose-600"}`}>{pwMsg.text}</p>}
-                  <button
-                    onClick={() => void handleChangePassword()}
-                    disabled={pwBusy}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 text-xs font-semibold text-white bg-primary rounded-xl hover:opacity-90 transition-all disabled:opacity-50"
-                  >
-                    {pwBusy && <Loader2 size={14} className="animate-spin" />}
-                    {t("savePassword")}
-                  </button>
-                </div>
+              {hasPasswordProvider && (
+                <>
+                  <RowLink icon={KeyRound} label={t("changePassword")} onClick={() => setPwOpen((o) => !o)} right={pwOpen ? <ChevronRight size={14} className="text-primary/30 shrink-0 rotate-90" /> : <ChevronRight size={14} className="text-primary/30 shrink-0" />} />
+                  {pwOpen && (
+                    <div className="px-1 pb-3 space-y-2">
+                      <input type="password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} placeholder={t("currentPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
+                      <input type="password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} placeholder={t("newPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
+                      <input type="password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} placeholder={t("confirmPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
+                      {pwMsg && <p className={`text-xs font-medium ${pwMsg.ok ? "text-emerald-600" : "text-rose-600"}`}>{pwMsg.text}</p>}
+                      <button
+                        onClick={() => void handleChangePassword()}
+                        disabled={pwBusy}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 text-xs font-semibold text-white bg-primary rounded-xl hover:opacity-90 transition-all disabled:opacity-50"
+                      >
+                        {pwBusy && <Loader2 size={14} className="animate-spin" />}
+                        {t("savePassword")}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
               <RowLink icon={FileDown} label={t("exportData")} onClick={() => void handleExportData()} right={
                 exporting

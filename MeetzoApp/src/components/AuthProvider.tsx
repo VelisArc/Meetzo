@@ -10,7 +10,7 @@ import { createDefaultProfile, type UserProfile } from "@/types/profile";
 
 import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
-import { registerForPushNotifications } from "@/lib/push";
+import { registerForPushNotifications, resetPushRegistration } from "@/lib/push";
 import { configureNativeIap, resetNativeIapUser } from "@/lib/iap";
 import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
@@ -243,6 +243,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (firebaseUser) {
+        // Any await below can outlive this session; never let an old account's
+        // data land in the store after sign-out or a user switch.
+        const isCurrentSession = () => auth?.currentUser?.uid === firebaseUser.uid;
         try {
           // Store ID token for API calls (best-effort — offline must not block)
           try {
@@ -305,6 +308,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const activeProfile = profile;
           if (activeProfile) {
             setProfile(activeProfile);
+            if (!isCurrentSession()) return;
 
             // Publish the device's E2EE public key. The private half never
             // leaves localStorage; idempotent and safe to call per login.
@@ -344,7 +348,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const pending = loadPendingProfile(firebaseUser.uid);
             let currentProfile = activeProfile;
             if (pending) {
-              const needsSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || currentProfile.photos.length === 0 || !currentProfile.languages || currentProfile.languages.length === 0;
+              const needsSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || (currentProfile.photos?.length ?? 0) === 0 || !currentProfile.languages || currentProfile.languages.length === 0;
               if (needsSetup) {
                 currentProfile = { ...currentProfile, ...pending };
                 setProfile(currentProfile);
@@ -362,9 +366,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
 
           const initialMatches = await getMatches(firebaseUser.uid);
+          if (!isCurrentSession()) return;
           setMatches(initialMatches);
           unsubscribeMatches = subscribeToMatches(firebaseUser.uid, (newMatches) => {
-            setMatches(newMatches);
+            if (isCurrentSession()) setMatches(newMatches);
           });
 
           // New matches come from the other user's swipe and have no push to
@@ -379,9 +384,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // registered even when the first load failed so late data lands in
           // the UI automatically.
           unsubscribeProfile = subscribeToProfile(firebaseUser.uid, (freshProfile) => {
-            if (freshProfile) {
+            if (freshProfile && isCurrentSession()) {
               setProfile(freshProfile);
-              setNeedsOnboarding(!freshProfile.fullName || !freshProfile.age || !freshProfile.gender || !freshProfile.location || freshProfile.photos.length === 0 || !freshProfile.languages || freshProfile.languages.length === 0);
+              setNeedsOnboarding(!freshProfile.fullName || !freshProfile.age || !freshProfile.gender || !freshProfile.location || (freshProfile.photos?.length ?? 0) === 0 || !freshProfile.languages || freshProfile.languages.length === 0);
             }
           });
 
@@ -401,7 +406,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     // Skip if the session changed while the retry was in flight.
                     if (auth?.currentUser?.uid !== firebaseUser.uid) return;
                     setProfile(loaded);
-                    setNeedsOnboarding(!loaded.fullName || !loaded.age || !loaded.gender || !loaded.location || loaded.photos.length === 0 || !loaded.languages || loaded.languages.length === 0);
+                    setNeedsOnboarding(!loaded.fullName || !loaded.age || !loaded.gender || !loaded.location || (loaded.photos?.length ?? 0) === 0 || !loaded.languages || loaded.languages.length === 0);
                   })
                   .catch(() => retryLoad(attempt + 1));
               }, retryDelays[attempt]);
@@ -531,7 +536,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resetPassword = async (email: string) => {
     if (!auth) throw new Error("Auth not configured");
-    await sendPasswordResetEmail(auth, email);
+    await sendPasswordResetEmail(auth, email, {
+      // Return the user to the reset modal instead of a dead Firebase page.
+      url: `https://www.meetzo.online/${locale}/auth?reset=1`,
+      handleCodeInApp: false,
+    });
   };
 
   const reloadUser = async () => {
@@ -558,6 +567,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await updateProfileDb(uid, { pushSubscription: null, fcmToken: null }).catch(() => {});
     }
     await firebaseSignOut(auth);
+    // Clear per-account push guards/listeners so the next user on this device
+    // actually registers and receives their own notifications.
+    resetPushRegistration();
     // Store identity is per-account: detach it before the next user signs in.
     void resetNativeIapUser().catch(() => {});
     reset();
