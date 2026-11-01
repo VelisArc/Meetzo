@@ -63,13 +63,12 @@ CREATE TABLE IF NOT EXISTS appeals (
   updated_at TEXT NOT NULL
 );
 
--- Profile additions: locale for localized emails, notification prefs JSON,
--- passport (premium location spoofing), icebreaker prompts
-ALTER TABLE profiles ADD COLUMN locale TEXT;
-ALTER TABLE profiles ADD COLUMN notification_prefs TEXT;
+-- Profile additions: passport columns only. locale, notification_prefs and
+-- the icebreaker prompts are part of the squashed 0001 schema, so re-adding
+-- them here would abort a fresh migration run with "duplicate column name".
+-- (0005 drops the passport columns again — kept so fresh installs replay the
+-- same history as existing databases.)
 ALTER TABLE profiles ADD COLUMN passport_city TEXT;
 ALTER TABLE profiles ADD COLUMN passport_lat REAL;
 ALTER TABLE profiles ADD COLUMN passport_lon REAL;
 ALTER TABLE profiles ADD COLUMN passport_expires_at TEXT;
-ALTER TABLE profiles ADD COLUMN icebreaker_question TEXT;
-ALTER TABLE profiles ADD COLUMN icebreaker_answer TEXT;

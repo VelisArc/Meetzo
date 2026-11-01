@@ -58,7 +58,9 @@ function isAllowedWsOrigin(origin) {
   if (ALLOWED_WS_ORIGINS.has(origin)) return true;
   try {
     const host = new URL(origin).hostname;
-    if (host.endsWith(".vercel.app") && host.includes("meetzo")) return true;
+    // Meetzo preview deployments only; require the project label to start
+    // with "meetzo" instead of matching any host that merely contains it.
+    if (/^meetzo(?:-[a-z0-9-]+)?\.vercel\.app$/.test(host)) return true;
   } catch { /* not a URL */ }
   return false;
 }
@@ -188,6 +190,32 @@ export default {
       } catch {
         return json({ ok: false, error: "unavailable" });
       }
+    }
+
+    // Internal: erase per-conversation Durable Object history when an account
+    // is deleted. Guarded by the shared secret like /internal/stats.
+    if (url.pathname === "/internal/purge") {
+      if (!env.INTERNAL_SECRET || request.headers.get("x-internal-secret") !== env.INTERNAL_SECRET) {
+        return json({ error: "forbidden" }, { status: 403 });
+      }
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, { status: 405 });
+      const body = await request.json().catch(() => ({}));
+      const ids = Array.isArray(body?.matchIds)
+        ? body.matchIds
+            .filter((id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id))
+            .slice(0, 500)
+        : [];
+      let purged = 0;
+      for (const id of ids) {
+        try {
+          const stub = env.MESSAGE_HUB.get(env.MESSAGE_HUB.idFromName(id));
+          const res = await stub.fetch("https://message/purge", { method: "POST" });
+          if (res.ok) purged += 1;
+        } catch (e) {
+          logEvent("warn", "message_purge_failed", { matchId: id, err: String(e) });
+        }
+      }
+      return json({ ok: true, requested: ids.length, purged });
     }
 
     if (url.pathname !== "/chat" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
@@ -780,7 +808,9 @@ export class ChatHub {
           return;
         }
 
-        // Blocked pairs cannot message each other.
+        // Blocked pairs cannot message each other. Verification failures
+        // (non-2xx, network) must reject — failing open would let a blocker's
+        // messages through whenever the API happened to be unreachable.
         const env = this.env;
         if (env.API_URL && env.INTERNAL_SECRET) {
           try {
@@ -788,6 +818,7 @@ export class ChatHub {
             const res = await fetch(`${env.API_URL}/api/internal/block-check?${q}`, {
               headers: { "X-Internal-Secret": env.INTERNAL_SECRET },
             });
+            if (!res.ok) throw new Error(`block-check ${res.status}`);
             const data = await res.json();
             if (data?.blocked) {
               this.send(socketId, "message_error", { messageId, matchId, error: "blocked" });
@@ -795,6 +826,8 @@ export class ChatHub {
             }
           } catch (e) {
             logEvent("warn", "block_check_failed", { err: String(e) });
+            this.send(socketId, "message_error", { messageId, matchId, error: "unavailable" });
+            return;
           }
         }
 
@@ -816,6 +849,13 @@ export class ChatHub {
         if (!stored?.ok) {
           const reason = stored?.error === "id_conflict" ? "id_conflict" : "persist_failed";
           this.send(socketId, "message_error", { messageId: id, matchId, error: reason });
+          return;
+        }
+        // A retried send (same client message id) already exists and was
+        // delivered/pushed the first time. Acknowledge again without
+        // re-broadcasting, re-pushing or bumping the conversation preview.
+        if (stored.duplicate) {
+          this.send(socketId, "message_sent", { messageId: id, matchId });
           return;
         }
 
@@ -1082,8 +1122,27 @@ export class MessageHub {
         return await this.markRead(body);
       case "react":
         return await this.react(body);
+      case "purge":
+        return await this.purge();
       default:
         return json({ error: "Unknown action" }, { status: 404 });
+    }
+  }
+
+  /** Irreversibly deletes every key (messages, indexes, cleared markers). */
+  async purge() {
+    try {
+      const all = await this.state.storage.list();
+      const keys = [...all.keys()];
+      const BATCH = 128;
+      for (let i = 0; i < keys.length; i += BATCH) {
+        await this.state.storage.delete(keys.slice(i, i + BATCH));
+      }
+      await this.state.storage.deleteAlarm();
+      return json({ ok: true, deleted: keys.length });
+    } catch (e) {
+      logEvent("warn", "message_purge_storage_failed", { err: String(e) });
+      return json({ ok: false, error: "purge_failed" }, { status: 500 });
     }
   }
 
@@ -1144,7 +1203,7 @@ export class MessageHub {
       // Idempotent only for the ORIGINAL sender: otherwise a client could
       // pre-claim another user's messageId and silently drop their message.
       if (existing) {
-        if (existing.senderUid === senderUid) return json({ ok: true, message: existing });
+        if (existing.senderUid === senderUid) return json({ ok: true, message: existing, duplicate: true });
         return json({ ok: false, error: "id_conflict" }, { status: 409 });
       }
       await this.state.storage.delete([existingKey, `i:${id}`]);

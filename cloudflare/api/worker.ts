@@ -21,6 +21,9 @@ export interface Env {
   CLOUDFLARE_ACCOUNT_ID?: string;
   D1_DATABASE_ID?: string;
   CLOUDFLARE_API_TOKEN?: string;
+  // Chat edge base URL used to wipe Durable Object history on account
+  // deletion (D1 rows alone are not the whole conversation store).
+  CHAT_PURGE_URL?: string;
 }
 
 // ── Country validation (server-side guarantee) ─────────────────────────────
@@ -149,6 +152,24 @@ async function readJson(request: Request, maxBytes = 1_000_000): Promise<Record<
   return parsed as Record<string, unknown>;
 }
 
+// Read a JSON body with an explicit byte budget. Unlike readJson it does not
+// force Content-Type (several internal clients send text/plain) but it still
+// hard-caps the buffer, so no route can be fed an unbounded payload.
+async function boundedJson(request: Request, maxBytes = 256_000): Promise<unknown> {
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new BadRequest("Payload too large", 413);
+  }
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > maxBytes) throw new BadRequest("Payload too large", 413);
+  if (buf.byteLength === 0) throw new BadRequest("Invalid JSON body", 400);
+  try {
+    return JSON.parse(new TextDecoder().decode(buf));
+  } catch {
+    throw new BadRequest("Invalid JSON body", 400);
+  }
+}
+
 // Photo uploads: sniff magic bytes so a client-declared Content-Type can never
 // be used to store arbitrary content on the public R2 bucket.
 function sniffImageType(buf: ArrayBuffer): { ext: string; contentType: string } | null {
@@ -204,13 +225,6 @@ async function resetDailyLikesIfDue(db: D1Database, uid: string): Promise<void> 
   }
 }
 
-async function consumeDailyLike(db: D1Database, uid: string): Promise<number> {
-  await db.prepare("UPDATE profiles SET likes_remaining = likes_remaining - 1 WHERE uid = ? AND likes_remaining > 0").bind(uid).run();
-  const row = await db.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(uid).first<{ likes_remaining: number | null }>();
-  return Math.max(0, row?.likes_remaining ?? 0);
-}
-const consumeLike = consumeDailyLike;
-
 // Resets the weekly Super Like quota on a rolling 7-day cycle. Paid members
 // get PAID_WEEKLY_SUPER_LIKES (5) every week; free accounts always stay at 0 —
 // Super Likes are a Premium-only feature. Strictly non-accumulating (never
@@ -230,10 +244,27 @@ async function resetWeeklySuperLikesIfDue(db: D1Database, uid: string): Promise<
   }
 }
 
-async function consumeSuperLike(db: D1Database, uid: string): Promise<number> {
-  await db.prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining - 1 WHERE uid = ? AND super_likes_remaining > 0").bind(uid).run();
-  const row = await db.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(uid).first<{ super_likes_remaining: number | null }>();
-  return Math.max(0, row?.super_likes_remaining ?? 0);
+type QuotaColumn = "likes_remaining" | "super_likes_remaining";
+
+/**
+ * Atomically reserves one unit of a quota. Two concurrent swipes can no longer
+ * both pass a SELECT check and overspend: only the statement whose
+ * `COALESCE(col, 0) > 0` still holds decrements.
+ */
+async function claimQuota(db: D1Database, uid: string, column: QuotaColumn): Promise<boolean> {
+  const res = await db.prepare(
+    `UPDATE profiles SET ${column} = COALESCE(${column}, 0) - 1 WHERE uid = ? AND COALESCE(${column}, 0) > 0`
+  ).bind(uid).run();
+  return Boolean(res.meta.changes);
+}
+
+async function refundQuota(db: D1Database, uid: string, column: QuotaColumn): Promise<void> {
+  await db.prepare(`UPDATE profiles SET ${column} = COALESCE(${column}, 0) + 1 WHERE uid = ?`).bind(uid).run();
+}
+
+async function readQuota(db: D1Database, uid: string, column: QuotaColumn): Promise<number> {
+  const row = await db.prepare(`SELECT ${column} AS v FROM profiles WHERE uid = ?`).bind(uid).first<{ v: number | null }>();
+  return Math.max(0, row?.v ?? 0);
 }
 
 // Single source of truth for "does this user currently hold premium".
@@ -356,25 +387,25 @@ async function tryCreateMatch(env: Env, authUid: string, targetUid: string, isPr
 function isAllowedOrigin(origin: string | null): boolean {
   if (!origin) return false;
   if (ALLOWED_ORIGINS.includes(origin)) return true;
-  // Meetzo's own Vercel preview deployments must reach the API. Anyone can
-  // deploy to *.vercel.app, so the host must also name this project.
+  // Vercel preview deployments of this project (meetzo-<hash>-<team>). The
+  // project label must begin with "meetzo"; a bare `includes("meetzo")` check
+  // also matched unrelated projects such as "evil-meetzo-clone".
   try {
     const host = new URL(origin).hostname;
-    if (host.endsWith(".vercel.app") && host.includes("meetzo")) return true;
+    if (/^meetzo(?:-[a-z0-9-]+)?\.vercel\.app$/.test(host)) return true;
   } catch { /* not a URL */ }
   return false;
 }
 
 function corsHeaders(origin: string | null): Record<string, string> {
-  // Bearer-token auth (no cookies) + explicit allowlist. Non-listed origins
-  // get no ACAO header, so browsers block credentialed cross-site calls.
-  // capacitor://localhost and localhost dev URLs stay allowed (mobile app).
+  // Bearer-token auth only (the client never sends cookies), so credentials
+  // must stay off: a wildcarded ACAO + Allow-Credentials would let any allowed
+  // host read cookie-authenticated responses if that ever changes.
   if (origin && isAllowedOrigin(origin)) {
     return {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Internal-Secret, x-internal-secret, Accept, Origin, X-Requested-With, Cache-Control",
-      "Access-Control-Allow-Credentials": "true",
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin",
     };
@@ -573,6 +604,16 @@ const requireAdmin = (request: Request, env: Env) => requireRole(request, env, 1
 const requireModerator = (request: Request, env: Env) => requireRole(request, env, 2);
 // Team & access management (owner only).
 const requireOwner = (request: Request, env: Env) => requireRole(request, env, 4);
+
+/**
+ * Console roles at `admin` and above may see account PII (email, push
+ * credentials, Telegram handles). Viewers and managers get operational data
+ * only so a read-only/limited console account cannot exfiltrate contact
+ * details or hijack a user's push subscription.
+ */
+function adminSeesSensitive(role: AdminRole): boolean {
+  return ROLE_RANK[role] >= ROLE_RANK.admin;
+}
 
 // ---------------------------------------------------------------------------
 // Web Push (VAPID JWT + aes128gcm payload encryption, WebCrypto only)
@@ -926,6 +967,23 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
   };
 }
 
+/**
+ * Console view of a profile. Operational fields stay visible to every console
+ * role, but contact/PII fields are trimmed unless the viewer is admin+.
+ */
+function mapProfileForConsole(r: ProfileRow, role: AdminRole) {
+  const mapped = mapProfile(r, true);
+  if (!adminSeesSensitive(role)) {
+    mapped.email = null;
+    mapped.fcmToken = null;
+    mapped.pushSubscription = null;
+    mapped.telegramId = null;
+    mapped.telegramUsername = null;
+    mapped.telegramVisible = false;
+  }
+  return mapped;
+}
+
 // ---------------------------------------------------------------------------
 // Haversine distance
 // ---------------------------------------------------------------------------
@@ -990,6 +1048,16 @@ function recordTraffic(
  * client crashes mid-flow. Safe to call twice.
  */
 async function purgeAccountData(env: Env, uid: string): Promise<void> {
+  // Collect conversation ids first: the per-match Durable Objects hold the
+  // authoritative chat history and must be wiped as well, not just D1 rows.
+  let chatMatchIds: string[] = [];
+  try {
+    const rs = await env.DB.prepare(
+      "SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)"
+    ).bind(uid).all<{ id: string }>();
+    chatMatchIds = rows(rs).map((r) => String(r.id)).filter(Boolean);
+  } catch { /* schema missing — nothing to purge remotely */ }
+
   await env.DB.batch([
     env.DB.prepare("DELETE FROM messages WHERE match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?))").bind(uid),
     env.DB.prepare("DELETE FROM messages WHERE sender_uid = ?").bind(uid),
@@ -1005,11 +1073,29 @@ async function purgeAccountData(env: Env, uid: string): Promise<void> {
     env.DB.prepare("DELETE FROM otps WHERE email IN (SELECT email FROM profiles WHERE uid = ?)").bind(uid),
     env.DB.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
     env.DB.prepare("DELETE FROM match_participants WHERE uid = ?").bind(uid),
+    // The partner's participant row for every conversation we are deleting
+    // must go too, otherwise their match list keeps a dangling entry.
+    env.DB.prepare("DELETE FROM match_participants WHERE match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?))").bind(uid),
     env.DB.prepare("DELETE FROM feedback WHERE uid = ?").bind(uid),
     env.DB.prepare("DELETE FROM payments WHERE uid = ?").bind(uid),
     env.DB.prepare("DELETE FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid),
     env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
   ]);
+
+  // Best-effort: wipe the Durable Object message store for these matches.
+  if (chatMatchIds.length) {
+    const chatBase = (env.CHAT_PURGE_URL || "https://meetzo-chat-edge.gamermanoj1432.workers.dev").replace(/\/+$/, "");
+    try {
+      await fetch(`${chatBase}/internal/purge`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-internal-secret": env.INTERNAL_SECRET },
+        body: JSON.stringify({ matchIds: chatMatchIds.slice(0, 500) }),
+        signal: AbortSignal.timeout(8_000),
+      });
+    } catch (e) {
+      logJson("warn", "account_chat_purge_failed", { uid, err: String(e) });
+    }
+  }
 
   // Photo cleanup is best-effort: a missing R2 object must never keep the
   // account alive.
@@ -1638,28 +1724,31 @@ export default {
         const tier = await env.DB.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
         isPremium = isPremiumActive(tier);
 
-        // Super Likes are a paid feature: Premium gets a weekly allowance and
-        // anyone may hold top-up packs. Never gate the action on the tier when
-        // the account still has paid credits left.
-        if (body.action === "super_like") {
+        // Quotas are reserved atomically BEFORE writing the swipe. A plain
+        // SELECT pre-check let two simultaneous swipes both spend the last
+        // like/super like; the claim below can only succeed if a unit remains.
+        const quotaColumn: QuotaColumn | null =
+          body.action === "super_like" ? "super_likes_remaining"
+            : body.action === "like" && !isPremium ? "likes_remaining"
+              : null;
+        let quotaReserved = false;
+        if (quotaColumn === "super_likes_remaining") {
           await resetWeeklySuperLikesIfDue(env.DB, auth.uid);
-          const quota = await env.DB.prepare("SELECT super_likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ super_likes_remaining: number | null }>();
-          if ((quota?.super_likes_remaining ?? 0) <= 0) {
-            return json({
-              error: isPremium
-                ? "No Super Likes left this week. They refresh weekly — or grab a Super Like pack in the store."
-                : "No Super Likes left. Grab a Super Like pack or upgrade to Premium for 5 every week.",
-              superLikesRemaining: 0,
-            }, 403, origin);
-          }
-        } else if (body.action === "like") {
-          // Free users have 10 daily likes (resets daily); premium is unlimited.
-          if (!isPremium) {
-            await resetDailyLikesIfDue(env.DB, auth.uid);
-            const quota = await env.DB.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ likes_remaining: number | null }>();
-            if ((quota?.likes_remaining ?? 0) <= 0) {
-              return err("You're out of daily likes. Resets tomorrow or upgrade to Meetzo Premium for unlimited likes.", 403, origin);
+        } else if (quotaColumn === "likes_remaining") {
+          await resetDailyLikesIfDue(env.DB, auth.uid);
+        }
+        if (quotaColumn) {
+          quotaReserved = await claimQuota(env.DB, auth.uid, quotaColumn);
+          if (!quotaReserved) {
+            if (quotaColumn === "super_likes_remaining") {
+              return json({
+                error: isPremium
+                  ? "No Super Likes left this week. They refresh weekly — or grab a Super Like pack in the store."
+                  : "No Super Likes left. Grab a Super Like pack or upgrade to Premium for 5 every week.",
+                superLikesRemaining: 0,
+              }, 403, origin);
             }
+            return err("You're out of daily likes. Resets tomorrow or upgrade to Meetzo Premium for unlimited likes.", 403, origin);
           }
         }
 
@@ -1669,6 +1758,7 @@ export default {
           if (reciprocal && !isPremium) {
             const used = await freeMatchesUsedThisMonth(env.DB, auth.uid);
             if (used >= FREE_MATCHES_PER_MONTH) {
+              if (quotaReserved && quotaColumn) await refundQuota(env.DB, auth.uid, quotaColumn);
               return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
             }
           }
@@ -1680,6 +1770,8 @@ export default {
         // daily-like or super-like quota twice. The unique (swiper, target)
         // index makes the first write authoritative; later writes are no-ops.
         if (!swipeWrite.meta.changes) {
+          // Duplicate request: give back the quota unit reserved above.
+          if (quotaReserved && quotaColumn) await refundQuota(env.DB, auth.uid, quotaColumn);
           const pairId = [auth.uid, body.targetUid].sort().join("_");
           const [existingMatch, balances] = await Promise.all([
             env.DB.prepare("SELECT 1 AS x FROM matches WHERE id = ?").bind(pairId).first(),
@@ -1687,8 +1779,9 @@ export default {
           ]);
           return json({
             matched: Boolean(existingMatch),
-            ...(isPremium ? {} : { likesRemaining: balances?.likes_remaining ?? null }),
-            ...(isPremium ? { superLikesRemaining: balances?.super_likes_remaining ?? null } : {}),
+            ...(body.action === "super_like"
+              ? { superLikesRemaining: balances?.super_likes_remaining ?? 0 }
+              : isPremium ? {} : { likesRemaining: balances?.likes_remaining ?? null }),
             duplicate: true,
           }, 200, origin);
         }
@@ -1707,18 +1800,18 @@ export default {
                 env.DB.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ?").bind(auth.uid, body.targetUid),
                 env.DB.prepare("DELETE FROM swipes WHERE swiper_uid = ? AND target_uid = ? AND action = ?").bind(auth.uid, body.targetUid, body.action),
               ]);
+              if (quotaReserved && quotaColumn) await refundQuota(env.DB, auth.uid, quotaColumn);
               return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
             }
             await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
             background(notifyTelegramMatch(env, auth.uid, body.targetUid, body.action === "super_like"), "telegram-match");
           }
 
+          // The unit was already reserved before the swipe was written.
           if (body.action === "super_like") {
-            // Paid-only feature: every sent Super Like decrements the weekly
-            // quota (or a top-up pack balance) server-side.
-            superLikesRemaining = await consumeSuperLike(env.DB, auth.uid);
+            superLikesRemaining = await readQuota(env.DB, auth.uid, "super_likes_remaining");
           } else if (!isPremium) {
-            likesRemaining = await consumeDailyLike(env.DB, auth.uid);
+            likesRemaining = await readQuota(env.DB, auth.uid, "likes_remaining");
           }
         }
 
@@ -1736,7 +1829,7 @@ export default {
         if (!(await checkRateLimit(env.DB, `compliment:${auth.uid}`, 60, 60))) {
           return err("Too many requests. Please slow down.", 429, origin);
         }
-        const body = (await request.json()) as { targetUid?: string; text?: string };
+        const body = (await boundedJson(request)) as { targetUid?: string; text?: string };
         if (!body.targetUid || body.targetUid === auth.uid) return err("targetUid required", 400, origin);
         const text = (body.text || "").trim().slice(0, 160);
         if (!text) return err("Compliment text required", 400, origin);
@@ -1770,6 +1863,7 @@ export default {
         }
 
         let usedCredit = false;
+        let dailyLikeReserved = false;
         if ((tier?.compliments_remaining ?? 0) > 0) {
           const spent = await env.DB.prepare("UPDATE profiles SET compliments_remaining = compliments_remaining - 1 WHERE uid = ? AND compliments_remaining > 0").bind(auth.uid).run();
           if (spent.meta.changes) usedCredit = true;
@@ -1781,9 +1875,10 @@ export default {
             if ((used?.c || 0) >= 1) return err("Upgrade to premium for unlimited super likes", 403, origin);
 
             // A compliment consumes one daily like (same quota as swiping).
+            // Reserve it atomically so parallel requests cannot overspend.
             await resetDailyLikesIfDue(env.DB, auth.uid);
-            const quota = await env.DB.prepare("SELECT likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ likes_remaining: number | null }>();
-            if ((quota?.likes_remaining ?? 0) <= 0) {
+            dailyLikeReserved = await claimQuota(env.DB, auth.uid, "likes_remaining");
+            if (!dailyLikeReserved) {
               return err("You're out of daily likes. Come back tomorrow or upgrade for unlimited likes.", 403, origin);
             }
           }
@@ -1810,6 +1905,7 @@ export default {
             if (usedCredit) {
               await env.DB.prepare("UPDATE profiles SET compliments_remaining = COALESCE(compliments_remaining, 0) + 1 WHERE uid = ?").bind(auth.uid).run();
             }
+            if (dailyLikeReserved) await refundQuota(env.DB, auth.uid, "likes_remaining");
             return err("Monthly free match limit reached. Upgrade for unlimited matches", 403, origin);
           }
           // Same as swipe: consume both like rows so no stale accept stays.
@@ -1817,8 +1913,8 @@ export default {
           background(notifyTelegramMatch(env, auth.uid, body.targetUid, true), "telegram-compliment-match");
         }
         let likesRemaining: number | null = null;
-        if (!premium && !usedCredit) {
-          likesRemaining = await consumeLike(env.DB, auth.uid);
+        if (dailyLikeReserved) {
+          likesRemaining = await readQuota(env.DB, auth.uid, "likes_remaining");
         }
         return json({ matched, id, ...(likesRemaining !== null ? { likesRemaining } : {}) }, 200, origin);
       }
@@ -1853,10 +1949,11 @@ export default {
         const result = rows(await env.DB.prepare(
           `SELECT m.* FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ?${cursorSql} ORDER BY m.last_message_at DESC NULLS LAST LIMIT ?`
         ).bind(...params).all());
-        // Super-like origin: likes rows persist after a match, so any
-        // super like between the two users marks the chat for highlighting.
+        // Super-like origin: likes rows persist after a match. Bounded scan:
+        // the highlight is cosmetic, so a very old super like falling outside
+        // the newest 1000 rows must never trigger an unbounded table scan.
         const superRows = rows(await env.DB.prepare(
-          "SELECT from_uid, to_uid FROM likes WHERE is_super_like = 1 AND (from_uid = ? OR to_uid = ?)"
+          "SELECT from_uid, to_uid FROM likes WHERE is_super_like = 1 AND (from_uid = ? OR to_uid = ?) ORDER BY created_at DESC LIMIT 1000"
         ).bind(auth.uid, auth.uid).all());
         const superPairs = new Set(superRows.map((r) => `${r.from_uid}|${r.to_uid}`));
         const mapped = result
@@ -1922,7 +2019,7 @@ export default {
       if (method === "POST" && path === "/api/block") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
-        const body = (await request.json()) as { targetUid?: string };
+        const body = (await boundedJson(request)) as { targetUid?: string };
         if (!body.targetUid || body.targetUid === auth.uid) return err("Invalid target", 400, origin);
         await env.DB.prepare("INSERT OR IGNORE INTO blocks (blocker_uid, blocked_uid, created_at) VALUES (?, ?, ?)").bind(auth.uid, body.targetUid, new Date().toISOString()).run();
         const [u1, u2] = [auth.uid, body.targetUid].sort();
@@ -1956,7 +2053,7 @@ export default {
       if (method === "POST" && path === "/api/referral/apply") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
-        const body = (await request.json()) as { code?: string };
+        const body = (await boundedJson(request)) as { code?: string };
         const code = (body.code || "").trim().toUpperCase();
         if (!code) return err("Referral code required", 400, origin);
 
@@ -2051,7 +2148,7 @@ export default {
         if (!(await checkRateLimit(env.DB, `view:${auth.uid}`, 120, 60))) {
           return err("Too many requests. Please slow down.", 429, origin);
         }
-        const body = (await request.json()) as { targetUid?: string };
+        const body = (await boundedJson(request)) as { targetUid?: string };
         if (!body.targetUid || body.targetUid === auth.uid) return json({ ok: true }, 200, origin);
 
         const viewer = await env.DB.prepare("SELECT incognito FROM profiles WHERE uid = ?").bind(auth.uid).first<{ incognito: number | null }>();
@@ -2082,7 +2179,7 @@ export default {
         if (!(await checkRateLimit(env.DB, `report:${auth.uid}`, 30, 60))) {
           return err("Too many reports. Please slow down.", 429, origin);
         }
-        const body = (await request.json()) as { reportedUid?: string; reason?: string; details?: string };
+        const body = (await boundedJson(request)) as { reportedUid?: string; reason?: string; details?: string };
         const reportedUid = (body.reportedUid || "").trim();
         const reason = (body.reason || "").trim();
         const details = (body.details || "").trim();
@@ -2138,7 +2235,7 @@ export default {
       // ── Internal: touch match (for chat worker, no auth needed) ───────
       if (method === "POST" && path === "/api/internal/touch-match") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as { matchId?: string; targetUid?: string; lastMessage?: string };
+        const body = (await boundedJson(request)) as { matchId?: string; targetUid?: string; lastMessage?: string };
         if (!body.matchId) return err("matchId required", 400, origin);
 
         const now = new Date().toISOString();
@@ -2223,7 +2320,7 @@ export default {
       // ── Internal: email OTP storage (for Vercel API routes) ──────────
       if (method === "POST" && path === "/api/internal/otp") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as { email?: string; codeHash?: string; expiresAt?: string };
+        const body = (await boundedJson(request)) as { email?: string; codeHash?: string; expiresAt?: string };
         const email = (body.email || "").trim().toLowerCase();
         if (!email || !body.codeHash || !body.expiresAt) return err("email, codeHash and expiresAt required", 400, origin);
         await env.DB.prepare(
@@ -2299,7 +2396,7 @@ export default {
       // can never resolve this chat again.
       if (method === "POST" && path === "/api/internal/telegram-unlink") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as { telegramId?: string; exceptUid?: string };
+        const body = (await boundedJson(request)) as { telegramId?: string; exceptUid?: string };
         const telegramId = (body.telegramId || "").trim();
         const exceptUid = (body.exceptUid || "").trim();
         if (!telegramId) return err("telegramId required", 400, origin);
@@ -2316,7 +2413,7 @@ export default {
       // the bot stores them here and flushes on their next bot open.
       if (method === "POST" && path === "/api/internal/telegram-queue") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as {
+        const body = (await boundedJson(request)) as {
           matchId?: string; senderUid?: string; senderName?: string; recipientUid?: string;
           senderChatId?: number; messageId?: number; text?: string; hasPhoto?: boolean;
         };
@@ -2354,7 +2451,7 @@ export default {
 
       if (method === "POST" && path === "/api/internal/telegram-pending/delivered") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as { ids?: number[] };
+        const body = (await boundedJson(request)) as { ids?: number[] };
         const ids = Array.isArray(body.ids) ? body.ids.filter((n) => Number.isSafeInteger(n)).slice(0, 50) : [];
         if (!ids.length) return json({ ok: true, cleared: 0 }, 200, origin);
         const placeholders = ids.map(() => "?").join(", ");
@@ -2405,7 +2502,7 @@ export default {
 
       if (method === "POST" && path === "/api/internal/telegram-state") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as { telegramId?: string; state?: unknown };
+        const body = (await boundedJson(request)) as { telegramId?: string; state?: unknown };
         const telegramId = (body.telegramId || "").trim();
         if (!telegramId || typeof body.state !== "object" || body.state === null) return err("telegramId and state required", 400, origin);
         const serialized = JSON.stringify(body.state).slice(0, 20000);
@@ -2419,33 +2516,28 @@ export default {
       // ── Internal: sliding-window rate limit (for Vercel API routes) ────
       if (method === "POST" && path === "/api/internal/rate-limit") {
         if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
-        const body = (await request.json()) as { key?: string; max?: number; windowSeconds?: number };
+        const body = (await boundedJson(request)) as { key?: string; max?: number; windowSeconds?: number };
         const key = (body.key || "").toString().slice(0, 200);
         const max = Math.max(1, Number(body.max) || 1);
         const windowSeconds = Math.max(1, Number(body.windowSeconds) || 60);
         if (!key) return err("key required", 400, origin);
-        const now = Date.now();
-        const r = await env.DB.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(key).first<{ count: number; window_start: string }>();
-        if (!r) {
-          await env.DB.prepare("INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?)").bind(key, new Date(now).toISOString()).run();
-          return json({ allowed: true, remaining: max - 1, resetAt: now + windowSeconds * 1000 }, 200, origin);
-        }
-        const start = new Date(r.window_start.includes("T") ? r.window_start : r.window_start.replace(" ", "T") + "Z").getTime();
-        if (now - start >= windowSeconds * 1000) {
-          await env.DB.prepare("UPDATE rate_limits SET count = 1, window_start = ? WHERE key = ?").bind(new Date(now).toISOString(), key).run();
-          return json({ allowed: true, remaining: max - 1, resetAt: now + windowSeconds * 1000 }, 200, origin);
-        }
-        if (r.count >= max) {
-          return json({ allowed: false, remaining: 0, resetAt: start + windowSeconds * 1000 }, 200, origin);
-        }
-        await env.DB.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ?").bind(key).run();
-        return json({ allowed: true, remaining: max - r.count - 1, resetAt: start + windowSeconds * 1000 }, 200, origin);
+        // Reuse the single atomic UPSERT instead of SELECT-then-UPDATE, which
+        // let parallel requests all observe the same count and overshoot.
+        const allowed = await checkRateLimit(env.DB, key, max, windowSeconds);
+        const r = await env.DB.prepare("SELECT count, window_start FROM rate_limits WHERE key = ?").bind(key)
+          .first<{ count: number; window_start: string }>();
+        const startMs = r?.window_start ? Date.parse(r.window_start.includes("T") ? r.window_start : `${r.window_start.replace(" ", "T")}Z`) : Date.now();
+        return json({
+          allowed,
+          remaining: allowed ? Math.max(0, max - (r?.count ?? 1)) : 0,
+          resetAt: startMs + windowSeconds * 1000,
+        }, 200, origin);
       }
 
       // ── Internal: send a web push (for chat worker / Vercel routes) ────
       if (method === "POST" && path === "/api/internal/push-send") {
         if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
-        const body = (await request.json()) as { uid?: string; title?: string; body?: string; url?: string; type?: string };
+        const body = (await boundedJson(request)) as { uid?: string; title?: string; body?: string; url?: string; type?: string };
         if (!body.uid) return err("uid required", 400, origin);
         const prof = await env.DB.prepare("SELECT push_subscription, notification_prefs FROM profiles WHERE uid = ?").bind(body.uid).first<{ push_subscription: string | null; notification_prefs: string | null }>();
         if (!prof?.push_subscription) return json({ ok: true, skipped: "no-subscription" }, 200, origin);
@@ -2476,7 +2568,7 @@ export default {
         if (!(await checkRateLimit(env.DB, `appeal:${ipKey}`, 5, 3600))) {
           return err("Too many appeals. Please try again later.", 429, origin);
         }
-        const body = (await request.json()) as { email?: string; reason?: string; details?: string };
+        const body = (await boundedJson(request)) as { email?: string; reason?: string; details?: string };
         const authResult = await requireAuth(request, env).catch(() => null);
         const authUser = authResult && !(authResult instanceof Response) ? authResult : null;
         const profile = authUser ? await env.DB.prepare("SELECT email FROM profiles WHERE uid = ?").bind(authUser.uid).first<{ email: string | null }>() : null;
@@ -2522,15 +2614,23 @@ export default {
 
       // ── Analytics events (auth required + rate-limited) ─────────────
       if (method === "POST" && path === "/api/events") {
-        const auth = await requireAuth(request, env);
-        if (auth instanceof Response) return auth;
-        if (!(await checkRateLimit(env.DB, `events:${auth.uid}`, 120, 60))) {
+        const body = (await boundedJson(request)) as { name?: string; page?: string; locale?: string; uid?: string; data?: Record<string, unknown> };
+        let uid: string;
+        if (requireInternal(request, env)) {
+          // Server-to-server (Vercel route) call: the shared secret stands in
+          // for the Firebase token and the body carries the acting uid.
+          uid = (body.uid || "").toString().slice(0, 128);
+          if (!uid) return err("uid required", 400, origin);
+        } else {
+          const auth = await requireAuth(request, env);
+          if (auth instanceof Response) return auth;
+          uid = auth.uid;
+        }
+        if (!(await checkRateLimit(env.DB, `events:${uid}`, 120, 60))) {
           return err("Too many requests. Please slow down.", 429, origin);
         }
-        const body = (await request.json()) as { name?: string; page?: string; locale?: string; data?: Record<string, unknown> };
         const name = (body.name || "").toString().slice(0, 100);
         if (!name) return err("name required", 400, origin);
-        const uid: string | null = auth.uid;
         await env.DB.prepare("INSERT INTO events (name, uid, page, locale, data, created_at) VALUES (?, ?, ?, ?, ?, ?)")
           .bind(name, uid, body.page?.slice(0, 100) || null, body.locale?.slice(0, 10) || null, body.data ? JSON.stringify(body.data).slice(0, 2000) : null, new Date().toISOString()).run();
         return json({ ok: true }, 200, origin);
@@ -2539,16 +2639,23 @@ export default {
       // ── Login activity log ────────────────────────────────────────────
       // IP/country come from Cloudflare headers (client-supplied values ignored).
       if (method === "POST" && path === "/api/login-log") {
-        const auth = await requireAuth(request, env);
-        if (auth instanceof Response) return auth;
-        const body = (await request.json()) as { device?: string; ip?: string; country?: string };
+        const body = (await boundedJson(request)) as { device?: string; ip?: string; country?: string; uid?: string };
+        let uid: string;
+        if (requireInternal(request, env)) {
+          uid = (body.uid || "").toString().slice(0, 128);
+          if (!uid) return err("uid required", 400, origin);
+        } else {
+          const auth = await requireAuth(request, env);
+          if (auth instanceof Response) return auth;
+          uid = auth.uid;
+        }
         const realIp = request.headers.get("CF-Connecting-IP") || null;
         const realCountry = request.headers.get("CF-IPCountry") || body.country?.slice(0, 64) || null;
         await env.DB.prepare("INSERT INTO login_logs (uid, device, ip, country, created_at) VALUES (?, ?, ?, ?, ?)")
-          .bind(auth.uid, body.device?.slice(0, 200) || null, realIp, realCountry, new Date().toISOString()).run();
+          .bind(uid, body.device?.slice(0, 200) || null, realIp, realCountry, new Date().toISOString()).run();
         const [recent, prof] = await Promise.all([
-          env.DB.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 10").bind(auth.uid).all(),
-          env.DB.prepare("SELECT locale, email FROM profiles WHERE uid = ?").bind(auth.uid).first<{ locale: string | null; email: string | null }>(),
+          env.DB.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 10").bind(uid).all(),
+          env.DB.prepare("SELECT locale, email FROM profiles WHERE uid = ?").bind(uid).first<{ locale: string | null; email: string | null }>(),
         ]);
         return json({ ok: true, locale: prof?.locale || null, email: prof?.email || null, recent: rows(recent) }, 200, origin);
       }
@@ -2557,7 +2664,7 @@ export default {
       if (method === "POST" && path === "/api/feedback") {
         const auth = await requireAuth(request, env);
         if (auth instanceof Response) return auth;
-        const body = (await request.json()) as { subject?: string; message?: string; imageUrl?: string };
+        const body = (await boundedJson(request)) as { subject?: string; message?: string; imageUrl?: string };
         const subject = (body.subject || "").toString().trim().slice(0, 200);
         const message = (body.message || "").toString().trim().slice(0, 5000);
         if (!message) return err("message required", 400, origin);
@@ -2603,7 +2710,7 @@ export default {
 
         const count = (r: D1Result<unknown> | null | undefined) => rows(r).length;
         return json({
-          profile: prof ? mapProfile(prof) : null,
+          profile: prof ? mapProfileForConsole(prof, auth.role) : null,
           stats: {
             swipesGiven: count(swipes),
             likesReceived: count(likes),
@@ -2915,7 +3022,7 @@ export default {
         const auth = await requireModerator(request, env);
         if (auth instanceof Response) return auth;
         const id = path.split("/").pop();
-        const body = (await request.json()) as { status?: string; adminUid?: string };
+        const body = (await boundedJson(request)) as { status?: string; adminUid?: string };
         const s = body.status;
         if (!id || !s || !["open", "reviewing", "resolved", "dismissed"].includes(s)) return err("invalid status", 400, origin);
         // Audit identity always comes from the verified caller, never the body.
@@ -2942,7 +3049,7 @@ export default {
         query += " ORDER BY created_at DESC LIMIT ? OFFSET ?";
         vals.push(limit, offset);
         const r = await env.DB.prepare(query).bind(...vals).all<ProfileRow>();
-        return json(rows(r).map((p) => mapProfile(p, true)), 200, origin);
+        return json(rows(r).map((p) => mapProfileForConsole(p, auth.role)), 200, origin);
       }
 
       // ── Admin: payments (revenue overview) ────────────────────────────
@@ -2978,7 +3085,7 @@ export default {
         const auth = await requireModerator(request, env);
         if (auth instanceof Response) return auth;
         const id = path.split("/").pop();
-        const body = (await request.json()) as { status?: string; adminReply?: string; action?: string };
+        const body = (await boundedJson(request)) as { status?: string; adminReply?: string; action?: string };
         if (!id || !body.status || !["open", "resolved", "dismissed"].includes(body.status)) return err("invalid status", 400, origin);
         await env.DB.prepare("UPDATE appeals SET status = ?, admin_reply = ?, action = ?, resolved_at = ?, updated_at = ? WHERE id = ?")
           .bind(body.status, body.adminReply || null, body.action || null, new Date().toISOString(), new Date().toISOString(), id).run();
@@ -2992,7 +3099,7 @@ export default {
         const auth = await requireModerator(request, env);
         if (auth instanceof Response) return auth;
         const uid = path.split("/").pop();
-        const body = (await request.json()) as { moderationStatus?: string; verified?: string };
+        const body = (await boundedJson(request)) as { moderationStatus?: string; verified?: string };
         const updates: string[] = [];
         const vals: unknown[] = [];
         if (body.moderationStatus && ["clear", "warned", "banned"].includes(body.moderationStatus)) {
@@ -3021,7 +3128,7 @@ export default {
         const auth = await requireModerator(request, env);
         if (auth instanceof Response) return auth;
         const id = path.split("/").pop();
-        const body = (await request.json()) as { status?: string; adminReply?: string };
+        const body = (await boundedJson(request)) as { status?: string; adminReply?: string };
         if (!id || !body.status || !["open", "replied", "dismissed"].includes(body.status)) return err("invalid status", 400, origin);
         await env.DB.prepare("UPDATE feedback SET status = ?, admin_reply = ?, updated_at = ? WHERE id = ?")
           .bind(body.status, body.adminReply || null, new Date().toISOString(), id).run();
@@ -3046,7 +3153,7 @@ export default {
       if (method === "PUT" && path === "/api/admin/team") {
         const auth = await requireOwner(request, env);
         if (auth instanceof Response) return auth;
-        const body = (await request.json().catch(() => null)) as { uid?: string; email?: string; role?: string } | null;
+        const body = (await boundedJson(request).catch(() => null)) as { uid?: string; email?: string; role?: string } | null;
         const uid = (body?.uid || "").trim();
         const email = (body?.email || "").trim().toLowerCase().slice(0, 254) || null;
         const role = (body?.role || "").trim();
@@ -3076,7 +3183,7 @@ export default {
       // ── Internal: fulfill premium activation ─────────────────────────
       if (method === "POST" && path === "/api/internal/user/premium") {
         if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
-        const body = (await request.json()) as {
+        const body = (await boundedJson(request)) as {
           uid?: string;
           planTier?: string;
           expiresAt?: string;
@@ -3179,7 +3286,7 @@ export default {
       // ── Internal: record payment order for admin dashboard ───────────
       if (method === "POST" && path === "/api/internal/payment") {
         if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
-        const body = (await request.json()) as {
+        const body = (await boundedJson(request)) as {
           id?: string;
           uid?: string;
           orderId?: string;
@@ -3222,7 +3329,7 @@ export default {
       // fulfilment instead of extending premium twice.
       if (method === "POST" && path === "/api/internal/payment/claim") {
         if (!requireInternal(request, env)) return err("Unauthorized internal request", 401, origin);
-        const body = (await request.json().catch(() => ({}))) as {
+        const body = (await boundedJson(request).catch(() => ({}))) as {
           paymentId?: string;
           uid?: string;
           planId?: string;
