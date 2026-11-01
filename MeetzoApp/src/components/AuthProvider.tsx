@@ -12,7 +12,7 @@ import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfil
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications, resetPushRegistration } from "@/lib/push";
 import { configureNativeIap, resetNativeIapUser } from "@/lib/iap";
-import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
+import { connectSocket, disconnectSocket, getChatSocket, suspendSocket, resumeSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { getApiUrl } from "@/lib/api";
@@ -66,13 +66,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         storeProfile.gender &&
         storeProfile.location &&
         storeProfile.photos &&
-        storeProfile.photos.length > 0 &&
-        storeProfile.languages &&
-        storeProfile.languages.length > 0
+        storeProfile.photos.length > 0
       );
-      setNeedsOnboarding(!hasCore);
+      if (hasCore && (!storeProfile.languages || storeProfile.languages.length === 0)) {
+        // Legacy profiles predate the languages field. Default + persist it so
+        // a background refresh cannot flip the blocking onboarding modal back on.
+        setProfile({ ...storeProfile, languages: ["english"] });
+        void updateProfileDb(storeProfile.uid, { languages: ["english"] }).catch(() => {});
+        setNeedsOnboarding(false);
+      } else {
+        setNeedsOnboarding(!hasCore);
+      }
     }
-  }, [storeProfile]);
+  }, [storeProfile, setProfile]);
 
   // Profile edits are written through `updateProfileDb` by the screens that
   // own them; the store mirrors the server snapshot. No duplicate sink here.
@@ -91,12 +97,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (Capacitor.isNativePlatform()) {
       App.addListener("appStateChange", ({ isActive }) => {
         if (!isActive) {
-          // In background: disconnect socket so edge worker knows user is offline
-          // and triggers native FCM push notifications for new incoming messages
-          disconnectSocket();
+          // Background: close the transport so the edge marks us offline and
+          // native FCM takes over — but keep listeners on the singleton.
+          suspendSocket();
         } else {
-          // Returning to foreground: reconnect socket immediately
-          connectSocket(userUid, () => user.getIdToken());
+          // Foreground: reconnect the SAME instance; registered handlers
+          // (global listener, open ChatWindow) stay attached.
+          resumeSocket(userUid, () => user.getIdToken());
         }
       }).then((handle) => {
         cleanupAppListener = () => { handle.remove(); };

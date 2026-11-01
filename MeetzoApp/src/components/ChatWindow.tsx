@@ -848,7 +848,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
         const url = await uploadChatImage(match.id, messageId, file);
         if (!url) throw new Error("Audio upload failed");
-        const payload: ChatAudioPayload = { type: "audio", url, duration: Math.max(1, recordingSeconds) };
+        const payload: ChatAudioPayload = { type: "audio", url, duration: Math.max(1, elapsedRef.current) };
         await sendPayload(JSON.stringify(payload));
       } catch {
         setRecordingError("Failed to upload voice note. Please try again.");
@@ -1116,7 +1116,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             </p>
             <div className="inline-flex items-center gap-1.5 text-[10px] font-medium text-gray-500 bg-black/[0.03] border border-black/5 rounded-full px-3 py-1 mb-3">
               <ShieldCheck size={12} className="text-emerald-500 shrink-0" />
-              <span>End-to-end encrypted · Be kind and respectful</span>
+              <span>{partner.publicKey ? "End-to-end encrypted · Be kind and respectful" : "Be kind and respectful"}</span>
             </div>
 
             {/* Date divider */}

@@ -241,6 +241,17 @@ export default {
         return json({ error: "auth_unavailable" }, { status: 503 });
       }
       if (!decoded?.sub) return json({ error: "invalid_token" }, { status: 401 });
+      // Banned accounts cannot open a socket at all.
+      if (env.API_URL && env.INTERNAL_SECRET) {
+        try {
+          const res = await fetch(
+            `${env.API_URL}/api/internal/account-status?uid=${encodeURIComponent(decoded.sub)}`,
+            { headers: { "X-Internal-Secret": env.INTERNAL_SECRET } },
+          );
+          const status = await res.json().catch(() => ({}));
+          if (status?.banned) return json({ error: "account_suspended" }, { status: 403 });
+        } catch { /* match-access re-checks on every send */ }
+      }
     }
 
     const id = env.CHAT_HUB.idFromName("global");
@@ -273,6 +284,7 @@ export class ChatHub {
     this.notifyLog = new Map();    // `${uid}:${matchId}` -> last notified
     this.notifyDaily = new Map();  // uid -> { day, count }
     this.matchAccessCache = new Map(); // matchId -> { users: string[], at }
+    this.banCache = new Map(); // uid -> { banned: boolean, at }
     this.heartbeatTimer = null;
   }
 
@@ -399,6 +411,32 @@ export class ChatHub {
   }
 
   // ── Authorization oracles (cached briefly) ───────────────────────────────
+
+  async isBannedUid(uid) {
+    if (typeof uid !== "string" || !uid) return false;
+    const cached = this.banCache.get(uid);
+    if (cached && Date.now() - cached.at < 60_000) return cached.banned;
+    let banned = false;
+    try {
+      const env = this.env;
+      if (env.API_URL && env.INTERNAL_SECRET) {
+        const res = await fetch(
+          `${env.API_URL}/api/internal/account-status?uid=${encodeURIComponent(uid)}`,
+          { headers: { "X-Internal-Secret": env.INTERNAL_SECRET } },
+        );
+        if (res.ok) {
+          const data = await res.json();
+          banned = data?.banned === true;
+        }
+      }
+    } catch (e) {
+      logEvent("warn", "account_status_failed", { err: String(e) });
+      return false; // availability; per-send match-access still fails closed
+    }
+    if (this.banCache.size > 5000) this.banCache.clear();
+    this.banCache.set(uid, { banned, at: Date.now() });
+    return banned;
+  }
 
   async hasMatchAccess(matchId, uid, targetUid = "") {
     const env = this.env;
@@ -655,6 +693,9 @@ export class ChatHub {
         return json({ error: "auth_unavailable" }, { status: 503 });
       }
     }
+    if (uid && (await this.isBannedUid(uid))) {
+      return json({ error: "account_suspended" }, { status: 403 });
+    }
 
     this.state.acceptWebSocket(server);
     // Attachment is the durable identity record (survives hibernation).
@@ -753,6 +794,11 @@ export class ChatHub {
         }
         if (!decoded?.sub) {
           this.send(socketId, "auth_error", { message: "invalid_token" });
+          return;
+        }
+        if (await this.isBannedUid(decoded.sub)) {
+          this.send(socketId, "auth_error", { message: "account_suspended" });
+          try { ws.close(4003, "Account suspended"); } catch { /* already gone */ }
           return;
         }
         const attach = ws.deserializeAttachment() || {};
@@ -948,6 +994,7 @@ export class ChatHub {
       }
 
       if (event === "message_read") {
+        if (!this.checkLimit(uid, "read", 60, 60_000)) return;
         const { matchId, targetUid, messageIds } = payload || {};
         if (typeof matchId !== "string" || !(await this.hasMatchAccess(matchId, uid, typeof targetUid === "string" ? targetUid : ""))) return;
         const ids = Array.isArray(messageIds) ? messageIds.filter((x) => typeof x === "string").slice(0, 500) : [];
@@ -1184,9 +1231,16 @@ export class MessageHub {
         await this.state.storage.delete(doomedKeys);
         logEvent("info", "ttl_sweep", { deleted: doomedKeys.length });
       }
-      await this.state.storage.setAlarm(Date.now() + 60 * 60 * 1000);
     } catch (e) {
       logEvent("warn", "ttl_sweep_failed", { err: String(e) });
+    } finally {
+      // Re-arm even after a failed sweep: otherwise one storage error stops
+      // TTL retention permanently and messages live for up to a year.
+      try {
+        await this.state.storage.setAlarm(Date.now() + 60 * 60 * 1000);
+      } catch (e) {
+        logEvent("warn", "ttl_alarm_rearm_failed", { err: String(e) });
+      }
     }
   }
 
@@ -1230,7 +1284,9 @@ export class MessageHub {
     // O(history) and pointless on small conversations.
     this.appendCount += 1;
     if (this.appendCount % 25 === 0) void this.enforceLimits();
-    void this.armTtlAlarm();
+    // Await: a fire-and-forget promise can be evicted with the response before
+    // the alarm write lands, leaving messages without any TTL sweep.
+    await this.armTtlAlarm();
     return json({ ok: true, message });
   }
 
@@ -1315,17 +1371,24 @@ export class MessageHub {
     const uid = typeof body?.uid === "string" ? body.uid : "";
     const ids = Array.isArray(body?.messageIds) ? body.messageIds.filter((x) => typeof x === "string" && MESSAGE_ID_RE.test(x)).slice(0, 500) : [];
     if (!uid || ids.length === 0) return json({ ok: true });
-    for (const id of ids) {
-      const found = await this.findByIndex(id);
-      if (!found) continue;
-      const readBy = Array.isArray(found.msg.readBy) ? found.msg.readBy : [];
+    // Batch the storage reads/writes: a get+put per message would let a peer
+    // amplify a single receipt into hundreds of DO writes.
+    const indexMap = await this.state.storage.get(ids.map((id) => `i:${id}`));
+    const messageKeys = [...new Set([...indexMap.values()].filter((k) => typeof k === "string"))];
+    if (messageKeys.length === 0) return json({ ok: true });
+    const messages = await this.state.storage.get(messageKeys);
+    const updates = {};
+    for (const [key, msg] of messages) {
+      if (!msg) continue;
+      const readBy = Array.isArray(msg.readBy) ? msg.readBy : [];
       if (!readBy.includes(uid)) {
-        found.msg.readBy = [...readBy, uid];
+        msg.readBy = [...readBy, uid];
         // Keep the legacy flag for the sender's own view.
-        found.msg.read = true;
-        await this.state.storage.put(found.key, found.msg);
+        msg.read = true;
+        updates[key] = msg;
       }
     }
+    if (Object.keys(updates).length) await this.state.storage.put(updates);
     return json({ ok: true });
   }
 

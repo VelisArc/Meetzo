@@ -163,6 +163,13 @@ function ChatContent() {
     }
   }, [selectedMatchId, user, setActiveMatch]);
 
+  // Leaving /chat must close the "currently reading" thread; otherwise the
+  // global listener keeps treating new messages there as read (no unread
+  // badge, no toast, no push) until a full reload.
+  useEffect(() => {
+    return () => setActiveMatch(null);
+  }, [setActiveMatch]);
+
   // Deep links via ?match= open directly.
   const deepLinkMatch = searchParams.get("match");
   useEffect(() => {

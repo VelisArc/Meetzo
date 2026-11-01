@@ -188,6 +188,17 @@ export default function CallWindow({
     }
   }, [isIncoming, callState, startOutgoingCall]);
 
+  // Unanswered calls must not ring forever with the mic/camera live. Cancel
+  // after 45s and tell the other side, which clears its incoming overlay.
+  useEffect(() => {
+    if (callState !== "ringing") return;
+    const timer = setTimeout(() => {
+      socket.sendWebRTCSignal(matchId, partnerUid, "call_declined", {});
+      cleanup();
+    }, 45_000);
+    return () => clearTimeout(timer);
+  }, [callState, matchId, partnerUid, socket, cleanup]);
+
   useEffect(() => {
     const handleSignal = async (payload: unknown) => {
       const data = payload as { type: string; data: unknown; fromUid: string };

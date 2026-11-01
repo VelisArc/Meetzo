@@ -65,27 +65,34 @@ export async function POST(req: NextRequest) {
 
     const result = await activatePremiumForOrder(orderId, paymentId);
 
-    if (result.uid !== uid || result.planId !== planId) {
+    // The order's owner must be the caller. Never write another account's
+    // payment into this caller's ledger.
+    if (result.uid !== uid) {
       return NextResponse.json({ error: "Payment does not match the request" }, { status: 403 });
     }
 
-    const plan = PLANS_BY_ID[planId];
-    const amount = plan?.amount ?? 0;
-
-    // Await: a serverless function may freeze right after the response, which
-    // would drop the ledger write for a payment the user already paid.
+    // Always record what was actually paid — even when the client requested a
+    // different plan than the order carried. Otherwise premium is granted but
+    // the sale disappears from admin revenue and the client retries forever.
+    const effectivePlanId = result.planId || planId;
+    const plan = PLANS_BY_ID[effectivePlanId];
     await recordPayment({
       uid,
       orderId,
       rzpPaymentId: paymentId,
-      // Record what Razorpay actually charged (coupon-adjusted), not the
-      // list price — admin revenue totals must match the gateway.
-      amount: result.amount ?? amount,
+      amount: result.amount ?? plan?.amount ?? 0,
       currency: result.currency || "INR",
-      planId,
-      planName: plan?.label || planId,
+      planId: effectivePlanId,
+      planName: plan?.label || effectivePlanId,
       status: "captured",
     });
+
+    if (result.planId !== planId) {
+      return NextResponse.json(
+        { error: "Payment does not match the requested plan", planId: result.planId },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {

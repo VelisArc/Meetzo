@@ -528,7 +528,31 @@ async function verifyFirebaseToken(token: string, projectId: string): Promise<Ve
   }
 }
 
-async function requireAuth(request: Request, env: Env): Promise<{ uid: string; origin: string; email?: string } | Response> {
+// Short-lived ban cache: one D1 read per uid per minute instead of one per
+// authenticated request. A ban takes effect within 60s on existing isolates.
+const banCache = new Map<string, { banned: boolean; at: number }>();
+async function isAccountBanned(env: Env, uid: string): Promise<boolean> {
+  const cached = banCache.get(uid);
+  if (cached && Date.now() - cached.at < 60_000) return cached.banned;
+  let banned = false;
+  try {
+    const row = await env.DB.prepare("SELECT moderation_status FROM profiles WHERE uid = ?")
+      .bind(uid).first<{ moderation_status: string | null }>();
+    banned = row?.moderation_status === "banned";
+  } catch {
+    // Fail open on a DB hiccup — availability beats a false ban.
+    return false;
+  }
+  if (banCache.size > 5000) banCache.clear();
+  banCache.set(uid, { banned, at: Date.now() });
+  return banned;
+}
+
+async function requireAuth(
+  request: Request,
+  env: Env,
+  opts: { allowBanned?: boolean } = {}
+): Promise<{ uid: string; origin: string; email?: string } | Response> {
   const origin = request.headers.get("origin") || "*";
   const authHeader = request.headers.get("authorization") || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
@@ -540,6 +564,9 @@ async function requireAuth(request: Request, env: Env): Promise<{ uid: string; o
   if (!verified) {
     console.error("Token verification failed");
     return err("Invalid token", 401, origin);
+  }
+  if (!opts.allowBanned && (await isAccountBanned(env, verified.uid))) {
+    return err("Account suspended — contact support or file an appeal.", 403, origin);
   }
   return { uid: verified.uid, email: verified.email, origin };
 }
@@ -780,9 +807,29 @@ async function encryptPushPayload(plaintext: string, p256dh: string, authSecret:
 
 interface PushSubscriptionLike { endpoint: string; keys: { p256dh: string; auth: string } }
 
+// Only real Web Push services may be contacted with a stored subscription.
+// `push_subscription` is user-writable, so without this an account could point
+// it at internal/metadata hosts and turn the sender into an SSRF proxy.
+function isAllowedPushEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    if (u.protocol !== "https:") return false;
+    const h = u.hostname;
+    return h === "fcm.googleapis.com"
+      || h === "android.googleapis.com"
+      || h === "web.push.apple.com"
+      || h.endsWith(".push.services.mozilla.com")
+      || h.endsWith(".notify.windows.com")
+      || h.endsWith(".wns.windows.com");
+  } catch {
+    return false;
+  }
+}
+
 // Returns 200 on success, 404/410 when the subscription is dead, 0 on failure.
 async function sendWebPush(env: Env, sub: PushSubscriptionLike, title: string, body: string, url: string): Promise<number> {
   try {
+    if (!isAllowedPushEndpoint(sub?.endpoint)) return 0;
     const keys = await importVapidKeys(env);
     if (!keys) return 0;
     const aud = new URL(sub.endpoint).origin;
@@ -1047,6 +1094,27 @@ function recordTraffic(
  * endpoint the web app uses so account deletion stays correct even when the
  * client crashes mid-flow. Safe to call twice.
  */
+/**
+ * Best-effort wipe of per-conversation Durable Object history. D1 rows alone
+ * are not the whole conversation store, so unmatch/block/account deletion
+ * must all call this.
+ */
+async function purgeChatHistory(env: Env, matchIds: string[]): Promise<void> {
+  const ids = matchIds.filter(Boolean).slice(0, 500);
+  if (!ids.length) return;
+  const chatBase = (env.CHAT_PURGE_URL || "https://meetzo-chat-edge.gamermanoj1432.workers.dev").replace(/\/+$/, "");
+  try {
+    await fetch(`${chatBase}/internal/purge`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-internal-secret": env.INTERNAL_SECRET },
+      body: JSON.stringify({ matchIds: ids }),
+      signal: AbortSignal.timeout(8_000),
+    });
+  } catch (e) {
+    logJson("warn", "chat_history_purge_failed", { count: ids.length, err: String(e) });
+  }
+}
+
 async function purgeAccountData(env: Env, uid: string): Promise<void> {
   // Collect conversation ids first: the per-match Durable Objects hold the
   // authoritative chat history and must be wiped as well, not just D1 rows.
@@ -1057,6 +1125,13 @@ async function purgeAccountData(env: Env, uid: string): Promise<void> {
     ).bind(uid).all<{ id: string }>();
     chatMatchIds = rows(rs).map((r) => String(r.id)).filter(Boolean);
   } catch { /* schema missing — nothing to purge remotely */ }
+
+  let telegramId: string | null = null;
+  try {
+    const prof = await env.DB.prepare("SELECT telegram_id FROM profiles WHERE uid = ?")
+      .bind(uid).first<{ telegram_id: string | null }>();
+    telegramId = prof?.telegram_id ?? null;
+  } catch { /* column/table missing */ }
 
   await env.DB.batch([
     env.DB.prepare("DELETE FROM messages WHERE match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?))").bind(uid),
@@ -1078,24 +1153,30 @@ async function purgeAccountData(env: Env, uid: string): Promise<void> {
     env.DB.prepare("DELETE FROM match_participants WHERE match_id IN (SELECT id FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?))").bind(uid),
     env.DB.prepare("DELETE FROM feedback WHERE uid = ?").bind(uid),
     env.DB.prepare("DELETE FROM payments WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM payment_fulfillments WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM appeals WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(uid),
+    env.DB.prepare("DELETE FROM email_log WHERE sender_uid = ?").bind(uid),
     env.DB.prepare("DELETE FROM matches WHERE EXISTS (SELECT 1 FROM json_each(users) WHERE value = ?)").bind(uid),
     env.DB.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
   ]);
 
-  // Best-effort: wipe the Durable Object message store for these matches.
-  if (chatMatchIds.length) {
-    const chatBase = (env.CHAT_PURGE_URL || "https://meetzo-chat-edge.gamermanoj1432.workers.dev").replace(/\/+$/, "");
+  // Telegram rows are keyed by the numeric Telegram id (plus PII/token drafts
+  // in telegram_state), so they need the id captured before the profile row.
+  if (telegramId) {
     try {
-      await fetch(`${chatBase}/internal/purge`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-internal-secret": env.INTERNAL_SECRET },
-        body: JSON.stringify({ matchIds: chatMatchIds.slice(0, 500) }),
-        signal: AbortSignal.timeout(8_000),
-      });
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM telegram_state WHERE telegram_id = ?").bind(telegramId),
+        env.DB.prepare("DELETE FROM telegram_group_joins WHERE user_id = ?").bind(telegramId),
+        env.DB.prepare("DELETE FROM telegram_group_admins WHERE user_id = ?").bind(telegramId),
+      ]);
     } catch (e) {
-      logJson("warn", "account_chat_purge_failed", { uid, err: String(e) });
+      logJson("warn", "account_telegram_cleanup_failed", { uid, err: String(e) });
     }
   }
+
+  // Best-effort: wipe the Durable Object message store for these matches.
+  if (chatMatchIds.length) await purgeChatHistory(env, chatMatchIds);
 
   // Photo cleanup is best-effort: a missing R2 object must never keep the
   // account alive.
@@ -1163,7 +1244,9 @@ export default {
       // ── Profiles ──────────────────────────────────────────────────────
       if (method === "GET" && (path === "/api/profile" || path === "/api/profile/public")) {
         const targetUid = url.searchParams.get("uid");
-        const auth = await requireAuth(request, env);
+        // Banned accounts may still read their own profile (moderation status)
+        // and delete/appeal; every action route below stays blocked.
+        const auth = await requireAuth(request, env, { allowBanned: true });
         // If unauthenticated but a targetUid is provided, allow public profile viewing for share links
         if (auth instanceof Response) {
           if (targetUid) {
@@ -1181,10 +1264,11 @@ export default {
           if (!isPremiumActive(profile)) {
             await resetDailyLikesIfDue(env.DB, auth.uid);
             await resetWeeklySuperLikesIfDue(env.DB, auth.uid);
-            // A lapsed subscription must not keep the 99999 unlimited balance
-            // granted while premium was active.
-            await env.DB.prepare("UPDATE profiles SET likes_remaining = ? WHERE uid = ? AND likes_remaining > ?")
-              .bind(FREE_DAILY_LIKES, auth.uid, FREE_DAILY_LIKES).run();
+            // A lapsed subscription must not keep the 99999 unlimited sentinel
+            // granted while premium was active — but earned/referral likes
+            // (a handful per referral) must survive the clamp.
+            await env.DB.prepare("UPDATE profiles SET likes_remaining = ? WHERE uid = ? AND likes_remaining >= ?")
+              .bind(FREE_DAILY_LIKES, auth.uid, 99999).run();
           }
         }
         const r = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(effectiveUid).first<ProfileRow>();
@@ -1264,6 +1348,23 @@ export default {
             continue;
           }
           if (sk === "verified" && v === "verified") continue; // Users cannot self-verify
+          if (sk === "push_subscription") {
+            // Never store a subscription the push sender would refuse (or
+            // that points anywhere other than a real push service).
+            if (typeof v !== "string" || v.length > 4000) continue;
+            try {
+              const s = JSON.parse(v) as PushSubscriptionLike;
+              if (!s?.endpoint || !isAllowedPushEndpoint(s.endpoint)
+                  || typeof s.keys?.p256dh !== "string" || typeof s.keys?.auth !== "string") continue;
+            } catch { continue; }
+            snake[sk] = v;
+            continue;
+          }
+          if (sk === "fcm_token") {
+            if (typeof v !== "string" || v.length > 4096) continue;
+            snake[sk] = v;
+            continue;
+          }
           if (sk === "referral_code") {
             if (existingCodeRow?.referral_code) continue; // already set — immutable
             if (typeof v !== "string" || !/^[A-Z0-9]{4,16}$/.test(v.trim().toUpperCase())) continue;
@@ -1511,8 +1612,21 @@ export default {
         const myLat = me?.latitude, myLon = me?.longitude;
         const discoverPremium = isPremiumActive(me);
 
-        let query = "SELECT * FROM profiles WHERE moderation_status = 'clear' AND incognito = 0 AND age IS NOT NULL";
-        const params: unknown[] = [];
+        let query = `SELECT * FROM profiles
+          WHERE moderation_status = 'clear' AND incognito = 0 AND age IS NOT NULL
+            AND age >= 18 AND age <= 100
+            AND uid != ?
+            AND uid NOT IN (SELECT target_uid FROM swipes WHERE swiper_uid = ?)
+            AND uid NOT IN (SELECT blocked_uid FROM blocks WHERE blocker_uid = ?)
+            AND uid NOT IN (SELECT blocker_uid FROM blocks WHERE blocked_uid = ?)
+            AND photos IS NOT NULL AND TRIM(photos) NOT IN ('', '[]')
+            AND full_name IS NOT NULL AND TRIM(full_name) != ''
+            AND LOWER(TRIM(full_name)) NOT IN ('new user','user','unknown','anonymous','test','test user','demo','demo user')
+            AND location IS NOT NULL AND TRIM(location) != ''`;
+        // Filters that used to run AFTER LIMIT could empty an active user's
+        // deck forever (all limit*3 scanned rows already swiped). The exclusions
+        // and completeness checks now run inside SQL, before the limit.
+        const params: unknown[] = [auth.uid, auth.uid, auth.uid, auth.uid];
 
         const gender = url.searchParams.get("gender");
         if (gender && gender !== "everyone") { query += " AND gender = ?"; params.push(gender); }
@@ -1577,7 +1691,7 @@ export default {
           }
         }
 
-        query += " LIMIT ?";
+        query += " ORDER BY last_seen_at DESC NULLS LAST LIMIT ?";
         params.push(limit * 3);
 
         const result = rows<ProfileRow>(await env.DB.prepare(query).bind(...params).all());
@@ -1644,18 +1758,21 @@ export default {
         }
         const date = new Date().toISOString().slice(0, 10);
         const seed = `${auth.uid}|${date}`;
-        const [swiped, blocks] = await Promise.all([
-          env.DB.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ?").bind(auth.uid).all<{ target_uid: string }>(),
-          env.DB.prepare("SELECT blocked_uid FROM blocks WHERE blocker_uid = ?").bind(auth.uid).all<{ blocked_uid: string }>(),
-        ]);
-        const excluded = new Set([...rows(swiped).map((s) => s.target_uid), auth.uid, ...rows(blocks).map((b) => b.blocked_uid)]);
         const candidates = rows<ProfileRow>(await env.DB.prepare(
-          "SELECT * FROM profiles WHERE moderation_status = 'clear' AND incognito = 0 AND age IS NOT NULL ORDER BY last_seen_at DESC LIMIT 400"
-        ).all());
+          `SELECT * FROM profiles
+           WHERE moderation_status = 'clear' AND incognito = 0 AND age BETWEEN 18 AND 100
+             AND uid != ?
+             AND uid NOT IN (SELECT target_uid FROM swipes WHERE swiper_uid = ?)
+             AND uid NOT IN (SELECT blocked_uid FROM blocks WHERE blocker_uid = ?)
+             AND uid NOT IN (SELECT blocker_uid FROM blocks WHERE blocked_uid = ?)
+             AND photos IS NOT NULL AND TRIM(photos) NOT IN ('', '[]')
+             AND full_name IS NOT NULL AND TRIM(full_name) != ''
+           ORDER BY last_seen_at DESC NULLS LAST LIMIT 400`
+        ).bind(auth.uid, auth.uid, auth.uid, auth.uid).all());
 
         const now = Date.now();
         const scored = candidates
-          .filter((p) => !excluded.has(p.uid) && p.photos && parseJsonArray(p.photos).length > 0)
+          .filter((p) => p.photos && parseJsonArray(p.photos).length > 0)
           .map((p) => {
             let score = 0;
             if (isBoostActive(p)) score += 100;
@@ -1944,10 +2061,11 @@ export default {
         const before = url.searchParams.get("before");
         const params: unknown[] = [auth.uid];
         let cursorSql = "";
-        if (before) { cursorSql = " AND m.last_message_at < ?"; params.push(before); }
+        if (before) { cursorSql = " AND COALESCE(m.last_message_at, m.created_at) < ?"; params.push(before); }
         params.push(limit);
         const result = rows(await env.DB.prepare(
-          `SELECT m.* FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ?${cursorSql} ORDER BY m.last_message_at DESC NULLS LAST LIMIT ?`
+          `SELECT m.* FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ?${cursorSql}
+           ORDER BY COALESCE(m.last_message_at, m.created_at) DESC, m.id DESC LIMIT ?`
         ).bind(...params).all());
         // Super-like origin: likes rows persist after a match. Bounded scan:
         // the highlight is cosmetic, so a very old super like falling outside
@@ -1988,10 +2106,18 @@ export default {
           await env.DB.batch([
             env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(matchId),
             env.DB.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
+            env.DB.prepare("DELETE FROM messages WHERE match_id = ?").bind(matchId),
           ]);
           if (users.length === 2) {
-            await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(users[0], users[1], users[1], users[0]).run();
+            await env.DB.batch([
+              env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(users[0], users[1], users[1], users[0]),
+              // Clear swipes too: the unique (swiper, target) index otherwise
+              // makes every future like a no-op, so the pair could never match
+              // again after unmatching despite the copy promising they can.
+              env.DB.prepare("DELETE FROM swipes WHERE (swiper_uid = ? AND target_uid = ?) OR (swiper_uid = ? AND target_uid = ?)").bind(users[0], users[1], users[1], users[0]),
+            ]);
           }
+          await purgeChatHistory(env, [matchId]);
         }
         return json({ ok: true }, 200, origin);
       }
@@ -2026,8 +2152,12 @@ export default {
         await env.DB.batch([
           env.DB.prepare("DELETE FROM matches WHERE id = ?").bind(`${u1}_${u2}`),
           env.DB.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(`${u1}_${u2}`),
+          env.DB.prepare("DELETE FROM messages WHERE match_id = ?").bind(`${u1}_${u2}`),
+          // Unblocking later must allow a fresh like in both directions.
+          env.DB.prepare("DELETE FROM swipes WHERE (swiper_uid = ? AND target_uid = ?) OR (swiper_uid = ? AND target_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid),
         ]);
         await env.DB.prepare("DELETE FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, body.targetUid, body.targetUid, auth.uid).run();
+        await purgeChatHistory(env, [`${u1}_${u2}`]);
         return json({ ok: true }, 200, origin);
       }
 
@@ -2082,10 +2212,17 @@ export default {
           return err("This referral code has reached its monthly limit", 400, origin);
         }
 
-        await env.DB.batch([
-          env.DB.prepare("UPDATE profiles SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 10) + 5, updated_at = ? WHERE uid = ?").bind(referrer.uid, new Date().toISOString(), auth.uid),
-          env.DB.prepare("UPDATE profiles SET likes_remaining = COALESCE(likes_remaining, 10) + 5, updated_at = ? WHERE uid = ?").bind(new Date().toISOString(), referrer.uid),
-        ]);
+        // Claim the referral atomically: parallel requests all saw
+        // referred_by = NULL, so only the UPDATE that still finds NULL may
+        // credit the referrer (otherwise N requests farm N × 5 likes).
+        const claim = await env.DB.prepare(
+          "UPDATE profiles SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 10) + 5, updated_at = ? WHERE uid = ? AND referred_by IS NULL"
+        ).bind(referrer.uid, new Date().toISOString(), auth.uid).run();
+        if (!claim.meta.changes) {
+          return err("You have already used a referral code", 400, origin);
+        }
+        await env.DB.prepare("UPDATE profiles SET likes_remaining = COALESCE(likes_remaining, 10) + 5, updated_at = ? WHERE uid = ?")
+          .bind(new Date().toISOString(), referrer.uid).run();
 
         return json({ ok: true, bonusLikes: 5 }, 200, origin);
       }
@@ -2544,7 +2681,14 @@ export default {
         const prefs = prof.notification_prefs ? (() => { try { return JSON.parse(prof.notification_prefs) as Record<string, boolean>; } catch { return {} as Record<string, boolean>; } })() : {};
         const type = body.type || "general";
         if (prefs[type] === false) return json({ ok: true, skipped: "prefs" }, 200, origin);
-        const status = await sendWebPush(env, JSON.parse(prof.push_subscription) as PushSubscriptionLike, body.title || "Meetzo", body.body || "", body.url || "/");
+        let sub: PushSubscriptionLike;
+        try {
+          sub = JSON.parse(prof.push_subscription) as PushSubscriptionLike;
+        } catch {
+          await env.DB.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(body.uid).run();
+          return json({ ok: true, skipped: "invalid-subscription" }, 200, origin);
+        }
+        const status = await sendWebPush(env, sub, body.title || "Meetzo", body.body || "", body.url || "/");
         if (status === 404 || status === 410) {
           await env.DB.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(body.uid).run();
         }
@@ -2569,7 +2713,7 @@ export default {
           return err("Too many appeals. Please try again later.", 429, origin);
         }
         const body = (await boundedJson(request)) as { email?: string; reason?: string; details?: string };
-        const authResult = await requireAuth(request, env).catch(() => null);
+        const authResult = await requireAuth(request, env, { allowBanned: true }).catch(() => null);
         const authUser = authResult && !(authResult instanceof Response) ? authResult : null;
         const profile = authUser ? await env.DB.prepare("SELECT email FROM profiles WHERE uid = ?").bind(authUser.uid).first<{ email: string | null }>() : null;
         const email = (body.email || profile?.email || "").trim().toLowerCase();
@@ -2584,9 +2728,9 @@ export default {
 
       // ── Data export (GDPR-style; messages excluded — E2E encrypted) ───
       if (method === "GET" && path === "/api/export") {
-        const auth = await requireAuth(request, env);
+        const auth = await requireAuth(request, env, { allowBanned: true });
         if (auth instanceof Response) return auth;
-        const [profile, matches, likes, views, reports, payments, blocks, compliments, referrals] = await Promise.all([
+        const [profile, matches, likes, views, reports, payments, blocks, compliments, referrals, logins, feedback, appeals, telegramMessages] = await Promise.all([
           env.DB.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<ProfileRow>(),
           env.DB.prepare("SELECT m.* FROM matches m JOIN match_participants p ON p.match_id = m.id WHERE p.uid = ?").bind(auth.uid).all(),
           env.DB.prepare("SELECT * FROM likes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all(),
@@ -2596,6 +2740,10 @@ export default {
           env.DB.prepare("SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(auth.uid, auth.uid).all(),
           env.DB.prepare("SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all(),
           env.DB.prepare("SELECT uid, full_name, referral_code, referred_by, created_at FROM profiles WHERE uid = ? OR referred_by = ?").bind(auth.uid, auth.uid).all(),
+          env.DB.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 200").bind(auth.uid).all(),
+          env.DB.prepare("SELECT subject, message, status, admin_reply, created_at FROM feedback WHERE uid = ?").bind(auth.uid).all(),
+          env.DB.prepare("SELECT reason, details, status, admin_reply, created_at FROM appeals WHERE uid = ?").bind(auth.uid).all(),
+          env.DB.prepare("SELECT sender_uid, recipient_uid, text, created_at FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(auth.uid, auth.uid).all(),
         ]);
         return json({
           exportedAt: new Date().toISOString(),
@@ -2608,6 +2756,10 @@ export default {
           blocks: rows(blocks),
           compliments: rows(compliments),
           referrals: rows(referrals),
+          loginLogs: rows(logins),
+          feedback: rows(feedback),
+          appeals: rows(appeals),
+          telegramMessages: rows(telegramMessages),
           note: "Chat history is not included in this export.",
         }, 200, origin);
       }
@@ -2662,7 +2814,7 @@ export default {
 
       // ── Feedback (user-facing) ────────────────────────────────────────
       if (method === "POST" && path === "/api/feedback") {
-        const auth = await requireAuth(request, env);
+        const auth = await requireAuth(request, env, { allowBanned: true });
         if (auth instanceof Response) return auth;
         const body = (await boundedJson(request)) as { subject?: string; message?: string; imageUrl?: string };
         const subject = (body.subject || "").toString().trim().slice(0, 200);
@@ -3362,6 +3514,11 @@ export default {
         const targetUid = url.searchParams.get("targetUid") || "";
         if (!matchId || !uid) return json({ allowed: false }, 200, origin);
         try {
+          // Banned accounts lose chat access immediately (the client keeps its
+          // socket, so this check must run per send, not only at handshake).
+          const prof = await env.DB.prepare("SELECT moderation_status FROM profiles WHERE uid = ?")
+            .bind(uid).first<{ moderation_status: string | null }>();
+          if (prof?.moderation_status === "banned") return json({ allowed: false, banned: true }, 200, origin);
           const row = await env.DB.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
           if (!row) return json({ allowed: false }, 200, origin);
           const users: string[] = JSON.parse(row.users || "[]");
@@ -3371,6 +3528,16 @@ export default {
         } catch {
           return json({ allowed: false }, 200, origin);
         }
+      }
+
+      // ── Internal: account status (chat handshake ban gate) ───────────
+      if (method === "GET" && path === "/api/internal/account-status") {
+        if (!requireInternal(request, env)) return err("Forbidden", 403, origin);
+        const uid = url.searchParams.get("uid") || "";
+        if (!uid) return err("uid required", 400, origin);
+        const row = await env.DB.prepare("SELECT moderation_status FROM profiles WHERE uid = ?")
+          .bind(uid).first<{ moderation_status: string | null }>();
+        return json({ banned: row?.moderation_status === "banned" }, 200, origin);
       }
 
       // ── Internal: match partners (used by chat worker for presence) ───

@@ -208,19 +208,22 @@ const STORAGE_KEY = "meetzo_private_key";
 
 export function storePrivateKey(key: string, uid?: string): void {
   if (typeof window !== "undefined") {
-    localStorage.setItem(STORAGE_KEY, key);
+    // Never overwrite the unscoped legacy slot with another account's key:
+    // on a shared device that would make the first user's history unreadable.
     if (uid) {
       localStorage.setItem(`${STORAGE_KEY}_${uid}`, key);
+    } else {
+      localStorage.setItem(STORAGE_KEY, key);
     }
   }
 }
 
 export function getStoredPrivateKey(uid?: string): string | null {
   if (typeof window !== "undefined") {
-    if (uid) {
-      const userKey = localStorage.getItem(`${STORAGE_KEY}_${uid}`);
-      if (userKey) return userKey;
-    }
+    // Scoped lookup only. Falling back to the global slot handed account B
+    // account A's private key on shared devices (placeholder decryption and a
+    // later overwrite of A's legacy key).
+    if (uid) return localStorage.getItem(`${STORAGE_KEY}_${uid}`);
     return localStorage.getItem(STORAGE_KEY);
   }
   return null;

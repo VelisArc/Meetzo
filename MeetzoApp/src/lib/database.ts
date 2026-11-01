@@ -1591,10 +1591,11 @@ export function getStoredPublicKey(uid?: string): string | null {
 }
 
 function getStoredPrivateKey(uid?: string): string | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || !uid) return null;
   try {
-    return (uid ? localStorage.getItem(`${E2EE_PRIVATE_KEY}_${uid}`) : null)
-      || localStorage.getItem(E2EE_PRIVATE_KEY);
+    // Scoped lookup only: the global slot may belong to a different account
+    // signed in earlier on this device.
+    return localStorage.getItem(`${E2EE_PRIVATE_KEY}_${uid}`);
   } catch {
     return null;
   }

@@ -77,7 +77,23 @@ function ProfileContent() {
   const [referralMsg, setReferralMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const [referralStats, setReferralStats] = useState<{ referralsCount: number; likesEarned: number } | null>(null);
-  const [snoozed, setSnoozed] = useState(false);
+  // "Snooze discovery" is the same server-side flag as incognito: the profile
+  // is hidden from discovery but existing matches keep chatting.
+  const snoozed = Boolean(profile?.incognito);
+  const setSnoozed = async (next: boolean) => {
+    if (!user) return;
+    if (!isPremiumActive(profile)) {
+      router.push("/premium");
+      return;
+    }
+    updateStore({ incognito: next });
+    try {
+      await updateProfile(user.uid, { incognito: next });
+    } catch (err) {
+      updateStore({ incognito: !next });
+      console.error(err);
+    }
+  };
   const [prompts, setPrompts] = useState<Array<{ q: string; a: string }>>([
     { q: "Together, we could...", a: "Go on impromptu weekend road trips and find hidden coffee gems ☕🚗" },
     { q: "My simple pleasures...", a: "Late night acoustic playlists and stargazing ✨" },
@@ -105,7 +121,7 @@ function ProfileContent() {
 
   useEffect(() => {
     const tick = () => {
-      const resetAt = profile?.dailyLikesReset ? new Date(profile.dailyLikesReset).getTime() + 7 * 24 * 60 * 60 * 1000 : Date.now();
+      const resetAt = profile?.dailyLikesReset ? new Date(profile.dailyLikesReset).getTime() + 24 * 60 * 60 * 1000 : Date.now();
       const remaining = Math.max(0, resetAt - Date.now());
       const days = Math.floor(remaining / (24 * 3600000));
       const hours = Math.floor((remaining % (24 * 3600000)) / 3600000);
@@ -361,7 +377,7 @@ function ProfileContent() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <button
-              onClick={() => setSnoozed((s) => !s)}
+              onClick={() => void setSnoozed(!snoozed)}
               className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium uppercase tracking-wider rounded-xl border transition-all ${
                 snoozed
                   ? "bg-amber-500/10 border-amber-400 text-amber-600 shadow-sm"
@@ -402,7 +418,7 @@ function ProfileContent() {
         {snoozed && (
           <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs text-amber-800">
             <span>🌙 <strong>Discovery is Paused:</strong> Your profile is hidden from new swipes. Existing matches can still chat with you.</span>
-            <button onClick={() => setSnoozed(false)} className="font-bold underline ml-2 shrink-0">Resume</button>
+            <button onClick={() => void setSnoozed(false)} className="font-bold underline ml-2 shrink-0">Resume</button>
           </div>
         )}
 
@@ -696,7 +712,7 @@ function ProfileContent() {
                   ) : (
                     <>
                       <span className="text-4xl font-serif text-primary">{profile.likesRemaining}</span>
-                      <span className="text-sm font-serif text-primary/40">/7</span>
+                      <span className="text-sm font-serif text-primary/40">/10</span>
                     </>
                   )}
                 </div>

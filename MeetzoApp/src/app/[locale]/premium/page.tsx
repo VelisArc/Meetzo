@@ -214,29 +214,36 @@ export default function PremiumPage() {
         description: desc,
         order_id: data.orderId,
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-          const verifyRes = await fetch(getApiUrl("/api/billing/verify-payment"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              uid: user.uid,
-              planId: selectedPlan,
-            }),
-          });
-          const verifyData = await verifyRes.json();
-          if (verifyData.success) {
-            try {
-              const fresh = await getProfile(user.uid, true);
-              if (fresh) setProfile(fresh);
-            } catch {
-              // ignore
+          try {
+            const verifyRes = await fetch(getApiUrl("/api/billing/verify-payment"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                uid: user.uid,
+                planId: selectedPlan,
+              }),
+            });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (verifyRes.ok && verifyData.success) {
+              try {
+                const fresh = await getProfile(user.uid, true);
+                if (fresh) setProfile(fresh);
+              } catch {
+                // ignore
+              }
+              setPurchaseSuccessMsg(`🎉 ${t("premiumActivated")}`);
+              setTimeout(() => {
+                router.push("/profile");
+              }, 1200);
+            } else {
+              setCheckoutError(verifyData.error || t("paymentFailed"));
             }
-            setPurchaseSuccessMsg(`🎉 ${t("premiumActivated")}`);
-            setTimeout(() => {
-              router.push("/profile");
-            }, 1200);
+          } catch (err) {
+            console.error(err);
+            setCheckoutError(err instanceof Error ? err.message : t("paymentFailed"));
           }
         },
         prefill: { email: user.email, name: profile?.fullName },
@@ -329,26 +336,33 @@ export default function PremiumPage() {
         description: pack ? t(pack.nameKey) : t("plans.topUpTitle"),
         order_id: data.orderId,
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
-          const verifyRes = await fetch(getApiUrl("/api/billing/verify-payment"), {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              uid: user.uid,
-              planId: packId,
-            }),
-          });
-          const verifyData = await verifyRes.json();
-          if (verifyData.success) {
-            try {
-              const fresh = await getProfile(user.uid, true);
-              if (fresh) setProfile(fresh);
-            } catch {
-              // ignore
+          try {
+            const verifyRes = await fetch(getApiUrl("/api/billing/verify-payment"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                uid: user.uid,
+                planId: packId,
+              }),
+            });
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (verifyRes.ok && verifyData.success) {
+              try {
+                const fresh = await getProfile(user.uid, true);
+                if (fresh) setProfile(fresh);
+              } catch {
+                // ignore
+              }
+              setPurchaseSuccessMsg(`🎉 ${t("packAdded", { plan: pack ? t(pack.nameKey) : packId })}`);
+            } else {
+              setCheckoutError(verifyData.error || t("paymentFailed"));
             }
-            setPurchaseSuccessMsg(`🎉 ${t("packAdded", { plan: pack ? t(pack.nameKey) : packId })}`);
+          } catch (err) {
+            console.error(err);
+            setCheckoutError(err instanceof Error ? err.message : t("paymentFailed"));
           }
         },
         prefill: { email: user.email, name: profile?.fullName },
@@ -608,6 +622,7 @@ export default function PremiumPage() {
               if (restored.status === "purchased") {
                 const entitled = await waitForNativeEntitlement(user.uid, true);
                 if (entitled) setPurchaseSuccessMsg(`🎉 ${t("premiumActivated")}`);
+                else setCheckoutError(t("paymentFailed"));
               } else if (restored.status !== "cancelled") {
                 setCheckoutError(t("paymentFailed"));
               }

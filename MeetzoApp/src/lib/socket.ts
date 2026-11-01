@@ -476,6 +476,37 @@ class ChatSocket {
     this.historyTimeouts.clear();
     this.listeners.clear();
   }
+
+  /**
+   * Backgrounding: close the socket so the edge marks us offline and native
+   * push takes over, but KEEP the listener registry. A later resume() then
+   * reconnects the same instance, so ChatWindow/AuthProvider handlers keep
+   * working instead of being silently orphaned on a discarded socket.
+   */
+  suspend() {
+    this.shouldReconnect = false;
+    this.closeSocket(true);
+    this.messageResolvers.forEach((resolve) => resolve(null));
+    this.messageResolvers.clear();
+    this.messageTimeouts.forEach((t) => clearTimeout(t));
+    this.messageTimeouts.clear();
+    this.presenceResolvers.forEach((resolve) => resolve({}));
+    this.presenceResolvers.clear();
+    this.presenceTimeouts.forEach((t) => clearTimeout(t));
+    this.presenceTimeouts.clear();
+    this.historyResolvers.forEach((resolve) => resolve(null));
+    this.historyResolvers.clear();
+    this.historyTimeouts.forEach((t) => clearTimeout(t));
+    this.historyTimeouts.clear();
+  }
+
+  resume(uid: string, getIdToken: TokenGetter) {
+    this.uid = uid;
+    this.getIdToken = getIdToken;
+    this.shouldReconnect = true;
+    this.reconnectAttempt = 0;
+    this.openSocket();
+  }
 }
 
 let chatSocket: ChatSocket | null = null;
@@ -498,4 +529,14 @@ export function disconnectSocket(): void {
     chatSocket.disconnect();
     chatSocket = null;
   }
+}
+
+/** Background: close the transport but keep handlers attached to the singleton. */
+export function suspendSocket(): void {
+  chatSocket?.suspend();
+}
+
+/** Foreground: reconnect the same instance so registered listeners survive. */
+export function resumeSocket(uid: string, getIdToken: () => Promise<string>): void {
+  getChatSocket().resume(uid, getIdToken);
 }
