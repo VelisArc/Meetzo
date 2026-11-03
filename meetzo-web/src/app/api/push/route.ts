@@ -153,7 +153,9 @@ export async function POST(req: NextRequest) {
     }
 
     const { title, body: msgBody, data } = buildNotification(kind, name, matchId, subData.locale);
-    let deliveredToFcm = false;
+    // FCM (Firebase Cloud Messaging) is no longer supported without Firebase
+    // Admin SDK, so native delivery is reported as false rather than faked.
+    const deliveredToFcm = false;
     let deliveredToWeb = false;
 
     // FCM (Firebase Cloud Messaging) is no longer supported without Firebase Admin SDK.

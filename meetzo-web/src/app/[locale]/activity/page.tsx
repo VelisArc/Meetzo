@@ -453,7 +453,7 @@ export default function ActivityPage() {
             ) : activeTab === "compliments" ? (
               /* Compliments Cards */
               (currentItems as ComplimentRecord[]).map((c) => {
-                const otherUid = (c as any).sent || (user && c.fromUid === user.uid) ? c.toUid : c.fromUid;
+                const otherUid = c.sent || (user && c.fromUid === user.uid) ? c.toUid : c.fromUid;
                 const p = complimentProfiles.get(otherUid);
                 return (
                   <div
@@ -495,7 +495,7 @@ export default function ActivityPage() {
                           <MessageSquareHeart size={12} /> Compliment
                         </div>
                         <p className="text-xs font-semibold italic text-gray-800 line-clamp-3 leading-snug">
-                          &ldquo;{(c as any).message || c.text}&rdquo;
+                          &ldquo;{c.message || c.text}&rdquo;
                         </p>
                       </div>
                     </div>

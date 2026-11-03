@@ -5,6 +5,7 @@
   "scripts": {
     "web:dev": "npm --prefix meetzo-web run dev",
     "web:build": "npm --prefix meetzo-web run build",
+    "web:build:static": "npm --prefix meetzo-web run build:static",
     "web:typecheck": "npm --prefix meetzo-web run typecheck",
     "mobile:dev": "npm --prefix meetzo-mobile run dev",
     "mobile:build": "npm --prefix meetzo-mobile run build",
@@ -14,7 +15,7 @@
     "server:dev": "npm --prefix meetzo-server run dev",
     "server:build": "npm --prefix meetzo-server run build",
     "server:typecheck": "npm --prefix meetzo-server run typecheck",
-    "build:pages": "npm --prefix meetzo-mobile install && npm --prefix meetzo-mobile run build && node tools/sync-web-out.cjs",
+    "build:pages": "npm --prefix meetzo-web install && npm --prefix meetzo-web run build:static",
     "cleanup:storage": "npm --prefix meetzo-web run cleanup:storage",
     "cleanup:storage:confirm": "npm --prefix meetzo-web run cleanup:storage:confirm",
     "cleanup:auth": "npm --prefix meetzo-web run cleanup:auth",

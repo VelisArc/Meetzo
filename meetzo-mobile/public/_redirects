@@ -1,0 +1,21 @@
+# Cloudflare Pages Redirects
+# Redirect root routes to default locale (/en)
+/welcome /en/welcome 302
+/auth /en/auth 302
+/chat /en/chat 302
+/matches /en/matches 302
+/profile /en/profile 302
+/premium /en/premium 302
+/activity /en/activity 302
+/admin /en/admin 302
+/safety /en/safety 302
+/terms /en/terms 302
+/privacy /en/privacy 302
+/cookies /en/cookies 302
+/guidelines /en/guidelines 302
+/child-safety /en/child-safety 302
+/appeal /en/appeal 302
+/refund /en/refund 302
+/support /en/support 302
+/data-deletion /en/data-deletion 302
+

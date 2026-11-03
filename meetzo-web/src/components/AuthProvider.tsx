@@ -48,7 +48,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<boolean>, locale: string, setProfile: (p: UserProfile) => void, setMatches: (m: any[]) => void, setNeedsOnboarding: (b: boolean) => void, setAuthenticated: (b: boolean) => void): Promise<void> {
+function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<boolean>, locale: string, setProfile: (p: UserProfile) => void, setMatches: (m: Match[]) => void, setNeedsOnboarding: (b: boolean) => void, setAuthenticated: (b: boolean) => void): Promise<void> {
   return (async () => {
     try {
       const existing = await getProfile(uid);
@@ -105,7 +105,7 @@ function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<b
         }
       });
 
-      (window as any).__meetzoUnsubscribe = { unsubscribeMatches, unsubscribeProfile };
+      (window as unknown as { __meetzoUnsubscribe?: unknown }).__meetzoUnsubscribe = { unsubscribeMatches, unsubscribeProfile };
       setAuthenticated(true);
     } catch (err) {
       console.error("loadUserProfileImpl error:", err);
@@ -145,7 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return useAppStore.getState().idToken || "";
   }, []);
 
-  const wrapUser = useCallback((u: any): AuthUser => ({
+  const wrapUser = useCallback((u: { uid: string; email?: string; provider?: string }): AuthUser => ({
     ...u,
     displayName: u.name || u.email?.split("@")[0] || "User",
     providerData: [{ providerId: u.provider === "google" ? "google.com" : "password" }],

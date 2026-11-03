@@ -230,7 +230,7 @@ export default function AdminPage() {
       setRole("owner");
       return;
     }
-    void getAdminRole(user.uid).then((r: any) => setRole(typeof r === "string" ? r : (r?.role ?? null)));
+    void getAdminRole(user.uid).then((r: { role?: string } | string | null) => setRole(typeof r === "string" ? r : (r?.role ?? null)));
   }, [authLoading, user, role, envAdmin]);
 
   useEffect(() => {

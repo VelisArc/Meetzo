@@ -303,7 +303,7 @@ export default function AuthPage() {
         <div className="relative z-10 flex flex-col h-full px-10 xl:px-14 text-white">
           {/* Logo — click to go back to welcome */}
           <div className="pt-8 pb-4">
-            <Link href="/welcome" className="flex items-center gap-3 group w-fit">
+            <Link href={`/${locale}/welcome`} className="flex items-center gap-3 group w-fit">
               <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
               <span className="text-lg font-black tracking-tight group-hover:text-white/90 transition-colors">Meetzo</span>
             </Link>
@@ -349,7 +349,7 @@ export default function AuthPage() {
       <div className="flex-1 flex flex-col px-5 py-8 lg:px-10 xl:px-16 overflow-y-auto">
         <div className="w-full max-w-[380px] mx-auto my-auto shrink-0">
           {/* Mobile Logo — click to go back */}
-          <Link href="/welcome" className="lg:hidden mb-6 flex items-center gap-3 justify-center group">
+          <Link href={`/${locale}/welcome`} className="lg:hidden mb-6 flex items-center gap-3 justify-center group">
             <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain group-hover:scale-105 transition-transform" />
             <span className="text-lg font-black text-gray-900 group-hover:text-gray-700 transition-colors">Meetzo</span>
           </Link>
@@ -357,7 +357,7 @@ export default function AuthPage() {
           {/* Back button */}
           <div className="mb-4">
             <Link
-              href="/welcome"
+              href={`/${locale}/welcome`}
               className="inline-flex items-center gap-2 text-xs text-gray-400 hover:text-gray-700 transition-colors"
             >
               <ArrowLeft size={14} />

@@ -204,12 +204,12 @@ export default function DiscoverPage() {
       // A shared profile link works for strangers too: after sign-in they
       // return to this exact URL and the popup opens over the deck.
       if (sharedUid) {
-        router.push(`/auth?returnUrl=${encodeURIComponent(`/${locale}?profile=${encodeURIComponent(sharedUid)}`)}`);
+        router.push(`/${locale}/auth?returnUrl=${encodeURIComponent(`/${locale}?profile=${encodeURIComponent(sharedUid)}`)}`);
         return;
       }
       // Logged-out visitors (e.g. from Google) land on the welcome page,
       // not the sign-in form.
-      router.push("/welcome");
+      router.push(`/${locale}/welcome`);
       return;
     }
     if (!authLoading && user && profileUid && profileSeeded && !needsOnboarding) {
