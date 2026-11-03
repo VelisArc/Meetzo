@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useLocale } from "next-intl";
 import { useAppStore } from "@/lib/store";
 import { createDefaultProfile, type UserProfile } from "@/types/profile";
+import type { Match } from "@/types";
 
 import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
@@ -27,10 +28,10 @@ export interface AuthUser {
   name?: string;
   displayName?: string;
   picture?: string;
-  emailVerified: boolean;
-  provider: "email" | "google";
+  emailVerified?: boolean;
+  provider?: "email" | "google";
   providerData?: Array<{ providerId: string }>;
-  createdAt: string;
+  createdAt?: string;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
 }
 
@@ -145,10 +146,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return useAppStore.getState().idToken || "";
   }, []);
 
-  const wrapUser = useCallback((u: { uid: string; email?: string; provider?: string }): AuthUser => ({
+  const wrapUser = useCallback((u: { uid: string; email?: string; provider?: string; name?: string; displayName?: string }): AuthUser => ({
     ...u,
-    displayName: u.name || u.email?.split("@")[0] || "User",
+    email: u.email || "",
+    displayName: u.displayName || u.name || u.email?.split("@")[0] || "User",
+    provider: (u.provider === "google" ? "google" : "email") as "email" | "google",
     providerData: [{ providerId: u.provider === "google" ? "google.com" : "password" }],
+    emailVerified: true,
+    createdAt: new Date().toISOString(),
     getIdToken,
   }), [getIdToken]);
 
