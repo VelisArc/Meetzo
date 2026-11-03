@@ -85,15 +85,51 @@ export async function initEnv(): Promise<Env> {
 }
 
 // CORS helpers
+const DEFAULT_CORS_ORIGINS = [
+  "https://meetzo.online",
+  "https://www.meetzo.online",
+  // Capacitor WebViews (iOS uses capacitor://, Android uses https://localhost).
+  "capacitor://localhost",
+  "ionic://localhost",
+  "https://localhost",
+  // Local development.
+  "http://localhost",
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:5173",
+  "http://localhost:8080",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:3001",
+  "http://127.0.0.1:8080",
+];
+
+// Vercel preview URLs are intentionally not trusted implicitly; add the exact
+// preview origin to CORS_ALLOWED_ORIGINS when testing one.
+
+export function isOriginAllowed(origin: string | null | undefined): boolean {
+  if (!origin) return false;
+  const value = origin.trim().toLowerCase();
+  if (config.corsAllowedOrigins.includes("*")) return true;
+  if (DEFAULT_CORS_ORIGINS.includes(value)) return true;
+  return config.corsAllowedOrigins.some((allowed) => allowed.toLowerCase() === value);
+}
+
 export function corsHeaders(origin: string | null): Record<string, string> {
-  const allowOrigin = config.trustProxy ? "*" : origin || "*";
-  return {
-    "Access-Control-Allow-Origin": allowOrigin,
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, x-forwarded-for, Accept, Origin, X-Requested-With, Cache-Control, X-Internal-Secret, x-internal-secret",
+    "Access-Control-Allow-Credentials": "true",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
+
+  // Never emit "*" here: credentialed requests reject a wildcard origin.
+  // Echo only an allowlisted origin instead.
+  if (isOriginAllowed(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin!.trim();
+  }
+
+  return headers;
 }
 
 export function json<T>(data: T, status = 200, origin: string | null = null): Response {

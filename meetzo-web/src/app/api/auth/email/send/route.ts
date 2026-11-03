@@ -23,7 +23,6 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => null) as { email?: unknown; reset?: unknown } | null;
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-    const isReset = body?.reset === true;
 
     if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "Invalid email" }, { status: 400 });

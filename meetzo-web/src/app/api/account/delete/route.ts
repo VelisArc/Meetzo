@@ -12,7 +12,6 @@ import { verifyAccessToken } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
-const APP_NAME = "account-delete";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const INTERNAL_SECRET = process.env.INTERNAL_SECRET || "";
 

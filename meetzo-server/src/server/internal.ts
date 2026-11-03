@@ -595,7 +595,9 @@ export async function handleUserPremium(c: Context): Promise<Response> {
     params.push(body.planTier);
   }
   if (body.extendDays) {
-    updates.push("premium_expires_at = datetime(COALESCE(strftime('%s', premium_expires_at), strftime('%s', 'now')) + ?, 'unixepoch')");
+    // Stack onto an active term, but start from now when the old plan has
+    // already expired (otherwise a late renewal would be shortened).
+    updates.push("premium_expires_at = datetime(MAX(COALESCE(strftime('%s', premium_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')");
     params.push(body.extendDays * 86400);
   }
   if (body.expiresAt) {

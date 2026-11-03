@@ -6,7 +6,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { Mail, Lock, User, Eye, EyeOff, Loader2, Languages, Check, X, ArrowLeft, MailCheck, RefreshCw } from "lucide-react";
+import { Mail, Lock, User, Loader2, Languages, Check, X, ArrowLeft, MailCheck } from "lucide-react";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
 import { openPolicy } from "@/lib/external";
@@ -16,9 +16,8 @@ export default function AuthPage() {
   const pathname = usePathname();
   const locale = useLocale();
   const t = useTranslations("auth");
-  const tc = useTranslations("common");
   const tn = useTranslations("nav");
-  const { user, loading: authLoading, needsOnboarding, signInWithEmail, verifyEmailOTP, signInWithGoogle, resetPassword } = useAuth();
+  const { user, loading: authLoading, needsOnboarding, verifyEmailOTP, signInWithGoogle, resetPassword } = useAuth();
   const searchParams = useSearchParams();
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
@@ -76,7 +75,6 @@ export default function AuthPage() {
   const [signupStep, setSignupStep] = useState<"form" | "otp">("form");
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [agreed, setAgreed] = useState(false);

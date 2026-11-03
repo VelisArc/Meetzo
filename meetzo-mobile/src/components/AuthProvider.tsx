@@ -5,12 +5,11 @@ import Image from "next/image";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale } from "next-intl";
 import { useAppStore } from "@/lib/store";
-import { createDefaultProfile, type UserProfile } from "@/types/profile";
 
-import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
+import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications, resetPushRegistration } from "@/lib/push";
-import { configureNativeIap, resetNativeIapUser } from "@/lib/iap";
+import { resetNativeIapUser } from "@/lib/iap";
 import { connectSocket, disconnectSocket, getChatSocket, suspendSocket, resumeSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
@@ -39,14 +38,27 @@ export interface AuthUser {
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
 }
 
-function formatAuthUser(u: any): AuthUser {
-  if (!u) return u;
+type AuthUserInput = Partial<AuthUser> & {
+  name?: string;
+  picture?: string;
+  provider?: string;
+  providerData?: Array<{ providerId: string }>;
+};
+
+function formatAuthUser(u: AuthUserInput | null | undefined): AuthUser | null {
+  if (!u) return null;
   return {
-    ...u,
+    uid: u.uid ?? "",
+    email: u.email ?? "",
+    name: u.name,
     displayName: u.displayName || u.name || u.email?.split("@")[0] || "",
+    picture: u.picture,
     photoURL: u.photoURL || u.picture || "",
+    emailVerified: u.emailVerified ?? true,
+    provider: u.provider === "google" ? "google" : "email",
     providerData: u.providerData || [{ providerId: u.provider || "email" }],
-    getIdToken: async () => useAppStore.getState().idToken || "",
+    createdAt: u.createdAt ?? new Date().toISOString(),
+    getIdToken: u.getIdToken ?? (async () => useAppStore.getState().idToken || ""),
   };
 }
 
@@ -75,8 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const matchesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isMountedRef = useRef(true);
   const senderNamesRef = useRef(new Map<string, string>());
-  const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
-  const pendingSignUpName = useRef<string | null>(null);
+  const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, reset } = useAppStore();
 
   // Update needsOnboarding when profile changes
   useEffect(() => {
@@ -115,7 +126,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     connectSocket(userUid, getIdToken);
 
-    let cancelled = false;
     let cleanupAppListener: (() => void) | null = null;
     if (Capacitor.isNativePlatform()) {
       App.addListener("appStateChange", ({ isActive }) => {
@@ -259,40 +269,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, [user, profileUid, incognito]);
 
-  // Session management
-  useEffect(() => {
-    isMountedRef.current = true;
-
-    const initAuth = async () => {
-      try {
-        // Check for existing session via httpOnly cookie
-        const res = await fetch(getApiUrl("/api/auth/me"), { credentials: "include" });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.user) {
-            setUser(formatAuthUser(data.user));
-            setAuthenticated(true);
-            await loadUserProfile(data.user.uid);
-            setLoading(false);
-            return;
-          }
-        }
-        // No session
-        setUser(null);
-        setAuthenticated(false);
-        setLoading(false);
-      } catch {
-        setLoading(false);
-      }
-    };
-
-    initAuth();
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, [setAuthenticated, setMatches, setProfile, locale]);
-
   const loadUserProfile = async (uid: string) => {
     try {
       const existing = await getProfile(uid);
@@ -365,12 +341,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
 
         // Store cleanup functions
-        (window as any).__meetzoUnsubscribe = { unsubscribeMatches, unsubscribeProfile };
+        (window as unknown as { __meetzoUnsubscribe?: unknown }).__meetzoUnsubscribe = { unsubscribeMatches, unsubscribeProfile };
       }
     } catch (err) {
         console.error("Auth initialization error:", err);
       }
     };
+
+
+  // Session management
+  useEffect(() => {
+    isMountedRef.current = true;
+
+    const initAuth = async () => {
+      try {
+        // Check for existing session via httpOnly cookie
+        const res = await fetch(getApiUrl("/api/auth/me"), { credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.user) {
+            setUser(formatAuthUser(data.user));
+            setAuthenticated(true);
+            await loadUserProfile(data.user.uid);
+            setLoading(false);
+            return;
+          }
+        }
+        // No session
+        setUser(null);
+        setAuthenticated(false);
+        setLoading(false);
+      } catch {
+        setLoading(false);
+      }
+    };
+
+    initAuth();
+
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [setAuthenticated, setMatches, setProfile, locale]);
 
   // Auth methods
   const signInWithEmail = async (email: string) => {
@@ -429,6 +440,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       credentials: "include",
     });
+    resetPushRegistration();
+    await resetNativeIapUser().catch(() => {});
     reset();
     setUser(null);
     setAuthenticated(false);
@@ -448,7 +461,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const changePassword = async (currentPassword: string, newPassword: string) => {
+  const changePassword = async (_currentPassword: string, _newPassword: string) => {
     // Not needed with OTP-only auth - kept for API compatibility
     throw new Error("Password change not available with OTP-only authentication");
   };

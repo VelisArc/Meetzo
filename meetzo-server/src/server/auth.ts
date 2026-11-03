@@ -3,7 +3,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import crypto from "node:crypto";
 import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefreshToken } from "./jwt.js";
 import { getDB, corsHeaders } from "./env.js";
-import { nowIso } from "../shared/common.js";
+import { nowIso, safeEqual } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
 export interface AuthUser {
@@ -18,7 +18,7 @@ const OTP_SECRET = process.env.OTP_SECRET || process.env.RAZORPAY_KEY_SECRET || 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 const GOOGLE_REDIRECT_URI =
-  process.env.GOOGLE_REDIRECT_URI || "https://www.meetzo.online/api/auth/google/callback";
+  process.env.GOOGLE_REDIRECT_URI || "https://api.meetzo.online/api/auth/google/callback";
 
 function hashCode(code: string): string {
   return crypto.createHmac("sha256", OTP_SECRET).update(code).digest("hex");
@@ -137,7 +137,7 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
 
   if (RESEND_API_KEY) {
     try {
-      await fetch("https://api.resend.com/emails", {
+      const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${RESEND_API_KEY}`,
@@ -155,11 +155,36 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
           </div>`,
         }),
       });
+
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        console.error(`Resend send failed (HTTP ${res.status}): ${detail.slice(0, 500)}`);
+        return c.json(
+          { error: "Could not send the verification email. Please try again shortly." },
+          502,
+          corsHeaders(origin)
+        );
+      }
     } catch (err) {
       console.error("Resend send error:", err);
+      return c.json(
+        { error: "Could not send the verification email. Please try again shortly." },
+        502,
+        corsHeaders(origin)
+      );
     }
-  } else {
+  } else if (process.env.OTP_DEV_LOG === "true" || process.env.NODE_ENV !== "production") {
+    // Explicit opt-in for private/self-hosted setups: the code is written to
+    // the server log instead of being emailed. Never enable this on a public
+    // instance — it lets anyone with log access sign in as any user.
     console.log(`[DEV OTP] Code for ${email}: ${code}`);
+  } else {
+    console.error("RESEND_API_KEY is not configured — refusing to pretend an OTP email was sent.");
+    return c.json(
+      { error: "Email delivery is not configured. Please contact support." },
+      503,
+      corsHeaders(origin)
+    );
   }
 
   return c.json({ ok: true, delivered: "email" }, 200, corsHeaders(origin));
@@ -385,6 +410,16 @@ export async function handleGoogle(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const state = crypto.randomBytes(16).toString("hex");
 
+  // Keep the state in an httpOnly cookie so the callback can prove the flow
+  // started on this domain (OAuth login CSRF protection).
+  setCookie(c, "oauth_state", state, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "Lax",
+    path: "/",
+    maxAge: 10 * 60,
+  });
+
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
     redirect_uri: GOOGLE_REDIRECT_URI,
@@ -396,15 +431,31 @@ export async function handleGoogle(c: AppContext): Promise<Response> {
   });
 
   const url = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-  return c.json({ url }, 200, corsHeaders(origin));
+
+  // The web client navigates the whole window here, so return a real redirect
+  // instead of JSON (which would render as a blank page).
+  const accept = c.req.header("accept") || "";
+  if (accept.includes("application/json")) {
+    return c.json({ url }, 200, corsHeaders(origin));
+  }
+  return c.redirect(url);
 }
 
 export async function handleGoogleCallback(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const code = c.req.query("code");
+  const state = c.req.query("state") || "";
+  const expectedState = getCookie(c, "oauth_state") || "";
+
+  deleteCookie(c, "oauth_state", { path: "/" });
 
   if (!code || !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
     return c.json({ error: "Invalid Google OAuth configuration or code" }, 400, corsHeaders(origin));
+  }
+
+  // Reject a callback that did not originate from a flow we started.
+  if (!expectedState || !state || !safeEqual(state, expectedState)) {
+    return c.json({ error: "Invalid OAuth state" }, 400, corsHeaders(origin));
   }
 
   try {

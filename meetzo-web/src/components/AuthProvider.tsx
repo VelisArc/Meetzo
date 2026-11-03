@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale } from "next-intl";
 import { useAppStore } from "@/lib/store";
-import { createDefaultProfile, type UserProfile } from "@/types/profile";
+import { type UserProfile } from "@/types/profile";
 import type { Match } from "@/types";
 
 import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
@@ -125,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const senderNamesRef = useRef(new Map<string, string>());
-  const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
+  const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, reset } = useAppStore();
   const isMountedRef = useRef(true);
 
   const getIdToken = useCallback(async (forceRefresh = false): Promise<string> => {
@@ -354,7 +354,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       isMountedRef.current = false;
     };
-  }, [setAuthenticated, setMatches, setProfile, locale]);
+  }, [setAuthenticated, setMatches, setProfile, locale, wrapUser]);
 
   // Auth methods
   const signInWithEmail = async (email: string) => {
@@ -424,7 +424,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const changePassword = async (currentPassword: string, newPassword: string) => {
+  const changePassword = async (_currentPassword: string, _newPassword: string) => {
     throw new Error("Password change not available with OTP-only authentication");
   };
 

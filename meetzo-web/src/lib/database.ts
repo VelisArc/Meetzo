@@ -1,5 +1,4 @@
 import { useAppStore } from "./store";
-import { getApiUrl } from "./api";
 import {
   generateKeyPair,
   encryptMessage,
@@ -1597,7 +1596,7 @@ export async function validateCoupon(code: string, planId: string): Promise<{ va
 // Push Notifications
 // ---------------------------------------------------------------------------
 
-export async function registerForPushNotifications(uid: string): Promise<void> {
+export async function registerForPushNotifications(_uid: string): Promise<void> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
 
   try {

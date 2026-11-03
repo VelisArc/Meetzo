@@ -34,6 +34,13 @@ export const config = {
   autoMigrate: process.env.AUTO_MIGRATE !== "false",
   trustProxy: process.env.TRUST_PROXY !== "false",
   logLevel: process.env.LOG_LEVEL || "info",
+
+  // Comma-separated browser origins allowed to make credentialed requests.
+  // Use "*" only if you intentionally want to reflect every origin.
+  corsAllowedOrigins: (process.env.CORS_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
 } as const;
 
 export function ensureDataDirs(): void {

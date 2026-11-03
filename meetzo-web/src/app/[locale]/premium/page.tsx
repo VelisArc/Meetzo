@@ -8,6 +8,7 @@ import { useAppStore } from "@/lib/store";
 import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2, Sparkles, MessageSquareHeart, Globe } from "lucide-react";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
+import { getApiUrl } from "@/lib/api";
 
 interface RazorpayInstance {
   open: () => void;
@@ -120,9 +121,10 @@ export default function PremiumPage() {
       }
 
       const idToken = await user.getIdToken();
-      const res = await fetch("/api/billing/create-order", {
+      const res = await fetch(getApiUrl("/api/billing/create-order"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        credentials: "include",
         body: JSON.stringify({
           planId: selectedPlan,
           uid: user.uid,
@@ -147,9 +149,10 @@ export default function PremiumPage() {
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {
             const verifyToken = await user.getIdToken();
-            const verifyRes = await fetch("/api/billing/verify-payment", {
+            const verifyRes = await fetch(getApiUrl("/api/billing/verify-payment"), {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${verifyToken}` },
+              credentials: "include",
               body: JSON.stringify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
@@ -208,9 +211,10 @@ export default function PremiumPage() {
     setCouponValidating(true);
     setCouponMsg(null);
     try {
-      const res = await fetch("/api/billing/validate-coupon", {
+      const res = await fetch(getApiUrl("/api/billing/validate-coupon"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
+        credentials: "include",
         body: JSON.stringify({ code, planId: selectedPlan }),
       });
       const data = await res.json();
@@ -242,9 +246,10 @@ export default function PremiumPage() {
       }
 
       const idToken = await user.getIdToken();
-      const res = await fetch("/api/billing/create-order", {
+      const res = await fetch(getApiUrl("/api/billing/create-order"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        credentials: "include",
         body: JSON.stringify({ planId: packId, uid: user.uid }),
       });
       const data = await res.json();
@@ -263,9 +268,10 @@ export default function PremiumPage() {
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {
             const verifyToken = await user.getIdToken();
-            const verifyRes = await fetch("/api/billing/verify-payment", {
+            const verifyRes = await fetch(getApiUrl("/api/billing/verify-payment"), {
               method: "POST",
               headers: { "Content-Type": "application/json", Authorization: `Bearer ${verifyToken}` },
+              credentials: "include",
               body: JSON.stringify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,

@@ -1,5 +1,3 @@
-import { Capacitor } from "@capacitor/core";
-
 /**
  * Mobile Native API URL Resolver.
  * Because native Capacitor apps execute from capacitor://localhost,

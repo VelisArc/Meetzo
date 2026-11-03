@@ -17,6 +17,7 @@ import {
 } from "@/lib/database";
 import type { UserProfile } from "@/types/profile";
 import { countries as ALL_COUNTRIES } from "@/lib/countries";
+import { getApiUrl } from "@/lib/api";
 
 // countries is a literal tuple (as const); a Set gives O(1) membership with
 // a plain-string signature.
@@ -1790,7 +1791,7 @@ function EmailTab({ profiles, user, t }: {
     setSending(true);
     setResult(null);
     try {
-      const res = await fetch("/api/admin/email", {
+      const res = await fetch(getApiUrl("/api/admin/email"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
         body: JSON.stringify({

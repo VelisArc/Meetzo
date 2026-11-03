@@ -266,7 +266,9 @@ async function pushForUid(uid: string, matchId: string, fromUid: string): Promis
   try {
     if (!canNotify(`push:${uid}:${matchId}`)) return;
     if (!canNotifyToday(uid)) return;
-    await fetch(`${config.publicApiUrl.replace("/api", "")}/api/push`, {
+    // Use the in-process internal endpoint. The previous public /api/push call
+    // only existed on the Next.js host, which is now a static Pages export.
+    await fetch(`${config.internalApiUrl}/api/internal/push-send`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
       body: JSON.stringify({ toUid: uid, kind: "chat", fromUid, matchId }),

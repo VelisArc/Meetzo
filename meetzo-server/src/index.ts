@@ -5,9 +5,10 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
-import { initEnv, closeDB, requireInternal, type AppVariables } from "./server/env.js";
+import { initEnv, closeDB, requireInternal, isOriginAllowed, type AppVariables } from "./server/env.js";
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes } from "./server/api.js";
+import { registerBillingRoutes } from "./server/billing.js";
 import { createChatServer, handleChatInternalStats, handleChatInternalPurge } from "./server/chat.js";
 import {
   requireUser,
@@ -31,9 +32,11 @@ const app = new Hono<{ Variables: AppVariables }>();
 // Inject internal secret into context
 app.use("*", injectInternalSecret);
 
-// CORS for all routes
+// CORS for all routes.
+// The callback reflects allowlisted origins instead of "*" because the web app
+// sends credentialed requests, and browsers reject wildcard + credentials.
 app.use("*", cors({
-  origin: "*",
+  origin: (origin) => (isOriginAllowed(origin) ? origin : undefined),
   allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowHeaders: ["Content-Type", "Authorization", "x-forwarded-for", "Accept", "Origin", "X-Requested-With", "Cache-Control", "X-Internal-Secret", "x-internal-secret"],
   exposeHeaders: [],
@@ -88,6 +91,10 @@ const PUBLIC_API_PATHS = new Set([
   "/api/auth/signout",
   "/api/auth/token",
   "/api/auth/me",
+  // Razorpay calls the webhook server-to-server (verified by signature only)
+  // and coupon validation is safe to expose without a session.
+  "/api/billing/webhook",
+  "/api/billing/validate-coupon",
 ]);
 
 app.use("/api/*", async (c, next) => {
@@ -100,11 +107,13 @@ app.use("/api/*", async (c, next) => {
       break;
     }
   }
+  // Return the middleware's Response: when auth rejects a request the result
+  // must finalize the Hono context, otherwise unknown /api/* paths throw
+  // "Context is not finalized" and surface as 500 instead of 401.
   if (isPublic) {
-    await optionalUser(c, next);
-  } else {
-    await requireUser(c, next);
+    return optionalUser(c, next);
   }
+  return requireUser(c, next);
 });
 
 // Auth routes
@@ -116,6 +125,7 @@ app.post("/api/auth/signout", handleAuthSignout);
 app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);
 
+registerBillingRoutes(app);
 registerApiRoutes(app);
 
 // ---------------------------------------------------------------------------
@@ -155,6 +165,21 @@ createChatServer(wss);
 // ---------------------------------------------------------------------------
 
 async function start(): Promise<void> {
+  // Loudly surface a half-configured deployment. Falling back to the public
+  // dev secrets in production would let anyone forge a session or read OTPs.
+  for (const key of ["JWT_SECRET", "REFRESH_SECRET", "INTERNAL_SECRET", "OTP_SECRET"]) {
+    if (!process.env[key]) {
+      console.warn(`[config] ${key} is not set — using an insecure development fallback.`);
+    }
+  }
+  if (!process.env.RESEND_API_KEY) {
+    if (process.env.OTP_DEV_LOG === "true") {
+      console.warn("[config] RESEND_API_KEY missing — OTP codes are written to the server log (OTP_DEV_LOG=true).");
+    } else {
+      console.error("[config] RESEND_API_KEY missing — email OTP sign-in will be unavailable.");
+    }
+  }
+
   // Ensure data directories
   const fs = await import("node:fs");
   const path = await import("node:path");

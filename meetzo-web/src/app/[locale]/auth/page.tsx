@@ -6,7 +6,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { Mail, Lock, User, Eye, EyeOff, Shield, Users, MessageCircle, Loader2, Languages, Check, X, ArrowLeft, MailCheck, RefreshCw } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, Shield, Users, MessageCircle, Loader2, Languages, Check, X, ArrowLeft, MailCheck } from "lucide-react";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
 
@@ -15,25 +15,11 @@ export default function AuthPage() {
   const pathname = usePathname();
   const locale = useLocale();
   const t = useTranslations("auth");
-  const tc = useTranslations("common");
   const tn = useTranslations("nav");
-  const { signInWithEmail, verifyEmailOTP, signInWithGoogle, resetPassword } = useAuth();
+  const { verifyEmailOTP, signInWithGoogle, resetPassword } = useAuth();
   const searchParams = useSearchParams();
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
-
-  // Post-auth destination: honor ?returnUrl= (e.g. a shared profile deep
-  // link) so signing in resumes exactly where the visitor was headed. Only
-  // same-site absolute paths are accepted — never open redirects.
-  const goAfterAuth = () => {
-    const rv = searchParams.get("returnUrl");
-    const safe = rv && rv.startsWith("/") && !rv.startsWith("//") ? rv : null;
-    if (safe) {
-      window.location.assign(safe);
-      return;
-    }
-    router.push("/");
-  };
 
   // Security / "forgot password" emails link straight into the reset modal.
   useEffect(() => {

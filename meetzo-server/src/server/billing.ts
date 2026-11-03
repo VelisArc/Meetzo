@@ -1,0 +1,642 @@
+import crypto from "node:crypto";
+import Razorpay from "razorpay";
+import type { Context, Hono } from "hono";
+import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { PLANS_BY_ID, isValidPlanId } from "../shared/billingPlans.js";
+import { validateCoupon, calculateDiscountedAmount } from "../shared/coupons.js";
+
+// ---------------------------------------------------------------------------
+// Razorpay billing on the VM.
+//
+// The web client is a static export hosted on Cloudflare Pages, so the Next.js
+// route handlers under meetzo-web/src/app/api/billing are not reachable in
+// production. These routes are the production implementation: same contracts,
+// same idempotency ledger, but backed by the VM SQLite database.
+// ---------------------------------------------------------------------------
+
+type AppContext = Context<{ Variables: AppVariables }>;
+
+const KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || "";
+const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "";
+const WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || "";
+
+const MAX_FIELD_LENGTH = 256;
+
+interface RazorpayOrder {
+  id?: string;
+  amount?: number;
+  currency?: string;
+  status?: string;
+  notes?: Record<string, string>;
+}
+
+interface RazorpayPayment {
+  id?: string;
+  order_id?: string;
+  amount?: number;
+  amount_refunded?: number;
+  currency?: string;
+  status?: string;
+  notes?: Record<string, string>;
+}
+
+interface ResolvedPayment extends RazorpayPayment {
+  uid?: string;
+  planId?: string;
+  amount: number;
+  currency: string;
+}
+
+function isRazorpayConfigured(): boolean {
+  return Boolean(KEY_ID && KEY_SECRET);
+}
+
+function isWebhookConfigured(): boolean {
+  return Boolean(WEBHOOK_SECRET);
+}
+
+function getRazorpay(): Razorpay {
+  if (!isRazorpayConfigured()) {
+    throw new Error("Razorpay server credentials are not configured.");
+  }
+  return new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
+}
+
+function safeEqualHex(a: string, b: string): boolean {
+  const aBuf = Buffer.from(a);
+  const bBuf = Buffer.from(b);
+  if (aBuf.length !== bBuf.length) return false;
+  return crypto.timingSafeEqual(aBuf, bBuf);
+}
+
+function verifyPaymentSignature(orderId: string, paymentId: string, signature: string): boolean {
+  if (!KEY_SECRET) return false;
+  const expected = crypto.createHmac("sha256", KEY_SECRET).update(`${orderId}|${paymentId}`).digest("hex");
+  return safeEqualHex(expected, signature);
+}
+
+function verifyWebhookSignature(rawBody: string, signature: string): boolean {
+  if (!WEBHOOK_SECRET) return false;
+  const expected = crypto.createHmac("sha256", WEBHOOK_SECRET).update(rawBody).digest("hex");
+  return safeEqualHex(expected, signature);
+}
+
+function str(value: unknown, max = MAX_FIELD_LENGTH): string {
+  return typeof value === "string" && value.length <= max ? value.trim() : "";
+}
+
+// ---------------------------------------------------------------------------
+// Ledger helpers
+// ---------------------------------------------------------------------------
+
+/** Returns true when this caller owns fulfilment for the payment. */
+async function claimPayment(paymentId: string, uid: string, planId: string): Promise<boolean> {
+  const r = await getDB()
+    .prepare(
+      `INSERT OR IGNORE INTO payment_fulfillments (payment_id, uid, plan_id, created_at)
+       VALUES (?, ?, ?, datetime('now'))`
+    )
+    .bind(paymentId, uid, planId)
+    .run();
+  return (r.meta?.changes ?? 0) > 0;
+}
+
+async function releasePayment(paymentId: string): Promise<void> {
+  await getDB().prepare("DELETE FROM payment_fulfillments WHERE payment_id = ?").bind(paymentId).run();
+}
+
+async function recordPayment(input: {
+  uid: string;
+  orderId: string;
+  rzpPaymentId?: string;
+  amount: number;
+  currency?: string;
+  planId?: string;
+  planName?: string;
+  status: string;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  const id = `${input.orderId}_${input.rzpPaymentId || "pending"}`;
+  await getDB()
+    .prepare(
+      `INSERT INTO payments
+         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         uid = excluded.uid,
+         order_id = excluded.order_id,
+         rzp_payment_id = excluded.rzp_payment_id,
+         amount = excluded.amount,
+         currency = excluded.currency,
+         plan_id = excluded.plan_id,
+         plan_name = excluded.plan_name,
+         status = excluded.status,
+         paid_at = COALESCE(excluded.paid_at, payments.paid_at)`
+    )
+    .bind(
+      id,
+      input.uid,
+      input.orderId,
+      input.rzpPaymentId || "",
+      input.amount,
+      input.currency || "INR",
+      input.planId || "",
+      input.planName || input.planId || "",
+      input.status,
+      now,
+      input.status === "captured" || input.status === "partially_refunded" ? now : null
+    )
+    .run();
+}
+
+/**
+ * Grants a paid plan. Subscriptions stack onto any remaining term (never
+ * shorten a renewal); consumable packs add credits.
+ */
+async function applyPlan(uid: string, planId: string, _paymentId: string): Promise<{ expiresAt: string }> {
+  const plan = PLANS_BY_ID[planId];
+  if (!plan) throw new Error("Unknown plan.");
+
+  const db = getDB();
+  const now = new Date().toISOString();
+
+  if (plan.type === "consumable") {
+    const credits = plan.consumableCredits || {};
+    const boostHours = (credits.boosts ?? 0) * 24;
+    const sets: string[] = ["updated_at = ?"];
+    const params: unknown[] = [now];
+
+    if (boostHours > 0) {
+      sets.push("boost_active = 1");
+      sets.push(
+        "boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')"
+      );
+      params.push(boostHours * 3600);
+    }
+    if (credits.superLikes) {
+      sets.push("super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?");
+      params.push(credits.superLikes);
+    }
+    if (credits.compliments) {
+      sets.push("compliments_remaining = COALESCE(compliments_remaining, 0) + ?");
+      params.push(credits.compliments);
+    }
+
+    params.push(uid);
+    await db.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...params).run();
+    return { expiresAt: now };
+  }
+
+  const durationDays = plan.durationDays ?? 30;
+  const sets: string[] = [
+    "plan_tier = ?",
+    "premium_status = 'active'",
+    // MAX(expiry, now) keeps an early renewal from shortening an active term
+    // and stops an expired term from shortening a fresh purchase.
+    "premium_expires_at = datetime(MAX(COALESCE(strftime('%s', premium_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')",
+    "likes_remaining = 99999",
+    "super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), 5)",
+    "super_likes_reset = ?",
+    "updated_at = ?",
+  ];
+  const params: unknown[] = [planId, durationDays * 86400, now, now];
+
+  if (planId === "premium_yearly") {
+    sets.push("boost_active = 1");
+    sets.push(
+      "boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')"
+    );
+    params.push(24 * 3600);
+  }
+
+  params.push(uid);
+  await db.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...params).run();
+
+  const row = await db
+    .prepare("SELECT premium_expires_at FROM profiles WHERE uid = ?")
+    .bind(uid)
+    .first<{ premium_expires_at: string }>();
+  return { expiresAt: row?.premium_expires_at || "" };
+}
+
+async function deactivatePremium(uid: string, planTier?: string): Promise<void> {
+  const db = getDB();
+  const now = new Date().toISOString();
+  if (planTier) {
+    await db
+      .prepare(
+        "UPDATE profiles SET premium_status = 'inactive', premium_expires_at = '', updated_at = ? WHERE uid = ? AND plan_tier = ?"
+      )
+      .bind(now, uid, planTier)
+      .run();
+    return;
+  }
+  await db
+    .prepare("UPDATE profiles SET premium_status = 'inactive', premium_expires_at = '', updated_at = ? WHERE uid = ?")
+    .bind(now, uid)
+    .run();
+}
+
+// ---------------------------------------------------------------------------
+// Handlers
+// ---------------------------------------------------------------------------
+
+export async function handleCreateOrder(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin") || null;
+  if (!isRazorpayConfigured()) {
+    return err("Razorpay billing is not configured on the server.", 503, origin);
+  }
+
+  const user = c.get("user");
+  if (!user) return err("Unauthorized access. Please log in again.", 401, origin);
+
+  const body = (await c.req.json().catch(() => null)) as
+    | { planId?: unknown; uid?: unknown; couponCode?: unknown }
+    | null;
+  const planId = str(body?.planId);
+  const requestedUid = str(body?.uid);
+  const couponCode = str(body?.couponCode);
+
+  if (requestedUid && requestedUid !== user.uid) {
+    return err("Account mismatch.", 403, origin);
+  }
+  if (!isValidPlanId(planId)) return err("Invalid plan.", 400, origin);
+
+  const rl = await checkRateLimit(getDB(), `billing_create_${user.uid}`, 10, 3_600_000, true);
+  if (!rl.allowed) return err("Too many requests. Try again later.", 429, origin);
+
+  try {
+    const plan = PLANS_BY_ID[planId];
+    const baseAmount = plan.amount;
+    let finalAmount = baseAmount;
+    let appliedDiscount = 0;
+    let validCouponCode = "";
+
+    if (couponCode) {
+      const couponCheck = validateCoupon(couponCode, plan.type, baseAmount);
+      if (!couponCheck.valid || !couponCheck.discountPercent) {
+        return err(couponCheck.error || "This promo code is no longer valid.", 400, origin);
+      }
+      appliedDiscount = couponCheck.discountPercent;
+      validCouponCode = couponCheck.code || couponCode;
+      finalAmount = calculateDiscountedAmount(baseAmount, appliedDiscount);
+    }
+
+    const razorpay = getRazorpay();
+    const receipt = `meetzo_${user.uid}_${Date.now()}`.slice(0, 40);
+    const notes: Record<string, string> = { uid: user.uid, planId };
+    if (validCouponCode) notes.couponCode = validCouponCode;
+    if (appliedDiscount) notes.discountPercent = String(appliedDiscount);
+
+    const order = (await razorpay.orders.create({
+      amount: finalAmount,
+      currency: "INR",
+      receipt,
+      notes,
+    })) as RazorpayOrder;
+
+    return json(
+      {
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        discountPercent: appliedDiscount,
+        couponCode: validCouponCode,
+      },
+      200,
+      origin
+    );
+  } catch (e) {
+    console.error("Create order error:", e);
+    return err(e instanceof Error ? e.message : "Failed to create order", 500, origin);
+  }
+}
+
+export async function handleVerifyPayment(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin") || null;
+  if (!isRazorpayConfigured()) {
+    return err("Razorpay billing is not configured on the server.", 503, origin);
+  }
+
+  const user = c.get("user");
+  if (!user) return err("Unauthorized access. Please log in again.", 401, origin);
+
+  const body = (await c.req.json().catch(() => null)) as
+    | {
+        razorpay_order_id?: unknown;
+        razorpay_payment_id?: unknown;
+        razorpay_signature?: unknown;
+        uid?: unknown;
+        planId?: unknown;
+      }
+    | null;
+
+  const orderId = str(body?.razorpay_order_id);
+  const paymentId = str(body?.razorpay_payment_id);
+  const signature = str(body?.razorpay_signature);
+  const requestedUid = str(body?.uid);
+  const requestedPlanId = str(body?.planId);
+
+  if (!orderId || !paymentId || !signature || !isValidPlanId(requestedPlanId)) {
+    return err("Missing or invalid fields", 400, origin);
+  }
+  if (requestedUid && requestedUid !== user.uid) {
+    return err("Account mismatch.", 403, origin);
+  }
+
+  const rl = await checkRateLimit(getDB(), `verify_payment_${user.uid}`, 20, 3_600_000, true);
+  if (!rl.allowed) return err("Too many attempts. Try again later.", 429, origin);
+
+  if (!verifyPaymentSignature(orderId, paymentId, signature)) {
+    return err("Invalid payment signature", 400, origin);
+  }
+
+  try {
+    const razorpay = getRazorpay();
+    const order = (await razorpay.orders.fetch(orderId)) as RazorpayOrder;
+    const orderUid = order.notes?.uid || "";
+    const orderPlanId = order.notes?.planId || "";
+
+    if (orderUid !== user.uid) {
+      return err("Payment does not match the request", 403, origin);
+    }
+    if (!orderPlanId || !isValidPlanId(orderPlanId)) {
+      throw new Error("Order is missing account/plan metadata.");
+    }
+    if (order.status !== "paid") {
+      throw new Error("Order has not been paid.");
+    }
+
+    const payment = (await razorpay.payments.fetch(paymentId)) as RazorpayPayment;
+    if (payment.id !== paymentId || payment.order_id !== orderId || payment.status !== "captured") {
+      throw new Error("Payment is not captured for this order.");
+    }
+
+    // Idempotency: verify-payment and the webhook can both process the same
+    // capture. Only the first caller grants the plan.
+    const claimed = await claimPayment(paymentId, user.uid, orderPlanId);
+    if (!claimed) {
+      return json({ success: true, alreadyFulfilled: true }, 200, origin);
+    }
+
+    try {
+      await applyPlan(user.uid, orderPlanId, paymentId);
+      await recordPayment({
+        uid: user.uid,
+        orderId,
+        rzpPaymentId: paymentId,
+        amount: order.amount ?? payment.amount ?? 0,
+        currency: order.currency || payment.currency || "INR",
+        planId: orderPlanId,
+        planName: orderPlanId,
+        status: "captured",
+      });
+    } catch (e) {
+      // Let a webhook retry fulfil after a transient write failure.
+      await releasePayment(paymentId).catch(() => {});
+      throw e;
+    }
+
+    if (orderPlanId !== requestedPlanId) {
+      return json(
+        { error: "Payment does not match the requested plan", planId: orderPlanId },
+        409,
+        origin
+      );
+    }
+
+    return json({ success: true }, 200, origin);
+  } catch (e) {
+    console.error("Verify payment error:", e);
+    return err(e instanceof Error ? e.message : "Verification failed", 500, origin);
+  }
+}
+
+export async function handleValidateCoupon(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin") || null;
+  const body = (await c.req.json().catch(() => null)) as { code?: string; planId?: string } | null;
+  const code = (body?.code || "").trim();
+  const planId = (body?.planId || "").trim();
+
+  if (!code) return err("Please provide a coupon code.", 400, origin);
+
+  const plan = planId ? PLANS_BY_ID[planId] : undefined;
+  const result = validateCoupon(code, plan?.type, plan?.amount);
+
+  if (!result.valid) {
+    return json({ valid: false, error: result.error || "Invalid coupon." }, 200, origin);
+  }
+
+  let discountedAmountPaise: number | undefined;
+  let baseAmountPaise: number | undefined;
+  if (plan) {
+    baseAmountPaise = plan.amount;
+    discountedAmountPaise = calculateDiscountedAmount(plan.amount, result.discountPercent || 0);
+  }
+
+  return json(
+    {
+      valid: true,
+      code: result.code,
+      discountPercent: result.discountPercent,
+      description: result.description,
+      baseAmountPaise,
+      discountedAmountPaise,
+    },
+    200,
+    origin
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Webhook (server-to-server, signature verified — no JWT)
+// ---------------------------------------------------------------------------
+
+async function resolvePayment(paymentId: string, known?: RazorpayPayment): Promise<ResolvedPayment> {
+  const razorpay = getRazorpay();
+  const payment = (known?.order_id ? known : ((await razorpay.payments.fetch(paymentId)) as RazorpayPayment)) || {};
+
+  let uid = payment.notes?.uid || "";
+  let planId = payment.notes?.planId || "";
+  let amount = payment.amount || 0;
+  let currency = payment.currency || "INR";
+  const orderId = payment.order_id || "";
+
+  if ((!uid || !planId) && orderId) {
+    const order = (await razorpay.orders.fetch(orderId)) as RazorpayOrder;
+    uid = uid || order?.notes?.uid || "";
+    planId = planId || order?.notes?.planId || "";
+    amount = amount || order?.amount || 0;
+    currency = currency || order?.currency || "INR";
+  }
+
+  return { ...payment, order_id: orderId, uid, planId, amount, currency };
+}
+
+interface RazorpayWebhookEvent {
+  event?: string;
+  payload?: {
+    payment?: { entity?: RazorpayPayment };
+    refund?: {
+      entity?: {
+        id?: string;
+        payment_id?: string;
+        amount?: number;
+        status?: string;
+      };
+    };
+  };
+}
+
+export async function handleBillingWebhook(c: AppContext): Promise<Response> {
+  if (!isRazorpayConfigured() || !isWebhookConfigured()) {
+    return err("Webhook billing is not configured.", 503);
+  }
+
+  try {
+    const rawBody = await c.req.text();
+    const signature = c.req.header("x-razorpay-signature") || c.req.header("X-Razorpay-Signature") || "";
+
+    if (!verifyWebhookSignature(rawBody, signature)) {
+      return err("Invalid webhook signature", 400);
+    }
+
+    let event: RazorpayWebhookEvent;
+    try {
+      event = JSON.parse(rawBody) as RazorpayWebhookEvent;
+    } catch {
+      return json({ ok: true });
+    }
+
+    const paymentEntity = event.payload?.payment?.entity;
+    const refundEntity = event.payload?.refund?.entity;
+
+    // Successful capture: grant the plan.
+    if (event.event === "payment.captured" && paymentEntity?.order_id && paymentEntity?.id) {
+      try {
+        const resolved = await resolvePayment(paymentEntity.id, paymentEntity);
+        if (!resolved.uid || !resolved.planId) throw new Error("Payment is missing order metadata.");
+
+        const claimed = await claimPayment(paymentEntity.id, resolved.uid, resolved.planId);
+        if (claimed) {
+          await applyPlan(resolved.uid, resolved.planId, paymentEntity.id);
+          await recordPayment({
+            uid: resolved.uid,
+            orderId: paymentEntity.order_id,
+            rzpPaymentId: paymentEntity.id,
+            amount: resolved.amount,
+            currency: resolved.currency,
+            planId: resolved.planId,
+            planName: resolved.planId,
+            status: "captured",
+          });
+        }
+      } catch (e) {
+        console.error("Webhook activation failed:", e);
+        return err("Activation failed", 500);
+      }
+      return json({ ok: true });
+    }
+
+    // Manual-capture accounts: capture, then wait for payment.captured.
+    if (event.event === "payment.authorized" && paymentEntity?.id) {
+      if (!paymentEntity.amount || !paymentEntity.currency) {
+        return err("Missing amount/currency", 400);
+      }
+      try {
+        await getRazorpay().payments.capture(
+          paymentEntity.id,
+          paymentEntity.amount,
+          paymentEntity.currency
+        );
+      } catch (e) {
+        console.warn("Authorized payment capture skipped:", e instanceof Error ? e.message : e);
+      }
+      return json({ ok: true });
+    }
+
+    // Failed attempt: record only, never revoke an active plan.
+    if (event.event === "payment.failed" && paymentEntity?.id) {
+      const uid = paymentEntity.notes?.uid || "";
+      const planId = paymentEntity.notes?.planId || "";
+      if (uid && planId && paymentEntity.order_id) {
+        try {
+          await recordPayment({
+            uid,
+            orderId: paymentEntity.order_id,
+            rzpPaymentId: paymentEntity.id,
+            amount: paymentEntity.amount || 0,
+            currency: paymentEntity.currency || "INR",
+            planId,
+            planName: planId,
+            status: "failed",
+          });
+        } catch (e) {
+          console.error("Failed payment record error:", e);
+        }
+      }
+      return json({ ok: true });
+    }
+
+    // Refunds: record a negative ledger row; revoke only a fully refunded subscription.
+    if (
+      (event.event === "refund.processed" || event.event === "refund.created") &&
+      refundEntity?.payment_id
+    ) {
+      let payment: ResolvedPayment;
+      try {
+        payment = await resolvePayment(refundEntity.payment_id, paymentEntity);
+      } catch (e) {
+        console.error("Refund resolve failed:", e);
+        return err("Refund resolve failed", 500);
+      }
+
+      const plan = payment.planId ? PLANS_BY_ID[payment.planId] : undefined;
+      const refundedTotal =
+        typeof payment.amount_refunded === "number" && payment.amount_refunded > 0
+          ? payment.amount_refunded
+          : refundEntity.amount || 0;
+      const fullyRefunded = payment.amount > 0 && refundedTotal >= payment.amount;
+      const processed = event.event === "refund.processed";
+
+      if (payment.uid && payment.planId && payment.order_id && processed) {
+        try {
+          await recordPayment({
+            uid: payment.uid,
+            orderId: payment.order_id,
+            rzpPaymentId: refundEntity.id || `${refundEntity.payment_id}_refund`,
+            amount: -Math.abs(refundEntity.amount || refundedTotal),
+            currency: payment.currency || "INR",
+            planId: payment.planId,
+            planName: payment.planId,
+            status: fullyRefunded ? "refunded" : "partially_refunded",
+          });
+        } catch (e) {
+          console.error("Refund record error:", e);
+        }
+      }
+
+      if (processed && fullyRefunded && plan?.type === "subscription" && payment.uid) {
+        try {
+          await deactivatePremium(payment.uid, payment.planId);
+        } catch (e) {
+          console.error("Webhook deactivation failed:", e);
+          return err("Deactivation failed", 500);
+        }
+      }
+      return json({ ok: true });
+    }
+
+    return json({ ok: true });
+  } catch (e) {
+    console.error("Webhook error:", e);
+    return err("Webhook failed", 500);
+  }
+}
+
+export function registerBillingRoutes(app: Hono<{ Variables: AppVariables }>): void {
+  app.post("/api/billing/create-order", handleCreateOrder);
+  app.post("/api/billing/verify-payment", handleVerifyPayment);
+  app.post("/api/billing/validate-coupon", handleValidateCoupon);
+  app.post("/api/billing/webhook", handleBillingWebhook);
+}
