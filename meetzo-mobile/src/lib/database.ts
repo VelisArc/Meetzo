@@ -1,5 +1,4 @@
 import { useAppStore } from "./store";
-import { getApiUrl } from "./api";
 import {
   generateKeyPair,
   encryptMessage,
@@ -1027,7 +1026,7 @@ export async function getAdminUserDetail(uid: string): Promise<AdminUserDetail |
   try {
     const res = await apiFetch(`/api/admin/user-detail?uid=${encodeURIComponent(uid)}`);
     if (!res.ok) return null;
-    const apiData = await res.json() as { profile?: any; matches?: any[]; payments?: any[] };
+    const apiData = await res.json() as { profile?: Record<string, unknown>; matches?: Array<Record<string, unknown>>; payments?: Array<Record<string, unknown>> };
     
     // Transform API response to expected format
     const profile = apiData.profile || null;
@@ -1054,17 +1053,17 @@ export async function getAdminUserDetail(uid: string): Promise<AdminUserDetail |
       swipes: [],
       likes: [],
       views: [],
-      matches: matches.map((m: any) => ({ users: m.users, created_at: m.created_at })),
+      matches: matches.map((m) => ({ users: m.users, created_at: m.created_at })),
       compliments: [],
       reports: [],
       feedback: [],
-      payments: payments.map((p: any) => ({ 
-        plan_id: p.plan_id, 
-        plan_name: p.plan_name, 
-        amount: p.amount, 
-        status: p.status, 
-        created_at: p.created_at, 
-        paid_at: p.paid_at 
+      payments: payments.map((p) => ({
+        plan_id: p.plan_id,
+        plan_name: p.plan_name,
+        amount: p.amount,
+        status: p.status,
+        created_at: p.created_at,
+        paid_at: p.paid_at
       })),
       appeals: [],
       messages: [],
@@ -1597,7 +1596,7 @@ export async function validateCoupon(code: string, planId: string): Promise<{ va
 // Push Notifications
 // ---------------------------------------------------------------------------
 
-export async function registerForPushNotifications(uid: string): Promise<void> {
+export async function registerForPushNotifications(_uid: string): Promise<void> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
 
   try {
