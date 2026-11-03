@@ -1,9 +1,11 @@
 // ---------------------------------------------------------------------------
 // Next.js 16 Proxy (replaces middleware.ts) — i18n routing + API rate limiting
 // ---------------------------------------------------------------------------
-// In Next.js 16, proxy.ts is the replacement for middleware.ts.
-// This combines next-intl locale routing with API rate limiting and
-// correlation ID tracking for production observability.
+// IMPORTANT: MeetzoApp uses `output: "export"`, so the static export disables
+// both API routes and this proxy. Everything below is currently inert in the
+// app build. The web deployment (`meetzo/`) owns the live middleware/API
+// CORS policy. Keep this file only for a possible future SSR switch — do not
+// wire new logic here expecting it to run in the shipped app.
 // ---------------------------------------------------------------------------
 
 import createMiddleware from "next-intl/middleware";

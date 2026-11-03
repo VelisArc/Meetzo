@@ -146,13 +146,13 @@ export default function Navigation() {
                           <Star size={15} fill="currentColor" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[13px] font-bold text-primary">Super Like</span>
+                          <span className="block text-[13px] font-bold text-primary">{t("likesMenu.superLike")}</span>
                           <span className="block truncate text-[10px] text-primary-muted">
                             {isPremiumActive(profile)
-                              ? `${profile?.superLikesRemaining ?? 0} / 5 left · Resets weekly`
+                              ? t("likesMenu.superLikePremium", { count: profile?.superLikesRemaining ?? 0 })
                               : (profile?.superLikesRemaining ?? 0) > 0
-                                ? `${profile?.superLikesRemaining ?? 0} left · Top-up packs`
-                                : "Buy a pack or unlock Premium"}
+                                ? t("likesMenu.superLikeCredits", { count: profile?.superLikesRemaining ?? 0 })
+                                : t("likesMenu.superLikeNone")}
                           </span>
                         </span>
                       </button>
@@ -167,10 +167,12 @@ export default function Navigation() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13px] font-bold text-primary">
-                            {isPremiumActive(profile) ? "Unlimited Daily Likes" : "Daily Likes"}
+                            {isPremiumActive(profile) ? t("likesMenu.unlimitedDailyLikes") : t("likesMenu.dailyLikes")}
                           </span>
                           <span className="block text-[10px] text-primary-muted">
-                            {isPremiumActive(profile) ? "Meetzo Premium Active" : `${profile?.likesRemaining ?? 10} / 10 left · Resets daily`}
+                            {isPremiumActive(profile)
+                              ? t("likesMenu.premiumActive")
+                              : t("likesMenu.dailyLikesLeft", { count: profile?.likesRemaining ?? 10 })}
                           </span>
                         </span>
                       </button>
@@ -184,8 +186,8 @@ export default function Navigation() {
                           <Eye size={15} />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[13px] font-bold text-primary">See Who Liked You</span>
-                          <span className="block text-[10px] text-primary-muted">Likes & Super Likes received</span>
+                          <span className="block text-[13px] font-bold text-primary">{t("likesMenu.seeWhoLiked")}</span>
+                          <span className="block text-[10px] text-primary-muted">{t("likesMenu.seeWhoLikedDesc")}</span>
                         </span>
                       </button>
 
@@ -198,8 +200,8 @@ export default function Navigation() {
                           <Zap size={15} fill="currentColor" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[13px] font-bold text-primary">Meetzo VIP / Premium</span>
-                          <span className="block text-[10px] text-primary-muted">Unlimited likes, rewinds & more</span>
+                          <span className="block text-[13px] font-bold text-primary">{t("likesMenu.vip")}</span>
+                          <span className="block text-[10px] text-primary-muted">{t("likesMenu.vipDesc")}</span>
                         </span>
                       </button>
                     </motion.div>

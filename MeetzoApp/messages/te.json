@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "సూపర్ లైక్",
+      "superLikePremium": "{count}/5 మిగిలాయి · వారానికి రీసెట్",
+      "superLikeCredits": "{count} మిగిలాయి · టాప్-అప్ ప్యాక్‌లు",
+      "superLikeNone": "ప్యాక్ కొనండి లేదా ప్రీమియం అన్‌లాక్ చేయండి",
+      "dailyLikes": "రోజువారీ లైక్‌లు",
+      "unlimitedDailyLikes": "అపరిమిత రోజువారీ లైక్‌లు",
+      "premiumActive": "Meetzo ప్రీమియం యాక్టివ్",
+      "dailyLikesLeft": "{count}/10 మిగిలాయి · రోజుకు రీసెట్",
+      "seeWhoLiked": "మిమ్మల్ని ఇష్టపడిన వారిని చూడండి",
+      "seeWhoLikedDesc": "స్వీకరించిన లైక్‌లు & సూపర్ లైక్‌లు",
+      "vip": "Meetzo VIP / ప్రీమియం",
+      "vipDesc": "అపరిమిత లైక్‌లు, రివైండ్‌లు మరియు మరిన్ని"
+    }
   },
   "common": {
     "back": "వెనక్కి",

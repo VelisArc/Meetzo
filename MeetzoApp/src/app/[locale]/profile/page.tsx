@@ -473,7 +473,7 @@ function ProfileContent() {
 
                 {/* Overlay badges */}
                 <div className="absolute top-3 left-3 flex flex-col gap-2">
-                  {profile.planTier !== "free" && (
+                  {isPremiumActive(profile) && (
                     <span className="flex items-center gap-1.5 bg-surface/90 border border-primary/10 backdrop-blur-md text-primary px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.15em] rounded-lg shadow-sm">
                       <Crown size={12} className="text-accent" /> {t("premium")}
                     </span>
@@ -707,7 +707,7 @@ function ProfileContent() {
               <div>
                 <p className="text-[10px] font-medium text-primary/60 uppercase tracking-[0.2em] mb-2">{t("dailyLikes")}</p>
                 <div className="flex items-baseline gap-1.5">
-                  {profile.planTier !== "free" && profile.premiumStatus === "active" ? (
+                  {isPremiumActive(profile) ? (
                     <span className="text-4xl font-serif text-primary">∞</span>
                   ) : (
                     <>
@@ -716,10 +716,10 @@ function ProfileContent() {
                     </>
                   )}
                 </div>
-                {profile.planTier === "free" ? (
-                  <p className="text-[10px] text-primary/40 mt-2">{t("resetsIn", { time: resetLabel })}</p>
-                ) : (
+                {isPremiumActive(profile) ? (
                   <p className="text-[10px] text-primary/40 mt-2">{tp("unlimitedLikes")}</p>
+                ) : (
+                  <p className="text-[10px] text-primary/40 mt-2">{t("resetsIn", { time: resetLabel })}</p>
                 )}
               </div>
               <div className="flex flex-col gap-3">

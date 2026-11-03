@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "Super Like",
+      "superLikePremium": "{count}/5 restants · Réinitialise chaque semaine",
+      "superLikeCredits": "{count} restants · Packs de recharge",
+      "superLikeNone": "Achetez un pack ou passez à Premium",
+      "dailyLikes": "Likes quotidiens",
+      "unlimitedDailyLikes": "Likes quotidiens illimités",
+      "premiumActive": "Meetzo Premium actif",
+      "dailyLikesLeft": "{count}/10 restants · Réinitialise chaque jour",
+      "seeWhoLiked": "Voir qui vous a liké",
+      "seeWhoLikedDesc": "Likes et Super Likes reçus",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "Likes illimités, retours en arrière et plus"
+    }
   },
   "common": {
     "back": "Retour",

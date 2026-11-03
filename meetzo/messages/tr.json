@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "Süper Beğeni",
+      "superLikePremium": "{count}/5 kaldı · Haftalık sıfırlanır",
+      "superLikeCredits": "{count} kaldı · Ek paketler",
+      "superLikeNone": "Paket satın al veya Premium'u aç",
+      "dailyLikes": "Günlük beğeniler",
+      "unlimitedDailyLikes": "Sınırsız günlük beğeni",
+      "premiumActive": "Meetzo Premium etkin",
+      "dailyLikesLeft": "{count}/10 kaldı · Günlük sıfırlanır",
+      "seeWhoLiked": "Seni beğenenleri gör",
+      "seeWhoLikedDesc": "Alınan beğeniler ve Süper Beğeniler",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "Sınırsız beğeni, geri alma ve daha fazlası"
+    }
   },
   "common": {
     "back": "Geri",

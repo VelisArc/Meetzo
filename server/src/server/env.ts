@@ -1,0 +1,186 @@
+import { Context, Next } from "hono";
+import { createD1Database } from "../db/d1.js";
+import { config } from "../config.js";
+
+export interface Env {
+  DB: D1DatabaseAdapter;
+  PHOTOS: R2BucketAdapter;
+}
+
+export interface D1DatabaseAdapter {
+  prepare(query: string): D1PreparedStatement;
+  batch<T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
+  exec(query: string): Promise<{ count: number; duration: number }>;
+  close(): void;
+  raw: any;
+}
+
+export interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  first<T>(colName?: string): Promise<T | null>;
+  all<T>(): Promise<D1Result<T>>;
+  run<T>(): Promise<D1Result<T>>;
+  runSync(): D1Result;
+}
+
+export interface D1Result<T = unknown> {
+  results?: T[];
+  success: boolean;
+  meta: {
+    duration?: number;
+    changes?: number;
+    last_row_id?: number;
+    rows_read?: number;
+    rows_written?: number;
+    size_after?: number;
+  };
+}
+
+export interface R2BucketAdapter {
+  put(key: string, value: unknown, options?: unknown): Promise<unknown>;
+  get(key: string): Promise<any | null>;
+  head(key: string): Promise<any | null>;
+  delete(keys: string | string[]): Promise<void>;
+  list(options?: unknown): Promise<{ objects: any[]; truncated: boolean; cursor?: string }>;
+}
+
+// Global singletons
+let d1Handle: { d1: D1DatabaseAdapter; close: () => void } | null = null;
+let photosBucket: R2BucketAdapter | null = null;
+
+export function getDB(): D1DatabaseAdapter {
+  if (!d1Handle) {
+    d1Handle = createD1Database(config.dbPath);
+  }
+  return d1Handle.d1;
+}
+
+export function getPhotos(): R2BucketAdapter {
+  if (!photosBucket) {
+    photosBucket = (await import("../storage/r2.js")).createR2Bucket(config.photosDir);
+  }
+  return photosBucket;
+}
+
+export function closeDB(): void {
+  if (d1Handle) {
+    d1Handle.close();
+    d1Handle = null;
+  }
+}
+
+export async function initEnv(): Promise<Env> {
+  const DB = getDB();
+  const PHOTOS = getPhotos();
+  return { DB, PHOTOS };
+}
+
+// CORS helpers
+export function corsHeaders(origin: string | null): Record<string, string> {
+  const allowOrigin = config.trustProxy ? "*" : origin || "*";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-forwarded-for, Accept, Origin, X-Requested-With, Cache-Control, X-Internal-Secret, x-internal-secret",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+export function json<T>(data: T, status = 200, origin: string | null = null): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders(origin) },
+  });
+}
+
+export function err(message: string, status = 400, origin: string | null = null): Response {
+  return json({ error: message }, status, origin);
+}
+
+// Auth & internal secret
+export function requireInternal(c: Context): boolean {
+  const internalSecret = (c.get("INTERNAL_SECRET") as string) || "";
+  if (!internalSecret) return false;
+  const provided = c.req.header("x-internal-secret") || c.req.header("X-Internal-Secret");
+  return provided === internalSecret;
+}
+
+export function internalSecretMiddleware(): (c: Context, next: Next) => Promise<void> {
+  return async (c, next) => {
+    if (!requireInternal(c)) {
+      return c.json({ error: "Forbidden" }, 403);
+    }
+    await next();
+  };
+}
+
+// Inject internal secret into context for all routes
+export function injectInternalSecret(): (c: Context, next: Next) => Promise<void> {
+  return async (c, next) => {
+    c.set("INTERNAL_SECRET", config.internalSecret);
+    await next();
+  };
+}
+
+// Rate limit (local in-memory fallback)
+const localRl = new Map<string, { count: number; resetAt: number }>();
+let lastRlCleanup = 0;
+
+function cleanupRl() {
+  const now = Date.now();
+  if (now - lastRlCleanup < 5 * 60 * 1000) return;
+  lastRlCleanup = now;
+  for (const [key, entry] of localRl.entries()) {
+    if (entry.resetAt <= now) localRl.delete(key);
+  }
+}
+
+export async function checkRateLimit(
+  db: D1DatabaseAdapter,
+  key: string,
+  max: number,
+  windowMs: number,
+  failClosed = false,
+): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
+  // Use D1 for distributed rate limit
+  const startedAt = Date.now();
+  const windowSec = Math.ceil(windowMs / 1000);
+  try {
+    const r = await db.prepare(`
+      INSERT INTO rate_limits (key, count, window_start, window_seconds)
+      VALUES (?, 1, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET
+        count = CASE
+          WHEN window_start + window_seconds * 1000 < ? THEN 1
+          ELSE count + 1
+        END,
+        window_start = CASE
+          WHEN window_start + window_seconds * 1000 < ? THEN ?
+          ELSE window_start
+        END,
+        window_seconds = ?
+      RETURNING count, window_start
+    `).bind(key, startedAt, windowSec, startedAt, startedAt, startedAt, windowSec).first<{ count: number; window_start: number }>();
+
+    if (r) {
+      const remaining = Math.max(0, max - r.count);
+      return { allowed: r.count <= max, remaining, resetAt: r.window_start + windowSec * 1000 };
+    }
+  } catch {
+    // fall through to local
+  }
+
+  cleanupRl();
+  const now = Date.now();
+  const entry = localRl.get(key);
+  if (!entry || entry.resetAt <= now) {
+    localRl.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: max - 1, resetAt: now + windowMs };
+  }
+  if (entry.count >= max) {
+    return { allowed: false, remaining: 0, resetAt: entry.resetAt };
+  }
+  entry.count++;
+  return { allowed: true, remaining: max - entry.count, resetAt: entry.resetAt };
+}

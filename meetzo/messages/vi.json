@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "Super Like",
+      "superLikePremium": "Còn {count}/5 · Đặt lại hàng tuần",
+      "superLikeCredits": "Còn {count} · Gói bổ sung",
+      "superLikeNone": "Mua gói hoặc mở Premium",
+      "dailyLikes": "Like hằng ngày",
+      "unlimitedDailyLikes": "Like hằng ngày không giới hạn",
+      "premiumActive": "Meetzo Premium đang bật",
+      "dailyLikesLeft": "Còn {count}/10 · Đặt lại hằng ngày",
+      "seeWhoLiked": "Xem ai đã thích bạn",
+      "seeWhoLikedDesc": "Like & Super Like đã nhận",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "Like không giới hạn, hoàn tác và hơn nữa"
+    }
   },
   "common": {
     "back": "Quay lại",

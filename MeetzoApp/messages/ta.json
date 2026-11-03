@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "சூப்பர் லைக்",
+      "superLikePremium": "{count}/5 மீதம் · வாரம் ஒருமுறை மீட்டமை",
+      "superLikeCredits": "{count} மீதம் · டாப்-அப் பேக்",
+      "superLikeNone": "பேக் வாங்குங்கள் அல்லது பிரீமியத்தைத் திறங்கள்",
+      "dailyLikes": "தினசரி லைக்குகள்",
+      "unlimitedDailyLikes": "வரம்பற்ற தினசரி லைக்குகள்",
+      "premiumActive": "Meetzo பிரீமியம் செயலில்",
+      "dailyLikesLeft": "{count}/10 மீதம் · தினமும் மீட்டமை",
+      "seeWhoLiked": "உங்களை லைக் செய்தவரைப் பார்க்கவும்",
+      "seeWhoLikedDesc": "பெறப்பட்ட லைக் & சூப்பர் லைக்",
+      "vip": "Meetzo VIP / பிரீமியம்",
+      "vipDesc": "வரம்பற்ற லைக்குகள், ரிவைண்டுகள் மற்றும் பல"
+    }
   },
   "common": {
     "back": "பின்செல்",

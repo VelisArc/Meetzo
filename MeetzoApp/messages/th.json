@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "ซุปเปอร์ไลก์",
+      "superLikePremium": "เหลือ {count}/5 · รีเซ็ตรายสัปดาห์",
+      "superLikeCredits": "เหลือ {count} · แพ็กเติม",
+      "superLikeNone": "ซื้อแพ็กหรือปลดล็อก Premium",
+      "dailyLikes": "ไลก์รายวัน",
+      "unlimitedDailyLikes": "ไลก์รายวันไม่จำกัด",
+      "premiumActive": "Meetzo Premium เปิดใช้งาน",
+      "dailyLikesLeft": "เหลือ {count}/10 · รีเซ็ตรายวัน",
+      "seeWhoLiked": "ดูใครถูกใจคุณ",
+      "seeWhoLikedDesc": "ไลก์และซุปเปอร์ไลก์ที่ได้รับ",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "ไลก์ไม่จำกัด ปฎิเสธย้อนกลับ และอื่นๆ"
+    }
   },
   "common": {
     "back": "ย้อนกลับ",

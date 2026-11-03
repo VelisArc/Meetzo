@@ -89,6 +89,8 @@ class ChatSocket {
   // sent for a smooth rollout against workers that still accept it.
   connect(uid: string, getIdToken: TokenGetter): ChatSocket {
     const sameUser = this.uid === uid;
+    // Never replay account A's queued edits/unsends on account B's socket.
+    if (!sameUser) this.pendingActions = [];
     this.uid = uid;
     this.getIdToken = getIdToken;
 
@@ -472,7 +474,38 @@ class ChatSocket {
     this.historyResolvers.clear();
     this.historyTimeouts.forEach((t) => clearTimeout(t));
     this.historyTimeouts.clear();
+    this.pendingActions = [];
     this.listeners.clear();
+  }
+
+  /**
+   * Backgrounding: close the socket so the edge marks us offline and web push
+   * takes over, but KEEP the listener registry. A later resume() reconnects
+   * the same instance, so page-level handlers are not silently orphaned.
+   */
+  suspend() {
+    this.shouldReconnect = false;
+    this.closeSocket(true);
+    this.messageResolvers.forEach((resolve) => resolve(null));
+    this.messageResolvers.clear();
+    this.messageTimeouts.forEach((t) => clearTimeout(t));
+    this.messageTimeouts.clear();
+    this.presenceResolvers.forEach((resolve) => resolve({}));
+    this.presenceResolvers.clear();
+    this.presenceTimeouts.forEach((t) => clearTimeout(t));
+    this.presenceTimeouts.clear();
+    this.historyResolvers.forEach((resolve) => resolve(null));
+    this.historyResolvers.clear();
+    this.historyTimeouts.forEach((t) => clearTimeout(t));
+    this.historyTimeouts.clear();
+  }
+
+  resume(uid: string, getIdToken: TokenGetter) {
+    this.uid = uid;
+    this.getIdToken = getIdToken;
+    this.shouldReconnect = true;
+    this.reconnectAttempt = 0;
+    this.openSocket();
   }
 }
 
@@ -496,4 +529,14 @@ export function disconnectSocket(): void {
     chatSocket.disconnect();
     chatSocket = null;
   }
+}
+
+/** Background: close the transport but keep handlers attached to the singleton. */
+export function suspendSocket(): void {
+  chatSocket?.suspend();
+}
+
+/** Foreground: reconnect the same instance so registered listeners survive. */
+export function resumeSocket(uid: string, getIdToken: () => Promise<string>): void {
+  getChatSocket().resume(uid, getIdToken);
 }

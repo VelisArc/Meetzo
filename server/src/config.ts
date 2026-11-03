@@ -1,0 +1,43 @@
+import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
+
+function intEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+const dataDir = path.resolve(process.env.DATA_DIR || "./data");
+
+export const config = {
+  host: process.env.HOST || "0.0.0.0",
+  port: intEnv("PORT", 8080),
+  internalHost: process.env.INTERNAL_HOST || "127.0.0.1",
+  internalPort: intEnv("INTERNAL_PORT", 8081),
+
+  dataDir,
+  dbPath: path.resolve(process.env.DB_PATH || path.join(dataDir, "meetzo.db")),
+  chatDbPath: path.resolve(process.env.CHAT_DB_PATH || path.join(dataDir, "chat.db")),
+  photosDir: path.resolve(process.env.PHOTOS_DIR || path.join(dataDir, "photos")),
+  migrationsDir: path.resolve(process.env.MIGRATIONS_DIR || "./migrations"),
+
+  publicApiUrl: (process.env.PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, ""),
+  // Server-to-server calls deliberately bypass the public listener so a
+  // custom route can never recursively call itself.
+  internalApiUrl: (process.env.API_INTERNAL_URL || `http://127.0.0.1:${intEnv("INTERNAL_PORT", 8081)}`).replace(/\/+$/, ""),
+  publicSocketUrl: (process.env.PUBLIC_SOCKET_URL || "wss://api.meetzo.online/chat").replace(/\/+$/, ""),
+
+  internalSecret: process.env.INTERNAL_SECRET || "",
+
+  autoMigrate: process.env.AUTO_MIGRATE !== "false",
+  trustProxy: process.env.TRUST_PROXY !== "false",
+  logLevel: process.env.LOG_LEVEL || "info",
+} as const;
+
+export function ensureDataDirs(): void {
+  for (const dir of [config.dataDir, config.photosDir, path.dirname(config.dbPath), path.dirname(config.chatDbPath)]) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}

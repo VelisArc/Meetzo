@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "سوبر لايك",
+      "superLikePremium": "بقيت {count}/5 · تُستعاد أسبوعيًا",
+      "superLikeCredits": "بقيت {count} · حزم إضافية",
+      "superLikeNone": "اشترِ حزمة أو افتح Premium",
+      "dailyLikes": "الإعجابات اليومية",
+      "unlimitedDailyLikes": "إعجابات يومية غير محدودة",
+      "premiumActive": "Meetzo Premium مُفعّل",
+      "dailyLikesLeft": "بقيت {count}/10 · تُستعاد يوميًا",
+      "seeWhoLiked": "من أعجب بك",
+      "seeWhoLikedDesc": "الإعجابات والسوبر لايك المستلمة",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "إعجابات غير محدودة وتراجعات والمزيد"
+    }
   },
   "common": {
     "back": "رجوع",

@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "Super Like",
+      "superLikePremium": "Sisa {count}/5 · Reset mingguan",
+      "superLikeCredits": "Sisa {count} · Paket tambahan",
+      "superLikeNone": "Beli paket atau buka Premium",
+      "dailyLikes": "Like harian",
+      "unlimitedDailyLikes": "Like harian tanpa batas",
+      "premiumActive": "Meetzo Premium aktif",
+      "dailyLikesLeft": "Sisa {count}/10 · Reset harian",
+      "seeWhoLiked": "Lihat yang menyukaimu",
+      "seeWhoLikedDesc": "Like & Super Like yang diterima",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "Like tanpa batas, putar ulang, dan lainnya"
+    }
   },
   "common": {
     "back": "Kembali",

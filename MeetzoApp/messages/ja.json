@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "スーパーライク",
+      "superLikePremium": "残り {count}/5 · 毎週リセット",
+      "superLikeCredits": "残り {count} · 追加パック",
+      "superLikeNone": "パックを購入するか Premium を解放",
+      "dailyLikes": "デイリーライク",
+      "unlimitedDailyLikes": "無制限のデイリーライク",
+      "premiumActive": "Meetzo Premium 有効",
+      "dailyLikesLeft": "残り {count}/10 · 毎日リセット",
+      "seeWhoLiked": "あなたをいいねした人を見る",
+      "seeWhoLikedDesc": "受け取ったライクとスーパーライク",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "無制限ライク、巻き戻しなど"
+    }
   },
   "common": {
     "back": "戻る",

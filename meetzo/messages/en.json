@@ -32,6 +32,20 @@
       "ta": "தமிழ்",
       "te": "తెలుగు",
       "ur": "اردو"
+    },
+    "likesMenu": {
+      "superLike": "Super Like",
+      "superLikePremium": "{count} / 5 left · Resets weekly",
+      "superLikeCredits": "{count} left · Top-up packs",
+      "superLikeNone": "Buy a pack or unlock Premium",
+      "dailyLikes": "Daily Likes",
+      "unlimitedDailyLikes": "Unlimited Daily Likes",
+      "premiumActive": "Meetzo Premium Active",
+      "dailyLikesLeft": "{count} / 10 left · Resets daily",
+      "seeWhoLiked": "See Who Liked You",
+      "seeWhoLikedDesc": "Likes & Super Likes received",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "Unlimited likes, rewinds & more"
     }
   },
   "common": {

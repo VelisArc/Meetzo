@@ -2298,7 +2298,7 @@ async function cmdPremium(chatId: number, state: BotState): Promise<void> {
     await sendMessage(chatId, "Couldn't load your account — send /start to reconnect.");
     return;
   }
-  const active = me.planTier !== "free" && me.premiumStatus === "active";
+  const active = isPremiumProfile(me);
   const expiry = me.premiumExpiresAt ? new Date(me.premiumExpiresAt).toLocaleDateString() : "—";
   const status = [
     "👑 *Premium*",
@@ -2710,7 +2710,14 @@ async function filterAge(chatId: number, state: BotState, text: string): Promise
 }
 
 function isPremiumProfile(me: BotProfile | null): boolean {
-  return !!me && me.planTier !== "free" && me.premiumStatus === "active";
+  if (!me || me.planTier === "free" || me.premiumStatus !== "active") return false;
+  // Mirror the API worker: an expired subscription is no longer premium even
+  // when the stored status has not been swept yet.
+  if (me.premiumExpiresAt) {
+    const expires = new Date(me.premiumExpiresAt).getTime();
+    if (!Number.isFinite(expires) || expires <= Date.now()) return false;
+  }
+  return true;
 }
 
 async function filterDistance(chatId: number, state: BotState, text: string): Promise<void> {

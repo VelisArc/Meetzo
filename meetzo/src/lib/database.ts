@@ -8,6 +8,7 @@ import {
   getStoredPrivateKey,
   storePrivateKey,
 } from "./crypto";
+import { isPremiumActive } from "./plans";
 import type { UserProfile } from "@/types/profile";
 import type { Match, Like, SwipeAction } from "@/types";
 
@@ -638,7 +639,9 @@ export async function resetDailyLikes(uid: string): Promise<void> {
 
 export async function ensureDailyLikesReset(uid: string): Promise<void> {
   const p = profileCache.get(uid);
-  if (!p || p.planTier !== "free") return;
+  // Only active subscribers have unlimited likes; an expired subscription must
+  // fall back to the free daily allowance instead of skipping the reset.
+  if (!p || isPremiumActive(p)) return;
   const resetAt = p.dailyLikesReset ? new Date(p.dailyLikesReset).getTime() : 0;
   if (!resetAt || Date.now() - resetAt >= 24 * 60 * 60 * 1000) {
     await resetDailyLikes(uid);
@@ -657,7 +660,7 @@ export async function resetSuperLikes(uid: string, count = 5): Promise<void> {
 export async function ensureSuperLikesReset(uid: string): Promise<void> {
   const p = profileCache.get(uid);
   if (!p) return;
-  const isPaid = p.planTier !== "free";
+  const isPaid = isPremiumActive(p);
   const resetAt = p.superLikesReset ? new Date(p.superLikesReset).getTime() : 0;
   const intervalMs = 7 * 24 * 60 * 60 * 1000;
   const resetCount = isPaid ? 5 : 0;

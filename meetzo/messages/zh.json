@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "超级喜欢",
+      "superLikePremium": "剩余 {count}/5 · 每周重置",
+      "superLikeCredits": "剩余 {count} · 补充包",
+      "superLikeNone": "购买礼包或解锁 Premium",
+      "dailyLikes": "每日喜欢",
+      "unlimitedDailyLikes": "无限每日喜欢",
+      "premiumActive": "Meetzo Premium 已启用",
+      "dailyLikesLeft": "剩余 {count}/10 · 每日重置",
+      "seeWhoLiked": "看看谁喜欢了你",
+      "seeWhoLikedDesc": "收到的喜欢和超级喜欢",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "无限喜欢、反悔等更多功能"
+    }
   },
   "common": {
     "back": "返回",

@@ -898,7 +898,14 @@ interface ProfileRow {
 
 function parseJsonArray(val: string | null): string[] {
   if (!val) return [];
-  try { return JSON.parse(val); } catch { return []; }
+  try {
+    const parsed = JSON.parse(val);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string" && item.length > 0)
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 // Whitelist of columns that exist in the D1 `profiles` table. Any other key
@@ -944,6 +951,10 @@ const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
 ]);
 
 function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
+  // Public payloads must not advertise an expired subscription. Owners keep the
+  // raw tier/status so the billing UI can show "renew"; everyone else only sees
+  // premium when the entitlement is still active right now.
+  const publicPremium = isPremiumActive(r);
   return {
     uid: r.uid,
     email: isOwnerOrAdmin ? r.email : null,
@@ -985,8 +996,8 @@ function mapProfile(r: ProfileRow, isOwnerOrAdmin = true) {
     zodiac: r.zodiac ?? "aries",
     favorites: parseJsonArray(r.favorites),
     verifiedPhoto: Boolean(r.verified_photo),
-    planTier: r.plan_tier ?? "free",
-    premiumStatus: r.premium_status ?? "inactive",
+    planTier: isOwnerOrAdmin || publicPremium ? (r.plan_tier ?? "free") : "free",
+    premiumStatus: isOwnerOrAdmin ? (r.premium_status ?? "inactive") : (publicPremium ? "active" : "inactive"),
     premiumExpiresAt: isOwnerOrAdmin ? r.premium_expires_at : null,
     boostActive: isBoostActive(r),
     boostExpiresAt: r.boost_expires_at ?? null,
@@ -1250,7 +1261,12 @@ export default {
         // If unauthenticated but a targetUid is provided, allow public profile viewing for share links
         if (auth instanceof Response) {
           if (targetUid) {
-            const pubRow = await env.DB.prepare("SELECT * FROM profiles WHERE uid = ? AND incognito = 0").bind(targetUid).first<ProfileRow>();
+            // Public share links must never expose a banned or incognito
+            // profile. Discovery already filters on moderation_status; this
+            // closes the direct-link bypass.
+            const pubRow = await env.DB.prepare(
+              "SELECT * FROM profiles WHERE uid = ? AND incognito = 0 AND moderation_status = 'clear'"
+            ).bind(targetUid).first<ProfileRow>();
             return pubRow ? json(mapProfile(pubRow, false), 200, origin) : err("Profile not found", 404, origin);
           }
           return auth;
@@ -1278,6 +1294,10 @@ export default {
           // viewers; only the owner (or admin) may read them.
           const isAdmin = envOwnerUids(env).includes(auth.uid);
           if (!isAdmin && r.incognito) return err("Profile not found", 404, origin);
+          // A suspended account's profile is not viewable by other users even
+          // when they know the uid. The owner still receives their own row so
+          // the moderation banner and appeal flow keep working.
+          if (!isAdmin && r.moderation_status === "banned") return err("Profile not found", 404, origin);
           if (!isAdmin) {
             const blocked = await env.DB.prepare(
               "SELECT 1 AS x FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1"
@@ -2076,7 +2096,8 @@ export default {
         const superPairs = new Set(superRows.map((r) => `${r.from_uid}|${r.to_uid}`));
         const mapped = result
           .map((r: Record<string, unknown>) => {
-            const users = JSON.parse(r.users as string) as string[];
+            // A malformed users column must not 500 the whole match list.
+            const users = parseJsonArray(r.users as string | null);
             return {
               id: r.id, users, createdAt: r.created_at,
               lastMessageAt: r.last_message_at, lastMessage: r.last_message,
@@ -3391,9 +3412,16 @@ export default {
         }
         // Revocation (empty expiry, no explicit tier) must also clear the paid
         // tier — otherwise profiles keep plan_tier = premium_* forever and any
-        // client that only looks at the tier still shows premium UI.
+        // client that only looks at the tier still shows premium UI. It must
+        // also drop the stored likes allowance: premium is granted with
+        // likes_remaining = 99999, and a lapsed subscriber must not keep that
+        // unlimited quota until the next daily reset. Super Like top-up packs
+        // are left untouched (money the user actually paid decides those).
         if (body.expiresAt === "" && !body.planTier) {
           updates.push("plan_tier = ?"); vals.push("free");
+          if (body.likesRemaining === undefined) {
+            updates.push("likes_remaining = ?"); vals.push(FREE_DAILY_LIKES);
+          }
         }
         if (body.likesRemaining !== undefined) { updates.push("likes_remaining = ?"); vals.push(body.likesRemaining); }
         if (body.superLikesRemaining !== undefined) { updates.push("super_likes_remaining = ?"); vals.push(body.superLikesRemaining); }

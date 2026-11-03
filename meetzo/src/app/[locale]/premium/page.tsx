@@ -6,7 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2, Sparkles, MessageSquareHeart, Globe } from "lucide-react";
-import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID } from "@/lib/plans";
+import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 
 interface RazorpayInstance {
@@ -341,9 +341,9 @@ export default function PremiumPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           {/* Free plan */}
           <div className={`relative p-4 text-left rounded-2xl border-2 border-dashed transition-all duration-200 ${
-            profile?.planTier === "free" ? "border-primary/40 bg-primary/[0.02]" : "border-primary/15 bg-white"
+            profile && !isPremiumActive(profile) ? "border-primary/40 bg-primary/[0.02]" : "border-primary/15 bg-white"
           }`}>
-            {profile?.planTier === "free" && (
+            {profile && !isPremiumActive(profile) && (
               <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[9px] font-bold text-white bg-primary rounded-full shadow-sm">
                 {t("current")}
               </span>
@@ -386,16 +386,24 @@ export default function PremiumPage() {
               <div className="flex items-start justify-between mb-2">
                 <div>
                   <h3 className="font-semibold text-primary text-sm">{t(plan.nameKey)}</h3>
-                  {plan.savingsKey && (
+                  {isPremiumActive(profile) && profile?.planTier === plan.id ? (
+                    <span className="inline-block mt-0.5 px-1.5 py-0.5 text-[9px] font-medium text-emerald-600 bg-emerald-50 rounded-full">
+                      {t("current")}
+                    </span>
+                  ) : plan.savingsKey ? (
                     <span className="inline-block mt-0.5 px-1.5 py-0.5 text-[9px] font-medium text-emerald-600 bg-emerald-50 rounded-full">
                       {t(plan.savingsKey)}
                     </span>
-                  )}
+                  ) : null}
                 </div>
                 <div className={`flex h-4 w-4 items-center justify-center border-2 transition-all rounded-full ${
-                  selectedPlan === plan.id ? "border-primary bg-primary" : "border-primary/30"
+                  selectedPlan === plan.id || (isPremiumActive(profile) && profile?.planTier === plan.id)
+                    ? "border-primary bg-primary"
+                    : "border-primary/30"
                 }`}>
-                  {selectedPlan === plan.id && <Check size={10} className="text-white" strokeWidth={3} />}
+                  {(selectedPlan === plan.id || (isPremiumActive(profile) && profile?.planTier === plan.id)) && (
+                    <Check size={10} className="text-white" strokeWidth={3} />
+                  )}
                 </div>
               </div>
               <div className="mb-2">
@@ -492,7 +500,9 @@ export default function PremiumPage() {
         </div>
 
         {/* Boost Section — status + purchase via top-up packs (no free boosts) */}
-        {profile && profile.planTier !== "free" && (
+        {/* Boost status + purchase. Top-up boost packs are sold to free
+            accounts too, so this section is visible to everyone. */}
+        {profile && (
           <div className="bg-gradient-to-br from-orange-50 to-amber-50 border-2 border-amber-200 rounded-2xl p-5 mb-8 flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <div className="inline-flex items-center justify-center w-11 h-11 bg-gradient-to-br from-orange-400 to-amber-500 rounded-xl shadow-md shadow-orange-500/20 shrink-0">
               <Flame size={22} className="text-white" />

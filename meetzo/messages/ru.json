@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "Суперлайк",
+      "superLikePremium": "Осталось {count}/5 · Сбрасывается раз в неделю",
+      "superLikeCredits": "Осталось {count} · Пакеты пополнения",
+      "superLikeNone": "Купите пакет или откройте Premium",
+      "dailyLikes": "Ежедневные лайки",
+      "unlimitedDailyLikes": "Неограниченные ежедневные лайки",
+      "premiumActive": "Meetzo Premium активен",
+      "dailyLikesLeft": "Осталось {count}/10 · Сбрасывается ежедневно",
+      "seeWhoLiked": "Посмотреть, кто вас лайкнул",
+      "seeWhoLikedDesc": "Полученные лайки и суперлайки",
+      "vip": "Meetzo VIP / Premium",
+      "vipDesc": "Безграничные лайки, отмены и не только"
+    }
   },
   "common": {
     "back": "Назад",

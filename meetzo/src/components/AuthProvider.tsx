@@ -11,7 +11,7 @@ import { createDefaultProfile, type UserProfile } from "@/types/profile";
 import { getProfile, createProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications } from "@/lib/push";
-import { connectSocket, disconnectSocket, getChatSocket } from "@/lib/socket";
+import { connectSocket, disconnectSocket, getChatSocket, resumeSocket, suspendSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { getApiUrl } from "@/lib/api";
@@ -49,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
   const matchesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const senderNamesRef = useRef(new Map<string, string>());
   const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
   const pendingSignUpName = useRef<string | null>(null);
 
@@ -84,13 +85,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     const userUid = user.uid;
-    connectSocket(userUid, () => user.getIdToken());
+    const getIdToken = () => user.getIdToken();
+    connectSocket(userUid, getIdToken);
+
+    // Page Lifecycle: a bfcache-frozen page or a tab navigating away should
+    // release its socket so the edge marks the account offline. `pageshow`
+    // and the Page Lifecycle `resume` event reconnect the SAME singleton, so
+    // page-level listeners survive. A normal hidden desktop tab keeps its
+    // socket (background real-time updates and accurate presence).
+    const suspend = () => suspendSocket();
+    const resume = () => resumeSocket(userUid, getIdToken);
+    window.addEventListener("pagehide", suspend);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("online", resume);
+    document.addEventListener("freeze", suspend);
+    document.addEventListener("resume", resume);
+
+    return () => {
+      window.removeEventListener("pagehide", suspend);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("freeze", suspend);
+      document.removeEventListener("resume", resume);
+    };
   }, [user]);
 
   // Global real-time message listener: updates conversation preview, unread status, and plays chime
   useEffect(() => {
     if (!user) return;
     const socket = getChatSocket();
+
+    // Resolve the sender from the local profile cache first (getProfile does
+    // that) and memoise the name for this session. The chat wire deliberately
+    // carries no display name, and trusting a client-supplied one would let a
+    // sender spoof the notification title.
+    const resolveSenderName = async (uid: string): Promise<string> => {
+      const cached = senderNamesRef.current.get(uid);
+      if (cached) return cached;
+      const profile = await getProfile(uid).catch(() => null);
+      const name = profile?.fullName?.trim() || "";
+      if (name) {
+        senderNamesRef.current.set(uid, name);
+        if (senderNamesRef.current.size > 100) {
+          const oldest = senderNamesRef.current.keys().next().value;
+          if (oldest) senderNamesRef.current.delete(oldest);
+        }
+      }
+      return name;
+    };
 
     const handleGlobalNewMessage = async (payload: unknown) => {
       const data = payload as {
@@ -140,12 +182,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const matchId = data.matchId;
       if (data.senderUid !== user.uid && !isViewingChat) {
         playSound("message_send");
+        const senderName = await resolveSenderName(data.senderUid);
         const logoUrl = typeof window !== "undefined" ? `${window.location.origin}/logo.png?v=2` : "/logo.png?v=2";
         const badgeUrl = typeof window !== "undefined" ? `${window.location.origin}/badge-96x96.png` : "/badge-96x96.png";
 
         if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted" && document.hidden) {
           navigator.serviceWorker.ready.then((reg) => {
-            reg.showNotification("Meetzo", {
+            reg.showNotification(senderName ? `${senderName} • Meetzo` : "Meetzo", {
               body: preview,
               icon: logoUrl,
               badge: badgeUrl,
@@ -157,7 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
           setInAppToast({
             matchId,
-            senderName: "New Message",
+            senderName: senderName || "New Message",
             preview,
           });
           toastTimerRef.current = setTimeout(() => {

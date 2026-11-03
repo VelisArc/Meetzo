@@ -80,6 +80,16 @@ function logEvent(level, event, fields = {}) {
   } catch { /* logging must never throw */ }
 }
 
+// Constant-time string comparison for shared secrets. Returning early on a
+// length mismatch is unavoidable (length itself is not secret), but equal
+// lengths are always compared in full.
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 // ---------------------------------------------------------------------------
 // Firebase ID token verification (RS256 against Google's public keys)
 // ---------------------------------------------------------------------------
@@ -173,7 +183,7 @@ export default {
     // Internal, server-to-server live stats for the admin console. Guarded by
     // the shared worker secret so socket/online counts are never public.
     if (url.pathname === "/internal/stats") {
-      if (!env.INTERNAL_SECRET || request.headers.get("x-internal-secret") !== env.INTERNAL_SECRET) {
+      if (!env.INTERNAL_SECRET || !safeEqual(request.headers.get("x-internal-secret") || "", env.INTERNAL_SECRET)) {
         return json({ error: "forbidden" }, { status: 403 });
       }
       try {
@@ -195,7 +205,7 @@ export default {
     // Internal: erase per-conversation Durable Object history when an account
     // is deleted. Guarded by the shared secret like /internal/stats.
     if (url.pathname === "/internal/purge") {
-      if (!env.INTERNAL_SECRET || request.headers.get("x-internal-secret") !== env.INTERNAL_SECRET) {
+      if (!env.INTERNAL_SECRET || !safeEqual(request.headers.get("x-internal-secret") || "", env.INTERNAL_SECRET)) {
         return json({ error: "forbidden" }, { status: 403 });
       }
       if (request.method !== "POST") return json({ error: "method_not_allowed" }, { status: 405 });
@@ -348,9 +358,10 @@ export class ChatHub {
     return set;
   }
 
-  countSocketsForUid(uid) {
+  countSocketsForUid(uid, excludeWs = null) {
     let n = 0;
     for (const ws of this.liveSockets()) {
+      if (ws === excludeWs) continue;
       if (ws.deserializeAttachment()?.uid === uid) n++;
     }
     return n;
@@ -1110,7 +1121,10 @@ export class ChatHub {
       this.authAttempts.delete(socketId);
     }
     const uid = attachment?.uid;
-    if (uid && this.countSocketsForUid(uid) === 0) {
+    // Exclude the closing socket explicitly: some runtimes still report it in
+    // getWebSockets() during the close event, which would make the count 1
+    // and wrongly keep the user "online" after their last socket went away.
+    if (uid && this.countSocketsForUid(uid, ws) === 0) {
       void this.sendPresenceToPartners(uid, false);
     }
     if (this.liveSockets().length === 0 && this.heartbeatTimer) {

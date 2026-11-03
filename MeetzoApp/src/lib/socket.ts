@@ -89,6 +89,8 @@ class ChatSocket {
   // sent for a smooth rollout against workers that still accept it.
   connect(uid: string, getIdToken: TokenGetter): ChatSocket {
     const sameUser = this.uid === uid;
+    // Never replay account A's queued edits/unsends on account B's socket.
+    if (!sameUser) this.pendingActions = [];
     this.uid = uid;
     this.getIdToken = getIdToken;
 
@@ -474,6 +476,7 @@ class ChatSocket {
     this.historyResolvers.clear();
     this.historyTimeouts.forEach((t) => clearTimeout(t));
     this.historyTimeouts.clear();
+    this.pendingActions = [];
     this.listeners.clear();
   }
 

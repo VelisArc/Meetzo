@@ -53,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
   const matchesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const senderNamesRef = useRef(new Map<string, string>());
   const { profile: storeProfile, setProfile, setAuthenticated, setMatches, setIdToken, reset } = useAppStore();
   const pendingSignUpName = useRef<string | null>(null);
 
@@ -93,9 +94,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userUid = user.uid;
     connectSocket(userUid, () => user.getIdToken());
 
+    let cancelled = false;
     let cleanupAppListener: (() => void) | null = null;
     if (Capacitor.isNativePlatform()) {
-      App.addListener("appStateChange", ({ isActive }) => {
+      // The effect can unmount before addListener resolves. Track that and
+      // remove the handle as soon as it arrives, otherwise every auth change
+      // leaks another appStateChange listener.
+      void App.addListener("appStateChange", ({ isActive }) => {
         if (!isActive) {
           // Background: close the transport so the edge marks us offline and
           // native FCM takes over — but keep listeners on the singleton.
@@ -106,12 +111,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           resumeSocket(userUid, () => user.getIdToken());
         }
       }).then((handle) => {
-        cleanupAppListener = () => { handle.remove(); };
+        if (cancelled) {
+          void handle.remove();
+          return;
+        }
+        cleanupAppListener = () => { void handle.remove(); };
+      }).catch(() => {
+        // Native bridge unavailable (web preview) — nothing to clean up.
       });
     }
 
     return () => {
-      if (cleanupAppListener) cleanupAppListener();
+      cancelled = true;
+      cleanupAppListener?.();
+      cleanupAppListener = null;
     };
   }, [user]);
 
@@ -119,6 +132,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return;
     const socket = getChatSocket();
+
+    // The chat wire carries no display name; resolve it from the local
+    // profile cache (and the API on first sight) instead of showing a
+    // generic "New Message" title for every conversation.
+    const resolveSenderName = async (uid: string): Promise<string> => {
+      const cached = senderNamesRef.current.get(uid);
+      if (cached) return cached;
+      const profile = await getProfile(uid).catch(() => null);
+      const name = profile?.fullName?.trim() || "";
+      if (name) {
+        senderNamesRef.current.set(uid, name);
+        if (senderNamesRef.current.size > 100) {
+          const oldest = senderNamesRef.current.keys().next().value;
+          if (oldest) senderNamesRef.current.delete(oldest);
+        }
+      }
+      return name;
+    };
 
     const handleGlobalNewMessage = async (payload: unknown) => {
       const data = payload as {
@@ -168,12 +199,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const matchId = data.matchId;
       if (data.senderUid !== user.uid && !isViewingChat) {
         playSound("message_send");
+        const senderName = await resolveSenderName(data.senderUid);
         const logoUrl = typeof window !== "undefined" ? `${window.location.origin}/logo.png?v=2` : "/logo.png?v=2";
         const badgeUrl = typeof window !== "undefined" ? `${window.location.origin}/badge-96x96.png` : "/badge-96x96.png";
 
         if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted" && document.hidden) {
           navigator.serviceWorker.ready.then((reg) => {
-            reg.showNotification("Meetzo", {
+            reg.showNotification(senderName ? `${senderName} • Meetzo` : "Meetzo", {
               body: preview,
               icon: logoUrl,
               badge: badgeUrl,
@@ -185,7 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
           setInAppToast({
             matchId,
-            senderName: "New Message",
+            senderName: senderName || "New Message",
             preview,
           });
           toastTimerRef.current = setTimeout(() => {
@@ -465,8 +497,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = async () => {
     if (!auth || !googleProvider) throw new Error("Auth not configured");
     setLoading(true);
-    if (Capacitor.isNativePlatform()) {
-      try {
+    try {
+      if (Capacitor.isNativePlatform()) {
         let result;
         try {
           // Attempt modern Credential Manager first
@@ -474,7 +506,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch (credErr: unknown) {
           const msg = String(credErr instanceof Error ? credErr.message : credErr || "");
           if (msg.includes("12501") || msg.toLowerCase().includes("cancel")) {
-            setLoading(false);
             return;
           }
           console.warn("Credential Manager sign in failed, trying legacy GoogleSignIn:", msg);
@@ -500,22 +531,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const cred = await signInWithCredential(auth, credential);
         setUser(cred.user);
         setAuthenticated(true);
-      } catch (err: unknown) {
-        setLoading(false);
-        const msg = String(err instanceof Error ? err.message : err || "");
-        if (msg.includes("12501") || msg.toLowerCase().includes("cancel")) {
-          return;
-        }
-        console.error("Native Google sign in error:", err);
-        if (msg.toLowerCase().includes("no credentials available") || msg.includes("10:") || msg.toLowerCase().includes("developer_error")) {
-          throw new Error("Google Sign-In requires the app SHA-1 fingerprint to be added to Firebase Console (Project Settings > Android app). Please add the release SHA-1 to enable Google login.");
-        }
-        throw err;
+      } else {
+        const cred = await signInWithPopup(auth, googleProvider);
+        setUser(cred.user);
+        setAuthenticated(true);
       }
-    } else {
-      const cred = await signInWithPopup(auth, googleProvider);
-      setUser(cred.user);
-      setAuthenticated(true);
+    } catch (err: unknown) {
+      const msg = String(err instanceof Error ? err.message : err || "");
+      if (msg.includes("12501") || msg.toLowerCase().includes("cancel")) {
+        return;
+      }
+      console.error("Native Google sign in error:", err);
+      if (msg.toLowerCase().includes("no credentials available") || msg.includes("10:") || msg.toLowerCase().includes("developer_error")) {
+        throw new Error("Google Sign-In requires the app SHA-1 fingerprint to be added to Firebase Console (Project Settings > Android app). Please add the release SHA-1 to enable Google login.");
+      }
+      throw err;
+    } finally {
+      // Cancellation, success and failure all restore the UI: relying on the
+      // auth listener alone left a permanent spinner when the already-signed-in
+      // user re-ran this flow.
+      setLoading(false);
     }
   };
 

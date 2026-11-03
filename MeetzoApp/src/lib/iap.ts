@@ -30,6 +30,11 @@ const IOS_KEY = process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY || "";
 // uid leaves purchases attributed to the first account.
 let sdkConfigured = false;
 let activeUid: string | null = null;
+// Serialize configure/logIn calls: AuthProvider and the premium page can both
+// kick off configuration while auth is still resolving. Without a queue the
+// second call would see `sdkConfigured === false` and configure twice, which
+// throws or leaves purchases attributed to the wrong account.
+let iapQueue: Promise<unknown> = Promise.resolve();
 
 export function isNativeStore(): boolean {
   try {
@@ -49,10 +54,7 @@ export function isNativeIapConfigured(): boolean {
   return Boolean(storeKey());
 }
 
-/** Configures the SDK once per signed-in uid. Best-effort, never throws. */
-export async function configureNativeIap(uid: string): Promise<boolean> {
-  const apiKey = storeKey();
-  if (!apiKey || !uid) return false;
+async function configureOnce(uid: string, apiKey: string): Promise<boolean> {
   if (sdkConfigured && activeUid === uid) return true;
   try {
     if (!sdkConfigured) {
@@ -73,19 +75,36 @@ export async function configureNativeIap(uid: string): Promise<boolean> {
   }
 }
 
+/** Configures the SDK once per signed-in uid. Best-effort, never throws. */
+export function configureNativeIap(uid: string): Promise<boolean> {
+  const apiKey = storeKey();
+  if (!apiKey || !uid) return Promise.resolve(false);
+  // Queue behind any in-flight configuration so concurrent callers share the
+  // same configure → logIn sequence instead of racing it.
+  const run = iapQueue.then(() => configureOnce(uid, apiKey));
+  iapQueue = run.catch(() => {});
+  return run;
+}
+
 /**
  * Detaches the store identity on sign-out so the next account on a shared
  * device cannot inherit the previous user's purchases (or receive their
  * restored entitlements). Best-effort; the next login re-identifies.
  */
-export async function resetNativeIapUser(): Promise<void> {
-  if (!sdkConfigured) return;
-  try {
-    await Purchases.logOut();
-  } catch {
-    // Not signed in to RevenueCat / already anonymous — nothing to clear.
-  }
-  activeUid = null;
+export function resetNativeIapUser(): Promise<void> {
+  // Queue the logout so a configure that is still in flight cannot re-identify
+  // the SDK as the signed-out user afterwards.
+  const run = iapQueue.then(async () => {
+    if (!sdkConfigured) return;
+    try {
+      await Purchases.logOut();
+    } catch {
+      // Not signed in to RevenueCat / already anonymous — nothing to clear.
+    }
+    activeUid = null;
+  });
+  iapQueue = run.catch(() => {});
+  return run;
 }
 
 /** RevenueCat product identifiers are the same plan ids used everywhere else. */

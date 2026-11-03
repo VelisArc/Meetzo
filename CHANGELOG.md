@@ -2,6 +2,102 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.18.0] - 2026-11-03
+
+### 🔍 Full-ecosystem audit — runtime, privacy and contract hardening
+
+**Security & privacy**
+- Public share-link profiles now require `moderation_status = 'clear'` and
+  signed-in viewers can no longer read a banned profile by uid.
+- Chat-edge internal endpoints (`/internal/stats`, `/internal/purge`) use a
+  constant-time secret comparison.
+- Socket cleanup explicitly excludes the closing WebSocket, so a user's last
+  disconnect reliably publishes offline presence.
+- Cross-account safety: queued chat actions are discarded when the signed-in
+  user changes instead of being replayed on the next account's socket.
+
+**Reliability**
+- Web E2EE encodes ciphertext in bounded chunks, fixing `RangeError` on large
+  emoji/Unicode messages near the 20,000-character cap.
+- Match-list parsing tolerates malformed `users` JSON instead of failing the
+  whole request.
+- Web chat gained `suspend()`/`resume()` lifecycle handling (bfcache, Page
+  Lifecycle freeze/resume, network restore) so presence and reconnects match
+  the native app.
+- Native `appStateChange` and keyboard listeners no longer leak when an effect
+  unmounts before the Capacitor bridge resolves.
+- Native Google sign-in always clears the global loading state, including
+  cancellation and the already-signed-in case.
+- In-app message toasts and web notifications show the sender's real name
+  instead of a generic "New Message".
+
+**Billing & entitlements**
+- Local like/super-like quota resets and the "like" decrement now honour the
+  subscription expiry via the shared `isPremiumActive()` check. Expired
+  subscribers no longer keep a free local unlimited allowance, and weekly
+  super-like refreshes only grant the 5-pack to active subscribers.
+- Telegram bot premium gates (filters, worldwide search, status) check the
+  subscription expiry, not just the stored `premiumStatus` flag.
+- The API worker now serves `planTier: "free"` / `premiumStatus: "inactive"`
+  on public (non-owner) payloads when the entitlement expired, so partner
+  premium badges match the actual paid state. Owners and admins keep the raw
+  tier/status for billing and renewal UI. Subscription revocation also drops
+  the stored `likes_remaining` allowance (99999 → 10) instead of leaving the
+  unlimited balance until the next daily reset.
+- RevenueCat webhook handles `TRANSFER` (store restores move a subscription
+  between app accounts): previously it was rejected for a missing
+  `app_user_id` and retried forever, leaving the old account premium and the
+  restored account empty. Consumable transfers are ignored by design.
+- Native purchases: the RevenueCat SDK configure/logIn/logOut sequence is
+  serialised, and the premium page awaits SDK readiness before launching
+  Google Play / App Store purchase or restore flows — a fast tap could
+  previously hit the store with the SDK unconfigured.
+- Web and mobile premium pages mark the active plan with a "CURRENT" badge and
+  highlight the free tier only when the user is genuinely not premium, and the
+  boost section is available to all tiers (boost packs are sold to free
+  accounts).
+- Profile page premium badge, daily-likes counter and zero-likes gate all use
+  `isPremiumActive()` (web and mobile).
+
+**i18n**
+- The likes popup (Super Like / Daily Likes / See Who Liked You / VIP) is now
+  translated in all 20 locales for both web (`likesMenu` namespace) and the
+  mobile top bar instead of hardcoded English.
+
+**Docs**
+- Root README, web README and this changelog now report the actual 2.18.0 /
+  Next.js 15.5 stack.
+
+## [2.17.1] - 2026-10-31
+- Connection-error resilience: persistent profile cache, isolated profile
+  loading with retry, and non-destructive auth initialisation.
+
+## [2.17.0] - 2026-10-28
+- Server-side preference filters, super-like chat highlight, yearly pricing
+  update, signup CTA, incomplete-profile email segment, storage analytics.
+
+## [2.16.0] - 2026-10-24
+- Admin analytics ecosystem and shared-profile popup share links.
+
+## [2.15.1] - 2026-10-21
+- Fixed-viewport admin console, role-based access (owner/admin/manager/viewer)
+  and additional security hardening.
+
+## [2.15.0] - 2026-10-19
+- Complete admin console redesign with a unified responsive UI.
+
+## [2.14.2] - 2026-10-18
+- Persisted last-seen heartbeats and always-visible last-seen status.
+
+## [2.14.1] - 2026-10-17
+- Telegram `/logout` silences all bot pings; bot/website links in settings.
+
+## [2.14.0] - 2026-10-17
+- Premium-only Super Likes (5/week), white splash screen, likes-popup fixes.
+
+## [2.13.1] - 2026-10-16
+- Mobile auth-shell stability, settings-sheet reset and image performance.
+
 ## [2.13.0] - 2026-10-16
 
 ### 🔒 Cloudflare backend hardening — account-takeover fix + industry-grade edge

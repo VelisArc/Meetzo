@@ -10,6 +10,18 @@ export interface KeyPair {
   privateKey: string;
 }
 
+// `String.fromCharCode(...bytes)` passes one argument per byte. V8 throws
+// RangeError above ~65k arguments, and a 20,000-character emoji message can
+// produce an 80KB ciphertext, so encode in bounded chunks instead.
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(binary);
+}
+
 export async function generateKeyPair(): Promise<KeyPair> {
   const keyPair = await crypto.subtle.generateKey(
     {
@@ -26,8 +38,8 @@ export async function generateKeyPair(): Promise<KeyPair> {
   const privateKeyExported = await crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
 
   return {
-    publicKey: btoa(String.fromCharCode(...new Uint8Array(publicKeyExported))),
-    privateKey: btoa(String.fromCharCode(...new Uint8Array(privateKeyExported))),
+    publicKey: bytesToBase64(new Uint8Array(publicKeyExported)),
+    privateKey: bytesToBase64(new Uint8Array(privateKeyExported)),
   };
 }
 
@@ -73,7 +85,7 @@ export async function encryptMessage(
       ["encrypt"]
     );
     const wrapped = await crypto.subtle.encrypt({ name: ALGORITHM }, key, rawAesKey);
-    return btoa(String.fromCharCode(...new Uint8Array(wrapped)));
+    return bytesToBase64(new Uint8Array(wrapped));
   };
 
   const toList = (value: string | string[] | undefined): string[] => {
@@ -119,9 +131,9 @@ export async function encryptMessage(
   }
 
   return {
-    encryptedContent: btoa(String.fromCharCode(...new Uint8Array(ciphertext))),
+    encryptedContent: bytesToBase64(new Uint8Array(ciphertext)),
     encryptedKey: finalEncryptedKey,
-    iv: btoa(String.fromCharCode(...new Uint8Array(iv.buffer))),
+    iv: bytesToBase64(new Uint8Array(iv.buffer)),
   };
 }
 

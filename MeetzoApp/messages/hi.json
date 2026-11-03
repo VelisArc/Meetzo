@@ -32,7 +32,21 @@
       "ur": "اردو"
     },
     "settings": "Settings",
-    "likesLeft": "Likes left"
+    "likesLeft": "Likes left",
+    "likesMenu": {
+      "superLike": "सुपर लाइक",
+      "superLikePremium": "{count}/5 बाकी · साप्ताहिक रीसेट",
+      "superLikeCredits": "{count} बाकी · टॉप-अप पैक",
+      "superLikeNone": "पैक खरीदें या प्रीमियम खोलें",
+      "dailyLikes": "दैनिक लाइक",
+      "unlimitedDailyLikes": "असीमित दैनिक लाइक",
+      "premiumActive": "Meetzo प्रीमियम सक्रिय",
+      "dailyLikesLeft": "{count}/10 बाकी · दैनिक रीसेट",
+      "seeWhoLiked": "देखें किसने आपको लाइक किया",
+      "seeWhoLikedDesc": "प्राप्त लाइक और सुपर लाइक",
+      "vip": "Meetzo VIP / प्रीमियम",
+      "vipDesc": "असीमित लाइक, रिवाइंड और भी बहुत कुछ"
+    }
   },
   "common": {
     "back": "पीछे",

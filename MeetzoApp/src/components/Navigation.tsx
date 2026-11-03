@@ -45,9 +45,11 @@ function NavigationInner() {
     // Hide the bottom bar while typing. iOS emits keyboardWillShow/Hide,
     // Android only keyboardDidShow/Hide — listen to both or Android keeps
     // the tab bar over the composer.
+    let cancelled = false;
     const keyboardListeners: Array<{ remove: () => Promise<void> }> = [];
     if (typeof window !== 'undefined') {
       import('@capacitor/keyboard').then(({ Keyboard }) => {
+        if (cancelled) return;
         // Capacitor types overload addListener per event name; a shared
         // helper needs the widened signature.
         const addListener = Keyboard.addListener as unknown as (
@@ -56,7 +58,11 @@ function NavigationInner() {
         ) => Promise<{ remove: () => Promise<void> }>;
         const attach = (event: string, handler: () => void) => {
           addListener(event, handler)
-            .then((listener) => keyboardListeners.push(listener))
+            .then((listener) => {
+              // The screen may unmount while the bridge is resolving.
+              if (cancelled) void listener.remove();
+              else keyboardListeners.push(listener);
+            })
             .catch(() => {});
         };
         attach('keyboardWillShow', () => setKeyboardOpen(true));
@@ -67,6 +73,7 @@ function NavigationInner() {
     }
 
     return () => {
+      cancelled = true;
       window.removeEventListener("open-settings", handleOpenSettings);
       for (const listener of keyboardListeners) void listener.remove();
     };

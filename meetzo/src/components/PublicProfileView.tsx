@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { recordSwipe, getProfile } from "@/lib/database";
+import { isPremiumActive } from "@/lib/plans";
 import { playSound } from "@/lib/sound";
 import type { UserProfile } from "@/types/profile";
 import {
@@ -103,7 +104,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
     setLiking(true);
     playSound("swipe_like");
     try {
-      if (myProfile?.planTier === "free" && typeof myProfile.likesRemaining === "number") {
+      if (!isPremiumActive(myProfile) && typeof myProfile?.likesRemaining === "number") {
         updateMyProfile({ likesRemaining: Math.max(0, myProfile.likesRemaining - 1) });
       }
 

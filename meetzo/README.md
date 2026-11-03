@@ -6,7 +6,7 @@ Meetzo is an account-based dating & chat platform with swiping, end-to-end encry
 
 | Layer | Technology |
 |---|---|
-| Web App | Next.js 16 (App Router, Turbopack), React 19, Tailwind v4 |
+| Web App | Next.js 15.5 (App Router), React 19, Tailwind v4 |
 | Identity / Auth | Firebase Auth (Identity & Token Verification) |
 | Database | **Cloudflare D1 Database** (`meetzo-db` ID: `e350751c-e5e5-4ae8-9ede-532674e66174`) |
 | Media Storage | **Cloudflare R2 Storage** (`meetzo-photos`) |
