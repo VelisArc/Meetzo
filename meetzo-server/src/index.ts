@@ -17,6 +17,9 @@ import {
   optionalUser,
   handleEmailSend,
   handleEmailVerify,
+  handlePasswordLogin,
+  handlePasswordReset,
+  handlePasswordChange,
   handleAuthMe,
   handleAuthToken,
   handleAuthSignout,
@@ -88,6 +91,8 @@ const PUBLIC_API_PATHS = new Set([
   "/api/appeal",
   "/api/auth/email/send",
   "/api/auth/email/verify",
+  "/api/auth/password/login",
+  "/api/auth/password/reset",
   "/api/auth/google",
   "/api/auth/google/callback",
   "/api/auth/signout",
@@ -123,8 +128,16 @@ app.use("/api/*", async (c, next) => {
 // Auth routes
 app.post("/api/auth/email/send", handleEmailSend);
 app.post("/api/auth/email/verify", handleEmailVerify);
+app.post("/api/auth/password/login", handlePasswordLogin);
+app.post("/api/auth/password/reset", handlePasswordReset);
+app.post("/api/auth/password/change", handlePasswordChange);
 app.get("/api/auth/me", handleAuthMe);
 app.get("/api/auth/token", handleAuthToken);
+// Native clients cannot rely on the httpOnly refresh cookie inside a WebView
+// (SameSite=Lax is not attached to cross-site requests from capacitor://), so
+// handleAuthToken also accepts a refresh token in the body or the
+// x-refresh-token header. Without the POST binding that branch was unreachable.
+app.post("/api/auth/token", handleAuthToken);
 app.post("/api/auth/signout", handleAuthSignout);
 app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);

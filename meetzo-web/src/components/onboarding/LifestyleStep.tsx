@@ -30,9 +30,9 @@ function SelectField({ label, value, options, onChange, tl }: {
 }) {
   return (
     <div>
-      <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">{label}</label>
+      <label className="mb-1.5 block text-[12px] font-medium text-primary">{label}</label>
       <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 focus:outline-none focus:border-gray-400"
+        className="w-full border border-primary/15 bg-surface px-3 py-2.5 text-sm text-primary focus:border-primary focus:outline-none transition-colors"
       >
         {options.map((val) => <option key={val} value={val}>{tl(labelKey(val))}</option>)}
       </select>
@@ -49,30 +49,30 @@ export default function LifestyleStep() {
     <div className="space-y-5">
       {/* Bio */}
       <div>
-        <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">{t("aboutMe")}</label>
+        <label className="mb-1.5 block text-[12px] font-medium text-primary">{t("aboutMe")}</label>
         <textarea
           value={data.bio} onChange={(e) => updateData({ bio: e.target.value })} rows={3} maxLength={500}
           placeholder={t("bioPlaceholder")}
-          className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:border-gray-400 resize-none"
+          className="w-full resize-none border border-primary/15 bg-surface px-3 py-2.5 text-sm text-primary placeholder:text-primary-muted/45 focus:border-primary focus:outline-none transition-colors"
         />
       </div>
 
       {/* Quick facts */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">{t("heightCm")}</label>
+          <label className="mb-1.5 block text-[12px] font-medium text-primary">{t("heightCm")}</label>
           <input type="number" value={data.height || ""} onChange={(e) => updateData({ height: Number(e.target.value) || null })} placeholder={t("heightExample")}
-            className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:border-gray-400" />
+            className="w-full border border-primary/15 bg-surface px-3 py-2.5 text-sm text-primary placeholder:text-primary-muted/45 focus:border-primary focus:outline-none transition-colors" />
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">{t("occupation")}</label>
+          <label className="mb-1.5 block text-[12px] font-medium text-primary">{t("occupation")}</label>
           <input type="text" value={data.occupation} onChange={(e) => updateData({ occupation: e.target.value })} placeholder={t("occupationExample")}
-            className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:border-gray-400" />
+            className="w-full border border-primary/15 bg-surface px-3 py-2.5 text-sm text-primary placeholder:text-primary-muted/45 focus:border-primary focus:outline-none transition-colors" />
         </div>
         <div className="col-span-2">
-          <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">{t("education")}</label>
+          <label className="mb-1.5 block text-[12px] font-medium text-primary">{t("education")}</label>
           <input type="text" value={data.education} onChange={(e) => updateData({ education: e.target.value })} placeholder={t("educationExample")}
-            className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder:text-gray-300 focus:outline-none focus:border-gray-400" />
+            className="w-full border border-primary/15 bg-surface px-3 py-2.5 text-sm text-primary placeholder:text-primary-muted/45 focus:border-primary focus:outline-none transition-colors" />
         </div>
       </div>
 
@@ -90,12 +90,12 @@ export default function LifestyleStep() {
         <SelectField label={t("zodiac")} value={data.zodiac} options={ZODIAC_OPTIONS} tl={tl} onChange={(v) => updateData({ zodiac: v })} />
       </div>
 
-      <div className="flex gap-3 pt-1">
-        <button onClick={prevStep} className="px-5 py-3 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl flex items-center gap-2 transition-all">
+      <div className="flex gap-2.5 pt-1">
+        <button onClick={prevStep} className="flex items-center gap-2 border border-primary/15 px-5 py-3.5 text-[13px] font-medium text-primary hover:bg-surface-muted transition-colors">
           <ArrowLeft size={16} /> {t("back")}
         </button>
         <button onClick={nextStep}
-          className="flex-1 py-3 text-sm font-semibold text-white bg-gray-900 hover:bg-gray-800 rounded-xl flex items-center justify-center gap-2 transition-all"
+          className="flex flex-1 items-center justify-center gap-2 bg-primary py-3.5 text-[13px] font-medium tracking-wide text-white hover:bg-primary/90 transition-colors"
         >
           {t("continue")} <ArrowRight size={16} />
         </button>

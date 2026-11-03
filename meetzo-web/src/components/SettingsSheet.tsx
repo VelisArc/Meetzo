@@ -241,7 +241,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
 
   const handleChangePassword = async () => {
     if (!pwCurrent || !pwNew) return;
-    if (pwNew.length < 6) {
+    if (pwNew.length < 8 || !/[A-Za-z]/.test(pwNew) || !/[0-9]/.test(pwNew)) {
       setPwMsg({ ok: false, text: t("passwordTooShort") });
       return;
     }

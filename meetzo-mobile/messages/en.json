@@ -302,7 +302,7 @@
     "savePassword": "Save password",
     "passwordChanged": "Password updated successfully!",
     "passwordWrong": "Current password is incorrect.",
-    "passwordTooShort": "New password must be at least 6 characters.",
+    "passwordTooShort": "New password must be at least 8 characters and include a letter and a number.",
     "passwordMismatch": "New passwords do not match.",
     "passwordFailed": "Could not change password. Try again.",
     "exportData": "Export my data",

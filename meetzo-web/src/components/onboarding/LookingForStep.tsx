@@ -72,7 +72,7 @@ export default function LookingForStep() {
 
       {/* Looking For Gender */}
       <div>
-        <label className="block text-[11px] font-semibold text-primary/70 uppercase tracking-wider mb-2">
+        <label className="mb-2 block text-[12px] font-medium text-primary">
           {t("whoLookingFor")} <span className="text-rose-500">*</span>
         </label>
         <div className="flex gap-2">
@@ -87,10 +87,10 @@ export default function LookingForStep() {
                 key={key}
                 type="button"
                 onClick={() => updateData({ lookingFor: key })}
-                className={`flex-1 py-3 text-sm font-semibold rounded-xl transition-all shadow-sm ${
+                className={`flex-1 border py-3 text-[13px] font-medium transition-colors ${
                   isSelected
-                    ? "bg-primary text-white scale-[1.02]"
-                    : "bg-surface border border-primary/10 text-primary hover:bg-primary/5"
+                    ? "border-primary bg-primary text-white"
+                    : "border-primary/15 bg-surface text-primary hover:border-primary/40"
                 }`}
               >
                 {tl(lk)}
@@ -102,7 +102,7 @@ export default function LookingForStep() {
 
       {/* Age Range */}
       <div>
-        <label className="block text-[11px] font-semibold text-primary/70 uppercase tracking-wider mb-2">
+        <label className="mb-2 block text-[12px] font-medium text-primary">
           {t("ageRange")} <span className="text-rose-500">*</span>
         </label>
         <div className="flex gap-4">

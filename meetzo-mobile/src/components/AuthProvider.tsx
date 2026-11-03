@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "@/i18n/navigation";
 import { useLocale } from "next-intl";
@@ -269,7 +269,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, [user, profileUid, incognito]);
 
-  const loadUserProfile = async (uid: string) => {
+  const loadUserProfile = useCallback(async (uid: string) => {
     try {
       const existing = await getProfile(uid);
       if (existing) {
@@ -346,7 +346,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
         console.error("Auth initialization error:", err);
       }
-    };
+    }, [locale, setMatches, setProfile]);
+
+  // `loadUserProfile` changes identity with the locale. Keeping it out of the
+  // session bootstrap's dependencies (and reading it through a ref) stops a
+  // language switch from re-running it: each rerun started another 60s match
+  // poll and replaced `window.__meetzoUnsubscribe` without calling the previous
+  // unsubscribers, so the old listeners leaked for the life of the WebView.
+  const loadUserProfileRef = useRef(loadUserProfile);
+  useEffect(() => {
+    loadUserProfileRef.current = loadUserProfile;
+  }, [loadUserProfile]);
 
 
   // Session management
@@ -362,7 +372,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (data.user) {
             setUser(formatAuthUser(data.user));
             setAuthenticated(true);
-            await loadUserProfile(data.user.uid);
+            await loadUserProfileRef.current(data.user.uid);
             setLoading(false);
             return;
           }
@@ -381,7 +391,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       isMountedRef.current = false;
     };
-  }, [setAuthenticated, setMatches, setProfile, locale]);
+  }, [setAuthenticated, setMatches, setProfile, loadUserProfileRef]);
 
   // Auth methods
   const signInWithEmail = async (email: string) => {
@@ -461,9 +471,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const changePassword = async (_currentPassword: string, _newPassword: string) => {
-    // Not needed with OTP-only auth - kept for API compatibility
-    throw new Error("Password change not available with OTP-only authentication");
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    const res = await fetch(getApiUrl("/api/auth/password/change"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    if (!res.ok) {
+      const err = new Error(data.error || "Couldn't change password") as Error & { code?: string };
+      if (data.code === "wrong_password" || res.status === 401) err.code = "auth/wrong-password";
+      throw err;
+    }
   };
 
   return (

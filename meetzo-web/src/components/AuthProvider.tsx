@@ -40,7 +40,9 @@ interface AuthContextType {
   loading: boolean;
   needsOnboarding: boolean;
   signInWithEmail: (email: string) => Promise<void>;
-  verifyEmailOTP: (email: string, code: string) => Promise<void>;
+  verifyEmailOTP: (email: string, code: string, password?: string) => Promise<void>;
+  signInWithPassword: (email: string, password: string) => Promise<void>;
+  resetPasswordWithOtp: (email: string, code: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -325,6 +327,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, [user, profileUid, incognito]);
 
+  // The locale is read through a ref so switching language does not re-run the
+  // session bootstrap below. Each rerun started a second match poll and
+  // replaced `window.__meetzoUnsubscribe` without calling the previous
+  // unsubscribers, leaking listeners for the life of the tab.
+  const localeRef = useRef(locale);
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
+
   // Session management
   useEffect(() => {
     isMountedRef.current = true;
@@ -336,7 +347,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const data = await res.json();
           if (data.user) {
             setUser(wrapUser(data.user));
-            await loadUserProfileImpl(data.user.uid, isMountedRef, locale, setProfile, setMatches, setNeedsOnboarding, setAuthenticated);
+            await loadUserProfileImpl(data.user.uid, isMountedRef, localeRef.current, setProfile, setMatches, setNeedsOnboarding, setAuthenticated);
             setLoading(false);
             return;
           }
@@ -354,7 +365,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       isMountedRef.current = false;
     };
-  }, [setAuthenticated, setMatches, setProfile, locale, wrapUser]);
+  }, [setAuthenticated, setMatches, setProfile, wrapUser]);
 
   // Auth methods
   const signInWithEmail = async (email: string) => {
@@ -369,11 +380,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const verifyEmailOTP = async (email: string, code: string) => {
+  const verifyEmailOTP = async (email: string, code: string, password?: string) => {
     const res = await fetch(getApiUrl("/api/auth/email/verify"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, code }),
+      body: JSON.stringify({ email, code, ...(password ? { password } : {}) }),
       credentials: "include",
     });
     if (!res.ok) {
@@ -381,6 +392,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(err.error || "Verification failed");
     }
     const data = await res.json();
+    if (data.user) {
+      setUser(wrapUser(data.user));
+      setAuthenticated(true);
+      await loadUserProfileImpl(data.user.uid, isMountedRef, locale, setProfile, setMatches, setNeedsOnboarding, setAuthenticated);
+    }
+  };
+
+  const signInWithPassword = async (email: string, password: string) => {
+    const res = await fetch(getApiUrl("/api/auth/password/login"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Invalid email or password.");
+    if (data.user) {
+      setUser(wrapUser(data.user));
+      setAuthenticated(true);
+      await loadUserProfileImpl(data.user.uid, isMountedRef, locale, setProfile, setMatches, setNeedsOnboarding, setAuthenticated);
+    }
+  };
+
+  const resetPasswordWithOtp = async (email: string, code: string, password: string) => {
+    const res = await fetch(getApiUrl("/api/auth/password/reset"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, code, password }),
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Password reset failed.");
     if (data.user) {
       setUser(wrapUser(data.user));
       setAuthenticated(true);
@@ -424,8 +467,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const changePassword = async (_currentPassword: string, _newPassword: string) => {
-    throw new Error("Password change not available with OTP-only authentication");
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    const res = await fetch(getApiUrl("/api/auth/password/change"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    if (!res.ok) {
+      const err = new Error(data.error || "Couldn't change password") as Error & { code?: string };
+      if (data.code === "wrong_password" || res.status === 401) err.code = "auth/wrong-password";
+      throw err;
+    }
   };
 
   return (
@@ -436,6 +490,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         needsOnboarding,
         signInWithEmail,
         verifyEmailOTP,
+        signInWithPassword,
+        resetPasswordWithOtp,
         signInWithGoogle,
         signOut: signOutUser,
         resetPassword,

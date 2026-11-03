@@ -61,8 +61,17 @@ const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
   "plan_tier", "premium_status", "premium_expires_at", "boost_active",
   "boost_expires_at", "likes_remaining", "daily_likes_reset",
   "super_likes_remaining", "super_likes_reset", "compliments_remaining",
-  "public_key", "referral_code", "referred_by", "verified", "verified_photo",
-  "verified_photo_url",
+  // `public_key` is intentionally writable by the owner: E2EE key publication
+  // goes through POST /api/profile and the client needs it to persist.
+  //
+  // `referral_code`, `verified` and `verified_photo_url` are writable by the
+  // owner too, each under a narrow rule inside handleProfile: a code is minted
+  // client-side and stored once, `verified` may only move to "pending" when a
+  // selfie is uploaded, and the selfie URL is the owner's own upload. Blocking
+  // them outright made the referral system and photo verification dead code —
+  // no profile ever got a code, and the admin pending queue was always empty.
+  "referred_by", "verified_photo",
+  "password_hash", "password_updated_at",
 ]);
 
 const COUNTRY_SET = new Set([

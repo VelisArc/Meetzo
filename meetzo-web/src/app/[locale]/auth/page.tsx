@@ -6,9 +6,15 @@ import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { Mail, Lock, User, Eye, EyeOff, Shield, Users, MessageCircle, Loader2, Languages, Check, X, ArrowLeft, MailCheck } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, Shield, Users, MessageCircle, Loader2, Languages, Check, X, ArrowLeft } from "lucide-react";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
+
+function passwordPolicyError(value: string): string | null {
+  if (value.length < 8) return "Password must be at least 8 characters.";
+  if (!/[A-Za-z]/.test(value) || !/[0-9]/.test(value)) return "Use at least one letter and one number.";
+  return null;
+}
 
 export default function AuthPage() {
   const router = useRouter();
@@ -16,7 +22,7 @@ export default function AuthPage() {
   const locale = useLocale();
   const t = useTranslations("auth");
   const tn = useTranslations("nav");
-  const { verifyEmailOTP, signInWithGoogle, resetPassword } = useAuth();
+  const { verifyEmailOTP, signInWithPassword, resetPasswordWithOtp, signInWithGoogle, resetPassword } = useAuth();
   const searchParams = useSearchParams();
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
@@ -24,6 +30,8 @@ export default function AuthPage() {
   // Security / "forgot password" emails link straight into the reset modal.
   useEffect(() => {
     if (searchParams.get("reset") !== "1") return;
+    setResetStep("email");
+    setResetError("");
     setResetOpen(true);
     const emailParam = searchParams.get("email");
     if (emailParam) setResetEmail(emailParam);
@@ -46,6 +54,16 @@ export default function AuthPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [otpLoginMode, setOtpLoginMode] = useState(false);
+  const [resetStep, setResetStep] = useState<"email" | "code">("email");
+  const [resetCode, setResetCode] = useState<string[]>(["", "", "", "", "", ""]);
+  const [resetNewPassword, setResetNewPassword] = useState("");
+  const [resetConfirmPassword, setResetConfirmPassword] = useState("");
+  const [resetShowPassword, setResetShowPassword] = useState(false);
+  const resetOtpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   // OTP Verification State
   const [otpCode, setOtpCode] = useState<string[]>(["", "", "", "", "", ""]);
@@ -58,7 +76,6 @@ export default function AuthPage() {
   const [resetEmail, setResetEmail] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
   const [resetError, setResetError] = useState("");
-  const [resetSent, setResetSent] = useState(false);
 
   // Resend Countdown Timer
   useEffect(() => {
@@ -69,12 +86,12 @@ export default function AuthPage() {
     return () => clearInterval(timer);
   }, [resendTimer]);
 
-  const sendOtpCode = async (targetEmail: string): Promise<boolean> => {
+  const sendOtpCode = async (targetEmail: string, signup = false): Promise<boolean> => {
     try {
       const res = await fetch(getApiUrl("/api/auth/email/send"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail.trim().toLowerCase() }),
+        body: JSON.stringify({ email: targetEmail.trim().toLowerCase(), ...(signup ? { signup: true } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!res.ok || !data?.ok) {
@@ -92,68 +109,84 @@ export default function AuthPage() {
     e.preventDefault();
     setError("");
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError(t("invalidEmail"));
+      return;
+    }
+
     if (isLogin) {
-      // ----------------------------------------------------
-      // Login Flow - Send OTP
-      // ----------------------------------------------------
-      const cleanEmail = email.trim().toLowerCase();
-      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-        setError(t("invalidEmail"));
+      // Password is the primary sign-in method. Email-code sign-in remains
+      // available for accounts that only ever used OTP.
+      if (otpLoginMode) {
+        setLoading(true);
+        try {
+          const sent = await sendOtpCode(cleanEmail);
+          if (sent) {
+            setSignupStep("otp");
+            setOtpCode(["", "", "", "", "", ""]);
+            setResendTimer(60);
+            setError("");
+            setTimeout(() => otpInputsRef.current[0]?.focus(), 150);
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Failed to send code.");
+        } finally {
+          setLoading(false);
+        }
         return;
       }
 
+      if (!loginPassword) {
+        setError("Please enter your password.");
+        return;
+      }
       setLoading(true);
       try {
-        const sent = await sendOtpCode(cleanEmail);
-        if (sent) {
-          setSignupStep("otp");
-          setOtpCode(["", "", "", "", "", ""]);
-          setResendTimer(60);
-          setError("");
-          setTimeout(() => otpInputsRef.current[0]?.focus(), 150);
-        }
+        await signInWithPassword(cleanEmail, loginPassword);
+        router.push("/");
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Failed to send code.";
-        setError(message);
+        setError(err instanceof Error ? err.message : "Invalid email or password.");
       } finally {
         setLoading(false);
       }
-    } else {
-      // ----------------------------------------------------
-      // Sign Up Step 1: Validate inputs & Send OTP
-      // ----------------------------------------------------
-      const cleanName = fullName.trim();
-      const cleanEmail = email.trim().toLowerCase();
+      return;
+    }
 
-      if (!cleanName || cleanName.length < 2) {
-        setError("Please enter your full name.");
-        return;
-      }
-      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-        setError(t("invalidEmail"));
-        return;
-      }
-      if (!agreed) {
-        setError(t("agreeTermsRequired"));
-        return;
-      }
+    // Sign up: validate the profile and password before sending the code.
+    const cleanName = fullName.trim();
+    if (!cleanName || cleanName.length < 2) {
+      setError("Please enter your full name.");
+      return;
+    }
+    if (!agreed) {
+      setError(t("agreeTermsRequired"));
+      return;
+    }
+    const policyError = passwordPolicyError(password);
+    if (policyError) {
+      setError(policyError);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
 
-      setLoading(true);
-      try {
-        const sent = await sendOtpCode(cleanEmail);
-        if (sent) {
-          setSignupStep("otp");
-          setOtpCode(["", "", "", "", "", ""]);
-          setResendTimer(60);
-          setError("");
-          setTimeout(() => otpInputsRef.current[0]?.focus(), 150);
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Failed to initiate sign up.";
-        setError(message);
-      } finally {
-        setLoading(false);
+    setLoading(true);
+    try {
+      const sent = await sendOtpCode(cleanEmail, true);
+      if (sent) {
+        setSignupStep("otp");
+        setOtpCode(["", "", "", "", "", ""]);
+        setResendTimer(60);
+        setError("");
+        setTimeout(() => otpInputsRef.current[0]?.focus(), 150);
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to initiate sign up.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -169,7 +202,7 @@ export default function AuthPage() {
     setLoading(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
-      await verifyEmailOTP(cleanEmail, code);
+      await verifyEmailOTP(cleanEmail, code, isLogin ? undefined : password);
       router.push(isLogin ? "/" : "/profile");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Verification failed.";
@@ -194,53 +227,76 @@ export default function AuthPage() {
     }
   };
 
-  const handleOtpChange = (index: number, val: string) => {
+  const fillOtp = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    index: number,
+    val: string
+  ) => {
     const digits = val.replace(/\D/g, "");
     if (!digits) {
-      const updated = [...otpCode];
-      updated[index] = "";
-      setOtpCode(updated);
-      return;
-    }
-
-    if (digits.length > 1) {
-      const updated = [...otpCode];
-      const pasteDigits = digits.slice(0, 6).split("");
-      pasteDigits.forEach((d, i) => {
-        if (index + i < 6) updated[index + i] = d;
+      setter((prev) => {
+        const next = [...prev];
+        next[index] = "";
+        return next;
       });
-      setOtpCode(updated);
-      const nextIdx = Math.min(index + pasteDigits.length, 5);
-      otpInputsRef.current[nextIdx]?.focus();
       return;
     }
-
-    const updated = [...otpCode];
-    updated[index] = digits[0];
-    setOtpCode(updated);
-    if (index < 5) {
-      otpInputsRef.current[index + 1]?.focus();
+    if (digits.length > 1) {
+      const pasted = digits.slice(0, 6).split("");
+      setter((prev) => {
+        const next = [...prev];
+        pasted.forEach((d, i) => {
+          if (index + i < 6) next[index + i] = d;
+        });
+        return next;
+      });
+      refs.current[Math.min(index + pasted.length, 5)]?.focus();
+      return;
     }
+    setter((prev) => {
+      const next = [...prev];
+      next[index] = digits[0];
+      return next;
+    });
+    if (index < 5) refs.current[index + 1]?.focus();
   };
 
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !otpCode[index] && index > 0) {
-      otpInputsRef.current[index - 1]?.focus();
+  const handleOtpChange = (index: number, val: string) => fillOtp(setOtpCode, otpInputsRef, index, val);
+  const handleResetOtpChange = (index: number, val: string) => fillOtp(setResetCode, resetOtpRefs, index, val);
+
+  const otpKeyDown = (
+    value: string[],
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    index: number,
+    e: React.KeyboardEvent<HTMLInputElement>
+  ) => {
+    if (e.key === "Backspace" && !value[index] && index > 0) {
+      refs.current[index - 1]?.focus();
     }
   };
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) =>
+    otpKeyDown(otpCode, otpInputsRef, index, e);
+  const handleResetOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) =>
+    otpKeyDown(resetCode, resetOtpRefs, index, e);
 
-  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const pasteOtp = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    refs: React.MutableRefObject<(HTMLInputElement | null)[]>,
+    e: React.ClipboardEvent<HTMLInputElement>
+  ) => {
     e.preventDefault();
     const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
     if (!pasted) return;
-    const updated = ["", "", "", "", "", ""];
+    const next = ["", "", "", "", "", ""];
     pasted.split("").forEach((d, i) => {
-      if (i < 6) updated[i] = d;
+      if (i < 6) next[i] = d;
     });
-    setOtpCode(updated);
-    const nextIdx = Math.min(pasted.length, 5);
-    otpInputsRef.current[nextIdx]?.focus();
+    setter(next);
+    refs.current[Math.min(pasted.length, 5)]?.focus();
   };
+  const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => pasteOtp(setOtpCode, otpInputsRef, e);
+  const handleResetOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => pasteOtp(setResetCode, resetOtpRefs, e);
 
   const handleGoogle = async () => {
     setError("");
@@ -256,14 +312,72 @@ export default function AuthPage() {
     }
   };
 
-  const handleResetPassword = async () => {
+  const resetModal = (open: boolean) => {
+    setResetOpen(open);
+    if (!open) {
+      setResetStep("email");
+      setResetError("");
+      setResetCode(["", "", "", "", "", ""]);
+      setResetNewPassword("");
+      setResetConfirmPassword("");
+      setResetLoading(false);
+    }
+  };
+
+  const handleSendResetCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = resetEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setResetError(t("invalidEmail"));
+      return;
+    }
     setResetError("");
     setResetLoading(true);
     try {
-      await resetPassword(resetEmail);
-      setResetSent(true);
+      await resetPassword(cleanEmail);
+      setResetStep("code");
+      setResetCode(["", "", "", "", "", ""]);
+      setTimeout(() => resetOtpRefs.current[0]?.focus(), 150);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t("resetFailed");
+      setResetError(message);
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const handleCompleteReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = resetCode.join("").trim();
+    if (!/^\d{6}$/.test(code)) {
+      setResetError("Enter the complete 6-digit code.");
+      return;
+    }
+    const policyError = passwordPolicyError(resetNewPassword);
+    if (policyError) {
+      setResetError(policyError);
+      return;
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      setResetError("Passwords do not match.");
+      return;
+    }
+    setResetError("");
+    setResetLoading(true);
+    try {
+      const cleanEmail = resetEmail.trim().toLowerCase();
+      await resetPasswordWithOtp(cleanEmail, code, resetNewPassword);
+      resetModal(false);
+      setEmail(cleanEmail);
+      setIsLogin(true);
+      setSignupStep("form");
+      setOtpLoginMode(false);
+      setLoginPassword("");
+      setError("");
+      // The reset endpoint signs the user in; resume the app.
+      router.push("/");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Couldn't reset your password. Try again.";
       setResetError(message);
     } finally {
       setResetLoading(false);
@@ -438,7 +552,7 @@ export default function AuthPage() {
           )}
 
           {/* Sign In Form */}
-          {isLogin && (
+          {isLogin && signupStep === "form" && (
             <form onSubmit={handleEmailAuth} className="space-y-4" noValidate>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
@@ -454,27 +568,72 @@ export default function AuthPage() {
                 />
               </div>
 
-              <div className="flex items-center justify-between">
-                <button
-                  type="submit"
-                  disabled={loading || !email}
-                  className="flex-1 py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
-                >
-                  {loading ? (
-                    <Loader2 size={16} className="mx-auto animate-spin" />
-                  ) : (
-                    t("sendCode")
-                  )}
-                </button>
-              </div>
+              {!otpLoginMode && (
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder={t("passwordPlaceholder")}
+                    className="w-full pl-10 pr-12 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                    autoComplete="current-password"
+                    required
+                    disabled={loading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((p) => !p)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              )}
 
               <button
-                type="button"
-                onClick={() => { setResetOpen(true); setResetEmail(email); }}
-                className="w-full py-2 text-xs font-medium text-primary/80 hover:text-primary transition-colors"
+                type="submit"
+                disabled={loading || !email || (!otpLoginMode && !loginPassword)}
+                className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
               >
-                {t("forgotPassword")}
+                {loading ? (
+                  <Loader2 size={16} className="mx-auto animate-spin" />
+                ) : otpLoginMode ? (
+                  t("sendCode")
+                ) : (
+                  t("signIn")
+                )}
               </button>
+
+              <div className="flex items-center justify-between gap-2 text-xs">
+                {!otpLoginMode ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetEmail(email);
+                      setResetStep("email");
+                      setResetError("");
+                      resetModal(true);
+                    }}
+                    className="font-medium text-primary/80 hover:text-primary transition-colors"
+                  >
+                    {t("forgotPassword")}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpLoginMode((m) => !m);
+                    setError("");
+                  }}
+                  className="font-medium text-gray-500 hover:text-gray-800 transition-colors"
+                >
+                  {otpLoginMode ? t("usePasswordInstead") : t("useCodeInstead")}
+                </button>
+              </div>
             </form>
           )}
 
@@ -513,20 +672,44 @@ export default function AuthPage() {
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
                 <input
                   type={showPassword ? "text" : "password"}
-                  placeholder={t("passwordPlaceholder")}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t("passwordCreatePlaceholder")}
                   className="w-full pl-10 pr-12 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                   autoComplete="new-password"
                   required
+                  minLength={8}
                   disabled={loading}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((p) => !p)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder={t("confirmPasswordPlaceholder")}
+                  className={`w-full pl-10 pr-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white ${
+                    confirmPassword && confirmPassword !== password ? "border-red-300" : "border-gray-200"
+                  }`}
+                  autoComplete="new-password"
+                  required
+                  disabled={loading}
+                />
+              </div>
+
+              <p className="text-[11px] text-gray-500 -mt-1">
+                {t("passwordHint")}
+              </p>
 
               <label className="flex items-start gap-2 cursor-pointer">
                 <input
@@ -550,7 +733,7 @@ export default function AuthPage() {
 
               <button
                 type="submit"
-                disabled={loading || !fullName || !email || !agreed}
+                disabled={loading || !fullName || !email || !agreed || !password || !confirmPassword}
                 className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
               >
                 {loading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("sendCode")}
@@ -558,8 +741,8 @@ export default function AuthPage() {
             </form>
           )}
 
-          {/* Sign Up - Step 2: OTP Verification */}
-          {!isLogin && signupStep === "otp" && (
+          {/* Step 2: Email OTP (sign-up verification or passwordless sign-in) */}
+          {signupStep === "otp" && (
             <form onSubmit={handleVerifyOtpAndCreateAccount} className="space-y-4" noValidate>
               <p className="text-xs text-gray-500 text-center">
                 {`${t("codeSentTo")} ${email}`}
@@ -603,40 +786,41 @@ export default function AuthPage() {
               >
                 {resendTimer > 0 ? `${t("resendIn")} ${resendTimer}s` : resending ? t("sending") : t("resendCode")}
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSignupStep("form");
+                  setOtpCode(["", "", "", "", "", ""]);
+                  setError("");
+                }}
+                className="w-full py-1 text-xs text-gray-500 hover:text-gray-800 transition-colors"
+              >
+                {t("backToSignIn")}
+              </button>
             </form>
           )}
 
-          {/* Password Reset Modal */}
+          {/* Password Reset Modal — OTP only */}
           {resetOpen && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-              <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 animate-scale-in">
+              <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-xl p-6 animate-scale-in">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-bold text-gray-900">{resetSent ? t("checkEmail") : t("forgotPassword")}</h3>
+                  <h3 className="text-lg font-bold text-gray-900">
+                    {resetStep === "email" ? t("forgotPassword") : t("newPasswordTitle")}
+                  </h3>
                   <button
                     type="button"
-                    onClick={() => { setResetOpen(false); setResetSent(false); }}
+                    onClick={() => resetModal(false)}
+                    aria-label="Close"
                     className="p-1 text-gray-400 hover:text-gray-600 rounded-lg transition-colors"
                   >
                     <X size={20} />
                   </button>
                 </div>
 
-                {resetSent ? (
-                  <div className="text-center">
-                    <MailCheck size={48} className="mx-auto text-primary mb-4" />
-                    <p className="text-sm text-gray-600 mb-4">
-                      {t("resetEmailSent")} {resetEmail}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => { setResetOpen(false); setResetSent(false); setResetEmail(""); }}
-                      className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl transition-all"
-                    >
-                      {t("backToSignIn")}
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleResetPassword} className="space-y-4" noValidate>
+                {resetStep === "email" ? (
+                  <form onSubmit={handleSendResetCode} className="space-y-4" noValidate>
                     <p className="text-xs text-gray-500 text-center">{t("resetSub")}</p>
 
                     <div className="relative">
@@ -654,7 +838,7 @@ export default function AuthPage() {
                     </div>
 
                     {resetError && (
-                      <div className="p-2 text-xs bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-center gap-2">
+                      <div className="p-2 text-xs bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-center gap-2" role="alert">
                         <X size={12} className="shrink-0" />
                         <span>{resetError}</span>
                       </div>
@@ -666,6 +850,108 @@ export default function AuthPage() {
                       className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
                     >
                       {resetLoading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("sendResetCode")}
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleCompleteReset} className="space-y-4" noValidate>
+                    <p className="text-xs text-gray-500 text-center">
+                      {`${t("resetCodeSentTo")} `}
+                      <span className="font-medium text-gray-800">{resetEmail}</span>
+                    </p>
+
+                    <div className="flex gap-2 justify-center" role="group" aria-label="6-digit reset code">
+                      {Array.from({ length: 6 }, (_, i) => (
+                        <input
+                          key={i}
+                          ref={(el) => { resetOtpRefs.current[i] = el; }}
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={1}
+                          value={resetCode[i]}
+                          onChange={(e) => handleResetOtpChange(i, e.target.value)}
+                          onKeyDown={(e) => handleResetOtpKeyDown(i, e)}
+                          onPaste={handleResetOtpPaste}
+                          autoComplete="one-time-code"
+                          className="h-12 w-12 text-center text-xl font-bold border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                          aria-label={`Digit ${i + 1}`}
+                          disabled={resetLoading}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
+                      <input
+                        type={resetShowPassword ? "text" : "password"}
+                        value={resetNewPassword}
+                        onChange={(e) => setResetNewPassword(e.target.value)}
+                        placeholder={t("passwordCreatePlaceholder")}
+                        className="w-full pl-10 pr-12 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                        autoComplete="new-password"
+                        required
+                        minLength={8}
+                        disabled={resetLoading}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setResetShowPassword((p) => !p)}
+                        aria-label={resetShowPassword ? "Hide password" : "Show password"}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        {resetShowPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+
+                    <input
+                      type={resetShowPassword ? "text" : "password"}
+                      value={resetConfirmPassword}
+                      onChange={(e) => setResetConfirmPassword(e.target.value)}
+                      placeholder={t("confirmPasswordPlaceholder")}
+                      className={`w-full px-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white ${
+                        resetConfirmPassword && resetConfirmPassword !== resetNewPassword
+                          ? "border-red-300"
+                          : "border-gray-200"
+                      }`}
+                      autoComplete="new-password"
+                      required
+                      disabled={resetLoading}
+                    />
+
+                    <p className="text-[11px] text-gray-500 -mt-1">
+                      {t("passwordHint")}
+                    </p>
+
+                    {resetError && (
+                      <div className="p-2 text-xs bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-center gap-2" role="alert">
+                        <X size={12} className="shrink-0" />
+                        <span>{resetError}</span>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={
+                        resetLoading ||
+                        resetCode.some((d) => !d) ||
+                        !resetNewPassword ||
+                        !resetConfirmPassword
+                      }
+                      className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
+                    >
+                      {resetLoading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("updatePassword")}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetStep("email");
+                        setResetError("");
+                        setResetCode(["", "", "", "", "", ""]);
+                      }}
+                      className="w-full py-1 text-xs text-gray-500 hover:text-gray-800 transition-colors"
+                    >
+                      {t("useDifferentEmail")}
                     </button>
                   </form>
                 )}

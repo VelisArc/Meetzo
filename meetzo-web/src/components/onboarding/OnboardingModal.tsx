@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useOnboarding } from "./OnboardingContext";
-import { LogOut, AlertTriangle } from "lucide-react";
+import { LogOut, AlertTriangle, ArrowLeft } from "lucide-react";
 import NameStep from "./NameStep";
 import AgeStep from "./AgeStep";
 import LocationStep from "./LocationStep";
@@ -59,7 +59,7 @@ export default function OnboardingModal() {
   const tc = useTranslations("common");
   const pathname = usePathname();
   const { user, signOut } = useAuth();
-  const { isOpen, currentStep, closeOnboarding } = useOnboarding();
+  const { isOpen, currentStep, prevStep, closeOnboarding } = useOnboarding();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -67,6 +67,9 @@ export default function OnboardingModal() {
 
   const StepComponent = steps[currentStep];
   const progress = ((currentStep + 1) / steps.length) * 100;
+  const stepNumber = String(currentStep + 1).padStart(2, "0");
+  const totalNumber = String(steps.length).padStart(2, "0");
+  const canGoBack = currentStep > 0;
 
   const handleConfirmedSignOut = async () => {
     setLoggingOut(true);
@@ -81,84 +84,109 @@ export default function OnboardingModal() {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex flex-col justify-end lg:items-center lg:justify-center bg-black/80 backdrop-blur-sm select-none">
+      <div className="fixed inset-0 z-[100] flex flex-col justify-end lg:items-center lg:justify-center bg-black/60 select-none">
         <motion.div
-          initial={{ y: "100%" }}
-          animate={{ y: 0 }}
-          exit={{ y: "100%" }}
-          transition={{ type: "spring", damping: 25, stiffness: 200 }}
-          className="relative w-full lg:max-w-md h-full lg:h-auto lg:max-h-[90vh] bg-surface lg:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 24 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t(stepTitleKeys[currentStep])}
+          className="relative w-full lg:max-w-[480px] h-full lg:h-auto lg:max-h-[90vh] bg-surface border border-primary/10 flex flex-col overflow-hidden"
         >
-          {/* Header */}
-          <div className="relative px-6 pt-10 pb-4 shrink-0 bg-surface">
-            {/* Native Sheet Pull Tab (Mobile Only) */}
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 bg-black/10 rounded-full lg:hidden" />
-
-            <div className="absolute top-0 left-0 right-0 h-1 bg-black/5">
-              <div className="h-full bg-primary transition-all duration-500 ease-out rounded-r-full" style={{ width: `${progress}%` }} />
+          {/* Top bar: back · step counter · sign out */}
+          <div className="grid grid-cols-3 items-center px-6 pt-5 pb-4 shrink-0">
+            <div>
+              {canGoBack ? (
+                <button
+                  type="button"
+                  onClick={prevStep}
+                  aria-label={t("back")}
+                  className="flex h-9 w-9 items-center justify-center border border-primary/10 text-primary-muted hover:text-primary hover:border-primary/30 transition-colors"
+                >
+                  <ArrowLeft size={16} />
+                </button>
+              ) : (
+                <span className="block h-9 w-9" aria-hidden />
+              )}
             </div>
 
-            {/* Logout Button with 2-Step Confirmation */}
-            <button
-              type="button"
-              onClick={() => setShowLogoutConfirm(true)}
-              title={ta("signOut")}
-              className="absolute top-8 right-6 flex items-center justify-center w-8 h-8 rounded-full bg-black/5 text-primary-muted hover:text-rose-600 hover:bg-rose-50 transition-all"
-            >
-              <LogOut size={14} />
-            </button>
+            <p className="text-center text-[11px] font-medium tracking-[0.18em] text-primary-muted">
+              {stepNumber} <span className="text-primary/25">/</span> {totalNumber}
+            </p>
 
-            {/* Step Indicators */}
-            <div className="flex items-center gap-1.5 mb-6">
-              {steps.map((_, i) => (
-                <div key={i} className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === currentStep ? "w-8 bg-primary" : i < currentStep ? "w-3 bg-primary/40" : "w-3 bg-primary/10"
-                }`} />
-              ))}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(true)}
+                title={ta("signOut")}
+                aria-label={ta("signOut")}
+                className="flex h-9 w-9 items-center justify-center border border-primary/10 text-primary-muted hover:text-rose-600 hover:border-rose-200 transition-colors"
+              >
+                <LogOut size={14} />
+              </button>
             </div>
-
-            <h2 className="text-2xl font-serif font-bold text-primary mb-1.5 tracking-tight">{t(stepTitleKeys[currentStep])}</h2>
-            <p className="text-[13px] text-primary-muted">{t(stepSubtitleKeys[currentStep])}</p>
           </div>
 
-          {/* Step Content */}
-          <div className="px-6 pb-8 overflow-y-auto flex-1 no-scrollbar">
+          {/* Hairline progress */}
+          <div className="px-6 shrink-0">
+            <div className="h-[2px] w-full bg-primary/8">
+              <div
+                className="h-full bg-primary transition-[width] duration-500 ease-out"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Step heading */}
+          <div className="px-7 pt-7 pb-5 shrink-0">
+            <h2 className="font-serif text-[27px] leading-[1.15] text-primary">
+              {t(stepTitleKeys[currentStep])}
+            </h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-primary-muted">
+              {t(stepSubtitleKeys[currentStep])}
+            </p>
+          </div>
+
+          {/* Step content */}
+          <div className="px-7 pb-9 overflow-y-auto flex-1 no-scrollbar">
             <StepComponent />
           </div>
 
-          {/* 2-Step Logout Confirmation Dialog */}
+          {/* Logout confirmation */}
           <AnimatePresence>
             {showLogoutConfirm && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-xs"
+                className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/50"
               >
                 <motion.div
-                  initial={{ scale: 0.95, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.95, opacity: 0 }}
-                  className="w-full max-w-sm rounded-2xl bg-surface border border-primary/10 p-5 shadow-2xl space-y-4"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  className="w-full max-w-sm bg-surface border border-primary/10 p-6 shadow-xl space-y-5"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
-                      <AlertTriangle size={20} />
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-rose-200 text-rose-600">
+                      <AlertTriangle size={18} />
                     </div>
                     <div>
-                      <h3 className="text-base font-bold text-primary">{ta("signOut")}?</h3>
-                      <p className="text-xs text-primary-muted mt-0.5">
-                        Are you sure you want to log out? Any details entered in setup will be discarded.
+                      <h3 className="font-serif text-lg text-primary">{ta("signOut")}?</h3>
+                      <p className="mt-1 text-[12px] leading-relaxed text-primary-muted">
+                        Any progress in this setup will be discarded on this device.
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex gap-2.5 pt-2">
+                  <div className="flex gap-2.5">
                     <button
                       type="button"
                       onClick={() => setShowLogoutConfirm(false)}
                       disabled={loggingOut}
-                      className="flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl border border-primary/10 bg-primary/5 text-primary hover:bg-primary/10 transition-all"
+                      className="flex-1 border border-primary/15 py-3 text-xs font-medium text-primary hover:bg-surface-muted transition-colors disabled:opacity-50"
                     >
                       {tc("cancel") || "Stay & Continue"}
                     </button>
@@ -166,7 +194,7 @@ export default function OnboardingModal() {
                       type="button"
                       onClick={() => void handleConfirmedSignOut()}
                       disabled={loggingOut}
-                      className="flex-1 py-2.5 px-4 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 transition-all shadow-sm"
+                      className="flex-1 bg-rose-600 py-3 text-xs font-medium text-white hover:bg-rose-700 transition-colors disabled:opacity-50"
                     >
                       {loggingOut ? "Logging out..." : ta("signOut")}
                     </button>

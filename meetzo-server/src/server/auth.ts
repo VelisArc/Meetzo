@@ -2,7 +2,9 @@ import { MiddlewareHandler, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import crypto from "node:crypto";
 import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefreshToken } from "./jwt.js";
-import { getDB, corsHeaders } from "./env.js";
+import { getDB, corsHeaders, checkRateLimit } from "./env.js";
+import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
+import { getAdminAuth } from "../firebase/firebaseAdmin.js";
 import { nowIso, safeEqual } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
@@ -22,6 +24,86 @@ const GOOGLE_REDIRECT_URI =
 
 function hashCode(code: string): string {
   return crypto.createHmac("sha256", OTP_SECRET).update(code).digest("hex");
+}
+
+/** Validates and consumes a one-time code, incrementing failed attempts. */
+async function consumeOtp(
+  db: any,
+  email: string,
+  code: string
+): Promise<{ ok: boolean; status?: number; error?: string }> {
+  const otp = (await db
+    .prepare("SELECT code_hash, expires_at, attempts FROM otps WHERE email = ?")
+    .bind(email)
+    .first()) as { code_hash: string; expires_at: string; attempts: number } | null;
+
+  if (!otp) {
+    return { ok: false, status: 400, error: "No verification code requested or code expired" };
+  }
+  if (new Date(otp.expires_at).getTime() < Date.now()) {
+    await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
+    return { ok: false, status: 400, error: "Verification code expired" };
+  }
+  if (otp.attempts >= 5) {
+    return { ok: false, status: 429, error: "Too many failed attempts. Request a new code." };
+  }
+  if (!safeEqual(hashCode(code), otp.code_hash)) {
+    await db.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
+    return { ok: false, status: 400, error: "Incorrect verification code" };
+  }
+
+  await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
+  return { ok: true };
+}
+
+/** Sets the httpOnly session cookies and returns the API user payload. */
+function issueSession(c: AppContext, profile: Record<string, any>): Response {
+  const origin = c.req.header("origin");
+  const uid = String(profile.uid);
+  const email = String(profile.email || "");
+  const provider = "email" as const;
+  const accessToken = createAccessToken({ uid, email, provider });
+  const refreshToken = createRefreshToken(uid);
+  const secure = process.env.NODE_ENV === "production";
+
+  setCookie(c, "access_token", accessToken, {
+    httpOnly: true,
+    secure,
+    sameSite: "Lax",
+    path: "/",
+    maxAge: 15 * 60,
+  });
+  setCookie(c, "refresh_token", refreshToken, {
+    httpOnly: true,
+    secure,
+    sameSite: "Lax",
+    path: "/",
+    maxAge: 30 * 24 * 60 * 60,
+  });
+
+  let picture: string | undefined;
+  try {
+    const photos = JSON.parse(profile.photos || "[]");
+    if (Array.isArray(photos) && photos.length > 0) picture = photos[0];
+  } catch {
+    /* ignore malformed photo JSON */
+  }
+
+  const user = {
+    uid,
+    email,
+    name: profile.full_name || "New User",
+    picture,
+    provider,
+    emailVerified: true,
+    createdAt: profile.created_at || nowIso(),
+  };
+
+  return c.json(
+    { ok: true, user, accessToken, refreshToken, hasPassword: Boolean(profile.password_hash) },
+    200,
+    corsHeaders(origin)
+  );
 }
 
 /** Verify a JWT bearer token or cookie for routes that require authentication. */
@@ -108,8 +190,10 @@ export const cookieAuth: MiddlewareHandler<{ Variables: AppVariables }> = async 
 
 export async function handleEmailSend(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const body = (await c.req.json().catch(() => ({}))) as { email?: string };
+  const body = (await c.req.json().catch(() => ({}))) as { email?: string; reset?: unknown; signup?: unknown };
   const email = (body.email || "").trim().toLowerCase();
+  const isReset = body.reset === true;
+  const isSignup = body.signup === true;
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return c.json({ error: "Invalid email" }, 400, corsHeaders(origin));
@@ -120,6 +204,38 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
   const codeHash = hashCode(code);
 
   const db = getDB();
+
+  // A create-account attempt for an existing email must not be allowed to
+  // overwrite that account's password. Send them to sign-in (or reset) instead.
+  if (isSignup && !isReset) {
+    const existing = await db
+      .prepare("SELECT uid FROM profiles WHERE email = ?")
+      .bind(email)
+      .first<{ uid: string }>();
+    if (existing) {
+      return c.json(
+        { error: "An account with this email already exists. Please sign in instead." },
+        409,
+        corsHeaders(origin)
+      );
+    }
+  }
+
+  // Public endpoint: throttle both the mailbox and the source IP so it cannot
+  // be used to spam an address or burn Resend quota.
+  const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("cf-connecting-ip") || "unknown";
+  const [emailLimit, ipLimit] = await Promise.all([
+    checkRateLimit(db, `otp-send:${email}`, 5, 15 * 60_000),
+    checkRateLimit(db, `otp-send-ip:${ip}`, 20, 15 * 60_000),
+  ]);
+  if (!emailLimit.allowed || !ipLimit.allowed) {
+    return c.json(
+      { error: "Too many verification codes requested. Please try again later." },
+      429,
+      { ...corsHeaders(origin), "Retry-After": String(Math.max(30, Math.ceil((Math.max(emailLimit.resetAt, ipLimit.resetAt) - Date.now()) / 1000))) }
+    );
+  }
+
   await db
     .prepare(
       `INSERT INTO otps (email, code_hash, expires_at, attempts, purpose)
@@ -146,10 +262,10 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
         body: JSON.stringify({
           from: OTP_FROM_EMAIL,
           to: [email],
-          subject: "Your Meetzo verification code",
+          subject: isReset ? "Reset your Meetzo password" : "Your Meetzo verification code",
           html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px">
-            <h2 style="margin:0 0 12px">Your Meetzo verification code</h2>
-            <p style="color:#555">Use this code to sign in to Meetzo. It expires in 10 minutes.</p>
+            <h2 style="margin:0 0 12px">${isReset ? "Reset your Meetzo password" : "Your Meetzo verification code"}</h2>
+            <p style="color:#555">${isReset ? "Use this code to choose a new password. It expires in 10 minutes." : "Use this code to sign in to Meetzo. It expires in 10 minutes."}</p>
             <div style="font-size:32px;font-weight:700;letter-spacing:8px;background:#f5f5f5;border-radius:12px;padding:16px;text-align:center">${code}</div>
             <p style="color:#999;font-size:12px;margin-top:16px">If you didn't request this, you can safely ignore this email.</p>
           </div>`,
@@ -187,7 +303,7 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
     );
   }
 
-  return c.json({ ok: true, delivered: "email" }, 200, corsHeaders(origin));
+  return c.json({ ok: true, delivered: "email", purpose: isReset ? "reset" : "login" }, 200, corsHeaders(origin));
 }
 
 export async function handleEmailVerify(c: AppContext): Promise<Response> {
@@ -196,90 +312,231 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
     email?: string;
     code?: string;
     fullName?: string;
+    password?: string;
   };
   const email = (body.email || "").trim().toLowerCase();
   const code = (body.code || "").trim();
+  const password = typeof body.password === "string" ? body.password : "";
 
   if (!email || !code || !/^\d{6}$/.test(code)) {
     return c.json({ error: "Invalid email or verification code" }, 400, corsHeaders(origin));
   }
 
+  // Validate before consuming the code so a weak password does not waste it.
+  if (password) {
+    const passwordError = validatePasswordStrength(password);
+    if (passwordError) {
+      return c.json({ error: passwordError }, 400, corsHeaders(origin));
+    }
+  }
+
   const db = getDB();
-  const otp = await db
-    .prepare("SELECT code_hash, expires_at, attempts FROM otps WHERE email = ?")
+  const otpCheck = await consumeOtp(db, email, code);
+  if (!otpCheck.ok) {
+    return c.json({ error: otpCheck.error }, (otpCheck.status || 400) as 400 | 429, corsHeaders(origin));
+  }
+
+  const now = nowIso();
+  const passwordHash = password ? await hashPassword(password) : null;
+
+  let profile = await db
+    .prepare("SELECT * FROM profiles WHERE email = ?")
     .bind(email)
-    .first<{ code_hash: string; expires_at: string; attempts: number }>();
-
-  if (!otp) {
-    return c.json({ error: "No verification code requested or code expired" }, 400, corsHeaders(origin));
-  }
-
-  if (new Date(otp.expires_at).getTime() < Date.now()) {
-    await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
-    return c.json({ error: "Verification code expired" }, 400, corsHeaders(origin));
-  }
-
-  if (otp.attempts >= 5) {
-    return c.json({ error: "Too many failed attempts. Request a new code." }, 429, corsHeaders(origin));
-  }
-
-  if (hashCode(code) !== otp.code_hash) {
-    await db.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
-    return c.json({ error: "Incorrect verification code" }, 400, corsHeaders(origin));
-  }
-
-  // Delete used OTP
-  await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
-
-  // Find or create profile
-  let profile = await db.prepare("SELECT * FROM profiles WHERE email = ?").bind(email).first<Record<string, any>>();
+    .first<Record<string, any>>();
 
   if (!profile) {
     const uid = crypto.randomUUID();
     const fullName = (body.fullName || "").trim() || "New User";
-    const now = nowIso();
-    await db
-      .prepare(
-        `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified)
-         VALUES (?, ?, ?, ?, ?, 'unverified')`
-      )
-      .bind(uid, email, fullName, now, now)
-      .run();
-
+    if (passwordHash) {
+      await db
+        .prepare(
+          `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified, password_hash, password_updated_at)
+           VALUES (?, ?, ?, ?, ?, 'unverified', ?, ?)`
+        )
+        .bind(uid, email, fullName, now, now, passwordHash, now)
+        .run();
+    } else {
+      await db
+        .prepare(
+          `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified)
+           VALUES (?, ?, ?, ?, ?, 'unverified')`
+        )
+        .bind(uid, email, fullName, now, now)
+        .run();
+    }
     profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first<Record<string, any>>();
+  } else if (passwordHash) {
+    // Signing in with an OTP is also a trusted recovery channel: a user who
+    // controls the mailbox may set or replace their password here.
+    await db
+      .prepare("UPDATE profiles SET password_hash = ?, password_updated_at = ?, updated_at = ? WHERE uid = ?")
+      .bind(passwordHash, now, now, profile.uid)
+      .run();
+    profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(profile.uid).first<Record<string, any>>();
   }
 
-  const uid = profile?.uid || crypto.randomUUID();
-  const accessToken = createAccessToken({ uid, email, provider: "email" });
-  const refreshToken = createRefreshToken(uid);
+  if (!profile) {
+    return c.json({ error: "Could not load your account" }, 500, corsHeaders(origin));
+  }
 
-  // Set httpOnly cookies
-  setCookie(c, "access_token", accessToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "Lax",
-    path: "/",
-    maxAge: 15 * 60,
-  });
+  return issueSession(c, profile);
+}
 
-  setCookie(c, "refresh_token", refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "Lax",
-    path: "/",
-    maxAge: 30 * 24 * 60 * 60,
-  });
+// ---------------------------------------------------------------------------
+// Email + password sign-in
+// ---------------------------------------------------------------------------
 
-  const user = {
-    uid,
-    email,
-    name: profile?.full_name || "New User",
-    provider: "email",
-    emailVerified: true,
-    createdAt: profile?.created_at || nowIso(),
+export async function handlePasswordLogin(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const body = (await c.req.json().catch(() => ({}))) as {
+    email?: string;
+    identifier?: string;
+    password?: string;
   };
+  const identifier = (body.identifier || body.email || "").trim();
+  const password = typeof body.password === "string" ? body.password : "";
 
-  return c.json({ ok: true, user, accessToken, refreshToken }, 200, corsHeaders(origin));
+  if (!identifier || !password || identifier.length > 254 || password.length > 128) {
+    return c.json({ error: "Email and password are required." }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  const normalized = identifier.toLowerCase();
+  const rate = await checkRateLimit(db, `pwd-login:${normalized}`, 10, 15 * 60_000, true);
+  if (!rate.allowed) {
+    return c.json({ error: "Too many attempts. Try again later." }, 429, corsHeaders(origin));
+  }
+
+  const byEmail = normalized.includes("@");
+  const profile = byEmail
+    ? await db.prepare("SELECT * FROM profiles WHERE email = ?").bind(normalized).first<Record<string, any>>()
+    : await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(identifier).first<Record<string, any>>();
+
+  // Same generic message and comparable timing for unknown accounts and
+  // accounts that only use Google/OTP, to avoid account enumeration.
+  if (!profile?.password_hash) {
+    await burnPasswordCheck(password);
+    return c.json({ error: "Invalid email or password." }, 401, corsHeaders(origin));
+  }
+
+  const valid = await verifyPassword(password, profile.password_hash);
+  if (!valid) {
+    return c.json({ error: "Invalid email or password." }, 401, corsHeaders(origin));
+  }
+
+  return issueSession(c, profile);
+}
+
+// ---------------------------------------------------------------------------
+// Forgot password: email OTP + new password
+// ---------------------------------------------------------------------------
+
+export async function handlePasswordReset(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const body = (await c.req.json().catch(() => ({}))) as {
+    email?: string;
+    code?: string;
+    password?: string;
+  };
+  const email = (body.email || "").trim().toLowerCase();
+  const code = (body.code || "").trim();
+  const password = typeof body.password === "string" ? body.password : "";
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
+    return c.json({ error: "Invalid email or verification code" }, 400, corsHeaders(origin));
+  }
+  const passwordError = validatePasswordStrength(password);
+  if (passwordError) {
+    return c.json({ error: passwordError }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  const rate = await checkRateLimit(db, `pwd-reset:${email}`, 10, 60 * 60_000, true);
+  if (!rate.allowed) {
+    return c.json({ error: "Too many attempts. Try again later." }, 429, corsHeaders(origin));
+  }
+
+  const otpCheck = await consumeOtp(db, email, code);
+  if (!otpCheck.ok) {
+    return c.json({ error: otpCheck.error }, (otpCheck.status || 400) as 400 | 429, corsHeaders(origin));
+  }
+
+  const existing = await db
+    .prepare("SELECT * FROM profiles WHERE email = ?")
+    .bind(email)
+    .first<Record<string, any>>();
+  if (!existing) {
+    return c.json({ error: "No account found for this email." }, 404, corsHeaders(origin));
+  }
+
+  const now = nowIso();
+  const passwordHash = await hashPassword(password);
+  await db
+    .prepare("UPDATE profiles SET password_hash = ?, password_updated_at = ?, updated_at = ? WHERE uid = ?")
+    .bind(passwordHash, now, now, existing.uid)
+    .run();
+
+  const profile = await db
+    .prepare("SELECT * FROM profiles WHERE uid = ?")
+    .bind(existing.uid)
+    .first<Record<string, any>>();
+  return issueSession(c, profile || existing);
+}
+
+/** Changes the password of the signed-in user (settings → change password). */
+export async function handlePasswordChange(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const user = c.get("user");
+  if (!user) {
+    return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+  }
+
+  const body = (await c.req.json().catch(() => ({}))) as {
+    currentPassword?: string;
+    newPassword?: string;
+  };
+  const current = typeof body.currentPassword === "string" ? body.currentPassword : "";
+  const next = typeof body.newPassword === "string" ? body.newPassword : "";
+
+  const passwordError = validatePasswordStrength(next);
+  if (passwordError) {
+    return c.json({ error: passwordError }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  const rate = await checkRateLimit(db, `pwd-change:${user.uid}`, 10, 60 * 60_000, true);
+  if (!rate.allowed) {
+    return c.json({ error: "Too many attempts. Try again later." }, 429, corsHeaders(origin));
+  }
+
+  const profile = await db
+    .prepare("SELECT * FROM profiles WHERE uid = ?")
+    .bind(user.uid)
+    .first<Record<string, any>>();
+  if (!profile) {
+    return c.json({ error: "Account not found" }, 404, corsHeaders(origin));
+  }
+
+  // Accounts created with Google or OTP-only have no password yet; they may
+  // set one from settings. Accounts with a password must prove possession.
+  if (profile.password_hash) {
+    if (!current) {
+      return c.json({ error: "Enter your current password." }, 400, corsHeaders(origin));
+    }
+    const valid = await verifyPassword(current, profile.password_hash);
+    if (!valid) {
+      return c.json({ error: "Current password is incorrect.", code: "wrong_password" }, 401, corsHeaders(origin));
+    }
+  }
+
+  const now = nowIso();
+  const passwordHash = await hashPassword(next);
+  await db
+    .prepare("UPDATE profiles SET password_hash = ?, password_updated_at = ?, updated_at = ? WHERE uid = ?")
+    .bind(passwordHash, now, now, user.uid)
+    .run();
+
+  return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
 export async function handleAuthMe(c: AppContext): Promise<Response> {
@@ -372,23 +629,43 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
   }
 
   if (!accessToken) {
-    const refreshToken = getCookie(c, "refresh_token");
+    // Native clients cannot rely on the httpOnly refresh cookie, so they send
+    // the refresh token in the body (POST) or `x-refresh-token` header.
+    let bodyRefreshToken = "";
+    if (c.req.method === "POST") {
+      const body = await c.req.json().catch(() => ({})) as { refreshToken?: unknown };
+      if (typeof body.refreshToken === "string") bodyRefreshToken = body.refreshToken;
+    }
+    const refreshToken = c.req.header("x-refresh-token")
+      || bodyRefreshToken
+      || getCookie(c, "refresh_token");
+
     if (refreshToken) {
       const refreshed = await verifyRefreshToken(refreshToken);
       if (refreshed) {
         const db = getDB();
         const profile = await db.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string }>();
         if (profile) {
-          accessToken = createAccessToken({ uid: profile.uid, email: profile.email });
-          setCookie(c, "access_token", accessToken, {
+          const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email });
+          const newRefreshToken = createRefreshToken(profile.uid);
+          setCookie(c, "access_token", newAccessToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
             sameSite: "Lax",
             path: "/",
             maxAge: 15 * 60,
           });
+          setCookie(c, "refresh_token", newRefreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "Lax",
+            path: "/",
+            maxAge: 30 * 24 * 60 * 60,
+          });
+          return c.json({ accessToken: newAccessToken, refreshToken: newRefreshToken }, 200, corsHeaders(origin));
         }
       }
+      return c.json({ accessToken: null }, 401, corsHeaders(origin));
     }
   }
 
@@ -446,6 +723,74 @@ export async function handleGoogle(c: AppContext): Promise<Response> {
     return c.json({ url }, 200, corsHeaders(origin));
   }
   return c.redirect(url);
+}
+
+export async function handleGoogleNative(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const body = (await c.req.json().catch(() => ({}))) as { idToken?: string; fullName?: string };
+  const idToken = typeof body.idToken === "string" ? body.idToken : "";
+
+  if (!idToken) {
+    return c.json({ error: "Google credential required" }, 400, corsHeaders(origin));
+  }
+
+  let decoded: { uid: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
+  try {
+    const auth = await getAdminAuth("google-native");
+    decoded = await auth.verifyIdToken(idToken, true);
+  } catch (err) {
+    console.error("Native Google token verification failed:", err);
+    return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
+  }
+
+  const email = (decoded.email || "").trim().toLowerCase();
+  if (!email || decoded.email_verified === false) {
+    return c.json({ error: "Google account email is not verified" }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  const now = nowIso();
+  let profile = await db.prepare("SELECT * FROM profiles WHERE email = ?").bind(email).first<Record<string, any>>();
+
+  if (!profile) {
+    const uid = decoded.uid || crypto.randomUUID();
+    const name = (body.fullName || decoded.name || "Meetzo User").trim().slice(0, 80);
+    const photos = decoded.picture ? JSON.stringify([decoded.picture]) : "[]";
+    await db.prepare(
+      `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified)
+       VALUES (?, ?, ?, ?, 'google', ?, ?, 'unverified')`
+    ).bind(uid, email, name, photos, now, now).run();
+    profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first<Record<string, any>>();
+  } else if (profile.provider !== "google") {
+    // Link the existing email account to Google without changing its uid.
+    await db.prepare("UPDATE profiles SET provider = 'google', updated_at = ? WHERE uid = ?").bind(now, profile.uid).run();
+    profile.provider = "google";
+  }
+
+  if (!profile) {
+    return c.json({ error: "Could not create account" }, 500, corsHeaders(origin));
+  }
+
+  const accessToken = createAccessToken({ uid: profile.uid, email, provider: "google" });
+  const refreshToken = createRefreshToken(profile.uid);
+
+  let picture: string | undefined;
+  try {
+    const photos = profile.photos ? JSON.parse(profile.photos) : [];
+    if (Array.isArray(photos) && photos[0]) picture = photos[0];
+  } catch { /* ignore malformed photo json */ }
+
+  const user = {
+    uid: profile.uid,
+    email,
+    name: profile.full_name || "Meetzo User",
+    picture,
+    emailVerified: true,
+    provider: "google",
+    createdAt: profile.created_at || now,
+  };
+
+  return c.json({ ok: true, user, accessToken, refreshToken }, 200, corsHeaders(origin));
 }
 
 export async function handleGoogleCallback(c: AppContext): Promise<Response> {
