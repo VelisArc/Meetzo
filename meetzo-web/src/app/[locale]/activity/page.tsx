@@ -98,13 +98,13 @@ export default function ActivityPage() {
           getCompliments(),
         ]);
 
-        const allLikes = allLikesRaw.filter((like: any, i: number, arr: any[]) => arr.findIndex((l: any) => l.fromUid === like.fromUid) === i);
+        const allLikes = allLikesRaw.filter((like, i: number, arr) => arr.findIndex((l) => l.fromUid === like.fromUid) === i);
 
         const neededUids = new Set<string>();
-        allLikes.forEach((l: any) => neededUids.add(l.fromUid));
-        (viewRows as any[]).forEach((v: any) => { if (v.viewerUid && user && v.viewerUid !== user.uid) neededUids.add(v.viewerUid); });
-        (complimentRows as any[]).forEach((c: any) => neededUids.add(c.fromUid));
-        (complimentRows as any[]).forEach((c: any) => neededUids.add(c.toUid));
+        allLikes.forEach((l) => neededUids.add(l.fromUid));
+        viewRows.forEach((v) => { if (v.viewerUid && user && v.viewerUid !== user.uid) neededUids.add(v.viewerUid); });
+        complimentRows.forEach((c) => neededUids.add(c.fromUid));
+        complimentRows.forEach((c) => neededUids.add(c.toUid));
 
         const profilesArray = await Promise.all(Array.from(neededUids).map(async (uid) => {
           const p = await getProfile(uid, true);

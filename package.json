@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "npm run dev --prefix meetzo-web",
     "build": "npm run build --prefix meetzo-web",
+    "build:pages": "npm --prefix meetzo-mobile install && npm --prefix meetzo-mobile run build",
     "start": "npm run start --prefix meetzo-web",
     "cleanup:storage": "npm --prefix meetzo-web run cleanup:storage",
     "cleanup:storage:confirm": "npm --prefix meetzo-web run cleanup:storage:confirm",
