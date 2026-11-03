@@ -222,13 +222,19 @@ export async function handleMatchPartners(c: Context): Promise<Response> {
   if (!uid) return c.json({ partners: [] });
 
   const db = getDB();
+  // match_participants is normalized membership — one (uid, match_id) row per
+  // participant — so the partner comes from a self-join on match_id. The old
+  // query treated it as a (u1, u2) pair table, which failed with
+  // "no such column: u1" and silently returned an empty partner list: presence
+  // updates never reached anyone on the WebSocket side.
   const rows = await db.prepare(`
-    SELECT u2 AS partner FROM match_participants WHERE u1 = ?
-    UNION
-    SELECT u1 FROM match_participants WHERE u2 = ?
+    SELECT DISTINCT other.uid AS partner
+    FROM match_participants me
+    JOIN match_participants other ON other.match_id = me.match_id
+    WHERE me.uid = ? AND other.uid != ?
   `).bind(uid, uid).all<{ partner: string }>();
 
-  return c.json({ partners: rows.results?.map((r) => r.partner) || [] });
+  return c.json({ partners: rows.results?.map((r) => r.partner).filter(Boolean) || [] });
 }
 
 // ---------------------------------------------------------------------------
@@ -352,44 +358,128 @@ export async function handleTelegramUnlink(c: Context): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// /api/internal/telegram-queue (POST, GET, /delivered POST)
+// /api/internal/telegram-queue (POST) + /telegram-pending (GET)
+// /api/internal/telegram-{queue,pending}/delivered (POST)
+//
+// telegram_messages (migration 0012) stores one row per offline in-bot chat
+// message: the recipient is the one who has not opened the bot yet, and the
+// row is removed once it has been delivered. The queue handlers used to read a
+// (uid, payload) blob schema that has never existed in any migration, so every
+// queue write threw and the bot's "chat while away" feature silently lost
+// messages.
 // ---------------------------------------------------------------------------
+interface TelegramMessageRow {
+  id: number;
+  match_id: string;
+  sender_uid: string;
+  sender_name: string;
+  sender_chat_id: number | null;
+  message_id: number | null;
+  text: string;
+  has_photo: number;
+  created_at: string;
+}
+
+/** Maps a stored row to the camelCase shape `telegramAccount.ts` consumes. */
+function toQueuedChatMessage(row: TelegramMessageRow) {
+  return {
+    id: row.id,
+    matchId: row.match_id,
+    senderUid: row.sender_uid,
+    senderName: row.sender_name,
+    senderChatId: row.sender_chat_id,
+    messageId: row.message_id,
+    text: row.text,
+    hasPhoto: row.has_photo === 1,
+    createdAt: row.created_at,
+  };
+}
+
+async function queueTelegramMessage(c: Context): Promise<Response> {
+  const body = await c.req.json().catch(() => ({})) as {
+    matchId?: string; senderUid?: string; senderName?: string; recipientUid?: string;
+    senderChatId?: number; messageId?: number; text?: string; hasPhoto?: boolean;
+  };
+
+  const recipientUid = typeof body.recipientUid === "string" ? body.recipientUid.trim() : "";
+  if (!recipientUid) return c.json({ error: "recipientUid required" }, 400);
+
+  const text = typeof body.text === "string" ? body.text.slice(0, 4000) : "";
+  const hasPhoto = Boolean(body.hasPhoto);
+  if (!text.trim() && !hasPhoto) return c.json({ error: "text or photo required" }, 400);
+
+  const senderChatId = Number.isFinite(Number(body.senderChatId)) ? Number(body.senderChatId) : null;
+  const messageId = Number.isFinite(Number(body.messageId)) ? Number(body.messageId) : null;
+
+  const row = await getDB()
+    .prepare(`
+      INSERT INTO telegram_messages
+        (match_id, sender_uid, sender_name, recipient_uid, sender_chat_id, message_id, text, has_photo, delivered)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `)
+    .bind(
+      String(body.matchId || "").slice(0, 120),
+      String(body.senderUid || "").slice(0, 120),
+      String(body.senderName || "").slice(0, 200),
+      recipientUid,
+      senderChatId,
+      messageId,
+      text,
+      hasPhoto ? 1 : 0,
+    )
+    .run();
+
+  return c.json({ ok: true, id: Number(row.meta?.last_row_id ?? 0) });
+}
+
+async function getPendingTelegramMessages(c: Context): Promise<Response> {
+  const uid = new URL(c.req.url).searchParams.get("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const rows = await getDB()
+    .prepare(`
+      SELECT id, match_id, sender_uid, sender_name, sender_chat_id, message_id, text, has_photo, created_at
+      FROM telegram_messages
+      WHERE recipient_uid = ? AND delivered = 0
+      ORDER BY created_at ASC
+      LIMIT 50
+    `)
+    .bind(uid)
+    .all<TelegramMessageRow>();
+
+  return c.json((rows.results || []).map(toQueuedChatMessage));
+}
+
+async function markTelegramMessagesDelivered(c: Context): Promise<Response> {
+  const body = await c.req.json().catch(() => ({})) as { ids?: number[] };
+  const ids = Array.isArray(body.ids)
+    ? body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 200)
+    : [];
+
+  if (ids.length) {
+    await getDB()
+      .prepare(`DELETE FROM telegram_messages WHERE id IN (${ids.map(() => "?").join(",")})`)
+      .bind(...ids)
+      .run();
+  }
+
+  return c.json({ ok: true });
+}
+
 export async function handleTelegramQueue(c: Context): Promise<Response> {
   if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
 
-  const method = c.req.method;
-  const db = getDB();
-  const url = new URL(c.req.url);
+  if (c.req.method === "POST") return queueTelegramMessage(c);
+  if (c.req.method === "GET") return getPendingTelegramMessages(c);
 
-  if (method === "POST" && url.pathname.endsWith("/delivered")) {
-    const body = await c.req.json().catch(() => ({})) as { ids?: number[] };
-    if (Array.isArray(body.ids) && body.ids.length) {
-      await db.prepare(`DELETE FROM telegram_messages WHERE id IN (${body.ids.map(() => "?").join(",")})`).bind(...body.ids).run();
-    }
-    return c.json({ ok: true });
-  }
+  return c.json({ error: "Method not allowed" }, 405);
+}
 
-  if (method === "POST") {
-    const body = await c.req.json().catch(() => ({})) as { uid?: string; message?: any };
-    const uid = body.uid;
-    if (!uid || !body.message) return c.json({ error: "uid and message required" }, 400);
+export async function handleTelegramPending(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
 
-    await db.prepare(`
-      INSERT INTO telegram_messages (uid, payload, delivered)
-      VALUES (?, ?, 0)
-    `).bind(uid, JSON.stringify(body.message)).run();
-
-    return c.json({ ok: true });
-  }
-
-  if (method === "GET") {
-    const uid = url.searchParams.get("uid");
-    if (!uid) return c.json({ error: "uid required" }, 400);
-
-    const rows = await db.prepare("SELECT id, payload FROM telegram_messages WHERE uid = ? AND delivered = 0 ORDER BY created_at LIMIT 50").bind(uid).all<{ id: number; payload: string }>();
-
-    return c.json(rows.results?.map((r) => ({ id: r.id, message: JSON.parse(r.payload) })) || []);
-  }
+  if (c.req.method === "GET") return getPendingTelegramMessages(c);
+  if (c.req.method === "POST") return markTelegramMessagesDelivered(c);
 
   return c.json({ error: "Method not allowed" }, 405);
 }
@@ -967,10 +1057,12 @@ export function registerInternalRoutes(app: any): void {
   // Telegram unlink
   app.post("/api/internal/telegram-unlink", handleTelegramUnlink);
 
-  // Telegram queue
+  // Telegram offline chat queue
   app.post("/api/internal/telegram-queue", handleTelegramQueue);
   app.get("/api/internal/telegram-queue", handleTelegramQueue);
-  app.post("/api/internal/telegram-queue/delivered", handleTelegramQueue);
+  app.post("/api/internal/telegram-queue/delivered", handleTelegramPending);
+  app.get("/api/internal/telegram-pending", handleTelegramPending);
+  app.post("/api/internal/telegram-pending/delivered", handleTelegramPending);
 
   // Telegram state
   app.get("/api/internal/telegram-state", handleTelegramState);

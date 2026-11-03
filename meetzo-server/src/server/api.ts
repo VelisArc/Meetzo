@@ -1,5 +1,6 @@
 import { Context } from "hono";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal } from "./env.js";
 import { config } from "../config.js";
@@ -36,6 +37,21 @@ function parseJsonArray(val: string | null): string[] {
 const PROFILE_JSON_FIELDS = ["interests", "photos", "languages", "favorites"] as const;
 
 /**
+ * `profiles` has no country column — location is stored as "City, Country" (or
+ * a bare country, which is all the validator accepts) — yet both clients read
+ * `profile.country` to seed the FilterSheet "Nearby" mode. Without this the
+ * field was always undefined and every user's nearby search silently fell back
+ * to the caller's hardcoded default country.
+ */
+function countryFromLocation(location: unknown): string {
+  const raw = typeof location === "string" ? location.trim() : "";
+  if (!raw) return "";
+  const tail = raw.includes(",") ? raw.slice(raw.lastIndexOf(",") + 1) : raw;
+  const name = tail.trim();
+  return COUNTRY_SET.has(name) ? name : "";
+}
+
+/**
  * Maps a raw D1/SQLite profile row to the client's `UserProfile` shape.
  * Sensitive contact/credential columns are only exposed to the owner (or a
  * console admin) — other users get the public profile only, so an unauthenticated
@@ -61,6 +77,7 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     bio: row.bio ?? "",
     location: row.location ?? "",
     city: row.city ?? "",
+    country: countryFromLocation(row.location),
     latitude: row.latitude ?? null,
     longitude: row.longitude ?? null,
     height: row.height ?? null,
@@ -203,14 +220,65 @@ export async function handleProfile(c: AppContext): Promise<Response> {
 
       if (!PROFILE_COLUMNS.has(sk) || FORBIDDEN_PROFILE_WRITE_COLUMNS.has(sk)) continue;
 
-      if (sk === "location") {
-        if (typeof v !== "string" || !COUNTRY_SET.has(v.trim())) continue;
+      // The client sends these as JS arrays/objects. better-sqlite3 only binds
+      // primitives, so binding them raw threw and every profile save that
+      // touched photos/interests/languages/notification prefs failed with 500.
+      if (sk === "interests" || sk === "photos" || sk === "languages" || sk === "favorites") {
+        if (!Array.isArray(v)) continue;
+        const values = v.filter((item): item is string => typeof item === "string" && item.length > 0 && item.length < 2000).slice(0, 30);
         updates.push(`${sk} = ?`);
-        params.push(v.trim());
+        params.push(JSON.stringify(values));
         continue;
       }
 
-      if (sk === "verified" && v === "verified") continue;
+      if (sk === "notification_prefs") {
+        if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
+        updates.push(`${sk} = ?`);
+        params.push(JSON.stringify(v).slice(0, 4000));
+        continue;
+      }
+
+      if (sk === "public_key") {
+        if (typeof v !== "string" || v.length < 20 || v.length > 8000) continue;
+        updates.push(`${sk} = ?`);
+        params.push(v);
+        continue;
+      }
+
+      if (sk === "location") {
+        if (typeof v !== "string") continue;
+        const value = v.trim().slice(0, 120);
+        // Accept both a bare country and the "City, Country" form the
+        // onboarding/profile pages write — the old check only allowed the
+        // exact country name, so every city-qualified location was dropped.
+        const country = value.includes(",")
+          ? value.slice(value.lastIndexOf(",") + 1).trim()
+          : value;
+        if (!COUNTRY_SET.has(country)) continue;
+        updates.push(`${sk} = ?`);
+        params.push(value);
+        continue;
+      }
+
+      // Verification state is admin-owned. The owner may only push their own
+      // account into the review queue after uploading a selfie — granting or
+      // clearing the badge has to stay with /api/admin moderation, otherwise
+      // anyone could self-verify by POSTing `verified: "verified"`.
+      if (sk === "verified") {
+        if (v !== "pending") continue;
+        updates.push(`${sk} = ?`);
+        params.push("pending");
+        continue;
+      }
+
+      if (sk === "verified_photo_url") {
+        if (typeof v !== "string") continue;
+        const selfie = v.trim();
+        if (!/^https:\/\//i.test(selfie) || selfie.length > 600) continue;
+        updates.push(`${sk} = ?`);
+        params.push(selfie);
+        continue;
+      }
       if (sk === "push_subscription") {
         if (typeof v !== "string" || v.length > 4000) continue;
         try {
@@ -361,8 +429,168 @@ export async function handleChatUpload(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// /api/discover (GET)
+// /api/discover (GET) + /api/discover/daily-picks (GET)
 // ---------------------------------------------------------------------------
+
+interface DiscoverViewer {
+  gender: string | null;
+  looking_for: string | null;
+  age_min: number | null;
+  age_max: number | null;
+  location: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+/** Columns a FilterSheet preference tag (`column:value`) may target. */
+const DISCOVER_PREFERENCE_COLUMNS = new Set([
+  "kids", "drinking", "smoking", "exercise", "diet", "chronotype",
+  "education", "religion", "politics", "ethnicity", "languages", "zodiac",
+]);
+
+/** Escapes `%`/`_` so user-supplied text cannot widen a LIKE pattern. */
+function likeEscape(value: string): string {
+  return value.replace(/[\\%_]/g, (m) => `\\${m}`);
+}
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (v: number) => (v * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * 6371 * Math.asin(Math.sqrt(a)) * 10) / 10;
+}
+
+/**
+ * Builds the WHERE clause shared by the deck and daily picks.
+ *
+ * The client sends its own filter state (gender, age range, distance, country,
+ * verified-only, `column:value` preference tags); the stored profile values are
+ * only the fallback when a filter is absent. Previously the endpoint ignored
+ * every client filter, so changing filters in the UI had no effect.
+ */
+function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
+  conditions: string[];
+  params: unknown[];
+  maxDistanceKm: number | null;
+} {
+  const conditions: string[] = ["p.uid != ?", "p.incognito = 0", "p.moderation_status = 'clear'"];
+  const params: unknown[] = [uid];
+
+  const requestedGender = (url.searchParams.get("gender") || "").trim();
+  const gender = ["woman", "man", "non_binary"].includes(requestedGender)
+    ? requestedGender
+    : me.looking_for && me.looking_for !== "everyone"
+      ? me.looking_for
+      : null;
+  if (gender) {
+    conditions.push("p.gender = ?");
+    params.push(gender);
+  }
+
+  const num = (key: string): number | null => {
+    const raw = url.searchParams.get(key);
+    if (raw === null || raw.trim() === "") return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  };
+
+  const minAge = num("minAge") ?? me.age_min;
+  const maxAge = num("maxAge") ?? me.age_max;
+  if (typeof minAge === "number" && typeof maxAge === "number") {
+    conditions.push("p.age BETWEEN ? AND ?");
+    params.push(minAge, maxAge);
+  }
+
+  if (url.searchParams.get("verifiedOnly") === "true") {
+    conditions.push("p.verified = 'verified'");
+  }
+  if (url.searchParams.get("hasPhotos") === "true") {
+    conditions.push("COALESCE(p.photos, '[]') NOT IN ('', '[]')");
+  }
+
+  const education = (url.searchParams.get("education") || "").trim();
+  if (education) {
+    conditions.push("p.education = ?");
+    params.push(education);
+  }
+
+  // `country`/`countries` live inside `location`, which handleProfile stores
+  // either as a bare country or as "City, Country". A substring LIKE
+  // cross-selected unrelated countries (filtering "Guinea" also returned
+  // "Equatorial Guinea" and "Papua New Guinea"), so match the country part
+  // exactly: whole value, or the suffix after the last comma.
+  const countries = [
+    (url.searchParams.get("country") || "").trim(),
+    ...(url.searchParams.get("countries") || "").split(",").map((v) => v.trim()),
+  ].filter(Boolean).slice(0, 20);
+  if (countries.length > 0) {
+    const perCountry = countries.map(() => "(p.location = ? OR p.location LIKE ? ESCAPE '\\' OR p.location LIKE ? ESCAPE '\\')").join(" OR ");
+    conditions.push(`(${perCountry})`);
+    for (const country of countries) {
+      const escaped = likeEscape(country);
+      params.push(country, `%, ${escaped}`, `%,${escaped}`);
+    }
+  }
+
+  // Preferences: OR within one column, AND across columns.
+  const byColumn = new Map<string, string[]>();
+  for (const tag of (url.searchParams.get("preferences") || "").split(",")) {
+    const [column, ...rest] = tag.split(":");
+    const value = rest.join(":").trim();
+    if (!column || !value || !DISCOVER_PREFERENCE_COLUMNS.has(column)) continue;
+    if (!/^[a-z0-9_]+$/i.test(value)) continue;
+    const list = byColumn.get(column) || [];
+    if (!list.includes(value)) list.push(value);
+    byColumn.set(column, list);
+  }
+  for (const [column, values] of byColumn) {
+    if (column === "languages") {
+      conditions.push(`(${values.map(() => "p.languages LIKE ? ESCAPE '\\'").join(" OR ")})`);
+      for (const value of values) params.push(`%"${likeEscape(value)}"%`);
+    } else {
+      conditions.push(`p.${column} IN (${values.map(() => "?").join(", ")})`);
+      params.push(...values);
+    }
+  }
+
+  // Exclude already swiped and blocked (either direction).
+  conditions.push("p.uid NOT IN (SELECT target_uid FROM swipes WHERE swiper_uid = ?)");
+  params.push(uid);
+  conditions.push("p.uid NOT IN (SELECT blocked_uid FROM blocks WHERE blocker_uid = ?)");
+  params.push(uid);
+  conditions.push("p.uid NOT IN (SELECT blocker_uid FROM blocks WHERE blocked_uid = ?)");
+  params.push(uid);
+
+  // Distance is applied in JS (haversine) because SQLite has no trig functions;
+  // callers fetch extra candidates so filtering before LIMIT still fills the deck.
+  const rawDistance = num("maxDistanceKm");
+  const maxDistanceKm = rawDistance && rawDistance > 0 && rawDistance < 20000 ? rawDistance : null;
+  if (maxDistanceKm !== null) {
+    conditions.push("p.latitude IS NOT NULL AND p.longitude IS NOT NULL");
+  }
+
+  return { conditions, params, maxDistanceKm };
+}
+
+function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
+  const profile = mapProfileRow(row as Record<string, any>, false);
+  // The deck sorts boosted profiles first; expose the flag even for non-owners.
+  profile.boostActive = Boolean(row.boost_active);
+  profile.incognito = false;
+  const lat = row.latitude as number | null;
+  const lon = row.longitude as number | null;
+  if (
+    typeof me.latitude === "number" && typeof me.longitude === "number" &&
+    typeof lat === "number" && typeof lon === "number"
+  ) {
+    profile.distanceKm = haversineKm(me.latitude, me.longitude, lat, lon);
+  }
+  return profile;
+}
+
 export async function handleDiscover(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
   if (!auth) return c.json({ error: "Unauthorized" }, 401);
@@ -377,49 +605,87 @@ export async function handleDiscover(c: AppContext): Promise<Response> {
   const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "20"), 1), 50);
   const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
 
-  const me = await db.prepare("SELECT gender, looking_for, age_min, age_max, location, latitude, longitude FROM profiles WHERE uid = ?").bind(auth.uid).first<{
-    gender: string; looking_for: string; age_min: number; age_max: number; location: string; latitude: number; longitude: number
-  }>();
+  const me = await db.prepare(
+    "SELECT gender, looking_for, age_min, age_max, location, latitude, longitude FROM profiles WHERE uid = ?"
+  ).bind(auth.uid).first<DiscoverViewer>();
 
-  if (!me) return c.json({ profiles: [] });
+  if (!me) return c.json([], 200, corsHeaders(origin));
 
-  const conditions: string[] = ["p.uid != ?", "p.incognito = 0", "p.moderation_status = 'clear'"];
-  const params: unknown[] = [auth.uid];
+  const { conditions, params, maxDistanceKm } = buildDiscoverFilters(url, me, auth.uid);
+  const fetchLimit = maxDistanceKm !== null
+    ? Math.min(Math.max((limit + offset) * 3, 60), 200)
+    : limit;
+  const fetchOffset = maxDistanceKm !== null ? 0 : offset;
 
-  if (me.looking_for !== "everyone") {
-    conditions.push("p.gender = ?");
-    params.push(me.looking_for);
-  }
-  conditions.push("p.age BETWEEN ? AND ?");
-  params.push(me.age_min, me.age_max);
-
-  // Exclude already swiped
-  conditions.push(`p.uid NOT IN (SELECT target_uid FROM swipes WHERE swiper_uid = ?)`);
-  params.push(auth.uid);
-  conditions.push(`p.uid NOT IN (SELECT blocked_uid FROM blocks WHERE blocker_uid = ?)`);
-  params.push(auth.uid);
-  conditions.push(`p.uid NOT IN (SELECT blocker_uid FROM blocks WHERE blocked_uid = ?)`);
-  params.push(auth.uid);
-
-  const query = `
-    SELECT p.uid, p.full_name, p.age, p.gender, p.bio, p.city, p.location, p.photos, p.verified, p.verified_photo
+  const rows = await db.prepare(`
+    SELECT p.*
     FROM profiles p
     WHERE ${conditions.join(" AND ")}
     ORDER BY p.boost_active DESC, p.last_seen_at DESC
     LIMIT ? OFFSET ?
-  `;
-  params.push(limit, offset);
+  `).bind(...params, fetchLimit, fetchOffset).all<Record<string, unknown>>();
 
-  const rows = await db.prepare(query).bind(...params).all<{
-    uid: string; full_name: string; age: number; gender: string; bio: string; city: string; location: string; photos: string; verified: string; verified_photo: number
-  }>();
+  let profiles = (rows.results || []).map((row) => mapDiscoverRow(row, me));
 
-  const profiles = rows.results?.map((r) => ({
-    ...r,
-    photos: JSON.parse(r.photos || "[]"),
-  })) || [];
+  if (maxDistanceKm !== null) {
+    profiles = profiles
+      .filter((p) => typeof p.distanceKm === "number" && p.distanceKm <= maxDistanceKm)
+      .slice(offset, offset + limit);
+  }
 
-  return c.json({ profiles }, 200, corsHeaders(origin));
+  // The clients read this endpoint as a bare array (`as UserProfile[]`).
+  return c.json(profiles, 200, corsHeaders(origin));
+}
+
+export async function handleDailyPicks(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+
+  const origin = c.req.header("origin");
+  const db = getDB();
+
+  const rl = await checkRateLimit(db, `daily-picks:${auth.uid}`, 60, 60_000);
+  if (!rl.allowed) return c.json({ error: "Too many requests" }, 429, { ...corsHeaders(origin), "Retry-After": "60" });
+
+  const url = new URL(c.req.url);
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "10"), 1), 50);
+  const date = new Date().toISOString().slice(0, 10);
+
+  const me = await db.prepare(
+    "SELECT gender, looking_for, age_min, age_max, location, latitude, longitude FROM profiles WHERE uid = ?"
+  ).bind(auth.uid).first<DiscoverViewer>();
+
+  if (!me) return c.json({ date, picks: [] }, 200, corsHeaders(origin));
+
+  const { conditions, params } = buildDiscoverFilters(url, me, auth.uid);
+
+  // Highest-intent first: people who already liked the viewer.
+  const likedMe = await db.prepare(`
+    SELECT p.*
+    FROM profiles p
+    WHERE ${conditions.join(" AND ")}
+      AND p.uid IN (SELECT from_uid FROM likes WHERE to_uid = ?)
+    ORDER BY p.boost_active DESC, p.last_seen_at DESC
+    LIMIT ?
+  `).bind(...params, auth.uid, limit).all<Record<string, unknown>>();
+
+  const picks = (likedMe.results || []).map((row) => mapDiscoverRow(row, me));
+
+  if (picks.length < limit) {
+    const exclude = [auth.uid, ...picks.map((p) => p.uid)];
+    const fill = await db.prepare(`
+      SELECT p.*
+      FROM profiles p
+      WHERE ${conditions.join(" AND ")}
+        AND p.uid NOT IN (${exclude.map(() => "?").join(", ")})
+      ORDER BY p.boost_active DESC, p.last_seen_at DESC
+      LIMIT ?
+    `).bind(...params, ...exclude, limit - picks.length).all<Record<string, unknown>>();
+
+    for (const row of fill.results || []) picks.push(mapDiscoverRow(row, me));
+  }
+
+  return c.json({ date, picks }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -540,7 +806,22 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     }
   }
 
-  return c.json({ match, matchId, spentSuperLike }, 200, corsHeaders(origin));
+  // The deck reads `matched` (to open the match modal and play the sound) plus
+  // the live quota counters; returning only `match` left both apps showing
+  // "no match" even when one had just been created. `match` is kept as an alias.
+  const remaining = await db
+    .prepare("SELECT likes_remaining, super_likes_remaining FROM profiles WHERE uid = ?")
+    .bind(auth.uid)
+    .first<{ likes_remaining: number | null; super_likes_remaining: number | null }>();
+
+  return c.json({
+    matched: match,
+    match,
+    matchId,
+    spentSuperLike,
+    likesRemaining: Number(remaining?.likes_remaining ?? 0),
+    superLikesRemaining: Number(remaining?.super_likes_remaining ?? 0),
+  }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -553,29 +834,58 @@ export async function handleCompliment(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const db = getDB();
 
-  const body = await c.req.json().catch(() => ({})) as { targetUid?: string; message?: string };
-  const targetUid = body.targetUid;
-  const message = body.message?.slice(0, 500);
+  // Both apps post `{ targetUid, text }`; the older `message` key is still
+  // accepted. Reading only `message` made every compliment fail with 400.
+  const body = await c.req.json().catch(() => ({})) as { targetUid?: string; text?: string; message?: string };
+  const targetUid = typeof body.targetUid === "string" ? body.targetUid.trim() : "";
+  const rawText = typeof body.text === "string" ? body.text : typeof body.message === "string" ? body.message : "";
+  const message = rawText.trim().slice(0, 500);
 
   if (!targetUid || !message) return c.json({ error: "Invalid request" }, 400, corsHeaders(origin));
+  if (targetUid === auth.uid) return c.json({ error: "Cannot compliment yourself" }, 400, corsHeaders(origin));
 
-  const profile = await db.prepare("SELECT compliments_remaining, plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first();
+  const rl = await checkRateLimit(db, `compliment:${auth.uid}`, 20, 3_600_000);
+  if (!rl.allowed) return c.json({ error: "Too many compliments" }, 429, { ...corsHeaders(origin), "Retry-After": "3600" });
+
+  const target = await db
+    .prepare("SELECT uid FROM profiles WHERE uid = ? AND moderation_status = 'clear'")
+    .bind(targetUid)
+    .first<{ uid: string }>();
+  if (!target) return c.json({ error: "User not found" }, 404, corsHeaders(origin));
+
+  const blocked = await db.prepare(`
+    SELECT 1 FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1
+  `).bind(auth.uid, targetUid, targetUid, auth.uid).first();
+  if (blocked) return c.json({ error: "Cannot send a compliment" }, 403, corsHeaders(origin));
+
+  const profile = await db.prepare("SELECT compliments_remaining, plan_tier, premium_status, premium_expires_at, likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first();
   const premium = isPremiumActive(profile);
 
   if (!premium && (profile?.compliments_remaining || 0) <= 0) {
     return c.json({ error: "No compliments remaining" }, 429, corsHeaders(origin));
   }
 
+  const id = crypto.randomUUID();
   await db.prepare(`
-    INSERT INTO compliments (from_uid, to_uid, message, created_at)
-    VALUES (?, ?, ?, ?)
-  `).bind(auth.uid, targetUid, message, nowIso()).run();
+    INSERT INTO compliments (id, from_uid, to_uid, text, created_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).bind(id, auth.uid, targetUid, message, nowIso()).run();
 
+  let complimentsRemaining = profile?.compliments_remaining ?? 0;
   if (!premium) {
     await db.prepare("UPDATE profiles SET compliments_remaining = MAX(0, compliments_remaining - 1) WHERE uid = ?").bind(auth.uid).run();
+    complimentsRemaining = Math.max(0, Number(complimentsRemaining) - 1);
   }
 
-  return c.json({ ok: true }, 200, corsHeaders(origin));
+  // A compliment is its own quota'd gesture — it does not spend a like, so no
+  // match can result. The clients read these keys unconditionally.
+  return c.json({
+    ok: true,
+    id,
+    matched: false,
+    likesRemaining: Number(profile?.likes_remaining ?? 0),
+    complimentsRemaining,
+  }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -589,16 +899,16 @@ export async function handleGetCompliments(c: AppContext): Promise<Response> {
   const db = getDB();
 
   const res = await db.prepare(`
-    SELECT id, from_uid, to_uid, message, created_at
+    SELECT id, from_uid, to_uid, text, created_at
     FROM compliments
     WHERE to_uid = ? OR from_uid = ?
     ORDER BY created_at DESC
     LIMIT 100
   `).bind(auth.uid, auth.uid).all<{
-    id: number;
+    id: string;
     from_uid: string;
     to_uid: string;
-    message: string;
+    text: string;
     created_at: string;
   }>();
 
@@ -606,9 +916,9 @@ export async function handleGetCompliments(c: AppContext): Promise<Response> {
     id: String(r.id),
     fromUid: r.from_uid,
     toUid: r.to_uid,
-    text: r.message,
-    message: r.message,
-    content: r.message,
+    text: r.text,
+    message: r.text,
+    content: r.text,
     createdAt: r.created_at,
     sent: r.from_uid === auth.uid,
   }));
@@ -626,7 +936,9 @@ export async function handleMessagesRead(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const db = getDB();
   const body = (await c.req.json().catch(() => ({}))) as { matchId?: string };
-  const matchId = body.matchId;
+  // Two client shapes: POST /api/messages/read { matchId } and
+  // POST /api/match/:id/read (no body).
+  const matchId = body.matchId || c.req.param("id");
   if (!matchId) return c.json({ error: "Missing matchId" }, 400, corsHeaders(origin));
 
   try {
@@ -657,16 +969,26 @@ export async function handleMatches(c: AppContext): Promise<Response> {
   const db = getDB();
 
   const rows = await db.prepare(`
-    SELECT m.id, m.users, m.created_at, m.last_message_at, m.last_message, m.unread_by, m.hidden_by,
-           p.uid, p.full_name, p.age, p.gender, p.city, p.photos, p.verified, p.verified_photo, p.last_seen_at
+    SELECT m.id, m.users, m.created_at, m.last_message_at, m.last_message, m.unread_by, m.hidden_by
     FROM matches m
     JOIN match_participants mp ON mp.match_id = m.id
-    JOIN profiles p ON p.uid = (CASE WHEN mp.uid = ? THEN JSON_EXTRACT(m.users, '$[1]') ELSE JSON_EXTRACT(m.users, '$[0]') END)
     WHERE mp.uid = ? AND m.hidden_by NOT LIKE ?
     ORDER BY m.last_message_at DESC
-  `).bind(auth.uid, auth.uid, `%${auth.uid}%`).all();
+  `).bind(auth.uid, `%${auth.uid}%`).all<{
+    id: string; users: string; created_at: string; last_message_at: string | null;
+    last_message: string | null; unread_by: string; hidden_by: string;
+  }>();
 
-  return c.json({ matches: rows.results || [] }, 200, corsHeaders(origin));
+  // The clients read a bare array of camelCase matches.
+  return c.json((rows.results || []).map((m) => ({
+    id: m.id,
+    users: parseJsonArray(m.users),
+    createdAt: m.created_at,
+    lastMessageAt: m.last_message_at ?? null,
+    lastMessage: m.last_message ?? null,
+    unreadBy: parseJsonArray(m.unread_by),
+    hiddenBy: parseJsonArray(m.hidden_by),
+  })), 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -738,12 +1060,20 @@ export async function handleBlock(c: AppContext): Promise<Response> {
 
   if (method === "GET") {
     const rows = await db.prepare(`
-      SELECT p.uid, p.full_name, p.age, p.gender, p.city, p.photos, p.verified, p.verified_photo
+      SELECT p.uid, p.full_name, p.photos, b.created_at
       FROM blocks b JOIN profiles p ON p.uid = b.blocked_uid
       WHERE b.blocker_uid = ?
       ORDER BY b.created_at DESC
-    `).bind(auth.uid).all();
-    return c.json({ blocked: rows.results || [] }, 200, corsHeaders(origin));
+    `).bind(auth.uid).all<{ uid: string; full_name: string; photos: string; created_at: string }>();
+    return c.json((rows.results || []).map((r) => {
+      const photos = parseJsonArray(r.photos);
+      return {
+        uid: r.uid,
+        fullName: r.full_name ?? "",
+        photo: photos[0] ?? null,
+        blockedAt: r.created_at,
+      };
+    }), 200, corsHeaders(origin));
   }
 
   return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
@@ -786,7 +1116,16 @@ export async function handleReferralStats(c: AppContext): Promise<Response> {
   const row = await db.prepare("SELECT referral_code, likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null; likes_remaining: number }>();
   const referrals = await db.prepare("SELECT COUNT(*) as c FROM profiles WHERE referred_by = ?").bind(row?.referral_code || "").first<{ c: number }>();
 
-  return c.json({ code: row?.referral_code, referrals: referrals?.c || 0, bonusLikes: row?.likes_remaining || 0 }, 200, corsHeaders(origin));
+  const referralsCount = Number(referrals?.c ?? 0);
+  // `referralsCount`/`likesEarned` are the keys the referral UI reads; the
+  // older `referrals`/`bonusLikes` aliases are kept for compatibility.
+  return c.json({
+    code: row?.referral_code ?? null,
+    referralsCount,
+    likesEarned: referralsCount * 3,
+    referrals: referralsCount,
+    bonusLikes: row?.likes_remaining || 0,
+  }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -803,13 +1142,21 @@ export async function handleLikes(c: AppContext): Promise<Response> {
   const type = url.searchParams.get("type") || "received"; // received | sent
 
   const rows = await db.prepare(type === "sent"
-    ? `SELECT l.to_uid as target_uid, l.is_super_like, l.created_at, p.full_name, p.age, p.gender, p.city, p.photos, p.verified, p.verified_photo
+    ? `SELECT l.id, l.from_uid, l.to_uid, l.is_super_like, l.created_at
        FROM likes l JOIN profiles p ON p.uid = l.to_uid WHERE l.from_uid = ? ORDER BY l.created_at DESC LIMIT 100`
-    : `SELECT l.from_uid as target_uid, l.is_super_like, l.created_at, p.full_name, p.age, p.gender, p.city, p.photos, p.verified, p.verified_photo
+    : `SELECT l.id, l.from_uid, l.to_uid, l.is_super_like, l.created_at
        FROM likes l JOIN profiles p ON p.uid = l.from_uid WHERE l.to_uid = ? ORDER BY l.created_at DESC LIMIT 100`
-  ).bind(auth.uid).all();
+  ).bind(auth.uid).all<{
+    id: number; from_uid: string; to_uid: string; is_super_like: number; created_at: string;
+  }>();
 
-  return c.json({ likes: rows.results || [] }, 200, corsHeaders(origin));
+  return c.json((rows.results || []).map((l) => ({
+    id: l.id,
+    fromUid: l.from_uid,
+    toUid: l.to_uid,
+    createdAt: l.created_at,
+    isSuperLike: Boolean(l.is_super_like),
+  })), 200, corsHeaders(origin));
 }
 
 export async function handleLikeState(c: AppContext): Promise<Response> {
@@ -823,11 +1170,19 @@ export async function handleLikeState(c: AppContext): Promise<Response> {
   const targetUid = url.searchParams.get("targetUid");
   if (!targetUid) return c.json({ error: "targetUid required" }, 400, corsHeaders(origin));
 
-  const row = await db.prepare("SELECT from_uid, to_uid, is_super_like FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)").bind(auth.uid, targetUid, targetUid, auth.uid).first<{ from_uid: string; to_uid: string; is_super_like: number }>();
+  const rows = await db.prepare(
+    "SELECT from_uid, to_uid, is_super_like FROM likes WHERE (from_uid = ? AND to_uid = ?) OR (from_uid = ? AND to_uid = ?)"
+  ).bind(auth.uid, targetUid, targetUid, auth.uid).all<{ from_uid: string; to_uid: string; is_super_like: number }>();
 
-  if (!row) return c.json({ state: "none" }, 200, corsHeaders(origin));
-  if (row.from_uid === auth.uid) return c.json({ state: row.is_super_like ? "super_liked" : "liked" }, 200, corsHeaders(origin));
-  return c.json({ state: "liked_you" }, 200, corsHeaders(origin));
+  // Both directions are separate rows, so a mutual like must report both flags.
+  const list = rows.results || [];
+  const mine = list.find((r) => r.from_uid === auth.uid);
+  const theirs = list.find((r) => r.to_uid === auth.uid);
+  return c.json({
+    iLiked: Boolean(mine),
+    likedMe: Boolean(theirs),
+    superLike: Boolean(mine?.is_super_like || theirs?.is_super_like),
+  }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -862,12 +1217,15 @@ export async function handleProfileViews(c: AppContext): Promise<Response> {
 
   if (method === "GET") {
     const rows = await db.prepare(`
-      SELECT p.uid, p.full_name, p.age, p.gender, p.city, p.photos, p.verified, p.verified_photo, v.viewed_at
+      SELECT p.uid, v.viewed_at
       FROM profile_views v JOIN profiles p ON p.uid = v.viewer_uid
       WHERE v.target_uid = ?
       ORDER BY v.viewed_at DESC LIMIT 100
-    `).bind(auth.uid).all();
-    return c.json({ views: rows.results || [] }, 200, corsHeaders(origin));
+    `).bind(auth.uid).all<{ uid: string; viewed_at: string }>();
+    return c.json((rows.results || []).map((r) => ({
+      viewerUid: r.uid,
+      viewedAt: r.viewed_at,
+    })), 200, corsHeaders(origin));
   }
 
   if (method === "DELETE") {
@@ -888,8 +1246,14 @@ export async function handleReport(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const db = getDB();
 
-  const body = await c.req.json().catch(() => ({})) as { targetUid?: string; reason?: string; details?: string };
-  const targetUid = body.targetUid;
+  const body = await c.req.json().catch(() => ({})) as {
+    targetUid?: string;
+    reportedUid?: string;
+    reason?: string;
+    details?: string;
+  };
+  // Web/mobile send `reportedUid`; older callers used `targetUid`.
+  const targetUid = body.targetUid || body.reportedUid;
   const reason = body.reason?.slice(0, 200);
   const details = body.details?.slice(0, 2000);
 
@@ -907,9 +1271,28 @@ export async function handleReport(c: AppContext): Promise<Response> {
 // /api/appeal (POST) - public endpoint, goes to worker
 // ---------------------------------------------------------------------------
 export async function handleAppeal(c: AppContext): Promise<Response> {
-  // Forward to internal API (which proxies to worker or handles directly)
-  // For now, just return accepted
-  return c.json({ ok: true });
+  const auth = getAuthUser(c);
+  const origin = c.req.header("origin");
+  const body = await c.req.json().catch(() => ({})) as {
+    reason?: string;
+    details?: string;
+    email?: string;
+  };
+
+  const reason = (body.reason || "").trim().slice(0, 500);
+  const details = (body.details || "").trim().slice(0, 5000);
+  if (!reason) return c.json({ error: "Reason required" }, 400, corsHeaders(origin));
+
+  // The endpoint used to return `{ ok: true }` without persisting anything, so
+  // no appeal ever reached the admin console.
+  const email = auth?.email || body.email?.trim().slice(0, 320) || "unknown";
+  const db = getDB();
+  await db.prepare(`
+    INSERT INTO appeals (id, uid, email, reason, details, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, 'open', ?, ?)
+  `).bind(crypto.randomUUID(), auth?.uid ?? null, email, reason, details, nowIso(), nowIso()).run();
+
+  return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -928,9 +1311,18 @@ export async function handleExport(c: AppContext): Promise<Response> {
   const swipes = await db.prepare("SELECT * FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid).all();
   const blocks = await db.prepare("SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(auth.uid, auth.uid).all();
   const reports = await db.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid).all();
-  const photos = await db.prepare("SELECT * FROM photos WHERE uid = ?").bind(auth.uid).all();
+  const compliments = await db.prepare("SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all();
 
-  const data = { profile, matches: matches.results, likes: likes.results, swipes: swipes.results, blocks: blocks.results, reports: reports.results, photos: photos.results };
+  // There is no separate `photos` table — gallery images live in profiles.photos.
+  const data = {
+    profile,
+    matches: matches.results,
+    likes: likes.results,
+    swipes: swipes.results,
+    blocks: blocks.results,
+    reports: reports.results,
+    compliments: compliments.results,
+  };
 
   return new Response(JSON.stringify(data, null, 2), {
     status: 200,
@@ -990,31 +1382,122 @@ export async function handleLoginLog(c: AppContext): Promise<Response> {
 // ---------------------------------------------------------------------------
 export async function handleFeedback(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
-  // Feedback can be anonymous
-  const body = await c.req.json().catch(() => ({})) as { message?: string; category?: string };
-  if (!body.message) return c.json({ error: "Message required" }, 400);
+  const origin = c.req.header("origin");
+  // Feedback can be anonymous (the `feedback.uid` column is NOT NULL, so use a
+  // sentinel instead of null — this previously made every anonymous submit 500).
+  const body = await c.req.json().catch(() => ({})) as {
+    subject?: string;
+    message?: string;
+    imageUrl?: string;
+    category?: string;
+  };
+  if (!body.message || !body.message.trim()) return c.json({ error: "Message required" }, 400, corsHeaders(origin));
 
+  const subject = (body.subject || body.category || "Feedback").trim().slice(0, 200);
   const db = getDB();
   await db.prepare(`
-    INSERT INTO feedback (uid, message, category, created_at)
-    VALUES (?, ?, ?, ?)
-  `).bind(auth?.uid || null, body.message.slice(0, 5000), body.category?.slice(0, 50) || "general", nowIso()).run();
+    INSERT INTO feedback (id, uid, email, subject, message, image_url, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)
+  `).bind(
+    crypto.randomUUID(),
+    auth?.uid || "anonymous",
+    auth?.email ?? null,
+    subject,
+    body.message.trim().slice(0, 5000),
+    body.imageUrl?.slice(0, 2000) || null,
+    nowIso(),
+    nowIso(),
+  ).run();
 
-  return c.json({ ok: true });
+  return c.json({ ok: true }, 200, corsHeaders(origin));
+}
+
+// ---------------------------------------------------------------------------
+// /api/account (DELETE) — permanent account + data erasure
+// ---------------------------------------------------------------------------
+export async function handleAccountDelete(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+
+  const origin = c.req.header("origin");
+  const db = getDB();
+
+  let photos: string[] = [];
+  try {
+    const row = await db.prepare("SELECT photos FROM profiles WHERE uid = ?").bind(auth.uid).first<{ photos: string }>();
+    photos = parseJsonArray(row?.photos ?? null);
+  } catch {
+    photos = [];
+  }
+
+  const likePattern = `%"${auth.uid}"%`;
+  try {
+    await db.batch([
+      db.prepare("DELETE FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(auth.uid, likePattern),
+      db.prepare("DELETE FROM match_participants WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM matches WHERE users LIKE ?").bind(likePattern),
+      db.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM login_logs WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM events WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM feedback WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM appeals WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM payments WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM profiles WHERE uid = ?").bind(auth.uid),
+    ]);
+  } catch (error) {
+    console.error("handleAccountDelete error:", error);
+    return c.json({ error: "Could not delete account" }, 500, corsHeaders(origin));
+  }
+
+  for (const photo of photos) {
+    try {
+      const file = path.join(config.photosDir, path.basename(photo));
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    } catch {
+      // photo already gone / unreadable — deletion must still succeed
+    }
+  }
+
+  return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
 // /api/admin/* (admin-only routes)
 // ---------------------------------------------------------------------------
+/**
+ * Uids configured through ADMIN_UIDS are the console owners. The web client and
+ * the Next.js admin probes already treat them as `owner`; the API used to
+ * ignore the allowlist entirely, so the configured owner received 403 from
+ * every `/api/admin/*` route.
+ */
+const OWNER_UIDS = new Set(
+  (process.env.ADMIN_UIDS || process.env.NEXT_PUBLIC_ADMIN_UIDS || "")
+    .split(",")
+    .map((uid) => uid.trim())
+    .filter(Boolean),
+);
+
 async function requireAdmin(c: AppContext): Promise<{ uid: string; role: string } | Response> {
   const auth = getAuthUser(c);
   if (!auth) return c.json({ error: "Unauthorized" }, 401);
+
+  if (OWNER_UIDS.has(auth.uid)) return { uid: auth.uid, role: "owner" };
 
   const db = getDB();
   const adminRow = await db.prepare("SELECT role FROM admin_roles WHERE uid = ?").bind(auth.uid).first<{ role: string }>();
   if (!adminRow) return c.json({ error: "Forbidden" }, 403);
 
   return { uid: auth.uid, role: adminRow.role };
+}
+
+function canManage(role: string): boolean {
+  return role === "owner" || role === "admin";
 }
 
 export async function handleAdminCheck(c: AppContext): Promise<Response> {
@@ -1035,17 +1518,32 @@ export async function handleAdminStats(c: AppContext): Promise<Response> {
     db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime('now', '-1 day')"),
     db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime('now', '-7 day')"),
     db.prepare("SELECT COUNT(*) AS c FROM matches"),
+    db.prepare("SELECT COUNT(*) AS c FROM messages"),
+    db.prepare("SELECT COUNT(*) AS c FROM reports WHERE status = 'open'"),
+    db.prepare("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'"),
+    db.prepare("SELECT COUNT(*) AS c FROM feedback"),
     db.prepare("SELECT COUNT(*) AS c FROM swipes WHERE datetime(created_at) >= datetime('now', '-1 day')"),
-    db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE status = 'captured'"),
+    db.prepare("SELECT COALESCE(SUM(amount), 0) AS c FROM payments WHERE status = 'captured'"),
   ]);
 
+  const n = (i: number): number => Number(counts[i].results?.[0]?.c ?? 0);
+
+  // `users`/`newToday`/`openReports` etc. are what the admin dashboards read;
+  // the older `usersTotal`/`usersToday` keys are kept for the Next.js probes.
   return c.json({
-    usersTotal: counts[0].results?.[0]?.c || 0,
-    usersToday: counts[1].results?.[0]?.c || 0,
-    usersWeek: counts[2].results?.[0]?.c || 0,
-    matchesTotal: counts[3].results?.[0]?.c || 0,
-    swipesToday: counts[4].results?.[0]?.c || 0,
-    revenueTotal: counts[5].results?.[0]?.s || 0,
+    users: n(0),
+    newToday: n(1),
+    matches: n(3),
+    messages: n(4),
+    openReports: n(5),
+    openFeedback: n(6),
+    totalFeedback: n(7),
+    usersTotal: n(0),
+    usersToday: n(1),
+    usersWeek: n(2),
+    matchesTotal: n(3),
+    swipesToday: n(8),
+    revenueTotal: n(9),
   }, 200, corsHeaders(origin));
 }
 
@@ -1054,8 +1552,200 @@ export async function handleAdminAnalytics(c: AppContext): Promise<Response> {
   const result = await requireAdmin(c);
   if (result instanceof Response) return result;
 
-  // Return simplified analytics
-  return c.json({ ok: true, message: "Analytics endpoint - implement as needed" }, 200, corsHeaders(origin));
+  const db = getDB();
+  const count = async (sql: string, ...args: unknown[]): Promise<number> => {
+    try {
+      const row = await db.prepare(sql).bind(...args).first<{ c: number }>();
+      return Number(row?.c ?? 0);
+    } catch {
+      return 0;
+    }
+  };
+  const all = async <T>(sql: string, ...args: unknown[]): Promise<T[]> => {
+    try {
+      const rows = await db.prepare(sql).bind(...args).all<T>();
+      return rows.results || [];
+    } catch {
+      return [];
+    }
+  };
+
+  const [daily, hourly, topPaths, statusRows, countries, msRow] = await Promise.all([
+    all<{ day: string; total: number; errors: number }>(
+      `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS total,
+              SUM(CASE WHEN status >= 400 THEN 1 ELSE 0 END) AS errors
+       FROM traffic_log
+       WHERE datetime(created_at) >= datetime('now', '-30 day')
+       GROUP BY day ORDER BY day`,
+    ),
+    all<{ hour: string; total: number }>(
+      `SELECT substr(created_at, 1, 13) AS hour, COUNT(*) AS total
+       FROM traffic_log
+       WHERE datetime(created_at) >= datetime('now', '-24 hour')
+       GROUP BY hour ORDER BY hour`,
+    ),
+    all<{ path: string; count: number }>(
+      `SELECT path, COUNT(*) AS count FROM traffic_log
+       WHERE datetime(created_at) >= datetime('now', '-7 day')
+       GROUP BY path ORDER BY count DESC LIMIT 10`,
+    ),
+    all<{ klass: number; c: number }>(
+      `SELECT status / 100 AS klass, COUNT(*) AS c FROM traffic_log
+       WHERE datetime(created_at) >= datetime('now', '-7 day')
+       GROUP BY klass`,
+    ),
+    all<{ name: string; count: number }>(
+      `SELECT COALESCE(country, 'unknown') AS name, COUNT(*) AS count FROM traffic_log
+       WHERE datetime(created_at) >= datetime('now', '-30 day')
+       GROUP BY country ORDER BY count DESC LIMIT 10`,
+    ),
+    db.prepare(
+      `SELECT COALESCE(AVG(ms), 0) AS avg, COALESCE(MAX(ms), 0) AS max FROM traffic_log
+       WHERE datetime(created_at) >= datetime('now', '-7 day')`,
+    ).first<{ avg: number; max: number }>().catch(() => null),
+  ]);
+
+  const statusClasses: Record<string, number> = { "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0 };
+  for (const row of statusRows) {
+    const key = `${row.klass}xx`;
+    if (key in statusClasses) statusClasses[key] = Number(row.c);
+  }
+
+  const [
+    usersTotal, usersToday, users7d, users30d, active24h, active7d, onlineNow,
+    premium, verified, banned, swipesTotal, swipes24h, swipes7d, superLikes,
+    matchesTotal, matches7d, viewsTotal, views7d, compliments, reports,
+    revenue, messages,
+  ] = await Promise.all([
+    count("SELECT COUNT(*) AS c FROM profiles"),
+    count("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime('now', '-1 day')"),
+    count("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime('now', '-7 day')"),
+    count("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime('now', '-30 day')"),
+    count("SELECT COUNT(*) AS c FROM profiles WHERE datetime(last_seen_at) >= datetime('now', '-1 day')"),
+    count("SELECT COUNT(*) AS c FROM profiles WHERE datetime(last_seen_at) >= datetime('now', '-7 day')"),
+    count("SELECT COUNT(*) AS c FROM profiles WHERE datetime(last_seen_at) >= datetime('now', '-5 minute')"),
+    count(`SELECT COUNT(*) AS c FROM profiles
+           WHERE plan_tier != 'free' AND premium_status = 'active'
+             AND (premium_expires_at IS NULL OR datetime(premium_expires_at) > datetime('now'))`),
+    count("SELECT COUNT(*) AS c FROM profiles WHERE verified = 'verified'"),
+    count("SELECT COUNT(*) AS c FROM profiles WHERE moderation_status = 'banned'"),
+    count("SELECT COUNT(*) AS c FROM swipes"),
+    count("SELECT COUNT(*) AS c FROM swipes WHERE datetime(created_at) >= datetime('now', '-1 day')"),
+    count("SELECT COUNT(*) AS c FROM swipes WHERE datetime(created_at) >= datetime('now', '-7 day')"),
+    count("SELECT COUNT(*) AS c FROM likes WHERE is_super_like = 1"),
+    count("SELECT COUNT(*) AS c FROM matches"),
+    count("SELECT COUNT(*) AS c FROM matches WHERE datetime(created_at) >= datetime('now', '-7 day')"),
+    count("SELECT COUNT(*) AS c FROM profile_views"),
+    count("SELECT COUNT(*) AS c FROM profile_views WHERE datetime(viewed_at) >= datetime('now', '-7 day')"),
+    count("SELECT COUNT(*) AS c FROM compliments"),
+    count("SELECT COUNT(*) AS c FROM reports"),
+    count("SELECT COALESCE(SUM(amount), 0) AS c FROM payments WHERE status = 'captured'"),
+    count("SELECT COUNT(*) AS c FROM messages"),
+  ]);
+
+  const [byGender, byCountry] = await Promise.all([
+    all<{ name: string; count: number }>(
+      `SELECT COALESCE(gender, 'unknown') AS name, COUNT(*) AS count
+       FROM profiles GROUP BY gender ORDER BY count DESC`,
+    ),
+    all<{ name: string; count: number }>(
+      `SELECT COALESCE(country, 'unknown') AS name, COUNT(*) AS count
+       FROM login_logs GROUP BY country ORDER BY count DESC LIMIT 10`,
+    ),
+  ]);
+
+  let r2Objects = 0;
+  let r2Bytes = 0;
+  try {
+    for (const name of fs.readdirSync(config.photosDir)) {
+      const file = path.join(config.photosDir, name);
+      const stat = fs.statSync(file);
+      if (stat.isFile()) {
+        r2Objects += 1;
+        r2Bytes += stat.size;
+      }
+    }
+  } catch {
+    // photos directory may not exist yet
+  }
+  let d1Bytes: number | null = null;
+  let d1Tables: number | null = null;
+  try {
+    d1Bytes = fs.statSync(config.dbPath).size;
+    const t = await db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table'").first<{ c: number }>();
+    d1Tables = Number(t?.c ?? 0);
+  } catch {
+    d1Bytes = null;
+  }
+
+  const telegramGroups = await count("SELECT COUNT(*) AS c FROM telegram_groups");
+  const telegramLinked = await count("SELECT COUNT(*) AS c FROM profiles WHERE telegram_id IS NOT NULL AND telegram_id != ''");
+
+  return c.json({
+    generatedAt: nowIso(),
+    traffic: {
+      last24h: await count("SELECT COUNT(*) AS c FROM traffic_log WHERE datetime(created_at) >= datetime('now', '-1 day')"),
+      last7d: await count("SELECT COUNT(*) AS c FROM traffic_log WHERE datetime(created_at) >= datetime('now', '-7 day')"),
+      last30d: await count("SELECT COUNT(*) AS c FROM traffic_log WHERE datetime(created_at) >= datetime('now', '-30 day')"),
+      daily,
+      hourly,
+      topPaths,
+      statusClasses,
+      countries,
+      avgMs: Math.round(Number(msRow?.avg ?? 0)),
+      maxMs: Number(msRow?.max ?? 0),
+    },
+    users: {
+      total: usersTotal,
+      newToday: usersToday,
+      new7d: users7d,
+      new30d: users30d,
+      active24h,
+      active7d,
+      onlineNow,
+      premium,
+      verified,
+      banned,
+      byGender,
+      byCountry,
+    },
+    engagement: {
+      swipesTotal,
+      swipes24h,
+      swipes7d,
+      superLikes,
+      matchesTotal,
+      matches7d,
+      profileViewsTotal: viewsTotal,
+      profileViews7d: views7d,
+      compliments,
+      reports,
+      revenue,
+      messages,
+    },
+    storage: {
+      r2Objects,
+      r2Bytes,
+      d1Bytes,
+      d1Tables,
+    },
+    telegram: {
+      configured: Boolean(process.env.TELEGRAM_BOT_TOKEN),
+      botUsername: process.env.TELEGRAM_BOT_USERNAME || null,
+      groups: telegramGroups,
+      linkedUsers: telegramLinked,
+      queued: 0,
+      undelivered: 0,
+    },
+    connections: [
+      { id: "api", name: "API server", detail: "Hono / Node", connected: true },
+      { id: "db", name: "SQLite", detail: `${d1Tables ?? 0} tables`, connected: d1Bytes !== null },
+      { id: "chat", name: "Chat WebSocket", detail: "ws server", connected: true },
+      { id: "resend", name: "Resend email", detail: process.env.RESEND_FROM || "not configured", connected: Boolean(process.env.RESEND_API_KEY) },
+      { id: "razorpay", name: "Razorpay", detail: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "not configured", connected: Boolean(process.env.RAZORPAY_KEY_SECRET) },
+      { id: "push", name: "Web Push", detail: process.env.VAPID_SUBJECT || "browser notifications", connected: Boolean(process.env.WEB_PUSH_PRIVATE_KEY) },
+    ],
+  }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminProfiles(c: AppContext): Promise<Response> {
@@ -1066,16 +1756,22 @@ export async function handleAdminProfiles(c: AppContext): Promise<Response> {
   const url = new URL(c.req.url);
   const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 1000);
   const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const search = (url.searchParams.get("search") || "").trim();
 
   const db = getDB();
+  const where = search ? "WHERE full_name LIKE ? OR email LIKE ? OR city LIKE ? OR uid = ?" : "";
+  const params: unknown[] = search
+    ? [`%${search}%`, `%${search}%`, `%${search}%`, search]
+    : [];
   const rows = await db.prepare(`
-    SELECT uid, email, full_name, age, gender, city, location, moderation_status, plan_tier, premium_status, created_at, last_seen_at
-    FROM profiles
+    SELECT * FROM profiles
+    ${where}
     ORDER BY created_at DESC
     LIMIT ? OFFSET ?
-  `).bind(limit, offset).all();
+  `).bind(...params, limit, offset).all<Record<string, unknown>>();
 
-  return c.json({ profiles: rows.results || [] }, 200, corsHeaders(origin));
+  // Admin views consume the same camelCase shape as the rest of the API.
+  return c.json((rows.results || []).map((row) => mapProfileRow(row as Record<string, any>, true)), 200, corsHeaders(origin));
 }
 
 export async function handleAdminUserDetail(c: AppContext): Promise<Response> {
@@ -1088,11 +1784,66 @@ export async function handleAdminUserDetail(c: AppContext): Promise<Response> {
   if (!uid) return c.json({ error: "uid required" }, 400, corsHeaders(origin));
 
   const db = getDB();
-  const profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first();
+  const profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first<Record<string, unknown>>();
+  if (!profile) return c.json({ error: "Profile not found" }, 404, corsHeaders(origin));
+
   const matches = await db.prepare("SELECT * FROM matches WHERE users LIKE ?").bind(`%"${uid}"%`).all();
   const payments = await db.prepare("SELECT * FROM payments WHERE uid = ? ORDER BY created_at DESC").bind(uid).all();
 
-  return c.json({ profile, matches: matches.results, payments: payments.results }, 200, corsHeaders(origin));
+  // The admin console renders counters and recent-activity lists. Computing
+  // them here keeps the dashboard accurate; previously the client hard-coded
+  // every counter to zero because the API returned only profile/matches.
+  const [swipesGiven, likesReceived, viewsReceived, complimentsReceived, reportsAgainst, feedbackCount, appealsCount, messagesSent, logins] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ?").bind(uid).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM likes WHERE to_uid = ?").bind(uid).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM profile_views WHERE target_uid = ?").bind(uid).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM compliments WHERE to_uid = ?").bind(uid).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM reports WHERE reported_uid = ?").bind(uid).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM feedback WHERE uid = ?").bind(uid).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM appeals WHERE uid = ?").bind(uid).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM messages WHERE sender_uid = ?").bind(uid).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM login_logs WHERE uid = ?").bind(uid).first<{ c: number }>(),
+  ]);
+
+  const recentSwipes = await db.prepare("SELECT action, target_uid, created_at FROM swipes WHERE swiper_uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid).all();
+  const recentLikes = await db.prepare("SELECT from_uid, is_super_like, created_at FROM likes WHERE to_uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid).all();
+  const recentViews = await db.prepare("SELECT viewer_uid, viewed_at FROM profile_views WHERE target_uid = ? ORDER BY viewed_at DESC LIMIT 20").bind(uid).all();
+  const recentCompliments = await db.prepare("SELECT from_uid, to_uid, text, created_at FROM compliments WHERE to_uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid).all();
+  const recentReports = await db.prepare("SELECT reporter_uid, reason, details, status, created_at FROM reports WHERE reported_uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid).all();
+  const recentFeedback = await db.prepare("SELECT subject, message, status, created_at FROM feedback WHERE uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid).all();
+  const recentAppeals = await db.prepare("SELECT reason, details, status, admin_reply, action, created_at FROM appeals WHERE uid = ? ORDER BY created_at DESC LIMIT 20").bind(uid).all();
+  const recentMessages = await db.prepare("SELECT sender_uid, timestamp FROM messages WHERE sender_uid = ? ORDER BY timestamp DESC LIMIT 20").bind(uid).all();
+
+  return c.json({
+    profile: mapProfileRow(profile as Record<string, any>, true),
+    matches: matches.results,
+    payments: payments.results,
+    stats: {
+      swipesGiven: Number(swipesGiven?.c ?? 0),
+      likesReceived: Number(likesReceived?.c ?? 0),
+      viewsReceived: Number(viewsReceived?.c ?? 0),
+      matches: (matches.results || []).length,
+      compliments: Number(complimentsReceived?.c ?? 0),
+      reportsAgainst: Number(reportsAgainst?.c ?? 0),
+      feedbackCount: Number(feedbackCount?.c ?? 0),
+      paymentsCount: (payments.results || []).length,
+      appealsCount: Number(appealsCount?.c ?? 0),
+      messagesSent: Number(messagesSent?.c ?? 0),
+      logins: Number(logins?.c ?? 0),
+    },
+    recent: {
+      swipes: recentSwipes.results || [],
+      likes: recentLikes.results || [],
+      views: recentViews.results || [],
+      matches: matches.results || [],
+      compliments: recentCompliments.results || [],
+      reports: recentReports.results || [],
+      feedback: recentFeedback.results || [],
+      payments: payments.results || [],
+      appeals: recentAppeals.results || [],
+      messages: recentMessages.results || [],
+    },
+  }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminPayments(c: AppContext): Promise<Response> {
@@ -1105,11 +1856,25 @@ export async function handleAdminPayments(c: AppContext): Promise<Response> {
   const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
 
   const db = getDB();
+  const totals = await db.prepare(`
+    SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s
+    FROM payments WHERE status = 'captured'
+  `).first<{ c: number; s: number }>();
+  const month = await db.prepare(`
+    SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s
+    FROM payments WHERE status = 'captured' AND datetime(created_at) >= datetime(?, 'start of month')
+  `).bind(nowIso()).first<{ c: number; s: number }>();
   const rows = await db.prepare(`
     SELECT * FROM payments ORDER BY created_at DESC LIMIT ? OFFSET ?
   `).bind(limit, offset).all();
 
-  return c.json({ payments: rows.results || [] }, 200, corsHeaders(origin));
+  return c.json({
+    totalRevenue: Number(totals?.s ?? 0),
+    totalPayments: Number(totals?.c ?? 0),
+    monthRevenue: Number(month?.s ?? 0),
+    monthPayments: Number(month?.c ?? 0),
+    recent: rows.results || [],
+  }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminReports(c: AppContext): Promise<Response> {
@@ -1120,6 +1885,10 @@ export async function handleAdminReports(c: AppContext): Promise<Response> {
   const url = new URL(c.req.url);
   const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 500);
   const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const status = (url.searchParams.get("status") || "all").trim();
+  const filtered = status && status !== "all";
+  const where = filtered ? "WHERE r.status = ?" : "";
+  const params: unknown[] = filtered ? [status, limit, offset] : [limit, offset];
 
   const db = getDB();
   const rows = await db.prepare(`
@@ -1127,11 +1896,14 @@ export async function handleAdminReports(c: AppContext): Promise<Response> {
     FROM reports r
     LEFT JOIN profiles p1 ON p1.uid = r.reporter_uid
     LEFT JOIN profiles p2 ON p2.uid = r.reported_uid
+    ${where}
     ORDER BY r.created_at DESC
     LIMIT ? OFFSET ?
-  `).bind(limit, offset).all();
+  `).bind(...params).all();
 
-  return c.json({ reports: rows.results || [] }, 200, corsHeaders(origin));
+  // Admin tables read bare arrays (the previous `{ reports }` wrapper made
+  // every row disappear in the console).
+  return c.json(rows.results || [], 200, corsHeaders(origin));
 }
 
 export async function handleAdminAppeals(c: AppContext): Promise<Response> {
@@ -1139,14 +1911,24 @@ export async function handleAdminAppeals(c: AppContext): Promise<Response> {
   const result = await requireAdmin(c);
   if (result instanceof Response) return result;
 
+  const url = new URL(c.req.url);
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 500);
+  const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const status = (url.searchParams.get("status") || "all").trim();
+  const filtered = status && status !== "all";
+  const where = filtered ? "WHERE a.status = ?" : "";
+  const params: unknown[] = filtered ? [status, limit, offset] : [limit, offset];
+
   const db = getDB();
   const rows = await db.prepare(`
     SELECT a.*, p.full_name, p.email
-    FROM appeals a JOIN profiles p ON p.uid = a.uid
+    FROM appeals a LEFT JOIN profiles p ON p.uid = a.uid
+    ${where}
     ORDER BY a.created_at DESC
-  `).all();
+    LIMIT ? OFFSET ?
+  `).bind(...params).all();
 
-  return c.json({ appeals: rows.results || [] }, 200, corsHeaders(origin));
+  return c.json(rows.results || [], 200, corsHeaders(origin));
 }
 
 export async function handleAdminFeedback(c: AppContext): Promise<Response> {
@@ -1154,19 +1936,256 @@ export async function handleAdminFeedback(c: AppContext): Promise<Response> {
   const result = await requireAdmin(c);
   if (result instanceof Response) return result;
 
+  const url = new URL(c.req.url);
+  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 500);
+  const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const status = (url.searchParams.get("status") || "all").trim();
+  const filtered = status && status !== "all";
+  const where = filtered ? "WHERE f.status = ?" : "";
+  const params: unknown[] = filtered ? [status, limit, offset] : [limit, offset];
+
   const db = getDB();
   const rows = await db.prepare(`
     SELECT f.*, p.full_name, p.email
     FROM feedback f LEFT JOIN profiles p ON p.uid = f.uid
-    ORDER BY f.created_at DESC LIMIT 200
-  `).all();
+    ${where}
+    ORDER BY f.created_at DESC LIMIT ? OFFSET ?
+  `).bind(...params).all();
 
-  return c.json({ feedback: rows.results || [] }, 200, corsHeaders(origin));
+  return c.json(rows.results || [], 200, corsHeaders(origin));
+}
+
+// ---------------------------------------------------------------------------
+// Admin mutation routes (the console calls these to moderate and triage)
+// ---------------------------------------------------------------------------
+
+export async function handleAdminReportUpdate(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requireAdmin(c);
+  if (result instanceof Response) return result;
+  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
+
+  const id = c.req.param("id");
+  const body = await c.req.json().catch(() => ({})) as { status?: string };
+  const status = (body.status || "").trim();
+  if (!id || !["open", "reviewing", "resolved", "dismissed"].includes(status)) {
+    return c.json({ error: "Invalid report status" }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  const closed = status === "resolved" || status === "dismissed" ? nowIso() : null;
+  await db.prepare(`
+    UPDATE reports
+    SET status = ?, resolved_at = CASE WHEN ? IS NULL THEN resolved_at ELSE ? END, resolved_by = ?
+    WHERE id = ?
+  `).bind(status, closed, closed, result.uid, id).run();
+
+  return c.json({ ok: true }, 200, corsHeaders(origin));
+}
+
+export async function handleAdminUserUpdate(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requireAdmin(c);
+  if (result instanceof Response) return result;
+  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
+
+  const uid = c.req.param("uid");
+  const body = await c.req.json().catch(() => ({})) as { moderationStatus?: string; verified?: string };
+  if (!uid) return c.json({ error: "uid required" }, 400, corsHeaders(origin));
+
+  const updates: string[] = [];
+  const params: unknown[] = [];
+  if (body.moderationStatus !== undefined) {
+    if (!["clear", "warned", "banned"].includes(body.moderationStatus)) {
+      return c.json({ error: "Invalid moderation status" }, 400, corsHeaders(origin));
+    }
+    updates.push("moderation_status = ?");
+    params.push(body.moderationStatus);
+  }
+  if (body.verified !== undefined) {
+    if (!["unverified", "pending", "verified", "rejected"].includes(body.verified)) {
+      return c.json({ error: "Invalid verification status" }, 400, corsHeaders(origin));
+    }
+    updates.push("verified = ?");
+    params.push(body.verified);
+  }
+  if (updates.length === 0) return c.json({ error: "Nothing to update" }, 400, corsHeaders(origin));
+
+  updates.push("updated_at = ?");
+  params.push(nowIso(), uid);
+
+  const db = getDB();
+  await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
+  return c.json({ ok: true }, 200, corsHeaders(origin));
+}
+
+export async function handleAdminTeam(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requireAdmin(c);
+  if (result instanceof Response) return result;
+  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
+
+  const db = getDB();
+  const method = c.req.method;
+
+  if (method === "GET") {
+    const rows = await db.prepare(`
+      SELECT uid, role, email, granted_by, granted_at, updated_at
+      FROM admin_roles ORDER BY granted_at
+    `).all();
+    return c.json({ owners: [...OWNER_UIDS], members: rows.results || [] }, 200, corsHeaders(origin));
+  }
+
+  if (method === "PUT") {
+    const body = await c.req.json().catch(() => ({})) as { uid?: string; role?: string; email?: string };
+    const uid = (body.uid || "").trim();
+    const role = (body.role || "").trim();
+    if (!uid || !["admin", "manager", "viewer"].includes(role)) {
+      return c.json({ error: "uid and a valid role are required" }, 400, corsHeaders(origin));
+    }
+    if (OWNER_UIDS.has(uid)) {
+      return c.json({ error: "Owners are configured through ADMIN_UIDS" }, 400, corsHeaders(origin));
+    }
+    await db.prepare(`
+      INSERT INTO admin_roles (uid, role, email, granted_by, granted_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET
+        role = excluded.role,
+        email = COALESCE(excluded.email, admin_roles.email),
+        updated_at = excluded.updated_at
+    `).bind(uid, role, body.email ?? null, result.uid, nowIso(), nowIso()).run();
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  if (method === "DELETE") {
+    const url = new URL(c.req.url);
+    const uid = (url.searchParams.get("uid") || c.req.param("uid") || "").trim();
+    if (!uid) return c.json({ error: "uid required" }, 400, corsHeaders(origin));
+    if (OWNER_UIDS.has(uid)) return c.json({ error: "Cannot remove an owner" }, 400, corsHeaders(origin));
+    await db.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(uid).run();
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
+}
+
+export async function handleAdminAppealUpdate(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requireAdmin(c);
+  if (result instanceof Response) return result;
+  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
+
+  const id = c.req.param("id");
+  const body = await c.req.json().catch(() => ({})) as { status?: string; adminReply?: string; action?: string };
+  const status = (body.status || "").trim();
+  if (!id || !["open", "resolved", "dismissed"].includes(status)) {
+    return c.json({ error: "Invalid appeal status" }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  const appeal = await db.prepare("SELECT uid FROM appeals WHERE id = ?").bind(id).first<{ uid: string | null }>();
+  if (!appeal) return c.json({ error: "Appeal not found" }, 404, corsHeaders(origin));
+
+  const closed = status === "resolved" || status === "dismissed" ? nowIso() : null;
+  await db.prepare(`
+    UPDATE appeals
+    SET status = ?, admin_reply = ?, action = ?, updated_at = ?,
+        resolved_at = CASE WHEN ? IS NULL THEN resolved_at ELSE ? END
+    WHERE id = ?
+  `).bind(status, body.adminReply?.slice(0, 2000) ?? null, body.action?.slice(0, 40) ?? null, nowIso(), closed, closed, id).run();
+
+  // Resolving an appeal with an explicit action also applies it to the account.
+  if (appeal.uid && (body.action === "unban" || body.action === "ban")) {
+    await db.prepare("UPDATE profiles SET moderation_status = ?, updated_at = ? WHERE uid = ?")
+      .bind(body.action === "unban" ? "clear" : "banned", nowIso(), appeal.uid).run();
+  }
+
+  return c.json({ ok: true }, 200, corsHeaders(origin));
+}
+
+export async function handleAdminFeedbackUpdate(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requireAdmin(c);
+  if (result instanceof Response) return result;
+  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
+
+  const id = c.req.param("id");
+  const body = await c.req.json().catch(() => ({})) as { status?: string; adminReply?: string };
+  const status = (body.status || "").trim();
+  if (!id || !["open", "replied", "dismissed"].includes(status)) {
+    return c.json({ error: "Invalid feedback status" }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  await db.prepare(`
+    UPDATE feedback SET status = ?, admin_reply = ?, updated_at = ? WHERE id = ?
+  `).bind(status, body.adminReply?.slice(0, 2000) ?? null, nowIso(), id).run();
+
+  return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminIntegrations(c: AppContext): Promise<Response> {
-  // Public ecosystem probe - requires admin auth
-  return c.json({ services: [], message: "Integrations probe - implement as needed" });
+  const origin = c.req.header("origin");
+  const result = await requireAdmin(c);
+  if (result instanceof Response) return result;
+
+  const db = getDB();
+  let users: number | null = null;
+  try {
+    const row = await db.prepare("SELECT COUNT(*) AS c FROM profiles").first<{ c: number }>();
+    users = Number(row?.c ?? 0);
+  } catch {
+    users = null;
+  }
+
+  let chat: { ok?: boolean; sockets?: number; onlineUsers?: number; maxSockets?: number } | null = null;
+  if (config.internalSecret) {
+    try {
+      const res = await fetch(`${config.internalApiUrl}/internal/stats`, {
+        headers: { "x-internal-secret": config.internalSecret },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) chat = (await res.json().catch(() => null)) as typeof chat;
+    } catch {
+      chat = null;
+    }
+  }
+
+  let d1: { fileSize: number | null; numTables: number | null } | null = null;
+  try {
+    const t = await db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table'").first<{ c: number }>();
+    d1 = { fileSize: fs.statSync(config.dbPath).size, numTables: Number(t?.c ?? 0) };
+  } catch {
+    d1 = null;
+  }
+
+  const services = [
+    { id: "resend", name: "Resend (email / OTP)", connected: Boolean(process.env.RESEND_API_KEY), detail: process.env.RESEND_FROM || "not configured" },
+    { id: "razorpay", name: "Razorpay payments", connected: Boolean(process.env.RAZORPAY_KEY_SECRET && process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID), detail: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "not configured" },
+    { id: "razorpay_webhook", name: "Razorpay webhook", connected: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET), detail: "server-side payment verification" },
+    { id: "revenuecat", name: "RevenueCat webhook", connected: Boolean(process.env.REVENUECAT_WEBHOOK_SECRET), detail: "Play Store / App Store billing" },
+    { id: "telegram_webhook", name: "Telegram webhook", connected: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET), detail: "bot updates" },
+    { id: "push", name: "Web Push (VAPID)", connected: Boolean(process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY && process.env.WEB_PUSH_PRIVATE_KEY), detail: process.env.VAPID_SUBJECT || "browser notifications" },
+    { id: "chat", name: "Chat WebSocket", connected: Boolean(chat?.ok), detail: chat?.ok ? `${chat.sockets ?? 0} live sockets · ${chat.onlineUsers ?? 0} online` : "unreachable" },
+  ];
+
+  return c.json({
+    version: process.env.APP_VERSION || "2.19.0",
+    role: result.role,
+    firebase: { users, projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "" },
+    chat,
+    d1,
+    services,
+  }, 200, corsHeaders(origin));
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 export async function handleAdminEmail(c: AppContext): Promise<Response> {
@@ -1175,12 +2194,94 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
   if (result instanceof Response) return result;
 
   // Broadcast email - owner/admin only
-  if (result.role !== "owner" && result.role !== "admin") {
-    return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
+  if (!canManage(result.role)) {
+    return c.json({ error: "Your access level cannot send broadcast emails." }, 403, corsHeaders(origin));
   }
 
-  // Implementation would send via Resend
-  return c.json({ ok: true, message: "Email broadcast - implement with Resend" }, 200, corsHeaders(origin));
+  const db = getDB();
+  const rl = await checkRateLimit(db, `admin-email:${result.uid}`, 10, 3_600_000);
+  if (!rl.allowed) return c.json({ error: "Too many broadcasts. Try again later." }, 429, { ...corsHeaders(origin), "Retry-After": "3600" });
+
+  const body = await c.req.json().catch(() => ({})) as { uids?: string[]; emails?: string[]; subject?: string; message?: string };
+  const uids = Array.isArray(body.uids) ? body.uids.filter(Boolean).slice(0, 10_000) : [];
+  const customEmails = Array.isArray(body.emails)
+    ? body.emails.map((e) => (e || "").trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+    : [];
+  const subject = (body.subject || "").trim().slice(0, 200);
+  const message = (body.message || "").trim().slice(0, 10_000);
+  if ((uids.length === 0 && customEmails.length === 0) || !subject || !message) {
+    return c.json({ error: "uids or emails, subject and message required" }, 400, corsHeaders(origin));
+  }
+
+  const resendKey = process.env.RESEND_API_KEY || "";
+  if (!resendKey) return c.json({ error: "Resend not configured (RESEND_API_KEY missing)" }, 500, corsHeaders(origin));
+  const from = process.env.RESEND_FROM || "Meetzo <no-reply@meetzo.online>";
+
+  const resolved = new Map<string, string>();
+  for (let i = 0; i < uids.length; i += 500) {
+    const chunk = uids.slice(i, i + 500);
+    try {
+      const rows = await db.prepare(
+        `SELECT uid, email FROM profiles WHERE uid IN (${chunk.map(() => "?").join(", ")})`
+      ).bind(...chunk).all<{ uid: string; email: string | null }>();
+      for (const row of rows.results || []) {
+        if (row.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) resolved.set(row.uid, row.email);
+      }
+    } catch {
+      // skip unresolved chunk
+    }
+  }
+
+  const emails = Array.from(new Set([...customEmails, ...resolved.values()]));
+  if (emails.length === 0) {
+    return c.json({ error: "No valid recipient emails found (selected users may not have an email stored yet)" }, 400, corsHeaders(origin));
+  }
+
+  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#fff8f0;border-radius:16px">
+    <h2 style="color:#e11d48;margin:0 0 12px">${escapeHtml(subject)}</h2>
+    <p style="color:#333;line-height:1.6;white-space:pre-wrap">${escapeHtml(message)}</p>
+    <hr style="border:none;border-top:1px solid #eee;margin:24px 0" />
+    <p style="color:#999;font-size:12px;margin:0">— Meetzo Team</p>
+  </div>`;
+
+  const BATCH_SIZE = 100;
+  let totalSent = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < emails.length; i += BATCH_SIZE) {
+    const chunk = emails.slice(i, i + BATCH_SIZE);
+    try {
+      const res = chunk.length === 1
+        ? await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
+            signal: AbortSignal.timeout(15_000),
+            body: JSON.stringify({ from, to: chunk[0], subject, html }),
+          })
+        : await fetch("https://api.resend.com/emails/batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
+            signal: AbortSignal.timeout(15_000),
+            body: JSON.stringify(chunk.map((to) => ({ from, to, subject, html }))),
+          });
+
+      if (res.ok) {
+        totalSent += chunk.length;
+      } else {
+        const detail = await res.text().catch(() => "");
+        errors.push(detail.slice(0, 200) || `HTTP ${res.status}`);
+      }
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : "send failed");
+    }
+  }
+
+  return c.json({
+    ok: totalSent > 0,
+    sent: totalSent,
+    failed: emails.length - totalSent,
+    error: totalSent === 0 ? (errors[0] || "No emails sent") : undefined,
+  }, totalSent > 0 ? 200 : 500, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -1194,12 +2295,15 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/photo", handlePhoto);
   app.delete("/api/photo", handlePhoto);
   app.get("/api/discover", handleDiscover);
+  app.get("/api/discover/daily-picks", handleDailyPicks);
   app.post("/api/swipe", handleSwipe);
   app.post("/api/compliment", handleCompliment);
   app.get("/api/compliments", handleGetCompliments);
   app.get("/api/compliment", handleGetCompliments);
   app.get("/api/matches", handleMatches);
   app.post("/api/messages/read", handleMessagesRead);
+  app.post("/api/match/:id/read", handleMessagesRead);
+  app.delete("/api/account", handleAccountDelete);
   app.post("/api/chat/upload", handleChatUpload);
   app.post("/api/match/:id/unmatch", handleUnmatch);
   app.post("/api/block", handleBlock);
@@ -1231,5 +2335,12 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/admin/feedback", handleAdminFeedback);
   app.get("/api/admin/integrations", handleAdminIntegrations);
   app.post("/api/admin/email", handleAdminEmail);
+  app.patch("/api/admin/report/:id", handleAdminReportUpdate);
+  app.patch("/api/admin/user/:uid", handleAdminUserUpdate);
+  app.get("/api/admin/team", handleAdminTeam);
+  app.put("/api/admin/team", handleAdminTeam);
+  app.delete("/api/admin/team", handleAdminTeam);
+  app.patch("/api/admin/appeal/:id", handleAdminAppealUpdate);
+  app.patch("/api/admin/feedback/:id", handleAdminFeedbackUpdate);
 }
 

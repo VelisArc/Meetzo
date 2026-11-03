@@ -173,10 +173,10 @@ export default function AdminPage() {
     const preloaded = profiles.find((p) => p.uid === uid);
     if (preloaded) {
       setDetailData({
-        ...preloaded,
+        profile: preloaded,
         stats: EMPTY_ADMIN_STATS,
         recent: EMPTY_ADMIN_RECENT,
-      } as unknown as AdminUserDetail);
+      });
     } else {
       setDetailData(null);
     }

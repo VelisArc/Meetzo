@@ -1,4 +1,12 @@
-// Static parity check: client /api calls vs meetzo-server routes + Next API routes.
+// Static parity check: every /api call site vs the routes that actually exist.
+//
+// Scope (the previous version only looked at browser-side calls in the two
+// frontends, which hid a whole class of breakage — the Telegram bot's
+// /api/internal/telegram-pending calls 404'd on the VM API and nothing flagged
+// it, because the caller lives in a server-side lib rather than a page):
+//   * meetzo-web / meetzo-mobile client calls   -> meetzo-server or Next routes
+//   * meetzo-web server-side + meetzo-server internal calls -> /api/internal/*
+//   * HTTP method mismatches (a path that exists, but not for that verb)
 const fs = require("fs");
 const path = require("path");
 
@@ -7,59 +15,133 @@ function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
-      if (["node_modules", ".next", "out", "android", "ios", ".git"].includes(e.name)) continue;
+      if (["node_modules", ".next", "out", "android", "ios", ".git", "dist"].includes(e.name)) continue;
       walk(p, out);
     } else if (/\.(ts|tsx|mjs|js)$/.test(e.name)) out.push(p);
   }
   return out;
 }
 
-const serverPaths = new Set();
-for (const serverFile of [
-  "meetzo-server/src/server/api.ts",
-  "meetzo-server/src/server/internal.ts",
-  "meetzo-server/src/index.ts"
-]) {
-  if (fs.existsSync(serverFile)) {
-    const content = fs.readFileSync(serverFile, "utf8");
-    for (const m of content.matchAll(/app\.(?:get|post|put|patch|delete|use)\(\s*["'`]([^"'`]+)["'`]/g)) {
-      serverPaths.add(m[1].replace(/:[^/]+/g, "*"));
-    }
+function norm(x) {
+  const v = x.replace(/:[^/]+/g, "*").replace(/\/+$/, "");
+  return v || "/";
+}
+
+// --- provider 1: Hono routes in meetzo-server ------------------------------
+// Only real handlers count: `app.use("/api/*", ...)` matches everything and
+// would hide genuinely missing endpoints.
+const honoRoutes = new Map(); // path -> Set<method>
+for (const f of walk("meetzo-server/src")) {
+  const src = fs.readFileSync(f, "utf8");
+  for (const m of src.matchAll(/\b\w+\.(get|post|put|patch|delete)\(\s*["'`](\/api\/[^"'`]+)["'`]/g)) {
+    const route = norm(m[2]);
+    if (!honoRoutes.has(route)) honoRoutes.set(route, new Set());
+    honoRoutes.get(route).add(m[1].toUpperCase());
   }
 }
 
-const nextRoutes = new Set();
+// --- provider 2: Next.js API routes in meetzo-web --------------------------
+const nextRoutes = new Map(); // path -> Set<method>
 for (const f of walk("meetzo-web/src/app/api")) {
-  const rel = f.replace(/\\/g, "/").replace("meetzo-web/src/app/api", "/api")
-    .replace(/\/route\.ts$/, "").replace(/\[([^\]]+)\]/g, ":$1");
-  nextRoutes.add(rel);
+  if (!/route\.(ts|tsx|js)$/.test(f)) continue;
+  const rel = norm(
+    f
+      .replace(/\\/g, "/")
+      .replace("meetzo-web/src/app/api", "/api")
+      .replace(/\/route\.(ts|tsx|js)$/, "")
+      .replace(/\[([^\]]+)\]/g, ":$1"),
+  );
+  const src = fs.readFileSync(f, "utf8");
+  const verbs = new Set();
+  for (const m of src.matchAll(/\bexport\s+(?:async\s+)?(?:default\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g))
+    verbs.add(m[1]);
+  if (!verbs.size) ["GET", "POST"].forEach((v) => verbs.add(v));
+  nextRoutes.set(rel, verbs);
 }
 
-const calls = new Map();
-for (const dir of ["meetzo-web/src", "meetzo-mobile/src"]) {
+// --- consumers -------------------------------------------------------------
+const calls = []; // { path, method, where }
+
+function addCall(rawPath, method, where) {
+  if (typeof rawPath !== "string" || !rawPath) return;
+  let p = rawPath.split("?")[0];
+  if (!p.includes("/api/")) return;
+  if (!p.startsWith("/api")) p = p.slice(p.indexOf("/api/"));
+  p = norm(p.replace(/\$\{[^}]*\}/g, "*"));
+  if (!p.startsWith("/api/")) return;
+  calls.push({ path: p, method: (method || "GET").toUpperCase(), where });
+}
+
+// Client wrappers (getApiUrl / apiFetch / apiGet / apiPost / …), the bot's
+// internalFetch, and raw fetch through an API_URL template.
+const CALL_SHAPES = [
+  { re: /getApiUrl\(\s*[`"']([^`"']+)[`"']/g, verb: null },
+  { re: /apiFetch\(\s*[`"']([^`"'?]+)/g, verb: null },
+  { re: /apiGet(?:<[^>]*>)?\(\s*[^,()]+,\s*[`"']([^`"'?]+)/g, verb: "GET" },
+  { re: /apiPost(?:<[^>]*>)?\(\s*[^,()]+,\s*[`"']([^`"'?]+)/g, verb: "POST" },
+  { re: /apiPut(?:<[^>]*>)?\(\s*[^,()]+,\s*[`"']([^`"'?]+)/g, verb: "PUT" },
+  { re: /apiPatch(?:<[^>]*>)?\(\s*[^,()]+,\s*[`"']([^`"'?]+)/g, verb: "PATCH" },
+  { re: /apiDelete(?:<[^>]*>)?\(\s*[^,()]+,\s*[`"']([^`"'?]+)/g, verb: "DELETE" },
+  { re: /internalFetch\(\s*[`"']([^`"'?]+)/g, verb: null },
+  {
+    re: /fetch\(\s*[`"'][^`"']*?\$\{[^}]{0,90}(?:API_URL|API_INTERNAL_URL|internalApiUrl|INTERNAL_API_URL|BASE_URL|baseUrl)[^}]*\}([^`"'\s?]+)/g,
+    verb: null,
+  },
+];
+
+function inferMethod(src, index, fallback) {
+  // Only look inside the current call: stop at the next call site, otherwise a
+  // neighbouring `{ method: "POST" }` leaks onto a bare GET and invents a
+  // mismatch.
+  const tail = src.slice(index + 1);
+  const next = tail.search(/(?:apiFetch|apiGet|apiPost|apiPut|apiPatch|apiDelete|internalFetch|getApiUrl|fetch)\s*\(/);
+  const scope = (next === -1 ? tail.slice(0, 400) : tail.slice(0, Math.min(next, 400)));
+  const m = scope.match(/method:\s*["'`](\w+)["'`]/);
+  return m ? m[1].toUpperCase() : fallback;
+}
+
+for (const dir of ["meetzo-web/src", "meetzo-mobile/src", "meetzo-server/src"]) {
   for (const f of walk(dir)) {
-    const s = fs.readFileSync(f, "utf8");
-    for (const m of s.matchAll(/getApiUrl\(\s*[`"]([^`"]+)[`"]/g)) calls.set(m[1], f);
-    for (const m of s.matchAll(/fetch\(\s*`\$\{[^}]*API_URL\}\s*([^`?]+)/g)) calls.set(m[1], f);
-    for (const m of s.matchAll(/fetch\(\s*[`"]([^`"]*\/api\/[^`"?]+)/g)) {
-      calls.set(m[1].replace(/^.*?(\/api\/)/, "$1"), f);
+    const src = fs.readFileSync(f, "utf8");
+    const rel = f.replace(/\\/g, "/");
+    for (const { re, verb } of CALL_SHAPES) {
+      for (const m of src.matchAll(re)) {
+        const line = src.slice(0, m.index).split("\n").length;
+        addCall(m[1], inferMethod(src, m.index, verb || "GET"), `${rel}:${line}`);
+      }
     }
   }
+}
+
+// --- matching --------------------------------------------------------------
+function lookup(p) {
+  if (honoRoutes.has(p)) return honoRoutes.get(p);
+  for (const [route, verbs] of honoRoutes) {
+    if (route.endsWith("*") && p.startsWith(route.slice(0, -1))) return verbs;
+  }
+  return nextRoutes.get(p) || null;
 }
 
 const missing = [];
-for (const [raw, file] of calls) {
-  const clean = raw.split("?")[0].replace(/\$\{[^}]+\}/g, "*");
-  if (!clean.startsWith("/api")) continue;
-  const serverHit = [...serverPaths].some((w) =>
-    w.endsWith("*") ? clean.startsWith(w.slice(0, -1)) : w === clean
-  );
-  const nextHit = [...nextRoutes].some((r) => {
-    const norm = (x) => x.replace(/:[^/]+/g, "*");
-    return norm(r) === norm(clean);
-  });
-  if (!serverHit && !nextHit) missing.push(`${clean}  (${file})`);
+const wrongMethod = [];
+const seen = new Set();
+for (const { path: p, method, where } of calls) {
+  const key = `${method} ${p}`;
+  if (seen.has(key)) continue;
+  seen.add(key);
+  const verbs = lookup(p);
+  if (!verbs) missing.push(`${key}  (${where})`);
+  else if (!verbs.has(method)) wrongMethod.push(`${key}  available: ${[...verbs].sort().join("/")}  (${where})`);
 }
 
-console.log(`client calls: ${calls.size} | server paths: ${serverPaths.size} | next routes: ${nextRoutes.size}`);
-console.log(missing.length ? `MISSING:\n${missing.sort().join("\n")}` : "No missing endpoints.");
+console.log(`calls: ${seen.size} | hono routes: ${honoRoutes.size} | next routes: ${nextRoutes.size}`);
+if (missing.length) console.log(`\nMISSING ENDPOINTS:\n${missing.sort().join("\n")}`);
+else console.log("\nNo missing endpoints.");
+if (wrongMethod.length) console.log(`\nMETHOD MISMATCHES:\n${wrongMethod.sort().join("\n")}`);
+else console.log("No method mismatches.");
+
+const consumed = new Set(calls.map((c) => c.path));
+const orphan = [...honoRoutes.keys()].filter((r) => !consumed.has(r) && !r.endsWith("*"));
+if (orphan.length) console.log(`\nUNCONSUMED SERVER ROUTES (informational):\n${orphan.sort().join("\n")}`);
+
+process.exit(missing.length || wrongMethod.length ? 1 : 0);

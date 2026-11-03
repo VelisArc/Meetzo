@@ -1026,15 +1026,22 @@ export async function getAdminUserDetail(uid: string): Promise<AdminUserDetail |
   try {
     const res = await apiFetch(`/api/admin/user-detail?uid=${encodeURIComponent(uid)}`);
     if (!res.ok) return null;
-    const apiData = await res.json() as { profile?: Record<string, unknown>; matches?: Array<Record<string, unknown>>; payments?: Array<Record<string, unknown>> };
-    
+    const apiData = await res.json() as {
+      profile?: Record<string, unknown>;
+      matches?: Array<Record<string, unknown>>;
+      payments?: Array<Record<string, unknown>>;
+      stats?: Partial<AdminUserDetail["stats"]>;
+      recent?: Partial<AdminUserDetail["recent"]>;
+    };
+
     // Transform API response to expected format
     const profile = apiData.profile || null;
     const matches = apiData.matches || [];
     const payments = apiData.payments || [];
-    
-    // Compute stats from available data
-    const stats = {
+
+    // The backend returns real aggregates; older deployments only sent
+    // profile/matches/payments, so fall back to local counts.
+    const stats: AdminUserDetail["stats"] = {
       swipesGiven: 0,
       likesReceived: 0,
       viewsReceived: 0,
@@ -1046,36 +1053,35 @@ export async function getAdminUserDetail(uid: string): Promise<AdminUserDetail |
       appealsCount: 0,
       messagesSent: 0,
       logins: 0,
+      ...apiData.stats,
     };
-    
-    // Build recent activity from available data
-    const recent = {
+
+    const recent: AdminUserDetail["recent"] = {
       swipes: [],
       likes: [],
       views: [],
-      matches: matches.map((m) => ({ users: m.users, created_at: m.created_at })),
+      matches: matches.map((m) => ({ users: m.users as string, created_at: m.created_at as string })),
       compliments: [],
       reports: [],
       feedback: [],
       payments: payments.map((p) => ({
-        plan_id: p.plan_id,
-        plan_name: p.plan_name,
-        amount: p.amount,
-        status: p.status,
-        created_at: p.created_at,
-        paid_at: p.paid_at
+        plan_id: p.plan_id as string,
+        plan_name: p.plan_name as string,
+        amount: p.amount as number,
+        status: p.status as string,
+        created_at: p.created_at as string,
+        paid_at: p.paid_at as string
       })),
       appeals: [],
       messages: [],
+      ...apiData.recent,
     };
-    
+
     return {
-      profile,
-      matches,
-      payments,
+      profile: profile as UserProfile | null,
       stats,
       recent,
-    } as AdminUserDetail;
+    };
   } catch (e) {
     console.error("getAdminUserDetail API failed:", e);
   }

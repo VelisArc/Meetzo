@@ -2,6 +2,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { getDB } from "./env.js";
 import { config } from "../config.js";
 import { getAdminAuth } from "../firebase/firebaseAdmin.js";
+import { verifyAccessToken } from "./jwt.js";
 import { nowIso } from "../shared/common.js";
 
 // ---------------------------------------------------------------------------
@@ -294,6 +295,7 @@ function toWire(msg: ChatMessage) {
     replyTo: msg.replyTo,
     reactions: msg.reactions,
     timestamp: msg.timestamp,
+    expiresAt: msg.expiresAt,
     read: msg.read,
     readBy: msg.readBy,
     edited: msg.edited,
@@ -306,48 +308,72 @@ function getConversation(matchId: string): ChatMessage[] {
   return conversations.get(matchId)!;
 }
 
+/** In-flight database loads, so one conversation is read at most once. */
+const conversationLoads = new Map<string, Promise<ChatMessage[]>>();
+
 /**
  * Loads a conversation from the database on first access. The in-memory Map is
  * a write-through cache: messages are persisted to the `messages` table so
  * history survives a restart instead of vanishing with the process.
+ *
+ * Both participants connecting at the same moment (or a history request racing
+ * a first message) used to read the table twice and each call `set()` — the
+ * second array replaced the first, and any message already appended to the
+ * orphaned one disappeared from the live thread until the next restart.
  */
 async function loadConversation(matchId: string): Promise<ChatMessage[]> {
   const cached = conversations.get(matchId);
   if (cached) return cached;
+  const pending = conversationLoads.get(matchId);
+  if (pending) return pending;
+  const load = loadConversationFromDb(matchId).finally(() => conversationLoads.delete(matchId));
+  conversationLoads.set(matchId, load);
+  return load;
+}
+
+async function loadConversationFromDb(matchId: string): Promise<ChatMessage[]> {
   const db = getDB();
   try {
-    // Column names mirror migrations/0001_init.sql: the payload is the E2EE
-    // ciphertext (`encrypted_content`), so the wire format is preserved.
+    // Column names mirror migrations/0001_init.sql plus the 0020 additions. The
+    // payload is the E2EE ciphertext (`encrypted_content`), so the wire format
+    // is preserved. Fetch the newest N rows, then restore chronological order.
     const rows = await db.prepare(
-      `SELECT id, sender_uid, encrypted_content, timestamp, expires_at, read, edited, deleted_by
-       FROM messages WHERE match_id = ? ORDER BY timestamp ASC LIMIT ?`
+      `SELECT id, sender_uid, encrypted_content, timestamp, expires_at, reply_to,
+              reactions, read, read_by, edited, deleted_by
+       FROM messages WHERE match_id = ? ORDER BY timestamp DESC LIMIT ?`
     ).bind(matchId, MAX_MESSAGES_PER_MATCH).all<{
       id: string; sender_uid: string; encrypted_content: string | null;
-      timestamp: string; read: number; edited: number; deleted_by: string | null;
+      timestamp: string; expires_at: string | null; reply_to: string | null;
+      reactions: string | null; read: number; read_by: string | null;
+      edited: number; deleted_by: string | null;
     }>();
     const loaded: ChatMessage[] = (rows.results || []).map((r) => {
       let deletedBy: string[] = [];
+      let readBy: string[] = [];
+      let reactions: Record<string, string> = {};
       try { deletedBy = r.deleted_by ? JSON.parse(r.deleted_by) : []; } catch {}
+      try { readBy = r.read_by ? JSON.parse(r.read_by) : []; } catch {}
+      try { reactions = r.reactions ? JSON.parse(r.reactions) : {}; } catch {}
       return {
         id: r.id,
         senderUid: r.sender_uid,
         content: r.encrypted_content ?? "",
-        replyTo: null,
+        replyTo: r.reply_to,
         timestamp: r.timestamp,
-        expiresAt: null,
-        reactions: {},
+        expiresAt: r.expires_at,
+        reactions: reactions && typeof reactions === "object" ? reactions : {},
         read: Boolean(r.read),
-        readBy: [],
+        readBy: Array.isArray(readBy) ? readBy.filter((u) => typeof u === "string") : [],
         edited: Boolean(r.edited),
-        deletedBy,
+        deletedBy: Array.isArray(deletedBy) ? deletedBy.filter((u) => typeof u === "string") : [],
       };
-    });
+    }).reverse();
     conversations.set(matchId, loaded);
     return loaded;
   } catch (err) {
     console.error("chat history load failed:", err);
-    // Fall back to a fresh buffer so a transient error never blocks the thread.
-    conversations.set(matchId, []);
+    // Do not cache an empty buffer: a transient DB error must not permanently
+    // erase the thread for the lifetime of the process.
     return [];
   }
 }
@@ -357,20 +383,42 @@ async function persistMessage(matchId: string, m: ChatMessage): Promise<void> {
   const db = getDB();
   try {
     await db.prepare(
-      `INSERT OR REPLACE INTO messages (id, match_id, sender_uid, encrypted_content, timestamp, read, edited, deleted_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT OR REPLACE INTO messages
+         (id, match_id, sender_uid, encrypted_content, timestamp, expires_at, reply_to,
+          reactions, read, read_by, edited, deleted_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       m.id,
       matchId,
       m.senderUid,
       m.content,
       m.timestamp,
+      m.expiresAt,
+      m.replyTo,
+      JSON.stringify(m.reactions ?? {}),
       m.read ? 1 : 0,
+      JSON.stringify(m.readBy ?? []),
       m.edited ? 1 : 0,
       JSON.stringify(m.deletedBy ?? []),
     ).run();
   } catch (err) {
     console.error("chat message persist failed:", err);
+  }
+}
+
+/** Deletes trimmed/expired rows from the database so memory and disk agree. */
+async function deleteMessages(matchId: string, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const db = getDB();
+  try {
+    for (let i = 0; i < ids.length; i += 400) {
+      const chunk = ids.slice(i, i + 400);
+      await db.prepare(
+        `DELETE FROM messages WHERE match_id = ? AND id IN (${chunk.map(() => "?").join(",")})`
+      ).bind(matchId, ...chunk).run();
+    }
+  } catch (err) {
+    console.error("chat message trim failed:", err);
   }
 }
 
@@ -410,10 +458,19 @@ function liveSockets(): ChatSocket[] {
 
 async function verifyChatToken(idToken: string): Promise<string | null> {
   if (!idToken) return null;
+  // Firebase ID tokens (native/mobile Firebase Auth) first, then the custom
+  // HS256 access token issued by /api/auth/token. Both web and mobile send the
+  // custom token, so without this fallback every authenticated socket failed.
   try {
     const auth = await getAdminAuth("chat-ws");
     const decoded = await auth.verifyIdToken(idToken);
-    return decoded?.uid || null;
+    if (decoded?.uid) return decoded.uid;
+  } catch {
+    // Firebase not configured or token is not a Firebase ID token — fall through.
+  }
+  try {
+    const payload = await verifyAccessToken(idToken);
+    return payload?.uid || null;
   } catch {
     return null;
   }
@@ -429,7 +486,10 @@ function socketsForUid(uid: string): ChatSocket[] {
 
 function countSocketsForUid(uid: string, exclude: ChatSocket | null = null): number {
   let n = 0;
-  for (const ws of liveSockets()) if (ws.attachment?.uid === uid) n++;
+  for (const ws of liveSockets()) {
+    if (ws === exclude) continue;
+    if (ws.attachment?.uid === uid) n++;
+  }
   return n;
 }
 
@@ -606,7 +666,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       // Enforce limits
       if (messages.length > MAX_MESSAGES_PER_MATCH) {
         const excess = messages.splice(0, messages.length - MAX_MESSAGES_PER_MATCH);
-        // In production, also clean up index
+        await deleteMessages(matchId, excess.map((m) => m.id));
       }
 
       // Preview
@@ -859,11 +919,15 @@ export async function handleChatInternalPurge(body: { matchIds?: string[] }): Pr
     ? body.matchIds.filter((id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)).slice(0, 500)
     : [];
   let purged = 0;
+  const db = getDB();
   for (const id of ids) {
     try {
       conversations.delete(id);
+      await db.prepare("DELETE FROM messages WHERE match_id = ?").bind(id).run();
       purged++;
-    } catch {}
+    } catch (err) {
+      console.error("chat purge failed:", id, err);
+    }
   }
   return json({ ok: true, requested: ids.length, purged });
 }

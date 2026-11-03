@@ -82,6 +82,17 @@ class PreparedStatement implements D1PreparedStatement {
   runSync(): D1Result {
     const startedAt = Date.now();
     const statement = this.db.prepare(this.sql);
+    // Real D1 `batch()` returns `results` for read statements. Running a SELECT
+    // through `.run()` instead threw away the rows, so every caller that batched
+    // counts (the admin dashboard) read `results[0]` as undefined and reported
+    // zero for everything.
+    if (statement.reader) {
+      return {
+        results: statement.all(...this.params) as Record<string, any>[],
+        success: true,
+        meta: metaFor(this.db, startedAt),
+      };
+    }
     const info = statement.run(...this.params);
     return { success: true, meta: metaFor(this.db, startedAt, info) };
   }
