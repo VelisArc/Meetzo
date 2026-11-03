@@ -10,6 +10,7 @@ import { useFiltersStore, FILTER_DISTANCE_MAX } from "@/lib/filters";
 import { discoverProfiles, getLastDiscoverError, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
 import { playSound } from "@/lib/sound";
 import { isPremiumActive } from "@/lib/plans";
+import { getApiUrl } from "@/lib/api";
 import SwipeCard from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
@@ -275,7 +276,7 @@ export default function DiscoverPage() {
       if (result.match) {
         playSound("match");
         void user.getIdToken().then((idToken) =>
-          fetch("/api/push", {
+          fetch(getApiUrl("/api/push"), {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
             body: JSON.stringify({
@@ -346,7 +347,7 @@ export default function DiscoverPage() {
       if (result.match) {
         playSound("match");
         void user.getIdToken().then((idToken) =>
-          fetch("/api/push", {
+          fetch(getApiUrl("/api/push"), {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
             body: JSON.stringify({

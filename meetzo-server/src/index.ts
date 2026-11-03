@@ -9,6 +9,7 @@ import { initEnv, closeDB, requireInternal, isOriginAllowed, type AppVariables }
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes } from "./server/api.js";
 import { registerBillingRoutes } from "./server/billing.js";
+import { registerPushRoutes } from "./server/push.js";
 import { createChatServer, handleChatInternalStats, handleChatInternalPurge } from "./server/chat.js";
 import {
   requireUser,
@@ -126,6 +127,7 @@ app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);
 
 registerBillingRoutes(app);
+registerPushRoutes(app);
 registerApiRoutes(app);
 
 // ---------------------------------------------------------------------------
