@@ -1,0 +1,998 @@
+import { Context } from "hono";
+import { getDB, getPhotos, json, err, corsHeaders, requireInternal, checkRateLimit } from "./env.js";
+import { nowIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+
+interface OtpRecord {
+  code_hash: string;
+  expires_at: string;
+  attempts: number;
+}
+
+// Structured JSON logs so Workers/VM platform logs stay queryable.
+function logJson(level: string, event: string, fields: Record<string, unknown> = {}): void {
+  try {
+    console.log(JSON.stringify({ level, event, ts: nowIso(), ...fields }));
+  } catch { /* logging must never throw */ }
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/rate-limit
+// ---------------------------------------------------------------------------
+export async function handleRateLimit(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json().catch(() => ({})) as { key?: string; max?: number; windowSeconds?: number };
+  const key = String(body.key || "");
+  const max = Math.max(1, Number(body.max || 10));
+  const windowMs = Math.max(1, Number(body.windowSeconds || 60)) * 1000;
+
+  if (!key || key.length > 256) return c.json({ error: "Invalid key" }, 400);
+
+  const db = getDB();
+  const result = await checkRateLimit(db, key, max, windowMs, false);
+  return c.json(result);
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/otp (POST, GET, DELETE, /attempts)
+// ---------------------------------------------------------------------------
+export async function handleOtpInternal(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const method = c.req.method;
+  const db = getDB();
+  const url = new URL(c.req.url);
+  const email = url.searchParams.get("email") || "";
+
+  if (method === "POST") {
+    const body = await c.req.json().catch(() => ({})) as { email?: string; codeHash?: string; expiresAt?: string };
+    const e = (body.email || "").trim().toLowerCase();
+    if (!e) return c.json({ error: "email required" }, 400);
+    await db.prepare(`
+      INSERT INTO otps (email, code_hash, expires_at, attempts, purpose)
+      VALUES (?, ?, ?, 0, 'login')
+      ON CONFLICT(email) DO UPDATE SET
+        code_hash = excluded.code_hash,
+        expires_at = excluded.expires_at,
+        attempts = 0,
+        purpose = excluded.purpose
+    `).bind(e, body.codeHash || "", body.expiresAt || "").run();
+    return c.json({ ok: true });
+  }
+
+  if (method === "GET") {
+    if (!email) return c.json({ found: false }, 400);
+    const row = await db.prepare("SELECT code_hash, expires_at, attempts FROM otps WHERE email = ?").bind(email).first<OtpRecord>();
+    if (!row || new Date(row.expires_at).getTime() < Date.now()) {
+      if (row) await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
+      return c.json({ found: false });
+    }
+    return c.json({ found: true, codeHash: row.code_hash, expiresAt: row.expires_at, attempts: row.attempts });
+  }
+
+  if (method === "POST" && url.pathname.endsWith("/attempts")) {
+    if (!email) return c.json({ error: "email required" }, 400);
+    await db.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
+    return c.json({ ok: true });
+  }
+
+  if (method === "DELETE") {
+    if (!email) return c.json({ error: "email required" }, 400);
+    await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
+    return c.json({ ok: true });
+  }
+
+  return c.json({ error: "Method not allowed" }, 405);
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/plan-tier/:uid
+// ---------------------------------------------------------------------------
+export async function handlePlanTierInternal(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const uid = c.req.param("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(uid).first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+  return c.json({ tier: isPremiumActive(row) ? row!.plan_tier : "free" });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/touch-match
+// ---------------------------------------------------------------------------
+export async function handleTouchMatch(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json().catch(() => ({})) as { matchId?: string; targetUid?: string; lastMessage?: string };
+  const matchId = body.matchId;
+  const targetUid = body.targetUid;
+  const lastMessage = body.lastMessage || "";
+
+  if (!matchId || !targetUid) return c.json({ error: "matchId and targetUid required" }, 400);
+
+  const db = getDB();
+  await db.prepare(`
+    UPDATE matches
+    SET last_message_at = ?, last_message = ?
+    WHERE id = ?
+  `).bind(nowIso(), lastMessage.slice(0, 500), matchId).run();
+
+  return c.json({ ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/profile-name
+// ---------------------------------------------------------------------------
+export async function handleProfileName(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT full_name FROM profiles WHERE uid = ?").bind(uid).first<{ full_name: string | null }>();
+  return c.json({ fullName: row?.full_name || null, name: row?.full_name || null });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/push-subscription/:uid (GET, DELETE)
+// ---------------------------------------------------------------------------
+export async function handlePushSubscription(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const uid = c.req.param("uid");
+  const method = c.req.method;
+  const url = new URL(c.req.url);
+  const kind = url.searchParams.get("kind");
+
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+
+  if (method === "GET") {
+    const row = await db.prepare("SELECT push_subscription, fcm_token, notification_prefs, locale FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null; fcm_token: string | null; notification_prefs: string | null; locale: string | null }>();
+    return c.json({
+      pushSubscription: row?.push_subscription || null,
+      fcmToken: row?.fcm_token || null,
+      notificationPrefs: row?.notification_prefs ? JSON.parse(row.notification_prefs) : null,
+      locale: row?.locale || null,
+    });
+  }
+
+  if (method === "DELETE") {
+    if (kind === "fcm") {
+      await db.prepare("UPDATE profiles SET fcm_token = NULL WHERE uid = ?").bind(uid).run();
+    } else {
+      await db.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(uid).run();
+    }
+    return c.json({ ok: true });
+  }
+
+  return c.json({ error: "Method not allowed" }, 405);
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/account-status
+// ---------------------------------------------------------------------------
+export async function handleAccountStatus(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT moderation_status FROM profiles WHERE uid = ?").bind(uid).first<{ moderation_status: string | null }>();
+  return c.json({ banned: row?.moderation_status === "banned" });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/match-access
+// ---------------------------------------------------------------------------
+export async function handleMatchAccess(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const matchId = url.searchParams.get("matchId");
+  const uid = url.searchParams.get("uid");
+  const targetUid = url.searchParams.get("targetUid");
+
+  if (!matchId || !uid) return c.json({ error: "matchId and uid required" }, 400);
+
+  const db = getDB();
+  const match = await db.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
+  if (!match) return c.json({ allowed: false });
+
+  const users = JSON.parse(match.users);
+  const allowed = users.includes(uid) && (!targetUid || users.includes(targetUid));
+  return c.json({ allowed, users: allowed ? users : [] });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/match-partners
+// ---------------------------------------------------------------------------
+export async function handleMatchPartners(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  if (!uid) return c.json({ partners: [] });
+
+  const db = getDB();
+  const rows = await db.prepare(`
+    SELECT u2 AS partner FROM match_participants WHERE u1 = ?
+    UNION
+    SELECT u1 FROM match_participants WHERE u2 = ?
+  `).bind(uid, uid).all<{ partner: string }>();
+
+  return c.json({ partners: rows.results?.map((r) => r.partner) || [] });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/block-check
+// ---------------------------------------------------------------------------
+export async function handleBlockCheck(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const a = url.searchParams.get("a");
+  const b = url.searchParams.get("b");
+  if (!a || !b) return c.json({ error: "a and b required" }, 400);
+
+  const db = getDB();
+  const blocked = await db.prepare(`
+    SELECT 1 FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1
+  `).bind(a, b, b, a).first();
+
+  return c.json({ blocked: !!blocked });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/notify-chat
+// ---------------------------------------------------------------------------
+export async function handleNotifyChat(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  const sender = url.searchParams.get("sender");
+
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT telegram_id, telegram_username, telegram_visible FROM profiles WHERE uid = ?").bind(uid).first<{ telegram_id: string | null; telegram_username: string | null; telegram_visible: number | null }>();
+
+  if (!row?.telegram_id) return c.json({ ok: true, chatId: null });
+
+  return c.json({
+    ok: true,
+    chatId: Number(row.telegram_id),
+    senderName: sender ? "Someone" : null,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/telegram-profile
+// ---------------------------------------------------------------------------
+export async function handleTelegramProfile(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT full_name, age, gender, city, bio, photos, telegram_visible, telegram_username FROM profiles WHERE uid = ?").bind(uid).first<{ full_name: string; age: number; gender: string; city: string; bio: string; photos: string; telegram_visible: number; telegram_username: string | null }>();
+
+  if (!row) return c.json({ ok: false });
+
+  return c.json({
+    ok: true,
+    fullName: row.full_name,
+    age: row.age,
+    gender: row.gender,
+    city: row.city,
+    bio: row.bio,
+    photos: JSON.parse(row.photos || "[]"),
+    telegramVisible: row.telegram_visible === 1,
+    telegramUsername: row.telegram_username,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/telegram-contact
+// ---------------------------------------------------------------------------
+export async function handleTelegramContact(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const targetUid = url.searchParams.get("targetUid");
+  const uid = url.searchParams.get("uid");
+  if (!targetUid || !uid) return c.json({ error: "uids required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT telegram_id, telegram_username, telegram_visible FROM profiles WHERE uid = ?").bind(targetUid).first<{ telegram_id: string | null; telegram_username: string | null; telegram_visible: number | null }>();
+
+  if (!row?.telegram_id || row.telegram_visible !== 1) return c.json({ ok: false });
+
+  return c.json({
+    ok: true,
+    chatId: Number(row.telegram_id),
+    username: row.telegram_username,
+    link: `https://t.me/${row.telegram_username}`,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/telegram-unlink
+// ---------------------------------------------------------------------------
+export async function handleTelegramUnlink(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json().catch(() => ({})) as { telegramId?: string; exceptUid?: string };
+  const telegramId = body.telegramId;
+  const exceptUid = body.exceptUid;
+
+  if (!telegramId) return c.json({ error: "telegramId required" }, 400);
+
+  const db = getDB();
+  if (exceptUid) {
+    await db.prepare("UPDATE profiles SET telegram_id = NULL, telegram_username = NULL, telegram_visible = 0 WHERE telegram_id = ? AND uid != ?").bind(telegramId, exceptUid).run();
+  } else {
+    await db.prepare("UPDATE profiles SET telegram_id = NULL, telegram_username = NULL, telegram_visible = 0 WHERE telegram_id = ?").bind(telegramId).run();
+  }
+  await db.prepare("DELETE FROM telegram_state WHERE telegram_id = ?").bind(telegramId).run();
+  await db.prepare("DELETE FROM telegram_group_joins WHERE user_id = ?").bind(telegramId).run();
+  await db.prepare("DELETE FROM telegram_group_admins WHERE user_id = ?").bind(telegramId).run();
+
+  return c.json({ ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/telegram-queue (POST, GET, /delivered POST)
+// ---------------------------------------------------------------------------
+export async function handleTelegramQueue(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const method = c.req.method;
+  const db = getDB();
+  const url = new URL(c.req.url);
+
+  if (method === "POST" && url.pathname.endsWith("/delivered")) {
+    const body = await c.req.json().catch(() => ({})) as { ids?: number[] };
+    if (Array.isArray(body.ids) && body.ids.length) {
+      await db.prepare(`DELETE FROM telegram_messages WHERE id IN (${body.ids.map(() => "?").join(",")})`).bind(...body.ids).run();
+    }
+    return c.json({ ok: true });
+  }
+
+  if (method === "POST") {
+    const body = await c.req.json().catch(() => ({})) as { uid?: string; message?: any };
+    const uid = body.uid;
+    if (!uid || !body.message) return c.json({ error: "uid and message required" }, 400);
+
+    await db.prepare(`
+      INSERT INTO telegram_messages (uid, payload, delivered)
+      VALUES (?, ?, 0)
+    `).bind(uid, JSON.stringify(body.message)).run();
+
+    return c.json({ ok: true });
+  }
+
+  if (method === "GET") {
+    const uid = url.searchParams.get("uid");
+    if (!uid) return c.json({ error: "uid required" }, 400);
+
+    const rows = await db.prepare("SELECT id, payload FROM telegram_messages WHERE uid = ? AND delivered = 0 ORDER BY created_at LIMIT 50").bind(uid).all<{ id: number; payload: string }>();
+
+    return c.json(rows.results?.map((r) => ({ id: r.id, message: JSON.parse(r.payload) })) || []);
+  }
+
+  return c.json({ error: "Method not allowed" }, 405);
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/telegram-state
+// ---------------------------------------------------------------------------
+export async function handleTelegramState(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const method = c.req.method;
+  const db = getDB();
+  const url = new URL(c.req.url);
+
+  if (method === "GET") {
+    const telegramId = url.searchParams.get("telegramId");
+    if (!telegramId) return c.json({ error: "telegramId required" }, 400);
+
+    const row = await db.prepare("SELECT state FROM telegram_state WHERE telegram_id = ?").bind(telegramId).first<{ state: string }>();
+    return c.json({ ok: true, state: row?.state ? JSON.parse(row.state) : null });
+  }
+
+  if (method === "POST") {
+    const body = await c.req.json().catch(() => ({})) as { telegramId?: string; state?: any };
+    const telegramId = body.telegramId;
+    if (!telegramId) return c.json({ error: "telegramId required" }, 400);
+
+    await db.prepare(`
+      INSERT INTO telegram_state (telegram_id, state)
+      VALUES (?, ?)
+      ON CONFLICT(telegram_id) DO UPDATE SET state = excluded.state, updated_at = datetime('now')
+    `).bind(telegramId, JSON.stringify(body.state || {})).run();
+
+    return c.json({ ok: true });
+  }
+
+  return c.json({ error: "Method not allowed" }, 405);
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/push-send
+// ---------------------------------------------------------------------------
+
+interface StoredSubscription {
+  endpoint: string;
+  keys?: { p256dh?: string; auth?: string };
+}
+
+// Must match next-intl's routing.locales so deep links land in the right language.
+const SUPPORTED_LOCALES = new Set([
+  "en", "hi", "es", "fr", "de", "pt", "it", "ru", "ar", "zh",
+  "ja", "ko", "tr", "id", "vi", "th", "bn", "ta", "te", "ur",
+]);
+
+function buildPushNotification(
+  kind: string,
+  name: string,
+  matchId: string | undefined,
+  locale?: string | null,
+): { title: string; body: string; data: { url: string } } {
+  const safeName = (name || "Someone").slice(0, 40);
+  const prefix = locale && SUPPORTED_LOCALES.has(locale) ? `/${locale}` : "";
+  if (kind === "match") {
+    return { title: "It's a match! 💕", body: `${safeName} liked you too. Say hi now!`, data: { url: `${prefix}/matches` } };
+  }
+  const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}` : `${prefix}/chat`;
+  return { title: "Meetzo", body: `${safeName} sent you a message.`, data: { url } };
+}
+
+/**
+ * Server-to-server push sender. The chat WebSocket server calls this when a
+ * recipient has no live socket; it resolves the stored subscription directly
+ * from D1/SQLite and delivers via Web Push (VAPID), matching the behaviour the
+ * retired Cloudflare edge used to provide.
+ */
+export async function handlePushSend(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json().catch(() => ({})) as {
+    toUid?: string;
+    uid?: string;
+    kind?: string;
+    title?: string;
+    body?: string;
+    url?: string;
+    matchId?: string;
+    fromUid?: string;
+    name?: string;
+  };
+
+  // Accept both `toUid` (push-send contract) and `uid` (legacy chat-worker contract).
+  const toUid = (typeof body.toUid === "string" && body.toUid) || (typeof body.uid === "string" && body.uid) || "";
+  if (!toUid) return c.json({ error: "uid required" }, 400);
+  const kind = typeof body.kind === "string" ? body.kind : "chat";
+  const matchId = typeof body.matchId === "string" ? body.matchId : "";
+  const fromUid = typeof body.fromUid === "string" ? body.fromUid : "";
+
+  const db = getDB();
+  const row = await db.prepare(
+    "SELECT push_subscription, notification_prefs, locale FROM profiles WHERE uid = ?"
+  ).bind(toUid).first<{
+    push_subscription: string | null;
+    notification_prefs: string | null;
+    locale: string | null;
+  }>();
+
+  if (!row?.push_subscription) return c.json({ ok: true, skipped: "no subscription" });
+
+  let prefs: Record<string, boolean> | null = null;
+  try {
+    prefs = row.notification_prefs ? JSON.parse(row.notification_prefs) as Record<string, boolean> : null;
+  } catch {
+    prefs = null;
+  }
+  // Respect the recipient's notification toggles (matches / messages).
+  if (prefs) {
+    const prefKey = kind === "match" ? "matches" : "messages";
+    if (prefs[prefKey] === false) return c.json({ ok: true, skipped: "recipient opted out" });
+  }
+
+  // Prefer the sender's real profile name over a client-supplied one.
+  let name = typeof body.name === "string" ? body.name : "";
+  if (fromUid) {
+    const sender = await db.prepare("SELECT full_name FROM profiles WHERE uid = ?")
+      .bind(fromUid).first<{ full_name: string | null }>();
+    if (sender?.full_name) name = sender.full_name;
+  }
+
+  const title = typeof body.title === "string" && body.title
+    ? body.title
+    : buildPushNotification(kind, name, matchId || undefined, row.locale).title;
+  const text = typeof body.body === "string" && body.body
+    ? body.body
+    : buildPushNotification(kind, name, matchId || undefined, row.locale).body;
+  const url = typeof body.url === "string" && body.url
+    ? body.url
+    : buildPushNotification(kind, name, matchId || undefined, row.locale).data.url;
+
+  const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY || "";
+  const VAPID_PRIVATE_KEY = process.env.WEB_PUSH_PRIVATE_KEY || "";
+  const VAPID_SUBJECT = process.env.VAPID_SUBJECT || "mailto:no-reply@meetzo.online";
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+    return c.json({ ok: true, skipped: "vapid_not_configured" });
+  }
+
+  let sub: StoredSubscription | null = null;
+  try {
+    sub = JSON.parse(row.push_subscription) as StoredSubscription;
+  } catch {
+    return c.json({ ok: true, skipped: "invalid_subscription" });
+  }
+  if (!sub?.endpoint) return c.json({ ok: true, skipped: "invalid_subscription" });
+
+  try {
+    const webpush = (await import("web-push")).default;
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    await webpush.sendNotification(sub as never, JSON.stringify({ title, body: text, data: { url } }));
+    return c.json({ ok: true, deliveredWeb: true });
+  } catch (err: unknown) {
+    const statusCode = (err as { statusCode?: number }).statusCode;
+    if (statusCode === 404 || statusCode === 410) {
+      // The browser has revoked the subscription — clear it so the account can
+      // re-register with a fresh one.
+      await db.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(toUid).run();
+      return c.json({ ok: true, deliveredWeb: false, cleared: true });
+    }
+    console.warn("[web_push_failed]", { uid: toUid, statusCode: statusCode ?? null, err: String(err) });
+    return c.json({ ok: true, deliveredWeb: false });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/user/premium (POST)
+// ---------------------------------------------------------------------------
+export async function handleUserPremium(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json().catch(() => ({})) as {
+    uid?: string;
+    planTier?: string;
+    extendDays?: number;
+    expiresAt?: string;
+    likesRemaining?: number;
+    minSuperLikes?: number;
+    superLikesReset?: string;
+    paymentId?: string;
+    addSuperLikes?: number;
+    addCompliments?: number;
+    addBoostHours?: number;
+    onlyIfPlanTier?: string;
+  };
+
+  const uid = body.uid;
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+  const now = nowIso();
+  const updates: string[] = [];
+  const params: unknown[] = [];
+
+  if (body.planTier) {
+    updates.push("plan_tier = ?");
+    params.push(body.planTier);
+  }
+  if (body.extendDays) {
+    updates.push("premium_expires_at = datetime(COALESCE(strftime('%s', premium_expires_at), strftime('%s', 'now')) + ?, 'unixepoch')");
+    params.push(body.extendDays * 86400);
+  }
+  if (body.expiresAt) {
+    updates.push("premium_expires_at = ?");
+    params.push(body.expiresAt);
+    updates.push("premium_status = ?");
+    params.push(body.expiresAt ? "active" : "inactive");
+  }
+  if (typeof body.likesRemaining === "number") {
+    updates.push("likes_remaining = ?");
+    params.push(body.likesRemaining);
+  }
+  if (typeof body.minSuperLikes === "number") {
+    updates.push("super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?)");
+    params.push(body.minSuperLikes);
+    updates.push("super_likes_reset = ?");
+    params.push(body.superLikesReset || now);
+  }
+  if (typeof body.addSuperLikes === "number") {
+    updates.push("super_likes_remaining = COALESCE(super_likes_remaining, 0) + ?");
+    params.push(body.addSuperLikes);
+  }
+  if (typeof body.addCompliments === "number") {
+    updates.push("compliments_remaining = COALESCE(compliments_remaining, 0) + ?");
+    params.push(body.addCompliments);
+  }
+  if (typeof body.addBoostHours === "number") {
+    updates.push("boost_active = 1");
+    updates.push("boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')");
+    params.push(body.addBoostHours * 3600);
+  }
+  if (body.paymentId) {
+    updates.push("premium_status = 'active'");
+  }
+
+  if (updates.length) {
+    params.push(uid);
+    await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
+  }
+
+  // Return updated profile
+  const row = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first();
+  return c.json({ ok: true, profile: row });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/payment (POST)
+// ---------------------------------------------------------------------------
+export async function handlePayment(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json().catch(() => ({})) as {
+    id?: string;
+    uid?: string;
+    orderId?: string;
+    rzpPaymentId?: string;
+    amount?: number;
+    currency?: string;
+    planId?: string;
+    planName?: string;
+    status?: string;
+  };
+
+  if (!body.uid || !body.id) return c.json({ error: "uid and id required" }, 400);
+
+  const db = getDB();
+  await db.prepare(`
+    INSERT INTO payments (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      uid = excluded.uid,
+      order_id = excluded.order_id,
+      rzp_payment_id = excluded.rzp_payment_id,
+      amount = excluded.amount,
+      currency = excluded.currency,
+      plan_id = excluded.plan_id,
+      plan_name = excluded.plan_name,
+      status = excluded.status
+  `).bind(body.id, body.uid, body.orderId || "", body.rzpPaymentId || "", body.amount || 0, body.currency || "INR", body.planId || "", body.planName || "", body.status || "pending").run();
+
+  return c.json({ ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/payment/claim (POST, DELETE)
+// ---------------------------------------------------------------------------
+export async function handlePaymentClaim(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const method = c.req.method;
+  const db = getDB();
+
+  if (method === "POST") {
+    const body = await c.req.json().catch(() => ({})) as { paymentId?: string; uid?: string; planId?: string };
+    const paymentId = body.paymentId;
+    const uid = body.uid;
+    if (!paymentId || !uid) return c.json({ error: "paymentId and uid required" }, 400);
+
+    const r = await db.prepare(`
+      INSERT OR IGNORE INTO payment_fulfillments (payment_id, uid, plan_id, created_at)
+      VALUES (?, ?, ?, datetime('now'))
+    `).bind(paymentId, uid, body.planId || "").run();
+
+    return c.json({ claimed: (r.meta.changes ?? 0) > 0 });
+  }
+
+  if (method === "DELETE") {
+    const url = new URL(c.req.url);
+    const paymentId = url.searchParams.get("paymentId");
+    if (!paymentId) return c.json({ error: "paymentId required" }, 400);
+
+    await db.prepare("DELETE FROM payment_fulfillments WHERE payment_id = ?").bind(paymentId).run();
+    return c.json({ ok: true });
+  }
+
+  return c.json({ error: "Method not allowed" }, 405);
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/user/by-email (GET)
+// ---------------------------------------------------------------------------
+export async function handleUserByEmail(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const email = url.searchParams.get("email");
+  if (!email) return c.json({ error: "email required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT * FROM profiles WHERE email = ?").bind(email.toLowerCase()).first();
+  if (!row) return c.json({ error: "Not found" }, 404);
+
+  return c.json({
+    uid: row.uid,
+    email: row.email,
+    name: row.full_name,
+    picture: row.photos?.[0] || null,
+    emailVerified: true,
+    provider: "email",
+    createdAt: row.created_at,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/user/by-uid (GET)
+// ---------------------------------------------------------------------------
+export async function handleUserByUID(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first();
+  if (!row) return c.json({ error: "Not found" }, 404);
+
+  return c.json({
+    uid: row.uid,
+    email: row.email,
+    name: row.full_name,
+    picture: row.photos?.[0] || null,
+    emailVerified: true,
+    provider: "email",
+    createdAt: row.created_at,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/user/create (POST)
+// ---------------------------------------------------------------------------
+export async function handleUserCreate(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json().catch(() => ({})) as {
+    uid?: string;
+    email?: string;
+    name?: string;
+    picture?: string;
+    emailVerified?: boolean;
+    provider?: "email" | "google";
+  };
+
+  const uid = body.uid || crypto.randomUUID();
+  const email = body.email?.toLowerCase();
+  const name = body.name;
+  const picture = body.picture;
+  const provider = body.provider || "email";
+
+  if (!email) return c.json({ error: "email required" }, 400);
+
+  const db = getDB();
+  const now = nowIso();
+
+  // Check if user already exists
+  const existing = await db.prepare("SELECT uid FROM profiles WHERE email = ?").bind(email).first();
+  if (existing) {
+    return c.json({ error: "User already exists" }, 409);
+  }
+
+  // Create profile
+  const photos = picture ? JSON.stringify([picture]) : "[]";
+  await db.prepare(`
+    INSERT INTO profiles (uid, email, full_name, photos, verified, created_at, updated_at, provider)
+    VALUES (?, ?, ?, ?, 'unverified', ?, ?, ?)
+  `).bind(uid, email, name || "New User", photos, now, now, provider).run();
+
+  return c.json({
+    uid,
+    email,
+    name,
+    picture,
+    emailVerified: true,
+    provider,
+    createdAt: now,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/user/update (PATCH)
+// ---------------------------------------------------------------------------
+export async function handleUserUpdate(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const body = await c.req.json().catch(() => ({})) as {
+    name?: string;
+    picture?: string;
+    email?: string;
+  };
+
+  const db = getDB();
+  const updates: string[] = [];
+  const params: unknown[] = [];
+
+  if (body.name !== undefined) {
+    updates.push("full_name = ?");
+    params.push(body.name);
+  }
+  if (body.picture !== undefined) {
+    updates.push("photos = ?");
+    params.push(JSON.stringify(body.picture ? [body.picture] : []));
+  }
+  if (body.email !== undefined) {
+    updates.push("email = ?");
+    params.push(body.email.toLowerCase());
+  }
+
+  if (updates.length === 0) return c.json({ ok: true });
+
+  updates.push("updated_at = ?");
+  params.push(nowIso());
+  params.push(uid);
+
+  await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
+
+  return c.json({ ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/account/:uid (DELETE)
+// ---------------------------------------------------------------------------
+export async function handleInternalAccountDelete(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+
+  const uid = c.req.param("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+
+  // Get telegramId before deleting profile
+  const telegramRow = await db.prepare("SELECT telegram_id FROM profiles WHERE uid = ?").bind(uid).first<{ telegram_id: string | null }>();
+  const telegramId = telegramRow?.telegram_id || null;
+
+  // Get chat match IDs before deleting matches
+  const matchRows = await db.prepare("SELECT id FROM matches WHERE users LIKE ?").bind(`%"${uid}"%`).all<{ id: string }>();
+  const chatMatchIds = matchRows.results?.map((r) => r.id) || [];
+
+  await db.batch([
+    db.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM appeals WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM matches WHERE users LIKE ?").bind(`%"${uid}"%`),
+    db.prepare("DELETE FROM match_participants WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM events WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM login_logs WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM payments WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM payment_fulfillments WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
+  ]);
+
+  if (telegramId) {
+    await db.batch([
+      db.prepare("DELETE FROM telegram_state WHERE telegram_id = ?").bind(telegramId),
+      db.prepare("DELETE FROM telegram_group_joins WHERE user_id = ?").bind(telegramId),
+      db.prepare("DELETE FROM telegram_group_admins WHERE user_id = ?").bind(telegramId),
+    ]);
+  }
+
+  // R2 photo cleanup (best effort)
+  try {
+    const photos = getPhotos();
+    const listed = await photos.list({ prefix: `${uid}/` });
+    if (listed.objects.length) {
+      await photos.delete(listed.objects.map((o) => o.key));
+    }
+  } catch {
+    // ignore
+  }
+
+  // Durable Object message purge would need a separate worker call
+  // For now just return the match IDs so the chat worker can be called
+  return c.json({ ok: true, chatMatchIds });
+}
+
+export function registerInternalRoutes(app: any): void {
+  // Rate limit
+  app.post("/api/internal/rate-limit", handleRateLimit);
+
+  // OTP
+  app.post("/api/internal/otp", handleOtpInternal);
+  app.get("/api/internal/otp", handleOtpInternal);
+  app.post("/api/internal/otp/attempts", handleOtpInternal);
+  app.delete("/api/internal/otp", handleOtpInternal);
+
+  // Plan tier
+  app.get("/api/internal/plan-tier/:uid", handlePlanTierInternal);
+
+  // Touch match
+  app.post("/api/internal/touch-match", handleTouchMatch);
+
+  // Profile name
+  app.get("/api/internal/profile-name", handleProfileName);
+
+  // Push subscription
+  app.get("/api/internal/push-subscription/:uid", handlePushSubscription);
+  app.delete("/api/internal/push-subscription/:uid", handlePushSubscription);
+
+  // Account status
+  app.get("/api/internal/account-status", handleAccountStatus);
+
+  // Match access
+  app.get("/api/internal/match-access", handleMatchAccess);
+
+  // Match partners
+  app.get("/api/internal/match-partners", handleMatchPartners);
+
+  // Block check
+  app.get("/api/internal/block-check", handleBlockCheck);
+
+  // Notify chat
+  app.get("/api/internal/notify-chat", handleNotifyChat);
+
+  // Telegram profile
+  app.get("/api/internal/telegram-profile", handleTelegramProfile);
+
+  // Telegram contact
+  app.get("/api/internal/telegram-contact", handleTelegramContact);
+
+  // Telegram unlink
+  app.post("/api/internal/telegram-unlink", handleTelegramUnlink);
+
+  // Telegram queue
+  app.post("/api/internal/telegram-queue", handleTelegramQueue);
+  app.get("/api/internal/telegram-queue", handleTelegramQueue);
+  app.post("/api/internal/telegram-queue/delivered", handleTelegramQueue);
+
+  // Telegram state
+  app.get("/api/internal/telegram-state", handleTelegramState);
+  app.post("/api/internal/telegram-state", handleTelegramState);
+
+  // Push send
+  app.post("/api/internal/push-send", handlePushSend);
+
+  // User management
+  app.get("/api/internal/user/by-email", handleUserByEmail);
+  app.get("/api/internal/user/by-uid", handleUserByUID);
+  app.post("/api/internal/user/create", handleUserCreate);
+  app.patch("/api/internal/user/update", handleUserUpdate);
+
+  // User premium
+  app.post("/api/internal/user/premium", handleUserPremium);
+
+  // Payment
+  app.post("/api/internal/payment", handlePayment);
+
+  // Payment claim
+  app.post("/api/internal/payment/claim", handlePaymentClaim);
+  app.delete("/api/internal/payment/claim", handlePaymentClaim);
+
+  // Account delete
+  app.delete("/api/internal/account/:uid", handleInternalAccountDelete);
+}

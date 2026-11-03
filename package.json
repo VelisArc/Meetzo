@@ -1,15 +1,15 @@
 {
   "name": "meetzo-monorepo",
   "private": true,
-  "version": "2.18.0",
+  "version": "2.19.0",
   "scripts": {
-    "dev": "npm run dev --prefix meetzo",
-    "build": "npm run build --prefix meetzo",
-    "start": "npm run start --prefix meetzo",
-    "cleanup:storage": "npm --prefix meetzo run cleanup:storage",
-    "cleanup:storage:confirm": "npm --prefix meetzo run cleanup:storage:confirm",
-    "cleanup:auth": "npm --prefix meetzo run cleanup:auth",
-    "cleanup:auth:confirm": "npm --prefix meetzo run cleanup:auth:confirm"
+    "dev": "npm run dev --prefix meetzo-web",
+    "build": "npm run build --prefix meetzo-web",
+    "start": "npm run start --prefix meetzo-web",
+    "cleanup:storage": "npm --prefix meetzo-web run cleanup:storage",
+    "cleanup:storage:confirm": "npm --prefix meetzo-web run cleanup:storage:confirm",
+    "cleanup:auth": "npm --prefix meetzo-web run cleanup:auth",
+    "cleanup:auth:confirm": "npm --prefix meetzo-web run cleanup:auth:confirm"
   },
   "optionalDependencies": {
     "@tailwindcss/oxide-linux-x64-gnu": "4.3.0",

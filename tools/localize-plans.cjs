@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const dirs = [path.join(root, "meetzo", "messages"), path.join(root, "MeetzoApp", "messages")];
+const dirs = [path.join(root, "meetzo-web", "messages"), path.join(root, "meetzo-mobile", "messages")];
 
 const base = {
   plans: {

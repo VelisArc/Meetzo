@@ -11,7 +11,7 @@ function flatten(obj, prefix = "", out = new Set()) {
   return out;
 }
 
-for (const base of ["meetzo/messages", "MeetzoApp/messages"]) {
+for (const base of ["meetzo-web/messages", "meetzo-mobile/messages"]) {
   if (!fs.existsSync(base)) {
     console.log(`missing dir: ${base}`);
     continue;

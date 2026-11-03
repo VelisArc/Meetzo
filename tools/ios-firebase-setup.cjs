@@ -17,7 +17,7 @@ const fs = require("fs");
 const path = require("path");
 
 const source = process.argv[2];
-const appDir = path.resolve(__dirname, "..", "MeetzoApp", "ios", "App", "App");
+const appDir = path.resolve(__dirname, "..", "meetzo-mobile", "ios", "App", "App");
 const target = path.join(appDir, "GoogleService-Info.plist");
 const infoPlist = path.join(appDir, "Info.plist");
 
@@ -60,8 +60,8 @@ if (info.includes(reversedMatch[1])) {
 
 console.log(`
 Next steps (macOS + Xcode required):
-  1. Open MeetzoApp/ios/App/App.xcworkspace
+  1. Open meetzo-mobile/ios/App/App.xcworkspace
   2. Confirm GoogleService-Info.plist is a member of the App target
-  3. cd MeetzoApp/ios/App && pod install
+  3. cd meetzo-mobile/ios/App && pod install
   4. Build and run on a device/simulator
 `);

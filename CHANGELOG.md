@@ -8,7 +8,7 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 **Removed**
 - **Firebase Auth entirely** — no more `firebase/app`, `firebase/auth`, `firebase-admin` in client bundles.
-- `meetzo/src/lib/firebase.ts`, `meetzo/src/lib/firebaseAdmin.ts`, `MeetzoApp/src/lib/firebase.ts` deleted.
+- `meetzo-web/src/lib/firebase.ts`, `meetzo-web/src/lib/firebaseAdmin.ts`, `meetzo-mobile/src/lib/firebase.ts` deleted.
 - `@capacitor-firebase/authentication` plugin removed from native app.
 - Firebase-dependent cleanup scripts removed.
 
@@ -32,21 +32,31 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 - `AuthProvider` rewritten for Web and Native — uses new `/api/auth/*` endpoints, no Firebase SDK.
 - `AuthPage` (sign in/up) now uses OTP flow + Google button; password fields removed.
 - WebSocket chat auth now uses JWT via `?token=` query param (from `/api/auth/token`).
-- Database layer (`meetzo/src/lib/database.ts`) updated to use cookie-based auth (`credentials: "include"`).
+- Database layer (`meetzo-web/src/lib/database.ts`) updated to use cookie-based auth (`credentials: "include"`).
 - Environment files cleaned: `FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT` removed; added `JWT_SECRET`, `REFRESH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`.
 
 **Server (VM Backend)**
-- `server/src/server/auth.ts` — JWT verification middleware for Hono.
-- `server/src/server/internal.ts` — new user management endpoints.
+- `meetzo-server/src/server/auth.ts` — JWT verification middleware for Hono.
+- `meetzo-server/src/server/internal.ts` — new user management endpoints.
 - Chat server accepts JWT tokens for WebSocket authentication.
 
-### 📦 New VM Backend Server (`server/`)
+### 📦 New VM Backend Server (`meetzo-server/`)
 - Complete port of Cloudflare Worker API to Node 22 + Hono + better-sqlite3 (D1-compatible).
-- WebSocket chat server (`server/src/server/chat.ts`) — ports Durable Objects `ChatHub` + `MessageHub` to single-process `ws` with in-memory maps.
-- D1-compatible SQLite adapter (`server/src/db/d1.ts`) with WAL mode.
-- R2-compatible filesystem adapter (`server/src/storage/r2.ts`).
-- All 19 D1 migrations copied to `server/migrations/`.
+- WebSocket chat server (`meetzo-server/src/server/chat.ts`) — ports Durable Objects `ChatHub` + `MessageHub` to single-process `ws` with in-memory maps.
+- D1-compatible SQLite adapter (`meetzo-server/src/db/d1.ts`) with WAL mode.
+- R2-compatible filesystem adapter (`meetzo-server/src/storage/r2.ts`).
+- All 19 D1 migrations copied to `meetzo-server/migrations/`.
 - Internal RPC surface for chat↔API communication.
+
+### 📁 Repository Restructure — self-descriptive folder names
+- `meetzo/` → `meetzo-web/` (web app, Vercel)
+- `MeetzoApp/` → `meetzo-mobile/` (native Android/iOS, Capacitor 7)
+- `server/` → `meetzo-server/` (Hono backend, api.meetzo.online)
+- `cloudflare/` → `meetzo-workers/` (legacy Cloudflare edge): `api/` (REST worker) and `chat/` (WebSocket worker); root `wrangler.toml` → `meetzo-workers/chat/wrangler.toml` (`main = "chat-worker.mjs"`)
+- Package names aligned: `meetzo-monorepo`, `meetzo-web`, `meetzo-mobile`, `meetzo-server`, `meetzo-workers-api` (all v2.19.0)
+- Tooling updated to the new paths: GitHub Actions workflow, i18n/parity/cleanup scripts, `.gitignore`, root `package.json` scripts, all docs (`README.md`, `AGENTS.md`, `DEPLOYMENT.md`, per-project READMEs/AGENTS.md)
+- Internal import fixed: `meetzo-server/src/server/auth.ts` → `meetzo-web/src/lib/auth.js`
+- CI note: the Vercel project root setting for the web app must change from `meetzo` to `meetzo-web` (manual step — cannot be changed from the repo).
 
 ## [2.18.0] - 2026-11-03
 

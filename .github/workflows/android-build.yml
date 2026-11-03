@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: MeetzoApp
+        working-directory: meetzo-mobile
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,7 +41,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: MeetzoApp/package-lock.json
+          cache-dependency-path: meetzo-mobile/package-lock.json
 
       # Java 21: capacitor-* libraries compile with release 21 (local
       # builds use Temurin 21 too — keep both in sync).
@@ -81,13 +81,13 @@ jobs:
 
       - name: Assemble APK
         run: ./gradlew ${{ inputs.build_type || 'assembleDebug' }} --no-daemon
-        working-directory: MeetzoApp/android
+        working-directory: meetzo-mobile/android
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: meetzo-apk-${{ github.sha }}
-          path: MeetzoApp/android/app/build/outputs/apk/**/*.apk
+          path: meetzo-mobile/android/app/build/outputs/apk/**/*.apk
           retention-days: 30
 
       - name: Prepare release keystore
@@ -97,14 +97,14 @@ jobs:
             echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/meetzo-release.jks
             echo "MEETZO_KEYSTORE_FILE=$RUNNER_TEMP/meetzo-release.jks" >> $GITHUB_ENV
           fi
-        working-directory: MeetzoApp
+        working-directory: meetzo-mobile
 
       - name: Build App Bundle (.aab)
         if: ${{ inputs.make_aab }}
         run: |
           TASK="${{ inputs.build_type || 'assembleDebug' }}"
           ./gradlew ${TASK/assemble/bundle} --no-daemon
-        working-directory: MeetzoApp/android
+        working-directory: meetzo-mobile/android
         env:
           MEETZO_KEYSTORE_PASSWORD: ${{ secrets.MEETZO_KEYSTORE_PASSWORD }}
           MEETZO_KEY_ALIAS: ${{ secrets.MEETZO_KEY_ALIAS }}
@@ -115,5 +115,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: meetzo-aab-${{ github.sha }}
-          path: MeetzoApp/android/app/build/outputs/bundle/**/*.aab
+          path: meetzo-mobile/android/app/build/outputs/bundle/**/*.aab
           retention-days: 30

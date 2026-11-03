@@ -17,11 +17,11 @@ next-env.d.ts
 # Mobile Build Artifacts
 *.apk
 *.aab
-MeetzoApp/android/app/build/
-MeetzoApp/android/build/
-MeetzoApp/android/.gradle/
-MeetzoApp/ios/App/App/build/
-MeetzoApp/ios/DerivedData/
+meetzo-mobile/android/app/build/
+meetzo-mobile/android/build/
+meetzo-mobile/android/.gradle/
+meetzo-mobile/ios/App/App/build/
+meetzo-mobile/ios/DerivedData/
 *.jks
 *.keystore
 *.pem

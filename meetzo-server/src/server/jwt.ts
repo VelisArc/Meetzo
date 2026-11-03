@@ -1,0 +1,141 @@
+import crypto from "node:crypto";
+
+// ---------------------------------------------------------------------------
+// Self-contained HS256 access-token verification.
+//
+// The web app (meetzo-web/src/lib/auth.ts) signs access tokens with HS256
+// using JWT_SECRET. The VM backend must verify the exact same tokens, but
+// importing the Next.js auth module here dragged `next/headers` into the
+// production bundle and made the checkout layout part of the build contract.
+// Keep the verification logic local and dependency-free instead. Any change
+// to the web token format must be mirrored here.
+// ---------------------------------------------------------------------------
+
+const JWT_SECRET =
+  process.env.JWT_SECRET || process.env.NEXTAUTH_SECRET || "dev-secret-change-in-production";
+
+const REFRESH_SECRET =
+  process.env.REFRESH_SECRET || process.env.NEXTAUTH_SECRET || "dev-refresh-secret-change-in-production";
+
+export interface SessionPayload {
+  uid: string;
+  email: string;
+  provider: "email" | "google";
+  iat: number;
+  exp: number;
+}
+
+function base64UrlDecode(input: string): Buffer {
+  const b64 = input.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = b64.length % 4 === 0 ? b64 : b64 + "=".repeat(4 - (b64.length % 4));
+  return Buffer.from(padded, "base64");
+}
+
+function base64UrlEncode(data: string | Buffer): string {
+  const buf = typeof data === "string" ? Buffer.from(data, "utf8") : data;
+  return buf.toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+export function createAccessToken(
+  payload: { uid: string; email: string; provider?: "email" | "google" },
+  expiresInSeconds = 15 * 60
+): string {
+  const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const now = Math.floor(Date.now() / 1000);
+  const body = base64UrlEncode(
+    JSON.stringify({
+      uid: payload.uid,
+      email: payload.email,
+      provider: payload.provider || "email",
+      iat: now,
+      exp: now + expiresInSeconds,
+    })
+  );
+  const signature = crypto.createHmac("sha256", JWT_SECRET).update(`${header}.${body}`).digest();
+  return `${header}.${body}.${base64UrlEncode(signature)}`;
+}
+
+export function createRefreshToken(uid: string, expiresInSeconds = 30 * 24 * 60 * 60): string {
+  const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const now = Math.floor(Date.now() / 1000);
+  const body = base64UrlEncode(
+    JSON.stringify({
+      uid,
+      type: "refresh",
+      iat: now,
+      exp: now + expiresInSeconds,
+    })
+  );
+  const signature = crypto.createHmac("sha256", REFRESH_SECRET).update(`${header}.${body}`).digest();
+  return `${header}.${body}.${base64UrlEncode(signature)}`;
+}
+
+export async function verifyRefreshToken(token: string): Promise<{ uid: string } | null> {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const [header, payload, signature] = parts;
+
+    const headerJson = JSON.parse(base64UrlDecode(header).toString("utf8")) as { alg?: string };
+    if (headerJson?.alg !== "HS256") return null;
+
+    const expected = crypto.createHmac("sha256", REFRESH_SECRET).update(`${header}.${payload}`).digest();
+    const actual = base64UrlDecode(signature);
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+      return null;
+    }
+
+    const body = JSON.parse(base64UrlDecode(payload).toString("utf8")) as {
+      uid?: unknown;
+      type?: unknown;
+      exp?: unknown;
+    };
+    if (typeof body.uid !== "string" || body.type !== "refresh") return null;
+    if (typeof body.exp !== "number" || !Number.isFinite(body.exp) || body.exp * 1000 <= Date.now()) {
+      return null;
+    }
+
+    return { uid: body.uid };
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyAccessToken(token: string): Promise<SessionPayload | null> {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const [header, payload, signature] = parts;
+
+    const headerJson = JSON.parse(base64UrlDecode(header).toString("utf8")) as { alg?: string };
+    if (headerJson?.alg !== "HS256") return null;
+
+    const expected = crypto.createHmac("sha256", JWT_SECRET).update(`${header}.${payload}`).digest();
+    const actual = base64UrlDecode(signature);
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+      return null;
+    }
+
+    const body = JSON.parse(base64UrlDecode(payload).toString("utf8")) as {
+      uid?: unknown;
+      email?: unknown;
+      provider?: unknown;
+      iat?: unknown;
+      exp?: unknown;
+    };
+    if (typeof body.uid !== "string" || body.uid.length === 0) return null;
+    if (typeof body.exp !== "number" || !Number.isFinite(body.exp) || body.exp * 1000 <= Date.now()) {
+      return null;
+    }
+
+    return {
+      uid: body.uid,
+      email: typeof body.email === "string" ? body.email : "",
+      provider: body.provider === "google" ? "google" : "email",
+      iat: typeof body.iat === "number" ? body.iat : 0,
+      exp: body.exp,
+    };
+  } catch {
+    return null;
+  }
+}

@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const root = path.resolve(__dirname, "..");
-const dirs = [path.join(root, "meetzo", "messages"), path.join(root, "MeetzoApp", "messages")];
+const dirs = [path.join(root, "meetzo-web", "messages"), path.join(root, "meetzo-mobile", "messages")];
 const T = {
   en: ["Premium badge", "24-hour profile boost included"],
   hi: ["प्रीमियम बैज", "24-घंटे प्रोफ़ाइल बूस्ट शामिल"],

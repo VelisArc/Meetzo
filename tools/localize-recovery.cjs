@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const root = path.resolve(__dirname, "..");
-const dirs = [path.join(root, "meetzo", "messages"), path.join(root, "MeetzoApp", "messages")];
+const dirs = [path.join(root, "meetzo-web", "messages"), path.join(root, "meetzo-mobile", "messages")];
 const T = {
   en: ["Couldn't complete that action. Please try again.", "Purchase received. It may take a moment to activate."],
   hi: ["यह कार्रवाई पूरी नहीं हो सकी। कृपया दोबारा प्रयास करें।", "खरीद प्राप्त हुई। सक्रिय होने में थोड़ा समय लग सकता है।"],

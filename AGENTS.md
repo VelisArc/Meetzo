@@ -1,34 +1,34 @@
 # AGENTS.md — Architectural Guidelines for AI Assistants
 
-This repository houses the entire Meetzo Dating Platform across Web, Mobile, and Cloudflare Serverless Edge.
+This repository houses the entire Meetzo platform: **Web**, **Mobile**, and the **Hono/Node backend** at `api.meetzo.online`.
 As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere to the following rules:
 
 ---
 
-## 🚫 CRITICAL: DO NOT MERGE OR DELETE `meetzo` OR `MeetzoApp`
+## 🚫 CRITICAL: DO NOT MERGE OR DELETE `meetzo-web` OR `meetzo-mobile`
 
-1. **`meetzo/` is the Web Project:**
+1. **`meetzo-web/` is the Web Project:**
    - Runs with dynamic SSR and Next.js server features.
    - Deploys to Vercel at `https://meetzo.online`.
    - Never place Capacitor Android/iOS folders here.
 
-2. **`MeetzoApp/` is the Native Mobile Project:**
+2. **`meetzo-mobile/` is the Native Mobile Project:**
    - Runs as a hybrid native application powered by Capacitor 7.
    - Uses static export (`output: "export"` into `out/`).
-   - Generates native Android APK/AAB (`MeetzoApp/android`) and iOS app (`MeetzoApp/ios`).
+   - Generates native Android APK/AAB (`meetzo-mobile/android`) and iOS app (`meetzo-mobile/ios`).
    - Must never be deleted or treated as "duplicate" or "outdated" code.
 
 ---
 
-## 📱 Mobile-Specific Development Rules (`MeetzoApp/`)
+## 📱 Mobile-Specific Development Rules (`meetzo-mobile/`)
 
 1. **API Endpoints Must Be Absolute:**
-   - Because `MeetzoApp` executes from `capacitor://localhost`, relative fetch calls like `fetch('/api/otp/send')` will fail.
-   - ALWAYS use `getApiUrl(path)` from `@/lib/api` for any `/api/...` route so that the request resolves to `https://meetzo.online/api/...` or `NEXT_PUBLIC_API_URL`.
+   - Because `meetzo-mobile` executes from `capacitor://localhost`, relative fetch calls like `fetch('/api/otp/send')` will fail.
+   - ALWAYS use `getApiUrl(path)` from `@/lib/api` for any `/api/...` route so that the request resolves to `https://api.meetzo.online/api/...` or `NEXT_PUBLIC_API_URL`.
 
 2. **Authentication Flow on Native:**
    - Use `@capacitor-firebase/authentication` (`FirebaseAuthentication.signInWithGoogle`) for native Google sign-in.
-   - Always extract the ID token and pass it to Firebase Web SDK via `signInWithCredential` so that the client SDK auth listener maintains state.
+   - Always extract the ID token and pass it to the auth backend (custom JWT access/refresh tokens — see `meetzo-server/`).
    - Do not open web popups on Android WebViews (causes `auth/popup-blocked` or 403 `disallowed_useragent`).
 
 3. **GPS Location Status:**
@@ -37,7 +37,7 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 
 4. **Building Android APK:**
    ```bash
-   cd MeetzoApp
+   cd meetzo-mobile
    npm run build
    npx cap sync android
    cd android
@@ -46,14 +46,16 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 
 ---
 
-## 🌐 Web-Specific Development Rules (`meetzo/`)
+## 🌐 Web-Specific Development Rules (`meetzo-web/`)
 
 1. **Deployment:** Vercel automatically deploys commits to `main`.
-2. **CORS:** Ensure Next.js API routes permit cross-origin requests from `capacitor://localhost` and `http://localhost`.
+2. **CORS:** Ensure the web app serves CORS consistently with the mobile app (visitors/`capacitor://localhost` call the same API).
 
 ---
 
-## ⚡ Cloudflare Workers (`cloudflare/`)
+## ⚙️ Backend (`meetzo-server/`)
 
-1. `cloudflare/api`: Deployed via `npx wrangler deploy` from `cloudflare/api`. Interacts with Cloudflare D1 Database and R2 storage.
-2. `cloudflare/chat-worker.mjs` (config: root `wrangler.toml`): Deployed via `npx wrangler deploy` from the repo root. Manages real-time WebSocket connections and presence via Durable Objects.
+1. Hono + Node 22, `better-sqlite3` (D1-compatible adapter), `ws` WebSocket server. Serves REST API + `/chat` WebSocket + internal server-to-server routes.
+2. `npm run dev` for local dev; `npm run build` (esbuild → `dist/`) then `npm start` in production.
+3. Migrations: `npm run migrate` (dev) / `node dist/migrate.mjs` (prod). `AUTO_MIGRATE=true` runs them on boot.
+4. Internal routes require `INTERNAL_SECRET` via the `x-internal-secret` header.

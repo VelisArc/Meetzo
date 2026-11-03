@@ -1,88 +1,51 @@
 # Meetzo Deployment Runbook
 
-This release is prepared for a Cloudflare-first production setup:
+Meetzo production deployment is architected around:
 
-- `meetzo-chat-edge.gamermanoj1432.workers.dev` (optional custom domain: `ws.meetzo.online`) -> Cloudflare Worker + Durable Object realtime service
-- `meetzo.online` -> Next.js app on a Node-capable host behind Cloudflare
+- **Backend API & Realtime Chat (`meetzo-server`)**: Node 22 + Hono + WebSocket service deployed at `https://api.meetzo.online` (WebSocket endpoint: `wss://api.meetzo.online/chat`).
+- **Web Application (`meetzo-web`)**: Next.js 15+ deployed on Vercel at `https://meetzo.online`.
+- **Mobile Application (`meetzo-mobile`)**: Capacitor 7 native Android/iOS build connecting to `api.meetzo.online`.
 
-## Why not pure Cloudflare Pages for the whole app?
-
-The app uses a Node-capable host for the Next.js server (API routes, billing
-webhooks, push). Cloudflare Pages with the Node adapter can host the app; the
-realtime layer runs on the Cloudflare chat edge.
+---
 
 ## Files that matter for deployment
 
-- realtime worker: [`cloudflare/chat-worker.mjs`](./cloudflare/chat-worker.mjs)
-- worker config: [`wrangler.toml`](./wrangler.toml)
-- main app env template: [`meetzo/.env.example`](./meetzo/.env.example)
-- app deployment defaults: [`meetzo/README.md`](./meetzo/README.md)
+- Backend server: [`meetzo-server/`](./meetzo-server)
+- Backend env template: [`meetzo-server/.env.example`](./meetzo-server/.env.example)
+- Web app env template: [`meetzo-web/.env.example`](./meetzo-web/.env.example)
+- Web app deployment defaults: [`meetzo-web/README.md`](./meetzo-web/README.md)
 
 ## Prerequisites
 
-1. Cloudflare account with your domain added.
-2. `meetzo.online` managed in Cloudflare DNS. The chat worker also works on its default `*.workers.dev` URL; add a custom domain (`ws.meetzo.online`) only if you want one — see Step 4.
-3. Node.js `22.x` available for the main app host.
-4. A Node-capable host for the Next.js app.
-5. Firebase and Razorpay production credentials ready.
+1. Node.js `22.x` available on backend and web hosts.
+2. Domain `meetzo.online` and subdomain `api.meetzo.online`.
+3. Firebase and Razorpay production credentials ready.
 
-## Step 1: Prepare the repo
+## Step 1: Deploy Backend Server (`meetzo-server`)
 
-From the app folder:
+From `meetzo-server/`:
 
 ```powershell
-cd meetzo
+cd meetzo-server
 npm install
+npm run migrate    # applies all sqlite migrations
+npm run build      # esbuild bundle -> dist/
+npm start          # node dist/index.mjs
 ```
 
-## Step 2: Login to Cloudflare
-
-```powershell
-npx wrangler login
-```
-
-After login, confirm you can access the correct account in the browser.
-
-## Step 3: Deploy realtime worker
-
-From the repo root:
-
-```powershell
-npx wrangler deploy
-```
-
-This deploys:
-
-- Worker entrypoint from [`cloudflare/chat-worker.mjs`](/c:/Users/Mangal/Downloads/Meetzo/cloudflare/chat-worker.mjs)
-- Durable Object binding from [`wrangler.toml`](/c:/Users/Mangal/Downloads/Meetzo/wrangler.toml)
-
-## Step 4: Bind custom domain for realtime
-
-Optional — the worker is already reachable at its default
-`https://meetzo-chat-edge.gamermanoj1432.workers.dev` URL. To bind a custom
-domain instead:
-
-1. Open `Workers & Pages`.
-2. Open worker `meetzo-chat-edge`.
-3. Go to `Settings` -> `Domains & Routes`.
-4. Add a custom domain (e.g. `ws.meetzo.online`).
-5. Make sure requests to `/chat` (WebSocket) and `/health` reach the worker.
-
-Expected health URLs:
-
+Verify backend health:
 ```text
-https://meetzo-chat-edge.gamermanoj1432.workers.dev/health
-https://ws.meetzo.online/health            (only if the custom domain is bound)
+https://api.meetzo.online/health
 ```
 
-## Step 5: Configure the main Next.js app environment
+## Step 2: Configure the main Next.js app environment
 
-Set these values on your Node-capable app host:
+Set these values on your web host (e.g., Vercel):
 
 ```env
 NEXT_PUBLIC_SITE_URL=https://meetzo.online
-NEXT_PUBLIC_SOCKET_URL=wss://meetzo-chat-edge.gamermanoj1432.workers.dev/chat
-NEXT_PUBLIC_API_URL=https://meetzo-api.gamermanoj1432.workers.dev
+NEXT_PUBLIC_SOCKET_URL=wss://api.meetzo.online/chat
+NEXT_PUBLIC_API_URL=https://api.meetzo.online
 NEXT_PUBLIC_FIREBASE_API_KEY=...
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
@@ -94,77 +57,34 @@ RAZORPAY_KEY_SECRET=...
 INTERNAL_SECRET=...
 ```
 
-For the complete list (OTP email, web push, admin UIDs, Telegram bot),
-copy [`meetzo/.env.example`](./meetzo/.env.example).
+For the complete list (OTP email, web push, admin UIDs, Telegram bot), copy [`meetzo-web/.env.example`](./meetzo-web/.env.example).
 
-## Step 6: Deploy the main app
+## Step 3: Deploy the main app
 
-From [`meetzo/package.json`](/c:/Users/Mangal/Downloads/Meetzo/meetzo/package.json), the production commands are:
+From `meetzo-web/`:
 
 ```powershell
-cd meetzo
+cd meetzo-web
 npm run build
-npm start -- --hostname 0.0.0.0 --port 3000
+npm start
 ```
 
-Deploy these commands on your Node-capable host.
-
-Point `meetzo.online` to that host through Cloudflare DNS.
-
-## Step 7: DNS checks
-
-Confirm:
-
-- `meetzo.online` opens the app
-- `meetzo-chat-edge.gamermanoj1432.workers.dev/health` returns JSON
-- browser websocket connections go to `wss://meetzo-chat-edge.gamermanoj1432.workers.dev/chat` (or the custom domain if one is bound)
-
-## Step 8: Release verification checklist
+## Step 4: Verification checklist
 
 Run these checks after production deploy:
 
 1. Open home page and account page.
-2. Sign in with Firebase.
+2. Sign in with Firebase/Email OTP.
 3. Open text chat and confirm search, match, next, and reconnect behavior.
 4. Open video chat and confirm camera, match, disconnect recovery, and next flow.
 5. Start identity verification and confirm face is fully visible in portrait preview.
 6. Complete billing order creation and payment verification.
 7. Confirm profile refresh after verification result.
 
-## Step 9: Monitoring
+## Step 5: Configure Telegram chat bot
 
-Realtime worker logs (from the repo root — uses the root `wrangler.toml`):
-
-```powershell
-npx wrangler tail
-```
-
-## Step 10: Configure Telegram chat bot
-
-The bot is pure conversation (no Mini App). Two deploys are involved:
-
-### 10a. Cloudflare worker — migration + redeploy
-
-```powershell
-cd cloudflare/api
-npx wrangler d1 migrations apply meetzo-db --remote
-npx wrangler deploy
-```
-
-This adds `telegram_id`, `telegram_username`, `telegram_visible` to
-`profiles`, creates the `telegram_state` table, and enables the internal
-`/api/internal/telegram-*` endpoints.
-
-### 10b. Next.js host env (server-only)
-
-```env
-TELEGRAM_BOT_TOKEN=...
-TELEGRAM_WEBHOOK_SECRET=...
-```
-
-The bot route also uses the existing `INTERNAL_SECRET` (must match the
-worker), `NEXT_PUBLIC_API_URL`, `FIREBASE_SERVICE_ACCOUNT`,
-`NEXT_PUBLIC_FIREBASE_API_KEY`, and `RESEND_API_KEY` (for `/login` emails).
+The bot is pure conversation (no Mini App).
+Ensure `TELEGRAM_BOT_TOKEN` is set in `meetzo-server/.env` and `meetzo-web/.env`.
 
 ### 10c. Register the webhook
 

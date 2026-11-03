@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const dir = path.resolve(__dirname, "..", "MeetzoApp", "messages");
+const dir = path.resolve(__dirname, "..", "meetzo-mobile", "messages");
 const T = {
   en: ["Secure billing through Google Play / App Store.", "Restore purchases"],
   hi: ["Google Play / App Store के माध्यम से सुरक्षित बिलिंग।", "खरीदारी पुनर्स्थापित करें"],
