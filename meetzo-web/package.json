@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build --experimental-build-mode compile && next build --experimental-build-mode generate",
+    "build:pages": "cross-env STATIC_EXPORT=true next build",
     "typecheck": "node --max-old-space-size=2048 ./node_modules/typescript/bin/tsc --noEmit",
     "start": "next start",
     "lint": "eslint"

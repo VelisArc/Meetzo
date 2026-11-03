@@ -59,11 +59,15 @@ const securityHeaders = [
   },
 ];
 
-const isCapacitor = process.env.CAPACITOR_BUILD === "true";
+const isStaticExport =
+  process.env.CAPACITOR_BUILD === "true" ||
+  process.env.CF_PAGES === "1" ||
+  process.env.STATIC_EXPORT === "true";
 
 const nextConfig: NextConfig = {
-  output: isCapacitor ? "export" : undefined,
+  output: isStaticExport ? "export" : undefined,
   outputFileTracingRoot: __dirname,
+  trailingSlash: false,
   // Next's bundled type-check worker crashes with "Zone Allocation failed" on
   // Windows/Node 24 for this project's route graph. The exact same checks run
   // reliably (and completely) via `npm run typecheck` + `npm run lint`, which
@@ -80,12 +84,12 @@ const nextConfig: NextConfig = {
     // aborts (0xC0000409) when Windows commit memory is tight.
     webpackBuildWorker: false,
   },
-  pageExtensions: isCapacitor ? ["tsx", "jsx"] : ["tsx", "ts", "jsx", "js"],
+  pageExtensions: isStaticExport ? ["tsx", "jsx"] : ["tsx", "ts", "jsx", "js"],
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
   images: {
-    unoptimized: isCapacitor,
+    unoptimized: isStaticExport,
     formats: ['image/webp', 'image/avif'],
     minimumCacheTTL: 60,
     remotePatterns: [

@@ -116,12 +116,12 @@ export default function ActivityPage() {
           if (p) profilesMap.set(uid, p);
         }
 
-        const validLikes = allLikes.filter((l: any) => profilesMap.has(l.fromUid));
-        setLikes(validLikes.filter((l: any) => !l.isSuperLike));
-        setSuperLikes(validLikes.filter((l: any) => l.isSuperLike));
+        const validLikes = allLikes.filter((l) => profilesMap.has(l.fromUid));
+        setLikes(validLikes.filter((l) => !l.isSuperLike));
+        setSuperLikes(validLikes.filter((l) => l.isSuperLike));
 
         const viewRecords: ViewRecord[] = [];
-        for (const view of (viewRows as any[])) {
+        for (const view of viewRows) {
           if (!view.viewerUid || (user && view.viewerUid === user.uid)) continue;
           const p = profilesMap.get(view.viewerUid);
           if (p) viewRecords.push({ uid: view.viewerUid, profile: p, viewedAt: view.viewedAt });
