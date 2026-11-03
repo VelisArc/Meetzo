@@ -12,7 +12,11 @@
     "typecheck": "node --max-old-space-size=1536 ./node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint",
     "sync": "npx cap sync",
-    "build:mobile": "npm run build && npm run sync"
+    "build:mobile": "npm run build && npm run sync",
+    "build:android": "npm run build:mobile && cd android && ./gradlew assembleDebug",
+    "build:android:release": "npm run build:mobile && cd android && ./gradlew bundleRelease",
+    "open:android": "npx cap open android",
+    "open:ios": "npx cap open ios"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

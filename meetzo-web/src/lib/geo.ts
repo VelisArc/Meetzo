@@ -1,8 +1,5 @@
 "use client";
 
-import { Capacitor } from "@capacitor/core";
-import { Geolocation } from "@capacitor/geolocation";
-
 export type GpsErrorCode = "unsupported" | "permission" | "timeout" | "unavailable" | "low_accuracy" | "gps_off";
 
 export class GpsError extends Error {
@@ -37,7 +34,6 @@ const MAX_ACCURACY_METERS = 1000;
 const PINPOINT_ACCURACY_METERS = 100; // <= 100m is high precision GPS lock
 
 export function gpsSupported(): boolean {
-  if (Capacitor.isNativePlatform()) return true;
   return typeof navigator !== "undefined" && "geolocation" in navigator;
 }
 
@@ -50,83 +46,10 @@ export function formatAccuracy(meters: number): string {
 }
 
 /**
- * Captures fresh, high-precision GPS position with maximum 1km accuracy limit.
- * Supports both Native Android/iOS via Capacitor Geolocation and Web Geolocation API.
- * Accurately detects whether location permissions are granted and whether hardware GPS is turned ON.
+ * Captures fresh, high-precision GPS position with maximum 1km accuracy limit
+ * using the standard browser Web Geolocation API.
  */
 export async function getAccuratePosition(timeoutMs = 20000): Promise<GpsFix> {
-  // 1. Native Capacitor (Android / iOS)
-  if (Capacitor.isNativePlatform()) {
-    try {
-      // Step A: Check / Request Permissions
-      let permStatus: { location: string; coarseLocation?: string };
-      try {
-        permStatus = await Geolocation.checkPermissions();
-      } catch (checkErr: unknown) {
-        const msg = String(checkErr instanceof Error ? checkErr.message : checkErr || "").toLowerCase();
-        if (msg.includes("location services are not enabled") || msg.includes("disabled") || msg.includes("location service")) {
-          throw new GpsError("gps_off", "Device GPS / Location is turned OFF. Please turn ON Location in your phone's notification bar or Settings.");
-        }
-        permStatus = { location: "prompt" };
-      }
-
-      if (permStatus.location !== "granted" && permStatus.coarseLocation !== "granted") {
-        try {
-          const req = await Geolocation.requestPermissions({ permissions: ["location", "coarseLocation"] });
-          if (req.location === "denied" && req.coarseLocation === "denied") {
-            throw new GpsError("permission", "Location permission denied. Please allow location permissions for Meetzo in your device settings.");
-          }
-        } catch (reqErr: unknown) {
-          if (reqErr instanceof GpsError) throw reqErr;
-          const msg = String(reqErr instanceof Error ? reqErr.message : reqErr || "").toLowerCase();
-          if (msg.includes("location services are not enabled") || msg.includes("disabled") || msg.includes("location service")) {
-            throw new GpsError("gps_off", "Device GPS / Location is turned OFF. Please turn ON Location in your phone's notification bar or Settings.");
-          }
-          if (msg.includes("denied")) {
-            throw new GpsError("permission", "Location permission denied. Please allow location access in your device settings.");
-          }
-        }
-      }
-
-      // Step B: Fetch coordinates via native location provider
-      const pos = await Geolocation.getCurrentPosition({
-        enableHighAccuracy: true,
-        timeout: timeoutMs,
-        maximumAge: 0,
-      });
-
-      const acc = Math.round(pos.coords.accuracy || 0);
-      if (acc > MAX_ACCURACY_METERS) {
-        throw new GpsError(
-          "low_accuracy",
-          `Location accuracy is too low (${formatAccuracy(acc)}). Please ensure device GPS is turned ON for high precision.`,
-          acc
-        );
-      }
-
-      return {
-        latitude: pos.coords.latitude,
-        longitude: pos.coords.longitude,
-        accuracy: acc,
-        timestamp: pos.timestamp,
-      };
-    } catch (nativeErr: unknown) {
-      if (nativeErr instanceof GpsError) throw nativeErr;
-      const msg = String(nativeErr instanceof Error ? nativeErr.message : nativeErr || "").toLowerCase();
-      if (msg.includes("location services are not enabled") || msg.includes("disabled") || msg.includes("location service")) {
-        throw new GpsError("gps_off", "Device GPS / Location is turned OFF. Please turn ON Location in your phone's notification bar or Settings.");
-      }
-      if (msg.includes("denied") || msg.includes("permission")) {
-        throw new GpsError("permission", "Location permission denied. Please allow location access in settings.");
-      }
-      if (msg.includes("timeout")) {
-        throw new GpsError("timeout", "GPS signal timed out. Please check your GPS signal and try again.");
-      }
-      throw new GpsError("unavailable", nativeErr instanceof Error ? nativeErr.message : "Location unavailable on this device.");
-    }
-  }
-
-  // 2. Web Browser Geolocation
   return new Promise((resolve, reject) => {
     if (!gpsSupported()) {
       reject(new GpsError("unsupported", "Geolocation API not available"));
