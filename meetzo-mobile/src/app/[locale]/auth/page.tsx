@@ -94,12 +94,15 @@ export default function AuthPage() {
     return () => clearInterval(timer);
   }, [resendTimer]);
 
-  const sendOtpCode = async (targetEmail: string): Promise<boolean> => {
+  const sendOtpCode = async (targetEmail: string, signup = false): Promise<boolean> => {
     try {
       const res = await fetch(getApiUrl("/api/auth/email/send"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail.trim().toLowerCase() }),
+        body: JSON.stringify({
+          email: targetEmail.trim().toLowerCase(),
+          ...(signup ? { signup: true } : {}),
+        }),
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!res.ok || !data?.ok) {
@@ -165,7 +168,7 @@ export default function AuthPage() {
 
       setLoading(true);
       try {
-        const sent = await sendOtpCode(cleanEmail);
+        const sent = await sendOtpCode(cleanEmail, true);
         if (sent) {
           setSignupStep("otp");
           setOtpCode(["", "", "", "", "", ""]);
@@ -194,7 +197,7 @@ export default function AuthPage() {
     setLoading(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
-      await verifyEmailOTP(cleanEmail, code);
+      await verifyEmailOTP(cleanEmail, code, isLogin ? undefined : fullName.trim());
       router.push(isLogin ? "/" : "/profile");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Verification failed.";
@@ -208,7 +211,7 @@ export default function AuthPage() {
     setError("");
     setResending(true);
     try {
-      const sent = await sendOtpCode(email.trim().toLowerCase());
+      const sent = await sendOtpCode(email.trim().toLowerCase(), !isLogin);
       if (sent) {
         setResendTimer(60);
         setOtpCode(["", "", "", "", "", ""]);

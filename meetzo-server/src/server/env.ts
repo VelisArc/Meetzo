@@ -114,11 +114,33 @@ export function isOriginAllowed(origin: string | null | undefined): boolean {
   return config.corsAllowedOrigins.some((allowed) => allowed.toLowerCase() === value);
 }
 
+/**
+ * Request headers the API accepts. There is exactly one list: Hono's `cors()`
+ * middleware answers the preflight from its own copy, and a header missing
+ * there is rejected before the real request is ever sent — so maintaining the
+ * list twice is how `x-refresh-token` worked on the response and still failed
+ * from the browser/WebView.
+ */
+export const ALLOWED_HEADERS = [
+  "Content-Type",
+  "Authorization",
+  "x-forwarded-for",
+  "Accept",
+  "Origin",
+  "X-Requested-With",
+  "Cache-Control",
+  "X-Internal-Secret",
+  "x-internal-secret",
+  // Native (cookie-less WebView) clients refresh with this header.
+  "x-refresh-token",
+];
+
+export const ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+
 export function corsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
-    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    // `x-refresh-token` is how native (cookie-less WebView) clients refresh.
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-forwarded-for, Accept, Origin, X-Requested-With, Cache-Control, X-Internal-Secret, x-internal-secret, x-refresh-token",
+    "Access-Control-Allow-Methods": ALLOWED_METHODS.join(", "),
+    "Access-Control-Allow-Headers": ALLOWED_HEADERS.join(", "),
     "Access-Control-Allow-Credentials": "true",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",

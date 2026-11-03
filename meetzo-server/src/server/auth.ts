@@ -209,7 +209,7 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
   // overwrite that account's password. Send them to sign-in (or reset) instead.
   if (isSignup && !isReset) {
     const existing = await db
-      .prepare("SELECT uid FROM profiles WHERE email = ?")
+      .prepare("SELECT uid FROM profiles WHERE lower(email) = ?")
       .bind(email)
       .first<{ uid: string }>();
     if (existing) {
@@ -340,31 +340,40 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
   const passwordHash = password ? await hashPassword(password) : null;
 
   let profile = await db
-    .prepare("SELECT * FROM profiles WHERE email = ?")
+    .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
     .bind(email)
     .first<Record<string, any>>();
 
+  const requestedName = (body.fullName || "").trim().slice(0, 80);
+
   if (!profile) {
     const uid = crypto.randomUUID();
-    const fullName = (body.fullName || "").trim() || "New User";
+    const fullName = requestedName || "New User";
+    // Guarded insert: a second verification for the same mailbox (another
+    // device, or a double submit) must never create a parallel account.
     if (passwordHash) {
       await db
         .prepare(
           `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified, password_hash, password_updated_at)
-           VALUES (?, ?, ?, ?, ?, 'unverified', ?, ?)`
+           SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?
+           WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
-        .bind(uid, email, fullName, now, now, passwordHash, now)
+        .bind(uid, email, fullName, now, now, passwordHash, now, email)
         .run();
     } else {
       await db
         .prepare(
           `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified)
-           VALUES (?, ?, ?, ?, ?, 'unverified')`
+           SELECT ?, ?, ?, ?, ?, 'unverified'
+           WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
-        .bind(uid, email, fullName, now, now)
+        .bind(uid, email, fullName, now, now, email)
         .run();
     }
-    profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first<Record<string, any>>();
+    profile = await db
+      .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
+      .bind(email)
+      .first<Record<string, any>>();
   } else if (passwordHash) {
     // Signing in with an OTP is also a trusted recovery channel: a user who
     // controls the mailbox may set or replace their password here.
@@ -373,6 +382,21 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
       .bind(passwordHash, now, now, profile.uid)
       .run();
     profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(profile.uid).first<Record<string, any>>();
+  }
+
+  if (
+    profile &&
+    requestedName &&
+    requestedName !== profile.full_name &&
+    (!profile.full_name || profile.full_name === "New User")
+  ) {
+    // Keep the name collected at sign-up instead of discarding it because the
+    // row already existed (created earlier by the mobile app or by Google).
+    await db
+      .prepare("UPDATE profiles SET full_name = ?, updated_at = ? WHERE uid = ?")
+      .bind(requestedName, now, profile.uid)
+      .run();
+    profile = { ...profile, full_name: requestedName, updated_at: now };
   }
 
   if (!profile) {
@@ -409,7 +433,7 @@ export async function handlePasswordLogin(c: AppContext): Promise<Response> {
 
   const byEmail = normalized.includes("@");
   const profile = byEmail
-    ? await db.prepare("SELECT * FROM profiles WHERE email = ?").bind(normalized).first<Record<string, any>>()
+    ? await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(normalized).first<Record<string, any>>()
     : await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(identifier).first<Record<string, any>>();
 
   // Same generic message and comparable timing for unknown accounts and
@@ -462,7 +486,7 @@ export async function handlePasswordReset(c: AppContext): Promise<Response> {
   }
 
   const existing = await db
-    .prepare("SELECT * FROM profiles WHERE email = ?")
+    .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
     .bind(email)
     .first<Record<string, any>>();
   if (!existing) {
@@ -750,7 +774,7 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
 
   const db = getDB();
   const now = nowIso();
-  let profile = await db.prepare("SELECT * FROM profiles WHERE email = ?").bind(email).first<Record<string, any>>();
+  let profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
 
   if (!profile) {
     const uid = decoded.uid || crypto.randomUUID();
@@ -758,9 +782,10 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     const photos = decoded.picture ? JSON.stringify([decoded.picture]) : "[]";
     await db.prepare(
       `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified)
-       VALUES (?, ?, ?, ?, 'google', ?, ?, 'unverified')`
-    ).bind(uid, email, name, photos, now, now).run();
-    profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first<Record<string, any>>();
+       SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified'
+       WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
+    ).bind(uid, email, name, photos, now, now, email).run();
+    profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
   } else if (profile.provider !== "google") {
     // Link the existing email account to Google without changing its uid.
     await db.prepare("UPDATE profiles SET provider = 'google', updated_at = ? WHERE uid = ?").bind(now, profile.uid).run();
@@ -846,7 +871,14 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     };
 
     const db = getDB();
-    let profile = await db.prepare("SELECT * FROM profiles WHERE email = ?").bind(googleUser.email).first<Record<string, any>>();
+    // Emails are identifiers: compare and store them normalised, otherwise
+    // "User@gmail.com" from Google and "user@gmail.com" from an OTP signup
+    // would create two accounts for the same person.
+    const googleEmail = googleUser.email.trim().toLowerCase();
+    let profile = await db
+      .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
+      .bind(googleEmail)
+      .first<Record<string, any>>();
 
     if (!profile) {
       const uid = crypto.randomUUID();
@@ -854,17 +886,21 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
       const photos = googleUser.picture ? JSON.stringify([googleUser.picture]) : "[]";
       await db
         .prepare(
-          `INSERT INTO profiles (uid, email, full_name, photos, created_at, updated_at, verified)
-           VALUES (?, ?, ?, ?, ?, ?, 'unverified')`
+          `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified)
+           SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified'
+           WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
-        .bind(uid, googleUser.email, googleUser.name || "Meetzo User", photos, now, now)
+        .bind(uid, googleEmail, googleUser.name || "Meetzo User", photos, now, now, googleEmail)
         .run();
 
-      profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first<Record<string, any>>();
+      profile = await db
+        .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
+        .bind(googleEmail)
+        .first<Record<string, any>>();
     }
 
     const uid = profile?.uid || crypto.randomUUID();
-    const accessToken = createAccessToken({ uid, email: googleUser.email, provider: "google" });
+    const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google" });
     const refreshToken = createRefreshToken(uid);
 
     setCookie(c, "access_token", accessToken, {

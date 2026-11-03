@@ -5,7 +5,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
-import { initEnv, closeDB, requireInternal, isOriginAllowed, type AppVariables } from "./server/env.js";
+import { initEnv, closeDB, requireInternal, isOriginAllowed, ALLOWED_HEADERS, ALLOWED_METHODS, type AppVariables } from "./server/env.js";
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes } from "./server/api.js";
 import { registerBillingRoutes } from "./server/billing.js";
@@ -42,8 +42,8 @@ app.use("*", injectInternalSecret);
 // sends credentialed requests, and browsers reject wildcard + credentials.
 app.use("*", cors({
   origin: (origin) => (isOriginAllowed(origin) ? origin : undefined),
-  allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowHeaders: ["Content-Type", "Authorization", "x-forwarded-for", "Accept", "Origin", "X-Requested-With", "Cache-Control", "X-Internal-Secret", "x-internal-secret"],
+  allowMethods: ALLOWED_METHODS,
+  allowHeaders: ALLOWED_HEADERS,
   exposeHeaders: [],
   maxAge: 86400,
   credentials: true,

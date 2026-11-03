@@ -809,6 +809,27 @@ export async function handlePaymentClaim(c: Context): Promise<Response> {
 // ---------------------------------------------------------------------------
 // /api/internal/user/by-email (GET)
 // ---------------------------------------------------------------------------
+
+/**
+ * `profiles.photos` is a JSON array stored as text, so indexing it directly
+ * returned the first *character* of the serialised array (`"["`) instead of a
+ * URL. Both user lookup endpoints feed the web/mobile session `picture`, which
+ * is how avatars broke for the account screens.
+ */
+function firstPhoto(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const first = parsed.find((p) => typeof p === "string" && p.trim().length > 0);
+      return typeof first === "string" ? first : null;
+    }
+  } catch {
+    /* legacy rows may hold a bare URL */
+  }
+  return /^https?:\/\//i.test(raw) ? raw : null;
+}
+
 export async function handleUserByEmail(c: Context): Promise<Response> {
   if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
 
@@ -824,9 +845,9 @@ export async function handleUserByEmail(c: Context): Promise<Response> {
     uid: row.uid,
     email: row.email,
     name: row.full_name,
-    picture: row.photos?.[0] || null,
+    picture: firstPhoto(row.photos),
     emailVerified: true,
-    provider: "email",
+    provider: row.provider || "email",
     createdAt: row.created_at,
   });
 }
@@ -849,9 +870,9 @@ export async function handleUserByUID(c: Context): Promise<Response> {
     uid: row.uid,
     email: row.email,
     name: row.full_name,
-    picture: row.photos?.[0] || null,
+    picture: firstPhoto(row.photos),
     emailVerified: true,
-    provider: "email",
+    provider: row.provider || "email",
     createdAt: row.created_at,
   });
 }

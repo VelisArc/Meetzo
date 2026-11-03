@@ -202,7 +202,12 @@ export default function AuthPage() {
     setLoading(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
-      await verifyEmailOTP(cleanEmail, code, isLogin ? undefined : password);
+      await verifyEmailOTP(
+        cleanEmail,
+        code,
+        isLogin ? undefined : password,
+        isLogin ? undefined : fullName.trim()
+      );
       router.push(isLogin ? "/" : "/profile");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Verification failed.";
@@ -216,7 +221,7 @@ export default function AuthPage() {
     setError("");
     setResending(true);
     try {
-      const sent = await sendOtpCode(email.trim().toLowerCase());
+      const sent = await sendOtpCode(email.trim().toLowerCase(), !isLogin);
       if (sent) {
         setResendTimer(60);
         setOtpCode(["", "", "", "", "", ""]);

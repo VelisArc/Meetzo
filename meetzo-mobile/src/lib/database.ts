@@ -1,4 +1,5 @@
 import { useAppStore } from "./store";
+import { getValidAccessToken, refreshAccessToken } from "./session";
 import {
   generateKeyPair,
   encryptMessage,
@@ -17,20 +18,25 @@ import type { Match, Like, SwipeAction } from "@/types";
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, "");
 
 async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
-  const token = typeof window !== "undefined" ? useAppStore.getState().idToken : null;
-  const headers: Record<string, string> = {
-    ...(init.headers as Record<string, string> || {}),
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  if (typeof init.body === "string" && !headers["Content-Type"]) {
-    headers["Content-Type"] = "application/json";
-  }
-
   const method = (init.method || "GET").toUpperCase();
   const maxNetworkRetries = ["GET", "HEAD", "PUT", "DELETE"].includes(method) ? retries : 0;
 
+  let authRetried = false;
+
   for (let attempt = 0; ; attempt++) {
     if (init.signal?.aborted) break;
+
+    // The native WebView has no usable session cookie, so the bearer token
+    // from the sign-in response is what authenticates these calls.
+    const token = await getValidAccessToken();
+    const headers: Record<string, string> = {
+      ...(init.headers as Record<string, string> || {}),
+    };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    if (typeof init.body === "string" && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+
     try {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutId = controller ? setTimeout(() => controller.abort(), 25000) : null;
@@ -45,6 +51,14 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
         });
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
+      }
+
+      // A stored access token can expire mid-session (15 min). Swap it for a
+      // fresh one and replay the request once instead of failing silently.
+      if (res.status === 401 && !authRetried) {
+        authRetried = true;
+        const fresh = await refreshAccessToken();
+        if (fresh) continue;
       }
 
       return res;

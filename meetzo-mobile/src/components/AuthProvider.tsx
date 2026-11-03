@@ -14,6 +14,7 @@ import { connectSocket, disconnectSocket, getChatSocket, suspendSocket, resumeSo
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { getApiUrl } from "@/lib/api";
+import { saveSession, clearSession, getValidAccessToken, hasSession } from "@/lib/session";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
@@ -58,7 +59,7 @@ function formatAuthUser(u: AuthUserInput | null | undefined): AuthUser | null {
     provider: u.provider === "google" ? "google" : "email",
     providerData: u.providerData || [{ providerId: u.provider || "email" }],
     createdAt: u.createdAt ?? new Date().toISOString(),
-    getIdToken: u.getIdToken ?? (async () => useAppStore.getState().idToken || ""),
+    getIdToken: u.getIdToken ?? (async () => await getValidAccessToken()),
   };
 }
 
@@ -66,8 +67,8 @@ interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
   needsOnboarding: boolean;
-  signInWithEmail: (email: string) => Promise<void>;
-  verifyEmailOTP: (email: string, code: string) => Promise<void>;
+  signInWithEmail: (email: string, signup?: boolean) => Promise<void>;
+  verifyEmailOTP: (email: string, code: string, fullName?: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -119,10 +120,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const userUid = user.uid;
     const getIdToken = async () => {
-      const res = await fetch(getApiUrl("/api/auth/token"), { credentials: "include" });
-      if (!res.ok) return "";
-      const data = await res.json();
-      return data.accessToken || "";
+      // Cookies do not survive the WebView→API boundary, so the socket
+      // authenticates with the stored bearer token (refreshed when expired).
+      return await getValidAccessToken();
     };
     connectSocket(userUid, getIdToken);
 
@@ -365,7 +365,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const initAuth = async () => {
       try {
-        // Check for existing session via httpOnly cookie
+        // Web build: the session lives in the httpOnly cookie.
         const res = await fetch(getApiUrl("/api/auth/me"), { credentials: "include" });
         if (res.ok) {
           const data = await res.json();
@@ -377,6 +377,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
           }
         }
+
+        // Native build: the WebView sends no cross-site cookie, so restore the
+        // session from the JWT pair kept by the sign-in response.
+        if (hasSession()) {
+          const token = await getValidAccessToken();
+          if (token) {
+            const me = await fetch(getApiUrl("/api/auth/me"), {
+              headers: { Authorization: `Bearer ${token}` },
+              credentials: "include",
+            });
+            if (me.ok) {
+              const data = await me.json();
+              if (data.user) {
+                setUser(formatAuthUser(data.user));
+                setAuthenticated(true);
+                await loadUserProfileRef.current(data.user.uid);
+                setLoading(false);
+                return;
+              }
+            }
+          }
+          // Tokens exist but no longer authenticate — drop them so the user
+          // lands on the sign-in screen instead of an empty half-session.
+          clearSession();
+        }
+
         // No session
         setUser(null);
         setAuthenticated(false);
@@ -394,11 +420,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setAuthenticated, setMatches, setProfile, loadUserProfileRef]);
 
   // Auth methods
-  const signInWithEmail = async (email: string) => {
+  const signInWithEmail = async (email: string, signup = false) => {
     const res = await fetch(getApiUrl("/api/auth/email/send"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, ...(signup ? { signup: true } : {}) }),
     });
     if (!res.ok) {
       const err = await res.json();
@@ -406,11 +432,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const verifyEmailOTP = async (email: string, code: string) => {
+  const verifyEmailOTP = async (email: string, code: string, fullName?: string) => {
+    const cleanName = (fullName || "").trim();
     const res = await fetch(getApiUrl("/api/auth/email/verify"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, code }),
+      body: JSON.stringify({ email, code, ...(cleanName ? { fullName: cleanName } : {}) }),
       credentials: "include",
     });
     if (!res.ok) {
@@ -418,6 +445,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(err.error || "Verification failed");
     }
     const data = await res.json();
+    // The WebView cannot hold the httpOnly cookie, so keep the JWT pair the
+    // API returns and use it as a bearer token from here on.
+    saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
     if (data.user) {
       setUser(formatAuthUser(data.user));
       setAuthenticated(true);
@@ -452,6 +482,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     resetPushRegistration();
     await resetNativeIapUser().catch(() => {});
+    clearSession();
     reset();
     setUser(null);
     setAuthenticated(false);

@@ -40,7 +40,7 @@ interface AuthContextType {
   loading: boolean;
   needsOnboarding: boolean;
   signInWithEmail: (email: string) => Promise<void>;
-  verifyEmailOTP: (email: string, code: string, password?: string) => Promise<void>;
+  verifyEmailOTP: (email: string, code: string, password?: string, fullName?: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   resetPasswordWithOtp: (email: string, code: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
@@ -380,11 +380,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const verifyEmailOTP = async (email: string, code: string, password?: string) => {
+  const verifyEmailOTP = async (email: string, code: string, password?: string, fullName?: string) => {
+    const cleanName = (fullName || "").trim();
     const res = await fetch(getApiUrl("/api/auth/email/verify"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, code, ...(password ? { password } : {}) }),
+      body: JSON.stringify({
+        email,
+        code,
+        ...(password ? { password } : {}),
+        ...(cleanName ? { fullName: cleanName } : {}),
+      }),
       credentials: "include",
     });
     if (!res.ok) {
