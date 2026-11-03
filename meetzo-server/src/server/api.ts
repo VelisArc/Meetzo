@@ -186,15 +186,33 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     const auth = getAuthUser(c);
     if (!auth) return err("Unauthorized", 401, origin);
 
-    const rl = await checkRateLimit(db, `profile-write:${auth.uid}`, 10, 3600_000);
-    if (!rl.allowed) return err("Too many profile updates", 429, origin);
-
     let body: Record<string, unknown>;
     try {
       body = await c.req.json();
     } catch {
       return err("Invalid request body", 400, origin);
     }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return err("Invalid request body", 400, origin);
+    }
+
+    // Presence heartbeats (last seen, locale, push token) are not profile
+    // edits. They used to share the 10/hour write quota, so every client
+    // started receiving 429 after five minutes online. Give volatile writes
+    // their own generous bucket and leave real edits rate-limited.
+    const VOLATILE_PROFILE_FIELDS = new Set([
+      "last_seen_at",
+      "locale",
+      "fcm_token",
+      "push_subscription",
+    ]);
+    const bodyKeys = Object.keys(body).map((k) => k.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`));
+    const isPresenceOnly = bodyKeys.length > 0 && bodyKeys.every((k) => VOLATILE_PROFILE_FIELDS.has(k));
+
+    const rl = isPresenceOnly
+      ? await checkRateLimit(db, `profile-presence:${auth.uid}`, 600, 3600_000)
+      : await checkRateLimit(db, `profile-write:${auth.uid}`, 60, 3600_000);
+    if (!rl.allowed) return err("Too many profile updates", 429, origin);
 
     const existingCodeRow = await db.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null }>();
 
