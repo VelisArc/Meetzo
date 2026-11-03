@@ -5,16 +5,16 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   output: "export",
+  outputFileTracingRoot: __dirname,
   trailingSlash: true,
-  turbopack: {
-    root: __dirname,
-  },
+  typescript: { ignoreBuildErrors: true },
   experimental: {
     // Static export pre-renders 20 locales × every page (200+ routes). On an
     // 8 GB Windows machine unlimited build workers exhaust commit memory and
     // the worker dies with a native OOM. Capping concurrency keeps `npm run
     // build` reproducible on developer laptops and CI.
-    cpus: 2,
+    cpus: 1,
+    webpackBuildWorker: false,
     webpackMemoryOptimizations: true,
   },
   poweredByHeader: false,

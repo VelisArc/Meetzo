@@ -7,9 +7,9 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
-    "typecheck": "node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc --noEmit",
+    "typecheck": "node --max-old-space-size=1536 ./node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint",
     "sync": "npx cap sync",
     "build:mobile": "npm run build && npm run sync"

@@ -573,8 +573,8 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       const timestamp = nowIso();
       const ttlMs = await resolveTtlMs(uid);
 
-      // Persist to conversation
-      const messages = getConversation(matchId);
+      // Persist to conversation (write-through: DB first, local buffer mirrored)
+      const messages = await loadConversation(matchId);
       const existing = messages.find((m) => m.id === id);
       if (existing) {
         if (existing.senderUid === uid) {
@@ -599,6 +599,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         deletedBy: [],
       };
       messages.push(message);
+      await persistMessage(matchId, message);
 
       // Enforce limits
       if (messages.length > MAX_MESSAGES_PER_MATCH) {
@@ -662,7 +663,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         send(socketId, "history", { request_id: requestId, matchId, messages: [] });
         return;
       }
-      const messages = getConversation(matchId);
+      const messages = await loadConversation(matchId);
       const now = Date.now();
       // Per-user clearedAt tracking is not available in this port; only the
       // message-level expiry and per-user delete list are applied.
@@ -701,11 +702,12 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       const { matchId, targetUid, messageIds } = payload || {};
       if (!matchId || !(await hasMatchAccess(matchId, uid, targetUid || ""))) return;
       const ids = Array.isArray(messageIds) ? messageIds.filter((x) => typeof x === "string").slice(0, 500) : [];
-      const messages = getConversation(matchId);
+      const messages = await loadConversation(matchId);
       for (const msg of messages) {
         if (ids.includes(msg.id) && !msg.readBy.includes(uid)) {
           msg.readBy.push(uid);
           msg.read = true;
+          await persistMessage(matchId, msg);
         }
       }
       if (targetUid) {
@@ -720,7 +722,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       if (!checkLimit(uid, "react", 60, 60_000)) return;
       const { matchId, targetUid, messageId, emoji } = payload || {};
       if (!matchId || !targetUid || !messageId || !MESSAGE_ID_RE.test(messageId) || !(await hasMatchAccess(matchId, uid, targetUid))) return;
-      const messages = getConversation(matchId);
+      const messages = await loadConversation(matchId);
       const msg = messages.find((m) => m.id === messageId);
       if (!msg) return;
       const clean = typeof emoji === "string" ? Array.from(emoji).slice(0, 2).join("") : "";
@@ -737,11 +739,12 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       if (!checkLimit(uid, "edit", 30, 60_000)) return;
       const { matchId, targetUid, messageId, content } = payload || {};
       if (!matchId || !targetUid || !messageId || !MESSAGE_ID_RE.test(messageId) || !content || content.length > MAX_MESSAGE_CONTENT || !(await hasMatchAccess(matchId, uid, targetUid))) return;
-      const messages = getConversation(matchId);
+      const messages = await loadConversation(matchId);
       const msg = messages.find((m) => m.id === messageId && m.senderUid === uid);
       if (!msg) return;
       msg.content = content;
       msg.edited = true;
+      await persistMessage(matchId, msg);
       const updated = { matchId, byUid: uid, messageId, content };
       sendToUid(targetUid, "message_updated", updated);
       sendToUid(uid, "message_updated", updated, socketId);
@@ -752,10 +755,16 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       if (!checkLimit(uid, "edit", 30, 60_000)) return;
       const { matchId, targetUid, messageId } = payload || {};
       if (!matchId || !targetUid || !messageId || !MESSAGE_ID_RE.test(messageId) || !(await hasMatchAccess(matchId, uid, targetUid))) return;
-      const messages = getConversation(matchId);
+      const messages = await loadConversation(matchId);
       const idx = messages.findIndex((m) => m.id === messageId && m.senderUid === uid);
       if (idx === -1) return;
       messages.splice(idx, 1);
+      try {
+        const db = getDB();
+        await db.prepare("DELETE FROM messages WHERE id = ? AND match_id = ?").bind(messageId, matchId).run();
+      } catch (err) {
+        console.error("chat message delete failed:", err);
+      }
       const deleted = { matchId, byUid: uid, messageId };
       sendToUid(targetUid, "message_deleted", deleted);
       sendToUid(uid, "message_deleted", deleted, socketId);
@@ -765,9 +774,12 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     if (event === "delete_for_me") {
       const { matchId, messageId } = payload || {};
       if (!matchId || !messageId || !MESSAGE_ID_RE.test(messageId) || !(await hasMatchAccess(matchId, uid))) return;
-      const messages = getConversation(matchId);
+      const messages = await loadConversation(matchId);
       const msg = messages.find((m) => m.id === messageId);
-      if (msg) msg.deletedBy.push(uid);
+      if (msg) {
+        msg.deletedBy.push(uid);
+        await persistMessage(matchId, msg);
+      }
       return;
     }
 

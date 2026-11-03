@@ -11,8 +11,8 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "npx rimraf .next && next build",
-    "typecheck": "tsc --noEmit --incremental false",
+    "build": "next build",
+    "typecheck": "node --max-old-space-size=1536 ./node_modules/typescript/bin/tsc --noEmit --incremental false",
     "start": "next start",
     "lint": "eslint"
   },
