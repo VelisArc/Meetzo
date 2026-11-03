@@ -24,9 +24,13 @@ export const config = {
   migrationsDir: path.resolve(process.env.MIGRATIONS_DIR || "./migrations"),
 
   publicApiUrl: (process.env.PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, ""),
-  // Server-to-server calls deliberately bypass the public listener so a
-  // custom route can never recursively call itself.
-  internalApiUrl: (process.env.API_INTERNAL_URL || `http://127.0.0.1:${intEnv("INTERNAL_PORT", 8081)}`).replace(/\/+$/, ""),
+  // Server-to-server calls deliberately bypass the public listener. The Node
+  // deployment serves the internal routes on the same loopback listener as
+  // the public API (they are guarded by INTERNAL_SECRET), so the default must
+  // point at PORT — the old 8081 default had no listener at all.
+  internalApiUrl: (
+    process.env.API_INTERNAL_URL || `http://127.0.0.1:${intEnv("PORT", 8080)}`
+  ).replace(/\/+$/, ""),
   publicSocketUrl: (process.env.PUBLIC_SOCKET_URL || "wss://api.meetzo.online/chat").replace(/\/+$/, ""),
 
   internalSecret: process.env.INTERNAL_SECRET || "",
