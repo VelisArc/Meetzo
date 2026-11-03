@@ -12,8 +12,8 @@ const CSP_POLICY = [
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://cdn.razorpay.com https://*.razorpay.com https://apis.google.com https://www.google.com https://www.gstatic.com https://*.firebaseapp.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com https://checkout-static-next.razorpay.com",
-  "img-src 'self' data: blob: https://*.r2.dev https://*.googleapis.com https://*.googleusercontent.com https://images.unsplash.com",
-  "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.workers.dev https://*.workers.dev https://*.razorpay.com https://checkout.razorpay.com https://api.razorpay.com https://lumberjack.razorpay.com https://cdn.razorpay.com https://*.r2.dev wss://meetzo-chat-edge.gamermanoj1432.workers.dev https://apis.google.com https://*.firebaseapp.com https://accounts.google.com https://api.bigdatacloud.net https://nominatim.openstreetmap.org",
+  "img-src 'self' data: blob: https://*.r2.dev https://*.googleapis.com https://*.googleusercontent.com https://images.unsplash.com https://api.meetzo.online",
+  "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com wss://*.workers.dev https://*.workers.dev https://*.razorpay.com https://checkout.razorpay.com https://api.razorpay.com https://lumberjack.razorpay.com https://cdn.razorpay.com https://*.r2.dev https://api.meetzo.online wss://api.meetzo.online wss://meetzo-chat-edge.gamermanoj1432.workers.dev https://apis.google.com https://*.firebaseapp.com https://accounts.google.com https://api.bigdatacloud.net https://nominatim.openstreetmap.org",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "frame-src 'self' https://*.razorpay.com https://checkout.razorpay.com https://api.razorpay.com https://*.firebaseapp.com https://accounts.google.com https://www.google.com",
@@ -96,6 +96,10 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "*.r2.dev",
+      },
+      {
+        protocol: "https",
+        hostname: "api.meetzo.online",
       },
     ],
   },

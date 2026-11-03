@@ -11,8 +11,8 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "typecheck": "node --max-old-space-size=1536 ./node_modules/typescript/bin/tsc --noEmit --incremental false",
+    "build": "next build --experimental-build-mode compile && next build --experimental-build-mode generate",
+    "typecheck": "node --max-old-space-size=2048 ./node_modules/typescript/bin/tsc --noEmit",
     "start": "next start",
     "lint": "eslint"
   },
