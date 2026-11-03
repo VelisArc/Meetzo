@@ -408,6 +408,13 @@ export async function handleAuthSignout(c: AppContext): Promise<Response> {
 
 export async function handleGoogle(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
+
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+    // Redirecting to Google with an empty client_id shows a confusing Google
+    // error page; report the real deployment problem instead.
+    return c.json({ error: "Google sign-in is not configured." }, 503, corsHeaders(origin));
+  }
+
   const state = crypto.randomBytes(16).toString("hex");
 
   // Keep the state in an httpOnly cookie so the callback can prove the flow
