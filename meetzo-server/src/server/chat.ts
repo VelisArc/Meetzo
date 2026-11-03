@@ -729,6 +729,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       const safeEmoji = clean && /\p{Extended_Pictographic}/u.test(clean) ? clean : "";
       if (safeEmoji && safeEmoji !== "none") msg.reactions[uid] = safeEmoji;
       else delete msg.reactions[uid];
+      await persistMessage(matchId, msg);
       const reaction = { matchId, byUid: uid, messageId, emoji: msg.reactions[uid] || null };
       sendToUid(targetUid, "message_reaction", reaction);
       sendToUid(uid, "message_reaction", reaction, socketId);
@@ -786,7 +787,14 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     if (event === "clear_chat") {
       const { matchId } = payload || {};
       if (!matchId || !(await hasMatchAccess(matchId, uid))) return;
-      // In production, track per-user clearedAt
+      // Mirror the retired edge: "clear chat" hides the whole thread for the
+      // requesting user only. The peer's copy is untouched, so mark every
+      // message as deleted-by-this-user instead of dropping the rows.
+      const messages = await loadConversation(matchId);
+      for (const msg of messages) {
+        if (!msg.deletedBy.includes(uid)) msg.deletedBy.push(uid);
+        await persistMessage(matchId, msg);
+      }
       return;
     }
 
