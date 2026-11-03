@@ -10,6 +10,7 @@ import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes } from "./server/api.js";
 import { registerBillingRoutes } from "./server/billing.js";
 import { registerPushRoutes } from "./server/push.js";
+import { registerTelegramRoutes } from "./server/telegram.js";
 import { createChatServer, handleChatInternalStats, handleChatInternalPurge } from "./server/chat.js";
 import {
   requireUser,
@@ -96,6 +97,8 @@ const PUBLIC_API_PATHS = new Set([
   // and coupon validation is safe to expose without a session.
   "/api/billing/webhook",
   "/api/billing/validate-coupon",
+  // Telegram authenticates with x-telegram-bot-api-secret-token instead.
+  "/api/telegram/webhook",
 ]);
 
 app.use("/api/*", async (c, next) => {
@@ -128,6 +131,7 @@ app.get("/api/auth/google/callback", handleGoogleCallback);
 
 registerBillingRoutes(app);
 registerPushRoutes(app);
+registerTelegramRoutes(app);
 registerApiRoutes(app);
 
 // ---------------------------------------------------------------------------
