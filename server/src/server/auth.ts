@@ -1,13 +1,15 @@
-import { Context, Next } from "hono";
-import { getAdminAuth } from "../firebase/firebaseAdmin.js";
+import { MiddlewareHandler } from "hono";
+import { verifyAccessToken } from "../../meetzo/src/lib/auth.js";
+import type { AppVariables } from "./env.js";
 
-export interface VerifiedRequestUser {
+export interface AuthUser {
   uid: string;
-  email?: string;
+  email: string;
+  provider: "email" | "google";
 }
 
-/** Verify a Firebase bearer token for server-side routes that mutate billing or account state. */
-export async function requireUser(c: Context, next: Next): Promise<void> {
+/** Verify a JWT bearer token for server-side routes that mutate billing or account state. */
+export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
   const authorization = c.req.header("authorization") || "";
   if (!authorization.startsWith("Bearer ")) {
     return c.json({ error: "Unauthorized" }, 401);
@@ -18,27 +20,17 @@ export async function requireUser(c: Context, next: Next): Promise<void> {
     return c.json({ error: "Unauthorized" }, 401);
   }
 
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-
-  // 1. Try Firebase Admin SDK if configured
-  if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-    try {
-      const decoded = await (await getAdminAuth("request-auth")).verifyIdToken(token);
-      c.set("user", { uid: decoded.uid, email: decoded.email });
-      await next();
-      return;
-    } catch {
-      // fall through to JWKS verification
-    }
+  const payload = await verifyAccessToken(token);
+  if (!payload) {
+    return c.json({ error: "Unauthorized" }, 401);
   }
 
-  // 2. JWKS verification (stub - would need proper implementation)
-  // For now, reject if no Admin SDK
-  return c.json({ error: "Unauthorized" }, 401);
-}
+  c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
+  await next();
+};
 
 // Optional: middleware that allows unauthenticated requests but sets user if valid
-export async function optionalUser(c: Context, next: Next): Promise<void> {
+export const optionalUser: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
   const authorization = c.req.header("authorization") || "";
   if (!authorization.startsWith("Bearer ")) {
     await next();
@@ -51,13 +43,24 @@ export async function optionalUser(c: Context, next: Next): Promise<void> {
     return;
   }
 
-  if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-    try {
-      const decoded = await (await getAdminAuth("optional-auth")).verifyIdToken(token);
-      c.set("user", { uid: decoded.uid, email: decoded.email });
-    } catch {
-      // ignore
-    }
+  const payload = await verifyAccessToken(token);
+  if (payload) {
+    c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
   }
   await next();
-}
+};
+
+// Middleware to get user from httpOnly cookie (for web app)
+export const cookieAuth: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
+  const accessToken = c.req.cookie("access_token");
+  if (!accessToken) {
+    await next();
+    return;
+  }
+
+  const payload = await verifyAccessToken(accessToken);
+  if (payload) {
+    c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
+  }
+  await next();
+};

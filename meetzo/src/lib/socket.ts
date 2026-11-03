@@ -1,5 +1,7 @@
 "use client";
 
+import { getApiUrl } from "./api";
+
 type MessageHandler = (payload: unknown) => void;
 
 interface MessageSentPayload {
@@ -85,8 +87,7 @@ class ChatSocket {
   }
 
   // uid + publicKey stay for identity continuity; the actual authentication
-  // is the Firebase ID token fetched fresh on every (re)connect. uid is also
-  // sent for a smooth rollout against workers that still accept it.
+  // is the JWT token fetched fresh on every (re)connect.
   connect(uid: string, getIdToken: TokenGetter): ChatSocket {
     const sameUser = this.uid === uid;
     // Never replay account A's queued edits/unsends on account B's socket.
@@ -98,8 +99,8 @@ class ChatSocket {
       return this;
     }
     // A handshake for the same user is already in flight — let it finish
-    // instead of tearing it down and opening a second socket.
-    if (sameUser && this.shouldReconnect && this.ws?.readyState === WebSocket.CONNECTING) {
+    // to avoid duplicate authentications on the server.
+    if (sameUser && this.ws && (this.ws.readyState === WebSocket.CONNECTING || this.ws.readyState === WebSocket.OPEN)) {
       return this;
     }
 
@@ -109,395 +110,281 @@ class ChatSocket {
     return this;
   }
 
-  private emitLocal(event: string, payload?: unknown) {
-    const handlers = this.listeners.get(event);
-    if (!handlers) return;
-    for (const handler of handlers) {
-      try { handler(payload); } catch { /* ignore handler errors */ }
-    }
-  }
+  private async openSocket(): Promise<void> {
+    if (!this.uid || !this.getIdToken) return;
+    if (this.ws?.readyState === WebSocket.OPEN) return;
 
-  private opening: Promise<void> | null = null;
-
-  private openSocket(): Promise<void> {
-    // Single-flight: two quick sends during a reconnect must share one
-    // handshake instead of closing each other's socket.
-    if (this.opening) return this.opening;
-    this.opening = this.openSocketInner().finally(() => {
-      this.opening = null;
-    });
-    return this.opening;
-  }
-
-  private async openSocketInner() {
-    if (!this.url || typeof window === "undefined") return;
-    this.closeSocket(false);
-    // Preferred handshake: a verified ID token in ?token= lets the server
-    // verify identity BEFORE the upgrade (the origin and capacity checks run
-    // first). The authenticate-event flow below remains as a fallback, so
-    // older server versions keep working unchanged.
-    let url = this.url;
-    try {
-      const idToken = await this.getIdToken?.();
-      if (idToken) {
-        const u = new URL(url.replace(/^wss:/, "https:").replace(/^ws:/, "http:"));
-        u.searchParams.set("token", idToken);
-        url = u.toString().replace(/^https:/, "wss:").replace(/^http:/, "ws:");
-      }
-    } catch {
-      // Token unavailable — fall through; the server asks for auth via the
-      // authenticate event.
-    }
-    try {
-      this.ws = new WebSocket(url);
-    } catch {
+    const token = await this.getIdToken();
+    if (!token) {
+      console.warn("No auth token available for WebSocket connection");
       this.scheduleReconnect();
       return;
     }
+
+    const wsUrl = `${this.url}?token=${encodeURIComponent(token)}`;
+    this.ws = new WebSocket(wsUrl);
+
     this.ws.onopen = () => {
-      this.emitLocal("connecting");
-      this.getIdToken?.()
-        .then((idToken) => {
-          this.sendRaw("authenticate", { 
-            idToken, 
-            uid: this.uid,
-            origin: typeof window !== "undefined" ? window.location.origin : undefined
-          });
-        })
-        .catch(() => this.scheduleReconnect());
-    };
-    this.ws.onmessage = (evt) => this.handleMessage(evt);
-    this.ws.onclose = () => {
-      this.authenticated = false;
-      this.emitLocal("disconnect");
-      if (this.shouldReconnect) this.scheduleReconnect();
-    };
-    this.ws.onerror = () => {
-      this.emitLocal("disconnect");
-    };
-  }
-
-  private closeSocket(clearReconnect: boolean) {
-    if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
-    if (clearReconnect) this.shouldReconnect = false;
-    if (this.ws) {
-      const ws = this.ws;
-      ws.onopen = null;
-      ws.onmessage = null;
-      ws.onclose = null;
-      ws.onerror = null;
-      if (ws.readyState === WebSocket.CONNECTING) {
-        // Closing a socket mid-handshake makes the browser log
-        // "WebSocket is closed before the connection is established".
-        // Let the handshake finish, then close it quietly on open.
-        ws.onopen = () => { try { ws.close(); } catch { /* ignore */ } };
-      } else {
-        try { ws.close(); } catch { /* ignore */ }
+      this.authenticated = true;
+      this.reconnectAttempt = 0;
+      // Replay any actions queued while offline
+      for (const action of this.pendingActions) {
+        this.send(action.event, action.payload);
       }
-      this.ws = null;
-    }
-    this.authenticated = false;
+      this.pendingActions = [];
+    };
+
+    this.ws.onmessage = (event) => {
+      this.handleMessage(event.data);
+    };
+
+    this.ws.onclose = (event) => {
+      this.authenticated = false;
+      if (this.shouldReconnect) {
+        this.scheduleReconnect();
+      }
+    };
+
+    this.ws.onerror = (error) => {
+      console.error("WebSocket error:", error);
+    };
   }
 
-  private scheduleReconnect() {
-    if (!this.shouldReconnect || this.reconnectTimer) return;
-    this.reconnectAttempt += 1;
-    const delay = Math.min(MAX_RECONNECT_DELAY_MS, BASE_RECONNECT_DELAY_MS * 2 ** (this.reconnectAttempt - 1));
+  private scheduleReconnect(): void {
+    if (this.reconnectTimer) return;
+    const delay = Math.min(BASE_RECONNECT_DELAY_MS * Math.pow(2, this.reconnectAttempt), MAX_RECONNECT_DELAY_MS);
+    this.reconnectAttempt++;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.openSocket();
+      if (this.shouldReconnect) this.openSocket();
     }, delay);
   }
 
-  private handleMessage(evt: MessageEvent) {
-    let parsed: { event?: string; payload?: unknown };
+  private handleMessage(data: string): void {
+    let parsed: { event: string; payload?: unknown };
     try {
-      parsed = JSON.parse(typeof evt.data === "string" ? evt.data : "");
-    } catch { return; }
-    const event = parsed?.event;
-    if (!event) return;
-    const payload = parsed.payload;
-
-    if (event === "authenticated") {
-      this.authenticated = true;
-      this.reconnectAttempt = 0;
-      this.flushPendingActions();
-      this.emitLocal("connected", payload);
+      parsed = JSON.parse(data);
+    } catch {
       return;
+    }
+
+    const { event, payload } = parsed;
+    if (!event) return;
+
+    // Resolve pending promises
+    if (event === "authenticated") {
+      const p = payload as { uid?: string };
+      if (p?.uid) {
+        // Resolve any waiting key resolvers
+        for (const [key, resolver] of this.keyResolvers) {
+          resolver(key);
+        }
+        this.keyResolvers.clear();
+        for (const [, timeout] of this.keyTimeouts) clearTimeout(timeout);
+        this.keyTimeouts.clear();
+      }
     }
 
     if (event === "auth_error") {
       this.authenticated = false;
-      this.emitLocal("disconnect", payload);
-      // Usually an expired token — the reconnect cycle fetches a fresh one.
-      if (this.shouldReconnect) this.scheduleReconnect();
-      return;
-    }
-
-    if (event === "ping") {
-      // Heartbeat probe — reply so the server knows the socket is alive.
-      this.sendRaw("pong", { t: (payload as { t?: number } | null)?.t ?? null });
-      return;
-    }
-
-
-
-    if (event === "message_sent") {
-      const data = (payload || {}) as MessageSentPayload;
-      const id = typeof data.messageId === "string" ? data.messageId : "";
-      const resolver = id ? this.messageResolvers.get(id) : undefined;
-      if (id && resolver) {
-        this.clearMessageTimeout(id);
-        this.messageResolvers.delete(id);
-        resolver(id);
-      }
-      return;
-    }
-
-    if (event === "message_error") {
-      const data = (payload || {}) as MessageErrorPayload;
-      const id = typeof data.messageId === "string" ? data.messageId : "";
-      const resolver = id ? this.messageResolvers.get(id) : undefined;
-      if (id && resolver) {
-        this.clearMessageTimeout(id);
-        this.messageResolvers.delete(id);
+      // Reject pending key resolvers
+      for (const [, resolver] of this.keyResolvers) {
         resolver(null);
       }
-      return;
+      this.keyResolvers.clear();
+      for (const [, timeout] of this.keyTimeouts) clearTimeout(timeout);
+      this.keyTimeouts.clear();
+    }
+
+    // Notify listeners
+    const handlers = this.listeners.get(event);
+    if (handlers) {
+      handlers.forEach((handler) => {
+        try { handler(payload); } catch { /* ignore */ }
+      }
+    }
+
+    // Resolve specific request types
+    if (event === "message_sent" || event === "message_error") {
+      const p = payload as { messageId?: string };
+      if (p?.messageId) {
+        const resolver = this.messageResolvers.get(p.messageId);
+        if (resolver) {
+          resolver(event === "message_sent" ? p.messageId : null);
+          this.messageResolvers.delete(p.messageId);
+          const timeout = this.messageTimeouts.get(p.messageId);
+          if (timeout) clearTimeout(timeout);
+          this.messageTimeouts.delete(p.messageId);
+        }
+      }
     }
 
     if (event === "presence_status") {
-      const data = (payload || {}) as PresenceStatusPayload;
-      const id = typeof data.request_id === "string" ? data.request_id : "";
-      const resolver = id ? this.presenceResolvers.get(id) : undefined;
-      if (id && resolver) {
-        this.clearPresenceTimeout(id);
-        this.presenceResolvers.delete(id);
-        resolver(data.online || {});
+      const p = payload as { request_id?: string; online?: Record<string, boolean> };
+      if (p?.request_id) {
+        const resolver = this.presenceResolvers.get(p.request_id);
+        if (resolver) {
+          resolver(p.online || {});
+          this.presenceResolvers.delete(p.request_id);
+          const timeout = this.presenceTimeouts.get(p.request_id);
+          if (timeout) clearTimeout(timeout);
+          this.presenceTimeouts.delete(p.request_id);
+        }
       }
-      return;
     }
 
     if (event === "history") {
-      const data = (payload || {}) as HistoryPayload;
-      const id = typeof data.request_id === "string" ? data.request_id : "";
-      const resolver = id ? this.historyResolvers.get(id) : undefined;
-      if (id && resolver) {
-        this.clearHistoryTimeout(id);
-        this.historyResolvers.delete(id);
-        resolver(Array.isArray(data.messages) ? data.messages : []);
+      const p = payload as { request_id?: string; messages?: HistoryRow[] };
+      if (p?.request_id) {
+        const resolver = this.historyResolvers.get(p.request_id);
+        if (resolver) {
+          resolver(p.messages || null);
+          this.historyResolvers.delete(p.request_id);
+          const timeout = this.historyTimeouts.get(p.request_id);
+          if (timeout) clearTimeout(timeout);
+          this.historyTimeouts.delete(p.request_id);
+        }
       }
-      return;
     }
-
-    this.emitLocal(event, payload);
   }
 
-  private sendRaw(event: string, payload?: unknown) {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+  private send(event: string, payload: unknown): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN) {
+      this.pendingActions.push({ event, payload });
+      return false;
+    }
     try {
       this.ws.send(JSON.stringify({ event, payload }));
-    } catch { /* ignore */ }
-  }
-
-  private sendAction(event: string, payload: unknown) {
-    if (!this.isConnected()) {
+      return true;
+    } catch {
       this.pendingActions.push({ event, payload });
-      if (this.pendingActions.length > 100) this.pendingActions.shift();
-      return;
+      return false;
     }
-    this.sendRaw(event, payload);
   }
 
-  private flushPendingActions() {
-    if (this.pendingActions.length === 0) return;
-    const actions = this.pendingActions;
-    this.pendingActions = [];
-    for (const action of actions) this.sendRaw(action.event, action.payload);
-  }
-
-
-
-  private clearMessageTimeout(id: string) {
-    const t = this.messageTimeouts.get(id);
-    if (t) { clearTimeout(t); this.messageTimeouts.delete(id); }
-  }
-
-  private clearPresenceTimeout(id: string) {
-    const t = this.presenceTimeouts.get(id);
-    if (t) { clearTimeout(t); this.presenceTimeouts.delete(id); }
-  }
-
-  private clearHistoryTimeout(id: string) {
-    const t = this.historyTimeouts.get(id);
-    if (t) { clearTimeout(t); this.historyTimeouts.delete(id); }
-  }
-
-  on(event: string, handler: MessageHandler) {
+  // Public API
+  on(event: string, handler: MessageHandler): () => void {
     let set = this.listeners.get(event);
-    if (!set) { set = new Set(); this.listeners.set(event, set); }
-    set.add(handler);
-  }
-
-  off(event: string, handler?: MessageHandler) {
-    const set = this.listeners.get(event);
-    if (!set) return;
-    if (handler) set.delete(handler); else set.clear();
-    if (set.size === 0) this.listeners.delete(event);
-  }
-
-
-
-  async sendMessage(matchId: string, targetUid: string, content: string, messageId: string, replyTo?: string | null): Promise<string | null> {
-    if (!messageId) return null;
-    if (!this.isConnected() && this.uid && this.getIdToken) {
-      this.openSocket();
-      for (let i = 0; i < 5; i++) {
-        await new Promise((r) => setTimeout(r, 400));
-        if (this.isConnected()) break;
-      }
-      if (!this.isConnected()) {
-        throw new Error("Connection failed");
-      }
+    if (!set) {
+      set = new Set();
+      this.listeners.set(event, set);
     }
-    return new Promise((resolve) => {
-      this.clearMessageTimeout(messageId);
-      this.messageResolvers.set(messageId, resolve);
-      this.messageTimeouts.set(messageId, setTimeout(() => {
-        this.clearMessageTimeout(messageId);
-        this.messageResolvers.delete(messageId);
-        resolve(null);
-      }, MESSAGE_SEND_TIMEOUT_MS));
-      this.sendRaw("send_message", {
-        matchId, targetUid, content, messageId,
-        ...(replyTo ? { replyTo } : {}),
+    set.add(handler);
+    return () => {
+      set?.delete(handler);
+      if (set?.size === 0) this.listeners.delete(event);
+    };
+  }
+
+  off(event: string, handler: MessageHandler): void {
+    this.listeners.get(event)?.delete(handler);
+  }
+
+  sendMessage(params: { matchId: string; targetUid: string; content: string; messageId?: string; replyTo?: string }): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const messageId = params.messageId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      if (params.messageId) {
+        this.messageResolvers.set(messageId, resolve);
+        this.messageTimeouts.set(messageId, setTimeout(() => {
+          this.messageResolvers.delete(messageId);
+          this.messageTimeouts.delete(messageId);
+          reject(new Error("Message send timeout"));
+        }, MESSAGE_SEND_TIMEOUT_MS));
+      }
+      this.send("send_message", {
+        matchId: params.matchId,
+        targetUid: params.targetUid,
+        content: params.content,
+        messageId,
+        replyTo: params.replyTo || null,
       });
+      if (!params.messageId) resolve(messageId);
     });
   }
 
-  sendTyping(matchId: string, targetUid: string) {
-    this.sendRaw("typing", { matchId, targetUid });
-  }
-
-  sendStopTyping(matchId: string, targetUid: string) {
-    this.sendRaw("stop_typing", { matchId, targetUid });
-  }
-
-  sendReadReceipt(matchId: string, targetUid: string, messageIds: string[]) {
-    this.sendAction("message_read", { matchId, targetUid, messageIds });
-  }
-
-  // Notifies the partner that a message was edited
-  sendEditMessage(matchId: string, targetUid: string, messageId: string, content: string) {
-    this.sendAction("edit_message", { matchId, targetUid, messageId, content });
-  }
-
-  // Notifies the partner that a message was unsent (they remove it).
-  sendDeleteMessage(matchId: string, targetUid: string, messageId: string) {
-    this.sendAction("delete_message", { matchId, targetUid, messageId });
-  }
-
-  // Hides a message only for the current user (backend tracks deleted_by).
-  sendDeleteForMe(matchId: string, messageId: string) {
-    this.sendAction("delete_for_me", { matchId, messageId });
-  }
-
-  // Clears the entire chat history for the current user.
-  sendClearChat(matchId: string) {
-    this.sendAction("clear_chat", { matchId });
-  }
-
-  // Sets (emoji) or removes ("none") the current user's reaction on a message.
-  sendMessageReaction(matchId: string, targetUid: string, messageId: string, emoji: string) {
-    this.sendAction("react_message", { matchId, targetUid, messageId, emoji });
-  }
-
-  // Sends WebRTC signaling data (offer, answer, ice-candidate) to the partner.
-  sendWebRTCSignal(matchId: string, targetUid: string, type: string, data: unknown) {
-    this.sendRaw("webrtc_signal", { matchId, targetUid, type, data });
-  }
-
-  // Loads conversation history straight from the backend MessageHub.
-  // Resolves to null when unreachable so callers can distinguish "no
-  // messages" from "backend unreachable".
-  requestHistory(matchId: string, limit = 100): Promise<HistoryRow[] | null> {
+  requestHistory(matchId: string, limit = 100): Promise<HistoryRow[]> {
     return new Promise((resolve) => {
-      if (!matchId) return resolve(null);
-      const id = Math.random().toString(36).slice(2, 12);
-      this.clearHistoryTimeout(id);
-      this.historyResolvers.set(id, resolve);
-      this.historyTimeouts.set(id, setTimeout(() => {
-        this.clearHistoryTimeout(id);
-        this.historyResolvers.delete(id);
-        resolve(null);
+      const requestId = `hist_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      this.historyResolvers.set(requestId, resolve);
+      this.historyTimeouts.set(requestId, setTimeout(() => {
+        this.historyResolvers.delete(requestId);
+        this.historyTimeouts.delete(requestId);
+        resolve([]);
       }, HISTORY_TIMEOUT_MS));
-      this.sendRaw("request_history", { request_id: id, matchId, limit });
+      this.send("request_history", { request_id: requestId, matchId, limit });
     });
   }
 
-  // Asks the server which of the given uids currently have a live socket.
-  // Resolves to {} when unreachable — callers treat that as "unknown".
-  checkPresence(uids: string[]): Promise<Record<string, boolean>> {
+  getPresence(uids: string[]): Promise<Record<string, boolean>> {
     return new Promise((resolve) => {
-      const list = uids.filter((u) => typeof u === "string" && u).slice(0, 200);
-      if (list.length === 0) return resolve({});
-      const id = Math.random().toString(36).slice(2, 12);
-      this.clearPresenceTimeout(id);
-      this.presenceResolvers.set(id, resolve);
-      this.presenceTimeouts.set(id, setTimeout(() => {
-        this.clearPresenceTimeout(id);
-        this.presenceResolvers.delete(id);
+      const requestId = `pres_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      this.presenceResolvers.set(requestId, resolve);
+      this.presenceTimeouts.set(requestId, setTimeout(() => {
+        this.presenceResolvers.delete(requestId);
+        this.presenceTimeouts.delete(requestId);
         resolve({});
       }, PRESENCE_TIMEOUT_MS));
-      this.sendRaw("presence_ping", { request_id: id, uids: list });
+      this.send("presence_ping", { request_id: requestId, uids });
     });
   }
 
-  isConnected() {
-    return this.ws?.readyState === WebSocket.OPEN && this.authenticated;
+  sendTyping(matchId: string, targetUid: string): void {
+    this.send("typing", { matchId, targetUid });
   }
 
-  disconnect() {
-    this.shouldReconnect = false;
-    this.closeSocket(true);
-    // Settle every in-flight promise: otherwise a caller awaiting a send or
-    // history request hangs forever after sign-out.
-    this.messageResolvers.forEach((resolve) => resolve(null));
-    this.messageResolvers.clear();
-    this.messageTimeouts.forEach((t) => clearTimeout(t));
-    this.messageTimeouts.clear();
-    this.presenceResolvers.forEach((resolve) => resolve({}));
-    this.presenceResolvers.clear();
-    this.presenceTimeouts.forEach((t) => clearTimeout(t));
-    this.presenceTimeouts.clear();
-    this.historyResolvers.forEach((resolve) => resolve(null));
-    this.historyResolvers.clear();
-    this.historyTimeouts.forEach((t) => clearTimeout(t));
-    this.historyTimeouts.clear();
-    this.pendingActions = [];
-    this.listeners.clear();
+  sendStopTyping(matchId: string, targetUid: string): void {
+    this.send("stop_typing", { matchId, targetUid });
   }
 
-  /**
-   * Backgrounding: close the socket so the edge marks us offline and web push
-   * takes over, but KEEP the listener registry. A later resume() reconnects
-   * the same instance, so page-level handlers are not silently orphaned.
-   */
-  suspend() {
+  markRead(matchId: string, targetUid: string, messageIds: string[]): void {
+    this.send("message_read", { matchId, targetUid, messageIds });
+  }
+
+  reactMessage(matchId: string, targetUid: string, messageId: string, emoji: string): void {
+    this.send("react_message", { matchId, targetUid, messageId, emoji });
+  }
+
+  editMessage(matchId: string, targetUid: string, messageId: string, content: string): void {
+    this.send("edit_message", { matchId, targetUid, messageId, content });
+  }
+
+  deleteMessage(matchId: string, targetUid: string, messageId: string): void {
+    this.send("delete_message", { matchId, targetUid, messageId });
+  }
+
+  deleteForMe(matchId: string, messageId: string): void {
+    this.send("delete_for_me", { matchId, messageId });
+  }
+
+  clearChat(matchId: string): void {
+    this.send("clear_chat", { matchId });
+  }
+
+  sendWebRTCSignal(matchId: string, targetUid: string, type: string, data: unknown): void {
+    this.send("webrtc_signal", { matchId, targetUid, type, data });
+  }
+
+  disconnect(): void {
     this.shouldReconnect = false;
-    this.closeSocket(true);
-    this.messageResolvers.forEach((resolve) => resolve(null));
-    this.messageResolvers.clear();
-    this.messageTimeouts.forEach((t) => clearTimeout(t));
-    this.messageTimeouts.clear();
-    this.presenceResolvers.forEach((resolve) => resolve({}));
-    this.presenceResolvers.clear();
-    this.presenceTimeouts.forEach((t) => clearTimeout(t));
-    this.presenceTimeouts.clear();
-    this.historyResolvers.forEach((resolve) => resolve(null));
-    this.historyResolvers.clear();
-    this.historyTimeouts.forEach((t) => clearTimeout(t));
-    this.historyTimeouts.clear();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.ws) {
+      this.ws.close(1000, "Client disconnect");
+      this.ws = null;
+    }
+    this.authenticated = false;
+    this.uid = null;
+  }
+
+  suspend(): void {
+    this.shouldReconnect = false;
+    if (this.ws) {
+      this.ws.close(1000, "Suspend");
+      this.ws = null;
+    }
+    this.authenticated = false;
   }
 
   resume(uid: string, getIdToken: TokenGetter) {
@@ -513,7 +400,7 @@ let chatSocket: ChatSocket | null = null;
 
 export function getChatSocket(): ChatSocket {
   if (!chatSocket) {
-    const url = process.env.NEXT_PUBLIC_SOCKET_URL || "wss://meetzo-chat-edge.gamermanoj1432.workers.dev/chat";
+    const url = process.env.NEXT_PUBLIC_SOCKET_URL || "wss://api.meetzo.online/chat";
     chatSocket = new ChatSocket(url);
   }
   return chatSocket;

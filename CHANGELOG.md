@@ -2,6 +2,52 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.19.0] - 2026-11-03
+
+### 🔐 Complete Auth System Rewrite — Firebase → JWT + Google OAuth + Email OTP
+
+**Removed**
+- **Firebase Auth entirely** — no more `firebase/app`, `firebase/auth`, `firebase-admin` in client bundles.
+- `meetzo/src/lib/firebase.ts`, `meetzo/src/lib/firebaseAdmin.ts`, `MeetzoApp/src/lib/firebase.ts` deleted.
+- `@capacitor-firebase/authentication` plugin removed from native app.
+- Firebase-dependent cleanup scripts removed.
+
+**Added — New Auth System**
+- **Email OTP (Resend)**: 6-digit codes sent via Resend, verified server-side with HMAC proofs. No passwords stored.
+- **Google OAuth (Google Cloud)**: Standard OAuth 2.0 flow with PKCE-ready redirect. Works on web (redirect) and native (Capacitor Browser tab).
+- **JWT Sessions**: HS256-signed access tokens (15 min) + refresh tokens (30 days) in httpOnly cookies. No client-side token storage.
+- **Stateless Verification**: `jose` library for token signing/verification; Google ID tokens verified via Google JWKS.
+- **New API Endpoints**:
+  - `POST /api/auth/email/send` — send OTP
+  - `POST /api/auth/email/verify` — verify OTP, establish session
+  - `GET /api/auth/google` — initiate Google OAuth
+  - `GET /api/auth/google/callback` — handle OAuth callback, create session
+  - `POST /api/auth/signout` — clear cookies
+  - `GET /api/auth/me` — get current user (cookie auth)
+  - `GET /api/auth/token` — get access token for WebSocket auth
+- **Backend Auth Middleware**: `requireUser` / `optionalUser` / `cookieAuth` for Hono routes.
+- **User Management Internal APIs**: `/api/internal/user/by-email`, `/api/internal/user/by-uid`, `/api/internal/user/create`, `/api/internal/user/update`.
+
+**Updated Across All Platforms**
+- `AuthProvider` rewritten for Web and Native — uses new `/api/auth/*` endpoints, no Firebase SDK.
+- `AuthPage` (sign in/up) now uses OTP flow + Google button; password fields removed.
+- WebSocket chat auth now uses JWT via `?token=` query param (from `/api/auth/token`).
+- Database layer (`meetzo/src/lib/database.ts`) updated to use cookie-based auth (`credentials: "include"`).
+- Environment files cleaned: `FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT` removed; added `JWT_SECRET`, `REFRESH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`.
+
+**Server (VM Backend)**
+- `server/src/server/auth.ts` — JWT verification middleware for Hono.
+- `server/src/server/internal.ts` — new user management endpoints.
+- Chat server accepts JWT tokens for WebSocket authentication.
+
+### 📦 New VM Backend Server (`server/`)
+- Complete port of Cloudflare Worker API to Node 22 + Hono + better-sqlite3 (D1-compatible).
+- WebSocket chat server (`server/src/server/chat.ts`) — ports Durable Objects `ChatHub` + `MessageHub` to single-process `ws` with in-memory maps.
+- D1-compatible SQLite adapter (`server/src/db/d1.ts`) with WAL mode.
+- R2-compatible filesystem adapter (`server/src/storage/r2.ts`).
+- All 19 D1 migrations copied to `server/migrations/`.
+- Internal RPC surface for chat↔API communication.
+
 ## [2.18.0] - 2026-11-03
 
 ### 🔍 Full-ecosystem audit — runtime, privacy and contract hardening

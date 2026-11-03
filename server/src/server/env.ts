@@ -1,6 +1,16 @@
-import { Context, Next } from "hono";
+import { Context, MiddlewareHandler } from "hono";
 import { createD1Database } from "../db/d1.js";
+import { createR2Bucket } from "../storage/r2.js";
 import { config } from "../config.js";
+import { safeEqual } from "../shared/common.js";
+
+/** Variables shared by every Hono route in this server. */
+export interface AppVariables {
+  user?: { uid: string; email?: string; provider?: string };
+  INTERNAL_SECRET?: string;
+}
+
+export type AppContext = Context<{ Variables: AppVariables }>;
 
 export interface Env {
   DB: D1DatabaseAdapter;
@@ -17,10 +27,9 @@ export interface D1DatabaseAdapter {
 
 export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
-  first<T>(colName?: string): Promise<T | null>;
-  all<T>(): Promise<D1Result<T>>;
-  run<T>(): Promise<D1Result<T>>;
-  runSync(): D1Result;
+  first<T = Record<string, any>>(colName?: string): Promise<T | null>;
+  all<T = Record<string, any>>(): Promise<D1Result<T>>;
+  run<T = Record<string, any>>(): Promise<D1Result<T>>;
 }
 
 export interface D1Result<T = unknown> {
@@ -57,7 +66,7 @@ export function getDB(): D1DatabaseAdapter {
 
 export function getPhotos(): R2BucketAdapter {
   if (!photosBucket) {
-    photosBucket = (await import("../storage/r2.js")).createR2Bucket(config.photosDir);
+    photosBucket = createR2Bucket(config.photosDir);
   }
   return photosBucket;
 }
@@ -99,29 +108,17 @@ export function err(message: string, status = 400, origin: string | null = null)
 }
 
 // Auth & internal secret
-export function requireInternal(c: Context): boolean {
-  const internalSecret = (c.get("INTERNAL_SECRET") as string) || "";
-  if (!internalSecret) return false;
-  const provided = c.req.header("x-internal-secret") || c.req.header("X-Internal-Secret");
-  return provided === internalSecret;
+export function requireInternal(c: AppContext): boolean {
+  const expected = (c.get("INTERNAL_SECRET") as string) || "";
+  if (!expected) return false;
+  const provided = c.req.header("x-internal-secret") || c.req.header("X-Internal-Secret") || "";
+  return safeEqual(provided, expected);
 }
 
-export function internalSecretMiddleware(): (c: Context, next: Next) => Promise<void> {
-  return async (c, next) => {
-    if (!requireInternal(c)) {
-      return c.json({ error: "Forbidden" }, 403);
-    }
-    await next();
-  };
-}
-
-// Inject internal secret into context for all routes
-export function injectInternalSecret(): (c: Context, next: Next) => Promise<void> {
-  return async (c, next) => {
-    c.set("INTERNAL_SECRET", config.internalSecret);
-    await next();
-  };
-}
+export const injectInternalSecret: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
+  c.set("INTERNAL_SECRET", config.internalSecret);
+  await next();
+};
 
 // Rate limit (local in-memory fallback)
 const localRl = new Map<string, { count: number; resetAt: number }>();

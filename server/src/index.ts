@@ -9,7 +9,7 @@ import { initEnv, getDB, closeDB, requireInternal, getPhotos } from "./server/en
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes } from "./server/api.js";
 import { createChatServer, handleChatInternalStats, handleChatInternalPurge } from "./server/chat.js";
-import { requireUser, optionalUser } from "./server/auth.js";
+import { requireUser, optionalUser, cookieAuth } from "./server/auth.js";
 import { injectInternalSecret } from "./server/env.js";
 
 // ---------------------------------------------------------------------------
@@ -34,7 +34,7 @@ app.use("*", cors({
   allowHeaders: ["Content-Type", "Authorization", "x-forwarded-for", "Accept", "Origin", "X-Requested-With", "Cache-Control", "X-Internal-Secret", "x-internal-secret"],
   exposeHeaders: [],
   maxAge: 86400,
-  credentials: false,
+  credentials: true,
 }));
 
 // Health check (public)
@@ -71,20 +71,32 @@ app.post("/internal/purge", async (c) => {
 });
 
 // ---------------------------------------------------------------------------
-// Public API routes (require Firebase auth via requireUser middleware)
+// Public API routes (require JWT auth via requireUser middleware)
 // ---------------------------------------------------------------------------
 
 // Apply requireUser to all /api/* except public endpoints
 const PUBLIC_API_PATHS = new Set([
   "/api/appeal",
-  "/api/otp/send",
-  "/api/otp/verify",
-  "/api/otp/token",
+  "/api/auth/email/send",
+  "/api/auth/email/verify",
+  "/api/auth/google",
+  "/api/auth/google/callback",
+  "/api/auth/signout",
+  "/api/auth/token",
+  "/api/auth/me",
 ]);
 
 app.use("/api/*", async (c, next) => {
   const path = c.req.path;
-  if (PUBLIC_API_PATHS.has(path)) {
+  // Check if it's a public path (exact match or starts with)
+  let isPublic = false;
+  for (const publicPath of PUBLIC_API_PATHS) {
+    if (path === publicPath || path.startsWith(publicPath + "/")) {
+      isPublic = true;
+      break;
+    }
+  }
+  if (isPublic) {
     await optionalUser(c, next);
   } else {
     await requireUser(c, next);
@@ -108,7 +120,7 @@ app.onError((err, c) => {
 // HTTP + WebSocket server
 // ---------------------------------------------------------------------------
 
-const httpServer = createServer(app.fetch);
+const httpServer = createAdaptorServer({ fetch: app.fetch });
 
 const wss = new WebSocketServer({ noServer: true });
 
@@ -142,7 +154,7 @@ async function start(): Promise<void> {
 
   // Auto-migrate if enabled
   if (config.autoMigrate) {
-    const mod = await import("./scripts/migrate.mjs");
+    const mod = await import("../scripts/migrate.mjs");
     await mod.main();
   }
 

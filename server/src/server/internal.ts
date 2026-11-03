@@ -632,6 +632,158 @@ export async function handlePaymentClaim(c: Context): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
+// /api/internal/user/by-email (GET)
+// ---------------------------------------------------------------------------
+export async function handleUserByEmail(c: Context): Promise<Response> {
+  const internalSecret = c.env.INTERNAL_SECRET || "";
+  const provided = c.req.header("x-internal-secret") || c.req.header("X-Internal-Secret");
+  if (provided !== internalSecret) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const email = url.searchParams.get("email");
+  if (!email) return c.json({ error: "email required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT * FROM profiles WHERE email = ?").bind(email.toLowerCase()).first();
+  if (!row) return c.json({ error: "Not found" }, 404);
+
+  return c.json({
+    uid: row.uid,
+    email: row.email,
+    name: row.full_name,
+    picture: row.photos?.[0] || null,
+    emailVerified: true,
+    provider: "email",
+    createdAt: row.created_at,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/user/by-uid (GET)
+// ---------------------------------------------------------------------------
+export async function handleUserByUID(c: Context): Promise<Response> {
+  const internalSecret = c.env.INTERNAL_SECRET || "";
+  const provided = c.req.header("x-internal-secret") || c.req.header("X-Internal-Secret");
+  if (provided !== internalSecret) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const db = getDB();
+  const row = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first();
+  if (!row) return c.json({ error: "Not found" }, 404);
+
+  return c.json({
+    uid: row.uid,
+    email: row.email,
+    name: row.full_name,
+    picture: row.photos?.[0] || null,
+    emailVerified: true,
+    provider: "email",
+    createdAt: row.created_at,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/user/create (POST)
+// ---------------------------------------------------------------------------
+export async function handleUserCreate(c: Context): Promise<Response> {
+  const internalSecret = c.env.INTERNAL_SECRET || "";
+  const provided = c.req.header("x-internal-secret") || c.req.header("X-Internal-Secret");
+  if (provided !== internalSecret) return c.json({ error: "Forbidden" }, 403);
+
+  const body = await c.req.json().catch(() => ({})) as {
+    uid?: string;
+    email?: string;
+    name?: string;
+    picture?: string;
+    emailVerified?: boolean;
+    provider?: "email" | "google";
+  };
+
+  const uid = body.uid || crypto.randomUUID();
+  const email = body.email?.toLowerCase();
+  const name = body.name;
+  const picture = body.picture;
+  const provider = body.provider || "email";
+
+  if (!email) return c.json({ error: "email required" }, 400);
+
+  const db = getDB();
+  const now = nowIso();
+
+  // Check if user already exists
+  const existing = await db.prepare("SELECT uid FROM profiles WHERE email = ?").bind(email).first();
+  if (existing) {
+    return c.json({ error: "User already exists" }, 409);
+  }
+
+  // Create profile
+  const photos = picture ? JSON.stringify([picture]) : "[]";
+  await db.prepare(`
+    INSERT INTO profiles (uid, email, full_name, photos, verified, created_at, updated_at, provider)
+    VALUES (?, ?, ?, ?, 'unverified', ?, ?, ?)
+  `).bind(uid, email, name || "New User", photos, now, now, provider).run();
+
+  return c.json({
+    uid,
+    email,
+    name,
+    picture,
+    emailVerified: true,
+    provider,
+    createdAt: now,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /api/internal/user/update (PATCH)
+// ---------------------------------------------------------------------------
+export async function handleUserUpdate(c: Context): Promise<Response> {
+  const internalSecret = c.env.INTERNAL_SECRET || "";
+  const provided = c.req.header("x-internal-secret") || c.req.header("X-Internal-Secret");
+  if (provided !== internalSecret) return c.json({ error: "Forbidden" }, 403);
+
+  const url = new URL(c.req.url);
+  const uid = url.searchParams.get("uid");
+  if (!uid) return c.json({ error: "uid required" }, 400);
+
+  const body = await c.req.json().catch(() => ({})) as {
+    name?: string;
+    picture?: string;
+    email?: string;
+  };
+
+  const db = getDB();
+  const updates: string[] = [];
+  const params: unknown[] = [];
+
+  if (body.name !== undefined) {
+    updates.push("full_name = ?");
+    params.push(body.name);
+  }
+  if (body.picture !== undefined) {
+    updates.push("photos = ?");
+    params.push(JSON.stringify(body.picture ? [body.picture] : []));
+  }
+  if (body.email !== undefined) {
+    updates.push("email = ?");
+    params.push(body.email.toLowerCase());
+  }
+
+  if (updates.length === 0) return c.json({ ok: true });
+
+  updates.push("updated_at = ?");
+  params.push(nowIso());
+  params.push(uid);
+
+  await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
+
+  return c.json({ ok: true });
+}
+
+// ---------------------------------------------------------------------------
 // /api/internal/account/:uid (DELETE)
 // ---------------------------------------------------------------------------
 export async function handleInternalAccountDelete(c: Context): Promise<Response> {
@@ -751,6 +903,12 @@ export function registerInternalRoutes(app: any): void {
 
   // Push send
   app.post("/api/internal/push-send", handlePushSend);
+
+  // User management
+  app.get("/api/internal/user/by-email", handleUserByEmail);
+  app.get("/api/internal/user/by-uid", handleUserByUID);
+  app.post("/api/internal/user/create", handleUserCreate);
+  app.patch("/api/internal/user/update", handleUserUpdate);
 
   // User premium
   app.post("/api/internal/user/premium", handleUserPremium);

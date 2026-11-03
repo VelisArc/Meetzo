@@ -1,6 +1,6 @@
 {
   "name": "meetzo",
-  "version": "2.18.0",
+  "version": "2.19.0",
   "private": true,
   "engines": {
     "node": "22.x"
@@ -11,17 +11,10 @@
     "start": "next start",
     "typecheck": "tsc --noEmit --incremental false",
     "lint": "eslint",
-    "cleanup:auth": "node scripts/cleanup-firebase-auth.mjs",
-    "cleanup:auth:confirm": "node scripts/cleanup-firebase-auth.mjs --confirm",
-    "cleanup:storage": "node scripts/cleanup-storage.mjs",
-    "cleanup:storage:confirm": "node scripts/cleanup-storage.mjs --confirm",
-    "scan:bots": "node scripts/scan-bots.mjs",
-    "cleanup:bots": "node scripts/cleanup-bots.mjs",
     "sync": "npx cap sync",
     "build:mobile": "npm run build && npm run sync"
   },
   "dependencies": {
-    "@capacitor-firebase/authentication": "^7.5.0",
     "@capacitor/android": "^7.0.0",
     "@capacitor/app": "^7.1.2",
     "@capacitor/browser": "^7.0.5",
@@ -33,9 +26,8 @@
     "@revenuecat/purchases-capacitor": "^11.0.0",
     "@tailwindcss/postcss": "^4.3.0",
     "@vercel/analytics": "^2.0.1",
-    "firebase": "^12.17.1",
-    "firebase-admin": "12.7.0",
     "framer-motion": "^12.38.0",
+    "jose": "^5.9.6",
     "lucide-react": "^1.14.0",
     "next": "^16.2.6",
     "next-intl": "^4.13.6",
