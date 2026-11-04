@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+// next-intl Link, not next/link: with localePrefix "always" a bare /privacy
+// resolves to the default locale, so a user reading support in Spanish who
+// clicked "Privacy Policy" was bounced to the English page.
+import { Link } from "@/i18n/navigation";
 
 export const metadata: Metadata = {
   title: "Meetzo Support",

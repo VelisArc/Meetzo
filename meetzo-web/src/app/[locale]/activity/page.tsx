@@ -184,7 +184,7 @@ export default function ActivityPage() {
       setTimeout(() => setClearMsg(null), 3500);
       setAcceptingUid(null);
     }
-  }, [user, acceptingUid, likedUids, myProfile, updateStoreProfile, setMatches, setLikedUids, setLikes, setSuperLikes, setMatchedProfile, setMatchAnimation, setAcceptingUid, setClearMsg, tc]);
+  }, [user, acceptingUid, likedUids, updateStoreProfile, setMatches, setLikedUids, setLikes, setSuperLikes, setMatchedProfile, setMatchAnimation, setAcceptingUid, setClearMsg, tc]);
 
   const handlePass = useCallback(async (profile: UserProfile) => {
     if (!user) return;
