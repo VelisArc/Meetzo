@@ -3,7 +3,7 @@
 Meetzo production deployment is architected around:
 
 - **Backend API & Realtime Chat (`meetzo-server`)**: Node 22 + Hono + WebSocket service deployed at `https://api.meetzo.online` (WebSocket endpoint: `wss://api.meetzo.online/chat`).
-- **Web Application (`meetzo-web`)**: Next.js 15+ deployed on Vercel at `https://meetzo.online`.
+- **Web Application (`meetzo-web`)**: Next.js 15 built as a **static export** (`npm run build:static`) and served by **Cloudflare Pages** at `https://meetzo.online`. There is no Node runtime behind `meetzo.online`: every request the browser makes goes to `api.meetzo.online` through `getApiUrl()`.
 - **Mobile Application (`meetzo-mobile`)**: Capacitor 7 native Android/iOS build connecting to `api.meetzo.online`.
 
 ---
@@ -60,15 +60,21 @@ Verify backend health:
 https://api.meetzo.online/health
 ```
 
-`JWT_SECRET`, `REFRESH_SECRET`, `INTERNAL_SECRET` and `OTP_SECRET` have to match
-between this API and `meetzo-web`: the web app signs the access token and the API
-verifies it. In a production environment the API now refuses to boot when they
-are missing rather than fall back to the development secrets, which are published
-in this repository.
+`JWT_SECRET`, `REFRESH_SECRET`, `INTERNAL_SECRET` and `OTP_SECRET` must be set on
+this API. In a production environment it refuses to boot rather than fall back to
+the development secrets, which are published in this repository.
+
+The same four names also appear in `meetzo-web/.env.example`, because the web app
+used to issue its own sessions through Next.js route handlers. On Cloudflare
+Pages those handlers have no runtime: `meetzo-web/src/app/api/**` is dead in
+production and `api.meetzo.online` is the only thing that signs tokens, reads
+OTPs and stores push subscriptions. Keep the web copies only if you still run
+`next dev` (or `next start`) against a Node runtime — otherwise the shared value
+that matters is the one in `meetzo-server/.env`.
 
 ## Step 2: Configure the main Next.js app environment
 
-Set these values on your web host (e.g., Vercel):
+Set these values on the web host (Cloudflare Pages → Settings → Environment variables, or the shell that runs `wrangler pages deploy`):
 
 ```env
 NEXT_PUBLIC_SITE_URL=https://meetzo.online
@@ -87,15 +93,36 @@ INTERNAL_SECRET=...
 
 For the complete list (OTP email, web push, admin UIDs, Telegram bot), copy [`meetzo-web/.env.example`](./meetzo-web/.env.example).
 
-## Step 3: Deploy the main app
+## Step 3: Deploy the web app (Cloudflare Pages)
 
-From `meetzo-web/`:
+`meetzo.online` is a Cloudflare Pages site serving the static export. Build and
+deploy the export, not the SSR bundle:
 
-```powershell
-cd meetzo-web
-npm run build
-npm start
+```bash
+npm run web:build:static      # cross-env STATIC_EXPORT=true next build -> meetzo-web/out
+npx wrangler pages deploy meetzo-web/out --project-name <pages-project>
 ```
+
+Pages project settings, if you use the Git integration instead of deploying from
+a terminal:
+
+| field | value |
+| --- | --- |
+| Framework preset | Next.js |
+| Build command | `npm --prefix meetzo-web run build:static` |
+| Build output directory | `meetzo-web/out` |
+| `NEXT_PUBLIC_API_URL` | `https://api.meetzo.online` |
+| `NEXT_PUBLIC_SOCKET_URL` | `wss://api.meetzo.online/chat` |
+| `NEXT_PUBLIC_SITE_URL` | `https://www.meetzo.online` |
+
+**A failed export does not take the site down — it freezes it.** Pages keeps
+serving the last successful build, so a broken commit looks like "nothing
+happened" while production quietly stays weeks behind. Two cases found here:
+`/support` used `headers()` through next-intl's `<Link>`, which
+`output: "export"` forbids, and the old CI ran the SSR build — green pipeline,
+dead deploy. `.github/workflows/web-ci.yml` now runs `build:static` and asserts
+that `out/` holds 200+ HTML pages plus the expected locale roots, so a
+prerender error fails the pipeline instead of the deploy.
 
 ## Step 4: Verification checklist
 
@@ -296,8 +323,10 @@ Without this, a store purchase moves money and grants nothing.
    header `X-RevenueCat-Webhook-Signature: v1=<hex>` or the legacy
    `Authorization: Bearer <secret>`.
 2b. There is a second implementation of this webhook in
-   `meetzo-web/src/app/api/billing/revenuecat` (Vercel), which reaches the same
-   grants through `POST /api/internal/user/premium`. Configure **one** delivery
+   `meetzo-web/src/app/api/billing/revenuecat`. It is dead in production: the web
+   deploy is a Cloudflare Pages static export, so that route handler is never
+   invoked. It reaches the same grants through `POST /api/internal/user/premium`
+   when run under `next dev`. Configure **one** delivery
    URL in RevenueCat — pointing both at the same project would double-process
    events against two different ledgers. The API endpoint is preferred: it owns
    the database, needs no `INTERNAL_SECRET` hop, and dedupes on event id.
@@ -324,7 +353,7 @@ If realtime issues appear after a deploy:
 Release-ready:
 
 - Node-hosted API + WebSocket chat behind nginx/Cloudflare (`api.meetzo.online`)
-- Web app on Vercel (`meetzo.online`)
+- Web app as a Cloudflare Pages static export (`meetzo.online`)
 - Android build via Capacitor 7 (`meetzo-mobile/android`)
 
 Not release-ready:

@@ -60,7 +60,7 @@ npm run migrate
 ## Deployment
 
 - **Backend API & Chat Server:** `cd meetzo-server && npm run build && npm start`
-- **Next.js Web App:** Deploy to Vercel or any Node-capable host with environment variables set from `.env`.
+- **Next.js Web App:** Deploy the `npm run build:static` output (`out/`) to Cloudflare Pages, or run any Node host with environment variables set from `.env`.
 
 ## Telegram chat bot
 

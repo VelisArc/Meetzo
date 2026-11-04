@@ -8,8 +8,9 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 ## 🚫 CRITICAL: DO NOT MERGE OR DELETE `meetzo-web` OR `meetzo-mobile`
 
 1. **`meetzo-web/` is the Web Project:**
-   - Runs with dynamic SSR and Next.js server features.
-   - Deploys to Vercel at `https://meetzo.online`.
+   - Ships as a **static export** (`npm run build:static`, i.e. `STATIC_EXPORT=true`) to **Cloudflare Pages** at `https://meetzo.online`.
+   - Because it is a static export, `output: "export"` forbids `headers()`/`cookies()` during rendering and **`src/app/api/**` route handlers cannot run in production** — they answer 404 on `meetzo.online`. All API traffic goes to `https://api.meetzo.online` through `getApiUrl()` from `@/lib/api`.
+   - `npm run build` (plain, SSR mode) is **not** the production build: it happily compiles route handlers and `headers()` usage that break the Pages deploy. Verify with `npm run web:build:static` before pushing web changes.
    - Never place Capacitor Android/iOS folders here.
 
 2. **`meetzo-mobile/` is the Native Mobile Project:**
@@ -48,7 +49,7 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 
 ## 🌐 Web-Specific Development Rules (`meetzo-web/`)
 
-1. **Deployment:** Vercel automatically deploys commits to `main`.
+1. **Deployment:** `meetzo.online` is served by **Cloudflare Pages** from the static export in `meetzo-web/out`. A push to `main` does not upload it by itself — the Pages build has to succeed (`npm run web:build:static`) and the deploy comes from Pages; if that build throws a prerender error the site silently keeps serving the last good build.
 2. **CORS:** Ensure the web app serves CORS consistently with the mobile app (visitors/`capacitor://localhost` call the same API).
 
 ---

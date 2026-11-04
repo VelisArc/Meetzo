@@ -9,7 +9,7 @@
 The repository is intentionally architected as **three distinct projects**. **Under no circumstances should these directories be merged, deleted, or conflated.**
 
 ```
-meetzo-web/          # 🌐 Web Application (Next.js SSR, deployed on Vercel/host)
+meetzo-web/          # 🌐 Web Application (Next.js static export on Cloudflare Pages — meetzo.online)
 meetzo-mobile/       # 📱 Native Mobile Application (Next.js static export + Capacitor 7)
 meetzo-server/       # ⚙️ Backend (Hono + Node 22, SQLite/D1-style, WS chat) — api.meetzo.online
 ├── tools/           # Repo-wide utility scripts (i18n audits, parity checks)
@@ -23,7 +23,7 @@ meetzo-server/       # ⚙️ Backend (Hono + Node 22, SQLite/D1-style, WS chat)
 ## ⚠️ Critical AI Agent & Developer Rules
 
 1. **NEVER Merge or Delete `meetzo-web` or `meetzo-mobile`:**
-   - `meetzo-web` is designed specifically for Web deployment (SSR, dynamic routes, Vercel).
+   - `meetzo-web` is designed specifically for Web deployment: it ships as a static export to Cloudflare Pages, so `src/app/api/**` route handlers and `headers()` rendering are dev-only.
    - `meetzo-mobile` is designed specifically for Native Mobile deployment (Capacitor 7, Android Studio Gradle, iOS Xcode, static `output: "export"`).
    - Attempting to unify them breaks native mobile plugins or breaks server-side dynamic rendering.
 
@@ -47,7 +47,7 @@ meetzo-server/       # ⚙️ Backend (Hono + Node 22, SQLite/D1-style, WS chat)
 ### 1. `meetzo-web` (Web Application)
 * **Framework:** Next.js 15+ (App Router), React 19, Tailwind CSS
 * **Internationalization:** `next-intl` (20 languages)
-* **Deployment Target:** Vercel / Node.js
+* **Deployment Target:** Cloudflare Pages (static export); any Node host also works
 * **Development:**
   ```bash
   cd meetzo-web
