@@ -162,6 +162,18 @@ jobs:
           # requireUser must reject an unsigned request rather than crash.
           code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8099/api/discover?limit=1")
           [ "$code" = 401 ] || { echo "expected 401 from the auth gate, got $code"; exit 1; }
+          # The two checks above never touch SQLite, so neither proves the
+          # migrations actually created a schema — a missing table would only
+          # surface on the first real query in production. This route runs
+          # SELECT moderation_status FROM profiles, so it fails if AUTO_MIGRATE
+          # did not build the database from an empty data dir.
+          status=$(curl -s -o /tmp/acct -w "%{http_code}" -H "x-internal-secret: ci-only-internal-secret" \
+            "http://127.0.0.1:8099/api/internal/account-status?uid=ci-probe-user")
+          if [ "$status" != 200 ]; then
+            echo "internal query failed with $status — schema is not there:"; cat /tmp/acct; tail -40 /tmp/api.log; exit 1
+          fi
+          grep -q banned /tmp/acct || { echo "unexpected body: $(cat /tmp/acct)"; exit 1; }
+          echo "schema check ok: AUTO_MIGRATE built the profiles table"
           kill -0 "$api" || { echo "API died on an authenticated-route probe"; tail -30 /tmp/api.log; exit 1; }
 
       - name: Route and schema parity against the real clients
