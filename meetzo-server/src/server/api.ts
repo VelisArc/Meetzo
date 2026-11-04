@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { config } from "../config.js";
-import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS } from "../shared/common.js";
 
 // Type helper for Hono context with our env
 type AppContext = Context<{
@@ -53,6 +53,24 @@ function parseJsonArray(val: string | null): string[] {
 }
 
 const PROFILE_JSON_FIELDS = ["interests", "photos", "languages", "favorites"] as const;
+
+/** Ceiling for chat attachments (photo, voice note, short clip). */
+const MAX_CHAT_UPLOAD_BYTES = 10_000_000;
+
+/**
+ * Parsed `?limit=` / `?offset=` for a listing route.
+ *
+ * `parseInt("abc")` is NaN, `Math.min/Math.max` propagate NaN, and a NaN bound
+ * reaches `LIMIT ?` — better-sqlite3 then throws "datatype mismatch", so a typo
+ * in a URL or a crawler probing `?limit=abc` answered a 500 instead of the list.
+ */
+function pageParams(url: URL, defaultLimit: number, maxLimit: number): { limit: number; offset: number } {
+  const rawLimit = Number(url.searchParams.get("limit"));
+  const rawOffset = Number(url.searchParams.get("offset"));
+  const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : defaultLimit, 1), maxLimit);
+  const offset = Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0);
+  return { limit, offset };
+}
 
 /**
  * `profiles` has no country column — location is stored as "City, Country" (or
@@ -127,7 +145,7 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     moderationStatus: isOwnerOrAdmin ? (row.moderation_status ?? "clear") : "clear",
     likesRemaining: isOwnerOrAdmin ? (row.likes_remaining ?? FREE_DAILY_LIKES) : null,
     dailyLikesReset: isOwnerOrAdmin ? row.daily_likes_reset ?? null : null,
-    superLikesRemaining: isOwnerOrAdmin ? (row.super_likes_remaining ?? (isPremiumActive(row) ? 5 : 0)) : null,
+    superLikesRemaining: isOwnerOrAdmin ? (row.super_likes_remaining ?? (isPremiumActive(row) ? PREMIUM_WEEKLY_SUPER_LIKES : 0)) : null,
     superLikesReset: isOwnerOrAdmin ? row.super_likes_reset ?? null : null,
     complimentsRemaining: isOwnerOrAdmin ? (row.compliments_remaining ?? 0) : null,
     distanceKm: null,
@@ -149,6 +167,72 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
   // `incognitoRaw` is stripped below once the visibility gate has run.
   delete base.incognitoRaw;
   return base;
+}
+
+// ---------------------------------------------------------------------------
+// Consumable quota resets (likes / Super Likes)
+// ---------------------------------------------------------------------------
+
+interface QuotaRow {
+  plan_tier: string | null;
+  premium_status: string | null;
+  premium_expires_at: string | null;
+  likes_remaining: number | null;
+  super_likes_remaining: number | null;
+  daily_likes_reset: string | null;
+  super_likes_reset: string | null;
+}
+
+/**
+ * Brings one profile's consumable quotas up to date, once per window.
+ *
+ * The two inline blocks this replaces were both wrong in the user's favour and
+ * in the paying user's disfavour:
+ *   * the free-tier branch refilled Super Likes on EVERY profile read, with no
+ *     seven-day window at all, so a free account effectively had unlimited
+ *     Super Likes — while the deck and the plan copy say Super Likes are paid;
+ *   * every reset required an existing timestamp, so a profile whose
+ *     `daily_likes_reset` was still NULL (any account that had never burned a
+ *     day of likes) could never refill, and Premium — whose top-up lived inside
+ *     the `!premium` branch — never received the 5 weekly Super Likes it buys.
+ */
+async function ensureQuotaResets(db: ReturnType<typeof getDB>, uid: string): Promise<void> {
+  const row = await db.prepare(
+    `SELECT plan_tier, premium_status, premium_expires_at, likes_remaining,
+            super_likes_remaining, daily_likes_reset, super_likes_reset
+     FROM profiles WHERE uid = ?`
+  ).bind(uid).first<QuotaRow>();
+  if (!row) return;
+
+  const now = Date.now();
+  // A missing timestamp means "never reset", so the first read grants the
+  // allowance instead of locking the account out of it forever.
+  const due = (stamp: string | null, windowMs: number): boolean => {
+    if (!stamp) return true;
+    const at = new Date(stamp).getTime();
+    return !Number.isFinite(at) || now - at >= windowMs;
+  };
+
+  if (isPremiumActive(row)) {
+    if (due(row.super_likes_reset, WEEKLY_RESET_MS)) {
+      // MAX keeps Super Likes bought in a top-up pack on top of the allowance.
+      await db.prepare(
+        `UPDATE profiles
+            SET super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?),
+                super_likes_reset = ?
+          WHERE uid = ?`
+      ).bind(PREMIUM_WEEKLY_SUPER_LIKES, nowIso(), uid).run();
+    }
+    return;
+  }
+
+  if (due(row.daily_likes_reset, DAILY_RESET_MS)) {
+    await db.prepare("UPDATE profiles SET likes_remaining = ?, daily_likes_reset = ? WHERE uid = ?")
+      .bind(FREE_DAILY_LIKES, nowIso(), uid).run();
+  }
+
+  // Free accounts are never topped up for Super Likes; packs are the only
+  // source, and fulfilment already credits them directly.
 }
 
 // ---------------------------------------------------------------------------
@@ -174,13 +258,8 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       return row ? json(mapProfileRow(row, false), 200, origin) : err("Profile not found", 404, origin);
     }
 
-    // Reset daily/weekly quotas for non-premium
-    if (!isPremiumActive(await db.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first())) {
-      await db.prepare("UPDATE profiles SET likes_remaining = ?, daily_likes_reset = ? WHERE uid = ? AND likes_remaining >= ?")
-        .bind(FREE_DAILY_LIKES, nowIso(), auth.uid, 99999).run();
-      await db.prepare("UPDATE profiles SET super_likes_remaining = ?, super_likes_reset = ? WHERE uid = ?")
-        .bind(FREE_WEEKLY_SUPER_LIKES, nowIso(), auth.uid).run();
-    }
+    // Refill daily likes (free) / weekly Super Likes (Premium) once per window.
+    await ensureQuotaResets(db, auth.uid);
 
     const effectiveUid = targetUid || auth.uid;
     const isOwner = effectiveUid === auth.uid;
@@ -383,6 +462,28 @@ export function photoUrlFor(key: string): string {
   return `${photoBaseUrl()}/photos/${key}`;
 }
 
+/**
+ * Storage key behind a photo URL (or a bare key).
+ *
+ * Profiles store absolute URLs (`…/photos/<uid>/<file>`), so stripping the file
+ * name alone pointed at `<photosDir>/<file>` — a path that never exists. Account
+ * deletion therefore left every image of a deleted user on disk.
+ */
+export function photoKeyFromRef(ref: string): string {
+  const raw = String(ref || "").trim();
+  if (!raw) return "";
+  let key = raw;
+  const marker = "/photos/";
+  const at = key.indexOf(marker);
+  if (at !== -1) key = key.slice(at + marker.length);
+  try {
+    key = decodeURIComponent(key);
+  } catch {
+    /* leave the raw segment */
+  }
+  return key.replace(/^\/+/, "").split("?")[0].split("#")[0];
+}
+
 export async function handlePhoto(c: AppContext): Promise<Response> {
   const method = c.req.method;
   const url = new URL(c.req.url);
@@ -513,23 +614,45 @@ export async function handleChatUpload(c: AppContext): Promise<Response> {
   if (!auth) return err("Unauthorized", 401, origin);
 
   const photos = getPhotos();
+
+  // `formData()` throws when the body is JSON/base64 rather than multipart, and
+  // the old catch-all turned that into a 500 "Upload failed" — the clients had
+  // no way to tell a malformed request from a broken bucket.
+  const contentType = c.req.header("content-type") || "";
+  if (!contentType.includes("multipart/form-data")) {
+    return err("Send the file as multipart/form-data with a `file` field", 400, origin);
+  }
+
+  let file: File | null = null;
   try {
     const formData = await c.req.formData();
-    const file = formData.get("file") as File | null;
-    if (!file) return err("No file provided", 400, origin);
+    file = formData.get("file") as File | null;
+  } catch {
+    return err("Malformed upload body", 400, origin);
+  }
+  if (!file || typeof file.size !== "number" || file.size === 0) return err("No file provided", 400, origin);
+  if (file.size > MAX_CHAT_UPLOAD_BYTES) return err("File too large (max 10 MB)", 413, origin);
 
+  try {
     const buf = Buffer.from(await file.arrayBuffer());
     let ext = "jpg";
-    let mime = file.type || "image/jpeg";
+    let mime = file.type || "application/octet-stream";
     if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) { ext = "png"; mime = "image/png"; }
     else if (buf[0] === 0xFF && buf[1] === 0xD8) { ext = "jpg"; mime = "image/jpeg"; }
     else if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) { ext = "webp"; mime = "image/webp"; }
+    else if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) { ext = "mp3"; mime = "audio/mpeg"; }
+    else if (buf.slice(4, 8).toString("latin1") === "ftyp") { ext = "mp4"; mime = "video/mp4"; }
+    else if (buf.slice(0, 4).toString("latin1") === "RIFF" && buf.slice(8, 12).toString("latin1") === "WEBP") { ext = "webp"; mime = "image/webp"; }
+    // Voice notes arrive as audio/webm (MediaRecorder); sniff the EBML header so
+    // the stored content-type matches what the player asks for.
+    else if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) { ext = "webm"; mime = "audio/webm"; }
 
     const key = `chat/${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
     await photos.put(key, buf, { httpMetadata: { contentType: mime } });
 
-    return json({ ok: true, url: photoUrlFor(key), key }, 200, origin);
-  } catch {
+    return json({ ok: true, url: photoUrlFor(key), key, size: buf.length, contentType: mime }, 200, origin);
+  } catch (error) {
+    console.error("chat upload failed:", error);
     return err("Upload failed", 500, origin);
   }
 }
@@ -830,46 +953,61 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
   const now = nowIso();
   const isSuperLike = action === "super_like";
 
-  // Check quotas
-  if (action === "like" || isSuperLike) {
-    const profile = await db.prepare("SELECT plan_tier, premium_status, premium_expires_at, likes_remaining, super_likes_remaining, daily_likes_reset, super_likes_reset FROM profiles WHERE uid = ?").bind(auth.uid).first();
-    const premium = isPremiumActive(profile);
+  // A pair can only be liked once: the `likes` write below is INSERT OR IGNORE,
+  // so a retried request recorded nothing new yet still took another slice off
+  // the daily like balance. Establish whether this pair is already a like before
+  // spending anything on it.
+  const existingSwipe = await db.prepare(
+    "SELECT action FROM swipes WHERE swiper_uid = ? AND target_uid = ?"
+  ).bind(auth.uid, targetUid).first<{ action: string }>();
+  const alreadyLiked = Boolean(existingSwipe) && existingSwipe!.action !== "pass";
+  const spendsQuota = (action === "like" || isSuperLike) && !alreadyLiked;
 
-    if (!premium) {
-      // Reset daily if needed
-      if (profile && profile.daily_likes_reset && new Date(profile.daily_likes_reset) < new Date(now)) {
-        await db.prepare("UPDATE profiles SET likes_remaining = ?, daily_likes_reset = ? WHERE uid = ?").bind(FREE_DAILY_LIKES, now, auth.uid).run();
-        profile!.likes_remaining = FREE_DAILY_LIKES;
-      }
-      if ((profile?.likes_remaining || 0) <= 0 && action === "like") {
-        return c.json({ error: "Daily likes exhausted" }, 429, corsHeaders(origin));
-      }
+  // Refill allowances for the window that elapsed, then check the balance.
+  // Super Likes are paid-only: a free account without pack credits cannot send
+  // one, and Premium gets five every week.
+  let quota: QuotaRow | undefined;
+  if (spendsQuota) {
+    await ensureQuotaResets(db, auth.uid);
+    quota = await db.prepare(
+      `SELECT plan_tier, premium_status, premium_expires_at, likes_remaining,
+              super_likes_remaining, daily_likes_reset, super_likes_reset
+         FROM profiles WHERE uid = ?`
+    ).bind(auth.uid).first<QuotaRow>();
 
-      // Super likes
-      if (isSuperLike) {
-        if (profile && profile.super_likes_reset && new Date(profile.super_likes_reset) < new Date(now)) {
-          await db.prepare("UPDATE profiles SET super_likes_remaining = ?, super_likes_reset = ? WHERE uid = ?").bind(FREE_WEEKLY_SUPER_LIKES, now, auth.uid).run();
-          profile!.super_likes_remaining = FREE_WEEKLY_SUPER_LIKES;
-        }
-        if ((profile?.super_likes_remaining || 0) <= 0) {
-          return c.json({ error: "No super likes remaining" }, 429, corsHeaders(origin));
-        }
-      }
+    const premium = isPremiumActive(quota);
+    // Super Likes are finite on every tier — Premium buys five a week, it does
+    // not make them unlimited. Only the daily like balance is unlimited, and
+    // that is the `likes_remaining = 99999` marker Premium carries.
+    //
+    // A refusal carries the live counters so a deck can correct its optimistic
+    // copy instead of going on showing "9 likes left" after being refused.
+    if (isSuperLike && (quota?.super_likes_remaining ?? 0) <= 0) {
+      return c.json({
+        error: "No super likes remaining",
+        likesRemaining: Number(quota?.likes_remaining ?? 0),
+        superLikesRemaining: 0,
+      }, 429, corsHeaders(origin));
+    }
+    if (action === "like" && !premium && (quota?.likes_remaining ?? 0) <= 0) {
+      return c.json({
+        error: "Daily likes exhausted",
+        likesRemaining: 0,
+        superLikesRemaining: Number(quota?.super_likes_remaining ?? 0),
+      }, 429, corsHeaders(origin));
     }
   }
 
-  // Record swipe
-  const swipeWrite = await db.prepare(`
-    INSERT OR IGNORE INTO swipes (swiper_uid, target_uid, action, created_at)
+  // Record the swipe. The pair is unique, so a like that follows a pass upgrades
+  // the ledger row rather than being silently dropped; a pass after a like never
+  // downgrades it.
+  await db.prepare(`
+    INSERT INTO swipes (swiper_uid, target_uid, action, created_at)
     VALUES (?, ?, ?, ?)
+    ON CONFLICT(swiper_uid, target_uid) DO UPDATE
+      SET action = excluded.action, created_at = excluded.created_at
+    WHERE swipes.action = 'pass' OR excluded.action = 'super_like'
   `).bind(auth.uid, targetUid, action, now).run();
-
-  if (isSuperLike) {
-    await db.prepare(`
-      INSERT OR IGNORE INTO swipes (swiper_uid, target_uid, action, created_at)
-      VALUES (?, ?, 'super_like', ?)
-    `).bind(auth.uid, targetUid, now).run();
-  }
 
   let match = false;
   let matchId = "";
@@ -877,12 +1015,12 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
 
   if (action === "like" || isSuperLike) {
     // Record like
-    const likeWrite = await db.prepare(`
+    await db.prepare(`
       INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at)
       VALUES (?, ?, ?, ?)
     `).bind(auth.uid, targetUid, isSuperLike ? 1 : 0, now).run();
 
-    if (isSuperLike) spentSuperLike = true;
+    if (isSuperLike && spendsQuota) spentSuperLike = true;
 
     // Check for mutual like
     const mutual = await db.prepare("SELECT 1 FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(targetUid, auth.uid).first();
@@ -901,13 +1039,16 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
       }
     }
 
-    // Decrement quotas
-    if (!isPremiumActive(await db.prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?").bind(auth.uid).first())) {
-      if (action === "like") {
-        await db.prepare("UPDATE profiles SET likes_remaining = MAX(0, likes_remaining - 1) WHERE uid = ?").bind(auth.uid).run();
+    // Decrement quotas. A Super Like spends Super Likes only — it never eats a
+    // daily like as well — and Premium spends them too, because five a week is
+    // an allowance rather than unlimited. Only the daily like balance is
+    // unlimited on Premium, so its 99999 marker is left alone.
+    if (spendsQuota) {
+      if (action === "like" && !isPremiumActive(quota)) {
+        await db.prepare("UPDATE profiles SET likes_remaining = MAX(0, COALESCE(likes_remaining, 0) - 1) WHERE uid = ?").bind(auth.uid).run();
       }
       if (isSuperLike) {
-        await db.prepare("UPDATE profiles SET super_likes_remaining = MAX(0, super_likes_remaining - 1) WHERE uid = ?").bind(auth.uid).run();
+        await db.prepare("UPDATE profiles SET super_likes_remaining = MAX(0, COALESCE(super_likes_remaining, 0) - 1) WHERE uid = ?").bind(auth.uid).run();
       }
     }
   }
@@ -1085,16 +1226,26 @@ export async function handleMatches(c: AppContext): Promise<Response> {
     last_message: string | null; unread_by: string; hidden_by: string;
   }>();
 
-  // The clients read a bare array of camelCase matches.
-  return c.json((rows.results || []).map((m) => ({
-    id: m.id,
-    users: parseJsonArray(m.users),
-    createdAt: m.created_at,
-    lastMessageAt: m.last_message_at ?? null,
-    lastMessage: m.last_message ?? null,
-    unreadBy: parseJsonArray(m.unread_by),
-    hiddenBy: parseJsonArray(m.hidden_by),
-  })), 200, corsHeaders(origin));
+  // The clients read a bare array of camelCase matches. `partner` is the other
+  // participant's uid: the Telegram bot addresses matches by partner (relay,
+  // `/chat` list, pending-message delivery), and without it every lookup missed,
+  // which made the bot report "This match has ended" and discard queued offline
+  // messages as stale.
+  return c.json((rows.results || []).map((m) => {
+    const users = parseJsonArray(m.users);
+    const partner = users.find((u) => u !== auth.uid) || users[0] || "";
+    return {
+      id: m.id,
+      users,
+      partner,
+      partnerUid: partner,
+      createdAt: m.created_at,
+      lastMessageAt: m.last_message_at ?? null,
+      lastMessage: m.last_message ?? null,
+      unreadBy: parseJsonArray(m.unread_by),
+      hiddenBy: parseJsonArray(m.hidden_by),
+    };
+  }), 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -1259,7 +1410,35 @@ export async function handleLikes(c: AppContext): Promise<Response> {
     id: number; from_uid: string; to_uid: string; is_super_like: number; created_at: string;
   }>();
 
-  return c.json((rows.results || []).map((l) => ({
+  let list = rows.results || [];
+
+  if (type !== "sent") {
+    // The Activity list is an action queue (Pass / Match buttons), so a like
+    // must leave it once it has been answered. It used to never leave: a
+    // mutual like created the match, yet the card kept offering "Match"
+    // forever — and reappeared after every reload because the server kept
+    // returning the row.
+    const [swiped, matched] = await Promise.all([
+      db.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ?").bind(auth.uid).all<{ target_uid: string }>(),
+      db.prepare("SELECT users FROM matches WHERE users LIKE ?").bind(`%"${auth.uid}"%`).all<{ users: string }>(),
+    ]);
+
+    const answered = new Set((swiped.results || []).map((s) => s.target_uid));
+    for (const row of matched.results || []) {
+      try {
+        const pair = JSON.parse(row.users);
+        if (Array.isArray(pair)) {
+          for (const uid of pair) if (typeof uid === "string" && uid !== auth.uid) answered.add(uid);
+        }
+      } catch {
+        /* legacy row shape — ignore */
+      }
+    }
+
+    list = list.filter((l) => !answered.has(l.from_uid));
+  }
+
+  return c.json(list.map((l) => ({
     id: l.id,
     fromUid: l.from_uid,
     toUid: l.to_uid,
@@ -1552,10 +1731,33 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
 
   let photos: string[] = [];
   try {
-    const row = await db.prepare("SELECT photos FROM profiles WHERE uid = ?").bind(auth.uid).first<{ photos: string }>();
-    photos = parseJsonArray(row?.photos ?? null);
+    const row = await db.prepare("SELECT photos, verified_photo_url FROM profiles WHERE uid = ?").bind(auth.uid).first<{ photos: string | null; verified_photo_url: string | null }>();
+    photos = [...parseJsonArray(row?.photos ?? null), ...(row?.verified_photo_url ? [row.verified_photo_url] : [])];
   } catch {
     photos = [];
+  }
+
+  // Everything this account ever uploaded lives under its own key prefixes, so
+  // erase the objects (not just the DB pointers) — chat media included.
+  const storage = getPhotos();
+  const keys = new Set(photos.map(photoKeyFromRef).filter(Boolean));
+  for (const prefix of [`${auth.uid}/`, `chat/${auth.uid}/`]) {
+    try {
+      const listed = await storage.list({ prefix, limit: 1000 });
+      for (const obj of listed.objects || []) {
+        const key = typeof obj?.key === "string" ? obj.key : "";
+        if (key) keys.add(key);
+      }
+    } catch {
+      /* prefix scan unavailable: the explicit keys above are still removed */
+    }
+  }
+  if (keys.size > 0) {
+    try {
+      await storage.delete([...keys]);
+    } catch (error) {
+      console.warn("account photo cleanup failed:", error instanceof Error ? error.message : error);
+    }
   }
 
   const likePattern = `%"${auth.uid}"%`;
@@ -1575,7 +1777,11 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM feedback WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM appeals WHERE uid = ?").bind(auth.uid),
-      db.prepare("DELETE FROM payments WHERE uid = ?").bind(auth.uid),
+      // The payment ledger is kept for accounting, tax and chargeback defence,
+      // but the row is detached from the person: the uid becomes an unlinkable
+      // digest of itself, so nothing in `payments` still points at a name,
+      // mailbox or profile.
+      db.prepare("UPDATE payments SET uid = ? WHERE uid = ?").bind(`erased:${crypto.createHash("sha256").update(auth.uid).digest("hex").slice(0, 24)}`, auth.uid),
       db.prepare("DELETE FROM profiles WHERE uid = ?").bind(auth.uid),
     ]);
   } catch (error) {
@@ -1583,16 +1789,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
     return c.json({ error: "Could not delete account" }, 500, corsHeaders(origin));
   }
 
-  for (const photo of photos) {
-    try {
-      const file = path.join(config.photosDir, path.basename(photo));
-      if (fs.existsSync(file)) fs.unlinkSync(file);
-    } catch {
-      // photo already gone / unreadable — deletion must still succeed
-    }
-  }
-
-  return c.json({ ok: true }, 200, corsHeaders(origin));
+  return c.json({ ok: true, erasedObjects: keys.size }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -1624,7 +1821,21 @@ async function requireAdmin(c: AppContext): Promise<{ uid: string; role: string 
   return { uid: auth.uid, role: adminRow.role };
 }
 
+/**
+ * Moderation rights. Migration 0017 defines `manager` as the moderation role
+ * ("manager = moderation"), so a granted manager must be able to act on reports,
+ * appeals and user status — only viewers are read-only. Team management stays
+ * admin/owner-only via its own check in handleAdminTeam.
+ */
 function canManage(role: string): boolean {
+  return role === "owner" || role === "admin" || role === "manager";
+}
+
+/**
+ * Granting/revoke console access. Deliberately narrower than `canManage`: a
+ * moderation manager must not be able to promote themselves or others.
+ */
+function canManageTeam(role: string): boolean {
   return role === "owner" || role === "admin";
 }
 
@@ -1980,8 +2191,7 @@ export async function handleAdminPayments(c: AppContext): Promise<Response> {
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 500);
-  const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const { limit, offset } = pageParams(url, 100, 500);
 
   const db = getDB();
   const totals = await db.prepare(`
@@ -2011,8 +2221,7 @@ export async function handleAdminReports(c: AppContext): Promise<Response> {
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 500);
-  const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const { limit, offset } = pageParams(url, 100, 500);
   const status = (url.searchParams.get("status") || "all").trim();
   const filtered = status && status !== "all";
   const where = filtered ? "WHERE r.status = ?" : "";
@@ -2040,8 +2249,7 @@ export async function handleAdminAppeals(c: AppContext): Promise<Response> {
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 500);
-  const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const { limit, offset } = pageParams(url, 100, 500);
   const status = (url.searchParams.get("status") || "all").trim();
   const filtered = status && status !== "all";
   const where = filtered ? "WHERE a.status = ?" : "";
@@ -2065,8 +2273,7 @@ export async function handleAdminFeedback(c: AppContext): Promise<Response> {
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 500);
-  const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const { limit, offset } = pageParams(url, 100, 500);
   const status = (url.searchParams.get("status") || "all").trim();
   const filtered = status && status !== "all";
   const where = filtered ? "WHERE f.status = ?" : "";
@@ -2151,7 +2358,9 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const result = await requireAdmin(c);
   if (result instanceof Response) return result;
-  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
+  // Team management (grant/revoke console access) is owner/admin only, so a
+  // moderation manager cannot promote themselves.
+  if (!canManageTeam(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
 
   const db = getDB();
   const method = c.req.method;
@@ -2322,7 +2531,7 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
   if (result instanceof Response) return result;
 
   // Broadcast email - owner/admin only
-  if (!canManage(result.role)) {
+  if (!canManageTeam(result.role)) {
     return c.json({ error: "Your access level cannot send broadcast emails." }, 403, corsHeaders(origin));
   }
 

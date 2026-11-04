@@ -24,6 +24,7 @@ import {
   handleAuthSignout,
   handleGoogle,
   handleGoogleCallback,
+  handleGoogleNative,
 } from "./server/auth.js";
 import { injectInternalSecret } from "./server/env.js";
 
@@ -94,6 +95,10 @@ const PUBLIC_API_PATHS = new Set([
   "/api/auth/password/reset",
   "/api/auth/google",
   "/api/auth/google/callback",
+  // Native (Capacitor/Firebase) Google sign-in posts an ID token here. Without
+  // this entry the handler existed but was unreachable, so the app had no way to
+  // sign in with Google that a WebView can actually complete.
+  "/api/auth/google/native",
   "/api/auth/signout",
   "/api/auth/token",
   "/api/auth/me",
@@ -103,6 +108,11 @@ const PUBLIC_API_PATHS = new Set([
   "/api/billing/validate-coupon",
   // Telegram authenticates with x-telegram-bot-api-secret-token instead.
   "/api/telegram/webhook",
+  // Anonymous telemetry and support messages: both handlers already branch on
+  // `auth?.uid || …`, but the auth gate 401'd them before the code could run,
+  // so onboarding events and logged-out feedback were dropped entirely.
+  "/api/events",
+  "/api/feedback",
 ]);
 
 app.use("/api/*", async (c, next) => {
@@ -140,6 +150,10 @@ app.post("/api/auth/token", handleAuthToken);
 app.post("/api/auth/signout", handleAuthSignout);
 app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);
+// Native Google sign-in: the app exchanges its Firebase/Google ID token for a
+// Meetzo session here, because an embedded WebView cannot finish Google's OAuth
+// (403 `disallowed_useragent`) and a browser hand-off has no way back in.
+app.post("/api/auth/google/native", handleGoogleNative);
 
 registerBillingRoutes(app);
 registerPushRoutes(app);
@@ -184,11 +198,22 @@ createChatServer(wss);
 
 async function start(): Promise<void> {
   // Loudly surface a half-configured deployment. Falling back to the public
-  // dev secrets in production would let anyone forge a session or read OTPs.
+  // dev secrets in production would let anyone forge a session or read OTPs,
+  // so the dev fallbacks are only allowed outside production; in production the
+  // process refuses to boot rather than mint tokens with a known secret.
+  const isProduction = process.env.NODE_ENV === "production";
+  const insecure: string[] = [];
   for (const key of ["JWT_SECRET", "REFRESH_SECRET", "INTERNAL_SECRET", "OTP_SECRET"]) {
-    if (!process.env[key]) {
-      console.warn(`[config] ${key} is not set — using an insecure development fallback.`);
+    if (!process.env[key]) insecure.push(key);
+  }
+  if (insecure.length > 0) {
+    const message = `${insecure.join(", ")} not set`;
+    if (isProduction) {
+      throw new Error(
+        `Refusing to start in production: ${message}. These fall back to publicly known dev secrets, which would let anyone forge a session. Set them in meetzo-server/.env.`,
+      );
     }
+    console.warn(`[config] ${message} — using insecure development fallbacks.`);
   }
   if (!process.env.RESEND_API_KEY) {
     if (process.env.OTP_DEV_LOG === "true") {
@@ -225,6 +250,16 @@ async function start(): Promise<void> {
     console.log(`Internal API on ${config.internalApiUrl}`);
   });
 }
+
+// A single rejected promise outside a request handler (a WebSocket close, a
+// background timer, an internal self-call) would otherwise terminate Node and
+// drop every live chat connection. Log and keep serving.
+process.on("unhandledRejection", (reason) => {
+  console.error("[unhandledRejection]", reason instanceof Error ? `${reason.message}\n${reason.stack ?? ""}` : String(reason));
+});
+process.on("uncaughtException", (err) => {
+  console.error("[uncaughtException]", err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err));
+});
 
 // Graceful shutdown
 process.on("SIGINT", async () => {

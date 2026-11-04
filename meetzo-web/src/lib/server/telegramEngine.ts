@@ -2021,11 +2021,22 @@ async function doSwipe(
     }
     const label = action === "super_like" ? "⭐ Super Like sent!" : "❤️ Liked!";
     const left = res.likesRemaining;
-    await sendMessage(chatId, `${label}${typeof left === "number" ? ` (${left} likes left today)` : ""} I'll tell you here the moment it's mutual 🤞`);
+    // Premium is stored as an unlimited marker, so never print the raw number.
+    const tail = typeof left === "number"
+      ? (left >= 99999 ? " Unlimited likes are on." : ` ${left} likes left today.`)
+      : "";
+    await sendMessage(chatId, `${label}${tail} I'll tell you here the moment it's mutual 🤞`);
     await cmdBrowse(chatId, state);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "try again";
-    await sendMessage(chatId, `Couldn't record that: ${msg}`);
+    // The API owns the quota, so a refused spend arrives as an error string.
+    // Answer it with the same guidance the app gives instead of a raw failure.
+    const hint = /super ?like/i.test(msg)
+      ? "⭐ Super Likes are paid: Premium includes 5 every week, or buy a top-up pack."
+      : /daily likes|likes exhausted/i.test(msg)
+        ? "❤️ You're out of likes today — they refill tomorrow, or unlock unlimited likes with Premium."
+        : null;
+    await sendMessage(chatId, hint || `Couldn't record that: ${msg}`);
     await setBotState(telegramId, state);
   }
 }

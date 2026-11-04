@@ -406,6 +406,40 @@ async function persistMessage(matchId: string, m: ChatMessage): Promise<void> {
   }
 }
 
+/**
+ * Batch sibling of `persistMessage`: one transaction for a whole thread, used
+ * by `clear_chat` (which touches every message in the match).
+ */
+async function persistMessages(matchId: string, list: ChatMessage[]): Promise<void> {
+  if (list.length === 0) return;
+  const db = getDB();
+  try {
+    await db.batch(list.map((m) =>
+      db.prepare(
+        `INSERT OR REPLACE INTO messages
+           (id, match_id, sender_uid, encrypted_content, timestamp, expires_at, reply_to,
+            reactions, read, read_by, edited, deleted_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        m.id,
+        matchId,
+        m.senderUid,
+        m.content,
+        m.timestamp,
+        m.expiresAt,
+        m.replyTo,
+        JSON.stringify(m.reactions ?? {}),
+        m.read ? 1 : 0,
+        JSON.stringify(m.readBy ?? []),
+        m.edited ? 1 : 0,
+        JSON.stringify(m.deletedBy ?? []),
+      )
+    ));
+  } catch (err) {
+    console.error("chat message batch persist failed:", err);
+  }
+}
+
 /** Deletes trimmed/expired rows from the database so memory and disk agree. */
 async function deleteMessages(matchId: string, ids: string[]): Promise<void> {
   if (!ids.length) return;
@@ -484,6 +518,31 @@ function socketsForUid(uid: string): ChatSocket[] {
   return out;
 }
 
+/**
+ * Close a socket with a protocol-legal code.
+ *
+ * `ws` throws synchronously (`TypeError: First argument must be a valid error
+ * code number`) for anything outside 1000-1014 / 3000-4999, and that throw
+ * escaped the `connection` handler straight through the HTTP server, taking the
+ * whole API process down — one request with a foreign `Origin` header was
+ * enough. Codes are clamped to the private range and the failure path destroys
+ * the underlying socket instead of propagating.
+ */
+function closeWs(ws: WebSocket, code: number, reason: string): void {
+  const valid =
+    (code >= 1000 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006) ||
+    (code >= 3000 && code <= 4999);
+  try {
+    ws.close(valid ? code : 4000, reason.slice(0, 120));
+  } catch {
+    try {
+      (ws as unknown as { _socket?: { destroy(): void } })._socket?.destroy();
+    } catch {
+      /* socket already gone */
+    }
+  }
+}
+
 function countSocketsForUid(uid: string, exclude: ChatSocket | null = null): number {
   let n = 0;
   for (const ws of liveSockets()) {
@@ -502,6 +561,30 @@ function getOnlineUids(): Set<string> {
 // Heartbeat
 let heartbeatTimer: NodeJS.Timeout | null = null;
 
+/**
+ * Hard ceilings for the in-memory stores. `banCache`, `sendLimits` and
+ * `notifyLog` were written with a cap; `planCache`, `matchAccessCache`,
+ * `partnerCache` and `conversations` grew with every distinct uid/match for the
+ * lifetime of the process — a long-running VM with real traffic leaks RAM.
+ * Dropping a cache entry only costs a re-read: conversations are write-through
+ * persisted, and the other three are derived from the database.
+ */
+const CACHE_LIMITS = { plan: 5000, matchAccess: 5000, partners: 5000, conversations: 2000 } as const;
+
+function capMap<T>(map: Map<string, T>, max: number): void {
+  while (map.size > max) evictOldest(map as Map<string, unknown>);
+}
+
+function sweepCaches(now: number): void {
+  for (const [uid, entry] of planCache) if (now - entry.at > PLAN_CACHE_TTL_MS) planCache.delete(uid);
+  for (const [uid, entry] of partnerCache) if (now - entry.at > PLAN_CACHE_TTL_MS) partnerCache.delete(uid);
+  for (const [key, entry] of matchAccessCache) if (now - entry.at > MATCH_ACCESS_CACHE_MS) matchAccessCache.delete(key);
+  capMap(planCache, CACHE_LIMITS.plan);
+  capMap(partnerCache, CACHE_LIMITS.partners);
+  capMap(matchAccessCache, CACHE_LIMITS.matchAccess);
+  capMap(conversations, CACHE_LIMITS.conversations);
+}
+
 function ensureHeartbeat(): void {
   if (heartbeatTimer) return;
   heartbeatTimer = setInterval(() => {
@@ -510,14 +593,19 @@ function ensureHeartbeat(): void {
       const attach = ws.attachment;
       if (!attach) continue;
       if (now - (attach.lastSeen || now) > HEARTBEAT_TIMEOUT_MS) {
-        try { ws.close(4000, "heartbeat timeout"); } catch {}
+        closeWs(ws, 4000, "heartbeat timeout");
         continue;
       }
       if (!attach.uid && attach.authDeadline && now > attach.authDeadline) {
-        try { ws.close(4001, "Authentication timeout"); } catch {}
+        closeWs(ws, 4001, "Authentication timeout");
         continue;
       }
       send(attach.socketId, "ping", { t: now });
+    }
+    try {
+      sweepCaches(now);
+    } catch (err) {
+      console.error("chat cache sweep failed:", err);
     }
     if (liveSockets().length === 0 && heartbeatTimer) {
       clearInterval(heartbeatTimer);
@@ -559,7 +647,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       authAttempts.set(socketId, attempts);
       if (attempts.count > MAX_AUTH_ATTEMPTS) {
         send(socketId, "auth_error", { message: "too many authentication attempts" });
-        try { ws.close(4003, "Too many authentication attempts"); } catch {}
+        closeWs(ws, 4003, "Too many authentication attempts");
         return;
       }
       const uid = await verifyChatToken(idToken);
@@ -835,6 +923,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     }
 
     if (event === "delete_for_me") {
+      if (!checkLimit(uid, "delete_for_me", 60, 60_000)) return;
       const { matchId, messageId } = payload || {};
       if (!matchId || !messageId || !MESSAGE_ID_RE.test(messageId) || !(await hasMatchAccess(matchId, uid))) return;
       const messages = await loadConversation(matchId);
@@ -847,16 +936,18 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     }
 
     if (event === "clear_chat") {
+      if (!checkLimit(uid, "clear_chat", 10, 60_000)) return;
       const { matchId } = payload || {};
       if (!matchId || !(await hasMatchAccess(matchId, uid))) return;
       // Mirror the retired edge: "clear chat" hides the whole thread for the
       // requesting user only. The peer's copy is untouched, so mark every
       // message as deleted-by-this-user instead of dropping the rows.
+      // One batched write: a 1000-message thread used to be 1000 separate
+      // INSERT OR REPLACE round-trips inside a single socket event.
       const messages = await loadConversation(matchId);
-      for (const msg of messages) {
-        if (!msg.deletedBy.includes(uid)) msg.deletedBy.push(uid);
-        await persistMessage(matchId, msg);
-      }
+      const changed = messages.filter((msg) => !msg.deletedBy.includes(uid));
+      for (const msg of changed) msg.deletedBy.push(uid);
+      if (changed.length > 0) await persistMessages(matchId, changed);
       return;
     }
 
@@ -938,53 +1029,69 @@ export async function handleChatInternalPurge(body: { matchIds?: string[] }): Pr
 
 export function createChatServer(wss: WebSocketServer): void {
   wss.on("connection", async (ws: ChatSocket, req: any) => {
-    const url = new URL(req.url, `http://${req.headers.host}`);
-
-    // Capacity guard
-    if (liveSockets().length >= MAX_SOCKETS) {
-      ws.close(503, "at capacity");
-      return;
+    // Never let a rejection escape: `connection` is emitted from the HTTP
+    // upgrade path, so an unhandled rejection terminates the API process.
+    try {
+      await onSocketConnected(ws, req);
+    } catch (err) {
+      console.error("chat connection failed:", err instanceof Error ? err.message : err);
+      closeWs(ws, 1011, "internal error");
     }
-
-    // Origin check
-    const origin = req.headers.origin;
-    if (!isAllowedWsOrigin(origin)) {
-      ws.close(403, "origin_not_allowed");
-      return;
-    }
-
-    // Token verification ?token=<Firebase idToken>
-    const token = url.searchParams.get("token");
-    let uid = "";
-    if (token) {
-      uid = await verifyChatToken(token) || "";
-      if (!uid) {
-        ws.close(401, "invalid_token");
-        return;
-      }
-      if (await isBannedUid(uid)) {
-        ws.close(403, "account_suspended");
-        return;
-      }
-    }
-
-    const pair = { client: ws, server: ws }; // Single socket in Node
-    const socketId = crypto.randomUUID();
-
-    ws.attachment = { socketId, uid: uid || null, lastSeen: Date.now(), authDeadline: uid ? 0 : Date.now() + AUTH_DEADLINE_MS };
-    sockets.set(socketId, ws);
-    wsById.set(socketId, ws);
-    ensureHeartbeat();
-
-    if (uid) {
-      send(socketId, "authenticated", { uid });
-      await sendPresenceToPartners(uid, true);
-    }
-
-    ws.on("message", (data: string | Buffer) => handleWebSocketMessage(ws, data.toString()));
-    ws.on("close", () => handleWebSocketClose(ws));
-    ws.on("error", () => handleWebSocketClose(ws));
   });
+}
+
+async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
+  let token: string | null = null;
+  try {
+    const url = new URL(req.url || "/", `http://${req.headers?.host || "localhost"}`);
+    token = url.searchParams.get("token");
+  } catch {
+    closeWs(ws, 1008, "malformed_request");
+    return;
+  }
+
+  // Capacity guard
+  if (liveSockets().length >= MAX_SOCKETS) {
+    closeWs(ws, 1013, "at capacity");
+    return;
+  }
+
+  // Origin check
+  const origin = req.headers.origin;
+  if (!isAllowedWsOrigin(origin)) {
+    closeWs(ws, 1008, "origin_not_allowed");
+    return;
+  }
+
+  // Token verification ?token=<Firebase idToken>
+  let uid = "";
+  if (token) {
+    uid = await verifyChatToken(token) || "";
+    if (!uid) {
+      closeWs(ws, 4001, "invalid_token");
+      return;
+    }
+    if (await isBannedUid(uid)) {
+      closeWs(ws, 4003, "account_suspended");
+      return;
+    }
+  }
+
+  const socketId = crypto.randomUUID();
+
+  ws.attachment = { socketId, uid: uid || null, lastSeen: Date.now(), authDeadline: uid ? 0 : Date.now() + AUTH_DEADLINE_MS };
+  sockets.set(socketId, ws);
+  wsById.set(socketId, ws);
+  ensureHeartbeat();
+
+  if (uid) {
+    send(socketId, "authenticated", { uid });
+    await sendPresenceToPartners(uid, true);
+  }
+
+  ws.on("message", (data: string | Buffer) => handleWebSocketMessage(ws, data.toString()));
+  ws.on("close", () => handleWebSocketClose(ws));
+  ws.on("error", () => handleWebSocketClose(ws));
 }
 
 import crypto from "node:crypto";

@@ -4,7 +4,24 @@
 import crypto from "node:crypto";
 
 export const FREE_DAILY_LIKES = 10;
-export const FREE_WEEKLY_SUPER_LIKES = 1;
+
+/**
+ * Free accounts hold no weekly Super Likes. Super Likes are a paid gesture:
+ * Premium carries a weekly allowance (`PREMIUM_WEEKLY_SUPER_LIKES`) and
+ * top-up packs work for free accounts too — which is exactly what the deck
+ * gating and the plan copy ("Buy a pack or unlock Premium") promise. This
+ * used to be 1, and the reset paths refilled it on every profile read rather
+ * than once a week, so free accounts effectively had unlimited Super Likes
+ * while the clients believed they had none.
+ */
+export const FREE_WEEKLY_SUPER_LIKES = 0;
+
+/** Premium weekly allowance, matching the `planFeatures.superLikesWeekly` copy. */
+export const PREMIUM_WEEKLY_SUPER_LIKES = 5;
+
+export const DAILY_RESET_MS = 24 * 60 * 60 * 1000;
+export const WEEKLY_RESET_MS = 7 * DAILY_RESET_MS;
+
 export const FREE_MONTHLY_MATCHES = 3;
 
 export function nowIso(): string {

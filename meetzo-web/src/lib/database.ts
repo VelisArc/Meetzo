@@ -313,9 +313,11 @@ export async function recordSwipe(
       return { success: true, matched: data.matched, match: data.matched, limited: false, likesRemaining: data.likesRemaining, superLikesRemaining: data.superLikesRemaining };
     }
     try {
-      const body = (await res.json()) as { error?: string; superLikesRemaining?: number };
+      // A refused spend comes back as 429 with the live counters: the local
+      // copy is optimistic, so hand the authoritative numbers to the caller.
+      const body = (await res.json()) as { error?: string; likesRemaining?: number; superLikesRemaining?: number };
       if (/free match limit|out of daily likes|daily likes|super ?like/i.test(body.error || "")) {
-        return { success: false, matched: false, match: false, limited: true, superLikesRemaining: body.superLikesRemaining, error: body.error };
+        return { success: false, matched: false, match: false, limited: true, likesRemaining: body.likesRemaining, superLikesRemaining: body.superLikesRemaining, error: body.error };
       }
     } catch {
       // ignore malformed error body

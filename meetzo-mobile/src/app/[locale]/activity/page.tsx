@@ -152,9 +152,19 @@ export default function ActivityPage() {
         action: "like",
         createdAt: new Date().toISOString(),
       });
+      if (typeof result.likesRemaining === "number") {
+        // The API owns the balance: every recorded like costs one, not only the
+        // ones that happen to match, so take the number it returns.
+        updateStoreProfile({ likesRemaining: result.likesRemaining });
+      }
       if (result.limited) {
         setLimitOpen(true);
         setSelectedProfile(null);
+        setAcceptingUid(null);
+        return;
+      }
+      if (!result.success) {
+        // Nothing was recorded, so the card stays in the queue for a retry.
         setAcceptingUid(null);
         return;
       }
@@ -165,9 +175,6 @@ export default function ActivityPage() {
       if (result.matched) {
         setMatchedProfile(profile);
         setMatchAnimation(true);
-        if (myProfile && typeof myProfile.likesRemaining === "number") {
-          updateStoreProfile({ likesRemaining: Math.max(0, myProfile.likesRemaining - 1) });
-        }
         const updated = await getMatches(user.uid);
         setMatches(updated);
       }

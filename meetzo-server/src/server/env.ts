@@ -237,9 +237,25 @@ export async function checkRateLimit(
 
     if (r) {
       const remaining = Math.max(0, max - r.count);
-      return { allowed: r.count <= max, remaining, resetAt: r.window_start + windowSec * 1000 };
+      // `rate_limits.window_start` has TEXT affinity (created in 0001_init.sql),
+      // so the adapter hands back a string. Adding to it concatenated instead of
+      // summing, which turned `Retry-After` into a ~1.7e15 number on every
+      // throttled login and OTP request.
+      const windowStart = Number(r.window_start);
+      return {
+        allowed: r.count <= max,
+        remaining,
+        resetAt: (Number.isFinite(windowStart) ? windowStart : startedAt) + windowSec * 1000,
+      };
     }
   } catch {
+    // The D1 write failed. Rate limiting protects the password and OTP endpoints
+    // from credential stuffing, so those callers ask for fail-closed behaviour:
+    // deny rather than silently falling back to a per-process counter that an
+    // attacker's next request (different worker) will happily reset.
+    if (failClosed) {
+      return { allowed: false, remaining: 0, resetAt: Date.now() + windowMs };
+    }
     // fall through to local
   }
 

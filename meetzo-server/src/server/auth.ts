@@ -5,7 +5,7 @@ import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefresh
 import { getDB, corsHeaders, checkRateLimit } from "./env.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { getAdminAuth } from "../firebase/firebaseAdmin.js";
-import { nowIso, safeEqual } from "../shared/common.js";
+import { nowIso, safeEqual, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
 export interface AuthUser {
@@ -199,7 +199,9 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
     return c.json({ error: "Invalid email" }, 400, corsHeaders(origin));
   }
 
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  // `crypto.randomInt`, not `Math.random`: the code is a 10-minute login
+  // credential and Math.random is a predictable PRNG.
+  const code = crypto.randomInt(100000, 1000000).toString();
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   const codeHash = hashCode(code);
 
@@ -354,20 +356,24 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
     if (passwordHash) {
       await db
         .prepare(
-          `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified, password_hash, password_updated_at)
-           SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?
+          // Quotas are listed explicitly: the table's `super_likes_remaining
+          // DEFAULT 1` handed every new account a free Super Like.
+          `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified, password_hash, password_updated_at,
+                                 likes_remaining, daily_likes_reset, super_likes_remaining)
+           SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?, ?, ?, ?
            WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
-        .bind(uid, email, fullName, now, now, passwordHash, now, email)
+        .bind(uid, email, fullName, now, now, passwordHash, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email)
         .run();
     } else {
       await db
         .prepare(
-          `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified)
-           SELECT ?, ?, ?, ?, ?, 'unverified'
+          `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified,
+                                 likes_remaining, daily_likes_reset, super_likes_remaining)
+           SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?, ?
            WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
-        .bind(uid, email, fullName, now, now, email)
+        .bind(uid, email, fullName, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email)
         .run();
     }
     profile = await db
@@ -758,12 +764,19 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     return c.json({ error: "Google credential required" }, 400, corsHeaders(origin));
   }
 
-  let decoded: { uid: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
+  let decoded: { sub?: string; uid?: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
   try {
     const auth = await getAdminAuth("google-native");
     decoded = await auth.verifyIdToken(idToken, true);
   } catch (err) {
-    console.error("Native Google token verification failed:", err);
+    const message = err instanceof Error ? err.message : String(err);
+    // A missing service account is an operator problem, not a bad user token:
+    // say so, and in the app's own language of errors (503, not 401).
+    if (message.includes("FIREBASE_SERVICE_ACCOUNT")) {
+      console.error("Native Google sign-in is not configured on this server.");
+      return c.json({ error: "Google sign-in is not configured on this server yet. Please sign in with email." }, 503, corsHeaders(origin));
+    }
+    console.error("Native Google token verification failed:", message);
     return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
   }
 
@@ -777,14 +790,18 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
   let profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
 
   if (!profile) {
-    const uid = decoded.uid || crypto.randomUUID();
+    // A Google ID token identifies the account with `sub`; `uid` only exists on
+    // Firebase-minted tokens. Reading just `uid` made every native sign-up fall
+    // through to a fresh random uuid.
+    const uid = decoded.uid || decoded.sub || crypto.randomUUID();
     const name = (body.fullName || decoded.name || "Meetzo User").trim().slice(0, 80);
     const photos = decoded.picture ? JSON.stringify([decoded.picture]) : "[]";
     await db.prepare(
-      `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified)
-       SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified'
+      `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified,
+                             likes_remaining, daily_likes_reset, super_likes_remaining)
+       SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified', ?, ?, ?
        WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
-    ).bind(uid, email, name, photos, now, now, email).run();
+    ).bind(uid, email, name, photos, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email).run();
     profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
   } else if (profile.provider !== "google") {
     // Link the existing email account to Google without changing its uid.
@@ -886,11 +903,12 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
       const photos = googleUser.picture ? JSON.stringify([googleUser.picture]) : "[]";
       await db
         .prepare(
-          `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified)
-           SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified'
+          `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified,
+                                 likes_remaining, daily_likes_reset, super_likes_remaining)
+           SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified', ?, ?, ?
            WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
-        .bind(uid, googleEmail, googleUser.name || "Meetzo User", photos, now, now, googleEmail)
+        .bind(uid, googleEmail, googleUser.name || "Meetzo User", photos, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, googleEmail)
         .run();
 
       profile = await db

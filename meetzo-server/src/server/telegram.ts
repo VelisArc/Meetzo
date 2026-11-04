@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import type { AppVariables } from "./env.js";
 import { handleTelegramUpdate } from "../telegram/telegramEngine.js";
+import { safeEqual } from "../shared/common.js";
 import type { TelegramUpdate } from "../telegram/telegramBot.js";
 
 /**
@@ -16,7 +17,9 @@ export async function handleTelegramWebhook(
   const expectedSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() || "";
   const receivedSecret = c.req.header("x-telegram-bot-api-secret-token") || "";
 
-  if (!expectedSecret || receivedSecret !== expectedSecret) {
+  // Timing-safe: `!==` leaks the secret one byte at a time to anyone who can
+  // measure response latency against this public endpoint.
+  if (!expectedSecret || !safeEqual(receivedSecret, expectedSecret)) {
     return c.json({ error: "Unauthorized" }, 401);
   }
 

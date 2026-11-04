@@ -90,6 +90,28 @@ export default function DiscoverPage() {
     if (swipeErrorTimer.current) clearTimeout(swipeErrorTimer.current);
   }, []);
 
+  // Quota counters belong to the server. Whatever it just reported is pushed
+  // into the local copy so the header counter, the deck gating and the upsell
+  // modal all agree with the balance that was actually spent.
+  const applyQuotaCounters = useCallback((result: { likesRemaining?: number | null; superLikesRemaining?: number | null }) => {
+    const patch: Partial<UserProfile> = {};
+    if (typeof result.likesRemaining === "number") patch.likesRemaining = result.likesRemaining;
+    if (typeof result.superLikesRemaining === "number") patch.superLikesRemaining = result.superLikesRemaining;
+    if (Object.keys(patch).length > 0) updateStoreProfile(patch);
+  }, [updateStoreProfile]);
+
+  // Ask the API for the real balance — used when a swipe was refused or its
+  // response never arrived, so an optimistic decrement can't drift.
+  const refreshQuota = useCallback(async () => {
+    if (!user) return;
+    try {
+      const fresh = await getProfile(user.uid, true);
+      if (fresh) applyQuotaCounters(fresh);
+    } catch {
+      // Keep the optimistic copy; the next profile read corrects it.
+    }
+  }, [user, applyQuotaCounters]);
+
   // Stable scalar profile values to prevent infinite re-render loops
   const profileUid = storeProfile?.uid;
   const profileLookingFor = storeProfile?.lookingFor;
@@ -273,6 +295,20 @@ export default function DiscoverPage() {
     try {
       const result = await recordSwipe(target.uid, "like");
 
+      if (result.limited) {
+        applyQuotaCounters(result);
+        if (typeof result.likesRemaining !== "number" && typeof result.superLikesRemaining !== "number") await refreshQuota();
+        setLimitOpen(true);
+        return;
+      }
+      if (!result.success) {
+        await refreshQuota();
+        showSwipeError("Couldn't send that like. Check your connection and try again.");
+        return;
+      }
+
+      applyQuotaCounters(result);
+
       if (result.match) {
         playSound("match");
         void user.getIdToken().then((idToken) =>
@@ -298,7 +334,7 @@ export default function DiscoverPage() {
     } catch (err) {
       console.error("Shared profile like failed:", err);
     }
-  }, [user, sharedProfile, storeProfile, setMatches, updateStoreProfile, showSwipeError, dismissSharedProfile]);
+  }, [user, sharedProfile, storeProfile, setMatches, updateStoreProfile, showSwipeError, dismissSharedProfile, applyQuotaCounters, refreshQuota]);
 
   const myNameRef = useRef("Someone");
   useEffect(() => {
@@ -344,6 +380,29 @@ export default function DiscoverPage() {
     try {
       const result = await recordSwipe(target.uid, action);
 
+      // A refused spend must not remove the card: the profile was never liked,
+      // and silently dropping it would hide both the error and the profile.
+      if (result.limited) {
+        applyQuotaCounters(result);
+        if (typeof result.likesRemaining !== "number" && typeof result.superLikesRemaining !== "number") await refreshQuota();
+        if (/super ?like/i.test(result.error || "")) {
+          showSwipeError(result.error || "No Super Likes left. Buy a top-up pack or unlock Premium.");
+        } else {
+          setLimitOpen(true);
+        }
+        setDetailProfile(null);
+        return;
+      }
+      if (!result.success) {
+        // Nothing was recorded (or the response was lost). Reconcile with the
+        // server and leave the card on screen so the user can retry.
+        await refreshQuota();
+        showSwipeError("Couldn't send that swipe. Check your connection and try again.");
+        return;
+      }
+
+      applyQuotaCounters(result);
+
       if (result.match) {
         playSound("match");
         void user.getIdToken().then((idToken) =>
@@ -366,13 +425,15 @@ export default function DiscoverPage() {
       }
     } catch (err) {
       console.error("Swipe error:", err);
+      showSwipeError("Couldn't send that swipe. Check your connection and try again.");
+      return;
     }
 
     setProfiles((prev) => prev.filter((p) => p.uid !== target.uid));
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
-  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError]);
+  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, applyQuotaCounters, refreshQuota]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;

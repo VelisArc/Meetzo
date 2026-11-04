@@ -44,6 +44,17 @@ export async function handleOtpInternal(c: Context): Promise<Response> {
   const url = new URL(c.req.url);
   const email = url.searchParams.get("email") || "";
 
+  // The attempts route must be tested before the generic POST branch below,
+  // otherwise it is unreachable and failed bot logins never increment
+  // `attempts` — which leaves the five-try lock on the 6-digit link code inert.
+  if (method === "POST" && url.pathname.endsWith("/attempts")) {
+    const body = email ? null : await c.req.json().catch(() => ({})) as { email?: string };
+    const target = email || String(body?.email || "").trim().toLowerCase();
+    if (!target) return c.json({ error: "email required" }, 400);
+    const res = await db.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(target).run();
+    return c.json({ ok: true, updated: (res as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0 });
+  }
+
   if (method === "POST") {
     const body = await c.req.json().catch(() => ({})) as { email?: string; codeHash?: string; expiresAt?: string };
     const e = (body.email || "").trim().toLowerCase();
@@ -68,12 +79,6 @@ export async function handleOtpInternal(c: Context): Promise<Response> {
       return c.json({ found: false });
     }
     return c.json({ found: true, codeHash: row.code_hash, expiresAt: row.expires_at, attempts: row.attempts });
-  }
-
-  if (method === "POST" && url.pathname.endsWith("/attempts")) {
-    if (!email) return c.json({ error: "email required" }, 400);
-    await db.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
-    return c.json({ ok: true });
   }
 
   if (method === "DELETE") {
@@ -118,6 +123,43 @@ export async function handleTouchMatch(c: Context): Promise<Response> {
     SET last_message_at = ?, last_message = ?
     WHERE id = ?
   `).bind(nowIso(), lastMessage.slice(0, 500), matchId).run();
+
+  // Unread bookkeeping: `/api/matches` exposes `unreadBy` and the clients render
+  // their badges from it, but nothing ever added a uid, so every thread looked
+  // read the moment the 60s poll replaced the optimistic local count.
+  // `/api/messages/read` (and the socket's `messages_read`) clears it again.
+  try {
+    const matchRow = await db
+      .prepare("SELECT unread_by, users FROM matches WHERE id = ?")
+      .bind(matchId)
+      .first<{ unread_by: string | null; users: string | null }>();
+    if (matchRow) {
+      const participants: string[] = (() => {
+        try {
+          const parsed = JSON.parse(matchRow.users || "[]");
+          return Array.isArray(parsed) ? parsed.filter((u): u is string => typeof u === "string") : [];
+        } catch {
+          return [];
+        }
+      })();
+      if (participants.includes(targetUid)) {
+        const unread: string[] = (() => {
+          try {
+            const parsed = JSON.parse(matchRow.unread_by || "[]");
+            return Array.isArray(parsed) ? parsed.filter((u): u is string => typeof u === "string") : [];
+          } catch {
+            return [];
+          }
+        })();
+        if (!unread.includes(targetUid)) {
+          unread.push(targetUid);
+          await db.prepare("UPDATE matches SET unread_by = ? WHERE id = ?").bind(JSON.stringify(unread), matchId).run();
+        }
+      }
+    }
+  } catch {
+    /* the badge is not worth failing the message touch */
+  }
 
   return c.json({ ok: true });
 }
@@ -288,24 +330,74 @@ export async function handleTelegramProfile(c: Context): Promise<Response> {
 
   const url = new URL(c.req.url);
   const uid = url.searchParams.get("uid");
-  if (!uid) return c.json({ error: "uid required" }, 400);
+  const telegramId = url.searchParams.get("telegramId");
+  if (!uid && !telegramId) return c.json({ error: "uid or telegramId required" }, 400);
 
   const db = getDB();
-  const row = await db.prepare("SELECT full_name, age, gender, city, bio, photos, telegram_visible, telegram_username FROM profiles WHERE uid = ?").bind(uid).first<{ full_name: string; age: number; gender: string; city: string; bio: string; photos: string; telegram_visible: number; telegram_username: string | null }>();
+  // The bot resolves a Meetzo account from its Telegram id, the app resolves the
+  // same record by uid; both must work or the login step silently dead-ends.
+  const row = await db.prepare(
+    `SELECT uid, full_name, age, gender, looking_for, age_min, age_max, bio, location, city,
+            latitude, longitude, interests, languages, favorites, height, smoking, drinking,
+            exercise, diet, kids, politics, religion, ethnicity, zodiac, chronotype, incognito,
+            occupation, education, verified, referral_code, photos, plan_tier, premium_status,
+            telegram_id, telegram_username, telegram_visible
+       FROM profiles WHERE ${uid ? "uid = ?" : "telegram_id = ?"}`
+  ).bind(uid || telegramId).first<Record<string, any>>();
 
-  if (!row) return c.json({ ok: false });
+  if (!row) return c.json({ ok: false, found: false, profile: null });
 
-  return c.json({
-    ok: true,
-    fullName: row.full_name,
-    age: row.age,
-    gender: row.gender,
-    city: row.city,
-    bio: row.bio,
-    photos: JSON.parse(row.photos || "[]"),
-    telegramVisible: row.telegram_visible === 1,
-    telegramUsername: row.telegram_username,
-  });
+  const asArray = (v: unknown): string[] => {
+    try {
+      const parsed = typeof v === "string" ? JSON.parse(v) : v;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const profile = {
+    uid: row.uid,
+    fullName: row.full_name ?? "",
+    age: row.age ?? null,
+    gender: row.gender ?? null,
+    lookingFor: row.looking_for ?? "",
+    ageMin: row.age_min ?? null,
+    ageMax: row.age_max ?? null,
+    bio: row.bio ?? "",
+    location: row.location ?? "",
+    city: row.city ?? "",
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
+    interests: asArray(row.interests),
+    languages: asArray(row.languages),
+    favorites: asArray(row.favorites),
+    height: row.height ?? null,
+    smoking: row.smoking ?? "",
+    drinking: row.drinking ?? "",
+    exercise: row.exercise ?? "",
+    diet: row.diet ?? "",
+    kids: row.kids ?? "",
+    politics: row.politics ?? "",
+    religion: row.religion ?? "",
+    ethnicity: row.ethnicity ?? "",
+    zodiac: row.zodiac ?? "",
+    chronotype: row.chronotype ?? "",
+    incognito: Number(row.incognito ?? 0) === 1,
+    occupation: row.occupation ?? "",
+    education: row.education ?? "",
+    verified: row.verified ?? "unverified",
+    referralCode: row.referral_code ?? null,
+    photos: asArray(row.photos),
+    planTier: row.plan_tier ?? "free",
+    telegramId: row.telegram_id ?? null,
+    telegramUsername: row.telegram_username ?? null,
+    telegramVisible: Number(row.telegram_visible ?? 1) === 1,
+  };
+
+  // Flat keys are kept for callers that read the response shape from the API
+  // route rather than the `profile` envelope.
+  return c.json({ ok: true, found: true, profile, ...profile });
 }
 
 // ---------------------------------------------------------------------------
@@ -315,20 +407,39 @@ export async function handleTelegramContact(c: Context): Promise<Response> {
   if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
 
   const url = new URL(c.req.url);
-  const targetUid = url.searchParams.get("targetUid");
-  const uid = url.searchParams.get("uid");
-  if (!targetUid || !uid) return c.json({ error: "uids required" }, 400);
+  // The bot asks for one uid (its own match check already passed); the app can
+  // pass both so the server verifies the mutual match itself.
+  const targetUid = url.searchParams.get("targetUid") || url.searchParams.get("uid");
+  const requesterUid = url.searchParams.get("requesterUid") || (url.searchParams.get("uid") !== targetUid ? url.searchParams.get("uid") : null);
+  if (!targetUid) return c.json({ error: "uid required" }, 400);
 
   const db = getDB();
-  const row = await db.prepare("SELECT telegram_id, telegram_username, telegram_visible FROM profiles WHERE uid = ?").bind(targetUid).first<{ telegram_id: string | null; telegram_username: string | null; telegram_visible: number | null }>();
 
-  if (!row?.telegram_id || row.telegram_visible !== 1) return c.json({ ok: false });
+  if (requesterUid) {
+    const uids = [requesterUid, targetUid].sort();
+    const allowed = await db
+      .prepare("SELECT 1 FROM matches WHERE id = ? LIMIT 1")
+      .bind(`${uids[0]}_${uids[1]}`)
+      .first();
+    if (!allowed) return c.json({ ok: false, found: false, visible: false });
+  }
 
+  const row = await db.prepare("SELECT uid, full_name, telegram_id, telegram_username, telegram_visible FROM profiles WHERE uid = ?").bind(targetUid).first<{ uid: string; full_name: string; telegram_id: string | null; telegram_username: string | null; telegram_visible: number | null }>();
+
+  if (!row?.telegram_id) return c.json({ ok: false, found: false, visible: false });
+
+  const visible = Number(row.telegram_visible ?? 0) === 1;
   return c.json({
-    ok: true,
+    ok: visible,
+    found: visible,
+    visible,
+    telegramId: String(row.telegram_id),
+    telegramUsername: row.telegram_username ?? null,
+    displayName: row.full_name ?? null,
+    // Legacy keys kept for the previous response shape.
     chatId: Number(row.telegram_id),
     username: row.telegram_username,
-    link: `https://t.me/${row.telegram_username}`,
+    link: row.telegram_username ? `https://t.me/${row.telegram_username}` : null,
   });
 }
 
@@ -499,7 +610,16 @@ export async function handleTelegramState(c: Context): Promise<Response> {
     if (!telegramId) return c.json({ error: "telegramId required" }, 400);
 
     const row = await db.prepare("SELECT state FROM telegram_state WHERE telegram_id = ?").bind(telegramId).first<{ state: string }>();
-    return c.json({ ok: true, state: row?.state ? JSON.parse(row.state) : null });
+    // `found` is part of the bot's contract: without it the caller treated every
+    // read as a miss and overwrote the session (step, uid, active chat) with the
+    // default state on the very next update.
+    let parsed: unknown = null;
+    try {
+      parsed = row?.state ? JSON.parse(row.state) : null;
+    } catch {
+      parsed = null;
+    }
+    return c.json({ ok: true, found: Boolean(row && parsed), state: parsed ?? null });
   }
 
   if (method === "POST") {
@@ -579,14 +699,19 @@ export async function handlePushSend(c: Context): Promise<Response> {
 
   const db = getDB();
   const row = await db.prepare(
-    "SELECT push_subscription, notification_prefs, locale FROM profiles WHERE uid = ?"
+    "SELECT push_subscription, fcm_token, notification_prefs, locale FROM profiles WHERE uid = ?"
   ).bind(toUid).first<{
     push_subscription: string | null;
+    fcm_token: string | null;
     notification_prefs: string | null;
     locale: string | null;
   }>();
 
-  if (!row?.push_subscription) return c.json({ ok: true, skipped: "no subscription" });
+  // A native (Capacitor) client can never create a Web Push subscription, so
+  // stopping at `no subscription` meant every Android/iOS user got zero
+  // notifications: the app registers an FCM token, and that is the only channel
+  // it can receive on.
+  if (!row?.push_subscription && !row?.fcm_token) return c.json({ ok: true, skipped: "no subscription" });
 
   let prefs: Record<string, boolean> | null = null;
   try {
@@ -618,36 +743,64 @@ export async function handlePushSend(c: Context): Promise<Response> {
     ? body.url
     : buildPushNotification(kind, name, matchId || undefined, row.locale).data.url;
 
+  // Native delivery first: the FCM HTTP v1 call goes out through firebase-admin,
+  // which mints its own OAuth token from FIREBASE_SERVICE_ACCOUNT.
+  let deliveredFcm = false;
+  if (row.fcm_token) {
+    try {
+      const { getAdminMessaging } = await import("../firebase/firebaseAdmin.js");
+      const messaging = await getAdminMessaging("push-send");
+      await messaging.send({
+        token: row.fcm_token,
+        notification: { title, body: text },
+        data: { url, kind, matchId, fromUid },
+        android: { priority: "high", notification: { channelId: "meetzo_messages", sound: "default" } },
+        apns: { payload: { aps: { sound: "default", contentAvailable: true } } },
+      });
+      deliveredFcm = true;
+    } catch (fcmErr: unknown) {
+      const code = (fcmErr as { errorInfo?: { code?: string } })?.errorInfo?.code || "";
+      if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token") {
+        // Device uninstalled or token recycled: drop it so we stop burning quota.
+        await db.prepare("UPDATE profiles SET fcm_token = NULL WHERE uid = ?").bind(toUid).run();
+      }
+      console.warn("[fcm_push_failed]", { uid: toUid, code: code || null, err: String(fcmErr) });
+    }
+  }
+
   const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY || "";
   const VAPID_PRIVATE_KEY = process.env.WEB_PUSH_PRIVATE_KEY || "";
   const VAPID_SUBJECT = process.env.VAPID_SUBJECT || "mailto:no-reply@meetzo.online";
+  if (!row.push_subscription || (!VAPID_PUBLIC_KEY && !deliveredFcm)) {
+    return c.json({ ok: true, deliveredFcm, skipped: "vapid_not_configured" });
+  }
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
-    return c.json({ ok: true, skipped: "vapid_not_configured" });
+    return c.json({ ok: true, deliveredFcm });
   }
 
   let sub: StoredSubscription | null = null;
   try {
     sub = JSON.parse(row.push_subscription) as StoredSubscription;
   } catch {
-    return c.json({ ok: true, skipped: "invalid_subscription" });
+    return c.json({ ok: true, deliveredFcm, skipped: "invalid_subscription" });
   }
-  if (!sub?.endpoint) return c.json({ ok: true, skipped: "invalid_subscription" });
+  if (!sub?.endpoint) return c.json({ ok: true, deliveredFcm, skipped: "invalid_subscription" });
 
   try {
     const webpush = (await import("web-push")).default;
     webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
     await webpush.sendNotification(sub as never, JSON.stringify({ title, body: text, data: { url } }));
-    return c.json({ ok: true, deliveredWeb: true });
+    return c.json({ ok: true, deliveredWeb: true, deliveredFcm });
   } catch (err: unknown) {
     const statusCode = (err as { statusCode?: number }).statusCode;
     if (statusCode === 404 || statusCode === 410) {
       // The browser has revoked the subscription — clear it so the account can
       // re-register with a fresh one.
       await db.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(toUid).run();
-      return c.json({ ok: true, deliveredWeb: false, cleared: true });
+      return c.json({ ok: true, deliveredWeb: false, deliveredFcm, cleared: true });
     }
     console.warn("[web_push_failed]", { uid: toUid, statusCode: statusCode ?? null, err: String(err) });
-    return c.json({ ok: true, deliveredWeb: false });
+    return c.json({ ok: true, deliveredWeb: false, deliveredFcm });
   }
 }
 
@@ -677,6 +830,38 @@ export async function handleUserPremium(c: Context): Promise<Response> {
 
   const db = getDB();
   const now = nowIso();
+
+  const current = await db
+    .prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?")
+    .bind(uid)
+    .first<{ plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+  if (!current) return c.json({ error: "Unknown uid" }, 404);
+
+  // `onlyIfPlanTier` is the guard the store webhooks rely on: a late EXPIRATION
+  // for a tier the user has since upgraded from must not wipe the newer plan.
+  if (body.onlyIfPlanTier && current.plan_tier !== body.onlyIfPlanTier) {
+    return c.json({ ok: true, skipped: "plan_tier_mismatch", planTier: current.plan_tier });
+  }
+
+  // An explicit `expiresAt: ""` is a deactivation. It used to fall into
+  // `if (body.expiresAt)`, which is falsy for "", so refunds and expiries were
+  // accepted, acknowledged with 200, and changed nothing: paid-for access stayed
+  // granted forever.
+  if ("expiresAt" in body && !body.expiresAt) {
+    await db.prepare(`
+      UPDATE profiles
+         SET plan_tier = 'free',
+             premium_status = 'inactive',
+             premium_expires_at = NULL,
+             likes_remaining = ?,
+             boost_active = 0,
+             updated_at = ?
+       WHERE uid = ?
+    `).bind(FREE_DAILY_LIKES, now, uid).run();
+    const revoked = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first();
+    return c.json({ ok: true, deactivated: true, profile: revoked });
+  }
+
   const updates: string[] = [];
   const params: unknown[] = [];
 
@@ -694,7 +879,7 @@ export async function handleUserPremium(c: Context): Promise<Response> {
     updates.push("premium_expires_at = ?");
     params.push(body.expiresAt);
     updates.push("premium_status = ?");
-    params.push(body.expiresAt ? "active" : "inactive");
+    params.push("active");
   }
   if (typeof body.likesRemaining === "number") {
     updates.push("likes_remaining = ?");
@@ -909,12 +1094,14 @@ export async function handleUserCreate(c: Context): Promise<Response> {
     return c.json({ error: "User already exists" }, 409);
   }
 
-  // Create profile
+  // Create profile — quotas are listed so the table's `super_likes_remaining
+  // DEFAULT 1` cannot hand a new account a Super Like it has not paid for.
   const photos = picture ? JSON.stringify([picture]) : "[]";
   await db.prepare(`
-    INSERT INTO profiles (uid, email, full_name, photos, verified, created_at, updated_at, provider)
-    VALUES (?, ?, ?, ?, 'unverified', ?, ?, ?)
-  `).bind(uid, email, name || "New User", photos, now, now, provider).run();
+    INSERT INTO profiles (uid, email, full_name, photos, verified, created_at, updated_at, provider,
+                          likes_remaining, daily_likes_reset, super_likes_remaining)
+    VALUES (?, ?, ?, ?, 'unverified', ?, ?, ?, ?, ?, ?)
+  `).bind(uid, email, name || "New User", photos, now, now, provider, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES).run();
 
   return c.json({
     uid,

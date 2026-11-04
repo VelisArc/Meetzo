@@ -4,6 +4,7 @@ import type { Context, Hono } from "hono";
 import { getDB, checkRateLimit, json, err, clientIp, type AppVariables } from "./env.js";
 import { PLANS_BY_ID, isValidPlanId } from "../shared/billingPlans.js";
 import { validateCoupon, calculateDiscountedAmount } from "../shared/coupons.js";
+import { PREMIUM_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 
 // ---------------------------------------------------------------------------
 // Razorpay billing on the VM.
@@ -195,11 +196,12 @@ async function applyPlan(uid: string, planId: string, _paymentId: string): Promi
     // and stops an expired term from shortening a fresh purchase.
     "premium_expires_at = datetime(MAX(COALESCE(strftime('%s', premium_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')",
     "likes_remaining = 99999",
-    "super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), 5)",
+    // Premium floor: never throw away Super Likes bought in a top-up pack.
+    "super_likes_remaining = MAX(COALESCE(super_likes_remaining, 0), ?)",
     "super_likes_reset = ?",
     "updated_at = ?",
   ];
-  const params: unknown[] = [planId, durationDays * 86400, now, now];
+  const params: unknown[] = [planId, durationDays * 86400, PREMIUM_WEEKLY_SUPER_LIKES, now, now];
 
   if (planId === "premium_yearly") {
     sets.push("boost_active = 1");
@@ -308,7 +310,10 @@ export async function handleCreateOrder(c: AppContext): Promise<Response> {
     );
   } catch (e) {
     console.error("Create order error:", e);
-    return err(e instanceof Error ? e.message : "Failed to create order", 500, origin);
+    // The raw SDK/config error goes to the log, not to the client: it names the
+    // gateway and its misconfiguration, which is operator information.
+    console.error("order creation failed:", e instanceof Error ? e.stack || e.message : e);
+    return err("Payment is temporarily unavailable. Please try again shortly.", 500, origin);
   }
 }
 
@@ -408,7 +413,8 @@ export async function handleVerifyPayment(c: AppContext): Promise<Response> {
     return json({ success: true }, 200, origin);
   } catch (e) {
     console.error("Verify payment error:", e);
-    return err(e instanceof Error ? e.message : "Verification failed", 500, origin);
+    console.error("payment verification failed:", e instanceof Error ? e.stack || e.message : e);
+    return err("Could not verify that payment. Please contact support if you were charged.", 500, origin);
   }
 }
 

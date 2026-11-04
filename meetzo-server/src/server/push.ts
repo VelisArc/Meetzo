@@ -33,8 +33,32 @@ export async function handlePush(c: AppContext): Promise<Response> {
   const providedMatchId = typeof body.matchId === "string" ? body.matchId.trim() : "";
   const matchId = providedMatchId || [user.uid, toUid].sort().join("_");
 
-  const match = await getDB().prepare("SELECT id FROM matches WHERE id = ?").bind(matchId).first();
-  if (!match) return err("Not your match", 403, origin);
+  const matchRow = await getDB()
+    .prepare("SELECT id, users FROM matches WHERE id = ?")
+    .bind(matchId)
+    .first<{ id: string; users: string | null }>();
+  if (!matchRow) return err("Not your match", 403, origin);
+
+  // Checking membership, not just existence: any signed-in user could otherwise
+  // fire notifications at an arbitrary `toUid` by guessing someone else's match id.
+  let participants: string[] = [];
+  try {
+    const parsed = JSON.parse(matchRow.users || "[]");
+    if (Array.isArray(parsed)) participants = parsed.filter((u): u is string => typeof u === "string");
+  } catch {
+    participants = [];
+  }
+  if (!participants.includes(user.uid) || !participants.includes(toUid)) {
+    return err("Not your match", 403, origin);
+  }
+
+  // The display name shown in the notification is the sender's, resolved
+  // server-side so a client cannot impersonate another user in the payload.
+  const sender = await getDB()
+    .prepare("SELECT full_name FROM profiles WHERE uid = ?")
+    .bind(user.uid)
+    .first<{ full_name: string | null }>();
+  const name = (sender?.full_name || "").slice(0, 80);
 
   if (!config.internalSecret) {
     return json({ ok: true, skipped: "push_not_configured" }, 200, origin);

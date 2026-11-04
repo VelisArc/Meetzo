@@ -145,6 +145,21 @@ export default function ActivityPage() {
     try {
       const result = await recordSwipe(profile.uid, "like");
 
+      // The API owns the balance: every recorded like costs one, not only the
+      // ones that happen to match, so take the number it returns.
+      if (typeof result.likesRemaining === "number") {
+        updateStoreProfile({ likesRemaining: result.likesRemaining });
+      }
+
+      if (!result.success) {
+        // Nothing was recorded, so the card stays in the queue and the user is
+        // told why (usually an exhausted daily-like balance).
+        setClearMsg(result.error || tc("error"));
+        setTimeout(() => setClearMsg(null), 3500);
+        setAcceptingUid(null);
+        return;
+      }
+
       // An answered like leaves the action queue either way. Matching used to
       // `return` before this cleanup, so the card stayed on screen with its
       // Pass/Match buttons — and came straight back on reload.
@@ -155,9 +170,6 @@ export default function ActivityPage() {
       if (result.match) {
         setMatchedProfile(profile);
         setMatchAnimation(true);
-        if (myProfile && typeof myProfile.likesRemaining === "number") {
-          updateStoreProfile({ likesRemaining: Math.max(0, myProfile.likesRemaining - 1) });
-        }
         try {
           const updated = await getMatches();
           setMatches(updated);

@@ -76,6 +76,28 @@ export default function DiscoverPage() {
     if (swipeErrorTimer.current) clearTimeout(swipeErrorTimer.current);
   }, []);
 
+  // Quota counters belong to the server. Whatever it just reported is pushed
+  // into the local copy so the header counter, the deck gating and the upsell
+  // modal all agree with the balance that was actually spent.
+  const applyQuotaCounters = useCallback((result: { likesRemaining?: number | null; superLikesRemaining?: number | null }) => {
+    const patch: Partial<UserProfile> = {};
+    if (typeof result.likesRemaining === "number") patch.likesRemaining = result.likesRemaining;
+    if (typeof result.superLikesRemaining === "number") patch.superLikesRemaining = result.superLikesRemaining;
+    if (Object.keys(patch).length > 0) updateStoreProfile(patch);
+  }, [updateStoreProfile]);
+
+  // Ask the API for the real balance — used when a swipe was refused or its
+  // response never arrived, so an optimistic decrement can't drift.
+  const refreshQuota = useCallback(async () => {
+    if (!user) return;
+    try {
+      const fresh = await getProfile(user.uid, true);
+      if (fresh) applyQuotaCounters(fresh);
+    } catch {
+      // Keep the optimistic copy; the next profile read corrects it.
+    }
+  }, [user, applyQuotaCounters]);
+
   // Stable scalar profile values to prevent infinite re-render loops
   const profileUid = storeProfile?.uid;
   const profileLookingFor = storeProfile?.lookingFor;
@@ -246,6 +268,8 @@ export default function DiscoverPage() {
       });
 
       if (result.limited) {
+        applyQuotaCounters(result);
+        if (typeof result.likesRemaining !== "number" && typeof result.superLikesRemaining !== "number") await refreshQuota();
         if (/super ?like/i.test(result.error || "")) {
           // Super-like limits get an inline notice only — the monthly
           // match-limit modal copy does not apply to them.
@@ -256,14 +280,15 @@ export default function DiscoverPage() {
         setDetailProfile(null);
         return;
       }
-      if (!result.success) return;
+      if (!result.success) {
+        // Nothing was recorded (or the response was lost). Reconcile with the
+        // server and leave the card on screen so the user can retry.
+        await refreshQuota();
+        showSwipeError("Couldn't send that swipe. Check your connection and try again.");
+        return;
+      }
 
-      if (typeof result.likesRemaining === "number") {
-        updateStoreProfile({ likesRemaining: result.likesRemaining });
-      }
-      if (typeof result.superLikesRemaining === "number") {
-        updateStoreProfile({ superLikesRemaining: result.superLikesRemaining });
-      }
+      applyQuotaCounters(result);
 
       if (result.matched) {
         playSound("match");
@@ -287,6 +312,8 @@ export default function DiscoverPage() {
       }
     } catch (err) {
       console.error("Swipe error:", err);
+      showSwipeError("Couldn't send that swipe. Check your connection and try again.");
+      return;
     }
 
     setProfiles((prev) => prev.filter((p) => p.uid !== target.uid));
@@ -294,7 +321,7 @@ export default function DiscoverPage() {
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
-  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, removeDiscoveredProfile]);
+  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, removeDiscoveredProfile, applyQuotaCounters, refreshQuota]);
 
   // Like the shared profile from its popup. Mirrors the deck's like path
   // (limits, push, match splash) but never touches the visible card stack.
@@ -320,6 +347,8 @@ export default function DiscoverPage() {
       });
 
       if (result.limited) {
+        applyQuotaCounters(result);
+        if (typeof result.likesRemaining !== "number" && typeof result.superLikesRemaining !== "number") await refreshQuota();
         if (/super ?like/i.test(result.error || "")) {
           showSwipeError(result.error || "No Super Likes left this week. Upgrade to keep standing out.");
         } else {
@@ -327,11 +356,13 @@ export default function DiscoverPage() {
         }
         return;
       }
-      if (!result.success) return;
-
-      if (typeof result.likesRemaining === "number") {
-        updateStoreProfile({ likesRemaining: result.likesRemaining });
+      if (!result.success) {
+        await refreshQuota();
+        showSwipeError("Couldn't send that like. Check your connection and try again.");
+        return;
       }
+
+      applyQuotaCounters(result);
 
       setProfiles((prev) => prev.filter((p) => p.uid !== target.uid));
       removeDiscoveredProfile(target.uid);
@@ -361,7 +392,7 @@ export default function DiscoverPage() {
     } catch (err) {
       console.error("Shared profile like failed:", err);
     }
-  }, [user, sharedProfile, storeProfile, setMatches, updateStoreProfile, showSwipeError, dismissSharedProfile, removeDiscoveredProfile]);
+  }, [user, sharedProfile, storeProfile, setMatches, updateStoreProfile, showSwipeError, dismissSharedProfile, removeDiscoveredProfile, applyQuotaCounters, refreshQuota]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;
