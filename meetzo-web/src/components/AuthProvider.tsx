@@ -311,20 +311,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [user]);
 
-  // Online heartbeat
+  // Online heartbeat. Presence is reported by writing last_seen_at, which makes
+  // this the single biggest source of API traffic: at one beat per 30 s per tab
+  // it out-of-ranks every real profile edit, and /api/profile was answering
+  // ~1.2k requests an hour for a user population of a handful. Three changes,
+  // none visible to anyone: a backgrounded tab is not proof somebody is here,
+  // so it stops beating and reports again the moment it is shown; the interval
+  // stretches to 45 s, still twice inside the 90 s ONLINE_GRACE_MS window; and
+  // the per-uid marker in localStorage lets one beat stand for every tab of the
+  // same account instead of N.
   const incognito = storeProfile?.incognito ?? false;
   const profileUid = storeProfile?.uid;
   useEffect(() => {
     if (!user || !profileUid || incognito) return;
+    const beatKey = `meetzo_last_presence_beat_at:${user.uid}`;
     const beat = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         if (localStorage.getItem("meetzo_online_status") === "false") return;
       } catch { /* storage unavailable */ }
+      const now = Date.now();
+      try {
+        const last = Number(localStorage.getItem(beatKey) || 0);
+        if (now - last < 20_000) return;
+        localStorage.setItem(beatKey, String(now));
+      } catch { /* no storage: report anyway, presence matters more than traffic */ }
       updateProfileDb(user.uid, { lastSeenAt: new Date().toISOString() }).catch(() => {});
     };
+    const onVisible = () => { if (!document.hidden) beat(); };
     beat();
-    const interval = setInterval(beat, 30_000);
-    return () => clearInterval(interval);
+    const interval = setInterval(beat, 45_000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [user, profileUid, incognito]);
 
   // The locale is read through a ref so switching language does not re-run the

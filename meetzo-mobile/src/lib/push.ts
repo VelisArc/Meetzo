@@ -1,4 +1,4 @@
-import { updateProfile } from "@/lib/database";
+import { getProfile, updateProfile } from "@/lib/database";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import { playSound } from "@/lib/sound";
@@ -138,7 +138,13 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
     }
 
     const json = JSON.stringify(subscription.toJSON());
-    await updateProfile(uid, { pushSubscription: json }).catch(() => {});
+    // Read before writing: this path runs on every cold start of the WebView,
+    // and the subscription string rarely changes, so an unconditional write was
+    // pure traffic on the API's busiest endpoint.
+    const current = await getProfile(uid).catch(() => null);
+    if (current?.pushSubscription !== json) {
+      await updateProfile(uid, { pushSubscription: json }).catch(() => {});
+    }
     isPushRegisteredForUid = uid;
   } catch {
     // Notifications are best-effort; allow a later retry (e.g. after the

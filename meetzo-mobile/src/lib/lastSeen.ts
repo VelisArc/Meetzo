@@ -14,9 +14,9 @@ export type LastSeenParts =
   | { kind: "yesterday"; time: string }
   | { kind: "date"; date: string; time: string };
 
-// last_seen fresher than the grace window means the user's app is open
-// (heartbeat every 30 s) — used as the online fallback when the realtime
-// worker cannot confirm the socket directly.
+// last_seen fresher than the grace window means the user's app is open and in
+// the foreground (heartbeat every 45 s) — used as the online fallback when the
+// realtime worker cannot confirm the socket directly.
 export function isRecentlySeen(lastSeenAt: string | null | undefined, now = Date.now()): boolean {
   if (!lastSeenAt) return false;
   const ms = new Date(lastSeenAt).getTime();

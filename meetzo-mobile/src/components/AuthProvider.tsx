@@ -252,20 +252,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [user]);
 
-  // Online heartbeat
+  // Online heartbeat. Same shape as the web provider: a backgrounded app is not
+  // evidence somebody is present, so the beat pauses while the WebView is
+  // hidden and reports again the moment it is shown. 45 s is still twice inside
+  // the 90 s ONLINE_GRACE_MS window, and the per-uid marker keeps one beat per
+  // account instead of one per surface. This endpoint is the API's busiest
+  // route, so the interval is worth getting right.
   const incognito = storeProfile?.incognito ?? false;
   const profileUid = storeProfile?.uid;
   useEffect(() => {
     if (!user || !profileUid || incognito) return;
+    const beatKey = `meetzo_last_presence_beat_at:${user.uid}`;
     const beat = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         if (localStorage.getItem("meetzo_online_status") === "false") return;
       } catch { /* storage unavailable */ }
+      const now = Date.now();
+      try {
+        const last = Number(localStorage.getItem(beatKey) || 0);
+        if (now - last < 20_000) return;
+        localStorage.setItem(beatKey, String(now));
+      } catch { /* no storage: report anyway, presence matters more than traffic */ }
       updateProfileDb(user.uid, { lastSeenAt: new Date().toISOString() }).catch(() => {});
     };
+    const onVisible = () => { if (!document.hidden) beat(); };
     beat();
-    const interval = setInterval(beat, 30_000);
-    return () => clearInterval(interval);
+    const interval = setInterval(beat, 45_000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [user, profileUid, incognito]);
 
   const loadUserProfile = useCallback(async (uid: string) => {
