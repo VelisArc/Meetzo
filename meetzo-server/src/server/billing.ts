@@ -658,6 +658,7 @@ export async function handleBillingWebhook(c: AppContext): Promise<Response> {
 //                     expiration_date | expiration_at_ms, price, currency,
 //                     environment, ... } }
 //   Header  X-RevenueCat-Webhook-Signature: v1=<hex hmac-sha256 of the raw body>
+//           or, for the legacy dashboard toggle, Authorization: Bearer <secret>
 // Secret  REVENUECAT_WEBHOOK_SECRET (project settings → Webhooks → Integrate)
 // Mapping REVENUECAT_PLANS maps the store product id to a Meetzo plan id, e.g.
 //   {"meetzo_premium_monthly":"premium_monthly","meetzo_boost_pack":"boost_pack"}
@@ -727,6 +728,23 @@ function verifyRevenueCatSignature(rawBody: string, header: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * RevenueCat ships two delivery authentications for the same integration: the
+ * newer HMAC header, and the older "webhook URL secret" sent as
+ * `Authorization: Bearer <secret>`. Accept either, because which one arrives
+ * depends on a dashboard toggle that is invisible from here — rejecting the
+ * legacy form would silently drop every purchase for whoever configured it the
+ * other way.
+ */
+function verifyRevenueCatBearer(header: string): boolean {
+  if (!RC_SECRET) return false;
+  const provided = (header || "").replace(/^Bearer\s+/i, "").trim();
+  if (!provided) return false;
+  const a = Buffer.from(RC_SECRET, "utf8");
+  const b = Buffer.from(provided, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 function rcExpiryIso(event: RevenueCatEventBody): string | null {
   if (typeof event.expiration_at_ms === "number" && event.expiration_at_ms > 0) {
     return new Date(event.expiration_at_ms).toISOString();
@@ -782,8 +800,10 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
   }
 
   const rawBody = await c.req.text();
-  if (!verifyRevenueCatSignature(rawBody, c.req.header("x-revenuecat-webhook-signature") || "")) {
-    return err("Invalid webhook signature", 401, origin);
+  const signed = verifyRevenueCatSignature(rawBody, c.req.header("x-revenuecat-webhook-signature") || "");
+  const bearerOk = verifyRevenueCatBearer(c.req.header("authorization") || "");
+  if (!signed && !bearerOk) {
+    return err("Invalid webhook credentials", 401, origin);
   }
 
   let payload: { event?: RevenueCatEventBody };

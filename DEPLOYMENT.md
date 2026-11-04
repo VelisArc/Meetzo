@@ -292,6 +292,15 @@ Without this, a store purchase moves money and grants nothing.
    Keys are RevenueCat product identifiers, values are plan ids from
    `meetzo-server/src/shared/billingPlans.ts`. An unmapped product is
    acknowledged and logged, never retried forever.
+   The endpoint accepts either authentication RevenueCat can send: the HMAC
+   header `X-RevenueCat-Webhook-Signature: v1=<hex>` or the legacy
+   `Authorization: Bearer <secret>`.
+2b. There is a second implementation of this webhook in
+   `meetzo-web/src/app/api/billing/revenuecat` (Vercel), which reaches the same
+   grants through `POST /api/internal/user/premium`. Configure **one** delivery
+   URL in RevenueCat — pointing both at the same project would double-process
+   events against two different ledgers. The API endpoint is preferred: it owns
+   the database, needs no `INTERNAL_SECRET` hop, and dedupes on event id.
 3. The app must set the RevenueCat `appUserID` to the Meetzo uid, or events
    arrive for a user the API cannot find (they are logged and skipped).
 4. `curl -X POST https://api.meetzo.online/api/billing/revenuecat/webhook` with
