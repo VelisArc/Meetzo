@@ -18,8 +18,15 @@
     "audit:api": "node tools/api-parity.cjs",
     "audit:schema": "node tools/schema-audit.cjs",
     "audit:contract": "node tools/contract-audit.cjs",
-    "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs",
+    "audit:i18n": "node tools/check-t-keys.cjs meetzo-web meetzo-mobile && node tools/locale-parity.cjs && node tools/check-urls.cjs",
+    "audit:env": "node tools/env-drift.cjs",
+    "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/env-drift.cjs",
     "test:quota": "npm run server:build && node tools/quota-harness.mjs",
+    "ops:scan-bots": "cd meetzo-web && node scripts/scan-bots.mjs",
+    "ops:cleanup-bots": "cd meetzo-web && node scripts/cleanup-bots.mjs",
+    "ops:cleanup-storage": "node meetzo-web/scripts/cleanup-storage.mjs",
+    "ops:cleanup-auth": "node meetzo-mobile/scripts/cleanup-firebase-auth.mjs",
+    "ops:vapid": "node meetzo-web/scripts/generate-vapid.mjs",
     "build:pages": "npm --prefix meetzo-web install && npm --prefix meetzo-web run build:static"
   },
   "optionalDependencies": {
