@@ -15,6 +15,7 @@
     "migrate": "tsx scripts/migrate.ts",
     "migrate:prod": "node dist/migrate.mjs",
     "smoke": "tsx scripts/smoke.ts",
+  "test:google-token": "tsx scripts/test-google-id-token.ts",
     "backup": "node scripts/backup.cjs",
     "verify:backup": "node scripts/verify-backup.cjs",
     "cleanup:auth": "node scripts/cleanup-firebase-auth.mjs"

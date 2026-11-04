@@ -5,6 +5,7 @@ import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefresh
 import { getDB, corsHeaders, checkRateLimit } from "./env.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { FirebaseNotConfigured, verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
+import { looksLikeGoogleIdToken, verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
@@ -786,6 +787,7 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
   }
 
   let decoded: { sub?: string; uid?: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
+  let verifiedBy = "firebase";
   try {
     // Every configured Firebase project gets a chance to verify: APKs already
     // installed on user phones were built against the previous
@@ -799,11 +801,51 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
       console.error("Native Google sign-in is not configured on this server.");
       return c.json({ error: "Google sign-in is not configured on this server yet. Please sign in with email." }, 503, corsHeaders(origin));
     }
-    console.error("Native Google token verification failed:", err instanceof Error ? err.message : err);
-    return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
+
+    const firebaseDetail = err instanceof Error ? err.message : String(err);
+    // A fingerprint, never the token: enough to correlate one attempt across log
+    // lines without putting a bearer credential into the journal.
+    const fingerprint = crypto.createHash("sha256").update(idToken).digest("hex").slice(0, 12);
+
+    // Firebase can only verify a token Firebase signed. A native SDK hands the
+    // *Google* id_token from the credential instead, and that is a legitimate
+    // Google identity — so try Google's own certificates before rejecting the
+    // user. Until this existed the native flow had one verifier only, and every
+    // credential-shaped token that was not Firebase-minted died with
+    // "Firebase ID token has no 'kid' claim".
+    if (looksLikeGoogleIdToken(idToken)) {
+      try {
+        const claims = await verifyGoogleIssuedIdToken(idToken, { clientId: GOOGLE_CLIENT_ID });
+        decoded = {
+          sub: claims.sub,
+          email: claims.email,
+          name: claims.name,
+          picture: claims.picture,
+          email_verified: claims.email_verified,
+        };
+        verifiedBy = "google-jwks";
+      } catch (googleErr) {
+        console.error(
+          `Native Google sign-in rejected (token ${fingerprint}): firebase: ${firebaseDetail}; google: ${googleErr instanceof Error ? googleErr.message : String(googleErr)}`,
+        );
+        return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
+      }
+    } else {
+      console.error(
+        `Native Google token verification failed (token ${fingerprint}, not a Google-signed ID token): ${firebaseDetail}`,
+      );
+      return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
+    }
   }
 
   const email = (decoded.email || "").trim().toLowerCase();
+  if (verifiedBy === "google-jwks") {
+    // A line in the journal is the point: it means the app handed over the
+    // provider's own ID token rather than a Firebase session token. Sign-in
+    // works either way, but if it starts happening for every client it is worth
+    // knowing which build changed the credential it sends.
+    console.warn("Native Google sign-in verified against Google certificates (no Firebase session behind this token).");
+  }
   if (!email || decoded.email_verified === false) {
     return c.json({ error: "Google account email is not verified" }, 400, corsHeaders(origin));
   }

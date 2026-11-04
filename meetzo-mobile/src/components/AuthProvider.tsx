@@ -485,8 +485,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // `saveSession()` was never reached. A WebView navigation to
     // accounts.google.com is worse (403 `disallowed_useragent`).
     //
-    // The plugin returns a real Google ID token; `POST /api/auth/google/native`
-    // verifies it server-side and hands back the same JWT pair the OTP flow uses.
+    // The plugin signs into Firebase, and `POST /api/auth/google/native` turns
+    // that session into the same JWT pair the OTP flow uses. The API accepts a
+    // Firebase ID token (primary) or a Google-issued one (verified against
+    // Google's certificates), so either SDK configuration can complete sign-in.
     const { FirebaseAuthentication } = await import("@capacitor-firebase/authentication");
 
     let result: Awaited<ReturnType<typeof FirebaseAuthentication.signInWithGoogle>>;
@@ -504,11 +506,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     // `skipNativeAuth: false` (our config) means the plugin holds a Firebase
-    // session and the credential comes from getIdToken(); if that flag is ever
-    // flipped to true the plugin returns the Google ID token directly instead.
-    // Read both so the flow survives either configuration.
-    const directToken = (result as { idToken?: string | null }).idToken ?? null;
-    const idToken = directToken ?? (await FirebaseAuthentication.getIdToken()).token ?? "";
+    // session, so the credential the API wants is Firebase's own ID token: it
+    // carries the project id, which is what lets the server check revocation and
+    // look the user up in every configured Firebase project. Ask for that first.
+    // The old code read `result.idToken`, a field this plugin's SignInResult does
+    // not have, so it was always undefined — harmless by accident, and a silent
+    // break if a future plugin version starts returning the provider token.
+    let idToken = "";
+    try {
+      idToken = (await FirebaseAuthentication.getIdToken()).token ?? "";
+    } catch {
+      idToken = "";
+    }
+    if (!idToken) idToken = result.credential?.idToken ?? "";
     if (!idToken) throw new Error("Google did not return a credential. Please try again.");
 
     const res = await fetch(getApiUrl("/api/auth/google/native"), {

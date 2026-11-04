@@ -150,6 +150,13 @@ say "building"
 say "applying migrations"
 (cd "$SERVER_DIR" && node dist/migrate.mjs)
 
+# The Google ID-token verifier is the difference between a phone signing in and
+# a 401 with "Invalid Google credential", and it is pure computation with its own
+# certificates stubbed — so prove it before putting a build that uses it in front
+# of users.
+say "token verifier self-test"
+(cd "$SERVER_DIR" && npm run --silent test:google-token | tail -3)
+
 # ---------------------------------------------------------------- 5. the swap
 say "restarting $SERVICE"
 sudo systemctl restart "$SERVICE"
