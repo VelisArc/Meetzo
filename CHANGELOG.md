@@ -2,6 +2,37 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.20.0] - 2026-11-04
+
+### 🚀 Production hardening, then the release number itself
+
+The number was already on the Play build and on `/api/health` (`APP_VERSION` on
+the host) but never landed in the repository: the manifests stayed on 2.19.0 and
+both clients still printed 2.18.0 in the settings sheet. Everything the repo
+knows about the release is now 2.20.0 — four `package.json` files, their
+lockfiles, `src/lib/version.ts` in web and mobile, Android `versionName`, iOS
+`MARKETING_VERSION` — and `tools/deps-check.cjs` fails CI if any of them drifts
+apart again.
+
+**Deploy and CI**
+- `tools/deploy-api.sh`: the API deploy that was missing. Verifies the host, every signing secret, refuses a dirty tree, snapshots the databases and `.env`, installs, builds, migrates, restarts, and only then compares `/api/health`'s version with the tree.
+- "Web & Mobile CI" is now **Meetzo CI**: `deps` (lockfile + env manifest) → `web` / `mobile` / `server`. Web and mobile build the static export each one actually ships instead of an SSR build that accepts code Pages cannot run; the API job boots in production mode, hits the auth gate for 401 and queries `profiles` so a migration that did not build a schema fails there.
+- Dead Cloudflare Worker deploy workflow deleted; the Android build gets the RevenueCat SDK keys it needs.
+
+**Correctness**
+- `jose` was pinned out of sync with its own manifest, so `npm ci` refused every CI install (fixed in 2.19.0 → the lockfile never caught up).
+- Support-page links broke the Cloudflare Pages export; they render statically now and keep the locale.
+- Health endpoints report the real version; the API accepts either RevenueCat webhook signature format a dashboard can send.
+- The signing secrets published in this repository can no longer be used in production: `jwt.ts` and `meetzo-web/src/lib/auth.ts` refuse to boot or sign with them.
+
+**Ops and audit tooling**
+- `tools/env-drift.cjs` — every variable the code reads is documented in that project's `.env.example`, and nothing documented is unread.
+- `tools/deps-check.cjs` — imported-but-undeclared packages, manifest/lockfile sync, release-version alignment.
+- Firebase auth purge moved to `meetzo-server`, the only project with `firebase-admin`; root `package.json` gained `audit:env`, `audit:deps`, `ops:*` entries and dropped four broken `cleanup:*` ones.
+
+**Clients**
+- Photos-only filter and a "You liked" queue, native Google sign-in through Capacitor instead of a web popup, locale-clean navigation.
+
 ## [2.19.0] - 2026-11-03
 
 ### 🔐 Complete Auth System Rewrite — Firebase → JWT + Google OAuth + Email OTP

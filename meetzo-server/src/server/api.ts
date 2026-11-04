@@ -2568,7 +2568,7 @@ export async function handleAdminIntegrations(c: AppContext): Promise<Response> 
   ];
 
   return c.json({
-    version: process.env.APP_VERSION || "2.19.0",
+    version: process.env.APP_VERSION || "unknown",
     role: result.role,
     firebase: { users, projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "" },
     chat,

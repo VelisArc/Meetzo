@@ -15,6 +15,10 @@
 //     "Invalid: lock file's jose@4.15.9 does not satisfy jose@5.10.0", because
 //     the bump was made in the manifest and nobody ran npm install again.
 //
+//  3. The release number, repeated in fourteen places, disagrees with itself.
+//     Checked as well, because "/api/health says 2.20.0, the APK says 2.20.0 and
+//     the settings sheet says 2.18.0" is three answers to one question.
+//
 // Usage: node tools/deps-check.cjs   (also `npm run audit:deps`)
 //        Exits 1 on any undeclared import or lockfile mismatch.
 // ---------------------------------------------------------------------------
@@ -138,6 +142,66 @@ for (const project of PROJECTS) {
 
   if (!imports.size && !mismatched.length) {
     console.log(`  ${Object.keys(declared).length} declared deps: all imported packages declared, lockfile consistent`);
+  }
+}
+
+console.log(`\n### Release version`);
+
+// The release number is written down in more places than anyone remembers:
+// four package.json files (and each lockfile repeats it twice), each client's
+// src/lib/version.ts — the string the UI shows — Android's versionName and
+// iOS's MARKETING_VERSION, the two numbers the app stores publish. They had
+// drifted to 2.18.0 (clients), 2.19.0 (manifests) and 2.20.0 (the APK and the
+// API host) at the same time, so "which version is live" had three answers
+// depending on where you looked. Everything inside the repository must carry
+// one number; a host can still override what /api/health reports through
+// APP_VERSION, which is the only reason that env key exists.
+{
+  const found = [];
+  const readText = (rel) => {
+    const abs = path.join(ROOT, rel);
+    return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
+  };
+  const add = (rel, value) => { if (value) found.push([rel, value]); };
+
+  for (const rel of ["package.json", ...PROJECTS.map((p) => `${p}/package.json`)]) {
+    const src = readText(rel);
+    if (src) add(rel, (JSON.parse(src).version || "").trim());
+  }
+  for (const rel of PROJECTS.map((p) => `${p}/package-lock.json`)) {
+    const src = readText(rel);
+    if (!src) continue;
+    const lock = JSON.parse(src);
+    add(`${rel} (root)`, lock.version);
+    add(`${rel} (packages[""])`, lock.packages && lock.packages[""] && lock.packages[""].version);
+  }
+  for (const rel of PROJECTS.map((p) => `${p}/src/lib/version.ts`)) {
+    const src = readText(rel);
+    if (src) add(rel, (src.match(/APP_VERSION\s*=\s*["']([^"']+)["']/) || [])[1]);
+  }
+  const gradle = readText("meetzo-mobile/android/app/build.gradle");
+  if (gradle) add("meetzo-mobile/android/app/build.gradle", (gradle.match(/versionName\s+"([^"]+)"/) || [])[1]);
+  const pbx = readText("meetzo-mobile/ios/App/App.xcodeproj/project.pbxproj");
+  if (pbx) add("meetzo-mobile/ios MARKETING_VERSION", (pbx.match(/MARKETING_VERSION = ([\d.]+)/) || [])[1]);
+
+  const byVersion = new Map();
+  for (const [where, value] of found) {
+    if (!byVersion.has(value)) byVersion.set(value, []);
+    byVersion.get(value).push(where);
+  }
+  if (byVersion.size === 1) {
+    console.log(`  ${found.length} places, all ${found[0][1]}`);
+  } else {
+    // The majority number is the one to keep: a single stale file is usually
+    // the accident, a single fresh file is the release that forgot the rest.
+    const [keep, keepWhere] = [...byVersion.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+    console.log(`  VERSION DRIFT: ${byVersion.size} different release numbers in one repository`);
+    for (const [value, where] of [...byVersion.entries()].sort((a, b) => b[1].length - a[1].length)) {
+      console.log(`     ${value}${value === keep ? "  (majority)" : ""}  ${where.slice(0, 4).join(", ")}${where.length > 4 ? `, +${where.length - 4} more` : ""}`);
+    }
+    console.log(`     -> put every one of them on ${keep}, then set APP_VERSION=${keep} on the API host`);
+    console.log(`     (checked by: ${keepWhere[0]})`);
+    problems += byVersion.size - 1;
   }
 }
 
