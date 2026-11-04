@@ -1044,7 +1044,17 @@ async function deliverPendingMessages(chatId: number, state: BotState): Promise<
   if (!state.uid) return;
   const pending = await getPendingMessages(state.uid);
   if (!pending.length) return;
-  const matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches").catch(() => []);
+  // A failed match lookup must not be read as "no matches": the old
+  // `.catch(() => [])` turned every transient API error into "this sender is no
+  // longer a match", and `markMessagesDelivered(stale)` then discarded the whole
+  // backlog undelivered. Bail out instead and retry on the next bot activity.
+  let matches: { id: string; partner: string }[];
+  try {
+    matches = await apiGet<{ id: string; partner: string }[]>(state, "/api/matches");
+  } catch (err) {
+    console.error("Telegram pending delivery skipped (match list unavailable):", err);
+    return;
+  }
   const livePartners = new Set(matches.map((m) => m.partner));
   const deliverable = pending.filter((m) => livePartners.has(m.senderUid));
   const stale = pending.filter((m) => !livePartners.has(m.senderUid)).map((m) => m.id);

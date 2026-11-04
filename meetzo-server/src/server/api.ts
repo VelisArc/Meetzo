@@ -73,6 +73,30 @@ function pageParams(url: URL, defaultLimit: number, maxLimit: number): { limit: 
 }
 
 /**
+ * Ask the chat process to drop a thread: the `messages` rows and its live
+ * in-memory conversation buffer.
+ *
+ * Unmatch and block removed `matches`/`match_participants` but left the message
+ * rows behind. Match ids are deterministic (`uidA_uidB`), so unmatching,
+ * re-matching and reopening the thread brought the old conversation back — and
+ * the still-connected sockets kept serving it from their cache.
+ */
+async function purgeChatThreads(matchIds: string[]): Promise<void> {
+  const ids = matchIds.filter(Boolean);
+  if (ids.length === 0) return;
+  try {
+    await fetch(`${config.internalApiUrl}/internal/purge`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
+      body: JSON.stringify({ matchIds: ids }),
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    /* the chat process purges on its own; a failed call must not fail the unmatch */
+  }
+}
+
+/**
  * `profiles` has no country column — location is stored as "City, Country" (or
  * a bare country, which is all the validator accepts) — yet both clients read
  * `profile.country` to seed the FilterSheet "Nearby" mode. Without this the
@@ -831,8 +855,7 @@ export async function handleDiscover(c: AppContext): Promise<Response> {
   if (!rl.allowed) return c.json({ error: "Too many requests" }, 429, { ...corsHeaders(origin), "Retry-After": "60" });
 
   const url = new URL(c.req.url);
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "20"), 1), 50);
-  const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const { limit, offset } = pageParams(url, 20, 50);
 
   const me = await db.prepare(
     "SELECT gender, looking_for, age_min, age_max, location, latitude, longitude FROM profiles WHERE uid = ?"
@@ -877,7 +900,7 @@ export async function handleDailyPicks(c: AppContext): Promise<Response> {
   if (!rl.allowed) return c.json({ error: "Too many requests" }, 429, { ...corsHeaders(origin), "Retry-After": "60" });
 
   const url = new URL(c.req.url);
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "10"), 1), 50);
+  const { limit } = pageParams(url, 10, 50);
   const date = new Date().toISOString().slice(0, 10);
 
   const me = await db.prepare(
@@ -1269,10 +1292,10 @@ export async function handleUnmatch(c: AppContext): Promise<Response> {
   await db.batch([
     db.prepare("DELETE FROM matches WHERE id = ?").bind(matchId),
     db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
-    db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
+    db.prepare("DELETE FROM messages WHERE match_id = ?").bind(matchId),
   ]);
+  await purgeChatThreads([matchId]);
 
-  // Note: MessageHub purge would be called here in production
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
@@ -1300,8 +1323,12 @@ export async function handleBlock(c: AppContext): Promise<Response> {
     // Also unmatch if matched
     const uids = [auth.uid, targetUid].sort();
     const matchId = `${uids[0]}_${uids[1]}`;
-    await db.prepare("DELETE FROM matches WHERE id = ?").bind(matchId).run();
-    await db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId).run();
+    await db.batch([
+      db.prepare("DELETE FROM matches WHERE id = ?").bind(matchId),
+      db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
+      db.prepare("DELETE FROM messages WHERE match_id = ?").bind(matchId),
+    ]);
+    await purgeChatThreads([matchId]);
 
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
@@ -1996,14 +2023,24 @@ export async function handleAdminAnalytics(c: AppContext): Promise<Response> {
   let r2Objects = 0;
   let r2Bytes = 0;
   try {
-    for (const name of fs.readdirSync(config.photosDir)) {
-      const file = path.join(config.photosDir, name);
-      const stat = fs.statSync(file);
-      if (stat.isFile()) {
-        r2Objects += 1;
-        r2Bytes += stat.size;
+    // Photos are stored as `<photosDir>/<uid>/<file>` and
+    // `<photosDir>/chat/<uid>/<file>`, so a top-level scan counted the user
+    // *directories* (0 files, directory sizes) and the console always reported
+    // an empty media bucket.
+    const walk = (dir: string): void => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === ".meta") continue;
+        const child = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(child);
+        } else if (entry.isFile()) {
+          r2Objects += 1;
+          r2Bytes += fs.statSync(child).size;
+          if (r2Objects >= 100_000) return;
+        }
       }
-    }
+    };
+    walk(config.photosDir);
   } catch {
     // photos directory may not exist yet
   }
@@ -2093,8 +2130,7 @@ export async function handleAdminProfiles(c: AppContext): Promise<Response> {
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
-  const limit = Math.min(Math.max(parseInt(url.searchParams.get("limit") || "100"), 1), 1000);
-  const offset = Math.max(parseInt(url.searchParams.get("offset") || "0"), 0);
+  const { limit, offset } = pageParams(url, 100, 1000);
   const search = (url.searchParams.get("search") || "").trim();
 
   const db = getDB();
