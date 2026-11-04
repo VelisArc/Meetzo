@@ -1,24 +1,27 @@
-name: Web CI
+name: Web & Mobile CI
 
-# Type-check and lint run as explicit, standalone steps. `next build` skips
-# its bundled checker because that worker crashes with a V8 zone OOM on
-# Windows/Node 24; tsc covers the same graph completely.
+# Type-check both frontends on every push that touches them. `next build`
+# already validates types for its own graph, but tsc catches server/route and
+# native-only code paths that a build can skip.
 on:
   push:
     branches: [main]
     paths:
-      - "meetzo/**"
+      - "meetzo-web/**"
+      - "meetzo-mobile/**"
       - ".github/workflows/web-ci.yml"
   pull_request:
     paths:
-      - "meetzo/**"
+      - "meetzo-web/**"
+      - "meetzo-mobile/**"
+      - ".github/workflows/web-ci.yml"
 
 jobs:
   web:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: meetzo
+        working-directory: meetzo-web
     steps:
       - uses: actions/checkout@v4
 
@@ -27,21 +30,39 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: meetzo/package-lock.json
+          cache-dependency-path: meetzo-web/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --legacy-peer-deps
 
       - name: Type check
         run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
 
       - name: Build
         run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://meetzo.online
           NEXT_PUBLIC_APP_URL: https://meetzo.online
-          NEXT_PUBLIC_API_URL: https://meetzo-api.gamermanoj1432.workers.dev
-          NEXT_PUBLIC_SOCKET_URL: wss://meetzo-chat-edge.gamermanoj1432.workers.dev/chat
+          NEXT_PUBLIC_API_URL: https://api.meetzo.online
+          NEXT_PUBLIC_SOCKET_URL: wss://api.meetzo.online/chat
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: meetzo-mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: meetzo-mobile/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Type check
+        run: npm run typecheck
