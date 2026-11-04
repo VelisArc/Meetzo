@@ -17,7 +17,6 @@ import { getApiUrl } from "@/lib/api";
 import { saveSession, clearSession, getValidAccessToken, hasSession } from "@/lib/session";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
-import { Browser } from "@capacitor/browser";
 
 interface InAppNotification {
   matchId: string;
@@ -456,14 +455,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
-    if (Capacitor.isNativePlatform()) {
-      // On native, open the Google OAuth URL in a browser tab
-      const authUrl = `${getApiUrl("/api/auth/google")}`;
-      await Browser.open({ url: authUrl, presentationStyle: "fullscreen" });
-      // The callback will redirect back to the app via deep link
-    } else {
-      // On web, redirect directly
+    if (!Capacitor.isNativePlatform()) {
       window.location.href = getApiUrl("/api/auth/google");
+      return;
+    }
+
+    // Native Google sign-in goes through the Firebase plugin, never through a
+    // browser hand-off. The old `Browser.open(/api/auth/google)` flow finished
+    // in Chrome: the API's callback redirects to the web app, so nothing ever
+    // came back to the app — no deep link, no `URLOpen` listener, and
+    // `saveSession()` was never reached. A WebView navigation to
+    // accounts.google.com is worse (403 `disallowed_useragent`).
+    //
+    // The plugin returns a real Google ID token; `POST /api/auth/google/native`
+    // verifies it server-side and hands back the same JWT pair the OTP flow uses.
+    const { FirebaseAuthentication } = await import("@capacitor-firebase/authentication");
+
+    let result: Awaited<ReturnType<typeof FirebaseAuthentication.signInWithGoogle>>;
+    try {
+      result = await FirebaseAuthentication.signInWithGoogle();
+    } catch (err) {
+      const code = (err as { code?: string })?.code || "";
+      if (code === "user-cancelled" || /cancel/i.test(String((err as Error)?.message || ""))) {
+        throw new Error("Google sign-in was cancelled.");
+      }
+      console.error("Native Google sign-in failed:", err);
+      throw new Error(
+        "Google sign-in is not available on this build yet. Use your email and password.",
+      );
+    }
+
+    // `skipNativeAuth: false` (our config) means the plugin holds a Firebase
+    // session and the credential comes from getIdToken(); if that flag is ever
+    // flipped to true the plugin returns the Google ID token directly instead.
+    // Read both so the flow survives either configuration.
+    const directToken = (result as { idToken?: string | null }).idToken ?? null;
+    const idToken = directToken ?? (await FirebaseAuthentication.getIdToken()).token ?? "";
+    if (!idToken) throw new Error("Google did not return a credential. Please try again.");
+
+    const res = await fetch(getApiUrl("/api/auth/google/native"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.accessToken) {
+      throw new Error(data?.error || "Google sign-in failed. Please try email instead.");
+    }
+
+    saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    if (data.user) {
+      setUser(formatAuthUser(data.user));
+      setAuthenticated(true);
+      await loadUserProfile(data.user.uid);
     }
   };
 
@@ -474,6 +518,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const registration = await navigator.serviceWorker?.getRegistration();
         const subscription = await registration?.pushManager.getSubscription();
         await subscription?.unsubscribe();
+      } catch { /* best effort */ }
+    }
+    if (Capacitor.isNativePlatform()) {
+      // The plugin keeps its own Firebase session; without this the next
+      // "sign in with Google" silently reuses the previous account.
+      try {
+        const { FirebaseAuthentication } = await import("@capacitor-firebase/authentication");
+        await FirebaseAuthentication.signOut();
       } catch { /* best effort */ }
     }
     await fetch(getApiUrl("/api/auth/signout"), {

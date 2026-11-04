@@ -275,8 +275,9 @@ export default function AuthPage() {
     setLoading(true);
     try {
       await signInWithGoogle();
-      // On native, Browser.open handles the redirect
-      // On web, window.location.href redirect is handled by the page
+      // Native: the Firebase plugin returns an ID token and the API's
+      // /api/auth/google/native route completes the session in-app.
+      // Web: signInWithGoogle navigates to the OAuth endpoint.
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t("googleFailed");
       setError(message);

@@ -19,6 +19,7 @@
     "open:ios": "npx cap open ios"
   },
   "dependencies": {
+    "@capacitor-firebase/authentication": "^7.5.0",
     "@capacitor/android": "^7.0.0",
     "@capacitor/app": "^7.1.2",
     "@capacitor/browser": "^7.0.5",
@@ -30,6 +31,7 @@
     "@revenuecat/purchases-capacitor": "^11.0.0",
     "@tailwindcss/postcss": "^4.3.0",
     "@vercel/analytics": "^2.0.1",
+    "firebase": "^11.10.0",
     "framer-motion": "^12.38.0",
     "jose": "^5.9.6",
     "lucide-react": "^1.14.0",
