@@ -78,8 +78,15 @@ export async function verifyFirebaseTokenPayload(token: string, projectId?: stri
     if (!valid) return null;
     const payload = JSON.parse(new TextDecoder().decode(b64UrlDecode(p))) as { aud?: string; sub?: string; email?: string; exp?: number; iss?: string };
     // Fail closed: without a known audience an attacker could present a token
-    // minted for any other Firebase project.
-    const audience = projectId || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "meetzo-21573";
+    // minted for any other Firebase project. The audience used to default to a
+    // hard-coded project id, which silently accepted that project's tokens
+    // forever and then rejected every token from the project the apps actually
+    // use. Configure it with NEXT_PUBLIC_FIREBASE_PROJECT_ID.
+    const audience = projectId || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
+    if (!audience) {
+      console.error("[auth] NEXT_PUBLIC_FIREBASE_PROJECT_ID is not set; refusing to verify a Firebase ID token");
+      return null;
+    }
     if (payload.aud !== audience) return null;
     if (typeof payload.exp !== "number" || payload.exp * 1000 < Date.now()) return null;
     if (payload.iss !== `https://securetoken.google.com/${audience}`) return null;
