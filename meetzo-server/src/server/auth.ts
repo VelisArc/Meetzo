@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefreshToken } from "./jwt.js";
 import { getDB, corsHeaders, checkRateLimit } from "./env.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
-import { getAdminAuth } from "../firebase/firebaseAdmin.js";
+import { FirebaseNotConfigured, verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
@@ -787,17 +787,19 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
 
   let decoded: { sub?: string; uid?: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
   try {
-    const auth = await getAdminAuth("google-native");
-    decoded = await auth.verifyIdToken(idToken, true);
+    // Every configured Firebase project gets a chance to verify: APKs already
+    // installed on user phones were built against the previous
+    // google-services.json, so their tokens are legitimate but issued by a
+    // different project than a rebuilt release uses.
+    decoded = await verifyGoogleIdToken(idToken, "google-native", true);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
     // A missing service account is an operator problem, not a bad user token:
     // say so, and in the app's own language of errors (503, not 401).
-    if (message.includes("FIREBASE_SERVICE_ACCOUNT")) {
+    if (err instanceof FirebaseNotConfigured) {
       console.error("Native Google sign-in is not configured on this server.");
       return c.json({ error: "Google sign-in is not configured on this server yet. Please sign in with email." }, 503, corsHeaders(origin));
     }
-    console.error("Native Google token verification failed:", message);
+    console.error("Native Google token verification failed:", err instanceof Error ? err.message : err);
     return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
   }
 

@@ -1,7 +1,7 @@
 import { WebSocket, WebSocketServer } from "ws";
 import { getDB } from "./env.js";
 import { config } from "../config.js";
-import { getAdminAuth } from "../firebase/firebaseAdmin.js";
+import { verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { verifyAccessToken } from "./jwt.js";
 import { nowIso } from "../shared/common.js";
 
@@ -492,22 +492,25 @@ function liveSockets(): ChatSocket[] {
 
 async function verifyChatToken(idToken: string): Promise<string | null> {
   if (!idToken) return null;
-  // Firebase ID tokens (native/mobile Firebase Auth) first, then the custom
-  // HS256 access token issued by /api/auth/token. Both web and mobile send the
-  // custom token, so without this fallback every authenticated socket failed.
-  try {
-    const auth = await getAdminAuth("chat-ws");
-    const decoded = await auth.verifyIdToken(idToken);
-    if (decoded?.uid) return decoded.uid;
-  } catch {
-    // Firebase not configured or token is not a Firebase ID token — fall through.
-  }
+  // The custom HS256 access token issued by /api/auth/token is what both the
+  // web and the mobile app send, and verifying it is local and free — so it is
+  // tried first. Firebase ID tokens (a legacy mobile path) then get checked
+  // against every configured project; doing it the other way round made every
+  // socket handshake pay a network certificate fetch for a token that was
+  // never a Firebase one.
   try {
     const payload = await verifyAccessToken(idToken);
-    return payload?.uid || null;
+    if (payload?.uid) return payload.uid;
   } catch {
-    return null;
+    // Not a Meetzo access token — fall through to Firebase.
   }
+  try {
+    const decoded = await verifyGoogleIdToken(idToken, "chat-ws");
+    if (decoded?.uid) return decoded.uid;
+  } catch {
+    // Firebase not configured or token is not a Firebase ID token.
+  }
+  return null;
 }
 
 function socketsForUid(uid: string): ChatSocket[] {

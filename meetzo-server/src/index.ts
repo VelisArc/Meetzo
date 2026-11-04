@@ -1,4 +1,5 @@
 import "dotenv/config";
+import net from "node:net";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createAdaptorServer } from "@hono/node-server";
@@ -255,7 +256,50 @@ async function start(): Promise<void> {
     console.log(`Meetzo API listening on ${config.host}:${config.port}`);
     console.log(`WebSocket chat on ws://${config.host}:${config.port}/chat`);
     console.log(`Internal API on ${config.internalApiUrl}`);
+    void selfCheckInternalApiUrl();
   });
+}
+
+// The API calls its own /api/internal/* routes over HTTP (chat access checks,
+// push, telegram relay, moderation). Those self-calls are wired through
+// API_INTERNAL_URL, and an .env copied from another host can point it at a port
+// nothing listens on. Every consumer then fails *closed*: chat messages come
+// back "forbidden", notifications silently stop, and nothing in the logs looks
+// like a configuration problem. Probe it once at boot, and if the configured
+// target is dead but this process serves the internal routes itself, fall back
+// to our own loopback listener instead of running blind.
+async function selfCheckInternalApiUrl(): Promise<void> {
+  const target = new URL(config.internalApiUrl);
+  const port = Number(target.port || (target.protocol === "https:" ? 443 : 80));
+  const host = target.hostname;
+  const reachable = await new Promise<boolean>((resolve) => {
+    const socket = net.connect({ host, port });
+    const done = (value: boolean) => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(value);
+    };
+    const timer = setTimeout(() => done(false), 1500);
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+  });
+  if (reachable) return;
+
+  const sameMachine = /^(127\.0\.0\.1|localhost|::1|0\.0\.0\.0)$/.test(host);
+  if (!sameMachine || port === config.port) {
+    console.error(
+      `[startup] API_INTERNAL_URL=${config.internalApiUrl} is not reachable. ` +
+      "Internal self-calls (chat access, push, telegram) will fail closed — fix the env before trusting this deployment.",
+    );
+    return;
+  }
+
+  const fallback = `http://127.0.0.1:${config.port}`;
+  console.error(
+    `[startup] API_INTERNAL_URL=${config.internalApiUrl} is not reachable; this process serves the internal ` +
+    `routes itself, so falling back to ${fallback}. Fix the env so the two agree.`,
+  );
+  config.internalApiUrl = fallback;
 }
 
 // A single rejected promise outside a request handler (a WebSocket close, a

@@ -11,6 +11,10 @@ function intEnv(name: string, fallback: number): number {
 
 const dataDir = path.resolve(process.env.DATA_DIR || "./data");
 
+function normalizeInternalApiUrl(value: string): string {
+  return value.replace(/\/+$/, "");
+}
+
 export const config = {
   host: process.env.HOST || "0.0.0.0",
   port: intEnv("PORT", 8080),
@@ -28,9 +32,11 @@ export const config = {
   // deployment serves the internal routes on the same loopback listener as
   // the public API (they are guarded by INTERNAL_SECRET), so the default must
   // point at PORT — the old 8081 default had no listener at all.
-  internalApiUrl: (
+  // Mutable: index.ts re-probes this at boot and falls back to its own
+  // loopback listener when a stale API_INTERNAL_URL points at a dead port.
+  internalApiUrl: normalizeInternalApiUrl(
     process.env.API_INTERNAL_URL || `http://127.0.0.1:${intEnv("PORT", 8080)}`
-  ).replace(/\/+$/, ""),
+  ),
   publicSocketUrl: (process.env.PUBLIC_SOCKET_URL || "wss://api.meetzo.online/chat").replace(/\/+$/, ""),
 
   internalSecret: process.env.INTERNAL_SECRET || "",
@@ -45,7 +51,7 @@ export const config = {
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
-} as const;
+};
 
 export function ensureDataDirs(): void {
   for (const dir of [config.dataDir, config.photosDir, path.dirname(config.dbPath), path.dirname(config.chatDbPath)]) {

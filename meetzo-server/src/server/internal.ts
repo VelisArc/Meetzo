@@ -744,27 +744,32 @@ export async function handlePushSend(c: Context): Promise<Response> {
     : buildPushNotification(kind, name, matchId || undefined, row.locale).data.url;
 
   // Native delivery first: the FCM HTTP v1 call goes out through firebase-admin,
-  // which mints its own OAuth token from FIREBASE_SERVICE_ACCOUNT.
+  // which mints its own OAuth token from FIREBASE_SERVICE_ACCOUNT. Every
+  // configured project is tried, because a registration token only belongs to
+  // the project the installed APK was built against.
   let deliveredFcm = false;
   if (row.fcm_token) {
     try {
-      const { getAdminMessaging } = await import("../firebase/firebaseAdmin.js");
-      const messaging = await getAdminMessaging("push-send");
-      await messaging.send({
+      const { sendPush } = await import("../firebase/firebaseAdmin.js");
+      const result = await sendPush({
         token: row.fcm_token,
         notification: { title, body: text },
         data: { url, kind, matchId, fromUid },
         android: { priority: "high", notification: { channelId: "meetzo_messages", sound: "default" } },
         apns: { payload: { aps: { sound: "default", contentAvailable: true } } },
       });
-      deliveredFcm = true;
-    } catch (fcmErr: unknown) {
-      const code = (fcmErr as { errorInfo?: { code?: string } })?.errorInfo?.code || "";
-      if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token") {
-        // Device uninstalled or token recycled: drop it so we stop burning quota.
-        await db.prepare("UPDATE profiles SET fcm_token = NULL WHERE uid = ?").bind(toUid).run();
+      if (result.ok) {
+        deliveredFcm = true;
+      } else {
+        if (result.stale) {
+          // Device uninstalled or token recycled and no project recognises it:
+          // drop it so we stop burning quota.
+          await db.prepare("UPDATE profiles SET fcm_token = NULL WHERE uid = ?").bind(toUid).run();
+        }
+        console.warn("[fcm_push_failed]", { uid: toUid, err: result.error });
       }
-      console.warn("[fcm_push_failed]", { uid: toUid, code: code || null, err: String(fcmErr) });
+    } catch (fcmErr: unknown) {
+      console.warn("[fcm_push_failed]", { uid: toUid, err: String(fcmErr) });
     }
   }
 
