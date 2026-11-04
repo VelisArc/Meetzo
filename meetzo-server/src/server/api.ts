@@ -345,6 +345,26 @@ export async function handleProfile(c: AppContext): Promise<Response> {
 // ---------------------------------------------------------------------------
 // /api/photo (POST, GET, DELETE)
 // ---------------------------------------------------------------------------
+
+/**
+ * Public origin for stored media. `PUBLIC_API_URL` is the API origin itself,
+ * so the origin has to be parsed out of it — a previous `replace("/api", "")`
+ * cut the characters out of the *hostname* instead and produced
+ * `https:.meetzo.online/photos/...`, a URL browsers treat as relative, so every
+ * uploaded photo 404'd against the web app's own origin.
+ */
+function photoBaseUrl(): string {
+  try {
+    return new URL(config.publicApiUrl).origin;
+  } catch {
+    return "https://api.meetzo.online";
+  }
+}
+
+export function photoUrlFor(key: string): string {
+  return `${photoBaseUrl()}/photos/${key}`;
+}
+
 export async function handlePhoto(c: AppContext): Promise<Response> {
   const method = c.req.method;
   const url = new URL(c.req.url);
@@ -378,9 +398,7 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
     const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
     await photos.put(key, buf, { httpMetadata: { contentType: mime }, customMetadata: { uid: auth.uid, uploadedAt: nowIso() } });
 
-    const baseUrl = config.publicApiUrl.replace("/api", "") || "https://api.meetzo.online";
-    const photoUrl = `${baseUrl}/photos/${key}`;
-    return json({ ok: true, url: photoUrl, key }, 200, origin);
+    return json({ ok: true, url: photoUrlFor(key), key }, 200, origin);
   }
 
   if (method === "GET") {
@@ -416,6 +434,59 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
+// /photos/<key> — public read of stored media
+// ---------------------------------------------------------------------------
+/**
+ * Serves the files whose URLs `photoUrlFor()` hands to clients. The previous
+ * `serveStatic({ root: config.photosDir })` resolved `<photosDir>/photos/<key>`
+ * — one directory too deep — so every photo 404'd even though the bytes were on
+ * disk. Keys go through the bucket adapter, which rejects `..` and absolute
+ * paths, so nothing outside the photo root can be read.
+ */
+export async function handlePhotoServe(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  let key = "";
+  try {
+    key = decodeURIComponent(c.req.path.replace(/^\/photos\/?/, ""));
+  } catch {
+    return err("Invalid photo key", 400, origin);
+  }
+  if (!key) return err("Photo not found", 404, origin);
+
+  let object: {
+    body: ReadableStream;
+    size?: number;
+    httpEtag?: string;
+    httpMetadata?: { contentType?: string };
+  } | null = null;
+  try {
+    object = await getPhotos().get(key);
+  } catch {
+    return err("Photo not found", 404, origin);
+  }
+  if (!object) return err("Photo not found", 404, origin);
+
+  const etag = object.httpEtag ? `"${String(object.httpEtag).replace(/^"|"$/g, "")}"` : undefined;
+  if (etag && c.req.header("if-none-match") === etag) {
+    return new Response(null, { status: 304, headers: { ETag: etag, ...corsHeaders(origin) } });
+  }
+
+  const headers: Record<string, string> = {
+    ...corsHeaders(origin),
+    "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+    "Content-Disposition": `inline; filename="${path.basename(key).replace(/"/g, "")}"`,
+    // Upload names are unique per file, so a stored object never changes.
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (typeof object.size === "number") headers["Content-Length"] = String(object.size);
+  if (etag) headers.ETag = etag;
+
+  return new Response(object.body, { status: 200, headers });
+}
+
+// ---------------------------------------------------------------------------
 // /api/chat/upload (POST)
 // ---------------------------------------------------------------------------
 export async function handleChatUpload(c: AppContext): Promise<Response> {
@@ -439,8 +510,7 @@ export async function handleChatUpload(c: AppContext): Promise<Response> {
     const key = `chat/${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
     await photos.put(key, buf, { httpMetadata: { contentType: mime } });
 
-    const baseUrl = config.publicApiUrl.replace("/api", "") || "https://api.meetzo.online";
-    return json({ ok: true, url: `${baseUrl}/photos/${key}`, key }, 200, origin);
+    return json({ ok: true, url: photoUrlFor(key), key }, 200, origin);
   } catch {
     return err("Upload failed", 500, origin);
   }

@@ -7,7 +7,7 @@
 //   • Pages → Network First with offline fallback
 // ---------------------------------------------------------------------------
 
-const CACHE_VERSION = "meetzo-v10";
+const CACHE_VERSION = "meetzo-v11";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -175,16 +175,36 @@ function isStaticAsset(url) {
   );
 }
 
+/**
+ * Store a response without letting the cache layer break the page.
+ *
+ * `cache.put()` returns a promise nobody used to await or guard, so an
+ * interrupted download (navigation away, aborted stream) surfaced as
+ * "Uncaught (in promise) NetworkError" in the console, and byte-range or
+ * redirected responses were attempted at all. Only a complete, same-URL,
+ * successful GET belongs in the cache.
+ */
+async function safePut(cacheName, request, response) {
+  try {
+    if (request.method !== "GET") return;
+    if (!response || response.status !== 200) return;
+    if (response.type === "opaque" || response.type === "opaqueredirect") return;
+    if (response.headers.get("content-range")) return;
+    if (response.url && response.url !== request.url) return;
+    const cache = await caches.open(cacheName);
+    await cache.put(request, response.clone());
+  } catch {
+    // A failed cache write must never affect the response the page receives.
+  }
+}
+
 async function cacheFirst(request) {
   const cached = await caches.match(request);
   if (cached) return cached;
 
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(STATIC_CACHE);
-      cache.put(request, response.clone());
-    }
+    if (response.ok) await safePut(STATIC_CACHE, request, response);
     return response;
   } catch (error) {
     if (error.name === "AbortError") throw error;
@@ -206,10 +226,7 @@ async function networkOnly(request) {
 async function networkFirstWithFallback(request) {
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(DYNAMIC_CACHE);
-      cache.put(request, response.clone());
-    }
+    if (response.ok) await safePut(DYNAMIC_CACHE, request, response);
     return response;
   } catch (error) {
     if (error.name === "AbortError") throw error;

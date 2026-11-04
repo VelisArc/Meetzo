@@ -1,13 +1,12 @@
 import "dotenv/config";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { serveStatic } from "@hono/node-server/serve-static";
 import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
 import { initEnv, closeDB, requireInternal, isOriginAllowed, ALLOWED_HEADERS, ALLOWED_METHODS, type AppVariables } from "./server/env.js";
 import { registerInternalRoutes } from "./server/internal.js";
-import { registerApiRoutes } from "./server/api.js";
+import { registerApiRoutes, handlePhotoServe } from "./server/api.js";
 import { registerBillingRoutes } from "./server/billing.js";
 import { registerPushRoutes } from "./server/push.js";
 import { registerTelegramRoutes } from "./server/telegram.js";
@@ -55,7 +54,7 @@ app.get("/api/health", (c) => c.json({ ok: true, service: "meetzo-api", version:
 app.get("/", (c) => c.json({ ok: true, service: "meetzo-api", version: "2.19.0" }));
 
 // Static files for photos (public read)
-app.use("/photos/*", serveStatic({ root: config.photosDir }));
+app.get("/photos/*", handlePhotoServe);
 
 // ---------------------------------------------------------------------------
 // Internal routes (require INTERNAL_SECRET)
