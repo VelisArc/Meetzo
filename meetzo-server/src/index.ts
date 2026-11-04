@@ -25,6 +25,8 @@ import {
   handleGoogle,
   handleGoogleCallback,
   handleGoogleNative,
+  handleDeleteOtpSend,
+  handleDeleteOtpVerify,
 } from "./server/auth.js";
 import { injectInternalSecret } from "./server/env.js";
 
@@ -148,6 +150,11 @@ app.get("/api/auth/token", handleAuthToken);
 // x-refresh-token header. Without the POST binding that branch was unreachable.
 app.post("/api/auth/token", handleAuthToken);
 app.post("/api/auth/signout", handleAuthSignout);
+// Re-authentication for a destructive action: both are behind `requireUser`
+// (they are not in PUBLIC_API_PATHS), so only the signed-in owner of that
+// mailbox can request or consume the code.
+app.post("/api/otp/send", handleDeleteOtpSend);
+app.post("/api/otp/verify", handleDeleteOtpVerify);
 app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);
 // Native Google sign-in: the app exchanges its Firebase/Google ID token for a

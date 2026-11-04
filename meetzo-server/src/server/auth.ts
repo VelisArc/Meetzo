@@ -5,7 +5,7 @@ import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefresh
 import { getDB, corsHeaders, checkRateLimit } from "./env.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { getAdminAuth } from "../firebase/firebaseAdmin.js";
-import { nowIso, safeEqual, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 
 export interface AuthUser {
@@ -120,9 +120,20 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
   if (token && token.length <= 8192) {
     const payload = await verifyAccessToken(token);
     if (payload) {
-      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
-      await next();
-      return;
+      // A bearer token is valid for 15 minutes after the account is deleted, so
+      // the session alone is not enough: without this read a erased user keeps
+      // a working token that can swipe, match and message as a ghost until it
+      // expires. One indexed primary-key lookup per authenticated request.
+      const exists = await getDB()
+        .prepare("SELECT 1 AS ok FROM profiles WHERE uid = ?")
+        .bind(payload.uid)
+        .first<{ ok: number }>();
+      if (exists) {
+        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
+        await next();
+        return;
+      }
+      return c.json({ error: "Unauthorized" }, 401);
     }
   }
 
@@ -614,6 +625,16 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
   const db = getDB();
   const profile = await db.prepare("SELECT uid, email, full_name, photos, created_at FROM profiles WHERE uid = ?").bind(user.uid).first<Record<string, any>>();
 
+  // The account behind this session no longer exists (deleted, or deleted and
+  // re-created under a different uid). Answering 200 here kept the apps signed
+  // in as a phantom user until the access token expired; 401 makes them drop the
+  // session and show the sign-in screen immediately.
+  if (!profile) {
+    deleteCookie(c, "access_token", { path: "/" });
+    deleteCookie(c, "refresh_token", { path: "/" });
+    return c.json({ user: null, reason: "account_not_found" }, 401, corsHeaders(origin));
+  }
+
   let picture: string | undefined;
   if (profile?.photos) {
     try {
@@ -942,4 +963,137 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     console.error("Google callback error:", err);
     return c.json({ error: "OAuth processing failed" }, 500, corsHeaders(origin));
   }
+}
+
+// ---------------------------------------------------------------------------
+// Destructive-action confirmation (account deletion)
+//
+// Both apps ask for "email me a code, then delete my account": the settings
+// screen posts /api/otp/send, /api/otp/verify and /api/account/delete. Those
+// three routes only ever existed as Next.js handlers, so from the API — which is
+// what both clients actually talk to in production — the flow 404'd and nobody
+// could delete their account from the app. That is a hard requirement under the
+// DPDP Act and the app-store account-deletion rule, not a nice-to-have.
+// ---------------------------------------------------------------------------
+
+const DELETE_PURPOSE = "delete";
+
+/** Emails a single-use code that authorizes deleting the signed-in account. */
+export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+
+  const db = getDB();
+  const row = await db
+    .prepare("SELECT email FROM profiles WHERE uid = ?")
+    .bind(user.uid)
+    .first<{ email: string | null }>();
+  const email = String(row?.email || user.email || "").trim().toLowerCase();
+  if (!email) return c.json({ error: "No email on this account to confirm with." }, 400, corsHeaders(origin));
+
+  const [mailboxLimit, ipLimit] = await Promise.all([
+    checkRateLimit(db, `otp-delete:${email}`, 5, 60 * 60_000, true),
+    checkRateLimit(db, `otp-delete-ip:${clientIpOf(c)}`, 10, 60 * 60_000, true),
+  ]);
+  if (!ipLimit.allowed || !mailboxLimit.allowed) {
+    return c.json({ error: "Too many requests. Please try again later." }, 429, corsHeaders(origin));
+  }
+
+  const code = crypto.randomInt(100000, 1000000).toString();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  await db
+    .prepare(
+      `INSERT INTO otps (email, code_hash, expires_at, attempts, purpose)
+       VALUES (?, ?, ?, 0, 'delete')
+       ON CONFLICT(email) DO UPDATE SET
+         code_hash = excluded.code_hash,
+         expires_at = excluded.expires_at,
+         attempts = 0,
+         purpose = excluded.purpose`
+    )
+    .bind(email, hashCode(code), expiresAt)
+    .run();
+
+  const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+  const OTP_FROM_EMAIL = process.env.OTP_FROM_EMAIL || "Meetzo <no-reply@meetzo.online>";
+  if (RESEND_API_KEY) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: OTP_FROM_EMAIL,
+          to: [email],
+          subject: "Confirm deleting your Meetzo account",
+          html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px">
+            <h2 style="margin:0 0 12px">Confirm account deletion</h2>
+            <p style="color:#555">Enter this code to delete your Meetzo account and everything in it. It expires in 10 minutes.</p>
+            <div style="font-size:32px;font-weight:700;letter-spacing:8px;background:#f5f5f5;border-radius:12px;padding:16px;text-align:center">${code}</div>
+            <p style="color:#999;font-size:12px;margin-top:16px">If you didn't request this, nothing happens — just don't enter the code anywhere.</p>
+          </div>`,
+        }),
+      });
+      if (!res.ok) {
+        console.error(`Resend delete-code send failed (HTTP ${res.status}): ${(await res.text().catch(() => "")).slice(0, 300)}`);
+        return c.json({ error: "Could not send the confirmation email. Please try again shortly." }, 502, corsHeaders(origin));
+      }
+    } catch (err) {
+      console.error("Resend delete-code send error:", err);
+      return c.json({ error: "Could not send the confirmation email. Please try again shortly." }, 502, corsHeaders(origin));
+    }
+  } else if (process.env.OTP_DEV_LOG === "true" || process.env.NODE_ENV !== "production") {
+    console.log(`[DEV OTP] Delete code for ${email}: ${code}`);
+  } else {
+    return c.json({ error: "Email delivery is not configured. Please contact support." }, 503, corsHeaders(origin));
+  }
+
+  return c.json({ ok: true, delivered: "email", purpose: DELETE_PURPOSE }, 200, corsHeaders(origin));
+}
+
+/** Verifies the deletion code and returns the short-lived proof token. */
+export async function handleDeleteOtpVerify(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+
+  const body = (await c.req.json().catch(() => ({}))) as { code?: string; email?: string };
+  const code = String(body.code || "").trim();
+  if (!/^\d{6}$/.test(code)) return c.json({ error: "Enter the 6-digit code from your email." }, 400, corsHeaders(origin));
+
+  const db = getDB();
+  const row = await db.prepare("SELECT email FROM profiles WHERE uid = ?").bind(user.uid).first<{ email: string | null }>();
+  const email = String(row?.email || user.email || "").trim().toLowerCase();
+  if (!email) return c.json({ error: "No email on this account to confirm with." }, 400, corsHeaders(origin));
+
+  const limit = await checkRateLimit(db, `otp-delete-verify:${email}`, 8, 60 * 60_000, true);
+  if (!limit.allowed) return c.json({ error: "Too many attempts. Request a new code." }, 429, corsHeaders(origin));
+
+  const otp = await db
+    .prepare("SELECT code_hash, expires_at, attempts, purpose FROM otps WHERE email = ?")
+    .bind(email)
+    .first<{ code_hash: string; expires_at: string; attempts: number; purpose: string | null }>();
+
+  if (!otp || otp.purpose !== DELETE_PURPOSE) {
+    return c.json({ error: "No confirmation code requested. Send a new code." }, 400, corsHeaders(origin));
+  }
+  if (new Date(otp.expires_at).getTime() < Date.now()) {
+    await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
+    return c.json({ error: "Confirmation code expired. Send a new one." }, 400, corsHeaders(origin));
+  }
+  if (otp.attempts >= 5) {
+    return c.json({ error: "Too many wrong attempts. Send a new code." }, 429, corsHeaders(origin));
+  }
+  if (!safeEqual(hashCode(code), otp.code_hash)) {
+    await db.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
+    return c.json({ error: "Incorrect code." }, 400, corsHeaders(origin));
+  }
+
+  // Single use: consuming the row means the same code can never authorize twice.
+  await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
+  return c.json({ ok: true, proof: mintOtpProof(email), expiresInMinutes: 5 }, 200, corsHeaders(origin));
+}
+
+function clientIpOf(c: AppContext): string {
+  return c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("cf-connecting-ip") || "unknown";
 }
