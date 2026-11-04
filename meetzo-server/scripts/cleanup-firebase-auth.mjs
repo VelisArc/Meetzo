@@ -2,26 +2,25 @@
 // =====================================================================
 // Meetzo — RELEASE CLEANUP: delete ALL Firebase Auth users
 // =====================================================================
-// Profiles in Cloudflare D1 are linked by Firebase UID. For a clean release
+// Profiles in the SQLite database are linked by Firebase UID. For a clean release
 // you must also remove the Firebase Auth accounts (otherwise test users
 // can sign in again and re-create profiles).
 //
-// Usage (run from the meetzo-web/ folder):
+// Usage (run from the meetzo-server/ folder, or anywhere):
 //   node scripts/cleanup-firebase-auth.mjs             # DRY-RUN: only counts
 //   node scripts/cleanup-firebase-auth.mjs --confirm   # actually delete
-//   npm run cleanup:auth            # dry-run
-//   npm run cleanup:auth:confirm    # actually delete
+//   npm --prefix meetzo-server run cleanup:auth        # dry-run
 //
 // Credentials (check in this order):
 //   1. FIREBASE_SERVICE_ACCOUNT env var = full service-account JSON string
-//      (same value used by src/app/api/otp/token/route.ts)
+//      (the same service account the API verifies native Google tokens with)
 //   2. FIREBASE_SERVICE_ACCOUNT_FILE env var = path to the JSON file
-//   3. serviceAccountKey.json in the meetzo-web/ folder
+//   3. serviceAccountKey.json next to meetzo-server/.env
 // Easiest: download the key from Firebase Console and save it as
-//   meetzo-web/serviceAccountKey.json  (already git-ignored)
+//   meetzo-server/serviceAccountKey.json  (already git-ignored)
 //
 // KEEP YOUR ACCOUNT:
-//   Add your email (or UID) to meetzo-web/keep-users.txt, one per line.
+//   Add your email (or UID) to meetzo-server/keep-users.txt, one per line.
 //   Those accounts are NEVER deleted.
 // =====================================================================
 

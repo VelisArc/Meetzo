@@ -16,7 +16,8 @@
     "migrate:prod": "node dist/migrate.mjs",
     "smoke": "tsx scripts/smoke.ts",
     "backup": "node scripts/backup.cjs",
-    "verify:backup": "node scripts/verify-backup.cjs"
+    "verify:backup": "node scripts/verify-backup.cjs",
+    "cleanup:auth": "node scripts/cleanup-firebase-auth.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.6",
