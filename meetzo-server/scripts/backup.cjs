@@ -76,6 +76,27 @@ async function snapshotDatabase(source, dest) {
   } finally {
     handle.close();
   }
+
+  // The online backup leaves a -wal/-shm pair beside the snapshot. Checkpoint
+  // and close so each set is a single self-contained file: otherwise every
+  // run adds two more files that the retention sweep never matches, and a
+  // restored .db without its -wal would silently be missing the newest rows.
+  const snapshot = new Database(dest);
+  try {
+    snapshot.pragma("wal_checkpoint(TRUNCATE)");
+    snapshot.close();
+  } catch (err) {
+    snapshot.close();
+    throw new Error(`could not checkpoint ${path.basename(dest)}: ${err.message}`);
+  }
+
+  for (const stray of [`${dest}-wal`, `${dest}-shm`]) {
+    try {
+      fs.unlinkSync(stray);
+    } catch {
+      /* already gone */
+    }
+  }
   fs.chmodSync(dest, 0o600);
 }
 
@@ -152,8 +173,14 @@ function prune() {
     if (fs.statSync(full).mtimeMs < cutoff) doomed.push(full);
   }
   const remaining = files.length - doomed.length;
-  if (remaining < 3) return { removed: 0, note: `kept under-sized set (remaining=${remaining})` };
+  if (remaining < 3) return { removed: 0, note: `retention floor reached (remaining=${remaining})` };
   for (const full of doomed) fs.unlinkSync(full);
+
+  // Snapshots are single-file now; sweep anything an older run may have left.
+  for (const file of fs.readdirSync(BACKUP_DIR)) {
+    if (/^.*\.(db-wal|db-shm)$/.test(file)) fs.unlinkSync(path.join(BACKUP_DIR, file));
+  }
+
   return { removed: doomed.length, remaining };
 }
 
