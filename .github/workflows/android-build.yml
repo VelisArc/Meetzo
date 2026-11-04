@@ -70,6 +70,8 @@ jobs:
             echo "NEXT_PUBLIC_SOCKET_URL=wss://api.meetzo.online/chat";
             echo "NEXT_PUBLIC_RAZORPAY_KEY_ID=${{ secrets.NEXT_PUBLIC_RAZORPAY_KEY_ID }}";
             echo "NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY=${{ secrets.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY }}";
+            echo "NEXT_PUBLIC_REVENUECAT_ANDROID_KEY=${{ secrets.NEXT_PUBLIC_REVENUECAT_ANDROID_KEY }}";
+            echo "NEXT_PUBLIC_REVENUECAT_IOS_KEY=${{ secrets.NEXT_PUBLIC_REVENUECAT_IOS_KEY }}";
             echo "NEXT_PUBLIC_ADMIN_UIDS=${{ secrets.NEXT_PUBLIC_ADMIN_UIDS }}";
           } > .env
         continue-on-error: true
