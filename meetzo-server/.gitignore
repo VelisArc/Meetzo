@@ -1,0 +1,17 @@
+node_modules/
+dist/
+
+# Local runtime state. The SQLite files hold every user row and `photos/`
+# holds uploaded images, so they must never reach git — a `git add -A` during
+# local development would otherwise commit the whole database.
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets: FIREBASE_SERVICE_ACCOUNT, JWT_SECRET, Resend and Razorpay keys all
+# live here. Only the documented .env.example belongs in the repository.
+.env
+.env.*
+!.env.example
+*.pem
