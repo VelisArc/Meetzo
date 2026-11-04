@@ -23,7 +23,29 @@ Meetzo production deployment is architected around:
 
 ## Step 1: Deploy Backend Server (`meetzo-server`)
 
-From `meetzo-server/`:
+The API runs on the VM as the `meetzo.service` systemd unit, from
+`/opt/meetzo/repo/meetzo-server`, with `dist/index.mjs` as its entry point. To
+ship a new build, run the deploy script **on the VM**:
+
+```bash
+ssh -i <key> ubuntu@<vm>
+bash tools/deploy-api.sh                 # deploy origin/main
+REF=<sha> bash tools/deploy-api.sh       # deploy one exact commit
+DRY_RUN=1 bash tools/deploy-api.sh       # check the host, change nothing
+```
+
+It verifies Node 22 and `meetzo-server/.env`, refuses a dirty checkout (so an
+unreviewed hotfix on the box is reported instead of overwritten), snapshots both
+SQLite databases plus `.env` into `/opt/meetzo/deploy-backups`, then
+`npm ci → npm run build → node dist/migrate.mjs → systemctl restart`, and only
+declares success when `http://127.0.0.1:8080/api/health` answers. On failure it
+prints the last journal lines and the rollback command.
+
+`tools/deploy-vm.sh` is a different thing: it only provisions nginx and the SSL
+certificate. Nothing in it ships application code, which is how a branch can be
+many commits ahead of production while `/health` keeps answering 200.
+
+The manual equivalent, for a first-time host:
 
 ```powershell
 cd meetzo-server
@@ -37,6 +59,12 @@ Verify backend health:
 ```text
 https://api.meetzo.online/health
 ```
+
+`JWT_SECRET`, `REFRESH_SECRET`, `INTERNAL_SECRET` and `OTP_SECRET` have to match
+between this API and `meetzo-web`: the web app signs the access token and the API
+verifies it. In a production environment the API now refuses to boot when they
+are missing rather than fall back to the development secrets, which are published
+in this repository.
 
 ## Step 2: Configure the main Next.js app environment
 
@@ -80,6 +108,36 @@ Run these checks after production deploy:
 5. Start identity verification and confirm face is fully visible in portrait preview.
 6. Complete billing order creation and payment verification.
 7. Confirm profile refresh after verification result.
+
+## Checks that run from the repository
+
+`npm run audit` is the gate to run before every deploy. It checks three things
+that have each silently broken this platform before:
+
+| command | what it proves |
+| --- | --- |
+| `npm run audit` | every `/api/...` the apps call exists on the server with the right method, every SQL statement matches a migrated table/column, and every env var the code reads is documented |
+| `npm run audit:i18n` | each `t("…")` key resolves in all 20 locale files, and locale links use `@/i18n/navigation` instead of `next/link` |
+| `npm run audit:contract` | the `UserProfile` the clients declare versus the columns the API actually reads and writes |
+| `npm run test:quota` | the like/super-like/compliment quotas reset the way the plans say |
+
+`npm run audit:env` alone prints the drift report (`tools/env-drift.cjs`). It
+exits non-zero when a variable is read by code but missing from a project's
+`.env.example` — that check exists because `scripts/generate-vapid.mjs` used to
+tell operators to set `WEB_PUSH_SUBJECT` while every code path reads
+`VAPID_SUBJECT`, so the VAPID contact stayed on its default forever, and because
+the mobile template advertised roughly twenty server secrets that a native build
+would have compiled into the shipped APK.
+
+Maintenance commands (each needs the secrets from the matching `.env`):
+
+```bash
+npm run ops:scan-bots        # list accounts that look automated
+npm run ops:cleanup-bots     # delete MEETZO_CLEANUP_UIDS (dry run without --confirm)
+npm run ops:cleanup-storage  # drop R2 photos no profile references
+npm run ops:cleanup-auth     # purge Firebase Auth users for a clean release
+npm run ops:vapid            # mint a new Web Push key pair
+```
 
 ## Step 5: Configure Telegram chat bot
 
