@@ -20,11 +20,7 @@
     "audit:contract": "node tools/contract-audit.cjs",
     "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs",
     "test:quota": "npm run server:build && node tools/quota-harness.mjs",
-    "build:pages": "npm --prefix meetzo-web install && npm --prefix meetzo-web run build:static",
-    "cleanup:storage": "npm --prefix meetzo-web run cleanup:storage",
-    "cleanup:storage:confirm": "npm --prefix meetzo-web run cleanup:storage:confirm",
-    "cleanup:auth": "npm --prefix meetzo-web run cleanup:auth",
-    "cleanup:auth:confirm": "npm --prefix meetzo-web run cleanup:auth:confirm"
+    "build:pages": "npm --prefix meetzo-web install && npm --prefix meetzo-web run build:static"
   },
   "optionalDependencies": {
     "@tailwindcss/oxide-linux-x64-gnu": "4.3.0",
