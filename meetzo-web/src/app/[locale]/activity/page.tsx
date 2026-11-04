@@ -144,20 +144,27 @@ export default function ActivityPage() {
     setAcceptingUid(profile.uid);
     try {
       const result = await recordSwipe(profile.uid, "like");
+
+      // An answered like leaves the action queue either way. Matching used to
+      // `return` before this cleanup, so the card stayed on screen with its
+      // Pass/Match buttons — and came straight back on reload.
+      setLikedUids((prev) => new Set(prev).add(profile.uid));
+      setLikes((prev) => prev.filter((l) => l.fromUid !== profile.uid));
+      setSuperLikes((prev) => prev.filter((l) => l.fromUid !== profile.uid));
+
       if (result.match) {
         setMatchedProfile(profile);
         setMatchAnimation(true);
         if (myProfile && typeof myProfile.likesRemaining === "number") {
           updateStoreProfile({ likesRemaining: Math.max(0, myProfile.likesRemaining - 1) });
         }
-        const updated = await getMatches();
-        setMatches(updated);
-        setAcceptingUid(null);
-        return;
+        try {
+          const updated = await getMatches();
+          setMatches(updated);
+        } catch {
+          // The match modal is already open; the socket syncs the list next.
+        }
       }
-      setLikedUids((prev) => new Set(prev).add(profile.uid));
-      setLikes((prev) => prev.filter((l) => l.fromUid !== profile.uid));
-      setSuperLikes((prev) => prev.filter((l) => l.fromUid !== profile.uid));
       setAcceptingUid(null);
     } catch (err) {
       console.error("Accept like failed:", err);
