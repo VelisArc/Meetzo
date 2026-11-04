@@ -11,11 +11,34 @@ import crypto from "node:crypto";
 // to the web token format must be mirrored here.
 // ---------------------------------------------------------------------------
 
-const JWT_SECRET =
-  process.env.JWT_SECRET || process.env.NEXTAUTH_SECRET || "dev-secret-change-in-production";
+// The .env file that holds these lives outside git (and the VM deploy script
+// does not touch it), so a wiped or unconfigured host would silently fall back
+// to the literals below — which are public in this repo, meaning anyone could
+// mint a token for any uid, admin included. Refuse to boot in production
+// instead of guessing.
+const DEV_ACCESS_SECRET = "dev-secret-change-in-production";
+const DEV_REFRESH_SECRET = "dev-refresh-secret-change-in-production";
 
-const REFRESH_SECRET =
-  process.env.REFRESH_SECRET || process.env.NEXTAUTH_SECRET || "dev-refresh-secret-change-in-production";
+// Read the literals directly (not through a name argument) so tooling that
+// maps `process.env.X` to a config key still sees them.
+function resolveSigningSecret(configured: string, primary: string, devDefault: string): string {
+  const value = configured || process.env.NEXTAUTH_SECRET || "";
+  if (value && value !== DEV_ACCESS_SECRET && value !== DEV_REFRESH_SECRET) {
+    return value;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      `Refusing to start: ${primary} is not set. Without a real signing secret the API would ` +
+      `issue access tokens anyone could forge (the fallback value is published in this repo). ` +
+      `Set ${primary} (or REFRESH_SECRET / NEXTAUTH_SECRET) in meetzo-server/.env on this host.`
+    );
+  }
+  console.warn(`[jwt] ${primary} is not set — using the development signing secret. Never do this in production.`);
+  return devDefault;
+}
+
+const JWT_SECRET = resolveSigningSecret(process.env.JWT_SECRET || "", "JWT_SECRET", DEV_ACCESS_SECRET);
+const REFRESH_SECRET = resolveSigningSecret(process.env.REFRESH_SECRET || "", "REFRESH_SECRET", DEV_REFRESH_SECRET);
 
 export interface SessionPayload {
   uid: string;

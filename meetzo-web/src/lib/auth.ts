@@ -43,13 +43,41 @@ export interface TokenPair {
 // Configuration
 // =============================================================================
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || process.env.NEXTAUTH_SECRET || "dev-secret-change-in-production"
-);
+// These literals are public in this repository, so falling back to them on a
+// host where JWT_SECRET is missing would let anyone mint an access token for
+// any uid — admin included. On real production we fail loudly instead; a
+// preview/deploy run without secrets gets an ephemeral per-instance key, which
+// keeps the page working while staying unforgeable from the outside.
+const DEV_ACCESS_SECRET = "dev-secret-change-in-production";
+const DEV_REFRESH_SECRET = "dev-refresh-secret-change-in-production";
 
-const REFRESH_SECRET = new TextEncoder().encode(
-  process.env.REFRESH_SECRET || process.env.NEXTAUTH_SECRET || "dev-refresh-secret-change-in-production"
-);
+// Vercel builds previews with NODE_ENV=production too, so the framework flag
+// alone cannot tell a preview from the live site.
+const IS_PRODUCTION_RUNTIME = process.env.VERCEL_ENV
+  ? process.env.VERCEL_ENV === "production"
+  : process.env.NODE_ENV === "production";
+
+// The literals are read directly (not through a name argument) so tooling that
+// maps `process.env.X` to a config key still sees them.
+function resolveSigningSecret(configured: string, primary: string): string {
+  const value = configured || process.env.NEXTAUTH_SECRET || "";
+  if (value && value !== DEV_ACCESS_SECRET && value !== DEV_REFRESH_SECRET) {
+    return value;
+  }
+  if (IS_PRODUCTION_RUNTIME) {
+    throw new Error(
+      `Refusing to sign sessions: ${primary} is not set. Without a real signing secret every ` +
+      `token this app issues could be forged by anyone (the fallback value is published in the repo). ` +
+      `Add ${primary} to the Production environment variables on Vercel.`
+    );
+  }
+  console.warn(`[auth] ${primary} is not set — using an ephemeral development key for this instance`);
+  return crypto.randomBytes(32).toString("hex");
+}
+
+const JWT_SECRET = new TextEncoder().encode(resolveSigningSecret(process.env.JWT_SECRET || "", "JWT_SECRET"));
+
+const REFRESH_SECRET = new TextEncoder().encode(resolveSigningSecret(process.env.REFRESH_SECRET || "", "REFRESH_SECRET"));
 
 const ACCESS_TOKEN_EXPIRY = "15m";
 const REFRESH_TOKEN_EXPIRY = "30d";
