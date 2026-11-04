@@ -72,9 +72,16 @@ async function main() {
   // 2. The restored data must match what the live database holds right now.
   const openedRestored = new Database(restored, { readonly: true });
   const openedLive = new Database(LIVE_DB, { readonly: true });
-  const restoredProfiles = openedRestored.prepare("SELECT COUNT(*) c FROM profiles").get().c;
-  const liveProfiles = openedLive.prepare("SELECT COUNT(*) c FROM profiles").get().c;
+  const count = (db, table) => db.prepare(`SELECT COUNT(*) c FROM ${table}`).get().c;
+  const restoredProfiles = count(openedRestored, "profiles");
+  const liveProfiles = count(openedLive, "profiles");
   record("profile rows", restoredProfiles >= liveProfiles, `restored=${restoredProfiles} live=${liveProfiles}`);
+  // Chat history is in this same file. It is checked separately because the
+  // backup used to advertise a second chat database that never existed, and a
+  // drill that only counts profiles would pass on a snapshot with no messages.
+  const restoredMessages = count(openedRestored, "messages");
+  const liveMessages = count(openedLive, "messages");
+  record("message rows", restoredMessages >= liveMessages, `restored=${restoredMessages} live=${liveMessages}`);
   openedRestored.close();
   openedLive.close();
 
@@ -108,7 +115,6 @@ async function main() {
     env: {
       ...process.env,
       DB_PATH: restored,
-      CHAT_DB_PATH: path.join(dir, "chat.db"),
       PORT: PORT,
       HOST: "127.0.0.1",
       AUTO_MIGRATE: "false",

@@ -4,14 +4,14 @@
 /**
  * Meetzo production backup.
  *
- * Snapshots both SQLite databases through better-sqlite3's online backup API
+ * Snapshots the SQLite database through better-sqlite3's online backup API
  * (a cold `cp` of a WAL database can capture a half-written state) plus the
  * photo directory, verifies each snapshot actually opens and matches its
  * source, then prunes old sets. Writes a machine-readable status file so a
  * monitoring check has something to read, and exits non-zero on any failure
  * so systemd marks the unit failed instead of pretending a backup happened.
  *
- * Env: DB_PATH, CHAT_DB_PATH, PHOTOS_DIR, BACKUP_DIR, BACKUP_RETAIN_DAYS
+ * Env: DB_PATH, PHOTOS_DIR, BACKUP_DIR, BACKUP_RETAIN_DAYS
  */
 
 const fs = require("node:fs");
@@ -24,8 +24,18 @@ const BACKUP_DIR = process.env.BACKUP_DIR || "/opt/meetzo/backups";
 const RETAIN_DAYS = Math.max(3, Number(process.env.BACKUP_RETAIN_DAYS || 14));
 
 const SOURCES = [
-  { label: "meetzo", file: process.env.DB_PATH || "data/meetzo.db", table: "profiles", column: "updated_at" },
-  { label: "chat", file: process.env.CHAT_DB_PATH || "data/chat.db", table: "messages", column: "timestamp" },
+  {
+    label: "meetzo",
+    file: process.env.DB_PATH || "data/meetzo.db",
+    // Profiles, likes and chat messages all live in this one file. Verifying
+    // only the table that used to be listed would let a snapshot pass while
+    // silently missing the rest of the database, so every table that matters is
+    // checked in the copy.
+    checks: [
+      { table: "profiles", column: "updated_at" },
+      { table: "messages", column: "timestamp" },
+    ],
+  },
 ];
 
 const PHOTOS_DIR = process.env.PHOTOS_DIR || "data/photos";
@@ -113,24 +123,26 @@ function verifyDatabase(source, dest, baseline) {
     throw new Error(`integrity_check failed for ${path.basename(dest)}`);
   }
 
-  const snapCount = query(dest, `SELECT COUNT(*) AS c FROM ${source.table}`).c;
-  if (snapCount < baseline.rows) {
-    throw new Error(`${source.table} snapshot is short: baseline=${baseline.rows} snapshot=${snapCount}`);
-  }
+  const tables = source.checks.map((check, index) => {
+    const snapCount = query(dest, `SELECT COUNT(*) AS c FROM ${check.table}`).c;
+    if (snapCount < baseline[index].rows) {
+      throw new Error(`${check.table} snapshot is short: baseline=${baseline[index].rows} snapshot=${snapCount}`);
+    }
+    const snapNew = query(dest, `SELECT MAX(${check.column}) AS m FROM ${check.table}`).m;
+    if (baseline[index].newest && String(snapNew || "") < String(baseline[index].newest)) {
+      throw new Error(`${check.table} snapshot is stale: baseline=${baseline[index].newest} snapshot=${snapNew}`);
+    }
+    return { table: check.table, rows: snapCount, newest: snapNew ?? null };
+  });
 
-  const snapNew = query(dest, `SELECT MAX(${source.column}) AS m FROM ${source.table}`).m;
-  if (baseline.newest && String(snapNew || "") < String(baseline.newest)) {
-    throw new Error(`${source.table} snapshot is stale: baseline=${baseline.newest} snapshot=${snapNew}`);
-  }
-
-  return { rows: snapCount, newest: snapNew ?? null, bytes: fs.statSync(dest).size };
+  return { tables, bytes: fs.statSync(dest).size };
 }
 
 function readBaseline(source) {
-  return {
-    rows: query(source.file, `SELECT COUNT(*) AS c FROM ${source.table}`).c,
-    newest: query(source.file, `SELECT MAX(${source.column}) AS m FROM ${source.table}`).m,
-  };
+  return source.checks.map((check) => ({
+    rows: query(source.file, `SELECT COUNT(*) AS c FROM ${check.table}`).c,
+    newest: query(source.file, `SELECT MAX(${check.column}) AS m FROM ${check.table}`).m,
+  }));
 }
 
 function snapshotPhotos(stamp) {
@@ -166,6 +178,9 @@ function countFiles(dir) {
  */
 function prune() {
   const cutoff = Date.now() - RETAIN_DAYS * 86400_000;
+  // "chat-" stays in the pattern even though nothing writes one any more: the
+  // sets from the old two-database layout have to remain matchable or they sit
+  // in the backup directory forever and never count toward retention.
   const files = fs.readdirSync(BACKUP_DIR).filter((f) => /^(meetzo|chat|photos)-\d{8}-\d{6}\.(db|tar\.gz)$/.test(f));
   const doomed = [];
   for (const file of files) {
@@ -199,7 +214,8 @@ async function main() {
     const dest = path.join(BACKUP_DIR, `${source.label}-${stamp}.db`);
     await snapshotDatabase(source, dest);
     sets[source.label] = { file: dest, ...verifyDatabase(source, dest, baseline), sha256: sha256(dest) };
-    log(`${source.label}: ${sets[source.label].bytes} bytes, ${sets[source.label].rows} rows in ${source.table}`);
+    const counted = sets[source.label].tables.map((t) => `${t.table}=${t.rows}`).join(", ");
+    log(`${source.label}: ${sets[source.label].bytes} bytes, ${counted}`);
   }
 
   if (!Object.keys(sets).length) fail("no databases were found to back up", statusPath);

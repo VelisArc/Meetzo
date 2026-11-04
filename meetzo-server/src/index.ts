@@ -268,7 +268,7 @@ async function start(): Promise<void> {
   // Ensure data directories
   const fs = await import("node:fs");
   const path = await import("node:path");
-  for (const dir of [config.dataDir, config.photosDir, path.dirname(config.dbPath), path.dirname(config.chatDbPath)]) {
+  for (const dir of [config.dataDir, config.photosDir, path.dirname(config.dbPath)]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 

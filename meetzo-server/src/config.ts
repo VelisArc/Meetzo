@@ -23,7 +23,6 @@ export const config = {
 
   dataDir,
   dbPath: path.resolve(process.env.DB_PATH || path.join(dataDir, "meetzo.db")),
-  chatDbPath: path.resolve(process.env.CHAT_DB_PATH || path.join(dataDir, "chat.db")),
   photosDir: path.resolve(process.env.PHOTOS_DIR || path.join(dataDir, "photos")),
   migrationsDir: path.resolve(process.env.MIGRATIONS_DIR || "./migrations"),
 
@@ -54,7 +53,11 @@ export const config = {
 };
 
 export function ensureDataDirs(): void {
-  for (const dir of [config.dataDir, config.photosDir, path.dirname(config.dbPath), path.dirname(config.chatDbPath)]) {
+  // One database holds profiles and messages, so there is one directory to make.
+  // A chatDbPath used to be created here as well: the file was never opened by
+  // anything, but its name in the systemd unit and the backup script implied a
+  // second database that would need its own restore.
+  for (const dir of [config.dataDir, config.photosDir, path.dirname(config.dbPath)]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 }

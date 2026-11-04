@@ -172,7 +172,6 @@ async function startServer() {
       INTERNAL_PORT: String(PORT),
       DATA_DIR,
       DB_PATH,
-      CHAT_DB_PATH: path.join(DATA_DIR, "chat.db"),
       PHOTOS_DIR: path.join(DATA_DIR, "photos"),
       MIGRATIONS_DIR: path.join(serverDir, "migrations"),
       AUTO_MIGRATE: "true",

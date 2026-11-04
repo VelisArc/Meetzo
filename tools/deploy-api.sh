@@ -82,21 +82,38 @@ fi
 # ---------------------------------------------------------------- 3. the data
 # AUTO_MIGRATE=true runs migrations at boot as well; taking the copy here means
 # a bad migration can be undone without the nightly backup timer.
-say "copying live databases"
+say "copying the live database"
 mkdir -p "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-for db in meetzo.db chat.db; do
-  src="$SERVER_DIR/data/$db"
-  [ -f "$src" ] || { echo "   (no $db — skipping)"; continue; }
-  # The backup API is sqlite's own consistent snapshot; fall back to cp for a
-  # machine that has no sqlite3 binary.
+
+# One SQLite file holds profiles, matches and chat messages. Its path is read
+# from the .env the service actually uses rather than guessed, because a copy of
+# the wrong file looks exactly like a successful backup.
+DB_FILE="$(grep -E '^[[:space:]]*DB_PATH=' "$SERVER_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)"
+[ -n "$DB_FILE" ] || DB_FILE="$SERVER_DIR/data/meetzo.db"
+case "$DB_FILE" in /*) : ;; *) DB_FILE="$SERVER_DIR/$DB_FILE" ;; esac
+
+if [ -f "$DB_FILE" ]; then
+  NAME="$(basename "$DB_FILE")"
   if command -v sqlite3 >/dev/null; then
-    sqlite3 "$src" ".backup '$BACKUP_DIR/$db.$STAMP'"
+    # sqlite's own online backup: consistent while the service keeps writing.
+    sqlite3 "$DB_FILE" ".backup '$BACKUP_DIR/$NAME.$STAMP'"
+    echo "   $NAME -> $BACKUP_DIR/$NAME.$STAMP (sqlite3 .backup)"
   else
-    cp -a "$src" "$BACKUP_DIR/$db.$STAMP"
+    # A cold copy of a WAL database without its -wal is missing the newest rows,
+    # so the sidecars go with it. Install sqlite3 to get a single-file snapshot.
+    cp -a "$DB_FILE" "$BACKUP_DIR/$NAME.$STAMP"
+    for sidecar in -wal -shm; do
+      if [ -f "$DB_FILE$sidecar" ]; then
+        cp -a "$DB_FILE$sidecar" "$BACKUP_DIR/$NAME.$STAMP$sidecar"
+      fi
+    done
+    echo "   $NAME -> $BACKUP_DIR/$NAME.$STAMP (+wal/shm; install sqlite3 for a consistent snapshot)"
   fi
-  echo "   $db -> $BACKUP_DIR/$db.$STAMP"
-done
+else
+  say "no database at $DB_FILE — nothing to copy (first boot creates it)"
+fi
+
 if [ -f "$SERVER_DIR/.env" ]; then
   cp -a "$SERVER_DIR/.env" "$BACKUP_DIR/env.$STAMP"
   chmod 600 "$BACKUP_DIR/env.$STAMP"
