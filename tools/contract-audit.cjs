@@ -175,14 +175,111 @@ function walk(dir, out = []) {
   return out;
 }
 
+// Which keys does the UI actually send when it saves a profile? Answered by
+// reading the save call sites, not by pattern-matching any object that looks
+// like a payload: the previous collector grabbed `data = { … }` anywhere in a
+// file that mentioned /api/profile, so a chat notification's `url` was reported
+// as a profile field the API drops. A false failure in the audit chain is worse
+// than a missing key, because then the whole chain gets ignored.
 console.log("\n--- payload keys built by profile save call sites ---");
+
+const SAVE_CALLS = /\b(?:updateProfile|updateProfileDb|saveProfile|createProfile)\s*\(/g;
+
+function argumentsOf(src, open) {
+  const args = [];
+  let current = "";
+  let depth = 0;
+  for (let i = open + 1; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === "(" || ch === "[" || ch === "{") depth++;
+    else if (ch === ")" || ch === "]" || ch === "}") {
+      if (depth === 0) { args.push(current); return args; }
+      depth--;
+    } else if (ch === "," && depth === 0) {
+      args.push(current);
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  args.push(current);
+  return args;
+}
+
+function objectLiteralStartingAt(src, index) {
+  let depth = 0;
+  for (let i = index; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === "{") depth++;
+    else if (ch === "}") {
+      depth--;
+      if (depth === 0) return src.slice(index, i + 1);
+    }
+  }
+  return null;
+}
+
+// Keys written as `key: value`, plus shorthand `{ age, bio }`, one level deep.
+function topLevelKeys(literal) {
+  const keys = new Set();
+  let depth = 0;
+  let prev = "{";
+  for (let i = 0; i < literal.length; i++) {
+    const ch = literal[i];
+    if (ch === "{" || ch === "[" || ch === "(") { depth++; prev = ch; continue; }
+    if (ch === "}" || ch === "]" || ch === ")") { depth--; prev = ch; continue; }
+    if (ch === "," || ch === ":") { prev = ch; continue; }
+    if (/\s/.test(ch)) continue;
+    if (ch === "/" && (literal[i + 1] === "/" || literal[i + 1] === "*")) {
+      const nl = literal.indexOf("\n", i);
+      i = nl === -1 ? literal.length : nl;
+      continue;
+    }
+    if (ch === "`") {
+      // A template literal can contain anything, including braces and colons.
+      const end = literal.indexOf("`", i + 1);
+      i = end === -1 ? literal.length : end;
+      prev = "$";
+      continue;
+    }
+    if (ch === "\"" || ch === "'") {
+      const end = literal.indexOf(ch, i + 1);
+      i = end === -1 ? literal.length : end;
+      prev = "$";
+      continue;
+    }
+    if (depth !== 1 || !/[A-Za-z_$]/.test(ch)) { prev = ch; continue; }
+    const word = literal.slice(i).match(/^[A-Za-z_$][A-Za-z0-9_$]*/)[0];
+    const rest = literal.slice(i + word.length);
+    const asKey = /^\s*:/.test(rest) && prev !== "$";
+    const shorthand = (prev === "{" || prev === ",") && !/^\s*[=!]/.test(rest);
+    if (asKey || shorthand) keys.add(word);
+    i += word.length - 1;
+    prev = asKey ? ":" : "$";
+  }
+  return keys;
+}
+
 const seen = new Set();
 for (const app of ["meetzo-web/src", "meetzo-mobile/src"]) {
   for (const f of walk(app)) {
-    const src = fs.readFileSync(f, "utf8");
-    if (!/saveProfile|\/api\/profile/.test(src)) continue;
-    for (const m of src.matchAll(/\b(?:payload|data|body|updates)\s*[:=]\s*\{([\s\S]{0,900}?)\}/g)) {
-      for (const k of m[1].matchAll(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,:]/gm)) seen.add(k[1]);
+    const src = fs.readFileSync(f, "utf8").replace(/^[ \t]*\/\/.*$/gm, "");
+    for (const call of src.matchAll(SAVE_CALLS)) {
+      const open = call.index + call[0].length - 1;
+      const args = argumentsOf(src, open);
+      const payload = (args[args.length - 1] || "").trim();
+      if (payload.startsWith("{")) {
+        const literal = objectLiteralStartingAt(payload, 0);
+        if (literal) for (const k of topLevelKeys(literal)) seen.add(k);
+        continue;
+      }
+      // Passed by name: `const updates = { … }; updateProfile(uid, updates)`.
+      const name = payload.match(/^[A-Za-z_$][A-Za-z0-9_$]*$/)?.[0];
+      if (!name) continue;
+      const decl = new RegExp(`\\b(?:const|let|var)\\s+${name}\\s*(?::[^=]+)?=\\s*\\{`).exec(src);
+      if (!decl) continue;
+      const literal = objectLiteralStartingAt(src, decl.index + decl[0].length - 1);
+      if (literal) for (const k of topLevelKeys(literal)) seen.add(k);
     }
   }
 }
