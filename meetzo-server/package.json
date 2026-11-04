@@ -14,7 +14,8 @@
     "typecheck": "node --max-old-space-size=512 ./node_modules/typescript/bin/tsc --noEmit",
     "migrate": "tsx scripts/migrate.ts",
     "migrate:prod": "node dist/migrate.mjs",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "backup": "node scripts/backup.cjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.6",
