@@ -197,6 +197,49 @@ iOS additionally needs `GoogleService-Info.plist` in
 `meetzo-mobile/ios/App/App/` (not in the repo yet) and an APNs key uploaded
 under Cloud Messaging → Apple app configuration.
 
+### Current state of the Meetzo-Exclusive project
+
+Already done through the Firebase Management API (no console click needed):
+
+- Android app registered: package `online.meetzo.app`,
+  app id `1:167471672911:android:8a0d508c04d01ef0e8043a`
+- `meetzo-mobile/android/app/google-services.json` replaced with the config that
+  project generated (the previous `meetzo-21573` file is in git history)
+- VM `FIREBASE_SERVICE_ACCOUNT` points at the same project, and the API logs
+  `Firebase projects: meetzo-exclusive` on boot (`GET /internal/config` with
+  `x-internal-secret` reports it too)
+
+Still only possible in the console, and required before a release build:
+
+1. **Authentication → Sign-in method → Google → Enable.** No service account can
+   do this: the Identity Platform API answers 404 for it.
+2. **Project settings → Your Android app → add SHA-1 and SHA-256** of the Play
+   App Signing certificate (Play Console → Release → Setup → App integrity),
+   otherwise Google sign-in fails on the store build even with the provider on.
+3. Existing installs keep `meetzo-21573` tokens until they update; put that
+   project's service account into `FIREBASE_SERVICE_ACCOUNT_EXTRA` so their
+   Google sign-in and notifications keep working in the meantime.
+
+## Step 7: RevenueCat (Play Store / App Store purchases)
+
+Without this, a store purchase moves money and grants nothing.
+
+1. RevenueCat dashboard → project → **Webhooks → App events**, URL:
+   `https://api.meetzo.online/api/billing/revenuecat/webhook`, copy the secret.
+2. On the VM `.env`:
+   ```bash
+   REVENUECAT_WEBHOOK_SECRET=<that secret>
+   REVENUECAT_PLANS={"meetzo_premium_monthly":"premium_monthly","meetzo_premium_yearly":"premium_yearly"}
+   ```
+   Keys are RevenueCat product identifiers, values are plan ids from
+   `meetzo-server/src/shared/billingPlans.ts`. An unmapped product is
+   acknowledged and logged, never retried forever.
+3. The app must set the RevenueCat `appUserID` to the Meetzo uid, or events
+   arrive for a user the API cannot find (they are logged and skipped).
+4. `curl -X POST https://api.meetzo.online/api/billing/revenuecat/webhook` with
+   no signature returns `503` when unconfigured and `401` when configured —
+   either way it proves the route is reachable without a session.
+
 ## Rollback
 
 If realtime issues appear after a deploy:
@@ -220,6 +263,9 @@ Release-ready:
 Not release-ready:
 
 - iOS (no `GoogleService-Info.plist`, no APNs key)
-- Play Store billing: purchases are granted only by the Razorpay webhook; there
-  is no RevenueCat endpoint on the API yet, so store purchases grant nothing
+- Store billing end-to-end: the RevenueCat webhook exists and is verified, but no
+  `REVENUECAT_PLANS` mapping or webhook secret is configured yet, so Play
+  purchases are still acknowledged and ignored
+- Google sign-in on a Meetzo-Exclusive build: the Android app is registered, but
+  the provider is not enabled and no signing-certificate SHA keys are added
 - Any Cloudflare Workers deployment — retired; `meetzo-server` is the backend
