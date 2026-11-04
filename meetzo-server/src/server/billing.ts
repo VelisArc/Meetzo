@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import Razorpay from "razorpay";
 import type { Context, Hono } from "hono";
-import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { getDB, checkRateLimit, json, err, clientIp, type AppVariables } from "./env.js";
 import { PLANS_BY_ID, isValidPlanId } from "../shared/billingPlans.js";
 import { validateCoupon, calculateDiscountedAmount } from "../shared/coupons.js";
 
@@ -419,6 +419,11 @@ export async function handleValidateCoupon(c: AppContext): Promise<Response> {
   const planId = (body?.planId || "").trim();
 
   if (!code) return err("Please provide a coupon code.", 400, origin);
+
+  // Public endpoint: without a ceiling this is a free oracle for guessing
+  // which promotional codes are live.
+  const rl = await checkRateLimit(getDB(), `coupon:${clientIp(c)}`, 30, 10 * 60_000, false);
+  if (!rl.allowed) return err("Too many coupon attempts. Please try again in a few minutes.", 429, origin);
 
   const plan = planId ? PLANS_BY_ID[planId] : undefined;
   const result = validateCoupon(code, plan?.type, plan?.amount);

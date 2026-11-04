@@ -179,6 +179,22 @@ export const injectInternalSecret: MiddlewareHandler<{ Variables: AppVariables }
   await next();
 };
 
+/**
+ * Best-effort client IP for anonymous abuse limits. Cloudflare and most
+ * reverse proxies put the original client first in `x-forwarded-for`; the VM
+ * sits behind Cloudflare with self-signed TLS, so this is the only usable
+ * signal. Values come from a header and must never be trusted for anything
+ * security-decisive — only for grouping a rate-limit bucket.
+ */
+export function clientIp(c: { req: { header(name: string): string | undefined } }): string {
+  const forwarded = c.req.header("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first && first.length <= 64) return first;
+  }
+  return c.req.header("cf-connecting-ip") || c.req.header("true-client-ip") || "unknown";
+}
+
 // Rate limit (local in-memory fallback)
 const localRl = new Map<string, { count: number; resetAt: number }>();
 let lastRlCleanup = 0;

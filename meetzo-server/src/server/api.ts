@@ -2,7 +2,7 @@ import { Context } from "hono";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal } from "./env.js";
+import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { config } from "../config.js";
 import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 
@@ -20,6 +20,24 @@ type AppContext = Context<{
 function getAuthUser(c: AppContext): { uid: string; email?: string } | null {
   // Set by requireUser middleware
   return c.get("user") || null;
+}
+
+/**
+ * Shared abuse guard for write endpoints that had no limit at all. Returns a
+ * ready-to-send 429 when the bucket is full, or null to continue. Limits are
+ * kept generous for real users and tight where the cost of junk rows is high.
+ */
+async function enforceLimit(
+  scope: string,
+  identity: string,
+  max: number,
+  windowMs: number,
+  origin: string | null,
+  message = "Too many requests. Please slow down.",
+): Promise<Response | null> {
+  const rl = await checkRateLimit(getDB(), `${scope}:${identity}`, max, windowMs, false);
+  if (rl.allowed) return null;
+  return err(message, 429, origin);
 }
 
 function parseJsonArray(val: string | null): string[] {
@@ -1181,6 +1199,9 @@ export async function handleReferralApply(c: AppContext): Promise<Response> {
   const code = body.code?.trim().toUpperCase();
   if (!code) return c.json({ error: "Code required" }, 400, corsHeaders(origin));
 
+  const limited = await enforceLimit("referral", auth.uid, 20, 24 * 3600_000, origin, "Too many attempts. Please try again later.");
+  if (limited) return limited;
+
   const existing = await db.prepare("SELECT referred_by FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referred_by: string | null }>();
   if (existing?.referred_by) return c.json({ error: "Already applied a referral code" }, 400, corsHeaders(origin));
 
@@ -1287,6 +1308,9 @@ export async function handleProfileView(c: AppContext): Promise<Response> {
   const targetUid = body.targetUid;
   if (!targetUid || targetUid === auth.uid) return c.json({ error: "Invalid target" }, 400, corsHeaders(origin));
 
+  const limited = await enforceLimit("profile-view", auth.uid, 600, 3600_000, origin);
+  if (limited) return limited;
+
   await db.prepare(`
     INSERT OR REPLACE INTO profile_views (viewer_uid, target_uid, viewed_at)
     VALUES (?, ?, ?)
@@ -1332,6 +1356,9 @@ export async function handleReport(c: AppContext): Promise<Response> {
   if (!auth) return c.json({ error: "Unauthorized" }, 401);
 
   const origin = c.req.header("origin");
+  const limited = await enforceLimit("report", auth.uid, 20, 24 * 3600_000, origin, "Too many reports today. Please try again tomorrow.");
+  if (limited) return limited;
+
   const db = getDB();
 
   const body = await c.req.json().catch(() => ({})) as {
@@ -1374,6 +1401,16 @@ export async function handleAppeal(c: AppContext): Promise<Response> {
   // The endpoint used to return `{ ok: true }` without persisting anything, so
   // no appeal ever reached the admin console.
   const email = auth?.email || body.email?.trim().slice(0, 320) || "unknown";
+
+  // Anonymous and unlimited until now: anyone could POST here forever and grow
+  // the appeals table without a single account.
+  if (!auth) {
+    const ipLimit = await enforceLimit("appeal-ip", clientIp(c), 8, 6 * 3600_000, origin, "Too many appeals from this network. Please try again later.");
+    if (ipLimit) return ipLimit;
+    const emailLimit = await enforceLimit("appeal-email", email, 5, 24 * 3600_000, origin, "Too many appeals for this address. Please try again tomorrow.");
+    if (emailLimit) return emailLimit;
+  }
+
   const db = getDB();
   await db.prepare(`
     INSERT INTO appeals (id, uid, email, reason, details, status, created_at, updated_at)
@@ -1480,6 +1517,9 @@ export async function handleFeedback(c: AppContext): Promise<Response> {
     category?: string;
   };
   if (!body.message || !body.message.trim()) return c.json({ error: "Message required" }, 400, corsHeaders(origin));
+
+  const limited = await enforceLimit("feedback", auth?.uid || clientIp(c), 10, 24 * 3600_000, origin, "Too many messages today. Please try again tomorrow.");
+  if (limited) return limited;
 
   const subject = (body.subject || body.category || "Feedback").trim().slice(0, 200);
   const db = getDB();
