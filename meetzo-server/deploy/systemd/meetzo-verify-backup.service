@@ -1,5 +1,7 @@
 [Unit]
 Description=Meetzo restore drill against the newest backup
+# A drill that cannot run is exactly when an alert matters most.
+OnFailure=meetzo-alert@meetzo-verify-backup.service
 
 [Service]
 Type=oneshot

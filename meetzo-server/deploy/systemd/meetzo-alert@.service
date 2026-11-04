@@ -1,0 +1,17 @@
+[Unit]
+# Alerting for a failed oneshot. Instantiated with the unit that failed:
+#   OnFailure=meetzo-alert@meetzo-backup.service
+# so %i expands to "meetzo-backup" and the message says which job broke.
+Description=Meetzo operations alert for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/meetzo/repo/meetzo-server
+Environment=BACKUP_DIR=/opt/meetzo/backups
+ExecStart=/usr/bin/node scripts/alert.cjs --unit=%i.service
+Nice=5
+NoNewPrivileges=true
+PrivateTmp=true

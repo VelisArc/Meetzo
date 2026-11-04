@@ -1,6 +1,10 @@
 [Unit]
 Description=Meetzo Server Backend
 After=network.target
+# A restart loop that never recovers is invisible from the outside; this makes
+# the unit reach a failed state loudly. #meetzo-alert@.service suppresses
+# repeats for six hours, so flapping cannot flood the inbox.
+OnFailure=meetzo-alert@meetzo.service
 
 [Service]
 Type=simple

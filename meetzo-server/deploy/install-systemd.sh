@@ -15,6 +15,9 @@ UNITS=(
   meetzo-backup.timer
   meetzo-verify-backup.service
   meetzo-verify-backup.timer
+  # Template instantiated by the three units above through OnFailure=; it mails
+  # (and Telegrams, once a chat id is set) whoever owns ADMIN_UIDS.
+  "meetzo-alert@.service"
 )
 
 if [ ! -d "$UNIT_DIR" ]; then
@@ -38,3 +41,4 @@ echo
 echo "Run a backup immediately:   sudo systemctl start meetzo-backup.service"
 echo "Run a restore drill:        sudo systemctl start meetzo-verify-backup.service"
 echo "Inspect the last result:    cat /opt/meetzo/backups/last-status.json"
+echo "Send a test alert:          sudo -u ubuntu systemctl start meetzo-alert@meetzo-backup.service"

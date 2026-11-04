@@ -1,6 +1,9 @@
 [Unit]
 Description=Meetzo verified database and photo backup
 Wants=network-online.target
+# A backup that fails quietly is a backup that does not exist: the retention
+# sweep prunes the older sets regardless, so the failure has to be announced.
+OnFailure=meetzo-alert@meetzo-backup.service
 
 [Service]
 Type=oneshot
