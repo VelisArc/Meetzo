@@ -1,0 +1,12 @@
+[Unit]
+Description=Meetzo restore drill against the newest backup
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/meetzo/repo/meetzo-server
+Environment=BACKUP_DIR=/opt/meetzo/backups
+Environment=RESTORE_DRILL_PORT=8099
+ExecStart=/usr/bin/node scripts/verify-backup.cjs
+NoNewPrivileges=true
+PrivateTmp=true

@@ -1,0 +1,15 @@
+[Unit]
+Description=Meetzo verified database and photo backup
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/meetzo/repo/meetzo-server
+Environment=BACKUP_DIR=/opt/meetzo/backups
+Environment=BACKUP_RETAIN_DAYS=14
+ExecStart=/usr/bin/node scripts/backup.cjs
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true

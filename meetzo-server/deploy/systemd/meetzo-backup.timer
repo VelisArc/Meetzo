@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Meetzo backup
+
+[Timer]
+OnCalendar=*-*-* 01:40:00 UTC
+RandomizedDelaySec=900
+Persistent=true
+Unit=meetzo-backup.service
+
+[Install]
+WantedBy=timers.target

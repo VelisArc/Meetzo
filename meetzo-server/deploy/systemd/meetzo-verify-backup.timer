@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly Meetzo restore drill
+
+[Timer]
+OnCalendar=Sun *-*-* 02:25:00 UTC
+RandomizedDelaySec=600
+Persistent=true
+Unit=meetzo-verify-backup.service
+
+[Install]
+WantedBy=timers.target

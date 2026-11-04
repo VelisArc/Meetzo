@@ -1,0 +1,25 @@
+[Unit]
+Description=Meetzo Server Backend
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/meetzo/repo/meetzo-server
+Environment=NODE_ENV=production
+Environment=PORT=8080
+Environment=HOST=127.0.0.1
+Environment=PUBLIC_API_URL=https://api.meetzo.online
+Environment=PUBLIC_SOCKET_URL=wss://api.meetzo.online/chat
+Environment=DATA_DIR=/opt/meetzo/repo/meetzo-server/data
+Environment=DB_PATH=/opt/meetzo/repo/meetzo-server/data/meetzo.db
+Environment=CHAT_DB_PATH=/opt/meetzo/repo/meetzo-server/data/chat.db
+Environment=PHOTOS_DIR=/opt/meetzo/repo/meetzo-server/data/photos
+Environment=AUTO_MIGRATE=true
+ExecStart=/usr/bin/node dist/index.mjs
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
