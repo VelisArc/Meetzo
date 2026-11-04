@@ -136,6 +136,9 @@ const PUBLIC_API_PATHS = new Set([
   // Razorpay calls the webhook server-to-server (verified by signature only)
   // and coupon validation is safe to expose without a session.
   "/api/billing/webhook",
+  // RevenueCat posts store events server-to-server, authenticated by the
+  // HMAC in X-RevenueCat-Webhook-Signature — there is no user session here.
+  "/api/billing/revenuecat/webhook",
   "/api/billing/validate-coupon",
   // Telegram authenticates with x-telegram-bot-api-secret-token instead.
   "/api/telegram/webhook",

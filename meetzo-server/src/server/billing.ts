@@ -4,7 +4,7 @@ import type { Context, Hono } from "hono";
 import { getDB, checkRateLimit, json, err, clientIp, type AppVariables } from "./env.js";
 import { PLANS_BY_ID, isValidPlanId } from "../shared/billingPlans.js";
 import { validateCoupon, calculateDiscountedAmount } from "../shared/coupons.js";
-import { PREMIUM_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+import { FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 
 // ---------------------------------------------------------------------------
 // Razorpay billing on the VM.
@@ -645,9 +645,275 @@ export async function handleBillingWebhook(c: AppContext): Promise<Response> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// RevenueCat (Google Play / App Store) webhook
+//
+// The mobile app sells premium through RevenueCat, but until now nothing on the
+// API consumed those events: a Play purchase moved money and granted no
+// entitlement. This route is the missing link — same plan catalogue, same
+// ledger, same activation logic as the Razorpay path.
+//
+// Contract (RevenueCat server webhook):
+//   POST { "event": { id, type, app_user_id, product_identifier,
+//                     expiration_date | expiration_at_ms, price, currency,
+//                     environment, ... } }
+//   Header  X-RevenueCat-Webhook-Signature: v1=<hex hmac-sha256 of the raw body>
+// Secret  REVENUECAT_WEBHOOK_SECRET (project settings → Webhooks → Integrate)
+// Mapping REVENUECAT_PLANS maps the store product id to a Meetzo plan id, e.g.
+//   {"meetzo_premium_monthly":"premium_monthly","meetzo_boost_pack":"boost_pack"}
+// Without a mapping the event is acknowledged and ignored, so RevenueCat does
+// not retry forever while the catalogue is being worked out.
+// ---------------------------------------------------------------------------
+
+const RC_SECRET = process.env.REVENUECAT_WEBHOOK_SECRET || "";
+const RC_ALLOW_SANDBOX = process.env.REVENUECAT_ALLOW_SANDBOX === "true";
+
+interface RevenueCatEventBody {
+  id?: string;
+  type?: string;
+  app_user_id?: string;
+  original_app_user_id?: string;
+  product_identifier?: string;
+  environment?: string;
+  price?: number;
+  currency?: string;
+  expiration_date?: string;
+  expiration_at_ms?: number;
+  purchase_date_ms?: number;
+  is_restor?: boolean;
+}
+
+const RC_GRANTING_EVENTS = new Set([
+  "INITIAL_PURCHASE",
+  "RENEWAL",
+  "NON_RENEWING_PURCHASE",
+  "PRODUCT_PURCHASE",
+  "RECURRING_PURCHASE",
+  "TRIAL_STARTED",
+  "CUSTOMER_INFO_UPDATE",
+]);
+
+const RC_REVOKING_EVENTS = new Set(["EXPIRATION", "REFUND"]);
+
+function rcPlanMap(): Record<string, string> {
+  const raw = (process.env.REVENUECAT_PLANS || "").trim();
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, string | { planId?: string }>;
+    const out: Record<string, string> = {};
+    for (const [product, value] of Object.entries(parsed)) {
+      const planId = typeof value === "string" ? value : value?.planId;
+      if (planId) out[product] = planId;
+    }
+    return out;
+  } catch {
+    // Also accept the compact "store_product:plan_id,other:plan" form.
+    const out: Record<string, string> = {};
+    for (const pair of raw.split(",")) {
+      const [product, planId] = pair.split(":").map((s) => s.trim());
+      if (product && planId) out[product] = planId;
+    }
+    return out;
+  }
+}
+
+function verifyRevenueCatSignature(rawBody: string, header: string): boolean {
+  if (!RC_SECRET) return false;
+  const provided = (header || "").replace(/^v1=/, "").trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(provided)) return false;
+  const expected = crypto.createHmac("sha256", RC_SECRET).update(rawBody, "utf8").digest("hex");
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(provided, "hex");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function rcExpiryIso(event: RevenueCatEventBody): string | null {
+  if (typeof event.expiration_at_ms === "number" && event.expiration_at_ms > 0) {
+    return new Date(event.expiration_at_ms).toISOString();
+  }
+  if (event.expiration_date) {
+    const parsed = new Date(event.expiration_date);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return null;
+}
+
+/**
+ * Ledger row keyed by the RevenueCat event id. recordPayment() builds its own
+ * id from the Razorpay order, which would never collide with the id this
+ * webhook deduplicates on, so store events get their own insert.
+ */
+async function rcLedger(
+  id: string,
+  input: { uid: string; productId: string; planId: string; amount: number; currency: string; status: string },
+): Promise<void> {
+  const now = new Date().toISOString();
+  await getDB()
+    .prepare(
+      `INSERT INTO payments
+         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at)
+       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         status = excluded.status,
+         plan_id = excluded.plan_id,
+         plan_name = excluded.plan_name`
+    )
+    .bind(
+      id,
+      input.uid,
+      `rc:${input.productId}`,
+      input.amount,
+      input.currency || "USD",
+      input.planId,
+      input.productId || input.planId,
+      input.status,
+      now,
+      input.status === "captured" ? now : null,
+    )
+    .run();
+}
+
+export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin") || null;
+
+  if (!RC_SECRET) {
+    console.warn("[revenuecat] webhook called but REVENUECAT_WEBHOOK_SECRET is not set");
+    return err("RevenueCat billing is not configured on the server.", 503, origin);
+  }
+
+  const rawBody = await c.req.text();
+  if (!verifyRevenueCatSignature(rawBody, c.req.header("x-revenuecat-webhook-signature") || "")) {
+    return err("Invalid webhook signature", 401, origin);
+  }
+
+  let payload: { event?: RevenueCatEventBody };
+  try {
+    payload = JSON.parse(rawBody) as { event?: RevenueCatEventBody };
+  } catch {
+    return json({ ok: true });
+  }
+
+  const event = payload.event || {};
+  const uid = (event.app_user_id || event.original_app_user_id || "").trim();
+  const type = (event.type || "").toUpperCase();
+
+  if (!uid || !type) return json({ ok: true });
+
+  if (event.environment === "Sandbox" && !RC_ALLOW_SANDBOX) {
+    return json({ ok: true, skipped: "sandbox" });
+  }
+
+  // RevenueCat retries a non-2xx delivery, so the event id is the ledger key:
+  // the second delivery of the same event must not double-grant anything.
+  const ledgerId = `rc_${event.id || `${type}_${uid}`}`;
+  const db = getDB();
+  const seen = await db.prepare("SELECT 1 AS ok FROM payments WHERE id = ?").bind(ledgerId).first<{ ok: number }>();
+  if (seen && !RC_REVOKING_EVENTS.has(type)) {
+    return json({ ok: true, skipped: "already_processed" });
+  }
+
+  const product = (event.product_identifier || "").trim();
+  const planId = rcPlanMap()[product] || "";
+
+  try {
+    if (RC_GRANTING_EVENTS.has(type)) {
+      if (!planId || !PLANS_BY_ID[planId]) {
+        console.warn("[revenuecat] no plan mapping for product", { product, uid, type, ledgerId });
+        return json({ ok: true, skipped: "unmapped_product", product });
+      }
+      const profile = await db
+        .prepare("SELECT uid, premium_expires_at FROM profiles WHERE uid = ?")
+        .bind(uid)
+        .first<{ uid: string; premium_expires_at: string | null }>();
+      if (!profile) {
+        console.warn("[revenuecat] purchase for an unknown uid", { uid, product, ledgerId });
+        return json({ ok: true, skipped: "unknown_uid" });
+      }
+      const previousExpiry = profile.premium_expires_at || "";
+
+      await applyPlan(uid, planId, ledgerId);
+
+      // The store owns this subscription's term, so its expiry wins over the
+      // catalogue's placeholder duration that applyPlan just added (a two-day
+      // trial must not silently become thirty days). It is still floored at the
+      // expiry the subscriber already had, because that may have been paid for
+      // through Razorpay on the web and no webhook here is allowed to shorten
+      // somebody's paid access.
+      const expiry = rcExpiryIso(event);
+      if (expiry) {
+        const targetIso = previousExpiry && new Date(previousExpiry).getTime() > new Date(expiry).getTime()
+          ? previousExpiry
+          : expiry;
+        await db
+          .prepare("UPDATE profiles SET premium_expires_at = ?, premium_status = 'active' WHERE uid = ?")
+          .bind(targetIso, uid)
+          .run();
+      }
+
+      await rcLedger(ledgerId, {
+        uid,
+        productId: product,
+        planId,
+        amount: Math.round(Number(event.price || 0) * 100),
+        currency: event.currency || "USD",
+        status: "captured",
+      });
+      return json({ ok: true, granted: planId, uid });
+    }
+
+    if (RC_REVOKING_EVENTS.has(type)) {
+      const expiry = rcExpiryIso(event);
+      if (type === "EXPIRATION" && expiry && new Date(expiry).getTime() > Date.now()) {
+        // Renewed already; this expiration event is stale.
+        return json({ ok: true, skipped: "expiry_in_future" });
+      }
+      // Back on the free plan, with the free daily allowance — the same
+      // semantics as the API's internal deactivation, so web and store agree.
+      await db
+        .prepare(
+          `UPDATE profiles
+              SET plan_tier = 'free', premium_status = 'inactive', premium_expires_at = NULL,
+                  likes_remaining = ?, boost_active = 0, updated_at = ?
+            WHERE uid = ?`
+        )
+        .bind(FREE_DAILY_LIKES, new Date().toISOString(), uid)
+        .run();
+      await rcLedger(ledgerId, {
+        uid,
+        productId: product,
+        planId: planId || product,
+        amount: 0,
+        currency: event.currency || "USD",
+        status: type === "REFUND" ? "refunded" : "expired",
+      });
+      return json({ ok: true, revoked: type, uid });
+    }
+
+    if (type === "CANCELLATION") {
+      // Auto-renew off: access continues until the paid term ends, so nothing
+      // changes here beyond the ledger row.
+      await rcLedger(ledgerId, {
+        uid,
+        productId: product,
+        planId: planId || product,
+        amount: 0,
+        currency: event.currency || "USD",
+        status: "cancelled",
+      });
+      return json({ ok: true, noted: "cancellation" });
+    }
+
+    return json({ ok: true, ignored: type });
+  } catch (e) {
+    console.error("[revenuecat] webhook handling failed:", e instanceof Error ? e.message : e);
+    return err("RevenueCat webhook handling failed", 500, origin);
+  }
+}
+
 export function registerBillingRoutes(app: Hono<{ Variables: AppVariables }>): void {
   app.post("/api/billing/create-order", handleCreateOrder);
   app.post("/api/billing/verify-payment", handleVerifyPayment);
   app.post("/api/billing/validate-coupon", handleValidateCoupon);
   app.post("/api/billing/webhook", handleBillingWebhook);
+  app.post("/api/billing/revenuecat/webhook", handleRevenueCatWebhook);
 }
