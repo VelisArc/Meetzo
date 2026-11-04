@@ -53,10 +53,13 @@ app.use("*", cors({
   credentials: true,
 }));
 
-// Health check (public)
-app.get("/health", (c) => c.json({ ok: true, service: "meetzo-api", version: "2.19.0" }));
-app.get("/api/health", (c) => c.json({ ok: true, service: "meetzo-api", version: "2.19.0" }));
-app.get("/", (c) => c.json({ ok: true, service: "meetzo-api", version: "2.19.0" }));
+// Health check (public). The version must come from the environment: a
+// hard-coded string turns the endpoint that decides whether a deploy landed
+// into a permanent lie.
+const SERVICE_VERSION = process.env.APP_VERSION || "unknown";
+app.get("/health", (c) => c.json({ ok: true, service: "meetzo-api", version: SERVICE_VERSION }));
+app.get("/api/health", (c) => c.json({ ok: true, service: "meetzo-api", version: SERVICE_VERSION }));
+app.get("/", (c) => c.json({ ok: true, service: "meetzo-api", version: SERVICE_VERSION }));
 
 // Static files for photos (public read)
 app.get("/photos/*", handlePhotoServe);
