@@ -153,3 +153,47 @@ export async function restoreNativePurchases(): Promise<NativeIapResult> {
     };
   }
 }
+
+/** The package name Play's subscription page needs; read from the native app
+ *  when possible so a renamed applicationId cannot strand this link. */
+const PLAY_PACKAGE = "online.meetzo.app";
+
+/**
+ * Opens the store's own subscription page — where Play puts the real
+ * "Cancel subscription" button.
+ *
+ * Google requires that a paying user can review and cancel a subscription from
+ * inside the app, and the app is not allowed to build its own cancel flow for
+ * Play-billed items: the billing relationship belongs to the store. So this
+ * hands the user to Play (iOS: App Store subscriptions). Returns false when the
+ * in-app browser could not open, and the caller shows nothing rather than a
+ * dead button.
+ */
+export async function openStoreSubscriptionManagement(): Promise<boolean> {
+  if (!isNativeStore()) return false;
+  const ios = Capacitor.getPlatform() === "ios";
+  let url = ios
+    ? "https://apps.apple.com/account/subscriptions"
+    : `https://play.google.com/store/account/subscriptions?package=${PLAY_PACKAGE}`;
+  if (!ios) {
+    try {
+      const { App } = await import("@capacitor/app");
+      const info = await App.getInfo();
+      // Capacitor's AppInfo calls the package `id` (not applicationId, which is
+      // the Gradle name for the same string).
+      if (info?.id) {
+        url = `https://play.google.com/store/account/subscriptions?package=${encodeURIComponent(info.id)}`;
+      }
+    } catch {
+      /* keep the constant */
+    }
+  }
+  try {
+    const { Browser } = await import("@capacitor/browser");
+    await Browser.open({ url });
+    return true;
+  } catch (err) {
+    console.warn("[iap] could not open the store subscription page:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}

@@ -445,6 +445,7 @@
     "weeklySuperLikesDesc": "5 VIP-суперлайков, обновляются каждую неделю",
     "storeBilling": "Безопасная оплата через Google Play / App Store.",
     "restorePurchases": "Восстановить покупки",
+    "manageSubscription": "Управление подпиской",
     "storePending": "Покупка получена. Активация может занять некоторое время."
   },
   "auth": {

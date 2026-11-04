@@ -445,6 +445,7 @@
     "weeklySuperLikesDesc": "5 Super Likes VIP renouvelés chaque semaine",
     "storeBilling": "Facturation sécurisée via Google Play / App Store.",
     "restorePurchases": "Restaurer les achats",
+    "manageSubscription": "Gérer l’abonnement",
     "storePending": "Achat reçu. L'activation peut prendre un instant."
   },
   "auth": {

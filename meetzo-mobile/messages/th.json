@@ -445,6 +445,7 @@
     "weeklySuperLikesDesc": "5 ซูเปอร์ไลก์ VIP ที่รีเฟรชทุกสัปดาห์",
     "storeBilling": "ชำระเงินอย่างปลอดภัยผ่าน Google Play / App Store",
     "restorePurchases": "กู้คืนการซื้อ",
+    "manageSubscription": "จัดการการสมัครสมาชิก",
     "storePending": "ได้รับการซื้อแล้ว อาจใช้เวลาสักครู่ในการเปิดใช้งาน"
   },
   "auth": {

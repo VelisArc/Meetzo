@@ -9,7 +9,7 @@ import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
-import { configureNativeIap, isNativeIapConfigured, purchaseNativePlan, restoreNativePurchases } from "@/lib/iap";
+import { configureNativeIap, isNativeIapConfigured, openStoreSubscriptionManagement, purchaseNativePlan, restoreNativePurchases } from "@/lib/iap";
 
 interface RazorpayInstance {
   open: () => void;
@@ -657,6 +657,20 @@ export default function PremiumPage() {
             className="mt-3 mx-auto block text-xs font-semibold text-primary-muted underline underline-offset-2 hover:text-primary"
           >
             {t("restorePurchases")}
+          </button>
+        )}
+
+        {/* Google requires a paying user to review and cancel a Play-billed
+            subscription from inside the app, and the cancel button itself only
+            exists on Play's own page — so this hands off there. No error state:
+            if the store page cannot open, nothing worse happened than a link
+            not working, and "payment failed" would be a lie. */}
+        {nativeStoreActive && (
+          <button
+            onClick={() => { void openStoreSubscriptionManagement(); }}
+            className="mt-2 mx-auto block text-xs font-semibold text-primary-muted underline underline-offset-2 hover:text-primary"
+          >
+            {t("manageSubscription")}
           </button>
         )}
 

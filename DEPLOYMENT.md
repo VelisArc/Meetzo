@@ -309,16 +309,26 @@ Still only possible in the console, and required before a release build:
 
 Without this, a store purchase moves money and grants nothing.
 
-1. RevenueCat dashboard → project → **Webhooks → App events**, URL:
-   `https://api.meetzo.online/api/billing/revenuecat/webhook`, copy the secret.
+1. RevenueCat dashboard → **Integrations → Webhooks** → create a webhook:
+   URL `https://api.meetzo.online/api/billing/revenuecat/webhook` (the `/webhook`
+   suffix is part of the route — `/api/billing/revenuecat` is not registered),
+   events **All events**, environment **Both** (sandbox events are what let a
+   Play test purchase grant anything), and the secret in **Authorization header
+   value**. Saving makes RevenueCat deliver a `PING`; the API answers it `200`
+   when the two secrets agree, which is the fastest end-to-end proof.
 2. On the VM `.env`:
    ```bash
    REVENUECAT_WEBHOOK_SECRET=<that secret>
-   REVENUECAT_PLANS={"meetzo_premium_monthly":"premium_monthly","meetzo_premium_yearly":"premium_yearly"}
+   REVENUECAT_PLANS={"premium_weekly":"premium_weekly","premium_monthly":"premium_monthly","premium_yearly":"premium_yearly"}
+   REVENUECAT_ALLOW_SANDBOX=true    # only while testing; false once real purchases exist
    ```
    Keys are RevenueCat product identifiers, values are plan ids from
-   `meetzo-server/src/shared/billingPlans.ts`. An unmapped product is
-   acknowledged and logged, never retried forever.
+   `meetzo-server/src/shared/billingPlans.ts`. **Keep the key identical to the
+   plan id**: the app picks its package with `product.identifier === planId`
+   (`meetzo-mobile/src/lib/iap.ts`), so a store id like `meetzo_premium_monthly`
+   would show "This plan is not available in the store yet" while still being
+   mapped server-side. An unmapped product is acknowledged and logged, never
+   retried forever.
    The endpoint accepts either authentication RevenueCat can send: the HMAC
    header `X-RevenueCat-Webhook-Signature: v1=<hex>` or the legacy
    `Authorization: Bearer <secret>`.
@@ -335,6 +345,47 @@ Without this, a store purchase moves money and grants nothing.
 4. `curl -X POST https://api.meetzo.online/api/billing/revenuecat/webhook` with
    no signature returns `503` when unconfigured and `401` when configured —
    either way it proves the route is reachable without a session.
+
+### Current state of Play Billing (2026-11-04)
+
+**Done and verified:** RevenueCat project `Meetzo` with app `Meetzo Android`
+(bundle `online.meetzo.app`), the Google service account linked (all three store
+checks green after granting *View financial data, orders, and cancellation
+survey responses* + *Manage orders and subscriptions* in Play Console), the
+webhook created, and its `PING` delivery answered `200` by production — so the
+server secret and RevenueCat's agree. `REVENUECAT_WEBHOOK_SECRET`,
+`REVENUECAT_PLANS` and `REVENUECAT_ALLOW_SANDBOX=true` are in the VM `.env`
+(secret generated on the box, never in chat or git).
+
+**Pending, in order — nothing else can move until the first one finishes:**
+
+1. **BillDesk / payments profile verification** (Google's payout + KYC partner
+   for India). Personal info and bank details are submitted; the Video KYC call
+   is the last step. Until the profile is verified, Play Console will not let a
+   subscription product be created or activated, and the account banner says
+   plainly that selling is blocked — this gates revenue, not just payouts.
+2. **Base plans** in *Monetize → Products → Subscriptions*: product
+   `meetzo_premium`, base plans `premium_weekly` ₹89 / `premium_monthly` ₹297 /
+   `premium_yearly` ₹2970, available on the testing track so they read
+   "In active testing". IDs must equal the plan ids (see item 2 above).
+3. **RevenueCat product sync** (Products → Sync devices / automatic within
+   minutes), then the `default` offering's packages must carry those same ids.
+4. **Licence testing**: add the test Gmail to *Manage account → Licence
+   testing*, install the internal/closed-track build that was compiled with
+   `NEXT_PUBLIC_REVENUECAT_ANDROID_KEY`, buy the weekly plan, and confirm the
+   webhook granted it (`plan_tier`, `premium_status`, `premium_expires_at`).
+5. Only then: `REVENUECAT_ALLOW_SANDBOX=false` and a redeploy, so sandbox
+   events stop granting real access.
+
+The app also now has the **Manage subscription** entry
+(`openStoreSubscriptionManagement` in `meetzo-mobile/src/lib/iap.ts`, shown on
+the premium screen when the store is active). Google requires a paying user to
+review and cancel a Play-billed subscription from inside the app, and the cancel
+control only exists on Play's own page — the app must not build its own.
+
+"Alternative billing" and "Billing choice" are deliberately **not** enrolled:
+both need a registered business, extra declarations and the billing-choice API,
+and neither is required to sell subscriptions through Play.
 
 ## Rollback
 

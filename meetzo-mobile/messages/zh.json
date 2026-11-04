@@ -445,6 +445,7 @@
     "weeklySuperLikesDesc": "每周刷新 5 个 VIP 超级喜欢",
     "storeBilling": "通过 Google Play / App Store 安全结算。",
     "restorePurchases": "恢复购买",
+    "manageSubscription": "管理订阅",
     "storePending": "已收到购买，激活可能需要片刻。"
   },
   "auth": {

@@ -445,6 +445,7 @@
     "weeklySuperLikesDesc": "毎週更新される5つのVIPスーパーいいね",
     "storeBilling": "Google Play / App Store による安全な決済。",
     "restorePurchases": "購入を復元",
+    "manageSubscription": "登録を管理",
     "storePending": "購入を受け付けました。有効化に少し時間がかかる場合があります。"
   },
   "auth": {
