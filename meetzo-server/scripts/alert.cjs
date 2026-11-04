@@ -29,8 +29,9 @@ const REPEAT_WINDOW_MS = 6 * 60 * 60 * 1000;
 
 const args = process.argv.slice(2);
 const arg = (name, fallback = "") => {
-  const hit = args.find((a) => a.startsWith(`--${name}=`));
-  return hit ? hit.slice(name.length + 4) : fallback;
+  const flag = `--${name}=`;
+  const hit = args.find((a) => a.startsWith(flag));
+  return hit ? hit.slice(flag.length) : fallback;
 };
 
 const unit = arg("unit", "unknown unit");
