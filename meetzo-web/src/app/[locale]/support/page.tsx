@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
-// next-intl Link, not next/link: with localePrefix "always" a bare /privacy
-// resolves to the default locale, so a user reading support in Spanish who
-// clicked "Privacy Policy" was bounced to the English page.
-import { Link } from "@/i18n/navigation";
+// Locale-prefixed hrefs, computed from the route's own `locale` param.
+//
+// The i18n <Link> component would be the usual way to do this (a bare
+// /privacy resolves to the default locale under localePrefix "always", so a
+// Spanish reader clicking "Privacy Policy" landed on the English page), but
+// next-intl's Link resolves the locale from the request headers — and
+// `output: "export"`, which is how this app is deployed to Cloudflare Pages,
+// forbids headers() during static rendering. Using it here failed the whole
+// Pages build at /en/support. getPathname with the explicit locale gives the
+// same correct URLs while staying renderable at build time.
+import { getPathname } from "@/i18n/navigation";
 
 export const metadata: Metadata = {
   title: "Meetzo Support",
@@ -16,7 +23,20 @@ const topics = [
   ["Billing and subscriptions", "Include your Google Play, RevenueCat, or web payment receipt ID. Never send card numbers or passwords."],
 ];
 
-export default function SupportPage() {
+const FOOTER_LINKS: Array<[string, string]> = [
+  ["/privacy", "Privacy Policy"],
+  ["/terms", "Terms"],
+  ["/safety", "Safety"],
+  ["/child-safety", "Child Safety"],
+  ["/data-deletion", "Data Deletion"],
+];
+
+export default async function SupportPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
   return (
     <main className="min-h-screen bg-white px-5 py-12 text-gray-800 sm:px-8">
       <article className="mx-auto max-w-3xl">
@@ -36,7 +56,9 @@ export default function SupportPage() {
           <p className="mt-2 text-sm leading-6 text-gray-700">Meetzo is not an emergency service. If you are in immediate danger, contact local emergency services first. Then report the account in the app and contact support.</p>
         </section>
         <nav className="mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm text-primary underline">
-          <Link href="/privacy">Privacy Policy</Link><Link href="/terms">Terms</Link><Link href="/safety">Safety</Link><Link href="/child-safety">Child Safety</Link><Link href="/data-deletion">Data Deletion</Link>
+          {FOOTER_LINKS.map(([path, label]) => (
+            <a key={path} href={getPathname({ locale, href: path })}>{label}</a>
+          ))}
         </nav>
       </article>
     </main>
