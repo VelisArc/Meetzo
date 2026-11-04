@@ -109,6 +109,11 @@ export interface UserProfile {
   notificationPrefs?: Record<string, boolean> | null;
   icebreakerQuestion?: string | null;
   icebreakerAnswer?: string | null;
+  /** Telegram link created through the bot. The API only sends these to the
+      account owner (mapProfileRow gates them on isOwnerOrAdmin). */
+  telegramId?: string | null;
+  telegramUsername?: string | null;
+  telegramVisible?: boolean;
   createdAt: string;
   updatedAt: string;
 }

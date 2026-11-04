@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "Bạn đã thích",
+    "noSentLikes": "Không có lượt thích đang chờ xử lý",
+    "noSentLikesDesc": "Những lượt thích bạn đã gửi chưa được trả lời chưa xuất hiện ở đây.",
+    "waitingForReply": "Đang chờ trả lời"
   },
   "profile": {
     "title": "Hồ sơ",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "Có ảnh",
+    "hasPhotosHint": "Ẩn hồ sơ không có ảnh"
   },
   "report": {
     "report": "Báo cáo",

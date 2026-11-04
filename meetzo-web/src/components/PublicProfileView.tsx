@@ -33,6 +33,9 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
   const [liking, setLiking] = useState(false);
   const [liked, setLiked] = useState(false);
   const [matched, setMatched] = useState(false);
+  // Shown when the API refuses a like (out of daily likes, session expired) so
+  // the button does not silently keep saying "Like & Connect".
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,14 +97,23 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
     if (!profile || liking || liked) return;
     if (!user) {
       // Not signed in yet: resume on the discover deck after sign-in, where
-      // the shared profile opens as a popup.
-      const locale = typeof window !== "undefined" ? (window.location.pathname.split("/")[1] || "en") : "en";
-      const returnUrl = `/${locale}?profile=${encodeURIComponent(targetUid)}`;
+      // the shared profile opens as a popup. The href stays locale-free — the
+      // next-intl router prepends the active locale, so carrying it here twice
+      // produced /en/en?profile=… (a 404).
+      const returnUrl = `/?profile=${encodeURIComponent(targetUid)}`;
       router.push(`/auth?returnUrl=${encodeURIComponent(returnUrl)}`);
       return;
     }
 
+    // Same guard the deck uses: a free account with no daily likes left cannot
+    // start a request that the API is going to refuse.
+    if (!isPremiumActive(myProfile) && typeof myProfile?.likesRemaining === "number" && myProfile.likesRemaining <= 0) {
+      setNotice("You're out of likes for today. They refill tomorrow — or upgrade for unlimited likes.");
+      return;
+    }
+
     setLiking(true);
+    setNotice(null);
     playSound("swipe_like");
     try {
       if (!isPremiumActive(myProfile) && typeof myProfile?.likesRemaining === "number") {
@@ -115,7 +127,15 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
         createdAt: new Date().toISOString(),
       });
 
-      if (res.success) {
+      if (res.limited || !res.success) {
+        // Nothing was recorded: put the guessed-away like back and say why.
+        if (typeof res.likesRemaining === "number") {
+          updateMyProfile({ likesRemaining: res.likesRemaining });
+        } else if (!isPremiumActive(myProfile) && typeof myProfile?.likesRemaining === "number") {
+          updateMyProfile({ likesRemaining: myProfile.likesRemaining + 1 });
+        }
+        setNotice(res.error || "Couldn't send that like. Check your connection and try again.");
+      } else if (res.success) {
         setLiked(true);
         if (res.matched) {
           playSound("match");
@@ -127,6 +147,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
       }
     } catch (e) {
       console.error("Like failed:", e);
+      setNotice("Couldn't send that like. Check your connection and try again.");
     } finally {
       setLiking(false);
     }
@@ -368,6 +389,11 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
 
         {/* Action Button CTA */}
         <div className="mt-6 flex flex-col gap-3">
+          {notice && (
+            <div role="alert" className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-center">
+              <p className="text-xs font-semibold text-amber-800">{notice}</p>
+            </div>
+          )}
           {matched ? (
             <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center animate-in zoom-in-95">
               <p className="text-sm font-bold text-emerald-800 mb-2">🎉 It&apos;s a Match with {profile.fullName}!</p>

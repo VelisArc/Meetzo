@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "أعجبك",
+    "noSentLikes": "لا توجد إعجابات معلقة",
+    "noSentLikesDesc": "تظهر هنا الإعجابات التي أرسلتها والتي لم تتم الإجابة عليها بعد.",
+    "waitingForReply": "في انتظار الرد"
   },
   "profile": {
     "title": "الملف الشخصي",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "استخدم كلمة المرور بدلاً من ذلك",
+    "useCodeInstead": "استخدم البريد الإلكتروني بدلاً ",
+    "passwordCreatePlaceholder": "إنشاء كلمة مرور (8 أحرف على الأقل)",
+    "confirmPasswordPlaceholder": "إعادة إدخال كلمة المرور الخاصة بك",
+    "passwordHint": "8 أحرف على الأقل، بما في ذلك حرف ورقم.",
+    "newPasswordTitle": "ضبط كلمة مرور جديدة",
+    "resetCodeSentTo": "أرسلنا رمز إعادة تعيين مكون من 6 أرقام إلى",
+    "updatePassword": "تحديث كلمة المرور",
+    "useDifferentEmail": "استخدم بريد إلكتروني مختلف"
   },
   "filters": {
     "preferences": "التفضيلات",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "مع صور",
+    "hasPhotosHint": "إخفاء الملفات الشخصية بدون صور"
   },
   "report": {
     "report": "إبلاغ",
@@ -851,7 +866,11 @@
       "notSupported": "الموقع الجغرافي غير مدعوم على هذا الجهاز/المتصفح.",
       "detecting": "جارٍ اكتشاف موقع GPS...",
       "highAccuracy": "تم تثبيت موقع عالي الدقة (دقة {value})."
-    }
+    },
+    "yearsOld": "عاما. ",
+    "yourNamePreview": "اسمك",
+    "namePreviewCaption": "معاينة الملف الشخصي — هذه هي الطريقة التي ستظهر بها للمطابقة.",
+    "nameChangeLater": "يمكنك تغيير هذا لاحقًا في ملفك الشخصي."
   },
   "verify": {
     "title": "تحقق من بريدك الإلكتروني",

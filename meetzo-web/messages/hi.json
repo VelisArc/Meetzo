@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "आप को कोई डिजाईन पसंद आया",
+    "noSentLikes": "कोई पेंडिंग लाइक नहीं",
+    "noSentLikesDesc": "आपके द्वारा भेजे गए लाइक्स जिनका अभी तक जवाब नहीं दिया गया है, वे यहाँ दिखाई देते हैं।",
+    "waitingForReply": "जवाब का इंतज़ार है"
   },
   "profile": {
     "title": "प्रोफ़ाइल",
@@ -506,7 +510,16 @@
     "backToSignIn": "साइन इन पर वापस जाएं",
     "sendResetCode": "रीसेट कोड भेजें",
     "orContinueWith": "या इसके साथ जारी रखें",
-    "and": " और "
+    "and": " और ",
+    "usePasswordInstead": "इसके बजाय पासवर्ड का इस्तेमाल करें",
+    "useCodeInstead": "इसके बजाय ईमेल कोड का इस्तेमाल करें",
+    "passwordCreatePlaceholder": "पासवर्ड बनाएँ (कम - से - कम 8 कैरेक्टर)",
+    "confirmPasswordPlaceholder": "पासवर्ड  पुनः दर्ज करें",
+    "passwordHint": "एक अक्षर और एक संख्या सहित कम से कम 8 वर्ण।",
+    "newPasswordTitle": "नया पासवर्ड सेट करें",
+    "resetCodeSentTo": "हमने पर 6 अंकों का रीसेट कोड भेजा है",
+    "updatePassword": "पासवर्ड अपडेट करें",
+    "useDifferentEmail": "किसी दूसरे ईमेल का इस्तेमाल करें"
   },
   "filters": {
     "preferences": "पसंद",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "फ़ोटो के साथ",
+    "hasPhotosHint": "फ़ोटो रहित प्रोफ़ाइल छिपाएँ"
   },
   "report": {
     "report": "रिपोर्ट",
@@ -851,7 +866,11 @@
       "notSupported": "इस डिवाइस/ब्राउज़र पर जियोलोकेशन समर्थित नहीं है।",
       "detecting": "GPS लोकेशन का पता लगाया जा रहा है...",
       "highAccuracy": "उच्च-सटीक लोकेशन लॉक हो गई ({value} परिशुद्धता)।"
-    }
+    },
+    "yearsOld": "साल की उम्र",
+    "yourNamePreview": "Your name plz",
+    "namePreviewCaption": "प्रोफ़ाइल पूर्वावलोकन — इस तरह आप मेल खाते दिखाई देंगे।",
+    "nameChangeLater": "आप इसे बाद में अपनी प्रोफ़ाइल में बदल सकते हैं।"
   },
   "verify": {
     "title": "अपना ईमेल सत्यापित करें",

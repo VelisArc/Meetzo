@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "நீங்கள் விரும்பினீர்கள்",
+    "noSentLikes": "நிலுவையில் உள்ள விருப்பங்கள் இல்லை",
+    "noSentLikesDesc": "இன்னும் பதிலளிக்கப்படாத நீங்கள் அனுப்பிய விருப்பங்கள் இங்கே தோன்றும்.",
+    "waitingForReply": "பதிலுக்காகக் காத்திருக்கிறது"
   },
   "profile": {
     "title": "சுயவிவரம்",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "புகைப்படங்களுடன்",
+    "hasPhotosHint": "புகைப்படம் இல்லாத சுயவிவரங்களை மறைக்கவும்"
   },
   "report": {
     "report": "புகார் செய்",

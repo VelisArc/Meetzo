@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "آپ کو پسند آیا",
+    "noSentLikes": "کوئی زیر التوا لائکس نہیں",
+    "noSentLikesDesc": "آپ نے جو لائیکس بھیجے ہیں جن کا ابھی تک جواب نہیں دیا گیا ہے وہ یہاں ظاہر ہوتے ہیں ۔",
+    "waitingForReply": "جواب کا انتظار ہے"
   },
   "profile": {
     "title": "پروفائل",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "اس کے بجائے پاس ورڈ استعمال کریں",
+    "useCodeInstead": "اس کی بجائے ای میل کوڈ استعمال کریں",
+    "passwordCreatePlaceholder": "پاس ورڈ بنائیں (کم از کم 8 کریکٹرز)",
+    "confirmPasswordPlaceholder": "پاس ورڈ کریو درج",
+    "passwordHint": "کم از کم 8 حروف، بشمول ایک حرف اور ایک نمبر ۔",
+    "newPasswordTitle": "نیا پاس ورڈ ترتیب دیں",
+    "resetCodeSentTo": "ہم نے پر 6 ہندسوں کا ری سیٹ کوڈ بھیجا ہے",
+    "updatePassword": "پاس ورڈ اپ ڈیٹ کریں",
+    "useDifferentEmail": "کوئی مختلف ای میل استعمال کریں"
   },
   "filters": {
     "preferences": "ترجیحات",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "تصاویر کے ساتھ",
+    "hasPhotosHint": "بغیر تصویر کے پروفائلز چھپائیں"
   },
   "report": {
     "report": "رپورٹ",
@@ -851,7 +866,11 @@
       "notSupported": "اس ڈیوائس/براؤزر پر جیو لوکیشن معاون نہیں ہے۔",
       "detecting": "GPS مقام کا پتہ لگایا جا رہا ہے...",
       "highAccuracy": "اعلیٰ درستگی والا مقام حاصل ہو گیا ({value} درستگی)۔"
-    }
+    },
+    "yearsOld": "سالہ",
+    "yourNamePreview": "آپ کا نام",
+    "namePreviewCaption": "پروفائل کا پیش نظارہ — اس طرح آپ مماثل نظر آئیں گے ۔",
+    "nameChangeLater": "آپ اسے بعد میں اپنی پروفائل میں تبدیل کر سکتے ہیں ۔"
   },
   "verify": {
     "title": "اپنی ای میل کی تصدیق کریں",

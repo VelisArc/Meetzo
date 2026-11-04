@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "좋아요",
+    "noSentLikes": "대기 중인 좋아요 없음",
+    "noSentLikesDesc": "아직 답변하지 않은 좋아요가 여기에 표시됩니다.",
+    "waitingForReply": "응답을 기다리는 중"
   },
   "profile": {
     "title": "프로필",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "대신 비밀번호 사용",
+    "useCodeInstead": "대신 이메일 코드 사용",
+    "passwordCreatePlaceholder": "비밀번호 만들기 (최소 8자)",
+    "confirmPasswordPlaceholder": "비밀번호 재입력",
+    "passwordHint": "문자와 숫자를 포함하여 최소 8자입니다.",
+    "newPasswordTitle": "새 암호 설정",
+    "resetCodeSentTo": "6자리 재설정 코드를 (으) 로 전송했습니다.",
+    "updatePassword": "비밀번호 업데이트",
+    "useDifferentEmail": "다른 이메일 사용"
   },
   "filters": {
     "preferences": "선호 설정",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "사진으로",
+    "hasPhotosHint": "사진 없는 프로필 숨기기"
   },
   "report": {
     "report": "신고",
@@ -851,7 +866,11 @@
       "notSupported": "이 기기/브라우저에서는 위치 정보가 지원되지 않습니다.",
       "detecting": "GPS 위치 감지 중...",
       "highAccuracy": "고정밀 위치가 확인되었습니다({value} 정확도)."
-    }
+    },
+    "yearsOld": " 세",
+    "yourNamePreview": "이름",
+    "namePreviewCaption": "프로필 미리보기 — 매치에 표시되는 방식입니다.",
+    "nameChangeLater": "당신의 프로필에서 이 작업을 나중에 수행 할 수 있습니다."
   },
   "verify": {
     "title": "이메일 인증",

@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "你已喜欢：",
+    "noSentLikes": "没有待定点赞",
+    "noSentLikesDesc": "您发送的尚未回答的点赞将显示在此处。",
+    "waitingForReply": "正在等待对方回复消息"
   },
   "profile": {
     "title": "个人资料",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "请改用密码",
+    "useCodeInstead": "他们使用邮件沟通",
+    "passwordCreatePlaceholder": "创建密码（最少8个字符）",
+    "confirmPasswordPlaceholder": "确认您的密码",
+    "passwordHint": "至少8个字符，包括一个字母和一个数字。",
+    "newPasswordTitle": "设置新密码",
+    "resetCodeSentTo": "我们已将6位数重置码发送至",
+    "updatePassword": "更新密码",
+    "useDifferentEmail": "使用其他电子邮件"
   },
   "filters": {
     "preferences": "偏好设置",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "网格带图片",
+    "hasPhotosHint": "隐藏无照片个人资料"
   },
   "report": {
     "report": "举报",
@@ -851,7 +866,11 @@
       "notSupported": "此设备/浏览器不支持地理定位。",
       "detecting": "正在检测 GPS 位置...",
       "highAccuracy": "已锁定高精度位置（精度 {value}）。"
-    }
+    },
+    "yearsOld": "岁",
+    "yourNamePreview": "您的姓名",
+    "namePreviewCaption": "个人资料预览—这是您在匹配项中显示的方式。",
+    "nameChangeLater": "您可以在以后在您的个人资料上做这件事。"
   },
   "verify": {
     "title": "验证你的邮箱",

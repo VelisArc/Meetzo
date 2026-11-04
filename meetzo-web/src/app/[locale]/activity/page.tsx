@@ -4,15 +4,15 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { getProfile, getWhoLikedMe, recordSwipe, getMatches, getProfileViews, clearProfileViews, getCompliments, type ComplimentRecord } from "@/lib/database";
+import { getProfile, getWhoLikedMe, getSentLikes, recordSwipe, getMatches, getProfileViews, clearProfileViews, getCompliments, type ComplimentRecord } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
-import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame } from "lucide-react";
+import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame, Send } from "lucide-react";
 import type { UserProfile, Like } from "@/types";
 
-type ActivityTab = "likes" | "super_likes" | "views" | "compliments";
+type ActivityTab = "likes" | "super_likes" | "sent" | "views" | "compliments";
 
 interface ViewRecord {
   uid: string;
@@ -31,6 +31,7 @@ export default function ActivityPage() {
   const [views, setViews] = useState<ViewRecord[]>([]);
   const [likes, setLikes] = useState<Like[]>([]);
   const [superLikes, setSuperLikes] = useState<Like[]>([]);
+  const [sentLikes, setSentLikes] = useState<Like[]>([]);
   const [compliments, setCompliments] = useState<ComplimentRecord[]>([]);
   const [complimentProfiles, setComplimentProfiles] = useState<Map<string, UserProfile>>(new Map());
   const [likeProfiles, setLikeProfiles] = useState<Map<string, UserProfile>>(new Map());
@@ -62,6 +63,14 @@ export default function ActivityPage() {
   const freeMatchesLeft = Math.max(0, 3 - monthlyMatchesUsed);
   const likesLocked = isFreeUser && freeMatchesLeft === 0;
 
+  // /api/likes?type=sent returns every outbound like, including the ones that
+  // already became a match. Those are not pending, so the tab would promise a
+  // reply that has already happened — the pair lives in Matches instead.
+  const matchedUids = useMemo(
+    () => new Set(storeMatches.flatMap((m) => m.users || [])),
+    [storeMatches],
+  );
+
   const handleClearViews = async () => {
     if (!clearConfirming) {
       setClearConfirming(true);
@@ -92,16 +101,21 @@ export default function ActivityPage() {
     const loadActivity = async () => {
       setLoading(true);
       try {
-        const [allLikesRaw, viewRows, complimentRows] = await Promise.all([
+        const [allLikesRaw, sentRaw, viewRows, complimentRows] = await Promise.all([
           getWhoLikedMe(),
+          getSentLikes(),
           getProfileViews(),
           getCompliments(),
         ]);
 
         const allLikes = allLikesRaw.filter((like, i: number, arr) => arr.findIndex((l) => l.fromUid === like.fromUid) === i);
+        // One card per person, newest first — a repeat like of the same profile
+        // would otherwise duplicate the tile.
+        const sent = sentRaw.filter((like, i: number, arr) => arr.findIndex((l) => l.toUid === like.toUid) === i);
 
         const neededUids = new Set<string>();
         allLikes.forEach((l) => neededUids.add(l.fromUid));
+        sent.forEach((l) => neededUids.add(l.toUid));
         viewRows.forEach((v) => { if (v.viewerUid && user && v.viewerUid !== user.uid) neededUids.add(v.viewerUid); });
         complimentRows.forEach((c) => neededUids.add(c.fromUid));
         complimentRows.forEach((c) => neededUids.add(c.toUid));
@@ -119,6 +133,7 @@ export default function ActivityPage() {
         const validLikes = allLikes.filter((l) => profilesMap.has(l.fromUid));
         setLikes(validLikes.filter((l) => !l.isSuperLike));
         setSuperLikes(validLikes.filter((l) => l.isSuperLike));
+        setSentLikes(sent.filter((l) => profilesMap.has(l.toUid)));
 
         const viewRecords: ViewRecord[] = [];
         for (const view of viewRows) {
@@ -214,6 +229,9 @@ export default function ActivityPage() {
     } else if (activeTab === "likes") {
       items = likes.filter((l) => filterByTime(l.createdAt));
       if (filterVerifiedOnly) items = (items as Like[]).filter((l) => likeProfiles.get(l.fromUid)?.verified === "verified");
+    } else if (activeTab === "sent") {
+      items = sentLikes.filter((l) => !matchedUids.has(l.toUid) && filterByTime(l.createdAt));
+      if (filterVerifiedOnly) items = (items as Like[]).filter((l) => likeProfiles.get(l.toUid)?.verified === "verified");
     } else if (activeTab === "super_likes") {
       items = superLikes.filter((l) => filterByTime(l.createdAt));
       if (filterVerifiedOnly) items = (items as Like[]).filter((l) => likeProfiles.get(l.fromUid)?.verified === "verified");
@@ -222,11 +240,12 @@ export default function ActivityPage() {
       if (filterVerifiedOnly && user) items = (items as ComplimentRecord[]).filter((c) => complimentProfiles.get(c.fromUid === user.uid ? c.toUid : c.fromUid)?.verified === "verified");
     }
     return items;
-  }, [activeTab, views, likes, superLikes, compliments, filterByTime, filterVerifiedOnly, likeProfiles, complimentProfiles, user]);
+  }, [activeTab, views, likes, superLikes, sentLikes, compliments, filterByTime, filterVerifiedOnly, likeProfiles, complimentProfiles, matchedUids, user]);
 
   const tabs: { id: ActivityTab; label: string; count: number; icon: typeof Heart; color: string; badgeBg: string }[] = [
     { id: "likes", label: t("likes") || "Likes You", count: likes.length, icon: Heart, color: "text-rose-500", badgeBg: "bg-rose-500" },
     { id: "super_likes", label: t("superLikes") || "Super Likes", count: superLikes.length, icon: Star, color: "text-amber-500", badgeBg: "bg-amber-500" },
+    { id: "sent", label: t("sentLikes") || "You Liked", count: sentLikes.filter((l) => !matchedUids.has(l.toUid)).length, icon: Send, color: "text-emerald-500", badgeBg: "bg-emerald-500" },
     { id: "views", label: t("views") || "Views", count: views.length, icon: Eye, color: "text-blue-500", badgeBg: "bg-blue-500" },
     { id: "compliments", label: t("compliments") || "Compliments", count: compliments.length, icon: MessageSquareHeart, color: "text-purple-500", badgeBg: "bg-purple-500" },
   ];
@@ -281,8 +300,8 @@ export default function ActivityPage() {
           </button>
         </div>
 
-        {/* 4 Activity Tabs — Segmented Control */}
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-2 p-1.5 bg-black/[0.03] rounded-2xl mb-4 border border-black/5">
+        {/* 5 Activity Tabs — Segmented Control */}
+        <div className="grid grid-cols-5 gap-1 sm:gap-2 p-1.5 bg-black/[0.03] rounded-2xl mb-4 border border-black/5">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -300,7 +319,7 @@ export default function ActivityPage() {
                   <Icon size={16} className={isActive ? tab.color : "text-primary-muted"} fill={isActive && (tab.id === "likes" || tab.id === "super_likes") ? "currentColor" : "none"} />
                   <span className="text-sm font-black leading-none">{tab.count}</span>
                 </div>
-                <span className="text-[10px] uppercase tracking-wider truncate max-w-full">
+                <span className="text-[9px] sm:text-[10px] uppercase tracking-wider truncate max-w-full">
                   {tab.label}
                 </span>
                 {isActive && (
@@ -388,15 +407,17 @@ export default function ActivityPage() {
               {activeTab === "views" && <Eye size={32} className="text-primary" />}
               {activeTab === "likes" && <Heart size={32} className="text-rose-500" fill="currentColor" />}
               {activeTab === "super_likes" && <Star size={32} className="text-amber-500" fill="currentColor" />}
+              {activeTab === "sent" && <Send size={32} className="text-emerald-500" />}
               {activeTab === "compliments" && <MessageSquareHeart size={32} className="text-purple-500" />}
             </div>
             <h3 className="text-lg font-bold text-primary mb-1">
-              {activeTab === "views" ? t("noViews") || "No profile views yet" : activeTab === "likes" ? t("noLikes") || "No likes yet" : activeTab === "super_likes" ? t("noSuperLikes") || "No super likes yet" : t("noCompliments") || "No compliments yet"}
+              {activeTab === "views" ? t("noViews") || "No profile views yet" : activeTab === "likes" ? t("noLikes") || "No likes yet" : activeTab === "super_likes" ? t("noSuperLikes") || "No super likes yet" : activeTab === "sent" ? t("noSentLikes") || "No pending likes" : t("noCompliments") || "No compliments yet"}
             </h3>
             <p className="text-xs text-primary-muted max-w-xs mb-6 leading-relaxed">
               {activeTab === "views" && (t("noViewsDesc") || "Keep swiping and updating your profile to attract visitors!")}
               {activeTab === "likes" && (t("noLikesDesc") || "People who like your profile will show up here.")}
               {activeTab === "super_likes" && (t("noSuperLikesDesc") || "Standout users who send you a Super Like appear here.")}
+              {activeTab === "sent" && (t("noSentLikesDesc") || "Likes you send that have not been answered yet appear here.")}
               {activeTab === "compliments" && (t("noComplimentsDesc") || "Compliments sent on your photos will appear right here.")}
             </p>
             <button
@@ -533,9 +554,75 @@ export default function ActivityPage() {
                   </div>
                 );
               })
+            ) : activeTab === "sent" ? (
+              /* You-liked cards — your own outbound likes, still unanswered.
+                 No Pass/Match buttons: you already answered this one, so the
+                 card is view-only and never paywalled (it is your own action). */
+              (currentItems as Like[]).map((like) => {
+                const partner = likeProfiles.get(like.toUid);
+                return (
+                  <div
+                    key={like.id}
+                    onClick={() => { if (partner) { setViewOnlyProfile(true); setSelectedProfile(partner); } }}
+                    className={`group relative aspect-[3/4] rounded-2xl sm:rounded-3xl overflow-hidden bg-zinc-900 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 cursor-pointer border ${
+                      like.isSuperLike ? "border-2 border-amber-400/80 shadow-amber-500/20" : "border-emerald-500/20"
+                    }`}
+                  >
+                    {partner?.photos[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={partner.photos[0]}
+                        alt={partner.fullName}
+                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-emerald-900/40 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30">
+                        {partner?.fullName?.[0] || "?"}
+                      </div>
+                    )}
+
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 via-45% to-transparent pointer-events-none" />
+
+                    <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1 pointer-events-none z-10">
+                      <span className="px-2 py-0.5 text-[10px] font-bold bg-black/50 backdrop-blur-md text-white/90 rounded-full flex items-center gap-1 border border-white/10">
+                        <Clock size={10} /> {getTimeAgo(like.createdAt)}
+                      </span>
+                      {like.isSuperLike ? (
+                        <div className="w-6 h-6 flex items-center justify-center bg-amber-500 rounded-full shadow-md text-white">
+                          <Star size={12} fill="currentColor" />
+                        </div>
+                      ) : (
+                        <div className="w-6 h-6 flex items-center justify-center bg-emerald-500 rounded-full shadow-md text-white">
+                          <Send size={11} />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="absolute bottom-0 inset-x-0 p-3 text-white z-10">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <h3 className="text-sm sm:text-base font-extrabold truncate text-white leading-tight">
+                          {partner?.fullName || tc("unknown")}{partner?.age ? `, ${partner.age}` : ""}
+                        </h3>
+                        {partner?.verified === "verified" && (
+                          <CheckCircle size={12} className="text-blue-400 shrink-0" />
+                        )}
+                      </div>
+                      {partner?.location && (
+                        <p className="text-[10px] text-white/80 truncate flex items-center gap-1">
+                          <MapPin size={10} className="text-rose-400 shrink-0" /> {partner.location}
+                        </p>
+                      )}
+                      <p className="text-[9px] uppercase tracking-widest text-emerald-300/90 mt-1">
+                        {t("waitingForReply") || "Waiting for a reply"}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })
             ) : (
-              /* Likes & Super Likes Cards */
-              (activeTab === "likes" ? likes : superLikes).map((like) => {
+              /* Likes & Super Likes Cards — through currentItems so the
+                 time filter and the verified toggle actually apply. */
+              (currentItems as Like[]).map((like) => {
                 const partner = likeProfiles.get(like.fromUid);
                 const isSuper = activeTab === "super_likes";
                 return (

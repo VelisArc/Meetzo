@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -21,7 +21,6 @@ export default function DiscoverPage() {
   const router = useRouter();
   const t = useTranslations("discover");
   const te = useTranslations("error");
-  const locale = useLocale();
   const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const { filters, seedFromProfile, setFilter } = useFiltersStore();
@@ -159,6 +158,7 @@ export default function DiscoverPage() {
         country: effectiveCountry,
         countries: targetCountries,
         verifiedOnly: filters.verifiedOnly,
+        hasPhotos: filters.hasPhotos,
         preferences: filters.preferences,
       });
 
@@ -225,20 +225,23 @@ export default function DiscoverPage() {
   useEffect(() => {
     if (!authLoading && !user) {
       // A shared profile link works for strangers too: after sign-in they
-      // return to this exact URL and the popup opens over the deck.
+      // return to this exact URL and the popup opens over the deck. The
+      // next-intl router prepends the active locale itself, so an href that
+      // already carries it produced /en/en/auth (a 404).
       if (sharedUid) {
-        router.push(`/${locale}/auth?returnUrl=${encodeURIComponent(`/${locale}?profile=${encodeURIComponent(sharedUid)}`)}`);
+        const returnUrl = `/?profile=${encodeURIComponent(sharedUid)}`;
+        router.push(`/auth?returnUrl=${encodeURIComponent(returnUrl)}`);
         return;
       }
       // Logged-out visitors (e.g. from Google) land on the welcome page,
       // not the sign-in form.
-      router.push(`/${locale}/welcome`);
+      router.push("/welcome");
       return;
     }
     if (!authLoading && user && profileUid && profileSeeded && !needsOnboarding) {
       void loadProfiles();
     }
-  }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router, sharedUid, locale]);
+  }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router, sharedUid]);
 
   // Fetch the shared profile once the visitor is signed in. Goes through
   // database.ts (apiFetch → the API worker) — /api/profile does NOT exist on

@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "أعجبك",
+    "noSentLikes": "لا توجد إعجابات معلقة",
+    "noSentLikesDesc": "تظهر هنا الإعجابات التي أرسلتها والتي لم تتم الإجابة عليها بعد.",
+    "waitingForReply": "في انتظار الرد"
   },
   "profile": {
     "title": "الملف الشخصي",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "مع صور",
+    "hasPhotosHint": "إخفاء الملفات الشخصية بدون صور"
   },
   "report": {
     "report": "إبلاغ",

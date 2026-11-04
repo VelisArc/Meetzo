@@ -1,6 +1,13 @@
-// Compare message-bundle key sets against English for every locale.
+// Compare message-bundle key sets against English for every locale, but only
+// for keys the project's source actually asks for. An unused legacy key missing
+// from a translation is not a user-visible problem; a *used* one is.
 const fs = require("fs");
 const path = require("path");
+
+const PROJECTS = [
+  { project: "meetzo-web", messages: "meetzo-web/messages", source: "meetzo-web/src" },
+  { project: "meetzo-mobile", messages: "meetzo-mobile/messages", source: "meetzo-mobile/src" },
+];
 
 function flatten(obj, prefix = "", out = new Set()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -11,25 +18,104 @@ function flatten(obj, prefix = "", out = new Set()) {
   return out;
 }
 
-for (const base of ["meetzo-web/messages", "meetzo-mobile/messages"]) {
-  if (!fs.existsSync(base)) {
-    console.log(`missing dir: ${base}`);
-    continue;
-  }
-  const files = fs.readdirSync(base).filter((f) => f.endsWith(".json"));
-  const en = flatten(JSON.parse(fs.readFileSync(path.join(base, "en.json"), "utf8")));
-  let issues = 0;
-  for (const f of files) {
-    if (f === "en.json") continue;
-    const keys = flatten(JSON.parse(fs.readFileSync(path.join(base, f), "utf8")));
-    const missing = [...en].filter((k) => !keys.has(k));
-    const extra = [...keys].filter((k) => !en.has(k));
-    if (missing.length || extra.length) {
-      issues += 1;
-      console.log(`${base}/${f}: missing ${missing.length}, extra ${extra.length}`);
-      if (missing.length) console.log(`  missing: ${missing.slice(0, 12).join(", ")}${missing.length > 12 ? " …" : ""}`);
-      if (extra.length) console.log(`  extra:   ${extra.slice(0, 8).join(", ")}${extra.length > 8 ? " …" : ""}`);
+function walkSource(dir, files = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name === "node_modules" || e.name.startsWith(".")) continue;
+      walkSource(full, files);
+    } else if (/\.(ts|tsx)$/.test(e.name)) {
+      files.push(full);
     }
   }
-  console.log(`${base}: ${files.length} locales, ${issues} with diffs`);
+  return files;
 }
+
+// The namespace a translation call uses comes from the declaration in the same
+// file: `const t = useTranslations("settings")` / `const { t } = await
+// getTranslations("settings")`. Without it a dotless `t("title")` cannot be
+// resolved, and skipping those hides real gaps (the previous version of this
+// tool only looked at dotted keys, so a section heading like
+// `t("subNotifications")` never got checked at all).
+function collectUsedKeys(files) {
+  const used = new Set();
+  const unresolved = new Set();
+
+  for (const file of files) {
+    const source = fs.readFileSync(file, "utf8");
+
+    const helpers = new Map();
+    const decl = /\b(?:const|let)\s+([a-zA-Z_$][\w$]*)\s*=\s*(?:await\s+)?(?:use|get|create}*)?Translations\s*\(\s*(?:"|'|`)([^"'`]+)(?:"|'|`)/g;
+    const declare = /\b(?:const|let)\s+(?:\{[^}]*\bt\s*\}|[a-zA-Z_$][\w$]*)\s*=\s*(?:await\s+)?(?:use|get)Translations\s*\(\s*(?:"|'|`)([^"'`]+)(?:"|'|`)/g;
+    for (const m of source.matchAll(declare)) {
+      const name = m[0].replace(/^.*?=\s*(?:await\s+)?(?:use|get)Translations/, "").trim();
+      const match = m[0].match(/\b(?:const|let)\s+(?:\{[^}]*\bt\s*\}|([a-zA-Z_$][\w$]*))/);
+      const helper = match && match[1] ? match[1] : "t";
+      helpers.set(helper, m[1]);
+    }
+    void decl;
+
+    // Namespace passed as an object: getTranslations({ locale, namespace: "x" })
+    for (const m of source.matchAll(/(?:use|get)Translations\s*\(\s*\{[^}]*namespace:\s*(?:"|'|`)([^"'`]+)(?:"|'|`)/g)) {
+      helpers.set("t", m[1]);
+    }
+
+    const calls = /\b([a-zA-Z_$][\w$]*)\s*\(\s*(?:"|'|`)([a-zA-Z][a-zA-Z0-9_.]*)\1/g;
+    for (const m of source.matchAll(/\b([a-zA-Z_$][\w$]*)\s*\(\s*(["'`])([a-zA-Z][a-zA-Z0-9_.]*)\2/g)) {
+      const helper = m[1];
+      const key = m[3].replace(/\.(raw|rich|markup|html|elements)$/, "");
+      const namespace = helpers.get(helper);
+      if (!namespace) {
+        if (/^(t|tx|tm|tCommon)$/.test(helper)) unresolved.add(key);
+        continue;
+      }
+      used.add(`${namespace}.${key}`);
+    }
+
+    // Full keys used directly (getMessage / t with no namespace)
+    for (const m of source.matchAll(/\bgetMessage\s*\(\s*(["'`])([a-zA-Z][a-zA-Z0-9_.]*)\1/g)) {
+      used.add(m[2]);
+    }
+  }
+  return { used, unresolved };
+}
+
+let totalIssues = 0;
+for (const { project, messages, source } of PROJECTS) {
+  if (!fs.existsSync(messages) || !fs.existsSync(source)) continue;
+  const en = flatten(JSON.parse(fs.readFileSync(path.join(messages, "en.json"), "utf8")));
+  const { used, unresolved } = collectUsedKeys(walkSource(source));
+
+  const notInEnglish = [...used].filter((key) => !en.has(key)).sort();
+  const dotlessUnresolved = [...unresolved].filter((key) => !key.includes(".") && !en.has(`common.${key}`));
+
+  if (notInEnglish.length) {
+    totalIssues += notInEnglish.length;
+    console.log(`\n${project}: ${notInEnglish.length} key(s) the source uses but en.json has:`);
+    for (const key of notInEnglish.slice(0, 60)) console.log(`  ${key}`);
+    if (notInEnglish.length > 60) console.log(`  … +${notInEnglish.length - 60} more`);
+  }
+
+  let badLocales = 0;
+  const localeFiles = fs.readdirSync(messages).filter((f) => f.endsWith(".json"));
+  for (const file of localeFiles) {
+    if (file === "en.json") continue;
+    const keys = flatten(JSON.parse(fs.readFileSync(path.join(messages, file), "utf8")));
+    const missing = [...used].filter((key) => !keys.has(key)).sort();
+    if (missing.length) {
+      badLocales++;
+      totalIssues++;
+      console.log(`${project}/${file}: missing ${missing.length} used key(s)`);
+      console.log(`  ${missing.slice(0, 40).join(", ")}${missing.length > 40 ? ` … +${missing.length - 40}` : ""}`);
+    }
+  }
+  if (!badLocales && !notInEnglish.length) {
+    console.log(`${project}: every used key resolves in all ${localeFiles.length} locales (${used.size} keys tracked)`);
+  }
+  if (dotlessUnresolved.length) {
+    console.log(`${project}: note — ${dotlessUnresolved.length} dotless key(s) seen outside a namespaced helper (verify by hand)`);
+  }
+}
+
+console.log(totalIssues ? `\n${totalIssues} issue(s)` : "\nNo issues");
+process.exit(totalIssues ? 1 : 0);

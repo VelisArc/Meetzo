@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "te gustó",
+    "noSentLikes": "No hay Me gusta pendientes",
+    "noSentLikesDesc": "Los Me gusta que enviaste que aún no han sido respondidos aparecen aquí.",
+    "waitingForReply": "Esperando una respuesta"
   },
   "profile": {
     "title": "Perfil",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "con fotos",
+    "hasPhotosHint": "Ocultar perfiles sin fotos"
   },
   "report": {
     "report": "Denunciar",

@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "మీరు ఇష్టపడ్డారు",
+    "noSentLikes": "పెండింగ్ ‌ లో ఉన్న ఇష్టాలు ఏవీ లేవు",
+    "noSentLikesDesc": "ఇంకా సమాధానం ఇవ్వని మీరు పంపిన ఇష్టాలు ఇక్కడ కనిపిస్తాయి.",
+    "waitingForReply": "ప్రత్యుత్తరం కోసం వేచి ఉంది"
   },
   "profile": {
     "title": "ప్రొఫైల్",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "బదులుగా పాస్ ‌ వర్డ్ ‌ ను ఉపయోగించండి",
+    "useCodeInstead": "బదులుగా ఇమెయిల్ కోడ్ ‌ ను ఉపయోగించండి",
+    "passwordCreatePlaceholder": "పాస్ ‌ వర్డ్ ‌ ను సృష్టించండి (నిమి. 8 అక్షరాలు)",
+    "confirmPasswordPlaceholder": "పాస్‌వర్డ్‌ని మళ్లీ నమోదు చేయండి",
+    "passwordHint": "అక్షరం మరియు సంఖ్యతో సహా కనీసం 8 అక్షరాలు.",
+    "newPasswordTitle": "కొత్త పాస్ ‌ వర్డ్ ‌ ను సెట్ చేయండి",
+    "resetCodeSentTo": "మేము దీనికి 6-అంకెల రీసెట్ కోడ్ ‌ ను పంపాము",
+    "updatePassword": "పాస్‌వర్డ్‌ను అప్‌డేట్ చేయండి",
+    "useDifferentEmail": "వేరొక ఇమెయిల్ ‌ ను ఉపయోగించండి"
   },
   "filters": {
     "preferences": "ప్రాధాన్యతలు",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "ఫోటోలతో",
+    "hasPhotosHint": "ఫోటో లేని ప్రొఫైల్ ‌ లను దాచండి"
   },
   "report": {
     "report": "రిపోర్ట్",
@@ -851,7 +866,11 @@
       "notSupported": "ఈ పరికరం/బ్రౌజర్‌లో జియొలోకేషన్ మద్దతు లేదు.",
       "detecting": "GPS స్థానాన్ని గుర్తిస్తోంది...",
       "highAccuracy": "అధిక-కచ్చితత్వ స్థానం లాక్ చేయబడింద౩ ({value} కచ్చితత్వం)."
-    }
+    },
+    "yearsOld": "సంవత్సరాల వయస్సు",
+    "yourNamePreview": "మీ పేరు",
+    "namePreviewCaption": "ప్రొఫైల్ పరిదృశ్యం — మీరు ఈ విధంగా సరిపోలడం కనిపిస్తుంది.",
+    "nameChangeLater": "మీరు దీన్ని తర్వాత మీ ప్రొఫైల్ ‌ లో మార్చవచ్చు."
   },
   "verify": {
     "title": "మీ ఇమెయిల్‌ను ధృవీకరించండి",

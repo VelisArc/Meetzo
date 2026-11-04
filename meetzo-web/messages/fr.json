@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "Vous avez aimé:",
+    "noSentLikes": "Aucun J'aime en attente",
+    "noSentLikesDesc": "Les mentions J'aime que vous avez envoyées et qui n'ont pas encore reçu de réponse s'affichent ici.",
+    "waitingForReply": "waiting for a reply:))"
   },
   "profile": {
     "title": "Profil",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "Utiliser plutôt un mot de passe",
+    "useCodeInstead": "Utilisez plutôt le code e-mail",
+    "passwordCreatePlaceholder": "Créer un mot de passe (min. 8 caractères)",
+    "confirmPasswordPlaceholder": "Ressaisissez votre mot de passe",
+    "passwordHint": "Au moins 8 caractères, dont une lettre et un chiffre.",
+    "newPasswordTitle": "Définir un nouveau mot de passe",
+    "resetCodeSentTo": "Nous avons envoyé un code de réinitialisation à 6 chiffres à",
+    "updatePassword": "Mettre à jour le mot de passe",
+    "useDifferentEmail": "Utiliser une adresse e-mail différente"
   },
   "filters": {
     "preferences": "Préférences",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "Avec des photos.",
+    "hasPhotosHint": "Masquer les profils sans photo"
   },
   "report": {
     "report": "Signaler",
@@ -851,7 +866,11 @@
       "notSupported": "La géolocalisation n'est pas prise en charge sur cet appareil/navigateur.",
       "detecting": "Détection de la position GPS...",
       "highAccuracy": "Position de haute précision verrouillée (précision {value})."
-    }
+    },
+    "yearsOld": "Niveaux",
+    "yourNamePreview": "Ton nom",
+    "namePreviewCaption": "Aperçu du profil — voici comment vous apparaitrez pour les correspondances.",
+    "nameChangeLater": "Vous pouvez le faire plus tard dans votre profil."
   },
   "verify": {
     "title": "Vérifie ton e-mail",

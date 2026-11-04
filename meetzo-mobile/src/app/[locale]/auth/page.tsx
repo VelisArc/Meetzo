@@ -198,7 +198,14 @@ export default function AuthPage() {
     try {
       const cleanEmail = email.trim().toLowerCase();
       await verifyEmailOTP(cleanEmail, code, isLogin ? undefined : fullName.trim());
-      router.push(isLogin ? "/" : "/profile");
+      // An existing account resumes wherever the visitor was headed (a shared
+      // profile link); a new one has to finish onboarding first. Without this
+      // the push below raced the auth effect and dropped the ?returnUrl=.
+      if (isLogin) {
+        goAfterAuth();
+      } else {
+        router.push("/profile");
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Verification failed.";
       setError(message);

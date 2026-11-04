@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "Gefällt Ihnen",
+    "noSentLikes": "Keine ausstehenden Likes",
+    "noSentLikesDesc": "Likes, die Sie gesendet haben und die noch nicht beantwortet wurden, werden hier angezeigt.",
+    "waitingForReply": "Warten auf Antwort"
   },
   "profile": {
     "title": "Profil",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "Verwenden Sie stattdessen ein Passwort",
+    "useCodeInstead": "Verwenden Sie stattdessen die E-Mail",
+    "passwordCreatePlaceholder": "Ein Passwort erstellen",
+    "confirmPasswordPlaceholder": "Ihr neues Passwort für %s",
+    "passwordHint": "Mindestens 8 Zeichen, einschließlich eines Buchstabens und einer Zahl.",
+    "newPasswordTitle": "Legen Sie ein neues Passwort fest.",
+    "resetCodeSentTo": "Wir haben einen 6-stelligen Reset-Code an",
+    "updatePassword": "Passwort aktualisieren",
+    "useDifferentEmail": "Verwenden einer anderen Emailadresse"
   },
   "filters": {
     "preferences": "Einstellungen",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "Mit Fotos.",
+    "hasPhotosHint": "Fotolose Profile ausblenden"
   },
   "report": {
     "report": "Melden",
@@ -851,7 +866,11 @@
       "notSupported": "Geolokalisierung wird auf diesem Gerät/Browser nicht unterstützt.",
       "detecting": "GPS-Standort wird ermittelt...",
       "highAccuracy": "Hochpräziser Standort ermittelt ({value} Genauigkeit)."
-    }
+    },
+    "yearsOld": "Alter in Jahren",
+    "yourNamePreview": "Ihr Name",
+    "namePreviewCaption": "Profilvorschau — So erscheinen Sie bei Übereinstimmungen.",
+    "nameChangeLater": "Sie können dies später in Ihrem Profil ändern."
   },
   "verify": {
     "title": "Bestätige deine E-Mail",

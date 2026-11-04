@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "Bạn đã thích",
+    "noSentLikes": "Không có lượt thích đang chờ xử lý",
+    "noSentLikesDesc": "Những lượt thích bạn đã gửi chưa được trả lời chưa xuất hiện ở đây.",
+    "waitingForReply": "Đang chờ trả lời"
   },
   "profile": {
     "title": "Hồ sơ",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "Thay vào đó, hãy sử dụng mật",
+    "useCodeInstead": "Thay vào đó, hãy sử dụng mã email",
+    "passwordCreatePlaceholder": "Tạo mật khẩu (tối thiểu 8 ký tự)",
+    "confirmPasswordPlaceholder": "Nhập lại mật khẩu",
+    "passwordHint": "Ít nhất 8 ký tự, bao gồm một chữ cái và một số.",
+    "newPasswordTitle": "Đặt mật khẩu mới",
+    "resetCodeSentTo": "Chúng tôi đã gửi mã đặt lại gồm 6 chữ số đến",
+    "updatePassword": "Cập nhật mật khẩu",
+    "useDifferentEmail": "Sử dụng email khác"
   },
   "filters": {
     "preferences": "Sở thích",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "Có ảnh",
+    "hasPhotosHint": "Ẩn hồ sơ không có ảnh"
   },
   "report": {
     "report": "Báo cáo",
@@ -851,7 +866,11 @@
       "notSupported": "Thiết bị/trình duyệt này không hỗ trợ định vị.",
       "detecting": "Đang phát hiện vị trí GPS...",
       "highAccuracy": "Đã khóa vị trí có độ chính xác cao ({value} độ chính xác)."
-    }
+    },
+    "yearsOld": "tuổi",
+    "yourNamePreview": "Họ tên",
+    "namePreviewCaption": "Xem trước hồ sơ — đây là cách bạn sẽ hiển thị cho người phù hợp.",
+    "nameChangeLater": "Bạn có thể thay đổi điều này sau trong hồ sơ của mình."
   },
   "verify": {
     "title": "Xác minh email của bạn",

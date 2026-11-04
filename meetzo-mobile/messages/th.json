@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "คุณชอบ",
+    "noSentLikes": "ไม่มีการถูกใจที่รอดำเนินการ",
+    "noSentLikesDesc": "ยอดไลค์ที่คุณส่งที่ยังไม่ได้รับคำตอบปรากฏที่นี่",
+    "waitingForReply": "กำลังรอการตอบกลับ"
   },
   "profile": {
     "title": "โปรไฟล์",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "พร้อมรูปถ่าย",
+    "hasPhotosHint": "ซ่อนโปรไฟล์ที่ไม่มีรูป"
   },
   "report": {
     "report": "รายงาน",

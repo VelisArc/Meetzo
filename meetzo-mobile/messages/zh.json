@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "你已喜欢：",
+    "noSentLikes": "没有待定点赞",
+    "noSentLikesDesc": "您发送的尚未回答的点赞将显示在此处。",
+    "waitingForReply": "正在等待对方回复消息"
   },
   "profile": {
     "title": "个人资料",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "网格带图片",
+    "hasPhotosHint": "隐藏无照片个人资料"
   },
   "report": {
     "report": "举报",

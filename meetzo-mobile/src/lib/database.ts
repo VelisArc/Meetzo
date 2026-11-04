@@ -286,6 +286,8 @@ export async function discoverProfiles(
     if (filters.minAge) params.set("minAge", String(filters.minAge));
     if (filters.maxAge) params.set("maxAge", String(filters.maxAge));
     if (filters.verifiedOnly) params.set("verifiedOnly", "true");
+    // Server-side, before LIMIT — so a photo-only deck never runs short.
+    if (filters.hasPhotos) params.set("hasPhotos", "true");
     if (filters.education) params.set("education", filters.education);
     if (filters.preferences && filters.preferences.length > 0) params.set("preferences", filters.preferences.join(","));
     if (filters.maxDistanceKm) params.set("maxDistanceKm", String(filters.maxDistanceKm));
@@ -503,6 +505,30 @@ export async function getWhoLikedMe(_uid?: string): Promise<Like[]> {
     }));
   } catch (e) {
     console.error("getWhoLikedMe API failed:", e);
+    return [];
+  }
+}
+
+// Outbound likes that are still unanswered. The server answers
+// /api/likes?type=sent with the same row shape; before this the endpoint was
+// dead capability — a user could never see who they had liked.
+export async function getSentLikes(): Promise<Like[]> {
+  try {
+    const res = await apiFetch("/api/likes?type=sent");
+    if (!res.ok) return [];
+    const data = (await res.json()) as Array<{
+      id: number; fromUid: string; toUid: string;
+      createdAt: string; isSuperLike: boolean;
+    }>;
+    return data.map((r) => ({
+      id: String(r.id),
+      fromUid: r.fromUid,
+      toUid: r.toUid,
+      createdAt: r.createdAt,
+      isSuperLike: r.isSuperLike,
+    }));
+  } catch (e) {
+    console.error("getSentLikes API failed:", e);
     return [];
   }
 }

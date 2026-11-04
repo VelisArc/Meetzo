@@ -458,7 +458,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     reset();
     setUser(null);
     setAuthenticated(false);
-    router.push(`/${locale}/welcome`);
+    // The next-intl router already prepends the active locale; passing
+    // `/${locale}/welcome` here produced /en/en/welcome, which 404s.
+    router.push("/welcome");
   };
 
   const resetPassword = async (email: string) => {

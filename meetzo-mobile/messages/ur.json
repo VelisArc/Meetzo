@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "آپ کو پسند آیا",
+    "noSentLikes": "کوئی زیر التوا لائکس نہیں",
+    "noSentLikesDesc": "آپ نے جو لائیکس بھیجے ہیں جن کا ابھی تک جواب نہیں دیا گیا ہے وہ یہاں ظاہر ہوتے ہیں ۔",
+    "waitingForReply": "جواب کا انتظار ہے"
   },
   "profile": {
     "title": "پروفائل",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "تصاویر کے ساتھ",
+    "hasPhotosHint": "بغیر تصویر کے پروفائلز چھپائیں"
   },
   "report": {
     "report": "رپورٹ",

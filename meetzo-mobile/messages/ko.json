@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "좋아요",
+    "noSentLikes": "대기 중인 좋아요 없음",
+    "noSentLikesDesc": "아직 답변하지 않은 좋아요가 여기에 표시됩니다.",
+    "waitingForReply": "응답을 기다리는 중"
   },
   "profile": {
     "title": "프로필",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "사진으로",
+    "hasPhotosHint": "사진 없는 프로필 숨기기"
   },
   "report": {
     "report": "신고",

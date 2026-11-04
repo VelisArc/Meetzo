@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "いいね",
+    "noSentLikes": "保留中のいいねはありません",
+    "noSentLikesDesc": "まだ回答されていないいいねがここに表示されます。",
+    "waitingForReply": "返信を待つ"
   },
   "profile": {
     "title": "プロフィール",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "代わりにパスワードを使う",
+    "useCodeInstead": "代わりにメールアドレスを使う",
+    "passwordCreatePlaceholder": "パスワードを作成する（ 8文字以上）",
+    "confirmPasswordPlaceholder": "パスワードを再入力してください",
+    "passwordHint": "文字と数字を含む8文字以上。",
+    "newPasswordTitle": "新しいパスワードの設定",
+    "resetCodeSentTo": "6桁のリセットコードをに送信しました",
+    "updatePassword": "パスワードを更新",
+    "useDifferentEmail": "別のメールアドレスを使用する"
   },
   "filters": {
     "preferences": "設定",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "写真付き",
+    "hasPhotosHint": "写真のないプロフィールを非表示にする"
   },
   "report": {
     "report": "報告",
@@ -851,7 +866,11 @@
       "notSupported": "このデバイス/ブラウザでは位置情報がサポートされていません。",
       "detecting": "GPS位置情報を検出中...",
       "highAccuracy": "高精度の位置情報を取得しました（精度 {value}）。"
-    }
+    },
+    "yearsOld": "歳",
+    "yourNamePreview": "お名前",
+    "namePreviewCaption": "プロフィールプレビュー—これがマッチングに表示されます。",
+    "nameChangeLater": "後ほどプロフィールで行うことができます。"
   },
   "verify": {
     "title": "メールアドレスを認証",

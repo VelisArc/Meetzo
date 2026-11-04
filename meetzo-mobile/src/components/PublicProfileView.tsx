@@ -33,6 +33,9 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
   const [liking, setLiking] = useState(false);
   const [liked, setLiked] = useState(false);
   const [matched, setMatched] = useState(false);
+  // Shown when the API refuses a like (out of daily ones, session expired) so
+  // the button does not silently keep saying "Like & Connect".
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,7 +104,15 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
       return;
     }
 
+    // Same guard the deck uses: a free account with no daily likes left should
+    // not start a request the API is going to refuse.
+    if (!isPremiumActive(myProfile) && typeof myProfile?.likesRemaining === "number" && myProfile.likesRemaining <= 0) {
+      setNotice("You're out of likes for today. They refill tomorrow — or upgrade for unlimited likes.");
+      return;
+    }
+
     setLiking(true);
+    setNotice(null);
     playSound("swipe_like");
     try {
       if (!isPremiumActive(myProfile) && typeof myProfile?.likesRemaining === "number") {
@@ -115,6 +126,21 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
         createdAt: new Date().toISOString(),
       });
 
+      if (res.limited || !res.success) {
+        // Nothing was recorded: hand back the guessed-away one and say why,
+        // instead of leaving the button silently saying "Like & Connect".
+        const fallback = !isPremiumActive(myProfile) && typeof myProfile?.likesRemaining === "number"
+          ? myProfile.likesRemaining + 1
+          : null;
+        const restored = typeof res.likesRemaining === "number" ? res.likesRemaining : fallback;
+        if (typeof restored === "number") {
+          updateMyProfile({ likesRemaining: restored });
+        }
+        setNotice(res.error || "Couldn't send that like. Check your connection and try again.");
+        setLiking(false);
+        return;
+      }
+
       if (res.success) {
         setLiked(true);
         if (res.matched) {
@@ -127,6 +153,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
       }
     } catch (e) {
       console.error("Like failed:", e);
+      setNotice("Couldn't send that like. Check your connection and try again.");
     } finally {
       setLiking(false);
     }
@@ -368,6 +395,11 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
 
         {/* Action Button CTA */}
         <div className="mt-6 flex flex-col gap-3">
+          {notice && (
+            <div role="alert" className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-center">
+              <p className="text-xs font-semibold text-amber-800">{notice}</p>
+            </div>
+          )}
           {matched ? (
             <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center animate-in zoom-in-95">
               <p className="text-sm font-bold text-emerald-800 mb-2">🎉 It&apos;s a Match with {profile.fullName}!</p>

@@ -86,6 +86,17 @@ export default function AuthPage() {
     return () => clearInterval(timer);
   }, [resendTimer]);
 
+  // Post-auth destination: honor ?returnUrl= (set by the discover page and the
+  // public profile card for a shared-profile deep link) so signing in resumes
+  // exactly where the visitor was headed instead of dropping them on the deck.
+  // Only a same-site absolute path is accepted — never an open redirect. The
+  // href stays locale-free because the next-intl router prepends the locale.
+  const goAfterAuth = () => {
+    const rv = searchParams.get("returnUrl");
+    const safe = rv && rv.startsWith("/") && !rv.startsWith("//") ? rv : null;
+    router.push(safe ?? "/");
+  };
+
   const sendOtpCode = async (targetEmail: string, signup = false): Promise<boolean> => {
     try {
       const res = await fetch(getApiUrl("/api/auth/email/send"), {
@@ -144,7 +155,7 @@ export default function AuthPage() {
       setLoading(true);
       try {
         await signInWithPassword(cleanEmail, loginPassword);
-        router.push("/");
+        goAfterAuth();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Invalid email or password.");
       } finally {
@@ -208,7 +219,13 @@ export default function AuthPage() {
         isLogin ? undefined : password,
         isLogin ? undefined : fullName.trim()
       );
-      router.push(isLogin ? "/" : "/profile");
+      // A new account has to finish onboarding first; an existing one resumes
+      // wherever the visitor was headed.
+      if (isLogin) {
+        goAfterAuth();
+      } else {
+        router.push("/profile");
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Verification failed.";
       setError(message);
@@ -380,7 +397,7 @@ export default function AuthPage() {
       setLoginPassword("");
       setError("");
       // The reset endpoint signs the user in; resume the app.
-      router.push("/");
+      goAfterAuth();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Couldn't reset your password. Try again.";
       setResetError(message);
@@ -406,9 +423,10 @@ export default function AuthPage() {
         </div>
 
         <div className="relative z-10 flex flex-col h-full px-10 xl:px-14 text-white">
-          {/* Logo — click to go back to welcome */}
+          {/* Logo — click to go back to welcome. The next-intl Link prepends the
+              active locale, so the href must stay locale-free. */}
           <div className="pt-8 pb-4">
-            <Link href={`/${locale}/welcome`} className="flex items-center gap-3 group w-fit">
+            <Link href="/welcome" className="flex items-center gap-3 group w-fit">
               <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
               <span className="text-lg font-black tracking-tight group-hover:text-white/90 transition-colors">Meetzo</span>
             </Link>
@@ -454,7 +472,7 @@ export default function AuthPage() {
       <div className="flex-1 flex flex-col px-5 py-8 lg:px-10 xl:px-16 overflow-y-auto">
         <div className="w-full max-w-[380px] mx-auto my-auto shrink-0">
           {/* Mobile Logo — click to go back */}
-          <Link href={`/${locale}/welcome`} className="lg:hidden mb-6 flex items-center gap-3 justify-center group">
+          <Link href="/welcome" className="lg:hidden mb-6 flex items-center gap-3 justify-center group">
             <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain group-hover:scale-105 transition-transform" />
             <span className="text-lg font-black text-gray-900 group-hover:text-gray-700 transition-colors">Meetzo</span>
           </Link>
@@ -462,7 +480,7 @@ export default function AuthPage() {
           {/* Back button */}
           <div className="mb-4">
             <Link
-              href={`/${locale}/welcome`}
+              href="/welcome"
               className="inline-flex items-center gap-2 text-xs text-gray-400 hover:text-gray-700 transition-colors"
             >
               <ArrowLeft size={14} />

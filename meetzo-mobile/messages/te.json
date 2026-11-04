@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "మీరు ఇష్టపడ్డారు",
+    "noSentLikes": "పెండింగ్ ‌ లో ఉన్న ఇష్టాలు ఏవీ లేవు",
+    "noSentLikesDesc": "ఇంకా సమాధానం ఇవ్వని మీరు పంపిన ఇష్టాలు ఇక్కడ కనిపిస్తాయి.",
+    "waitingForReply": "ప్రత్యుత్తరం కోసం వేచి ఉంది"
   },
   "profile": {
     "title": "ప్రొఫైల్",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "ఫోటోలతో",
+    "hasPhotosHint": "ఫోటో లేని ప్రొఫైల్ ‌ లను దాచండి"
   },
   "report": {
     "report": "రిపోర్ట్",

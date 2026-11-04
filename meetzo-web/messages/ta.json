@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "நீங்கள் விரும்பினீர்கள்",
+    "noSentLikes": "நிலுவையில் உள்ள விருப்பங்கள் இல்லை",
+    "noSentLikesDesc": "இன்னும் பதிலளிக்கப்படாத நீங்கள் அனுப்பிய விருப்பங்கள் இங்கே தோன்றும்.",
+    "waitingForReply": "பதிலுக்காகக் காத்திருக்கிறது"
   },
   "profile": {
     "title": "சுயவிவரம்",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "அதற்குப் பதிலாக கடவுச்சொல்லைப் பயன்படுத்தவும்",
+    "useCodeInstead": "அதற்குப் பதிலாக மின்னஞ்சல் குறியீட்டைப் பயன்படுத்தவும்",
+    "passwordCreatePlaceholder": "கடவுச்சொல்லை உருவாக்கவும் (நிமிடம். 8 எழுத்துக்குறிகள்)",
+    "confirmPasswordPlaceholder": "கடவுச்சொல்லை மீண்டும் உள்ளிடவும்",
+    "passwordHint": "ஒரு கடிதம் மற்றும் எண் உட்பட குறைந்தது 8 எழுத்துக்கள்.",
+    "newPasswordTitle": "புதிய கடவுச்சொல்லை அமைக்கவும்",
+    "resetCodeSentTo": "6 இலக்க மீட்டமைப்பு குறியீட்டை க்கு அனுப்பியுள்ளோம்",
+    "updatePassword": "கடவுச்சொல்லைப் புதுப்பிக்கவும்",
+    "useDifferentEmail": "வேறு மின்னஞ்சலைப் பயன்படுத்தவும்"
   },
   "filters": {
     "preferences": "விருப்பங்கள்",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "புகைப்படங்களுடன்",
+    "hasPhotosHint": "புகைப்படம் இல்லாத சுயவிவரங்களை மறைக்கவும்"
   },
   "report": {
     "report": "புகார் செய்",
@@ -851,7 +866,11 @@
       "notSupported": "இந்தச் சாதனம்/உலாவியில் புவிஇருப்பிடம் ஆதரிக்கப்படவில்லை.",
       "detecting": "ஜிபிஎஸ் இருப்பிடம் கண்டறியப்படுகிறது...",
       "highAccuracy": "உயர் துல்லிய இருப்பிடம் பூட்டப்பட்டது ({value} துல்லியம்)."
-    }
+    },
+    "yearsOld": "வயது",
+    "yourNamePreview": "நான் உங்களை அழைக்கலாமா?",
+    "namePreviewCaption": "சுயவிவர முன்னோட்டம் — இப்படித்தான் நீங்கள் பொருத்தமாகத் தோன்றுவீர்கள்.",
+    "nameChangeLater": "இதை உங்கள் சுயவிவரத்தில் பின்னர் மாற்றலாம்."
   },
   "verify": {
     "title": "உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும்",

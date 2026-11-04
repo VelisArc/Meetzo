@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "Beğendin",
+    "noSentLikes": "Bekleyen beğeni yok",
+    "noSentLikesDesc": "Henüz yanıtlanmamış gönderdiğiniz beğeniler burada görünür.",
+    "waitingForReply": "Yanıt bekleniyor"
   },
   "profile": {
     "title": "Profil",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "Bunun yerine şifre kullanın",
+    "useCodeInstead": "Bunun yerine e - posta kodu kullanın",
+    "passwordCreatePlaceholder": "Bir parola oluşturun (en az 8 karakter)",
+    "confirmPasswordPlaceholder": "Şifrenizi tekrar giriniz",
+    "passwordHint": "Bir harf ve bir sayı dahil olmak üzere en az 8 karakter.",
+    "newPasswordTitle": "Yeni bir şifre belirleyin",
+    "resetCodeSentTo": "Şuraya 6 haneli bir sıfırlama kodu gönderdik:",
+    "updatePassword": "Şifreyi Güncelle",
+    "useDifferentEmail": "Farklı bir e - posta kullanın"
   },
   "filters": {
     "preferences": "Tercihler",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "Fotoğraflarla",
+    "hasPhotosHint": "Fotoğrafsız profilleri gizle"
   },
   "report": {
     "report": "Şikayet Et",
@@ -851,7 +866,11 @@
       "notSupported": "Bu cihazda/tarayıcıda coğrafi konum desteklenmiyor.",
       "detecting": "GPS konumu algılanıyor...",
       "highAccuracy": "Yüksek hassasiyetli konum alındı ({value} hassasiyet)."
-    }
+    },
+    "yearsOld": "Yaşında",
+    "yourNamePreview": "Adın",
+    "namePreviewCaption": "Profil ön izlemesi: Eşleşmelerde bu şekilde görünürsünüz.",
+    "nameChangeLater": "Profilinizde daha sonra bunu yapabilirsiniz."
   },
   "verify": {
     "title": "E-postanı doğrula",

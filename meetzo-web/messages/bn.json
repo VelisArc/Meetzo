@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "আপনি পছন্দ করেছেন",
+    "noSentLikes": "কোনো বকেয়া পছন্দ নেই",
+    "noSentLikesDesc": "আপনার পাঠানো পছন্দগুলি যা এখনও উত্তর দেওয়া হয়নি তা এখানে দেখা যাবে ।",
+    "waitingForReply": "উত্তরের জন্য অপেক্ষা করা হচ্ছে"
   },
   "profile": {
     "title": "প্রোফাইল",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "এর পরিবর্তে পাসওয়ার্ড ব্যবহার করুন",
+    "useCodeInstead": "পরিবর্তে ইমেল কোড ব্যবহার করুন",
+    "passwordCreatePlaceholder": "একটি পাসওয়ার্ড তৈরি করুন (ন্যূনতম ৮টি অক্ষর)",
+    "confirmPasswordPlaceholder": "পুনরায় পাসওয়ার্ড লিখুন",
+    "passwordHint": "একটি অক্ষর এবং একটি সংখ্যা সহ কমপক্ষে 8 টি অক্ষর ।",
+    "newPasswordTitle": "একটি নতুন পাসওয়ার্ড সেট করুন",
+    "resetCodeSentTo": "আমরা একটি 6-সংখ্যার রিসেট কোড পাঠিয়েছি",
+    "updatePassword": "পাসওয়ার্ড আপডেট করুন",
+    "useDifferentEmail": "একটি আলাদা ইমেল ব্যবহার করুন"
   },
   "filters": {
     "preferences": "পছন্দসমূহ",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "ছবি সহ",
+    "hasPhotosHint": "ফটোহীন প্রোফাইলগুলি লুকান"
   },
   "report": {
     "report": "রিপোর্ট",
@@ -851,7 +866,11 @@
       "notSupported": "এই ডিভাইস/ব্রাউজারে ভূ-অবস্থান সমর্থিত নয়।",
       "detecting": "জিপিএস অবস্থান শনাক্ত করা হচ্ছে...",
       "highAccuracy": "উচ্চ-নির্ভুল অবস্থান লক হয়েছে ({value} নির্ভুলতা)।"
-    }
+    },
+    "yearsOld": "__________ বছর।",
+    "yourNamePreview": "আপনার নাম",
+    "namePreviewCaption": "প্রোফাইলের প্রিভিউ — এইভাবে আপনাকে মিলতে দেখা যাবে ।",
+    "nameChangeLater": "আপনি পরে আপনার প্রোফাইলে এটি পরিবর্তন করতে পারেন ।"
   },
   "verify": {
     "title": "আপনার ইমেইল যাচাই করুন",

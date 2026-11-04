@@ -538,7 +538,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     reset();
     setUser(null);
     setAuthenticated(false);
-    router.push(`/${locale}/welcome`);
+    // `useRouter` here comes from @/i18n/navigation and localePrefix is "always",
+    // so passing the locale again produced /en/en/welcome — a route that does not
+    // exist in the static export, which sent sign-out to a 404.
+    router.push("/welcome");
   };
 
   const resetPassword = async (email: string) => {

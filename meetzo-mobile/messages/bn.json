@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "আপনি পছন্দ করেছেন",
+    "noSentLikes": "কোনো বকেয়া পছন্দ নেই",
+    "noSentLikesDesc": "আপনার পাঠানো পছন্দগুলি যা এখনও উত্তর দেওয়া হয়নি তা এখানে দেখা যাবে ।",
+    "waitingForReply": "উত্তরের জন্য অপেক্ষা করা হচ্ছে"
   },
   "profile": {
     "title": "প্রোফাইল",
@@ -569,7 +573,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "ছবি সহ",
+    "hasPhotosHint": "ফটোহীন প্রোফাইলগুলি লুকান"
   },
   "report": {
     "report": "রিপোর্ট",

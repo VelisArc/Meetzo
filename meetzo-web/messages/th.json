@@ -235,7 +235,11 @@
     "upgrade": "Upgrade",
     "later": "Maybe later",
     "monthlyLimitTitle": "Monthly free match limit reached",
-    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches."
+    "monthlyLimitDesc": "You've used all 3 free matches this month. Upgrade for unlimited matches.",
+    "sentLikes": "คุณชอบ",
+    "noSentLikes": "ไม่มีการถูกใจที่รอดำเนินการ",
+    "noSentLikesDesc": "ยอดไลค์ที่คุณส่งที่ยังไม่ได้รับคำตอบปรากฏที่นี่",
+    "waitingForReply": "กำลังรอการตอบกลับ"
   },
   "profile": {
     "title": "โปรไฟล์",
@@ -506,7 +510,16 @@
     "backToSignIn": "Back to Sign In",
     "sendResetCode": "Send Reset Code",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "usePasswordInstead": "ใช้รหัสผ่านแทน",
+    "useCodeInstead": "ใช้รหัสอีเมลแทน",
+    "passwordCreatePlaceholder": "สร้างรหัสผ่าน (อย่างน้อย 8 ตัวอักษร)",
+    "confirmPasswordPlaceholder": "ใส่รหัสผ่านของคุณอีกครั้ง",
+    "passwordHint": "อย่างน้อย 8 ตัวอักษรรวมทั้งตัวอักษรและตัวเลข",
+    "newPasswordTitle": "ตั้งรหัสผ่านใหม่",
+    "resetCodeSentTo": "เราส่งรหัสรีเซ็ต 6 หลักไปที่",
+    "updatePassword": "ปรับปรุงรหัสผ่าน",
+    "useDifferentEmail": "ใช้อีเมลอื่น"
   },
   "filters": {
     "preferences": "ความต้องการ",
@@ -567,7 +580,9 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "hasPhotosOnly": "พร้อมรูปถ่าย",
+    "hasPhotosHint": "ซ่อนโปรไฟล์ที่ไม่มีรูป"
   },
   "report": {
     "report": "รายงาน",
@@ -851,7 +866,11 @@
       "notSupported": "อุปกรณ์/เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง",
       "detecting": "กำลังตรวจจับตำแหน่ง GPS...",
       "highAccuracy": "ล็อกตำแหน่งความแม่นยำสูงแล้ว (ความแม่นยำ {value})"
-    }
+    },
+    "yearsOld": " ปี",
+    "yourNamePreview": "ชื่อของคุณ",
+    "namePreviewCaption": "ตัวอย่างโปรไฟล์ — นี่คือลักษณะที่คุณจะเห็นว่าตรงกัน",
+    "nameChangeLater": "คุณสามารถเปลี่ยนแปลงได้ในภายหลังในโปรไฟล์ของคุณ"
   },
   "verify": {
     "title": "ยืนยันอีเมลของคุณ",
