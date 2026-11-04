@@ -1,54 +1,146 @@
-const fs = require("fs");
-const path = require("path");
+#!/usr/bin/env node
+// ---------------------------------------------------------------------------
+// Dependency integrity check.
+//
+// Two failure classes this repo has actually hit:
+//
+//  1. A script imports a package the project never declared. It works locally
+//     because some other project's install left it in a shared node_modules,
+//     and the tool dies with ERR_MODULE_NOT_FOUND for everyone else. Found:
+//     meetzo-mobile/scripts/cleanup-firebase-auth.mjs importing firebase-admin.
+//
+//  2. package.json's range and package-lock.json's pinned version disagree.
+//     `npm ci` then refuses before running a single step — which is exactly how
+//     "Web & Mobile CI" died 7 seconds in with
+//     "Invalid: lock file's jose@4.15.9 does not satisfy jose@5.10.0", because
+//     the bump was made in the manifest and nobody ran npm install again.
+//
+// Usage: node tools/deps-check.cjs   (also `npm run audit:deps`)
+//        Exits 1 on any undeclared import or lockfile mismatch.
+// ---------------------------------------------------------------------------
+const fs = require("node:fs");
+const path = require("node:path");
 
-const root = process.cwd();
-const projects = ["meetzo-web", "meetzo-mobile", "meetzo-server"];
-const NODE_BUILTINS = new Set(["fs", "path", "url", "crypto", "os", "http", "https", "net", "child_process", "util", "stream", "zlib", "buffer", "events", "assert", "tty", "dns", "tls", "querystring", "module", "worker_threads", "readline", "string_decoder"]);
-let problems = 0;
+const ROOT = path.resolve(__dirname, "..");
+const PROJECTS = ["meetzo-web", "meetzo-mobile", "meetzo-server"];
 
-for (const proj of projects) {
-  const pkgPath = path.join(root, proj, "package.json");
-  if (!fs.existsSync(pkgPath)) continue;
-  const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-  const declared = new Set([...Object.keys(pkg.dependencies || {}), ...Object.keys(pkg.devDependencies || {}), ...Object.keys(pkg.optionalDependencies || {})]);
-  const lock = fs.existsSync(path.join(root, proj, "package-lock.json"))
-    ? JSON.parse(fs.readFileSync(path.join(root, proj, "package-lock.json"), "utf8")).packages || {} : {};
+const NODE_BUILTINS = new Set([
+  "fs", "path", "url", "crypto", "os", "http", "https", "net", "tls", "dns",
+  "child_process", "util", "stream", "zlib", "buffer", "events", "assert",
+  "tty", "querystring", "module", "worker_threads", "readline", "string_decoder",
+  "process", "perf_hooks", "timers", "v8", "vm",
+]);
 
-  const dirs = [path.join(root, proj, "scripts"), path.join(root, proj, "src")]
-    .filter((d) => fs.existsSync(d));
+function stripComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ");
+}
 
-  const found = new Map(); // module -> files
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.name === "node_modules" || e.name === ".next" || e.name === "out" || e.name === "dist") continue;
-      const p = path.join(dir, e.name);
-      if (e.isDirectory()) { walk(p); continue; }
-      if (!/\.(mjs|cjs|js|ts|tsx)$/.test(e.name)) continue;
-      const src = fs.readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ");
-      for (const m of src.matchAll(/(?:^|[^.\w])import\s+[^'";]*from\s*["']([^"']+)["']/g)) add(m[1], p);
-      for (const m of src.matchAll(/(?:await\s+)?import\s*\(\s*["']([^"']+)["']\s*\)/g)) add(m[1], p);
-      for (const m of src.matchAll(/require\s*\(\s*["']([^"']+)["']\s*\)/g)) add(m[1], p);
-    }
-  };
-  function add(spec, file) {
-    if (!spec || spec.startsWith(".") || spec.startsWith("@/") || spec.startsWith("node:")) return;
-    const name = spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
-    if (NODE_BUILTINS.has(name)) return;
-    if (!found.has(name)) found.set(name, []);
-    found.get(name).push(path.relative(root, file));
-  }
-  for (const d of dirs) walk(d);
-
-  const undeclared = [...found].filter(([name]) => !declared.has(name));
-  console.log(`\n### ${proj}: ${found.size} external modules imported`);
-  if (!undeclared.length) { console.log("  all imported modules are declared"); continue; }
-  for (const [name, files] of undeclared) {
-    problems++;
-    const inLock = lock[`node_modules/${name}`] ? lock[`node_modules/${name}`].version : null;
-    console.log(`  NOT DECLARED: ${name}`);
-    console.log(`     imported by: ${[...new Set(files)].slice(0, 4).join(", ")}${files.length > 4 ? ` (+${files.length - 4})` : ""}`);
-    console.log(`     in lockfile: ${inLock || "absent"} | installed: ${fs.existsSync(path.join(root, proj, "node_modules", name)) ? "yes (works locally, breaks on a clean CI install)" : "no"}`);
+function walkFiles(dir, out) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (["node_modules", ".next", "out", "dist", "data", "ios", "android"].includes(entry.name)) continue;
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkFiles(p, out);
+    else if (/\.(mjs|cjs|js|jsx|ts|tsx)$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(p);
   }
 }
-console.log(`\n${"=".repeat(64)}\nundeclared imports: ${problems}`);
-process.exit(problems ? 1 : 0);
+
+function bareName(spec) {
+  if (!spec || spec.startsWith(".") || spec.startsWith("@/") || spec.startsWith("node:")) return null;
+  return spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0];
+}
+
+// "4.15.9" satisfies "^5.9.6"? Only the parts the range actually constrain.
+function rangeSatisfied(range, version) {
+  if (!range || !version) return false;
+  if (/^(workspace|file|link|git|github|npm):/i.test(range)) return true;
+  if (range === "*" || range === "latest") return true;
+  // [0] is the whole match: the pattern has three capture groups, so [1] would
+  // be just the major number and every comparison below would go to NaN.
+  const want = (range.match(/\d+\.\d+\.\d+/) || [])[0];
+  if (!want) return true;
+  const [wMaj, wMin] = want.split(".").map((n) => Number(n));
+  const [vMaj, vMin] = version.split(".").map((n) => Number(n));
+  const numeric = [wMaj, wMin, vMaj, vMin];
+  if (numeric.some((n) => !Number.isFinite(n))) return true;
+  if (range.startsWith("^")) {
+    if (vMaj !== wMaj) return false;
+    // Caret on 0.x pins the minor the way a tilde does.
+    return wMaj > 0 ? vMin >= wMin : vMin === wMin;
+  }
+  if (range.startsWith("~")) return vMaj === wMaj && vMin === wMin;
+  if (/^\d/.test(range.trim())) return version === want;
+  return true; // >=, x-ranges, || lists: not worth re-implementing here
+}
+
+let problems = 0;
+
+for (const project of PROJECTS) {
+  const base = path.join(ROOT, project);
+  const pkgPath = path.join(base, "package.json");
+  if (!fs.existsSync(pkgPath)) continue;
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+  const declared = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}), ...(pkg.optionalDependencies || {}) };
+
+  const lockPath = path.join(base, "package-lock.json");
+  const lock = fs.existsSync(lockPath)
+    ? JSON.parse(fs.readFileSync(lockPath, "utf8")).packages || {}
+    : null;
+
+  console.log(`\n### ${project}`);
+  if (!lock) {
+    console.log("  NO package-lock.json — CI cannot run a reproducible npm ci");
+    problems++;
+  }
+
+  // --- 1. imported but undeclared ------------------------------------------
+  const files = [];
+  for (const dir of ["src", "scripts"]) walkFiles(path.join(base, dir), files);
+  const imports = new Map();
+  for (const file of files) {
+    const src = stripComments(fs.readFileSync(file, "utf8"));
+    const specs = [
+      ...[...src.matchAll(/(?:from\s*|import\s*\(\s*)["']([^"']+)["']/g)].map((m) => m[1]),
+      ...[...src.matchAll(/require\s*\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]),
+      ...[...src.matchAll(/["']([a-z@][^"']*\/[a-z0-9-]+)["']\s*\)/g)].map((m) => m[1]).filter(() => false),
+    ];
+    for (const spec of specs) {
+      const name = bareName(spec);
+      if (!name || NODE_BUILTINS.has(name)) continue;
+      // Only thing that looks like an npm package: an optional @scope, then a
+      // lowercase name. Skips type import paths, URLs and stray string literals.
+      if (!/^(@[a-z0-9-]+\/[a-z0-9._-]+|[a-z][a-z0-9._-]*)$/.test(name)) continue;
+      if (declared[name]) continue;
+      if (!imports.has(name)) imports.set(name, []);
+      imports.get(name).push(path.relative(ROOT, file));
+    }
+  }
+  for (const [name, where] of imports) {
+    console.log(`  UNDECLARED IMPORT: ${name}`);
+    console.log(`     used by ${[...new Set(where)].slice(0, 3).join(", ")}`);
+    console.log(`     -> add it to ${project}/package.json, or move the code to the project that already depends on it`);
+    problems++;
+  }
+
+  // --- 2. manifest vs lock --------------------------------------------------
+  const mismatched = [];
+  for (const [name, range] of Object.entries(declared)) {
+    const entry = lock ? lock[`node_modules/${name}`] : null;
+    if (!entry) { mismatched.push([name, range, "missing from lockfile"]); continue; }
+    if (!rangeSatisfied(range, entry.version)) mismatched.push([name, range, entry.version]);
+  }
+  if (mismatched.length) {
+    console.log(`  LOCKFILE OUT OF SYNC (${mismatched.length}) — npm ci will refuse to install:`);
+    for (const [name, range, locked] of mismatched) console.log(`     ${name}: package.json wants ${range}, lock has ${locked}`);
+    console.log(`     -> run: npm install --package-lock-only --legacy-peer-deps (in ${project})`);
+    problems += mismatched.length;
+  }
+
+  if (!imports.size && !mismatched.length) {
+    console.log(`  ${Object.keys(declared).length} declared deps: all imported packages declared, lockfile consistent`);
+  }
+}
+
+console.log(`\n${"=".repeat(64)}`);
+console.log(`deps-check: ${problems} problem(s)`);
+if (problems) process.exit(1);

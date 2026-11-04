@@ -19,7 +19,28 @@ on:
       - ".github/workflows/web-ci.yml"
 
 jobs:
+  # Runs before the installs so an unsynced lockfile or an undeclared import
+  # fails here with a readable line, instead of npm ci dying seven seconds in
+  # with a usage dump ("Invalid: lock file's jose@4.15.9 does not satisfy
+  # jose@5.10.0") that says nothing about which commit broke it.
+  deps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Dependency integrity (declared imports + lockfile sync)
+        run: node tools/deps-check.cjs
+
+      - name: Environment manifest (every read var documented)
+        run: node tools/env-drift.cjs
+
   web:
+    needs: deps
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -67,6 +88,7 @@ jobs:
           done
 
   mobile:
+    needs: deps
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -86,3 +108,64 @@ jobs:
 
       - name: Type check
         run: npm run typecheck
+
+  # The API had no CI at all: its schema, routes and boot behaviour were only
+  # ever checked by hand, which is how a lockfile rot went unnoticed for weeks.
+  server:
+    needs: deps
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: meetzo-server
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: meetzo-server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Boot the API and check health
+        env:
+          NODE_ENV: production
+          PORT: "8099"
+          HOST: 127.0.0.1
+          DATA_DIR: ${{ runner.temp }}/meetzo-data
+          AUTO_MIGRATE: "true"
+          JWT_SECRET: ci-only-access-secret-not-a-real-one
+          REFRESH_SECRET: ci-only-refresh-secret-not-a-real-one
+          INTERNAL_SECRET: ci-only-internal-secret
+          OTP_SECRET: ci-only-otp-secret
+        run: |
+          node dist/index.mjs > /tmp/api.log 2>&1 &
+          api=$!
+          on_exit() { kill "$api" 2>/dev/null || true; }
+          trap on_exit EXIT
+          for i in $(seq 1 30); do
+            sleep 2
+            curl -fsS --max-time 4 "http://127.0.0.1:8099/api/health" > /tmp/health && break
+            if ! kill -0 "$api" 2>/dev/null; then echo "process exited early"; cat /tmp/api.log; exit 1; fi
+            [ "$i" = 30 ] && { echo "health never answered"; cat /tmp/api.log; exit 1; }
+          done
+          cat /tmp/health
+          # requireUser must reject an unsigned request rather than crash.
+          code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8099/api/discover?limit=1")
+          [ "$code" = 401 ] || { echo "expected 401 from the auth gate, got $code"; exit 1; }
+          kill -0 "$api" || { echo "API died on an authenticated-route probe"; tail -30 /tmp/api.log; exit 1; }
+
+      - name: Route and schema parity against the real clients
+        working-directory: .
+        run: |
+          node tools/api-parity.cjs
+          node tools/schema-audit.cjs
