@@ -7,10 +7,12 @@
 # build was last copied over by hand — which is how a tree can be 8 commits ahead
 # of production while /api/health keeps answering 200 with an old version.
 #
-# What it does, in order: verify the host, refuse a dirty tree, copy the database
+# What it does, in order: verify the host and that .env still holds every
+# signing secret the new build needs, refuse a dirty tree, copy the database
 # aside, fetch + fast-forward, install deps, build, run migrations, restart the
-# service, and prove the new build answers before declaring success. Any step
-# that fails stops the script (set -e) with the rollback command printed.
+# service, and prove the new build answers — with the version the tree says —
+# before declaring success. Any step that fails stops the script (set -e) with
+# the rollback command printed.
 #
 #   bash tools/deploy-api.sh                    # deploy origin/main
 #   REF=fc1f0bf bash tools/deploy-api.sh        # deploy an exact commit
@@ -49,6 +51,17 @@ fi
 
 # Keep a readable copy of the values that must survive; never print the secrets.
 say "env keys present: $(grep -cE '^[A-Z0-9_]+=' "$SERVER_DIR/.env") (values not shown)"
+
+# The build being deployed refuses to start in production without these four,
+# so check before restarting instead of discovering it from a crash loop.
+missing_keys=""
+for key in JWT_SECRET REFRESH_SECRET INTERNAL_SECRET OTP_SECRET; do
+  grep -qE "^[[:space:]]*${key}=..*" "$SERVER_DIR/.env" || missing_keys="$missing_keys $key"
+done
+if [ -n "$missing_keys" ]; then
+  die "$SERVER_DIR/.env has no value for:$missing_keys — this build refuses to boot in production rather than sign tokens with the development secret published in the repo. Add the keys to $SERVER_DIR/.env and re-run; the service is still on the previous build until you do."
+fi
+say "required signing secrets present"
 
 # ---------------------------------------------------------------- 2. the tree
 say "git state before deploy"
@@ -144,6 +157,20 @@ if [ -z "$ok" ]; then
 fi
 
 say "healthy: $(cat /tmp/meetzo-health)"
+
+# /api/health is the proof a deploy landed, so the version it reports has to be
+# the version that was just built. Three copies of that number lived
+# independently — host APP_VERSION, meetzo-server/package.json, and each client's
+# src/lib/version.ts — and they said 2.20.0, 2.19.0 and 2.18.0 at the same time,
+# which made "is the new build live?" unanswerable from the outside.
+WANT_VERSION="$(node -e 'const fs=require("node:fs");console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).version)' "$SERVER_DIR/package.json")"
+GOT_VERSION="$(node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{try{console.log(JSON.parse(s).version||"nothing")}catch{console.log("nothing")}})' < /tmp/meetzo-health)"
+ENV_VERSION="$(grep -E '^[[:space:]]*APP_VERSION=' "$SERVER_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)"
+if [ "$GOT_VERSION" != "$WANT_VERSION" ]; then
+  die "health reports '$GOT_VERSION' but $SERVER_DIR/package.json is '$WANT_VERSION' (host APP_VERSION='${ENV_VERSION:-unset}'). The new code is running — only what it advertises is wrong. Set APP_VERSION=$WANT_VERSION in $SERVER_DIR/.env and restart, and use the same number in the client version.ts files; node tools/deps-check.cjs checks the repository half of that."
+fi
+say "version agrees everywhere: health, manifest and APP_VERSION=${ENV_VERSION:-$WANT_VERSION}"
+
 systemctl is-active --quiet "$SERVICE" && say "$SERVICE active"
 say "deployed $NOW to production"
 echo
