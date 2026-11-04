@@ -5,6 +5,7 @@ import { cors } from "hono/cors";
 import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
+import { configuredFirebaseProjects } from "./firebase/firebaseAdmin.js";
 import { initEnv, closeDB, requireInternal, isOriginAllowed, ALLOWED_HEADERS, ALLOWED_METHODS, type AppVariables } from "./server/env.js";
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes, handlePhotoServe } from "./server/api.js";
@@ -83,6 +84,33 @@ app.post("/internal/purge", async (c) => {
   if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
   const body = await c.req.json().catch(() => ({}));
   return handleChatInternalPurge(body);
+});
+
+// Operational truth, with no secrets in it. Which Firebase projects this
+// process can verify tokens for is the first thing to check when native sign-in
+// or push breaks after a key rotation, and the service account JSON itself is
+// deliberately never echoed.
+app.get("/internal/config", async (c) => {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+  const { configuredFirebaseProjects } = await import("./firebase/firebaseAdmin.js");
+  return c.json({
+    version: process.env.APP_VERSION || "unknown",
+    node: process.version,
+    env: process.env.NODE_ENV || "development",
+    port: config.port,
+    internalApiUrl: config.internalApiUrl,
+    publicApiUrl: config.publicApiUrl,
+    publicSocketUrl: config.publicSocketUrl,
+    firebaseProjects: configuredFirebaseProjects(),
+    channels: {
+      resendEmail: Boolean(process.env.RESEND_API_KEY),
+      razorpay: Boolean(process.env.RAZORPAY_KEY_SECRET),
+      webPush: Boolean(process.env.WEB_PUSH_PRIVATE_KEY && process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY),
+      telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN),
+      admins: (process.env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean).length,
+    },
+    migrationsApplied: true,
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -256,6 +284,17 @@ async function start(): Promise<void> {
     console.log(`Meetzo API listening on ${config.host}:${config.port}`);
     console.log(`WebSocket chat on ws://${config.host}:${config.port}/chat`);
     console.log(`Internal API on ${config.internalApiUrl}`);
+    // Native Google sign-in and FCM both depend on this list containing the
+    // project that the installed builds were built against; a rotated key that
+    // matches no app fails silently per user instead of per deployment.
+    try {
+      const projects = configuredFirebaseProjects();
+      console.log(projects.length
+        ? `Firebase projects: ${projects.join(", ")}`
+        : "Firebase: FIREBASE_SERVICE_ACCOUNT not set — native Google sign-in and push are disabled");
+    } catch (err) {
+      console.warn("[startup] could not read Firebase config:", err instanceof Error ? err.message : err);
+    }
     void selfCheckInternalApiUrl();
   });
 }
