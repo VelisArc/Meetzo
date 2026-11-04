@@ -1041,17 +1041,32 @@ export function createChatServer(wss: WebSocketServer): void {
 }
 
 async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
+  // Authentication costs at least one await (JWT verify, sometimes a banned-uid
+  // lookup), and a client that fires its first frame the instant the socket
+  // opens — which is exactly what the reconnect/queue-replay path does — would
+  // otherwise reach a socket that still has no `message` listener. Node drops
+  // those events silently, so the message vanished with no reply and no error.
+  // Buffer everything that lands early and replay it once the socket is live.
+  const early: string[] = [];
+  const bufferEarly = (data: string | Buffer) => {
+    const text = typeof data === "string" ? data : data.toString();
+    if (early.length < 32) early.push(text);
+  };
+  ws.on("message", bufferEarly);
+
   let token: string | null = null;
   try {
     const url = new URL(req.url || "/", `http://${req.headers?.host || "localhost"}`);
     token = url.searchParams.get("token");
   } catch {
+    ws.removeListener("message", bufferEarly);
     closeWs(ws, 1008, "malformed_request");
     return;
   }
 
   // Capacity guard
   if (liveSockets().length >= MAX_SOCKETS) {
+    ws.removeListener("message", bufferEarly);
     closeWs(ws, 1013, "at capacity");
     return;
   }
@@ -1059,6 +1074,7 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
   // Origin check
   const origin = req.headers.origin;
   if (!isAllowedWsOrigin(origin)) {
+    ws.removeListener("message", bufferEarly);
     closeWs(ws, 1008, "origin_not_allowed");
     return;
   }
@@ -1068,10 +1084,12 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
   if (token) {
     uid = await verifyChatToken(token) || "";
     if (!uid) {
+      ws.removeListener("message", bufferEarly);
       closeWs(ws, 4001, "invalid_token");
       return;
     }
     if (await isBannedUid(uid)) {
+      ws.removeListener("message", bufferEarly);
       closeWs(ws, 4003, "account_suspended");
       return;
     }
@@ -1084,14 +1102,20 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
   wsById.set(socketId, ws);
   ensureHeartbeat();
 
+  // Listeners are attached synchronously, before any further await.
+  ws.removeListener("message", bufferEarly);
+  ws.on("message", (data: string | Buffer) => handleWebSocketMessage(ws, data.toString()));
+  ws.on("close", () => handleWebSocketClose(ws));
+  ws.on("error", () => handleWebSocketClose(ws));
+
   if (uid) {
     send(socketId, "authenticated", { uid });
     await sendPresenceToPartners(uid, true);
   }
 
-  ws.on("message", (data: string | Buffer) => handleWebSocketMessage(ws, data.toString()));
-  ws.on("close", () => handleWebSocketClose(ws));
-  ws.on("error", () => handleWebSocketClose(ws));
+  // Replay what arrived during authentication, in arrival order, after the
+  // handshake reply so a client never sees a response out of order.
+  for (const text of early) handleWebSocketMessage(ws, text);
 }
 
 import crypto from "node:crypto";

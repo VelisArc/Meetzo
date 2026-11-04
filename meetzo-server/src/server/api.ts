@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { config } from "../config.js";
-import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS } from "../shared/common.js";
+import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 
 // Type helper for Hono context with our env
 type AppContext = Context<{
@@ -659,17 +659,26 @@ export async function handleChatUpload(c: AppContext): Promise<Response> {
 
   try {
     const buf = Buffer.from(await file.arrayBuffer());
-    let ext = "jpg";
-    let mime = file.type || "application/octet-stream";
+    // Unknown bytes keep the family the client declared: a voice note recorded
+    // without a recognizable header used to be stored as `<key>.jpg`, so the
+    // player and the download attribute both believed it was a photo.
+    const declared = String(file.type || "").toLowerCase();
+    let ext = declared.startsWith("audio/") ? "m4a" : declared.startsWith("video/") ? "mp4" : declared.startsWith("image/") ? "jpg" : "bin";
+    let mime = declared || "application/octet-stream";
     if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) { ext = "png"; mime = "image/png"; }
     else if (buf[0] === 0xFF && buf[1] === 0xD8) { ext = "jpg"; mime = "image/jpeg"; }
-    else if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) { ext = "webp"; mime = "image/webp"; }
+    else if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) { ext = "gif"; mime = "image/gif"; }
+    else if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 && buf.slice(8, 12).toString("latin1") === "WEBP") { ext = "webp"; mime = "image/webp"; }
     else if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) { ext = "mp3"; mime = "audio/mpeg"; }
     else if (buf.slice(4, 8).toString("latin1") === "ftyp") { ext = "mp4"; mime = "video/mp4"; }
-    else if (buf.slice(0, 4).toString("latin1") === "RIFF" && buf.slice(8, 12).toString("latin1") === "WEBP") { ext = "webp"; mime = "image/webp"; }
     // Voice notes arrive as audio/webm (MediaRecorder); sniff the EBML header so
     // the stored content-type matches what the player asks for.
-    else if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) { ext = "webm"; mime = "audio/webm"; }
+    else if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) {
+      ext = "webm";
+      mime = declared.includes("video") ? "video/webm" : "audio/webm";
+    }
+    // OGG/Opus is what several Android recorders emit.
+    else if (buf.slice(0, 4).toString("latin1") === "OggS") { ext = "ogg"; mime = "audio/ogg"; }
 
     const key = `chat/${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
     await photos.put(key, buf, { httpMetadata: { contentType: mime } });
@@ -1756,6 +1765,22 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const db = getDB();
 
+  // `POST /api/account/delete` is the email-confirmed path the apps use: a code
+  // was just sent to the account's own mailbox and exchanged for a proof token.
+  // `DELETE /api/account` stays as the session-only route for clients that have
+  // already re-authenticated another way.
+  if (c.req.method === "POST") {
+    const body = (await c.req.json().catch(() => ({}))) as { proof?: unknown };
+    const email = String(auth.email || "").trim().toLowerCase();
+    if (!email || !verifyOtpProof(email, body?.proof)) {
+      return c.json(
+        { error: "Confirm with the code emailed to you before deleting the account." },
+        403,
+        corsHeaders(origin),
+      );
+    }
+  }
+
   let photos: string[] = [];
   try {
     const row = await db.prepare("SELECT photos, verified_photo_url FROM profiles WHERE uid = ?").bind(auth.uid).first<{ photos: string | null; verified_photo_url: string | null }>();
@@ -2677,6 +2702,9 @@ export function registerApiRoutes(app: any): void {
   app.post("/api/messages/read", handleMessagesRead);
   app.post("/api/match/:id/read", handleMessagesRead);
   app.delete("/api/account", handleAccountDelete);
+  // Email-confirmed deletion, used by the app's Settings screen
+  // (/api/otp/send → /api/otp/verify → this route with the returned proof).
+  app.post("/api/account/delete", handleAccountDelete);
   app.post("/api/chat/upload", handleChatUpload);
   app.post("/api/match/:id/unmatch", handleUnmatch);
   app.post("/api/block", handleBlock);
