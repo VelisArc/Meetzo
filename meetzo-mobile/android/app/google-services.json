@@ -1,65 +1,33 @@
 {
   "project_info": {
-    "project_number": "458090258174",
-    "project_id": "meetzo-21573",
-    "storage_bucket": "meetzo-21573.firebasestorage.app"
+    "project_number": "167471672911",
+    "project_id": "meetzo-exclusive",
+    "storage_bucket": "meetzo-exclusive.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:458090258174:android:0bc74876b6f8f164edcfaf",
+        "mobilesdk_app_id": "1:167471672911:android:8a0d508c04d01ef0e8043a",
         "android_client_info": {
           "package_name": "online.meetzo.app"
         }
       },
       "oauth_client": [
         {
-          "client_id": "458090258174-c0cdidf0ba2teffdl0togelvoouc3r2u.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "online.meetzo.app",
-            "certificate_hash": "6c1b7adfa71a459527c0aac6d4f80ace27a50b1f"
-          }
-        },
-        {
-          "client_id": "458090258174-jfb6415j3nauq242sam2d0c41784nsng.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "online.meetzo.app",
-            "certificate_hash": "d7dda70e291887d2d78aa4106e8ce2efeff33dc6"
-          }
-        },
-        {
-          "client_id": "458090258174-mva3g0kbdr7iomppdnmbi2pachbggq7j.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "online.meetzo.app",
-            "certificate_hash": "3dc535c1217ec3eb10726a2c5fff3ff6602a68b3"
-          }
-        },
-        {
-          "client_id": "458090258174-plv9un33a34jj8160i6mumvld0ujtllr.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "online.meetzo.app",
-            "certificate_hash": "7596b02bb2828a86bc8f0e0e1a4fb868ca87022f"
-          }
-        },
-        {
-          "client_id": "458090258174-6adv9r9v8fod1ttsivbt52bhttc5oarb.apps.googleusercontent.com",
+          "client_id": "167471672911-qr8dbscil08svl7adg8v9eb1coietocq.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyATlF1sshjXQQ7CqFiZ6bVK5RR8HotzgwM"
+          "current_key": "AIzaSyAUnnvRqf4q5d-m3iJGNFr3V6rNxV23fGE"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "458090258174-6adv9r9v8fod1ttsivbt52bhttc5oarb.apps.googleusercontent.com",
+              "client_id": "167471672911-qr8dbscil08svl7adg8v9eb1coietocq.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
