@@ -7,7 +7,7 @@ import { recordLogin } from "./observe.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { FirebaseNotConfigured, verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { looksLikeGoogleIdToken, verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
-import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 import { getSettingsSection, type BusinessSettings } from "./adminEcosystem.js";
 
@@ -386,17 +386,20 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
       return c.json({ error: "New sign-ups are paused right now. Please try again later." }, 403, corsHeaders(origin));
     }
     const uid = crypto.randomUUID();
-    const fullName = requestedName || "New User";
+    // Only a name the person actually typed at sign-up is stored. The old
+    // "New User" placeholder looked like a real profile in every list.
+    const fullName = requestedName || null;
     // Guarded insert: a second verification for the same mailbox (another
     // device, or a double submit) must never create a parallel account.
     if (passwordHash) {
       await db
         .prepare(
           // Quotas are listed explicitly: the table's `super_likes_remaining
-          // DEFAULT 1` handed every new account a free Super Like.
+          // DEFAULT 1` handed every new account a free Super Like. The choice
+          // columns are listed as NULL for the same reason (see common.ts).
           `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified, password_hash, password_updated_at,
-                                 likes_remaining, daily_likes_reset, super_likes_remaining)
-           SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?, ?, ?, ?
+                                 likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
+           SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?, ?, ?, ?, ${PROFILE_UNSET_CHOICE_VALUES}
            WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
         .bind(uid, email, fullName, now, now, passwordHash, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email)
@@ -405,8 +408,8 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
       await db
         .prepare(
           `INSERT INTO profiles (uid, email, full_name, created_at, updated_at, verified,
-                                 likes_remaining, daily_likes_reset, super_likes_remaining)
-           SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?, ?
+                                 likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
+           SELECT ?, ?, ?, ?, ?, 'unverified', ?, ?, ?, ${PROFILE_UNSET_CHOICE_VALUES}
            WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
         .bind(uid, email, fullName, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email)
@@ -886,12 +889,19 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     // Firebase-minted tokens. Reading just `uid` made every native sign-up fall
     // through to a fresh random uuid.
     const uid = decoded.uid || decoded.sub || crypto.randomUUID();
-    const name = (body.fullName || decoded.name || "Meetzo User").trim().slice(0, 80);
-    const photos = decoded.picture ? JSON.stringify([decoded.picture]) : "[]";
+    // A Google token carries a display name and an avatar, and both used to be
+    // copied straight into the new profile. The result: someone signing up
+    // with a Gmail account "had" a name they never typed and a profile photo
+    // that was really their Google picture, and onboarding presented them as
+    // already answered. Only a name the client explicitly submitted (typed in
+    // the sign-up form) is stored; photos always start empty and the member
+    // adds them in the photo step.
+    const name = (body.fullName || "").trim().slice(0, 80) || null;
+    const photos = "[]";
     await db.prepare(
       `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified,
-                             likes_remaining, daily_likes_reset, super_likes_remaining)
-       SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified', ?, ?, ?
+                             likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
+       SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified', ?, ?, ?, ${PROFILE_UNSET_CHOICE_VALUES}
        WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
     ).bind(uid, email, name, photos, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, email).run();
     profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
@@ -998,15 +1008,17 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
       }
       const uid = crypto.randomUUID();
       const now = nowIso();
-      const photos = googleUser.picture ? JSON.stringify([googleUser.picture]) : "[]";
+      // Same rule as the token sign-in above: the Google display name and
+      // avatar are identity-provider data, not answers to Meetzo's profile
+      // questions, so the row starts empty and onboarding asks.
       await db
         .prepare(
           `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified,
-                                 likes_remaining, daily_likes_reset, super_likes_remaining)
-           SELECT ?, ?, ?, ?, 'google', ?, ?, 'unverified', ?, ?, ?
+                                 likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
+           SELECT ?, ?, NULL, ?, 'google', ?, ?, 'unverified', ?, ?, ?, ${PROFILE_UNSET_CHOICE_VALUES}
            WHERE NOT EXISTS (SELECT 1 FROM profiles WHERE lower(email) = ?)`
         )
-        .bind(uid, googleEmail, googleUser.name || "Meetzo User", photos, now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, googleEmail)
+        .bind(uid, googleEmail, "[]", now, now, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES, googleEmail)
         .run();
 
       profile = await db

@@ -196,16 +196,21 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     referralCode: isOwnerOrAdmin ? row.referral_code ?? null : null,
     referredBy: isOwnerOrAdmin ? row.referred_by ?? null : null,
     publicKey: row.public_key ?? null,
-    smoking: row.smoking ?? "prefer_not_to_say",
-    drinking: row.drinking ?? "prefer_not_to_say",
-    exercise: row.exercise ?? "sometimes",
-    diet: row.diet ?? "omnivore",
-    chronotype: row.chronotype ?? "unsure",
-    kids: row.kids ?? "not_sure",
-    politics: row.politics ?? "not_political",
-    religion: row.religion ?? "prefer_not_to_say",
-    ethnicity: row.ethnicity ?? "prefer_not_to_say",
-    zodiac: row.zodiac ?? "aries",
+    // Lifestyle answers come back exactly as stored. Substituting
+    // "prefer_not_to_say"/"omnivore"/"aries" here made an unanswered question
+    // look like an answer the member had given, which then round-tripped back
+    // into the profile editor as a pre-selected option. `null` means "never
+    // asked or never answered", and the clients show an empty choice for it.
+    smoking: row.smoking ?? null,
+    drinking: row.drinking ?? null,
+    exercise: row.exercise ?? null,
+    diet: row.diet ?? null,
+    chronotype: row.chronotype ?? null,
+    kids: row.kids ?? null,
+    politics: row.politics ?? null,
+    religion: row.religion ?? null,
+    ethnicity: row.ethnicity ?? null,
+    zodiac: row.zodiac ?? null,
     verifiedPhoto: Boolean(row.verified_photo),
     planTier: row.plan_tier ?? "free",
     premiumStatus: row.premium_status ?? "inactive",
@@ -2831,6 +2836,10 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
     }
     if (OWNER_UIDS.has(uid)) {
       return c.json({ error: "Owners are configured through ADMIN_UIDS" }, 400, corsHeaders(origin));
+    }
+    const account = await db.prepare("SELECT uid FROM profiles WHERE uid = ?").bind(uid).first();
+    if (!account) {
+      return c.json({ error: "No Meetzo account uses this UID. The person must sign up first." }, 400, corsHeaders(origin));
     }
     await db.prepare(`
       INSERT INTO admin_roles (uid, role, email, granted_by, granted_at, updated_at)

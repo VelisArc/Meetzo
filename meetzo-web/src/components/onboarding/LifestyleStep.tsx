@@ -25,15 +25,20 @@ const ZODIAC_OPTIONS = [
   "capricorn", "aquarius", "pisces",
 ];
 
-function SelectField({ label, value, options, onChange, tl }: {
-  label: string; value: string; options: string[]; onChange: (v: string) => void; tl: (key: string) => string;
+function SelectField({ label, value, options, onChange, tl, placeholder }: {
+  label: string; value: string; options: string[]; onChange: (v: string) => void; tl: (key: string) => string; placeholder: string;
 }) {
   return (
     <div>
       <label className="mb-1.5 block text-[12px] font-medium text-primary">{label}</label>
+      {/* No option is pre-selected: an unanswered question has to look
+          unanswered, otherwise it gets saved as somebody's answer. */}
       <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full border border-primary/15 bg-surface px-3 py-2.5 text-sm text-primary focus:border-primary focus:outline-none transition-colors"
+        className={`w-full border bg-surface px-3 py-2.5 text-sm focus:border-primary focus:outline-none transition-colors ${
+          value ? "border-primary/15 text-primary" : "border-primary/25 text-primary-muted"
+        }`}
       >
+        <option value="" disabled>{placeholder}</option>
         {options.map((val) => <option key={val} value={val}>{tl(labelKey(val))}</option>)}
       </select>
     </div>
@@ -43,6 +48,7 @@ function SelectField({ label, value, options, onChange, tl }: {
 export default function LifestyleStep() {
   const t = useTranslations("onboarding");
   const tl = useTranslations("labels");
+  const tc = useTranslations("common");
   const { data, updateData, nextStep, prevStep } = useOnboarding();
 
   return (
@@ -78,16 +84,16 @@ export default function LifestyleStep() {
 
       {/* Lifestyle */}
       <div className="grid grid-cols-2 gap-3">
-        <SelectField label={t("smoking")} value={data.smoking} options={SMOKING_OPTIONS} tl={tl} onChange={(v) => updateData({ smoking: v })} />
-        <SelectField label={t("drinking")} value={data.drinking} options={DRINKING_OPTIONS} tl={tl} onChange={(v) => updateData({ drinking: v })} />
-        <SelectField label={t("exercise")} value={data.exercise} options={EXERCISE_OPTIONS} tl={tl} onChange={(v) => updateData({ exercise: v })} />
-        <SelectField label={t("diet")} value={data.diet} options={DIET_OPTIONS} tl={tl} onChange={(v) => updateData({ diet: v })} />
-        <SelectField label={t("sleepStyle")} value={data.chronotype} options={CHRONOTYPE_OPTIONS} tl={tl} onChange={(v) => updateData({ chronotype: v })} />
-        <SelectField label={t("kids")} value={data.kids} options={KIDS_OPTIONS} tl={tl} onChange={(v) => updateData({ kids: v })} />
-        <SelectField label={t("politics")} value={data.politics} options={POLITICS_OPTIONS} tl={tl} onChange={(v) => updateData({ politics: v })} />
-        <SelectField label={t("religion")} value={data.religion} options={RELIGION_OPTIONS} tl={tl} onChange={(v) => updateData({ religion: v })} />
-        <SelectField label={t("ethnicity")} value={data.ethnicity} options={ETHNICITY_OPTIONS} tl={tl} onChange={(v) => updateData({ ethnicity: v })} />
-        <SelectField label={t("zodiac")} value={data.zodiac} options={ZODIAC_OPTIONS} tl={tl} onChange={(v) => updateData({ zodiac: v })} />
+        <SelectField label={t("smoking")} value={data.smoking} options={SMOKING_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ smoking: v })} />
+        <SelectField label={t("drinking")} value={data.drinking} options={DRINKING_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ drinking: v })} />
+        <SelectField label={t("exercise")} value={data.exercise} options={EXERCISE_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ exercise: v })} />
+        <SelectField label={t("diet")} value={data.diet} options={DIET_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ diet: v })} />
+        <SelectField label={t("sleepStyle")} value={data.chronotype} options={CHRONOTYPE_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ chronotype: v })} />
+        <SelectField label={t("kids")} value={data.kids} options={KIDS_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ kids: v })} />
+        <SelectField label={t("politics")} value={data.politics} options={POLITICS_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ politics: v })} />
+        <SelectField label={t("religion")} value={data.religion} options={RELIGION_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ religion: v })} />
+        <SelectField label={t("ethnicity")} value={data.ethnicity} options={ETHNICITY_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ ethnicity: v })} />
+        <SelectField label={t("zodiac")} value={data.zodiac} options={ZODIAC_OPTIONS} tl={tl} placeholder={tc("select")} onChange={(v) => updateData({ zodiac: v })} />
       </div>
 
       <div className="flex gap-2.5 pt-1">

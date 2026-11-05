@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
-import { useAppStore } from "@/lib/store";
 
 interface OnboardingData {
   fullName: string;
@@ -58,13 +57,18 @@ interface OnboardingContextType {
 // different shape or let users finish with empty data) is never restored.
 const STORAGE_KEY = "meetzo_onboarding_progress_v2";
 
+// Nothing here is pre-chosen. Every value that used to be a default —
+// "everyone", 18–50, omnivore, aries, prefer_not_to_say — made an unanswered
+// question look like an answered one, so people tapped Continue and the app
+// stored answers nobody had given. Empty means "not asked yet", and each step
+// now requires a real pick before it moves on.
 const defaultData: OnboardingData = {
   fullName: "",
   age: "",
   gender: "",
-  lookingFor: "everyone",
-  ageMin: 18,
-  ageMax: 50,
+  lookingFor: "",
+  ageMin: null,
+  ageMax: null,
   location: "",
   city: "",
   latitude: null,
@@ -77,16 +81,16 @@ const defaultData: OnboardingData = {
   interests: [],
   favorites: [],
   languages: [],
-  smoking: "prefer_not_to_say",
-  drinking: "prefer_not_to_say",
-  exercise: "sometimes",
-  diet: "omnivore",
-  chronotype: "unsure",
-  kids: "not_sure",
-  politics: "not_political",
-  religion: "prefer_not_to_say",
-  ethnicity: "prefer_not_to_say",
-  zodiac: "aries",
+  smoking: "",
+  drinking: "",
+  exercise: "",
+  diet: "",
+  chronotype: "",
+  kids: "",
+  politics: "",
+  religion: "",
+  ethnicity: "",
+  zodiac: "",
 };
 
 function loadProgress(): { step: number; data: Partial<OnboardingData> } | null {
@@ -188,41 +192,22 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setIsOpen(false);
   }, []);
 
-  // Open onboarding form with saved progress and pre-fill from user profile
+  // Open onboarding. The ONLY thing that may pre-fill the form is progress the
+  // person saved themselves in this very form. Nothing is copied from the
+  // account record: the sign-in provider's display name used to land in the
+  // name field, and the profile's stored defaults (everyone / 18–50 / aries)
+  // used to land in every dropdown, so the form looked answered before it was
+  // touched. Those questions are asked here, once, with a real pick.
   const openOnboarding = useCallback(() => {
     const saved = loadProgress();
-    const storeProfile = useAppStore.getState().profile;
-
+    const restored = saved?.data && typeof saved.data === "object" ? saved.data : {};
     const initialData: OnboardingData = {
       ...defaultData,
-      fullName: saved?.data?.fullName || (storeProfile?.fullName && storeProfile.fullName !== "New User" ? storeProfile.fullName : "") || "",
-      age: saved?.data?.age || (storeProfile?.age ? String(storeProfile.age) : "") || "",
-      gender: (saved?.data?.gender || storeProfile?.gender || "") as OnboardingData["gender"],
-      lookingFor: (saved?.data?.lookingFor || storeProfile?.lookingFor || "everyone") as OnboardingData["lookingFor"],
-      ageMin: saved?.data?.ageMin ?? storeProfile?.ageMin ?? 18,
-      ageMax: saved?.data?.ageMax ?? storeProfile?.ageMax ?? 50,
-      location: saved?.data?.location || storeProfile?.location || "",
-      city: saved?.data?.city || storeProfile?.city || "",
-      latitude: saved?.data?.latitude ?? storeProfile?.latitude ?? null,
-      longitude: saved?.data?.longitude ?? storeProfile?.longitude ?? null,
-      photos: (saved?.data?.photos && saved.data.photos.length > 0) ? saved.data.photos : (storeProfile?.photos && storeProfile.photos.length > 0 ? storeProfile.photos : []),
-      bio: saved?.data?.bio || storeProfile?.bio || "",
-      height: saved?.data?.height ?? storeProfile?.height ?? null,
-      occupation: saved?.data?.occupation || storeProfile?.occupation || "",
-      education: saved?.data?.education || storeProfile?.education || "",
-      interests: saved?.data?.interests || storeProfile?.interests || [],
-      favorites: saved?.data?.favorites || storeProfile?.favorites || [],
-      languages: saved?.data?.languages || storeProfile?.languages || [],
-      smoking: (saved?.data?.smoking || storeProfile?.smoking || "prefer_not_to_say") as OnboardingData["smoking"],
-      drinking: (saved?.data?.drinking || storeProfile?.drinking || "prefer_not_to_say") as OnboardingData["drinking"],
-      exercise: (saved?.data?.exercise || storeProfile?.exercise || "sometimes") as OnboardingData["exercise"],
-      diet: (saved?.data?.diet || storeProfile?.diet || "omnivore") as OnboardingData["diet"],
-      chronotype: (saved?.data?.chronotype || storeProfile?.chronotype || "unsure") as OnboardingData["chronotype"],
-      kids: (saved?.data?.kids || storeProfile?.kids || "not_sure") as OnboardingData["kids"],
-      politics: (saved?.data?.politics || storeProfile?.politics || "not_political") as OnboardingData["politics"],
-      religion: (saved?.data?.religion || storeProfile?.religion || "prefer_not_to_say") as OnboardingData["religion"],
-      ethnicity: (saved?.data?.ethnicity || storeProfile?.ethnicity || "prefer_not_to_say") as OnboardingData["ethnicity"],
-      zodiac: (saved?.data?.zodiac || storeProfile?.zodiac || "aries") as OnboardingData["zodiac"],
+      ...restored,
+      photos: Array.isArray(restored.photos) ? restored.photos.filter((p): p is string => typeof p === "string" && p.length > 0) : [],
+      interests: Array.isArray(restored.interests) ? restored.interests : [],
+      favorites: Array.isArray(restored.favorites) ? restored.favorites : [],
+      languages: Array.isArray(restored.languages) ? restored.languages : [],
     };
 
     const restoredStep = Math.min(saved?.step || 0, maxRestorableStep(initialData));

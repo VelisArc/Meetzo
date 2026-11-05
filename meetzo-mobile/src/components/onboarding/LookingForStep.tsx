@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useOnboarding } from "./OnboardingContext";
 import { Check, ArrowLeft, Loader2, AlertCircle, Sparkles } from "lucide-react";
@@ -10,34 +10,25 @@ const AGE_OPTIONS = Array.from({ length: 43 }, (_, i) => i + 18);
 export default function LookingForStep() {
   const t = useTranslations("onboarding");
   const tl = useTranslations("labels");
+  const tc = useTranslations("common");
   const { data, updateData, completeOnboarding, prevStep, goToStep, submitting } = useOnboarding();
   const [completeError, setCompleteError] = useState<string | null>(null);
 
-  // Auto-initialize defaults if missing so user is never stuck
-  useEffect(() => {
-    const updates: Record<string, unknown> = {};
-    if (!data.lookingFor) updates.lookingFor = "everyone";
-    if (data.ageMin == null) updates.ageMin = 18;
-    if (data.ageMax == null) updates.ageMax = 50;
-    if (Object.keys(updates).length > 0) {
-      updateData(updates);
-    }
-  }, [data.lookingFor, data.ageMin, data.ageMax, updateData]);
+  // Nothing is pre-selected here. This step used to seed itself with
+  // everyone/18–50 "so the user is never stuck", which meant the answer was
+  // already filled before anyone read the question — and the app stored it as
+  // a real preference. The three picks below are the member's, or they are
+  // empty and the button waits for them.
+  const missing: string[] = [];
+  if (!data.lookingFor) missing.push(t("whoLookingFor"));
+  if (data.ageMin == null) missing.push(t("from"));
+  if (data.ageMax == null) missing.push(t("to"));
+  const isComplete = missing.length === 0;
 
   const handleComplete = async () => {
-    if (submitting) return;
+    if (submitting || !isComplete) return;
     setCompleteError(null);
     try {
-      const finalLookingFor = data.lookingFor || "everyone";
-      const finalAgeMin = data.ageMin ?? 18;
-      const finalAgeMax = data.ageMax ?? 50;
-
-      updateData({
-        lookingFor: finalLookingFor,
-        ageMin: finalAgeMin,
-        ageMax: finalAgeMax,
-      });
-
       await completeOnboarding();
     } catch (err: unknown) {
       console.error("completeOnboarding error:", err);
@@ -49,18 +40,19 @@ export default function LookingForStep() {
   const setAgeMin = (val: number) => {
     updateData({
       ageMin: val,
-      ageMax: data.ageMax != null && data.ageMax < val ? val : (data.ageMax ?? 50),
+      // Keep the top of the range only if it still makes sense.
+      ageMax: data.ageMax != null && data.ageMax < val ? val : data.ageMax,
     });
   };
 
   const setAgeMax = (val: number) => {
     updateData({
       ageMax: val,
-      ageMin: data.ageMin != null && data.ageMin > val ? val : (data.ageMin ?? 18),
+      ageMin: data.ageMin != null && data.ageMin > val ? val : data.ageMin,
     });
   };
 
-  const rangeValid = (data.ageMin ?? 18) <= (data.ageMax ?? 50);
+  const rangeValid = data.ageMin == null || data.ageMax == null || data.ageMin <= data.ageMax;
 
   return (
     <div className="space-y-6">
@@ -81,7 +73,7 @@ export default function LookingForStep() {
             { key: "woman", labelKey: "women" },
             { key: "man", labelKey: "men" },
           ] as const).map(({ key, labelKey: lk }) => {
-            const isSelected = (data.lookingFor || "everyone") === key;
+            const isSelected = data.lookingFor === key;
             return (
               <button
                 key={key}
@@ -109,10 +101,11 @@ export default function LookingForStep() {
           <div className="flex-1">
             <label className="block text-xs text-primary-muted mb-1">{t("from")}</label>
             <select
-              value={data.ageMin ?? 18}
-              onChange={(e) => setAgeMin(parseInt(e.target.value, 10))}
-              className="w-full px-4 py-3 bg-surface border border-primary/10 rounded-xl text-sm text-primary focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+              value={data.ageMin ?? ""}
+              onChange={(e) => { const v = parseInt(e.target.value, 10); if (Number.isFinite(v)) setAgeMin(v); }}
+              className={`w-full px-4 py-3 bg-surface border rounded-xl text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all ${data.ageMin == null ? "border-primary/25 text-primary-muted" : "border-primary/10 text-primary"}`}
             >
+              <option value="" disabled>{tc("select")}</option>
               {AGE_OPTIONS.map((age) => (
                 <option key={age} value={age}>{age}</option>
               ))}
@@ -121,10 +114,11 @@ export default function LookingForStep() {
           <div className="flex-1">
             <label className="block text-xs text-primary-muted mb-1">{t("to")}</label>
             <select
-              value={data.ageMax ?? 50}
-              onChange={(e) => setAgeMax(parseInt(e.target.value, 10))}
-              className="w-full px-4 py-3 bg-surface border border-primary/10 rounded-xl text-sm text-primary focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+              value={data.ageMax ?? ""}
+              onChange={(e) => { const v = parseInt(e.target.value, 10); if (Number.isFinite(v)) setAgeMax(v); }}
+              className={`w-full px-4 py-3 bg-surface border rounded-xl text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all ${data.ageMax == null ? "border-primary/25 text-primary-muted" : "border-primary/10 text-primary"}`}
             >
+              <option value="" disabled>{tc("select")}</option>
               {AGE_OPTIONS.map((age) => (
                 <option key={age} value={age}>{age}</option>
               ))}
@@ -178,7 +172,7 @@ export default function LookingForStep() {
         <button
           type="button"
           onClick={handleComplete}
-          disabled={submitting || !rangeValid}
+          disabled={submitting || !rangeValid || !isComplete}
           className="flex-1 py-3.5 text-sm font-semibold text-white bg-primary hover:bg-primary/90 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl flex items-center justify-center gap-2 shadow-md transition-all"
         >
           {submitting ? (
@@ -188,8 +182,8 @@ export default function LookingForStep() {
             </>
           ) : (
             <>
-              <span>{t("getStarted")}</span>
-              <Check size={18} />
+              <span>{isComplete ? t("getStarted") : tc("select")}</span>
+              {isComplete && <Check size={18} />}
             </>
           )}
         </button>

@@ -24,6 +24,29 @@ export const WEEKLY_RESET_MS = 7 * DAILY_RESET_MS;
 
 export const FREE_MONTHLY_MATCHES = 3;
 
+/**
+ * Columns that describe a *choice* the member has to make for themselves.
+ *
+ * The profiles table still carries legacy `DEFAULT` clauses for these
+ * (looking_for 'everyone', age_min 18, age_max 60, smoking/drinking
+ * 'prefer_not_to_say', exercise 'sometimes', diet 'omnivore', chronotype
+ * 'unsure', kids 'not_sure', politics 'not_political', religion/ethnicity
+ * 'prefer_not_to_say', zodiac 'aries'). SQLite applies a DEFAULT to every
+ * column an INSERT omits, so a brand-new account was born with a personality
+ * nobody picked — and the onboarding form showed those values pre-selected,
+ * so people just tapped through and the app stored them as real answers.
+ *
+ * SQLite cannot drop a column default without rebuilding the table, so every
+ * account-creation INSERT lists these columns explicitly with NULL. "Not
+ * answered yet" stays honest, and the clients can require a genuine pick.
+ */
+export const PROFILE_UNSET_CHOICE_COLUMNS =
+  "looking_for, age_min, age_max, smoking, drinking, exercise, diet, chronotype, kids, politics, religion, ethnicity, zodiac";
+
+/** One NULL per entry in {@link PROFILE_UNSET_CHOICE_COLUMNS}. */
+export const PROFILE_UNSET_CHOICE_VALUES =
+  "NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL";
+
 export function nowIso(): string {
   return new Date().toISOString();
 }

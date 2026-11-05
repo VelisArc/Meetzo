@@ -95,6 +95,21 @@ export default function OnboardingTrigger() {
         if (photos.length === 0) {
           throw new Error("Please add at least one photo.");
         }
+        if (languages.length === 0) {
+          throw new Error("Please select at least one language you speak.");
+        }
+        // "Looking for" is a preference, not a default. It used to fall back to
+        // everyone/18–50 here, so an account that never answered was matched as
+        // if it had.
+        if (!currentData.lookingFor) {
+          throw new Error("Please choose who you are looking for.");
+        }
+        if (currentData.ageMin == null || currentData.ageMax == null) {
+          throw new Error("Please set both the minimum and maximum age you are open to.");
+        }
+        if (currentData.ageMin > currentData.ageMax) {
+          throw new Error("Your age range is reversed — set a minimum below the maximum.");
+        }
 
         // Upload photos to R2 storage — NO data:URL fallback to keep payload small
         const photoUrls: string[] = [];
@@ -134,13 +149,16 @@ export default function OnboardingTrigger() {
         }
 
         const finalPhotos = validPhotos;
-        const finalLanguages = languages.length > 0 ? languages : ["english"];
-        const finalLookingFor = (currentData.lookingFor || "everyone") as UserProfile["lookingFor"];
-        const finalAgeMin = currentData.ageMin ?? 18;
-        const finalAgeMax = currentData.ageMax ?? 50;
+        const finalLanguages = languages;
+        const finalLookingFor = currentData.lookingFor as UserProfile["lookingFor"];
+        const finalAgeMin = currentData.ageMin as number;
+        const finalAgeMax = currentData.ageMax as number;
 
-        // Build profile updates — mandatory fields are guaranteed non-empty
-        // by the guard above, so no fake defaults can ever reach the DB.
+        // Everything written here was picked in this form. The lifestyle
+        // questions the person left alone are not sent at all, so the row
+        // keeps NULL and the profile keeps showing them as still open —
+        // instead of storing "prefer_not_to_say"/"omnivore"/"aries" as if the
+        // member had chosen them.
         const updates: Partial<UserProfile> = {
           email: user.email || undefined,
           fullName,
@@ -161,21 +179,27 @@ export default function OnboardingTrigger() {
           interests: currentData.interests || [],
           favorites: currentData.favorites || [],
           languages: finalLanguages as UserProfile["languages"],
-          smoking: (currentData.smoking || "prefer_not_to_say") as UserProfile["smoking"],
-          drinking: (currentData.drinking || "prefer_not_to_say") as UserProfile["drinking"],
-          exercise: (currentData.exercise || "sometimes") as UserProfile["exercise"],
-          diet: (currentData.diet || "omnivore") as UserProfile["diet"],
-          chronotype: (currentData.chronotype || "unsure") as UserProfile["chronotype"],
-          kids: (currentData.kids || "not_sure") as UserProfile["kids"],
-          politics: (currentData.politics || "not_political") as UserProfile["politics"],
-          religion: (currentData.religion || "prefer_not_to_say") as UserProfile["religion"],
-          ethnicity: (currentData.ethnicity || "prefer_not_to_say") as UserProfile["ethnicity"],
-          zodiac: (currentData.zodiac || "aries") as UserProfile["zodiac"],
         };
+
+        const choiceFields: Record<string, string> = {
+          smoking: currentData.smoking,
+          drinking: currentData.drinking,
+          exercise: currentData.exercise,
+          diet: currentData.diet,
+          chronotype: currentData.chronotype,
+          kids: currentData.kids,
+          politics: currentData.politics,
+          religion: currentData.religion,
+          ethnicity: currentData.ethnicity,
+          zodiac: currentData.zodiac,
+        };
+        for (const [field, value] of Object.entries(choiceFields)) {
+          if (value) (updates as Record<string, unknown>)[field] = value;
+        }
 
         // Construct full profile object and set it directly in Zustand store so
         // needsOnboarding becomes false SYNCHRONOUSLY before modal closes!
-        const existing = useAppStore.getState().profile || createDefaultProfile(user.uid, user.email, user.displayName);
+        const existing = useAppStore.getState().profile || createDefaultProfile(user.uid, user.email);
         const mergedProfile: UserProfile = {
           ...existing,
           ...updates,

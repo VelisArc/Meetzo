@@ -1,6 +1,6 @@
 import { Context } from "hono";
 import { getDB, getPhotos, json, err, corsHeaders, requireInternal, checkRateLimit } from "./env.js";
-import { nowIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+import { nowIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 
 interface OtpRecord {
   code_hash: string;
@@ -1118,13 +1118,17 @@ export async function handleUserCreate(c: Context): Promise<Response> {
   }
 
   // Create profile — quotas are listed so the table's `super_likes_remaining
-  // DEFAULT 1` cannot hand a new account a Super Like it has not paid for.
-  const photos = picture ? JSON.stringify([picture]) : "[]";
+  // DEFAULT 1` cannot hand a new account a Super Like it has not paid for, and
+  // the choice columns are listed as NULL so the table's own defaults cannot
+  // answer a member's questions for them. A caller-supplied name is kept (an
+  // operator may be importing a real record); the "New User" placeholder and
+  // the provider avatar are not: an account must start empty and let the
+  // person fill the form.
   await db.prepare(`
     INSERT INTO profiles (uid, email, full_name, photos, verified, created_at, updated_at, provider,
-                          likes_remaining, daily_likes_reset, super_likes_remaining)
-    VALUES (?, ?, ?, ?, 'unverified', ?, ?, ?, ?, ?, ?)
-  `).bind(uid, email, name || "New User", photos, now, now, provider, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES).run();
+                          likes_remaining, daily_likes_reset, super_likes_remaining, ${PROFILE_UNSET_CHOICE_COLUMNS})
+    VALUES (?, ?, ?, '[]', 'unverified', ?, ?, ?, ?, ?, ?, ${PROFILE_UNSET_CHOICE_VALUES})
+  `).bind(uid, email, name?.trim() || null, now, now, provider, FREE_DAILY_LIKES, now, FREE_WEEKLY_SUPER_LIKES).run();
 
   return c.json({
     uid,

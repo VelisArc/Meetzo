@@ -55,7 +55,7 @@ export interface UserProfile {
   fullName: string;
   age: number | null;
   gender: ProfileGender | null;
-  lookingFor: LookingFor;
+  lookingFor: LookingFor | null;
   ageMin: number | null;
   ageMax: number | null;
   bio: string;
@@ -79,17 +79,17 @@ export interface UserProfile {
   pushSubscription: string | null;
   /** Public half of the device's E2EE key pair (private key never leaves the device). */
   publicKey?: string | null;
-  smoking: SmokingOption;
-  drinking: DrinkingOption;
-  exercise: ExerciseOption;
-  diet: DietOption;
-  chronotype: ChronotypeOption;
-  kids: KidsOption;
-  politics: PoliticsOption;
-  religion: ReligionOption;
-  ethnicity: EthnicityOption;
+  smoking: SmokingOption | null;
+  drinking: DrinkingOption | null;
+  exercise: ExerciseOption | null;
+  diet: DietOption | null;
+  chronotype: ChronotypeOption | null;
+  kids: KidsOption | null;
+  politics: PoliticsOption | null;
+  religion: ReligionOption | null;
+  ethnicity: EthnicityOption | null;
   languages: LanguageOption[];
-  zodiac: ZodiacOption;
+  zodiac: ZodiacOption | null;
   favorites: string[];
   verifiedPhoto: boolean;
   planTier: BillingPlan;
@@ -309,17 +309,25 @@ export const defaultInterests = [
   "Campsite", "Road Trips", "Beach", "Mountains", "City Life",
 ];
 
-export function createDefaultProfile(uid: string, email: string | null, displayName?: string | null): UserProfile {
+/**
+ * A local placeholder for an account that has not been loaded from the API
+ * yet. It deliberately knows nothing about the sign-in identity: the Gmail
+ * display name used to be copied in here as `fullName`, which made the
+ * onboarding form look already answered and let people finish signup without
+ * ever typing their own name. The name, the photos and every preference come
+ * from the member, or they stay empty.
+ */
+export function createDefaultProfile(uid: string, email: string | null): UserProfile {
   const now = new Date().toISOString();
   return {
     uid,
     email,
-    fullName: displayName?.trim() || "",
+    fullName: "",
     age: null,
     gender: null,
-    lookingFor: "everyone",
-    ageMin: 18,
-    ageMax: 60,
+    lookingFor: null,
+    ageMin: null,
+    ageMax: null,
     bio: "",
     location: "",
     city: "",
@@ -338,17 +346,17 @@ export function createDefaultProfile(uid: string, email: string | null, displayN
     referredBy: null,
     fcmToken: null,
     pushSubscription: null,
-    smoking: "prefer_not_to_say",
-    drinking: "prefer_not_to_say",
-    exercise: "sometimes",
-    diet: "omnivore",
-    chronotype: "unsure",
-    kids: "not_sure",
-    politics: "not_political",
-    religion: "prefer_not_to_say",
-    ethnicity: "prefer_not_to_say",
+    smoking: null,
+    drinking: null,
+    exercise: null,
+    diet: null,
+    chronotype: null,
+    kids: null,
+    politics: null,
+    religion: null,
+    ethnicity: null,
     languages: [],
-    zodiac: "aries",
+    zodiac: null,
     favorites: [],
     verifiedPhoto: false,
     planTier: "free",

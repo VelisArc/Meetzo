@@ -2929,7 +2929,7 @@ function UserDetailModal({
                 <Field label={t("fieldEmail")} value={p.email} />
                 <Field label={t("fieldAge")} value={p.age != null ? String(p.age) : null} />
                 <Field label={t("fieldGender")} value={p.gender ? (genderLabels as Record<string, string>)[p.gender] : null} />
-                <Field label={t("fieldLookingFor")} value={(lookingForLabels as Record<string, string>)[p.lookingFor]} />
+                <Field label={t("fieldLookingFor")} value={p.lookingFor ? (lookingForLabels as Record<string, string>)[p.lookingFor] : null} />
                 <Field label={t("fieldAgeRange")} value={p.ageMin != null || p.ageMax != null ? `${p.ageMin ?? 18} — ${p.ageMax ?? 60}` : null} />
                 <Field label={t("fieldLocation")} value={[p.city, p.location].filter(Boolean).join(", ")} />
                 <Field label={t("fieldOccupation")} value={p.occupation} />
@@ -2938,17 +2938,17 @@ function UserDetailModal({
                 <Field label={t("fieldBio")} value={p.bio} />
                 <Field label={t("fieldInterests")} value={(p.interests || []).slice(0, 8).join(", ")} />
                 <Field label={t("fieldLanguages")} value={(p.languages || []).map((l) => (languageLabels as Record<string, string>)[l] || l).join(", ")} />
-                <Field label={t("fieldZodiac")} value={(zodiacLabels as Record<string, string>)[p.zodiac] || p.zodiac} />
+                <Field label={t("fieldZodiac")} value={p.zodiac ? (zodiacLabels as Record<string, string>)[p.zodiac] || p.zodiac : null} />
                 <Field label={t("lifestyle")} value={[
-                  (smokingLabels as Record<string, string>)[p.smoking] ? `Smoke: ${(smokingLabels as Record<string, string>)[p.smoking]}` : "",
-                  (drinkingLabels as Record<string, string>)[p.drinking] ? `Drink: ${(drinkingLabels as Record<string, string>)[p.drinking]}` : "",
-                  (exerciseLabels as Record<string, string>)[p.exercise] ? `Exercise: ${(exerciseLabels as Record<string, string>)[p.exercise]}` : "",
-                  (dietLabels as Record<string, string>)[p.diet] ? `Diet: ${(dietLabels as Record<string, string>)[p.diet]}` : "",
-                  (kidsLabels as Record<string, string>)[p.kids] ? `Kids: ${(kidsLabels as Record<string, string>)[p.kids]}` : "",
-                  (politicsLabels as Record<string, string>)[p.politics] ? `Politics: ${(politicsLabels as Record<string, string>)[p.politics]}` : "",
-                  (religionLabels as Record<string, string>)[p.religion] ? `Religion: ${(religionLabels as Record<string, string>)[p.religion]}` : "",
-                  (ethnicityLabels as Record<string, string>)[p.ethnicity] ? `Ethnicity: ${(ethnicityLabels as Record<string, string>)[p.ethnicity]}` : "",
-                  (chronotypeLabels as Record<string, string>)[p.chronotype] ? `Chrono: ${(chronotypeLabels as Record<string, string>)[p.chronotype]}` : "",
+                  lifestyleLine("Smoke", p.smoking, smokingLabels),
+                  lifestyleLine("Drink", p.drinking, drinkingLabels),
+                  lifestyleLine("Exercise", p.exercise, exerciseLabels),
+                  lifestyleLine("Diet", p.diet, dietLabels),
+                  lifestyleLine("Kids", p.kids, kidsLabels),
+                  lifestyleLine("Politics", p.politics, politicsLabels),
+                  lifestyleLine("Religion", p.religion, religionLabels),
+                  lifestyleLine("Ethnicity", p.ethnicity, ethnicityLabels),
+                  lifestyleLine("Chrono", p.chronotype, chronotypeLabels),
                 ].filter(Boolean).join(" · ")} />
                 <Field label={t("fieldReferral")} value={p.referralCode} />
                 <Field label={t("fieldPlan")} value={p.planTier !== "free" ? `${p.planTier}${p.premiumStatus === "active" ? " (active)" : ""}` : "free"} />
@@ -3063,6 +3063,12 @@ function UserDetailModal({
       </div>
     </div>
   );
+}
+
+// A lifestyle row in the report card. `null` now means the member never
+// answered, so the console shows nothing instead of a label the API invented.
+function lifestyleLine(word: string, value: string | null, labels: Record<string, string>): string {
+  return value && labels[value] ? `${word}: ${labels[value]}` : "";
 }
 
 function Field({ label, value }: { label: string; value: ReactNode }) {

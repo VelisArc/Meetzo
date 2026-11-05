@@ -938,7 +938,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.smoking || "no"} onChange={(e) => setForm({ ...form, smoking: e.target.value as UserProfile["smoking"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.smoking || ""} onChange={(e) => setForm({ ...form, smoking: e.target.value as UserProfile["smoking"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {(["no", "yes_occasionally", "yes_regularly", "prefer_not_to_say"] as const).map((val) => (<option key={val} value={val}>{tl(labelKey(val))}</option>))}
                   </select>
                 }
@@ -950,7 +951,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.drinking || "no"} onChange={(e) => setForm({ ...form, drinking: e.target.value as UserProfile["drinking"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.drinking || ""} onChange={(e) => setForm({ ...form, drinking: e.target.value as UserProfile["drinking"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {(["no", "socially", "regularly", "prefer_not_to_say"] as const).map((val) => (<option key={val} value={val}>{tl(labelKey(val))}</option>))}
                   </select>
                 }
@@ -962,7 +964,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.exercise || "sometimes"} onChange={(e) => setForm({ ...form, exercise: e.target.value as UserProfile["exercise"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.exercise || ""} onChange={(e) => setForm({ ...form, exercise: e.target.value as UserProfile["exercise"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {(["everyday", "often", "sometimes", "never"] as const).map((val) => (<option key={val} value={val}>{tl(labelKey(val))}</option>))}
                   </select>
                 }
@@ -974,7 +977,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.chronotype || "unsure"} onChange={(e) => setForm({ ...form, chronotype: e.target.value as UserProfile["chronotype"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.chronotype || ""} onChange={(e) => setForm({ ...form, chronotype: e.target.value as UserProfile["chronotype"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {(["lion", "bear", "wolf", "dolphin", "unsure"] as const).map((val) => (<option key={val} value={val}>{tl(labelKey(val))}</option>))}
                   </select>
                 }
@@ -986,7 +990,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.kids || "not_sure"} onChange={(e) => setForm({ ...form, kids: e.target.value as UserProfile["kids"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.kids || ""} onChange={(e) => setForm({ ...form, kids: e.target.value as UserProfile["kids"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {(["have_kids", "want_kids", "dont_want_kids", "not_sure"] as const).map((val) => (<option key={val} value={val}>{tl(labelKey(val))}</option>))}
                   </select>
                 }
@@ -998,7 +1003,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.politics || "not_political"} onChange={(e) => setForm({ ...form, politics: e.target.value as UserProfile["politics"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.politics || ""} onChange={(e) => setForm({ ...form, politics: e.target.value as UserProfile["politics"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {(["liberal", "moderate", "conservative", "not_political", "other"] as const).map((val) => (<option key={val} value={val}>{tl(labelKey(val))}</option>))}
                   </select>
                 }
@@ -1010,7 +1016,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.religion || "prefer_not_to_say"} onChange={(e) => setForm({ ...form, religion: e.target.value as UserProfile["religion"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.religion || ""} onChange={(e) => setForm({ ...form, religion: e.target.value as UserProfile["religion"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {Object.keys(LABEL_RELIGIONS).map((val) => (<option key={val} value={val}>{tl(LABEL_RELIGIONS[val])}</option>))}
                   </select>
                 }
@@ -1022,7 +1029,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.zodiac || "aries"} onChange={(e) => setForm({ ...form, zodiac: e.target.value as UserProfile["zodiac"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.zodiac || ""} onChange={(e) => setForm({ ...form, zodiac: e.target.value as UserProfile["zodiac"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {(["aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"] as const).map((val) => (<option key={val} value={val}>{tl(val)}</option>))}
                   </select>
                 }
@@ -1034,7 +1042,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.ethnicity || "prefer_not_to_say"} onChange={(e) => setForm({ ...form, ethnicity: e.target.value as UserProfile["ethnicity"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.ethnicity || ""} onChange={(e) => setForm({ ...form, ethnicity: e.target.value as UserProfile["ethnicity"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {Object.keys(LABEL_ETHNICITIES).map((val) => (<option key={val} value={val}>{tl(LABEL_ETHNICITIES[val])}</option>))}
                   </select>
                 }
@@ -1058,7 +1067,8 @@ function ProfileContent() {
                 addLabel={tc("add")}
                 editing={editing}
                 editNode={
-                  <select value={form.diet || "omnivore"} onChange={(e) => setForm({ ...form, diet: e.target.value as UserProfile["diet"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                  <select value={form.diet || ""} onChange={(e) => setForm({ ...form, diet: e.target.value as UserProfile["diet"] })} className="w-full text-right bg-transparent outline-none font-serif italic text-primary">
+                    <option value="" disabled>{tc("select")}</option>
                     {(["vegan", "vegetarian", "pescatarian", "kosher", "halal", "carnivore", "omnivore", "other"] as const).map((val) => (<option key={val} value={val}>{tl(labelKey(val))}</option>))}
                   </select>
                 }
