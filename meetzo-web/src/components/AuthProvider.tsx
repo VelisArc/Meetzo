@@ -9,6 +9,7 @@ import { type UserProfile } from "@/types/profile";
 import type { Match } from "@/types";
 
 import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
+import { setSessionPassword, syncChatKeyBackup } from "@/lib/keyBackup";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications } from "@/lib/push";
 import { connectSocket, disconnectSocket, getChatSocket, resumeSocket, suspendSocket } from "@/lib/socket";
@@ -59,7 +60,10 @@ function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<b
       setProfile(existing);
       if (!isMountedRef.current) return;
 
-      void ensureE2EEKeys(uid, existing.publicKey).catch(() => {});
+      // Publish E2EE public key, then reconcile the backed-up private key.
+      void ensureE2EEKeys(uid, existing.publicKey)
+        .then(() => syncChatKeyBackup(uid))
+        .catch(() => {});
       if (/^[a-z]{2}$/.test(locale) && existing.locale !== locale) {
         updateProfileDb(uid, { locale }).catch(() => {});
       }
@@ -418,6 +422,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const err = await res.json();
       throw new Error(err.error || "Verification failed");
     }
+    // Sign-up chose this password, so it is the secret the chat key can be
+    // backed up with from now on.
+    if (password) setSessionPassword(password);
     const data = await res.json();
     if (data.user) {
       setUser(wrapUser(data.user));
@@ -427,6 +434,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInWithPassword = async (email: string, password: string) => {
+    // Kept in memory only, so the chat key can be wrapped with a secret the
+    // server cannot derive. Cleared on a failed attempt and on sign-out.
+    setSessionPassword(password);
     const res = await fetch(getApiUrl("/api/auth/password/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -434,7 +444,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       credentials: "include",
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Invalid email or password.");
+    if (!res.ok) {
+      setSessionPassword(null);
+      throw new Error(data.error || "Invalid email or password.");
+    }
     if (data.user) {
       setUser(wrapUser(data.user));
       setAuthenticated(true);
@@ -443,6 +456,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const resetPasswordWithOtp = async (email: string, code: string, password: string) => {
+    setSessionPassword(password);
     const res = await fetch(getApiUrl("/api/auth/password/reset"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -450,7 +464,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       credentials: "include",
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Password reset failed.");
+    if (!res.ok) {
+      setSessionPassword(null);
+      throw new Error(data.error || "Password reset failed.");
+    }
     if (data.user) {
       setUser(wrapUser(data.user));
       setAuthenticated(true);
@@ -476,6 +493,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: "POST",
       credentials: "include",
     });
+    // The password is only useful while the session that supplied it is alive.
+    setSessionPassword(null);
     reset();
     setUser(null);
     setAuthenticated(false);
@@ -509,6 +528,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.code === "wrong_password" || res.status === 401) err.code = "auth/wrong-password";
       throw err;
     }
+    // The backup is wrapped with the password, so a change has to re-wrap it
+    // before the old blob stops being openable.
+    setSessionPassword(newPassword);
+    if (user?.uid) void syncChatKeyBackup(user.uid);
   };
 
   return (

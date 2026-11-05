@@ -89,6 +89,10 @@ const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
   // no profile ever got a code, and the admin pending queue was always empty.
   "referred_by", "verified_photo",
   "password_hash", "password_updated_at",
+  // The chat-key backup has its own endpoint, which validates the shape and
+  // rate-limits writes. Keeping it out of the generic profile write path means
+  // an ordinary profile save can never stuff an arbitrary blob into it.
+  "e2ee_key_backup",
 ]);
 
 const COUNTRY_SET = new Set([

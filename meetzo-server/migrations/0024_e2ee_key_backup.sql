@@ -1,0 +1,12 @@
+-- Chat-key backup.
+--
+-- E2EE chat keys lived only in that install's localStorage, so a reinstall or a
+-- new phone left every past message permanently unreadable on the device while
+-- the padlock bubbles still claimed it was just "encrypted". The client now
+-- wraps its RSA private key with a key derived from the account password
+-- (PBKDF2-SHA-256 → AES-GCM) and stores the result here.
+--
+-- What the server holds is opaque: the password never reaches this row, is not
+-- stored anywhere else, and cannot be derived from the ciphertext without it.
+-- Losing the password therefore means losing the backup — which is the point.
+ALTER TABLE profiles ADD COLUMN e2ee_key_backup TEXT;

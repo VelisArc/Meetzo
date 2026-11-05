@@ -274,16 +274,30 @@ increase before any Play upload; `tools/deps-check.cjs` keeps `versionName` and 
 rest of the release number in lockstep.
 
 **Uninstalling is destructive in a way that is easy to miss.** Chat is end-to-end
-encrypted with an RSA key pair whose private half lives only in that install's
+encrypted with an RSA key pair whose private half lives in that install's
 `localStorage`. `adb uninstall` (or Clear data) deletes it, and every message
-wrapped for the old key becomes permanently unreadable on that device — the
-conversation is fine on the other side, but the padlock bubbles never open again.
-The thread now says "This message can't be opened on this device" instead of
-pretending that is a privacy feature. Updates must go in with
+wrapped for the old key was permanently unreadable on that device — the
+conversation stayed readable on the other side, but the padlock bubbles never
+opened. The thread now says "This message can't be opened on this device" instead
+of pretending that is a privacy feature, and updates must go in with
 `adb install -r <apk>`; the uninstall above is a one-time, explained step when
-switching from a debug signature to the release one. There is still no key backup,
-which is the honest gap: a phone switch loses history for the same reason, and
-closing it needs a password-wrapped private key stored server-side.
+switching from a debug signature to the release one.
+
+**The recovery path is `PUT/GET/DELETE /api/profile/e2ee-key-backup`.** The client
+wraps its private key with AES-GCM under a PBKDF2-SHA-256 key derived from the
+account password (210k iterations) and stores that envelope on the profile; the
+password itself is never sent or stored, so the server holds something it cannot
+open. Sync runs right after `ensureE2EEKeys` on any session that authenticated
+with a password — sign-in, sign-up, reset, or a password change re-wraps it — and
+restores when the device has no key but the account has a backup. Consequences to
+keep in mind: an account with no password (Google/OTP only) has no backup until it
+sets one, and a forgotten password recovered on a *different* device cannot open
+the old envelope — that history stays locked, because the wrap key was the
+password itself. Recovering on the device that still holds its key works, and the
+next sync re-wraps it under the new password. `meetzo-server/scripts/test-e2ee-backup.ts`
+(`npm run test:e2ee-backup`) covers the validator; the endpoints, the round trip
+and the "generic profile write cannot touch this column" guard were proven against
+a scratch database.
 
 ### Migrating the app to a different Firebase project
 

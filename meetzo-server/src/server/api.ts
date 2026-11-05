@@ -5,6 +5,7 @@ import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { config } from "../config.js";
 import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
+import { handleE2eeKeyBackup } from "./e2eeBackup.js";
 
 // Type helper for Hono context with our env
 type AppContext = Context<{
@@ -2689,6 +2690,12 @@ export function registerApiRoutes(app: any): void {
   // Auth-gated
   app.get("/api/profile", handleProfile);
   app.post("/api/profile", handleProfile);
+  // Owner-only, opaque, password-wrapped chat key. Kept off the generic profile
+  // write path so a malformed or oversized blob cannot be smuggled in with an
+  // ordinary profile save, and so the shape check has one home.
+  app.get("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
+  app.put("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
+  app.delete("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
   app.post("/api/photo", handlePhoto);
   app.get("/api/photo", handlePhoto);
   app.delete("/api/photo", handlePhoto);

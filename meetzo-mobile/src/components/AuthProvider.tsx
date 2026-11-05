@@ -7,6 +7,7 @@ import { useLocale } from "next-intl";
 import { useAppStore } from "@/lib/store";
 
 import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
+import { setSessionPassword, syncChatKeyBackup } from "@/lib/keyBackup";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications, resetPushRegistration } from "@/lib/push";
 import { resetNativeIapUser } from "@/lib/iap";
@@ -334,8 +335,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(existing);
         if (!isMountedRef.current) return;
 
-        // Publish E2EE public key
-        void ensureE2EEKeys(uid, existing.publicKey).catch(() => {});
+        // Publish E2EE public key, then reconcile the backed-up private key.
+        void ensureE2EEKeys(uid, existing.publicKey)
+          .then(() => syncChatKeyBackup(uid))
+          .catch(() => {});
 
         // Sync locale
         if (/^[a-z]{2}$/.test(locale) && existing.locale !== locale) {
@@ -507,6 +510,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const err = await res.json();
       throw new Error(err.error || "Verification failed");
     }
+    // Signing up with a password means we hold the secret the chat key can be
+    // wrapped with — remember it for the backup that follows.
+    if (password) setSessionPassword(password);
     const data = await res.json();
     // The WebView cannot hold the httpOnly cookie, so keep the JWT pair the
     // API returns and use it as a bearer token from here on.
@@ -522,6 +528,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // the API also sets, so the JWT pair from the response body is what makes the
   // session survive — exactly like the OTP and native-Google flows above.
   const signInWithPassword = async (email: string, password: string) => {
+    setSessionPassword(password);
     const res = await fetch(getApiUrl("/api/auth/password/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -529,7 +536,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       credentials: "include",
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Invalid email or password.");
+    if (!res.ok) {
+      setSessionPassword(null);
+      throw new Error(data.error || "Invalid email or password.");
+    }
     saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
     if (data.user) {
       setUser(formatAuthUser(data.user));
@@ -541,6 +551,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // "Forgot password" finishes in-app: the code proves mailbox control, the new
   // password is stored, and the same response signs the user straight in.
   const resetPasswordWithOtp = async (email: string, code: string, password: string) => {
+    setSessionPassword(password);
     const res = await fetch(getApiUrl("/api/auth/password/reset"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -548,7 +559,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       credentials: "include",
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "Password reset failed.");
+    if (!res.ok) {
+      setSessionPassword(null);
+      throw new Error(data.error || "Password reset failed.");
+    }
     saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
     if (data.user) {
       setUser(formatAuthUser(data.user));
@@ -645,6 +659,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     resetPushRegistration();
     await resetNativeIapUser().catch(() => {});
+    // The password is only useful while the session that supplied it is alive.
+    setSessionPassword(null);
     clearSession();
     reset();
     setUser(null);
@@ -681,6 +697,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (data.code === "wrong_password" || res.status === 401) err.code = "auth/wrong-password";
       throw err;
     }
+    // The backup is wrapped with the password, so a new password means the
+    // stored blob has to be re-wrapped before the old one stops working.
+    setSessionPassword(newPassword);
+    if (user?.uid) void syncChatKeyBackup(user.uid);
   };
 
   return (

@@ -1586,6 +1586,35 @@ export async function decryptMessageContent(raw: string, uid: string): Promise<s
 }
 
 // ---------------------------------------------------------------------------
+// Chat-key backup transport.
+//
+// The blob is produced and opened by src/lib/keyBackup.ts with a key derived
+// from the account password; nothing here can read it, and the API rejects
+// anything that is not a well-formed envelope.
+// ---------------------------------------------------------------------------
+
+export async function getKeyBackup(): Promise<import("./keyBackup").KeyBackupEnvelope | null> {
+  const res = await apiFetch("/api/profile/e2ee-key-backup");
+  if (!res.ok) return null;
+  const data = (await res.json().catch(() => null)) as { backup?: import("./keyBackup").KeyBackupEnvelope | null } | null;
+  return data?.backup ?? null;
+}
+
+export async function putKeyBackup(backup: import("./keyBackup").KeyBackupEnvelope): Promise<boolean> {
+  const res = await apiFetch("/api/profile/e2ee-key-backup", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(backup),
+  });
+  return res.ok;
+}
+
+export async function deleteKeyBackup(): Promise<boolean> {
+  const res = await apiFetch("/api/profile/e2ee-key-backup", { method: "DELETE" });
+  return res.ok;
+}
+
+// ---------------------------------------------------------------------------
 // Billing (Razorpay Orders, Verification & Coupons)
 // ---------------------------------------------------------------------------
 

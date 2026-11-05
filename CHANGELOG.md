@@ -2,6 +2,30 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.22.0] - 2026-11-05
+
+### 🔐 Chat history that survives a reinstall
+
+Chat is end-to-end encrypted with an RSA pair that lived only in the install's
+`localStorage`. Reinstall the app, clear its data, or switch phones and the
+private key goes with it — every message wrapped for the old key becomes
+permanently unreadable on that device, while the same conversation opens normally
+on the partner's phone. It arrived as a padlock labelled "Encrypted message", so
+it looked like the app protecting the user rather than the app having lost
+something.
+
+**Recovery**
+- The client wraps its private key with AES-GCM under a PBKDF2-SHA-256 key derived from the account password (210k iterations) and stores the envelope on the profile. The password is never sent and never stored, so the server holds a blob it cannot open.
+- `PUT/GET/DELETE /api/profile/e2ee-key-backup` behind the session, with a validator that fixes the field order, bounds every field, refuses a weak iteration count or unknown KDF, and rate-limits to 20 writes per hour. `e2ee_key_backup` is excluded from the generic profile write path, so an ordinary profile save cannot smuggle anything into it.
+- Sync runs right after the key bootstrap on any session that authenticated with a password — sign-in, sign-up, reset and a password change all re-wrap. A device with no key and an account with a backup restores itself silently.
+- Honest limits, written into DEPLOYMENT.md: a Google/OTP account has no backup until it sets a password, and a forgotten password recovered on a *different* device cannot open the old envelope, because the password was the wrap key.
+
+**Clients**
+- Locked messages now read "This message can't be opened on this device" in all 20 locales, in web and mobile. The padlock label stays where it is truthful — push previews and the notification summary, which should not decrypt anything anyway.
+- `tools/deploy-api.sh` and the release runbook now say updates go in with `adb install -r`, never uninstall: the signature switch that forced it is what cost the key.
+
+**Verification** — `npm run test:e2ee-backup` (17 validator cases) plus a scratch-database run of 21 checks: signup → wrap → store → retrieve → wrong password refused → **simulated reinstall where the restored key opened a message encrypted before the loss** → guards → password change re-wrap → opt-out clear.
+
 ## [2.21.0] - 2026-11-05
 
 ### 📱 The mobile app can finally sign in the way the web app already did
