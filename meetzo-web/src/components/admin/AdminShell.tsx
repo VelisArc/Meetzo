@@ -318,7 +318,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </div>
           )}
           <div className={`mx-auto w-full max-w-[1500px] px-3.5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-5 lg:px-8 lg:pt-6 lg:pb-10 ${prefs.density === "compact" ? "text-[0.97em]" : prefs.density === "spacious" ? "text-[1.03em]" : ""}`}>
-            {children}
+            {current && !can(current.permission) ? (
+              <div className="flex flex-col items-center justify-center gap-3 border border-dashed border-black/[0.12] bg-surface px-6 py-16 text-center">
+                <span className="flex h-12 w-12 items-center justify-center border border-black/[0.06] bg-surface-muted text-primary/30">
+                  <Shield size={20} />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-primary">This section is not available to your role</p>
+                  <p className="mx-auto mt-1 max-w-sm text-[10.5px] leading-relaxed text-primary-muted">
+                    {current.label} requires the <span className="font-mono">{current.permission}</span> permission. Ask an owner to adjust the permission matrix.
+                  </p>
+                </div>
+              </div>
+            ) : children}
           </div>
         </main>
       </div>
