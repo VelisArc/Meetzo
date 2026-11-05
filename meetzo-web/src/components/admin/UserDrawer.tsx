@@ -101,6 +101,9 @@ export function UserDrawer({
               icon={<Ban size={11} />}
               disabled={busy}
               onConfirm={() => void act({ moderationStatus: banned ? "clear" : "banned" })}
+              confirmTitle={banned ? "Unban this account?" : "Ban this account?"}
+              confirmDescription={banned ? "The member regains access immediately." : "The member is signed out and blocked until unbanned."}
+              confirmDetails={[{ label: "Member", value: profile.fullName || profile.uid }]}
             >
               {banned ? "Unban account" : "Ban account"}
             </ConfirmButton>
@@ -112,6 +115,10 @@ export function UserDrawer({
                 icon={<Check size={11} />}
                 disabled={busy}
                 onConfirm={() => void act({ verified: "verified" })}
+                confirmTitle="Approve this member's verification?"
+                confirmDescription="The verified badge is granted immediately."
+                confirmDetails={[{ label: "Member", value: profile.fullName || profile.uid }]}
+                confirmLabel="Yes, approve"
               >
                 Approve verification
               </ConfirmButton>
@@ -120,6 +127,10 @@ export function UserDrawer({
                 icon={<X size={11} />}
                 disabled={busy}
                 onConfirm={() => void act({ verified: "rejected" })}
+                confirmTitle="Reject this member's verification?"
+                confirmDescription="The member is asked to retake the selfie."
+                confirmDetails={[{ label: "Member", value: profile.fullName || profile.uid }]}
+                confirmLabel="Yes, reject"
               >
                 Reject verification
               </ConfirmButton>

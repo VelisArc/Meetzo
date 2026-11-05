@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Crown, KeyRound, Save, Shield, UserPlus, Users } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { useConfirmAction } from "@/components/admin/confirm";
 import {
   getAdminPermissions,
   getAdminTeam,
@@ -31,6 +32,7 @@ const EDITABLE_ROLES: Array<Exclude<AdminRole, "owner">> = ["admin", "manager", 
 
 export default function TeamPage() {
   const { can, toast, refreshSettings, user } = useAdmin();
+  const confirm = useConfirmAction();
   const [team, setTeam] = useState<{ owners: string[]; members: AdminTeamMember[] } | null>(null);
   const [matrix, setMatrix] = useState<PermissionsPayload | null>(null);
   const [draft, setDraft] = useState<Record<string, Record<string, boolean>>>({});
@@ -79,6 +81,22 @@ export default function TeamPage() {
   };
 
   const saveMatrix = async () => {
+    const changed = EDITABLE_ROLES.reduce(
+      (total, role) =>
+        total + Object.keys(matrix?.matrix[role] || {}).filter((permission) => draft[role]?.[permission] !== matrix?.matrix[role]?.[permission]).length,
+      0,
+    );
+    const ok = await confirm({
+      title: "Save the permission matrix?",
+      description: "Every role's permissions are replaced with the values currently on screen.",
+      details: [
+        { label: "Changed", value: `${changed} permission${changed === 1 ? "" : "s"}` },
+        { label: "Roles", value: EDITABLE_ROLES.map((role) => ROLE_LABEL[role]).join(", ") },
+      ],
+      confirmLabel: "Yes, save matrix",
+      tone: "warn",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await saveAdminPermissions({ matrix: draft });
@@ -113,6 +131,17 @@ export default function TeamPage() {
         return;
       }
     }
+    const ok = await confirm({
+      title: `Grant ${ROLE_LABEL[newRole]} access?`,
+      description: "The account can open the console immediately after this change.",
+      details: [
+        { label: "Member", value: email || uid },
+        { label: "Role", value: ROLE_LABEL[newRole] },
+      ],
+      confirmLabel: "Yes, grant access",
+      tone: newRole === "admin" ? "warn" : "primary",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await saveAdminTeamMember(uid, newRole, email);
@@ -127,6 +156,19 @@ export default function TeamPage() {
   };
 
   const changeRole = async (uid: string, role: "admin" | "manager" | "viewer") => {
+    const member = team?.members.find((entry) => entry.uid === uid);
+    const ok = await confirm({
+      title: "Change this member's role?",
+      description: "The new permissions apply the next time the member opens the console.",
+      details: [
+        { label: "Member", value: member?.email || uid },
+        { label: "From", value: member ? ROLE_LABEL[member.role] : "—" },
+        { label: "To", value: ROLE_LABEL[role] },
+      ],
+      confirmLabel: "Yes, change role",
+      tone: role === "admin" ? "warn" : "primary",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await saveAdminTeamMember(uid, role);
@@ -219,7 +261,11 @@ export default function TeamPage() {
                 <select
                   value={member.role}
                   disabled={busy || !canManage}
-                  onChange={(e) => void changeRole(member.uid, e.target.value as "admin" | "manager" | "viewer")}
+                  onChange={(e) => {
+                    const next = e.target.value as "admin" | "manager" | "viewer";
+                    e.target.value = member.role;
+                    void changeRole(member.uid, next);
+                  }}
                   className={selectCls}
                   aria-label={`Role for ${member.uid}`}
                 >
@@ -228,7 +274,19 @@ export default function TeamPage() {
                   <option value="viewer">Viewer</option>
                 </select>
                 {canManage && (
-                  <ConfirmButton size="xs" variant="dangerSoft" disabled={busy} onConfirm={() => void removeMember(member.uid)}>
+                  <ConfirmButton
+                    size="xs"
+                    variant="dangerSoft"
+                    disabled={busy}
+                    onConfirm={() => void removeMember(member.uid)}
+                    confirmTitle="Remove console access?"
+                    confirmDescription="The member loses access immediately. Their Meetzo account stays untouched."
+                    confirmDetails={[
+                      { label: "Member", value: member.email || member.uid },
+                      { label: "Role", value: ROLE_LABEL[member.role] },
+                    ]}
+                    confirmLabel="Yes, remove access"
+                  >
                     Remove
                   </ConfirmButton>
                 )}

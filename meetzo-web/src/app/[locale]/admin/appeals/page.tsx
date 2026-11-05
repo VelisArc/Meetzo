@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Eye, Gavel, Send, ShieldCheck, X } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { useConfirmAction } from "@/components/admin/confirm";
 import { UserDrawer } from "@/components/admin/UserDrawer";
 import { getAdminAppeals, updateAdminAppeal } from "@/lib/adminApi";
 import type { AppealRow } from "@/components/admin/types";
@@ -31,6 +32,7 @@ type Status = "all" | "open" | "resolved" | "dismissed";
 
 export default function AppealsPage() {
   const { can, overview, refreshOverview, toast } = useAdmin();
+  const confirm = useConfirmAction();
   const [status, setStatus] = useState<Status>("open");
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState("");
@@ -115,7 +117,19 @@ export default function AppealsPage() {
       render: (row) => (
         <div className="flex justify-end gap-1.5" onClick={(event) => event.stopPropagation()}>
           {can("appeals.manage") && row.status === "open" && (
-            <ConfirmButton size="xs" variant="successSoft" icon={<Check size={10} />} onConfirm={() => void decide(row, "resolved", "unban")} disabled={busy === row.id}>
+            <ConfirmButton
+              size="xs"
+              variant="successSoft"
+              icon={<Check size={10} />}
+              onConfirm={() => void decide(row, "resolved", "unban")}
+              disabled={busy === row.id}
+              confirmTitle="Resolve this appeal and unban?"
+              confirmDescription="The appeal is closed and the member's account is restored immediately."
+              confirmDetails={[
+                { label: "Member", value: row.full_name || row.uid },
+                { label: "Reason", value: row.reason },
+              ]}
+            >
               Resolve + unban
             </ConfirmButton>
           )}
@@ -168,10 +182,31 @@ export default function AppealsPage() {
         header={
           active && can("appeals.manage") && active.status === "open" ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              <ConfirmButton size="xs" variant="successSoft" icon={<Check size={11} />} onConfirm={() => void decide(active, "resolved", "unban", reply || undefined)}>
+              <ConfirmButton
+                size="xs"
+                variant="successSoft"
+                icon={<Check size={11} />}
+                onConfirm={() => void decide(active, "resolved", "unban", reply || undefined)}
+                confirmTitle="Resolve this appeal and unban?"
+                confirmDetails={[
+                  { label: "Member", value: active.full_name || active.uid },
+                  { label: "Reply", value: reply.trim() ? "included with the decision" : "none" },
+                ]}
+              >
                 Resolve + unban
               </ConfirmButton>
-              <ConfirmButton size="xs" variant="dangerSoft" icon={<X size={11} />} onConfirm={() => void decide(active, "dismissed", undefined, reply || undefined)}>
+              <ConfirmButton
+                size="xs"
+                variant="dangerSoft"
+                icon={<X size={11} />}
+                onConfirm={() => void decide(active, "dismissed", undefined, reply || undefined)}
+                confirmTitle="Dismiss this appeal?"
+                confirmDescription="The appeal is closed without restoring the account."
+                confirmDetails={[
+                  { label: "Member", value: active.full_name || active.uid },
+                  { label: "Reason", value: active.reason },
+                ]}
+              >
                 Dismiss
               </ConfirmButton>
             </div>
@@ -210,7 +245,19 @@ export default function AppealsPage() {
                   className="mt-2"
                   icon={<Send size={12} />}
                   disabled={!reply.trim() || busy === active.id}
-                  onClick={() => void decide(active, "resolved", active.action || undefined, reply)}
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: "Send this reply and resolve?",
+                      description: "The member receives the reply and the appeal is closed in the same step.",
+                      details: [
+                        { label: "Member", value: active.full_name || active.uid },
+                        { label: "Reply", value: reply.length > 120 ? `${reply.slice(0, 120)}…` : reply },
+                      ],
+                      confirmLabel: "Yes, send & resolve",
+                      tone: "success",
+                    });
+                    if (ok) void decide(active, "resolved", active.action || undefined, reply);
+                  }}
                 >
                   Save reply and resolve
                 </Btn>

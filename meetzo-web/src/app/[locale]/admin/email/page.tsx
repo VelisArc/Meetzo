@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { useConfirmAction } from "@/components/admin/confirm";
 import {
   createAdminTemplate,
   getAdminBroadcastLog,
@@ -42,6 +43,7 @@ const VARIABLES = ["{{name}}", "{{email}}", "{{product}}", "{{date}}", "{{suppor
 
 export default function EmailPage() {
   const { can, toast, settings } = useAdmin();
+  const confirm = useConfirmAction();
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(true);
   const [templateId, setTemplateId] = useState("");
@@ -182,6 +184,18 @@ export default function EmailPage() {
 
   const send = async () => {
     if (recipientCount === 0 || !subject.trim() || !message.trim()) return;
+    const ok = await confirm({
+      title: `Send this broadcast to ${recipientCount} recipients?`,
+      description: "Emails are delivered privately and cannot be recalled once the send starts.",
+      details: [
+        { label: "Recipients", value: `${recipientCount}${selectedWithEmail ? ` · ${selectedWithEmail} app members` : ""}${parsedCustom.length ? ` · ${parsedCustom.length} custom` : ""}` },
+        { label: "Subject", value: subject.trim() },
+      ],
+      confirmLabel: "Yes, send broadcast",
+      tone: "danger",
+      finalNote: "Resend starts delivering as soon as you confirm. Check the subject and audience one last time.",
+    });
+    if (!ok) return;
     setSending(true);
     setResult(null);
     try {
@@ -204,6 +218,17 @@ export default function EmailPage() {
 
   const saveTemplate = async () => {
     if (!templateName.trim() || !subject.trim() || !message.trim()) return;
+    const ok = await confirm({
+      title: "Save this broadcast as a template?",
+      description: "The template is available for the whole team in Settings and in the broadcast composer.",
+      details: [
+        { label: "Name", value: templateName.trim() },
+        { label: "Subject", value: subject.trim() },
+      ],
+      confirmLabel: "Yes, save template",
+      tone: "primary",
+    });
+    if (!ok) return;
     try {
       await createAdminTemplate({ name: templateName.trim(), category: "broadcast", subject: subject.trim(), body: message.trim() });
       toast("Template saved", "ok");

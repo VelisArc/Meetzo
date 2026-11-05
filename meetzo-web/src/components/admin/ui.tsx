@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Tone } from "./types";
+import { useConfirmAction } from "./confirm";
 
 /* ────────────────────────────────────────────────────────────────────────────
    Tokens
@@ -292,12 +293,13 @@ export function Btn({
 }
 
 /**
- * Two-tap destructive action. Replaces the per-page confirm state that every
- * queue used to duplicate: the first tap arms it for four seconds, the second
- * runs it.
+ * Actions that change live data open a two-step confirmation dialog instead of
+ * firing on one tap. Step one restates what will happen; step two is the only
+ * place the handler runs, so a mis-click costs one Escape rather than a rollback.
  */
 export function ConfirmButton({
-  onConfirm, children, confirmLabel = "Tap again", variant = "dangerSoft", size = "sm", icon, disabled, title, className,
+  onConfirm, children, confirmLabel, variant = "dangerSoft", size = "sm", icon, disabled, title, className,
+  confirmTitle, confirmDescription, confirmDetails,
 }: {
   onConfirm: () => void;
   children: ReactNode;
@@ -308,32 +310,33 @@ export function ConfirmButton({
   disabled?: boolean;
   title?: string;
   className?: string;
+  confirmTitle?: ReactNode;
+  confirmDescription?: ReactNode;
+  confirmDetails?: Array<{ label: string; value: ReactNode }>;
 }) {
-  const [armed, setArmed] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const confirm = useConfirmAction();
+  const label = typeof children === "string" ? children.trim() : "this action";
+  const tone = variant === "danger" || variant === "dangerSoft" ? "danger" : variant === "success" || variant === "successSoft" ? "success" : "primary";
   return (
     <Btn
       variant={variant}
       size={size}
-      icon={armed ? <Check size={11} /> : icon}
+      icon={icon}
       disabled={disabled}
       title={title}
-      confirm={armed}
       className={className}
-      onClick={() => {
-        if (armed) {
-          if (timer.current) clearTimeout(timer.current);
-          setArmed(false);
-          onConfirm();
-          return;
-        }
-        setArmed(true);
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => setArmed(false), 4000);
+      onClick={async () => {
+        const ok = await confirm({
+          title: confirmTitle ?? label,
+          description: confirmDescription,
+          details: confirmDetails,
+          confirmLabel: confirmLabel ?? `Yes, ${label.toLowerCase()}`,
+          tone,
+        });
+        if (ok) onConfirm();
       }}
     >
-      {armed ? confirmLabel : children}
+      {children}
     </Btn>
   );
 }

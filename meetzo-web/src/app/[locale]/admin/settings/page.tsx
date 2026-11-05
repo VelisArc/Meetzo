@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { useConfirmAction } from "@/components/admin/confirm";
 import {
   createAdminCoupon,
   createAdminTemplate,
@@ -74,6 +75,7 @@ const EMPTY_TEMPLATE: EmailTemplate = {
 
 export default function SettingsPage() {
   const { settings, can, refreshSettings, prefs, updatePrefs, toast } = useAdmin();
+  const confirm = useConfirmAction();
   const [tab, setTab] = useState<Tab>("console");
   const [business, setBusiness] = useState<BusinessSettings | null>(null);
   const [branding, setBranding] = useState<BrandingSettings | null>(null);
@@ -113,6 +115,18 @@ export default function SettingsPage() {
 
   const saveBusiness = async () => {
     if (!business) return;
+    const ok = await confirm({
+      title: "Save the business rules?",
+      description: "These limits apply to every member as soon as the save completes.",
+      details: [
+        { label: "Signups", value: business.signupOpen ? "open" : "closed" },
+        { label: "Auto-ban threshold", value: `${business.autoBanReportThreshold} reports` },
+        { label: "Support target", value: `${business.supportSlaHours}h` },
+      ],
+      confirmLabel: "Yes, save rules",
+      tone: "warn",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await saveAdminSettings({ section: "business", value: business });
@@ -127,6 +141,18 @@ export default function SettingsPage() {
 
   const saveBranding = async () => {
     if (!branding || !business) return;
+    const ok = await confirm({
+      title: "Save branding and announcement?",
+      description: "The product name, support address and announcement replace the live values immediately.",
+      details: [
+        { label: "Product", value: branding.productName || "—" },
+        { label: "Support email", value: branding.supportEmail || "—" },
+        { label: "Announcement", value: business.announcement.enabled ? business.announcement.text || "enabled" : "hidden" },
+      ],
+      confirmLabel: "Yes, save branding",
+      tone: "warn",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await saveAdminSettings({ branding, business: { ...business, announcement: business.announcement } });
@@ -141,6 +167,17 @@ export default function SettingsPage() {
 
   const saveConsole = async () => {
     if (!consoleDefaults) return;
+    const ok = await confirm({
+      title: "Save the team console defaults?",
+      description: "Browsers that have never saved their own console preferences pick these up on next load.",
+      details: [
+        { label: "Default section", value: ADMIN_NAV.find((item) => item.id === consoleDefaults.defaultSection)?.label || consoleDefaults.defaultSection },
+        { label: "Rows per page", value: String(consoleDefaults.pageSize) },
+      ],
+      confirmLabel: "Yes, save defaults",
+      tone: "primary",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await saveAdminSettings({ section: "console", value: consoleDefaults });
@@ -155,6 +192,18 @@ export default function SettingsPage() {
 
   const submitCoupon = async () => {
     if (!couponDraft) return;
+    const ok = await confirm({
+      title: editingCoupon ? `Update coupon ${couponOriginalCode || couponDraft.code}?` : `Create coupon ${couponDraft.code}?`,
+      description: "Checkout picks up the new coupon immediately. Existing orders keep the discount they were charged.",
+      details: [
+        { label: "Code", value: couponDraft.code },
+        { label: "Discount", value: `${couponDraft.discountPercent}%` },
+        { label: "Status", value: couponDraft.active ? "active" : "paused" },
+      ],
+      confirmLabel: editingCoupon ? "Yes, update coupon" : "Yes, create coupon",
+      tone: "warn",
+    });
+    if (!ok) return;
     try {
       if (editingCoupon) {
         await updateAdminCoupon({ ...couponDraft, originalCode: couponOriginalCode || couponDraft.code });
@@ -172,6 +221,17 @@ export default function SettingsPage() {
 
   const submitTemplate = async () => {
     if (!templateDraft) return;
+    const ok = await confirm({
+      title: editingTemplate ? "Update this email template?" : "Create this email template?",
+      description: "The template becomes available to everyone with broadcast access.",
+      details: [
+        { label: "Name", value: templateDraft.name },
+        { label: "Subject", value: templateDraft.subject },
+      ],
+      confirmLabel: editingTemplate ? "Yes, update template" : "Yes, create template",
+      tone: "primary",
+    });
+    if (!ok) return;
     try {
       if (editingTemplate) {
         await updateAdminTemplate({
@@ -614,6 +674,30 @@ export default function SettingsPage() {
                   onChange={(e) => setCouponDraft({ ...couponDraft, expiresAt: e.target.value })}
                   className={inputCls}
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <p className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Applicable to</p>
+                <div className="flex flex-wrap gap-3">
+                  {(["subscription", "consumable"] as const).map((type) => {
+                    const checked = couponDraft.planTypes?.includes(type) ?? false;
+                    return (
+                      <label key={type} className="flex cursor-pointer items-center gap-1.5 text-[10.5px] text-primary">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const current = couponDraft.planTypes || [];
+                            const next = checked ? current.filter((value) => value !== type) : [...current, type];
+                            setCouponDraft({ ...couponDraft, planTypes: next.length > 0 ? next : null });
+                          }}
+                          className="h-3.5 w-3.5 accent-primary"
+                        />
+                        {type === "subscription" ? "Subscriptions" : "One-time packs"}
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-[9.5px] text-primary-muted">Leave both unchecked to allow every plan type.</p>
               </div>
               <div className="sm:col-span-2">
                 <Toggle checked={couponDraft.active} onChange={(checked) => setCouponDraft({ ...couponDraft, active: checked })} label="Active" hint="Paused coupons stay in the catalogue but are rejected at checkout." />

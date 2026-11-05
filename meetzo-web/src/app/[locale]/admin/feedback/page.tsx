@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Eye, ImageIcon, Inbox, MessageSquare, Send, X } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { useConfirmAction } from "@/components/admin/confirm";
 import { getAdminFeedback, updateAdminFeedback } from "@/lib/adminApi";
 import type { FeedbackRow } from "@/components/admin/types";
 import {
@@ -28,7 +29,8 @@ import {
 type Status = "all" | "open" | "replied" | "dismissed";
 
 export default function FeedbackPage() {
-  const { can, overview, refreshOverview, toast } = useAdmin();
+  const { can, overview, refreshOverview, toast, settings } = useAdmin();
+  const confirm = useConfirmAction();
   const [status, setStatus] = useState<Status>("open");
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState("");
@@ -75,6 +77,10 @@ export default function FeedbackPage() {
     }
   };
 
+  const slaHours = settings?.settings.business.supportSlaHours ?? 48;
+  const slaMs = slaHours * 3_600_000;
+  const overdue = rows.filter((row) => row.status === "open" && Date.now() - new Date(row.created_at).getTime() > slaMs).length;
+
   const columns: Column<FeedbackRow>[] = [
     {
       key: "member",
@@ -117,7 +123,7 @@ export default function FeedbackPage() {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         <StatTile label="Open" value={overview?.stats.openFeedback ?? rows.filter((r) => r.status === "open").length} icon={Inbox} tone="warn" hint="needs a reply" />
-        <StatTile label="All-time" value={overview?.stats.totalFeedback ?? "—"} icon={MessageSquare} tone="neutral" hint="messages received" />
+        <StatTile label="Past SLA" value={overdue} icon={MessageSquare} tone={overdue > 0 ? "danger" : "ok"} hint={`older than ${slaHours}h`} />
         <StatTile label="In this view" value={rows.length} icon={Eye} tone="info" hint={status === "all" ? "every status" : status} />
         <StatTile label="Replied here" value={rows.filter((r) => r.status === "replied").length} icon={CheckCircle2} tone="ok" hint="answers sent" />
       </div>
@@ -156,10 +162,41 @@ export default function FeedbackPage() {
         header={
           active && can("feedback.manage") && active.status === "open" ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              <ConfirmButton size="xs" variant="successSoft" icon={<CheckCircle2 size={11} />} onConfirm={() => void act(active, "replied", reply || undefined)}>
+              <ConfirmButton
+                size="xs"
+                variant="successSoft"
+                icon={<CheckCircle2 size={11} />}
+                onConfirm={() => void act(active, "replied", reply || undefined)}
+                confirmTitle="Save this reply?"
+                confirmDescription={reply.trim() ? "The reply is emailed to the member and the thread is marked replied." : "The thread is marked replied without a message."}
+                confirmDetails={[
+                  { label: "From", value: active.full_name || active.email || active.uid },
+                  { label: "Reply", value: reply.trim() ? (reply.length > 120 ? `${reply.slice(0, 120)}…` : reply) : "no text" },
+                ]}
+                confirmLabel="Yes, save reply"
+              >
                 Save reply
               </ConfirmButton>
-              <Btn size="xs" variant="ghost" icon={<X size={11} />} onClick={() => void act(active, "dismissed")}>Dismiss</Btn>
+              <Btn
+                size="xs"
+                variant="ghost"
+                icon={<X size={11} />}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: "Dismiss this feedback?",
+                    description: "The thread closes without a reply. The member can still send new feedback later.",
+                    details: [
+                      { label: "From", value: active.full_name || active.email || active.uid },
+                      { label: "Subject", value: active.subject || "No subject" },
+                    ],
+                    confirmLabel: "Yes, dismiss",
+                    tone: "warn",
+                  });
+                  if (ok) void act(active, "dismissed");
+                }}
+              >
+                Dismiss
+              </Btn>
             </div>
           ) : undefined
         }
@@ -182,6 +219,9 @@ export default function FeedbackPage() {
             )}
             <p className="text-[10px] text-primary-muted">
               From {active.full_name || active.email || active.uid} · {active.email || active.uid}
+              {active.status === "open" && Date.now() - new Date(active.created_at).getTime() > slaMs && (
+                <span className="ml-1 font-semibold text-rose-600">· past the {slaHours}h reply target</span>
+              )}
             </p>
             {can("feedback.manage") && active.status === "open" && (
               <div>
@@ -193,7 +233,19 @@ export default function FeedbackPage() {
                   className="mt-2"
                   icon={<Send size={12} />}
                   disabled={!reply.trim() || busy === active.id}
-                  onClick={() => void act(active, "replied", reply)}
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: "Send this reply?",
+                      description: "The reply is emailed to the member and the thread moves to replied.",
+                      details: [
+                        { label: "To", value: active.email || active.full_name || active.uid },
+                        { label: "Reply", value: reply.length > 120 ? `${reply.slice(0, 120)}…` : reply },
+                      ],
+                      confirmLabel: "Yes, send reply",
+                      tone: "success",
+                    });
+                    if (ok) void act(active, "replied", reply);
+                  }}
                 >
                   Send reply
                 </Btn>

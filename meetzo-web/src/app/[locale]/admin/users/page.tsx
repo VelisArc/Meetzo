@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { useConfirmAction } from "@/components/admin/confirm";
 import { UserDrawer } from "@/components/admin/UserDrawer";
 import { countries as ALL_COUNTRIES } from "@/lib/countries";
 import { getAdminUsers, updateAdminUser } from "@/lib/adminApi";
@@ -90,6 +91,7 @@ export default function UsersPage() {
 function UsersInner() {
   const searchParams = useSearchParams();
   const { can, prefs, updatePrefs, saveView, deleteView, toast, refreshOverview } = useAdmin();
+  const confirm = useConfirmAction();
 
   const initialQ = searchParams?.get("q") || "";
   const initialStatus = (searchParams?.get("status") as StatusFilter) || "all";
@@ -353,6 +355,12 @@ function UsersInner() {
                 toast(err instanceof Error ? err.message : "Action failed", "danger");
               }
             }}
+            confirmTitle={banned ? "Unban this account?" : "Ban this account?"}
+            confirmDescription={banned ? "The member regains access to the app immediately." : "The member is signed out and cannot use the app until unbanned."}
+            confirmDetails={[
+              { label: "Member", value: row.fullName || row.email || row.uid },
+              { label: "New state", value: banned ? "clear" : "banned" },
+            ]}
           >
             {banned ? "Unban" : "Ban"}
           </ConfirmButton>
@@ -442,8 +450,35 @@ function UsersInner() {
               <span className="text-[10.5px] font-semibold text-primary">{selected.size} selected</span>
               {can("users.moderate") && (
                 <>
-                  <ConfirmButton variant="dangerSoft" icon={<Ban size={11} />} disabled={bulkBusy} onConfirm={() => void bulkModerate("banned")}>Ban selected</ConfirmButton>
-                  <Btn size="xs" variant="successSoft" icon={<Check size={11} />} disabled={bulkBusy} onClick={() => void bulkModerate("clear")}>Unban selected</Btn>
+                  <ConfirmButton
+                    variant="dangerSoft"
+                    icon={<Ban size={11} />}
+                    disabled={bulkBusy}
+                    onConfirm={() => void bulkModerate("banned")}
+                    confirmTitle={`Ban ${selected.size} selected members?`}
+                    confirmDescription="Every selected account loses access immediately."
+                    confirmDetails={[{ label: "Selected", value: `${selected.size} members` }, { label: "New state", value: "banned" }]}
+                  >
+                    Ban selected
+                  </ConfirmButton>
+                  <Btn
+                    size="xs"
+                    variant="successSoft"
+                    icon={<Check size={11} />}
+                    disabled={bulkBusy}
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `Unban ${selected.size} selected members?`,
+                        description: "Every selected account regains access immediately.",
+                        details: [{ label: "Selected", value: `${selected.size} members` }, { label: "New state", value: "clear" }],
+                        confirmLabel: `Yes, unban ${selected.size}`,
+                        tone: "success",
+                      });
+                      if (ok) void bulkModerate("clear");
+                    }}
+                  >
+                    Unban selected
+                  </Btn>
                 </>
               )}
               <Btn size="xs" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>Clear</Btn>

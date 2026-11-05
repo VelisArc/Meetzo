@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Ban, Check, Eye, Flag, ShieldAlert, X } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { useConfirmAction } from "@/components/admin/confirm";
 import { UserDrawer } from "@/components/admin/UserDrawer";
 import { getAdminReports, updateAdminReport, updateAdminUser } from "@/lib/adminApi";
 import type { ReportRow } from "@/components/admin/types";
@@ -30,6 +31,7 @@ type Status = "all" | "open" | "reviewing" | "resolved" | "dismissed";
 
 export default function ReportsPage() {
   const { can, overview, refreshOverview, toast } = useAdmin();
+  const confirm = useConfirmAction();
   const [status, setStatus] = useState<Status>("open");
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState("");
@@ -75,6 +77,34 @@ export default function ReportsPage() {
       setBusy(null);
     }
   };
+
+  const askStatus = (report: ReportRow, next: ReportRow["status"]) => confirm({
+    title: next === "resolved" ? "Resolve this report?" : next === "dismissed" ? "Dismiss this report?" : "Start reviewing this report?",
+    description: next === "resolved"
+      ? "Resolving closes the report as handled. It disappears from the open queue."
+      : next === "dismissed"
+        ? "Dismissing closes the report without any action against the reported member."
+        : "Reviewing moves the report into the active queue so other admins can see it is being handled.",
+    details: [
+      { label: "Report", value: `#${report.id}` },
+      { label: "Member", value: report.reported_name || report.reported_uid },
+      { label: "Reason", value: report.reason },
+    ],
+    confirmLabel: next === "resolved" ? "Yes, resolve" : next === "dismissed" ? "Yes, dismiss" : "Start reviewing",
+    tone: next === "resolved" ? "success" : next === "dismissed" ? "warn" : "primary",
+  });
+
+  const askBulk = (next: ReportRow["status"]) => confirm({
+    title: `${next === "resolved" ? "Resolve" : "Dismiss"} ${selected.size} reports?`,
+    description: `All ${selected.size} selected reports will be marked ${next} in one pass.`,
+    details: [
+      { label: "Selected", value: `${selected.size} reports` },
+      { label: "New status", value: next },
+    ],
+    confirmLabel: `Yes, ${next === "resolved" ? "resolve" : "dismiss"} ${selected.size}`,
+    tone: next === "resolved" ? "success" : "warn",
+    finalNote: "Reports that already changed elsewhere may fail; the toast counts them separately.",
+  });
 
   const banReported = async (report: ReportRow) => {
     setBusy(String(report.id));
@@ -154,10 +184,22 @@ export default function ReportsPage() {
       render: (row) => (
         <div className="flex justify-end gap-1.5" onClick={(event) => event.stopPropagation()}>
           {can("reports.manage") && row.status === "open" && (
-            <Btn size="xs" variant="secondary" onClick={() => void changeStatus(row, "reviewing")} disabled={busy === String(row.id)}>Review</Btn>
+            <Btn size="xs" variant="secondary" onClick={async () => { if (await askStatus(row, "reviewing")) void changeStatus(row, "reviewing"); }} disabled={busy === String(row.id)}>Review</Btn>
           )}
           {can("reports.manage") && row.status !== "resolved" && (
-            <ConfirmButton variant="successSoft" size="xs" icon={<Check size={10} />} onConfirm={() => void changeStatus(row, "resolved")} disabled={busy === String(row.id)}>
+            <ConfirmButton
+              variant="successSoft"
+              size="xs"
+              icon={<Check size={10} />}
+              onConfirm={() => void changeStatus(row, "resolved")}
+              disabled={busy === String(row.id)}
+              confirmTitle="Resolve this report?"
+              confirmDetails={[
+                { label: "Report", value: `#${row.id}` },
+                { label: "Member", value: row.reported_name || row.reported_uid },
+                { label: "Reason", value: row.reason },
+              ]}
+            >
               Resolve
             </ConfirmButton>
           )}
@@ -186,8 +228,8 @@ export default function ReportsPage() {
           <SearchInput value={search} onChange={setSearch} placeholder="Reason, details, member name or UID…" className="min-w-[220px] flex-1" />
           {selected.size > 0 && can("reports.manage") && (
             <>
-              <Btn size="sm" variant="successSoft" icon={<Check size={12} />} onClick={() => void bulk("resolved")}>Resolve {selected.size}</Btn>
-              <Btn size="sm" variant="ghost" onClick={() => void bulk("dismissed")}>Dismiss {selected.size}</Btn>
+              <Btn size="sm" variant="successSoft" icon={<Check size={12} />} onClick={async () => { if (await askBulk("resolved")) void bulk("resolved"); }}>Resolve {selected.size}</Btn>
+              <Btn size="sm" variant="ghost" onClick={async () => { if (await askBulk("dismissed")) void bulk("dismissed"); }}>Dismiss {selected.size}</Btn>
             </>
           )}
         </div>
@@ -227,10 +269,35 @@ export default function ReportsPage() {
         header={
           active && can("reports.manage") ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {active.status === "open" && <Btn size="xs" variant="secondary" onClick={() => void changeStatus(active, "reviewing")}>Start reviewing</Btn>}
-              <ConfirmButton size="xs" variant="successSoft" icon={<Check size={11} />} onConfirm={() => void changeStatus(active, "resolved")}>Resolve</ConfirmButton>
-              <Btn size="xs" variant="ghost" icon={<X size={11} />} onClick={() => void changeStatus(active, "dismissed")}>Dismiss</Btn>
-              <ConfirmButton size="xs" variant="dangerSoft" icon={<Ban size={11} />} onConfirm={() => void banReported(active)}>Ban reported account</ConfirmButton>
+              {active.status === "open" && <Btn size="xs" variant="secondary" onClick={async () => { if (await askStatus(active, "reviewing")) void changeStatus(active, "reviewing"); }}>Start reviewing</Btn>}
+              <ConfirmButton
+                size="xs"
+                variant="successSoft"
+                icon={<Check size={11} />}
+                onConfirm={() => void changeStatus(active, "resolved")}
+                confirmTitle="Resolve this report?"
+                confirmDetails={[
+                  { label: "Report", value: `#${active.id}` },
+                  { label: "Member", value: active.reported_name || active.reported_uid },
+                ]}
+              >
+                Resolve
+              </ConfirmButton>
+              <Btn size="xs" variant="ghost" icon={<X size={11} />} onClick={async () => { if (await askStatus(active, "dismissed")) void changeStatus(active, "dismissed"); }}>Dismiss</Btn>
+              <ConfirmButton
+                size="xs"
+                variant="dangerSoft"
+                icon={<Ban size={11} />}
+                onConfirm={() => void banReported(active)}
+                confirmTitle="Ban the reported account?"
+                confirmDescription="The member is banned immediately and loses access to the app."
+                confirmDetails={[
+                  { label: "Member", value: active.reported_name || active.reported_uid },
+                  { label: "Report", value: `#${active.id}` },
+                ]}
+              >
+                Ban reported account
+              </ConfirmButton>
             </div>
           ) : undefined
         }

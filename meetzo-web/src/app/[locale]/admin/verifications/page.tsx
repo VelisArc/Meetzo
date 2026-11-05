@@ -116,6 +116,13 @@ export default function VerificationsPage() {
                       icon={<Check size={12} />}
                       disabled={busy === profile.uid}
                       onConfirm={() => void decide(profile.uid, "verified")}
+                      confirmTitle="Approve this verification?"
+                      confirmDescription="The verified badge is granted and the member is notified by email."
+                      confirmDetails={[
+                        { label: "Member", value: profile.fullName || profile.uid },
+                        { label: "Selfie", value: profile.verifiedPhotoUrl ? "attached and reviewed" : "not attached" },
+                      ]}
+                      confirmLabel="Yes, approve"
                     >
                       Approve
                     </ConfirmButton>
@@ -124,6 +131,12 @@ export default function VerificationsPage() {
                       icon={<X size={12} />}
                       disabled={busy === profile.uid}
                       onConfirm={() => void decide(profile.uid, "rejected")}
+                      confirmTitle="Reject this verification?"
+                      confirmDescription="The member is asked to retake the selfie in better light."
+                      confirmDetails={[
+                        { label: "Member", value: profile.fullName || profile.uid },
+                      ]}
+                      confirmLabel="Yes, reject"
                     >
                       Reject
                     </ConfirmButton>
