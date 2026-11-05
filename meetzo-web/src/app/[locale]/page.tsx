@@ -13,7 +13,7 @@ import { isPremiumActive } from "@/lib/plans";
 import { getApiUrl } from "@/lib/api";
 import SwipeCard from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
-import { Loading } from "@/components/Loading";
+import { DeckSkeleton } from "@/components/Loading";
 import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
@@ -516,21 +516,13 @@ export default function DiscoverPage() {
   }, [complimentOpen, detailProfile]);
 
   if (authLoading || !profileSeeded || loading) {
-    return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-        <Loading label={t("finding")} size="lg" />
-      </div>
-    );
+    return <DeckSkeleton />;
   }
 
   // Profile failed to load — show a retryable error, never an infinite spinner.
   if (!storeProfile) {
     if (!profileWaitExpired) {
-      return (
-        <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-          <Loading label={t("finding")} size="lg" />
-        </div>
-      );
+      return <DeckSkeleton />;
     }
     return (
       <div className="flex h-[calc(100vh-8rem)] flex-col items-center justify-center px-4 text-center">
@@ -554,7 +546,7 @@ export default function DiscoverPage() {
   if (!user) return null;
 
   return (
-    <div className="h-full w-full overflow-hidden flex flex-col justify-between select-none">
+    <div className="content-enter h-full w-full overflow-hidden flex flex-col justify-between select-none">
       {/* Card Stack */}
       <div className="flex-1 min-h-0 px-3 sm:px-4 pt-1 pb-1 flex items-center justify-center">
         <div className="relative w-full max-w-sm h-full mx-auto" style={{ perspective: "1200px" }}>

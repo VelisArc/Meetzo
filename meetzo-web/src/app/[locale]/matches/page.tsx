@@ -11,7 +11,7 @@ import { isRecentlySeen } from "@/lib/lastSeen";
 import { isPremiumActive } from "@/lib/plans";
 import ProfileImage from "@/components/ProfileImage";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
-import { Loading } from "@/components/Loading";
+import { ListSkeleton } from "@/components/Loading";
 import { Sparkles, MessageCircle, MapPin, CheckCircle, Crown, Search, X, MoreVertical, ShieldAlert, UserX, User, Pin, ArrowUpDown, Flame, Zap } from "lucide-react";
 import type { UserProfile, Match } from "@/types";
 
@@ -196,8 +196,10 @@ export default function MatchesPage() {
 
   if (authLoading) {
     return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-        <Loading />
+      <div className="min-h-0 flex-1 overflow-y-auto bg-surface">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4">
+          <ListSkeleton rows={6} />
+        </div>
       </div>
     );
   }
@@ -206,7 +208,7 @@ export default function MatchesPage() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-16 lg:pb-0 bg-surface">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4">
+      <div className="content-enter max-w-3xl mx-auto px-4 sm:px-6 py-4">
         {/* Header Bar */}
         <div className="flex items-center justify-between gap-4 mb-4">
           <div>
@@ -351,9 +353,7 @@ export default function MatchesPage() {
         )}
 
         {loading ? (
-          <div className="flex justify-center py-20">
-            <Loading />
-          </div>
+          <ListSkeleton rows={6} />
         ) : matches.length === 0 ? (
           /* Empty State */
           <div className="flex flex-col items-center justify-center py-20 text-center px-4">

@@ -15,7 +15,7 @@ import {
   Moon, Baby, Vote, Church, Globe, Star, Languages, Sparkles,
   Loader2, Trash2, ImagePlus, ChevronDown, Search, Navigation, Share2,
 } from "lucide-react";
-import { Loading } from "@/components/Loading";
+import { Loading, ProfileSkeleton } from "@/components/Loading";
 import PublicProfileView from "@/components/PublicProfileView";
 import {
   type UserProfile,
@@ -322,7 +322,7 @@ function ProfileContent() {
   if (targetUid && user && targetUid !== user.uid) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
+        <Loading />
       </div>
     );
   }
@@ -354,11 +354,7 @@ function ProfileContent() {
         </div>
       );
     }
-    return (
-      <div className="flex min-h-full items-center justify-center">
-        <Loading />
-      </div>
-    );
+    return <ProfileSkeleton />;
   }
 
   const inviteParts = t("inviteDesc").split("+5 likes");
@@ -366,7 +362,7 @@ function ProfileContent() {
   const { score: profileScore, tip: profileTip } = calculateProfileStrength(profile);
 
   return (
-    <div className="min-h-screen pb-36 lg:pb-12">
+    <div className="content-enter min-h-screen pb-36 lg:pb-12">
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-8 lg:py-12">
 
         {/* Top Header Actions */}

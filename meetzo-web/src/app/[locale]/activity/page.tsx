@@ -8,7 +8,7 @@ import { getProfile, getWhoLikedMe, getSentLikes, recordSwipe, getMatches, getPr
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
-import { Loading } from "@/components/Loading";
+import { ListSkeleton, PageSkeleton } from "@/components/Loading";
 import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame, Send } from "lucide-react";
 import type { UserProfile, Like } from "@/types";
 
@@ -262,18 +262,14 @@ export default function ActivityPage() {
   };
 
   if (authLoading) {
-    return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center">
-        <Loading />
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   if (!user) return null;
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-16 lg:pb-0 bg-surface">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4">
+      <div className="content-enter max-w-4xl mx-auto px-4 sm:px-6 py-4">
         {/* Header Bar */}
         <div className="flex items-center justify-between gap-4 mb-4">
           <div>
@@ -397,9 +393,7 @@ export default function ActivityPage() {
 
         {/* Content Section */}
         {loading ? (
-          <div className="flex justify-center py-20">
-            <Loading />
-          </div>
+          <ListSkeleton rows={6} />
         ) : currentItems.length === 0 ? (
           /* Empty State */
           <div className="flex flex-col items-center justify-center py-20 text-center px-4">
@@ -430,7 +424,7 @@ export default function ActivityPage() {
           </div>
         ) : (
           /* Modern 2-Column (Mobile) / 3-4 Column (Desktop) Portrait Card Grid */
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="content-stagger grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
             {activeTab === "views" ? (
               /* Views Cards */
               (currentItems as ViewRecord[]).map((view) => {

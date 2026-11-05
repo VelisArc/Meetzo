@@ -1,9 +1,10 @@
-import { Loading as LoadingSpinner } from "@/components/Loading";
+import { PageSkeleton } from "@/components/Loading";
 
 /**
- * Global loading state — shown during route transitions.
- * Uses the existing branded Loading component.
+ * Global route-transition state. A skeleton of the destination page keeps the
+ * layout stable and communicates what is arriving; a centred spinner over an
+ * empty screen reads as a slow app.
  */
 export default function Loading() {
-  return <LoadingSpinner />;
+  return <PageSkeleton />;
 }
