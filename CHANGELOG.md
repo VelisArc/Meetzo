@@ -2,6 +2,29 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.22.3] - 2026-11-05
+
+### 🎚️ The "Everyone" gender filter now does something
+
+The filter sheet offers **Everyone / Women / Men**, and Everyone was a no-op.
+`discoverProfiles` skipped the param whenever the value was `everyone` (web
+`database.ts:270`, mobile `database.ts:284`), and `buildDiscoverFilters` only
+recognised `woman|man|non_binary` — anything else fell through to the profile's
+`looking_for`. So a man whose profile says "looking for women" who picks
+Everyone keeps getting exactly the same deck, with a checkmark on a button that
+changed nothing. `seedFromProfile` was not the culprit: it only seeds on a uid
+change and otherwise restores the user's own stored filters.
+
+- The server treats `gender=everyone` (and `all`) as an explicit *no gender restriction*, while an absent param still means "use my looking_for" — the default deck is unchanged.
+- Both clients send the chosen value. Against an API that has not been updated yet, the unknown value is ignored exactly like the missing one, so the two halves can ship in either order.
+- Left alone deliberately: the Telegram bot's `passesMandatoryFilters`, which re-applies `me.lookingFor` after the API call, so the bot's own gender filter is still bound by the profile preference. That is a separate surface with its own documented "mandatory" rules — a decision, not an oversight.
+
+**Verification** — deployed, then a scratch script on the VM minted a real access
+token with the server's own `createAccessToken` and called `/api/discover` three
+ways for the same account (looking_for=woman, the only man in range being 19):
+no param → women only; `gender=man` → the man; `gender=everyone` → both. The
+script and its token were deleted afterwards; nothing was left on the box.
+
 ## [2.22.2] - 2026-11-05
 
 ### 💳 The Android app stops taking money through Razorpay

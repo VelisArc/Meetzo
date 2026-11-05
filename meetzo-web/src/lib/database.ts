@@ -267,7 +267,10 @@ export async function discoverProfiles(
   try {
     const params = new URLSearchParams();
     params.set("limit", String(limitCount));
-    if (filters.gender && filters.gender !== "everyone") params.set("gender", filters.gender);
+    // Send the choice even when it is "everyone" — dropping the param let the
+    // API fall back to the profile's looking_for, so the Everyone button did
+    // nothing. An older API ignores the unknown value exactly like before.
+    if (filters.gender) params.set("gender", filters.gender);
     if (filters.country) params.set("country", filters.country);
     if (filters.minAge) params.set("minAge", String(filters.minAge));
     if (filters.maxAge) params.set("maxAge", String(filters.maxAge));

@@ -743,11 +743,18 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   const params: unknown[] = [uid];
 
   const requestedGender = (url.searchParams.get("gender") || "").trim();
-  const gender = ["woman", "man", "non_binary"].includes(requestedGender)
-    ? requestedGender
-    : me.looking_for && me.looking_for !== "everyone"
-      ? me.looking_for
-      : null;
+  // "everyone" is an explicit pick in the filter sheet (Everyone / Women /
+  // Men), so it has to mean *no gender restriction*. Treating it as an
+  // unrecognised value fell through to the profile's looking_for, which made
+  // the button a silent no-op: a man looking for women who chose Everyone kept
+  // seeing only women.
+  const gender = requestedGender === "everyone" || requestedGender === "all"
+    ? null
+    : ["woman", "man", "non_binary"].includes(requestedGender)
+      ? requestedGender
+      : me.looking_for && me.looking_for !== "everyone"
+        ? me.looking_for
+        : null;
   if (gender) {
     conditions.push("p.gender = ?");
     params.push(gender);
