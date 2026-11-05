@@ -18,6 +18,7 @@
 import type { Context } from "hono";
 import { getDB, type D1DatabaseAdapter } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { refreshProfileStatsQuietly } from "./stats.js";
 import type { AppVariables } from "./env.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -365,12 +366,21 @@ let maintenanceTimer: NodeJS.Timeout | null = null;
 /**
  * Boot-time prune plus an hourly one. These tables only grow otherwise, and on
  * the free tier the SQLite file lives on the same small disk as the photos.
+ *
+ * The hourly tick also rebuilds `profile_stats`. The ranker reads aggregate
+ * counters, not raw events, and until now those counters were only refreshed
+ * when the process started — on a box that stays up for weeks, the deck would
+ * have kept scoring everyone against the statistics of the last deploy.
  */
 export function startMaintenance(): void {
   if (maintenanceTimer) return;
   void runRetentionSweep().catch(() => {});
+  // The first stats build of a boot already happens in index.ts.
   maintenanceTimer = setInterval(() => {
     void runRetentionSweep().catch(() => {});
+    // Deliberately not awaited by the tick: the table is derived data, so a
+    // slow or failed rebuild must never look like an outage.
+    void refreshProfileStatsQuietly(getDB());
   }, 60 * 60 * 1000);
   maintenanceTimer.unref?.();
 }

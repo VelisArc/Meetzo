@@ -44,7 +44,11 @@ chart and buy nothing.
 **Retention** — `startMaintenance()` prunes on boot and hourly: traffic 30 days,
 logins and events 180, email audit 365, and expired `rate_limits` windows, which
 nothing ever reclaimed and which grow one row per uid, ip and address forever.
-Shutdown flushes the traffic buffer before the DB handle closes.
+The same hourly tick also rebuilds `profile_stats`: the ranker reads aggregate
+counters, and until now they were only refreshed when the process started, so on
+a box that stays up for weeks every deck would have been scored against the
+statistics of the last deploy. Shutdown flushes the traffic buffer before the DB
+handle closes.
 
 **Events** — `lib/track.ts` (same file in both clients) batches into
 `POST /api/events`: `session_start` per load, `swipe` with the action and whether

@@ -119,9 +119,12 @@ with a distance limit got picks from anywhere on the planet.
 
 ## profile_stats
 
-Derived, disposable, rebuildable: `npm run stats:recompute` (also run at boot,
-fire-and-forget — a failure there degrades the deck, it does not take the API
-down).
+Derived, disposable, rebuildable: `npm run stats:recompute`, and the API also runs
+it on its own — once at boot, then hourly, from the maintenance tick in
+`observe.ts`. Fire-and-forget in both cases: a failed rebuild degrades the deck to
+neutral priors, it does not take the API down. The hourly refresh is what keeps the
+scores honest on a box that is never restarted; with a boot-only rebuild, a
+long-lived deployment ranks against the statistics of its last deploy.
 
 | Column | Meaning |
 |---|---|
@@ -163,9 +166,11 @@ silently reorder the whole deck, which is why `test:match-rank` asserts it.
 - **Bandit exploration** (Thompson sampling over uncertain profiles). The
   newness decay is a blunt version; a real exposure budget is the next step and
   matters most at launch scale, not at six accounts.
-- **Implicit feedback.** `events`, `profile_views` and reply latency are already
-  collected and unused. Dwell time and unmatch rate are stronger labels than
-  likes alone.
+- **Implicit feedback.** `profile_views` and reply latency are collected and unused.
+  As of 2.24.0 `events` is collected too — `swipe` (with the outcome), `deck_empty`
+  with the query that starved the deck, checkout steps — from both clients, so the
+  table now fills; nothing scores on it yet. Dwell time and unmatch rate are
+  stronger labels than likes alone.
 - **Diversity re-ranking (MMR).** Without it the deck can show fifteen near
   clones of one type; the band correction mitigates the worst of it.
 - **Stable matching for the daily slate.** Gale–Shapley over the same scores
