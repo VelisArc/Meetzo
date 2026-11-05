@@ -460,7 +460,7 @@
     "superLikes": "Super Likes",
     "superLikesDesc": "Heb dich mit Super Likes hervor",
     "profileBoost": "Profil-Boost",
-    "profileBoostDesc": "Bekomm 10x mehr Sichtbarkeit",
+    "profileBoostDesc": "Ein Platz unter den ersten 6 Karten",
     "premiumBadge": "Premium-Abzeichen",
     "premiumBadgeDesc": "Zeig deinen Premium-Status",
     "current": "AKTUELL",
@@ -475,10 +475,10 @@
     ],
     "mostPopular": "AM BELIEBTESTEN",
     "boostActiveUntil": "Aktiv bis {date}",
-    "boostDesc": "Bekomm 10x mehr Sichtbarkeit – erscheine 24 Stunden lang zuerst im Feed aller.",
+    "boostDesc": "Hält einen Platz unter den ersten 6 Karten eines Decks für 24 Stunden.",
     "boostNow": "Jetzt boosten",
     "boostActive": "Boost aktiv",
-    "boostActivated": "Boost aktiviert! Dein Profil erscheint jetzt 24 Stunden lang zuerst.",
+    "boostActivated": "Boost aktiv — dein Platz ist für 24 Stunden unter den ersten 6 Karten.",
     "boostFailed": "Der Boost konnte nicht aktiviert werden. Bitte versuch es erneut.",
     "subscribeTo": "Abonnieren: {plan} — {price}",
     "securePayment": "Sichere Zahlung über Razorpay. Jederzeit kündbar.",
@@ -984,7 +984,7 @@
     "safetyTitle": "Sicherheitsrichtlinien",
     "safetySub": "Deine Sicherheit hat für uns oberste Priorität",
     "lastUpdated": "Zuletzt aktualisiert:",
-    "lastUpdatedDate": "August 2026",
+    "lastUpdatedDate": "November 2026",
     "backToLogin": "← Zurück zur Anmeldung",
     "allRightsReserved": "© {year} Meetzo. Alle Rechte vorbehalten.",
     "terms": "Nutzungsbedingungen",
@@ -1073,7 +1073,7 @@
       {
         "id": "sharing",
         "title": "Weitergabe von Informationen",
-        "content": "Wir verkaufen deine personenbezogenen Daten nicht. Wir können Folgendes weitergeben:\n• An andere Nutzer: Profilinformationen, die du anzeigen möchtest (Name, Alter, Fotos, Bio, Interessen, Standort)\n• An Dienstleister: Hosting, Analysen, Push-Benachrichtigungen, Zahlungen (unter strengen Verträgen)\n• Aus rechtlichen Gründen: wenn dies gesetzlich vorgeschrieben ist, durch eine gerichtliche Anordnung oder zum Schutz von Rechten/Sicherheit\n• Bei Unternehmenstransfers: im Falle einer Fusion oder Übernahme (mit vorheriger Benachrichtigung)"
+        "content": "Wir verkaufen deine personenbezogenen Daten nicht, und in der App sind kein Werbe-SDK und kein Drittanbieter-Analysedienst vorhanden. Weitergegeben werden sie nur:\n• An andere Mitglieder: die Profilinformationen, die du anzeigen möchtest (Name, Alter, Fotos, Bio, Interessen), und die Entfernung, die eine Karte anzeigt.\n• An die Dienste, die Meetzo am Laufen halten: Cloudflare (statisches Hosting und Edge-Netzwerk), Google Firebase (Anmeldung und mobiler Push), Web-Push mit VAPID (Browser-Benachrichtigungen), Resend (transaktionale E-Mails), Google Play (Käufe im App-Store) und Razorpay für Kartenzahlungen, sobald dieses Gateway eingerichtet ist.\n• Aus rechtlichen Gründen: wenn das Gesetz oder eine gerichtliche Anordnung es verlangt oder die Rechte oder die Sicherheit einer Person geschützt werden müssen.\n• Bei einer Unternehmensübertragung: eine Fusion oder Übernahme, mit Mitteilung an dich."
       },
       {
         "id": "location",
@@ -1083,7 +1083,7 @@
       {
         "id": "photos",
         "title": "Fotos und Medien",
-        "content": "Fotos, die du hochlädst, werden sicher auf unseren Servern (Cloudflare/Firebase) gespeichert. Du bestimmst, welche Fotos in deinem Profil sichtbar sind. Gelöschte Fotos werden innerhalb von 30 Tagen aus unseren Systemen entfernt. Wir können automatisierte Systeme einsetzen, um unangemessene Inhalte zu erkennen."
+        "content": "Die Fotos werden als Dateien auf dem Server gespeichert, den wir selbst verwalten — an diesem Weg ist kein Medien-Drittanbieterdienst beteiligt — und andere Mitglieder laden sie über unsere eigene API, die über Cloudflare ausgeliefert wird. Welche Fotos in deinem Profil erscheinen, entscheidest du. Wenn du ein Foto löschst, wird die Datei sofort aus dem Live-Speicher entfernt, und sie verschwindet innerhalb des unter Datenspeicherung genannten Zeitraums auch aus den Backups. Wir führen auf deinen Fotos keine automatisierte Bilderkennung durch: unangemessene oder nicht einvernehmliche Bilder werden bearbeitet, wenn jemand sie meldet, und ein Moderator prüft die Meldung und jedes Verifizierungsfoto."
       },
       {
         "id": "messages",
@@ -1093,17 +1093,17 @@
       {
         "id": "cookies",
         "title": "Cookies und Tracking",
-        "content": "Wir verwenden notwendige Cookies für die Authentifizierung und die Sitzungsverwaltung. Analyse-Cookies (mit Zustimmung) helfen uns, die App zu verbessern. Du kannst die Cookie-Einstellungen in deinen Browser- oder Geräteeinstellungen verwalten. Das Deaktivieren von Cookies kann die Kernfunktionen beeinträchtigen."
+        "content": "In der App laufen weder ein Werbe-SDK noch ein Skript eines Drittanbieter-Analysedienstes. Die Sitzung reist als Bearer-Token, den die App auf deinem Gerät speichert und den sie bei jeder Anfrage an unsere API mitschickt; wo ein Client kein Token speichern kann, bietet unsere API stattdessen ein httpOnly-Same-Site-Sitzungscookie auf dem eigenen Host der API. Keines von beiden ist ein Tracking-Cookie, es wird nichts an eine andere Seite gesendet, und wir empfangen auch niemals eines von dort. Was wir auf unserem eigenen Server speichern, sind Erstanbieter-Betriebsdaten: welche Route aufgerufen wurde, wie lange sie dauerte, das vom Edge gemeldete Land und In-App-Aktionen wie ein Swipe, ein leeres Deck oder ein fehlgeschlagener Checkout. Auf diesen Zählern laufen das Deck-Ranking und die Admin-Konsole, und sie altern gemäß dem Zeitplan unter Datenspeicherung."
       },
       {
         "id": "security",
         "title": "Datensicherheit",
-        "content": "Wir setzen branchenübliche Sicherheitsmaßnahmen um:\n• Verschlüsselung während der Übertragung (TLS 1.3) und im Ruhezustand (AES-256)\n• Sicheres Schlüsselmanagement (Web Crypto API)\n• Regelmäßige Sicherheitsaudits und Penetrationstests\n• Zugriffskontrollen und Überwachung\nAllerdings ist kein System zu 100 % sicher."
+        "content": "Was deine Daten schützt, so wie es tatsächlich eingesetzt wird:\n• Chats sind auf deinem Gerät Ende-zu-Ende-verschlüsselt — AES-GCM-256 mit RSA-OAEP-2048-Schlüsselumschließung. Der private Schlüsselanteil verlässt das Gerät niemals im Klartext, und die optionale Wiederherstellungskopie wird vor der Speicherung mit deinem Passwort umschlossen.\n• Jede Anfrage zwischen deinem Gerät und uns läuft über HTTPS: die Web-App wird von Cloudflare Pages ausgeliefert, die API von nginx auf einem von uns selbst verwalteten Server.\n• Profildaten, verschlüsselte Nachrichten und Fotos liegen in einer SQLite-Datenbank und einem Foto-Verzeichnis auf diesem Server. Kein Datenbank-Hosting-Drittanbieter und kein Analysedienst sitzt im Anfragepfad.\n• Der Admin-Zugriff wird bei jeder Anfrage gegen eine Rolle geprüft (Eigentümer, Admin, Manager oder Viewer), und Server-zu-Server-Routen erfordern ein gemeinsames Secret, das niemals an einen Client gesendet wird."
       },
       {
         "id": "retention",
         "title": "Datenspeicherung",
-        "content": "Wir speichern deine Daten, solange dein Konto aktiv ist. Nach der Löschung behalten wir anonymisierte Analysedaten und können bestimmte Aufzeichnungen zur Erfüllung gesetzlicher Pflichten aufbewahren (bis zu 7 Jahre für Finanzunterlagen). Sicherungskopien können bis zu 90 Tage lang bestehen bleiben."
+        "content": "Daten werden behalten, solange das Konto aktiv ist. Wenn du dein Konto löschst, werden dein Profil, deine Fotos und die Chat-Medien aus dem Speicher entfernt, ebenso die Zeilen, die dich beschreiben: Matches, Nachrichten, Swipes, Likes, Blockierungen, Meldungen, Komplimente, Profilbesuche, Anmeldeprotokolle, In-App-Ereignisse, Admin-Rollen, Feedback und Beschwerden. Das Zahlungs-Hauptbuch überlebt die Löschung — Buchhaltung, Steuern und Chargeback-Abwehr brauchen es —, aber die Zeile wird von dir entkoppelt: Die Benutzer-ID (UID) wird durch einen Einweg-Digest ihrer selbst ersetzt, und das Profil, aus dem sie stammte, ist weg, sodass nichts in dem Hauptbuch noch auf einen Namen, ein Postfach oder eine Person zurückweist. Serverseitige Protokolle altern automatisch: Anfrage-Metadaten nach 30 Tagen, Anmeldeprotokolle und In-App-Ereignisse nach 180 Tagen, E-Mail-Zustellprotokolle nach 365 Tagen. Datenbank- und Foto-Backups laufen jede Nacht und werden 14 Tage aufbewahrt, daher ist Gelöschtes innerhalb dieses Zeitraums auch aus den Backups verschwunden."
       },
       {
         "id": "rights",
@@ -1282,7 +1282,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion is processed immediately. Encrypted backups may take up to 90 days to be fully purged, consistent with industry practice and applicable law."
+        "content": "Das Löschen läuft in dem Moment, in dem du es bestätigst: das Profil, die Mediendateien und die Zeilen, die dich beschreiben, werden in derselben Anfrage entfernt, und die Aktion lässt sich nicht rückgängig machen. Die nächtlichen Backups der Datenbank und des Foto-Verzeichnisses werden auf demselben Server 14 Tage lang aufbewahrt, daher verschwindet ein gelöschtes Konto innerhalb dieses Zeitraums auch aus dem letzten Backup. Das beim Identitätsanbieter gespeicherte Anmeldeprotokoll ist von unserer Datenbank getrennt und wird gelöscht, wenn auf dem Server verwaiste Konten bereinigt werden."
       },
       {
         "id": "contact",
@@ -1378,7 +1378,7 @@
     "sendEmail": "Send to {count} users",
     "copyUid": "Copy my UID",
     "uidCopied": "UID copied!",
-    "uidHint": "Paste your UID into NEXT_PUBLIC_ADMIN_UIDS (Vercel) and ADMIN_UIDS (Worker) to become an admin.",
+    "uidHint": "Kopiere diese UID und füge sie in der .env des API-Servers zu ADMIN_UIDS hinzu, starte dann meetzo.service neu — oder bitte einen vorhandenen Eigentümer, dir eine Rolle im Team-Tab der Admin-Konsole zu vergeben.",
     "payments": "Payments",
     "appeals": "Appeals",
     "revenueTotal": "Total revenue",

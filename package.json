@@ -29,7 +29,8 @@
     "ops:cleanup-auth": "node meetzo-server/scripts/cleanup-firebase-auth.mjs",
     "ops:vapid": "node meetzo-web/scripts/generate-vapid.mjs",
     "build:pages": "npm --prefix meetzo-web install && npm --prefix meetzo-web run build:static",
-    "audit:deps": "node tools/deps-check.cjs"
+    "audit:deps": "node tools/deps-check.cjs",
+    "audit:copy": "node tools/untranslated-copy.cjs"
   },
   "optionalDependencies": {
     "@tailwindcss/oxide-linux-x64-gnu": "4.3.0",

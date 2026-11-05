@@ -460,7 +460,7 @@
     "superLikes": "Siêu Thích",
     "superLikesDesc": "Nổi bật với siêu thích",
     "profileBoost": "Tăng Sức Hút Hồ Sơ",
-    "profileBoostDesc": "Tăng khả năng hiển thị gấp 10 lần",
+    "profileBoostDesc": "Một vị trí trong 6 thẻ đầu",
     "premiumBadge": "Huy Hiệu Premium",
     "premiumBadgeDesc": "Khoe trạng thái premium của bạn",
     "current": "HIỆN TẠI",
@@ -475,10 +475,10 @@
     ],
     "mostPopular": "PHỔ BIẾN NHẤT",
     "boostActiveUntil": "Hoạt động đến {date}",
-    "boostDesc": "Tăng khả năng hiển thị gấp 10 lần — xuất hiện đầu tiên trong nguồn của mọi người trong 24 giờ.",
+    "boostDesc": "Giữ một vị trí trong 6 thẻ đầu tiên của bộ thẻ suốt 24 giờ.",
     "boostNow": "Tăng Sức Hút Ngay",
     "boostActive": "Đang Tăng Sức Hút",
-    "boostActivated": "Đã kích hoạt tăng sức hút! Hồ sơ của bạn hiện xuất hiện đầu tiên trong 24 giờ.",
+    "boostActivated": "Đã kích hoạt tăng sức hút — bạn giữ một suất trong 6 thẻ đầu suốt 24 giờ.",
     "boostFailed": "Không thể kích hoạt tăng sức hút. Vui lòng thử lại.",
     "subscribeTo": "Đăng ký {plan} — {price}",
     "securePayment": "Thanh toán an toàn qua Razorpay. Hủy bất cứ lúc nào.",
@@ -982,7 +982,7 @@
     "safetyTitle": "Hướng dẫn an toàn",
     "safetySub": "Sự an toàn của bạn là ưu tiên hàng đầu của chúng tôi",
     "lastUpdated": "Cập nhật lần cuối:",
-    "lastUpdatedDate": "Tháng 8 năm 2026",
+    "lastUpdatedDate": "Tháng 11 năm 2026",
     "backToLogin": "← Quay lại Đăng nhập",
     "allRightsReserved": "© {year} Meetzo. Bảo lưu mọi quyền.",
     "terms": "Điều khoản dịch vụ",
@@ -1071,7 +1071,7 @@
       {
         "id": "sharing",
         "title": "Chia sẻ thông tin",
-        "content": "Chúng tôi không bán dữ liệu cá nhân của bạn. Chúng tôi có thể chia sẻ:\n• Với người dùng khác: thông tin hồ sơ bạn chọn hiển thị (tên, tuổi, ảnh, phần giới thiệu, sở thích, vị trí)\n• Với nhà cung cấp dịch vụ: lưu trữ, phân tích, thông báo đẩy, thanh toán (theo hợp đồng nghiêm ngặt)\n• Vì lý do pháp lý: khi pháp luật yêu cầu, theo lệnh tòa án hoặc để bảo vệ quyền/an toàn\n• Chuyển giao doanh nghiệp: trong trường hợp sáp nhập/mua lại (có thông báo)"
+        "content": "Chúng tôi không bán dữ liệu cá nhân của bạn, và trong ứng dụng không có SDK quảng cáo hay công cụ phân tích của bên thứ ba. Dữ liệu chỉ được chia sẻ:\n• Với các thành viên khác: thông tin hồ sơ mà bạn chọn hiển thị (tên, tuổi, ảnh, tiểu sử, sở thích) và khoảng cách hiển thị trên một thẻ.\n• Với các dịch vụ vận hành Meetzo: Cloudflare (hosting tĩnh và mạng edge), Google Firebase (đăng nhập và push di động), web push với VAPID (thông báo trình duyệt), Resend (email giao dịch), Google Play (mua hàng qua cửa hàng ứng dụng) và Razorpay cho thanh toán bằng thẻ khi cổng thanh toán đó được cấu hình.\n• Vì lý do pháp lý: khi luật pháp yêu cầu, khi có lệnh của tòa án, hoặc để bảo vệ quyền hoặc sự an toàn của một người.\n• Trong một thương vụ chuyển giao doanh nghiệp: sáp nhập hoặc mua lại, kèm thông báo cho bạn."
       },
       {
         "id": "location",
@@ -1081,7 +1081,7 @@
       {
         "id": "photos",
         "title": "Ảnh & Phương tiện",
-        "content": "Ảnh bạn tải lên được lưu trữ an toàn trên máy chủ của chúng tôi (Cloudflare/Firebase). Bạn kiểm soát ảnh nào hiển thị trên hồ sơ của mình. Ảnh đã xóa sẽ được gỡ khỏi hệ thống của chúng tôi trong vòng 30 ngày. Chúng tôi có thể sử dụng hệ thống tự động để phát hiện nội dung không phù hợp."
+        "content": "Ảnh được lưu dưới dạng tệp trên máy chủ do chính chúng tôi quản trị — không có dịch vụ truyền thông của bên thứ ba nằm trên đường đi này — và các thành viên khác tải ảnh qua API riêng của chúng tôi, được phân phối qua Cloudflare. Việc ảnh nào xuất hiện trên hồ sơ của bạn là do bạn chọn. Khi bạn xóa một bức ảnh, tệp đó được gỡ khỏi kho lưu trữ đang hoạt động ngay lúc đó, và biến mất khỏi các bản sao lưu trong khoảng thời gian nêu ở mục Lưu giữ dữ liệu. Chúng tôi không chạy nhận dạng hình ảnh tự động trên ảnh của bạn: nội dung không phù hợp hoặc không có sự đồng thuận được xử lý khi có người báo cáo, và một kiểm duyệt viên xem xét báo cáo cùng mọi ảnh xác minh."
       },
       {
         "id": "messages",
@@ -1091,17 +1091,17 @@
       {
         "id": "cookies",
         "title": "Cookie & Theo dõi",
-        "content": "Chúng tôi sử dụng cookie thiết yếu để xác thực và quản lý phiên. Cookie phân tích (khi có sự đồng ý) giúp chúng tôi cải thiện Ứng dụng. Bạn có thể quản lý tùy chọn cookie trong cài đặt trình duyệt/thiết bị. Vô hiệu hóa cookie có thể làm hỏng các chức năng cốt lõi."
+        "content": "Không có SDK quảng cáo và không có script phân tích của bên thứ ba nào chạy trong ứng dụng. Phiên được truyền đi dưới dạng bearer token mà ứng dụng giữ trên thiết bị của bạn và đính kèm vào mỗi yêu cầu gửi tới API của chúng tôi; với một máy khách không giữ được token, API của chúng tôi cung cấp thay thế một cookie phiên same-site có httpOnly trên chính host của chúng tôi. Cả hai đều không phải cookie theo dõi, không có gì được gửi tới trang khác, và chúng tôi cũng không bao giờ nhận cookie từ các trang đó. Những gì chúng tôi lưu giữ là dữ liệu vận hành bên thứ nhất trên máy chủ riêng của chúng tôi: tuyến nào được gọi, mất bao lâu, quốc gia do edge báo cáo, và các hành động trong ứng dụng như một lượt vuốt, một bộ thẻ trống hay một lần thanh toán thất bại. Chính các bộ đếm này là nền tảng cho xếp hạng bộ thẻ và Bảng Điều Khiển Quản Trị, và chúng tự hết hạn theo lịch nêu ở mục Lưu giữ dữ liệu."
       },
       {
         "id": "security",
         "title": "Bảo mật dữ liệu",
-        "content": "Chúng tôi triển khai các biện pháp bảo mật tiêu chuẩn ngành:\n• Mã hóa trong quá trình truyền (TLS 1.3) và khi lưu trữ (AES-256)\n• Quản lý khóa an toàn (Web Crypto API)\n• Kiểm tra bảo mật định kỳ và kiểm thử thâm nhập\n• Kiểm soát truy cập và giám sát\nTuy nhiên, không có hệ thống nào an toàn 100%."
+        "content": "Những gì bảo vệ dữ liệu của bạn, mô tả đúng như đang được triển khai:\n• Trò chuyện được mã hóa đầu cuối ngay trên thiết bị của bạn — AES-GCM-256 với cơ chế bao khóa RSA-OAEP-2048. Phần khóa riêng không bao giờ rời khỏi thiết bị dưới dạng không mã hóa, và bản sao khôi phục tùy chọn được bao bằng mật khẩu của bạn trước khi lưu.\n• Mọi yêu cầu giữa thiết bị của bạn và chúng tôi đều là HTTPS: ứng dụng web do Cloudflare Pages phân phối, API do nginx trên máy chủ do chính chúng tôi quản trị phục vụ.\n• Dữ liệu hồ sơ, tin nhắn đã mã hóa và ảnh nằm trong một cơ sở dữ liệu SQLite và một thư mục ảnh trên máy chủ đó. Không có dịch vụ lưu trữ database bên thứ ba hay bộ xử lý phân tích nào nằm trên đường đi của yêu cầu.\n• Quyền truy cập quản trị được đối chiếu với một vai trò (chủ sở hữu, quản trị viên, quản lý hoặc người xem) trong mọi yêu cầu, và các tuyến server-to-server yêu cầu một bí mật chung không bao giờ được gửi tới phía máy khách."
       },
       {
         "id": "retention",
         "title": "Lưu giữ dữ liệu",
-        "content": "Chúng tôi lưu giữ dữ liệu của bạn khi tài khoản của bạn còn hoạt động. Sau khi xóa, chúng tôi giữ lại dữ liệu phân tích đã ẩn danh và có thể lưu giữ một số hồ sơ nhất định để tuân thủ pháp luật (tối đa 7 năm đối với hồ sơ tài chính). Bản sao lưu có thể tồn tại đến 90 ngày."
+        "content": "Dữ liệu được lưu giữ khi tài khoản còn hoạt động. Khi xóa tài khoản, hồ sơ, ảnh và phương tiện trò chuyện của bạn bị gỡ khỏi kho lưu trữ, cùng với các hàng mô tả bạn: ghép đôi, tin nhắn, lượt vuốt, lượt thích, chặn, báo cáo, lời khen, lượt xem hồ sơ, bản ghi đăng nhập, sự kiện trong ứng dụng, vai trò quản trị, phản hồi và kháng cáo. Sổ cái thanh toán vẫn tồn tại sau khi xóa — kế toán, thuế và phòng thủ chargeback cần nó — nhưng hàng đó được tách khỏi bạn: id người dùng được thay bằng một giá trị digest một chiều của chính nó, và hồ sơ mà hàng đó thuộc về cũng không còn, nên không gì trong sổ cái còn chỉ về một tên, một hộp thư hay một con người. Nhật ký phía máy chủ tự động hết hạn: siêu dữ liệu yêu cầu sau 30 ngày, bản ghi đăng nhập và sự kiện trong ứng dụng sau 180 ngày, bản ghi gửi email sau 365 ngày. Bản sao lưu cơ sở dữ liệu và ảnh chạy hằng đêm và được giữ trong 14 ngày, nên mọi thứ đã xóa đều biến mất khỏi bản sao lưu trong khoảng đó."
       },
       {
         "id": "rights",
@@ -1280,7 +1280,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion is processed immediately. Encrypted backups may take up to 90 days to be fully purged, consistent with industry practice and applicable law."
+        "content": "Việc xóa chạy ngay khoảnh khắc bạn xác nhận: hồ sơ, các tệp phương tiện và những hàng mô tả bạn được gỡ bỏ trong cùng một yêu cầu, và hành động này không thể hoàn tác. Bản sao lưu hằng đêm của cơ sở dữ liệu và thư mục ảnh được giữ trên cùng máy chủ đó trong 14 ngày, nên một tài khoản đã xóa sẽ biến mất khỏi bản sao lưu cuối cùng trong khoảng thời gian đó. Bản ghi đăng nhập do nhà cung cấp danh tính lưu trữ tách biệt với cơ sở dữ liệu của chúng tôi và được xóa khi các tài khoản mồ côi được dọn dẹp trên máy chủ."
       },
       {
         "id": "contact",
@@ -1376,7 +1376,7 @@
     "sendEmail": "Send to {count} users",
     "copyUid": "Copy my UID",
     "uidCopied": "UID copied!",
-    "uidHint": "Paste your UID into NEXT_PUBLIC_ADMIN_UIDS (Vercel) and ADMIN_UIDS (Worker) to become an admin.",
+    "uidHint": "Sao chép UID này và thêm vào ADMIN_UIDS trong tệp .env của máy chủ API, sau đó khởi động lại meetzo.service — hoặc nhờ một chủ sở hữu hiện có cấp cho bạn một vai trò từ tab Team trong Bảng Điều Khiển Quản Trị.",
     "payments": "Payments",
     "appeals": "Appeals",
     "revenueTotal": "Total revenue",

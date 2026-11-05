@@ -460,7 +460,7 @@
     "superLikes": "Super Likes",
     "superLikesDesc": "Menonjol dengan super like",
     "profileBoost": "Boost Profil",
-    "profileBoostDesc": "Dapatkan visibilitas 10x lebih banyak",
+    "profileBoostDesc": "Satu tempat di 6 kartu pertama",
     "premiumBadge": "Lencana Premium",
     "premiumBadgeDesc": "Pamerkan status premium Anda",
     "current": "SAAT INI",
@@ -475,10 +475,10 @@
     ],
     "mostPopular": "TERPOPULER",
     "boostActiveUntil": "Aktif hingga {date}",
-    "boostDesc": "Dapatkan visibilitas 10x lebih banyak — tampil pertama di feed semua orang selama 24 jam.",
+    "boostDesc": "Menahan satu tempat di 6 kartu pertama sebuah deck selama 24 jam.",
     "boostNow": "Boost Sekarang",
     "boostActive": "Boost Aktif",
-    "boostActivated": "Boost diaktifkan! Profil Anda kini tampil pertama selama 24 jam.",
+    "boostActivated": "Boost aktif — Anda memegang satu tempat di 6 kartu pertama selama 24 jam.",
     "boostFailed": "Boost tidak dapat diaktifkan. Silakan coba lagi.",
     "subscribeTo": "Berlangganan {plan} — {price}",
     "securePayment": "Pembayaran aman melalui Razorpay. Batalkan kapan saja.",
@@ -984,7 +984,7 @@
     "safetyTitle": "Panduan Keamanan",
     "safetySub": "Keamanan Anda adalah prioritas kami",
     "lastUpdated": "Terakhir diperbarui:",
-    "lastUpdatedDate": "Agustus 2026",
+    "lastUpdatedDate": "November 2026",
     "backToLogin": "← Kembali ke Login",
     "allRightsReserved": "© {year} Meetzo. Semua hak dilindungi.",
     "terms": "Ketentuan Layanan",
@@ -1073,7 +1073,7 @@
       {
         "id": "sharing",
         "title": "Berbagi Informasi",
-        "content": "Kami tidak menjual data pribadi Anda. Kami dapat membagikan:\n• Dengan pengguna lain: info profil yang Anda pilih untuk ditampilkan (nama, usia, foto, bio, minat, lokasi)\n• Dengan penyedia layanan: hosting, analitik, notifikasi push, pembayaran (di bawah kontrak ketat)\n• Untuk alasan hukum: saat diwajibkan oleh hukum, perintah pengadilan, atau untuk melindungi hak/keamanan\n• Transfer bisnis: dalam kasus merger/akuisisi (dengan pemberitahuan)"
+        "content": "Kami tidak menjual data pribadi Anda, dan tidak ada SDK iklan maupun analitik pihak ketiga di dalam aplikasi. Data hanya dibagikan:\n• Kepada anggota lain: informasi profil yang Anda pilih untuk ditampilkan (nama, usia, foto, bio, minat) dan jarak yang ditampilkan pada kartu.\n• Kepada layanan yang menjalankan Meetzo: Cloudflare (hosting statis dan jaringan edge), Google Firebase (masuk dan push mobile), push web dengan VAPID (notifikasi browser), Resend (email transaksional), Google Play (pembelian di app store), dan Razorpay untuk pembayaran kartu begitu gateway tersebut dikonfigurasi.\n• Untuk alasan hukum: ketika diwajibkan oleh hukum, oleh perintah pengadilan, atau untuk melindungi hak atau keselamatan seseorang.\n• Dalam pengalihan bisnis: merger atau akuisisi, dengan pemberitahuan kepada Anda."
       },
       {
         "id": "location",
@@ -1083,7 +1083,7 @@
       {
         "id": "photos",
         "title": "Foto & Media",
-        "content": "Foto yang Anda unggah disimpan dengan aman di server kami (Cloudflare/Firebase). Anda mengontrol foto mana yang terlihat di profil Anda. Foto yang dihapus dikeluarkan dari sistem kami dalam 30 hari. Kami dapat menggunakan sistem otomatis untuk mendeteksi konten yang tidak pantas."
+        "content": "Foto disimpan sebagai file di server yang kami kelola sendiri — tidak ada layanan media pihak ketiga di jalur ini — dan anggota lain memuatnya melalui API kami sendiri, yang disajikan melalui Cloudflare. Foto mana yang muncul di profil Anda adalah pilihan Anda. Saat Anda menghapus foto, file tersebut dihapus dari penyimpanan aktif saat itu juga, dan lenyap dari cadangan dalam jangka waktu yang disebut di bagian Retensi Data. Kami tidak menjalankan pengenalan gambar otomatis pada foto Anda: konten tidak pantas atau tanpa persetujuan ditangani ketika ada yang melaporkannya, dan moderator meninjau laporan serta foto verifikasi apa pun."
       },
       {
         "id": "messages",
@@ -1093,17 +1093,17 @@
       {
         "id": "cookies",
         "title": "Cookie & Pelacakan",
-        "content": "Kami menggunakan cookie penting untuk autentikasi dan manajemen sesi. Cookie analitik (dengan persetujuan) membantu kami meningkatkan Aplikasi. Anda dapat mengelola preferensi cookie di pengaturan browser/perangkat. Menonaktifkan cookie dapat merusak fungsi inti."
+        "content": "Tidak ada SDK iklan dan tidak ada skrip analitik pihak ketiga yang berjalan di aplikasi. Sesi berjalan sebagai bearer token yang disimpan aplikasi di perangkat Anda dan dilampirkan pada setiap permintaan ke API kami; sebagai gantinya, untuk klien yang tidak dapat menyimpan token, API kami menawarkan cookie sesi httpOnly same-site di host kami sendiri. Keduanya bukan cookie pelacakan, tidak ada yang dikirim ke situs lain, dan kami tidak pernah menerima cookie dari situs-situs tersebut. Yang kami simpan adalah data operasional pihak pertama di server kami sendiri: rute mana yang dipanggil, berapa lama waktunya, negara yang dilaporkan oleh edge, dan tindakan di dalam aplikasi seperti swipe, deck kosong, atau checkout yang gagal. Penghitung inilah yang menjadi landasan peringkat deck dan Konsol Admin, dan data tersebut kedaluwarsa sesuai jadwal di bagian Retensi Data."
       },
       {
         "id": "security",
         "title": "Keamanan Data",
-        "content": "Kami menerapkan langkah keamanan standar industri:\n• Enkripsi saat transit (TLS 1.3) dan saat disimpan (AES-256)\n• Manajemen kunci yang aman (Web Crypto API)\n• Audit keamanan rutin dan pengujian penetrasi\n• Kontrol akses dan pemantauan\nNamun, tidak ada sistem yang 100% aman."
+        "content": "Apa yang melindungi data Anda, dijelaskan sebagaimana diterapkan:\n• Chat dienkripsi ujung-ke-ujung di perangkat Anda — AES-GCM-256 dengan pembalutan kunci RSA-OAEP-2048. Bagian privat kunci tidak pernah keluar dari perangkat dalam bentuk teks terbuka, dan salinan pemulihan opsional dibalut dengan kata sandi Anda sebelum disimpan.\n• Setiap permintaan antara perangkat Anda dan kami adalah HTTPS: aplikasi web disajikan oleh Cloudflare Pages, API oleh nginx di server yang kami kelola sendiri.\n• Data profil, pesan terenkripsi, dan foto berada di database SQLite dan direktori foto di server tersebut. Tidak ada host database pihak ketiga maupun pemroses analitik di jalur permintaan.\n• Akses admin diperiksa pada setiap permintaan terhadap suatu peran (pemilik, admin, manajer, atau penampil), dan rute antar-server memerlukan rahasia bersama yang tidak pernah dikirim ke klien."
       },
       {
         "id": "retention",
         "title": "Retensi Data",
-        "content": "Kami menyimpan data Anda selama akun Anda aktif. Setelah penghapusan, kami menyimpan data analitik anonim dan dapat menyimpan catatan tertentu untuk kepatuhan hukum (hingga 7 tahun untuk catatan keuangan). Salinan cadangan dapat bertahan hingga 90 hari."
+        "content": "Data disimpan selama akun aktif. Menghapus akun Anda akan menghapus profil, foto, dan media chat dari penyimpanan, serta baris-baris yang mendeskripsikan Anda: cocok, pesan, swipe, suka, blokir, laporan, pujian, kunjungan profil, catatan masuk, peristiwa dalam aplikasi, peran admin, umpan balik, dan banding. Buku besar pembayaran tetap ada setelah penghapusan — pembukuan, pajak, dan pertahanan chargeback membutuhkannya — tetapi baris tersebut dilepaskan dari Anda: id pengguna diganti dengan digest satu arah dari dirinya sendiri, dan profil asal baris itu pun sudah hilang, sehingga tidak ada apa pun di buku besar itu yang masih menunjuk ke nama, mailbox, atau orang. Log sisi server kedaluwarsa otomatis: metadata permintaan setelah 30 hari, catatan masuk dan peristiwa dalam aplikasi setelah 180 hari, catatan pengiriman email setelah 365 hari. Cadangan database dan foto berjalan setiap malam dan disimpan selama 14 hari, sehingga apa pun yang dihapus hilang dari cadangan dalam jangka itu."
       },
       {
         "id": "rights",
@@ -1282,7 +1282,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion is processed immediately. Encrypted backups may take up to 90 days to be fully purged, consistent with industry practice and applicable law."
+        "content": "Penghapusan berjalan begitu Anda mengonfirmasinya: profil, file media, dan baris-baris yang mendeskripsikan Anda dihapus dalam permintaan yang sama, dan tindakan ini tidak dapat dibatalkan. Cadangan database dan direktori foto berjalan setiap malam dan disimpan di server yang sama selama 14 hari, sehingga akun yang dihapus hilang dari cadangan terakhir dalam jangka itu. Catatan masuk yang disimpan oleh penyedia identitas terpisah dari database kami dan dihapus ketika akun yatim dibersihkan di server."
       },
       {
         "id": "contact",
@@ -1378,7 +1378,7 @@
     "sendEmail": "Send to {count} users",
     "copyUid": "Copy my UID",
     "uidCopied": "UID copied!",
-    "uidHint": "Paste your UID into NEXT_PUBLIC_ADMIN_UIDS (Vercel) and ADMIN_UIDS (Worker) to become an admin.",
+    "uidHint": "Salin UID ini dan tambahkan ke ADMIN_UIDS di file .env server API, lalu mulai ulang meetzo.service — atau mintakan pemilik yang sudah ada untuk memberi Anda peran dari tab Team di Konsol Admin.",
     "payments": "Payments",
     "appeals": "Appeals",
     "revenueTotal": "Total revenue",

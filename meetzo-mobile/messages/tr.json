@@ -460,7 +460,7 @@
     "superLikes": "Süper Beğeniler",
     "superLikesDesc": "Süper beğenilerle öne çık",
     "profileBoost": "Profil Öne Çıkarma",
-    "profileBoostDesc": "10 kat daha fazla görünürlük elde et",
+    "profileBoostDesc": "İlk 6 kart arasında bir yer",
     "premiumBadge": "Premium Rozet",
     "premiumBadgeDesc": "Premium statünü göster",
     "current": "MEVCUT",
@@ -475,10 +475,10 @@
     ],
     "mostPopular": "EN POPÜLER",
     "boostActiveUntil": "{date} tarihine kadar aktif",
-    "boostDesc": "10 kat daha fazla görünürlük elde et — 24 saat boyunca herkesin akışında ilk sırada görün.",
+    "boostDesc": "24 saat boyunca destede ilk 6 kart arasındaki yerini korur.",
     "boostNow": "Şimdi Öne Çıkar",
     "boostActive": "Öne Çıkarma Aktif",
-    "boostActivated": "Öne çıkarma aktifleştirildi! Profilin artık 24 saat boyunca ilk sırada görünüyor.",
+    "boostActivated": "Öne çıkarma aktif — 24 saat boyunca ilk 6 kartta bir yerin var.",
     "boostFailed": "Öne çıkarma aktifleştirilemedi. Lütfen tekrar dene.",
     "subscribeTo": "{plan} aboneliği — {price}",
     "securePayment": "Razorpay ile güvenli ödeme. Dilediğin zaman iptal et.",
@@ -984,7 +984,7 @@
     "safetyTitle": "Güvenlik Kuralları",
     "safetySub": "Güvenliğin bizim önceliğimizdir",
     "lastUpdated": "Son güncelleme:",
-    "lastUpdatedDate": "Ağustos 2026",
+    "lastUpdatedDate": "Kasım 2026",
     "backToLogin": "← Girişe Dön",
     "allRightsReserved": "© {year} Meetzo. Tüm hakları saklıdır.",
     "terms": "Kullanım Şartları",
@@ -1073,7 +1073,7 @@
       {
         "id": "sharing",
         "title": "Bilgi Paylaşımı",
-        "content": "Kişisel verilerinizi satmıyoruz. Şunları paylaşabiliriz:\n• Diğer kullanıcılarla: görüntülemeyi seçtiğiniz profil bilgileri (ad, yaş, fotoğraflar, biyografi, ilgi alanları, konum)\n• Hizmet sağlayıcılarla: barındırma, analiz, anlık bildirimler, ödemeler (sıkı sözleşmeler kapsamında)\n• Yasal nedenlerle: kanun gerektirdiğinde, mahkeme kararıyla veya hakları/güvenliği korumak için\n• İş devirlerinde: birleşme/devralma durumunda (bildirimle)"
+        "content": "Kişisel verilerinizi satmayız ve uygulamada hiçbir reklam SDK'sı veya üçüncü taraf analitik yoktur. Veriler yalnızca şu durumlarda paylaşılır:\n• Diğer üyelerle: görüntülemeyi seçtiğiniz profil bilgileri (ad, yaş, fotoğraflar, biyografi, ilgi alanları) ve bir kartın gösterdiği mesafe.\n• Meetzo'yu çalıştıran hizmetlerle: Cloudflare (statik barındırma ve edge ağı), Google Firebase (giriş ve mobil push), VAPID ile web push (tarayıcı bildirimleri), Resend (işlem e-postaları), Google Play (uygulama mağazası satın alımları) ve Razorpay — ilgili ağ geçidi yapılandırıldığında kart ödemeleri için.\n• Yasal nedenlerle: yasanın gerektirdiğinde, bir mahkeme kararıyla veya birinin haklarını ya da güvenliğini korumak için.\n• Bir iş devrinde: birleşme veya satın alma durumunda, size bildirilmek suretiyle."
       },
       {
         "id": "location",
@@ -1083,7 +1083,7 @@
       {
         "id": "photos",
         "title": "Fotoğraflar ve Medya",
-        "content": "Yüklediğiniz fotoğraflar sunucularımızda (Cloudflare/Firebase) güvenli bir şekilde saklanır. Profilinizde hangi fotoğrafların görüneceğini siz kontrol edersiniz. Silinen fotoğraflar 30 gün içinde sistemlerimizden kaldırılır. Uygunsuz içeriği tespit etmek için otomatik sistemler kullanabiliriz."
+        "content": "Fotoğraflar, kendimizin yönettiği sunucuda dosya olarak saklanır — bu yolda üçüncü taraf bir medya hizmeti yoktur — ve diğer üyeler bunları kendi API'miz aracılığıyla yükler; bu API Cloudflare üzerinden sunulur. Profilinizde hangi fotoğrafların görüneceği sizin seçiminizdir. Bir fotoğrafı sildiğinizde dosya o anda canlı depodan kaldırılır ve Veri Saklama bölümünde belirtilen süre içinde yedeklerden de kaybolur. Fotoğraflarınız üzerinde otomatik tanıma çalıştırmayız: uygunsuz veya rıza dışı görseller, biri bildirdiğinde ele alınır ve bir moderatör raporu ve varsa doğrulama fotoğrafını inceler."
       },
       {
         "id": "messages",
@@ -1093,17 +1093,17 @@
       {
         "id": "cookies",
         "title": "Çerezler ve İzleme",
-        "content": "Kimlik doğrulama ve oturum yönetimi için temel çerezler kullanırız. Analiz çerezleri (rıza ile) Uygulamayı iyileştirmemize yardımcı olur. Çerez tercihlerinizi tarayıcı/cihaz ayarlarınızdan yönetebilirsiniz. Çerezleri devre dışı bırakmak temel işlevleri bozabilir."
+        "content": "Uygulamada ne bir reklam SDK'sı ne de üçüncü taraf bir analitik betiği çalışır. Oturum, uygulamanın cihazınızda tutup API'mize her istekte eklediği bir Bearer belirteci olarak taşınır; belirteç tutamayan istemciler içinse API'miz bunun yerine kendi host'u üzerinde httpOnly, aynı siteye ait bir oturum çerezi sunar. İkisi de izleme çerezi değildir, başka bir siteye hiçbir şey gönderilmez ve biz de onlardan asla çerez almayız. Sakladığımız şey, kendi sunucumuzda birinci taraf işleyiş verisidir: hangi rota çağrıldı, ne kadar sürdü, edge'in bildirdiği ülke ve kaydırma, boş deste veya başarısız ödeme gibi uygulama içi eylemler. Deste sıralaması ve Yönetici Konsolu bu sayaçlar üzerinde çalışır ve bunlar Veri Saklama bölümündeki takvime göre zaman aşımına uğrar."
       },
       {
         "id": "security",
         "title": "Veri Güvenliği",
-        "content": "Sektör standartlarında güvenlik önlemleri uygularız:\n• Aktarım sırasında (TLS 1.3) ve saklama sırasında (AES-256) şifreleme\n• Güvenli anahtar yönetimi (Web Crypto API)\n• Düzenli güvenlik denetimleri ve sızma testleri\n• Erişim kontrolleri ve izleme\nAncak hiçbir sistem %100 güvenli değildir."
+        "content": "Verilerinizi ne koruyor, konuşlandırıldığı haliyle anlatıyoruz:\n• Sohbet, cihazınızda uçtan uca şifrelenir — RSA-OAEP-2048 anahtar sarmalama ile AES-GCM-256. Gizli anahtar parçası asla açık halde cihazdan çıkmaz ve isteğe bağlı kurtarma kopyası, saklanmadan önce parolanızla sarılır.\n• Cihazınız ile aramızdaki her istek HTTPS'tir: web uygulaması Cloudflare Pages tarafından, API ise kendimizin yönettiği bir sunucuda nginx tarafından sunulur.\n• Profil verileri, şifrelenmiş mesajlar ve fotoğraflar, o sunucuda bir SQLite veritabanında ve bir fotoğraf dizininde durur. İstek yolunda ne üçüncü taraf bir veritabanı barındırıcısı vardır ne de bir analitik işleyicisi.\n• Yönetici erişimi her istekte bir role karşı (sahip, yönetici, müdür veya izleyici) kontrol edilir ve sunucudan sunucuya rotalar, hiçbir istemciye gönderilmeyen paylaşılan bir gizli değeri zorunlu kılar."
       },
       {
         "id": "retention",
         "title": "Veri Saklama",
-        "content": "Hesabınız aktif olduğu sürece verilerinizi saklarız. Silme işleminden sonra anonimleştirilmiş analiz verilerini tutarız ve yasal uyumluluk için belirli kayıtları saklayabiliriz (finansal kayıtlar için 7 yıla kadar). Yedek kopyalar 90 güne kadar saklanabilir."
+        "content": "Veriler, hesap etkin olduğu sürece saklanır. Hesabınızı sildiğinizde profiliniz, fotoğraflarınız ve sohbet medyası depodan kaldırılır, ayrıca sizi tanımlayan satırlar da: eşleşmeler, mesajlar, kaydırmalar, beğeniler, engeller, raporlar, iltifatlar, profil ziyaretleri, giriş kayıtları, uygulama içi olaylar, yönetici rolleri, geri bildirimler ve itirazlar. Ödeme defteri silme işleminde ayakta kalır — muhasebe, vergi ve chargeback savunması buna ihtiyaç duyar — ancak satır sizden koparılır: kullanıcı kimliği kendi tek yönlü, geri döndürülemez özetiyle değiştirilir ve geldiği profil de ortadan kalkmıştır, dolayısıyla defterde hiçbir şey artık bir isme, bir posta kutusuna veya bir kişiye işaret etmez. Sunucu taraflı günlükler otomatik olarak yaşlanır ve silinir: istek üstverileri 30 gün sonra, giriş kayıtları ve uygulama içi olaylar 180 gün sonra, e-posta teslim kayıtları 365 gün sonra. Veritabanı ve fotoğraf yedekleri her gece çalışır ve 14 gün saklanır, böylece silinen her şey o süre içinde yedeklerden de çıkar."
       },
       {
         "id": "rights",
@@ -1282,7 +1282,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion is processed immediately. Encrypted backups may take up to 90 days to be fully purged, consistent with industry practice and applicable law."
+        "content": "Silme işlemi siz onayladığınız anda çalışır: profil, medya dosyaları ve sizi tanımlayan satırlar aynı istek içinde kaldırılır ve bu işlem geri alınamaz. Veritabanı ve fotoğraf dizininin gece yedekleri aynı sunucuda 14 gün saklanır, dolayısıyla silinen bir hesap o süre içinde son yedekten de kaybolur. Kimlik sağlayıcının tuttuğu giriş kaydı bizim veritabanımızdan ayrıdır ve sunucuda sahipsiz hesaplar temizlendiğinde silinir."
       },
       {
         "id": "contact",
@@ -1378,7 +1378,7 @@
     "sendEmail": "Send to {count} users",
     "copyUid": "Copy my UID",
     "uidCopied": "UID copied!",
-    "uidHint": "Paste your UID into NEXT_PUBLIC_ADMIN_UIDS (Vercel) and ADMIN_UIDS (Worker) to become an admin.",
+    "uidHint": "Bu UID'yi kopyalayın ve API sunucusunun .env dosyasında ADMIN_UIDS satırına ekleyin, ardından meetzo.service'i yeniden başlatın — ya da mevcut bir sahipten size Yönetici Konsolu'ndaki Team sekmesinden bir rol vermesini isteyin.",
     "payments": "Payments",
     "appeals": "Appeals",
     "revenueTotal": "Total revenue",

@@ -460,7 +460,7 @@
     "superLikes": "Super Likes",
     "superLikesDesc": "Stand out with super likes",
     "profileBoost": "Profile Boost",
-    "profileBoostDesc": "Get 10x more visibility",
+    "profileBoostDesc": "A slot in the first six cards",
     "premiumBadge": "Premium Badge",
     "premiumBadgeDesc": "Show off your premium status",
     "current": "CURRENT",
@@ -475,10 +475,10 @@
     ],
     "mostPopular": "MOST POPULAR",
     "boostActiveUntil": "Active until {date}",
-    "boostDesc": "Get 10x more visibility — appear first in everyone's feed for 24 hours.",
+    "boostDesc": "Holds a place in the first six cards of a deck for 24 hours.",
     "boostNow": "Boost Now",
     "boostActive": "Boost Active",
-    "boostActivated": "Boost activated! Your profile now appears first for 24 hours.",
+    "boostActivated": "Boost active — you hold a place in the first six cards for 24 hours.",
     "boostFailed": "Boost could not be activated. Please try again.",
     "subscribeTo": "Subscribe to {plan} — {price}",
     "securePayment": "Secure payment via Razorpay. Cancel anytime.",
@@ -982,7 +982,7 @@
     "safetyTitle": "Safety Guidelines",
     "safetySub": "Your safety is our priority",
     "lastUpdated": "Last updated:",
-    "lastUpdatedDate": "August 2026",
+    "lastUpdatedDate": "November 2026",
     "backToLogin": "← Back to Login",
     "allRightsReserved": "© {year} Meetzo. All rights reserved.",
     "terms": "Terms of Service",
@@ -1071,7 +1071,7 @@
       {
         "id": "sharing",
         "title": "Information Sharing",
-        "content": "We do not sell your personal data. We may share:\n• With other users: profile info you choose to display (name, age, photos, bio, interests, location)\n• With service providers: hosting, analytics, push notifications, payments (under strict contracts)\n• For legal reasons: when required by law, court order, or to protect rights/safety\n• Business transfers: in case of merger/acquisition (with notice)"
+        "content": "We do not sell your personal data, and there is no advertising SDK or third-party analytics in the app. It is shared only:\n• With other members: the profile information you choose to display (name, age, photos, bio, interests) and the distance a card shows.\n• With the services that keep Meetzo running: Cloudflare (static hosting and edge network), Google Firebase (sign-in and mobile push), web push with VAPID (browser notifications), Resend (transactional email), Google Play (app-store purchases) and Razorpay for card payments once that gateway is configured.\n• For legal reasons: when required by law, by a court order, or to protect someone's rights or safety.\n• In a business transfer: a merger or acquisition, with notice to you."
       },
       {
         "id": "location",
@@ -1081,7 +1081,7 @@
       {
         "id": "photos",
         "title": "Photos & Media",
-        "content": "Photos you upload are encrypted and stored securely on Cloudflare R2 object storage with fast, privacy-preserving CDN delivery. You control which photos are visible on your profile. Deleted photos are permanently purged from our active storage systems within 30 days. We employ automated safety filters to detect inappropriate or non-consensual imagery."
+        "content": "Photos are stored as files on the server we administer — no third-party media service is in the path — and other members load them through our own API, which is delivered through Cloudflare. Which photos appear on your profile is your choice. When you delete a photo, the file is removed from live storage at that moment, and it disappears from backups within the window stated under Data Retention. We do not run automated image recognition over your photos: inappropriate or non-consensual imagery is dealt with when someone reports it, and a moderator reviews the report and any verification photo."
       },
       {
         "id": "messages",
@@ -1091,17 +1091,17 @@
       {
         "id": "cookies",
         "title": "Cookies & Tracking",
-        "content": "We use essential cookies for authentication and session management. Analytics cookies (with consent) help us improve the App. You can manage cookie preferences in your browser/device settings. Disabling cookies may break core functionality."
+        "content": "No advertising SDK and no third-party analytics script runs in the app. The session travels as a bearer token that the app holds on your device and attaches to each request to our API; where a client cannot hold a token, our API offers an httpOnly same-site session cookie on its own host instead. Neither is a tracking cookie, nothing is sent to another site, and we never receive one from them. What we do keep is first-party operational data on our own server: which route was called, how long it took, the country reported by the edge, and in-app actions such as a swipe, an empty deck or a failed checkout. Those counters are what the deck ranking and the admin console run on, and they age out on the schedule under Data Retention."
       },
       {
         "id": "security",
         "title": "Data Security & Cryptography",
-        "content": "We implement industry-leading multi-layered security measures:\n• Hardware-accelerated client-side E2EE encryption (AES-GCM-256 / RSA-OAEP-2048)\n• Transport layer security (TLS 1.3 with HSTS preload)\n• Edge security on Cloudflare with distributed D1 database isolation\n• Strict role-based access control and regular automated vulnerability auditing"
+        "content": "What protects your data, described as it is deployed:\n• Chat is end-to-end encrypted on your device — AES-GCM-256 with RSA-OAEP-2048 key wrapping. The private half never leaves the device in the clear, and the optional recovery copy is wrapped with your password before it is stored.\n• Every request between your device and us is HTTPS: the web app is served by Cloudflare Pages, the API by nginx on a server we administer.\n• Profile data, encrypted messages and photos live in a SQLite database and a photo directory on that server. No third-party database host and no analytics processor sits in the request path.\n• Admin access is checked on every request against a role (owner, admin, manager or viewer), and server-to-server routes require a shared secret that is never sent to a client."
       },
       {
         "id": "retention",
         "title": "Data Retention",
-        "content": "We retain your data while your account is active. After deletion, we keep anonymized analytics data and may retain certain records for legal compliance (up to 7 years for financial records). Backup copies may persist for up to 90 days."
+        "content": "Data is kept while the account is active. Deleting your account removes your profile, your photos and chat media from storage, and the rows that describe you: matches, messages, swipes, likes, blocks, reports, compliments, profile visits, sign-in records, in-app events, admin roles, feedback and appeals. The payment ledger survives deletion — accounting, tax and chargeback defence need it — but the row is detached from you: the user id is replaced by a one-way digest of itself and the profile it came from is gone, so nothing in the ledger still points at a name, a mailbox or a person. Server-side logs age out automatically: request metadata after 30 days, sign-in records and in-app events after 180 days, email delivery records after 365 days. Database and photo backups run nightly and are retained for 14 days, so anything deleted is gone from backups within that window."
       },
       {
         "id": "rights",
@@ -1280,7 +1280,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion is processed immediately. Encrypted backups may take up to 90 days to be fully purged, consistent with industry practice and applicable law."
+        "content": "Deletion runs the moment you confirm it: the profile, the media files and the rows that describe you are removed in the same request, and the action cannot be undone. Nightly backups of the database and the photo directory are kept on the same server for 14 days, so a deleted account disappears from the last backup within that window. The sign-in record held by the identity provider is separate from our database and is cleared when orphaned accounts are cleaned up on the server."
       },
       {
         "id": "contact",
@@ -1376,7 +1376,7 @@
     "sendEmail": "Send to {count} users",
     "copyUid": "Copy my UID",
     "uidCopied": "UID copied!",
-    "uidHint": "Paste your UID into ADMIN_UIDS in cloudflare/api/wrangler.toml and deploy the worker to become an admin.",
+    "uidHint": "Copy this UID and add it to ADMIN_UIDS in the API server's .env, then restart meetzo.service — or ask an existing owner to grant you a role from the Team tab.",
     "loadError": "Failed to load admin data: {message}",
     "payments": "Payments",
     "appeals": "Appeals",

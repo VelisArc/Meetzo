@@ -460,7 +460,7 @@
     "superLikes": "Super Likes",
     "superLikesDesc": "Démarque-toi avec les super likes",
     "profileBoost": "Boost de profil",
-    "profileBoostDesc": "Obtiens 10x plus de visibilité",
+    "profileBoostDesc": "Une place dans les 6 premières cartes",
     "premiumBadge": "Badge Premium",
     "premiumBadgeDesc": "Montre ton statut premium",
     "current": "ACTUEL",
@@ -475,10 +475,10 @@
     ],
     "mostPopular": "LE PLUS POPULAIRE",
     "boostActiveUntil": "Actif jusqu'au {date}",
-    "boostDesc": "Obtiens 10x plus de visibilité — apparais en premier dans le fil de tout le monde pendant 24 heures.",
+    "boostDesc": "Réserve une place dans les 6 premières cartes du deck pendant 24 heures.",
     "boostNow": "Booster maintenant",
     "boostActive": "Boost actif",
-    "boostActivated": "Boost activé ! Ton profil apparaît maintenant en premier pendant 24 heures.",
+    "boostActivated": "Boost actif : tu gardes une place dans les 6 premières cartes pendant 24 h.",
     "boostFailed": "Le boost n'a pas pu être activé. Réessaie.",
     "subscribeTo": "S'abonner à {plan} — {price}",
     "securePayment": "Paiement sécurisé via Razorpay. Annule quand tu veux.",
@@ -984,7 +984,7 @@
     "safetyTitle": "Consignes de sécurité",
     "safetySub": "Ta sécurité est notre priorité",
     "lastUpdated": "Dernière mise à jour :",
-    "lastUpdatedDate": "Août 2026",
+    "lastUpdatedDate": "Novembre 2026",
     "backToLogin": "← Retour à la connexion",
     "allRightsReserved": "© {year} Meetzo. Tous droits réservés.",
     "terms": "Conditions d'utilisation",
@@ -1073,7 +1073,7 @@
       {
         "id": "sharing",
         "title": "Partage des informations",
-        "content": "Nous ne vendons pas vos données personnelles. Nous pouvons partager :\n• Avec d'autres utilisateurs : les informations de profil que vous choisissez d'afficher (nom, âge, photos, bio, centres d'intérêt, localisation)\n• Avec les prestataires de services : hébergement, analyses, notifications push, paiements (sous contrats stricts)\n• Pour des raisons légales : lorsque la loi, une ordonnance du tribunal l'exige, ou pour protéger des droits/la sécurité\n• Transferts d'entreprise : en cas de fusion/acquisition (avec notification)"
+        "content": "Nous ne vendons pas vos données personnelles et il n'y a aucun SDK publicitaire ni outil d'analytique tiers dans l'application. Elles ne sont partagées que :\n• Avec les autres membres : les informations de profil que vous choisissez d'afficher (nom, âge, photos, bio, centres d'intérêt) et la distance affichée sur une carte.\n• Avec les services qui font fonctionner Meetzo : Cloudflare (hébergement statique et réseau edge), Google Firebase (connexion et push mobile), le push web avec VAPID (notifications du navigateur), Resend (e-mails transactionnels), Google Play (achats dans la boutique d'applications) et Razorpay pour les paiements par carte une fois cette passerelle configurée.\n• Pour des raisons légales : lorsque la loi ou une décision de justice l'exige, ou pour protéger les droits ou la sécurité d'une personne.\n• Lors d'un transfert d'entreprise : une fusion ou une acquisition, en vous en informant."
       },
       {
         "id": "location",
@@ -1083,7 +1083,7 @@
       {
         "id": "photos",
         "title": "Photos et médias",
-        "content": "Les photos que vous téléchargez sont stockées en toute sécurité sur nos serveurs (Cloudflare/Firebase). Vous contrôlez quelles photos sont visibles sur votre profil. Les photos supprimées sont retirées de nos systèmes sous 30 jours. Nous pouvons utiliser des systèmes automatisés pour détecter les contenus inappropriés."
+        "content": "Les photos sont stockées sous forme de fichiers sur le serveur que nous administrons nous-mêmes — aucun service de médias tiers n'intervient dans ce circuit — et les autres membres les chargent via notre propre API, servie par Cloudflare. Le choix des photos qui apparaissent sur votre profil vous appartient. Lorsque vous supprimez une photo, le fichier est retiré du stockage en production sur-le-champ, et il disparaît des sauvegardes dans le délai indiqué sous Conservation des données. Nous n'exécutons aucune reconnaissance d'image automatisée sur vos photos : les contenus inappropriés ou non consentis sont traités lorsqu'une personne les signale, et un modérateur examine le signalement et toute photo de vérification."
       },
       {
         "id": "messages",
@@ -1093,17 +1093,17 @@
       {
         "id": "cookies",
         "title": "Cookies et suivi",
-        "content": "Nous utilisons des cookies essentiels pour l'authentification et la gestion des sessions. Les cookies d'analyse (avec consentement) nous aident à améliorer l'App. Vous pouvez gérer vos préférences en matière de cookies dans les paramètres de votre navigateur/appareil. La désactivation des cookies peut perturber les fonctionnalités principales."
+        "content": "Aucun SDK publicitaire et aucun script d'analytique tiers ne s'exécutent dans l'application. La session circule sous forme de bearer token que l'application conserve sur votre appareil et joint à chaque requête vers notre API ; lorsqu'un client ne peut pas conserver de jeton, notre API propose à la place un cookie de session httpOnly du même site, sur son propre hôte. Ni l'un ni l'autre n'est un cookie de suivi, rien n'est envoyé à un autre site et nous n'en recevons jamais de leur part. Ce que nous conservons, ce sont des données opérationnelles de première partie sur notre propre serveur : la route appelée, sa durée, le pays rapporté par l'edge, et les actions dans l'application telles qu'un balayage, un deck vide ou un paiement échoué. Ce sont ces compteurs qui font fonctionner le classement du deck et la Console Admin, et ils s'éliminent selon le calendrier de Conservation des données."
       },
       {
         "id": "security",
         "title": "Sécurité des données",
-        "content": "Nous mettons en œuvre des mesures de sécurité conformes aux normes du secteur :\n• Chiffrement en transit (TLS 1.3) et au repos (AES-256)\n• Gestion sécurisée des clés (Web Crypto API)\n• Audits de sécurité réguliers et tests d'intrusion\n• Contrôles d'accès et surveillance\nCependant, aucun système n'est sécurisé à 100 %."
+        "content": "Ce qui protège vos données, tel que c'est déployé :\n• Les chats sont chiffrés de bout en bout sur votre appareil — AES-GCM-256 avec enveloppement de clés RSA-OAEP-2048. La partie privée ne quitte jamais l'appareil en clair, et la copie de récupération facultative est enveloppée avec votre mot de passe avant d'être stockée.\n• Chaque requête entre votre appareil et nous est en HTTPS : l'application web est servie par Cloudflare Pages, l'API par nginx sur un serveur que nous administrons nous-mêmes.\n• Les données de profil, les messages chiffrés et les photos résident dans une base de données SQLite et un répertoire de photos sur ce serveur. Aucun hébergeur de base de données tiers ni aucun processeur d'analytique ne se trouve sur le chemin des requêtes.\n• L'accès d'administration est vérifié à chaque requête contre un rôle (propriétaire, administrateur, gestionnaire ou observateur), et les routes serveur à serveur exigent un secret partagé qui n'est jamais envoyé à un client."
       },
       {
         "id": "retention",
         "title": "Conservation des données",
-        "content": "Nous conservons vos données tant que votre compte est actif. Après la suppression, nous conservons des données analytiques anonymisées et pouvons conserver certains enregistrements pour la conformité légale (jusqu'à 7 ans pour les enregistrements financiers). Les copies de sauvegarde peuvent persister jusqu'à 90 jours."
+        "content": "Les données sont conservées tant que le compte est actif. La suppression de votre compte retire du stockage votre profil, vos photos et les médias des chats, ainsi que les lignes qui vous décrivent : correspondances, messages, balayages, likes, blocages, signalements, compliments, visites de profil, journaux de connexion, événements intra-app, rôles d'administration, retours et recours. Le grand livre des paiements survit à la suppression — la comptabilité, la fiscalité et la défense contre les rétrofacturations en ont besoin — mais la ligne est dissociée de vous : l'identifiant utilisateur (UID) est remplacé par un digest à sens unique de lui-même, et le profil dont il provenait a disparu, si bien que rien dans le grand livre ne renvoie encore à un nom, une boîte mail ou une personne. Les journaux côté serveur s'éliminent automatiquement : les métadonnées de requêtes après 30 jours, les journaux de connexion et les événements intra-app après 180 jours, les journaux de distribution d'e-mails après 365 jours. Les sauvegardes de la base de données et des photos tournent chaque nuit et sont conservées 14 jours, donc toute donnée supprimée disparaît des sauvegardes dans ce délai."
       },
       {
         "id": "rights",
@@ -1282,7 +1282,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion is processed immediately. Encrypted backups may take up to 90 days to be fully purged, consistent with industry practice and applicable law."
+        "content": "La suppression s'exécute au moment même où vous la confirmez : le profil, les fichiers média et les lignes qui vous décrivent sont retirés lors de la même requête, et cette action est irréversible. Les sauvegardes nocturnes de la base de données et du répertoire de photos sont conservées sur le même serveur pendant 14 jours, si bien qu'un compte supprimé disparaît de la dernière sauvegarde dans ce délai. Le journal de connexion détenu par le fournisseur d'identité est distinct de notre base de données et est effacé lors du nettoyage des comptes orphelins sur le serveur."
       },
       {
         "id": "contact",
@@ -1378,7 +1378,7 @@
     "sendEmail": "Send to {count} users",
     "copyUid": "Copy my UID",
     "uidCopied": "UID copied!",
-    "uidHint": "Paste your UID into NEXT_PUBLIC_ADMIN_UIDS (Vercel) and ADMIN_UIDS (Worker) to become an admin.",
+    "uidHint": "Copiez cet UID et ajoutez-le à ADMIN_UIDS dans le .env du serveur API, puis redémarrez meetzo.service — ou demandez à un propriétaire existant de vous attribuer un rôle depuis l'onglet Team de la Console Admin.",
     "payments": "Payments",
     "appeals": "Appeals",
     "revenueTotal": "Total revenue",

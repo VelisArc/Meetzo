@@ -460,7 +460,7 @@
     "superLikes": "Super Me Gusta",
     "superLikesDesc": "Destaca con super me gusta",
     "profileBoost": "Impulso de Perfil",
-    "profileBoostDesc": "Consigue 10x más visibilidad",
+    "profileBoostDesc": "Un lugar entre las 6 primeras tarjetas",
     "premiumBadge": "Insignia Premium",
     "premiumBadgeDesc": "Presume de tu estado premium",
     "current": "ACTUAL",
@@ -475,10 +475,10 @@
     ],
     "mostPopular": "MÁS POPULAR",
     "boostActiveUntil": "Activo hasta el {date}",
-    "boostDesc": "Consigue 10x más visibilidad: aparece primero en el feed de todos durante 24 horas.",
+    "boostDesc": "Mantiene un lugar en las 6 primeras tarjetas del mazo durante 24 horas.",
     "boostNow": "Impulsar Ahora",
     "boostActive": "Impulso Activo",
-    "boostActivated": "¡Impulso activado! Tu perfil ahora aparece primero durante 24 horas.",
+    "boostActivated": "Impulso activo: mantienes un lugar en las 6 primeras tarjetas por 24 horas.",
     "boostFailed": "No se pudo activar el impulso. Inténtalo de nuevo.",
     "subscribeTo": "Suscríbete a {plan} — {price}",
     "securePayment": "Pago seguro mediante Razorpay. Cancela cuando quieras.",
@@ -982,7 +982,7 @@
     "safetyTitle": "Directrices de Seguridad",
     "safetySub": "Tu seguridad es nuestra prioridad",
     "lastUpdated": "Última actualización:",
-    "lastUpdatedDate": "Agosto de 2026",
+    "lastUpdatedDate": "Noviembre de 2026",
     "backToLogin": "← Volver al Inicio de Sesión",
     "allRightsReserved": "© {year} Meetzo. Todos los derechos reservados.",
     "terms": "Términos del Servicio",
@@ -1071,7 +1071,7 @@
       {
         "id": "sharing",
         "title": "Compartición de Información",
-        "content": "No vendemos tus datos personales. Podemos compartirlos:\n• Con otros usuarios: la información de perfil que eliges mostrar (nombre, edad, fotos, bio, intereses, ubicación)\n• Con proveedores de servicios: alojamiento, análisis, notificaciones push, pagos (bajo contratos estrictos)\n• Por razones legales: cuando lo exija la ley, una orden judicial o para proteger derechos/seguridad\n• Transferencias comerciales: en caso de fusión o adquisición (con notificación)"
+        "content": "No vendemos tus datos personales y en la aplicación no hay ningún SDK publicitario ni analítica de terceros. Solo se comparten:\n• Con otros miembros: la información de perfil que elijas mostrar (nombre, edad, fotos, biografía, intereses) y la distancia que muestra una tarjeta.\n• Con los servicios que hacen funcionar Meetzo: Cloudflare (hosting estático y red edge), Google Firebase (inicio de sesión y push móvil), push web con VAPID (notificaciones del navegador), Resend (correos transaccionales), Google Play (compras en la tienda de aplicaciones) y Razorpay para los pagos con tarjeta una vez que esa pasarela esté configurada.\n• Por motivos legales: cuando lo exija la ley, una orden judicial o la protección de los derechos o la seguridad de alguna persona.\n• En una transferencia empresarial: una fusión o adquisición, avisándote de ello."
       },
       {
         "id": "location",
@@ -1081,7 +1081,7 @@
       {
         "id": "photos",
         "title": "Fotos y Medios",
-        "content": "Las fotos que subes se almacenan de forma segura en nuestros servidores (Cloudflare/Firebase). Tú controlas qué fotos son visibles en tu perfil. Las fotos eliminadas se retiran de nuestros sistemas en un plazo de 30 días. Podemos usar sistemas automatizados para detectar contenido inapropiado."
+        "content": "Las fotos se guardan como archivos en el servidor que administramos nosotros mismos —no hay ningún servicio de medios de terceros en el camino— y los demás miembros las cargan a través de nuestra propia API, que se sirve mediante Cloudflare. Que las fotos aparezcan en tu perfil es decisión tuya. Cuando eliminas una foto, el archivo se retira del almacenamiento en producción en ese mismo momento, y desaparece de las copias de seguridad dentro del plazo indicado en Conservación de los Datos. No ejecutamos reconocimiento de imágenes automatizado sobre tus fotos: el contenido inapropiado o sin consentimiento se gestiona cuando alguien lo denuncia, y un moderador revisa la denuncia y cualquier foto de verificación."
       },
       {
         "id": "messages",
@@ -1091,17 +1091,17 @@
       {
         "id": "cookies",
         "title": "Cookies y Seguimiento",
-        "content": "Usamos cookies esenciales para la autenticación y la gestión de sesiones. Las cookies de análisis (con consentimiento) nos ayudan a mejorar la App. Puedes gestionar tus preferencias de cookies en los ajustes de tu navegador/dispositivo. Desactivar las cookies puede interrumpir las funciones principales."
+        "content": "En la aplicación no se ejecuta ningún SDK publicitario ni ningún script de analítica de terceros. La sesión viaja como un bearer token que la aplicación guarda en tu dispositivo y adjunta a cada petición a nuestra API; cuando un cliente no puede guardar un token, nuestra API ofrece en su lugar una cookie de sesión httpOnly del mismo sitio en su propio host. Ninguna de las dos es una cookie de seguimiento, no se envía nada a otro sitio y nunca recibimos una de ellos. Lo que sí guardamos son datos operativos de primera parte en nuestro propio servidor: qué ruta se llamó, cuánto tardó, el país informado por el edge y acciones dentro de la aplicación como un deslizamiento, un mazo vacío o un intento de pago fallido. Esos contadores son los que hacen funcionar la clasificación del mazo y la Consola de Administración, y caducan según el calendario de Conservación de los Datos."
       },
       {
         "id": "security",
         "title": "Seguridad de los Datos",
-        "content": "Implementamos medidas de seguridad estándar del sector:\n• Cifrado en tránsito (TLS 1.3) y en reposo (AES-256)\n• Gestión segura de claves (Web Crypto API)\n• Auditorías de seguridad periódicas y pruebas de penetración\n• Controles de acceso y supervisión\nSin embargo, ningún sistema es 100% seguro."
+        "content": "Lo que protege tus datos, descrito tal y como está desplegado:\n• El chat está cifrado de extremo a extremo en tu dispositivo — AES-GCM-256 con envoltura de claves RSA-OAEP-2048. La parte privada nunca abandona el dispositivo en texto claro, y la copia de recuperación opcional se envuelve con tu contraseña antes de almacenarse.\n• Cada petición entre tu dispositivo y nosotros es HTTPS: la aplicación web la sirve Cloudflare Pages, y la API nginx en un servidor que administramos nosotros mismos.\n• Los datos de perfil, los mensajes cifrados y las fotos residen en una base de datos SQLite y un directorio de fotos en ese servidor. Ningún hosting de bases de datos de terceros ni ningún procesador de analítica está en la ruta de las peticiones.\n• El acceso de administración se comprueba en cada petición contra un rol (propietario, administrador, gerente o visualizador), y las rutas de servidor a servidor requieren un secreto compartido que nunca se envía a un cliente."
       },
       {
         "id": "retention",
         "title": "Conservación de los Datos",
-        "content": "Conservamos tus datos mientras tu cuenta esté activa. Tras la eliminación, conservamos datos analíticos anónimos y podemos retener ciertos registros por cumplimiento legal (hasta 7 años para registros financieros). Las copias de seguridad pueden persistir hasta 90 días."
+        "content": "Los datos se conservan mientras la cuenta está activa. Al eliminar tu cuenta se retiran del almacenamiento tu perfil, tus fotos y los medios del chat, y también las filas que te describen: coincidencias, mensajes, deslizamientos, gustos, bloqueos, denuncias, cumplidos, visitas al perfil, registros de inicio de sesión, eventos dentro de la aplicación, roles de administración, comentarios y apelaciones. El libro mayor de pagos sobrevive a la eliminación —contabilidad, impuestos y defensa ante devoluciones forzosas lo necesitan—, pero la fila se desacopla de ti: el id de usuario (UID) se sustituye por un digesto unidireccional de sí mismo, y el perfil del que procedía ya no existe, de modo que nada en el libro mayor apunta ya a un nombre, una casilla de correo o una persona. Los registros del servidor caducan automáticamente: los metadatos de peticiones a los 30 días, los registros de inicio de sesión y los eventos dentro de la aplicación a los 180 días, y los registros de entrega de correos a los 365 días. Las copias de seguridad de la base de datos y de las fotos se ejecutan cada noche y se conservan durante 14 días, así que todo lo eliminado desaparece de las copias dentro de ese plazo."
       },
       {
         "id": "rights",
@@ -1280,7 +1280,7 @@
       {
         "id": "backups",
         "title": "5. Backups & Processing Time",
-        "content": "Deletion is processed immediately. Encrypted backups may take up to 90 days to be fully purged, consistent with industry practice and applicable law."
+        "content": "La eliminación se ejecuta en el momento en que la confirmas: el perfil, los archivos de medios y las filas que te describen se retiran en la misma petición, y la acción no puede deshacerse. Las copias de seguridad nocturnas de la base de datos y del directorio de fotos se guardan en el mismo servidor durante 14 días, por lo que una cuenta eliminada desaparece de la última copia dentro de ese plazo. El registro de inicio de sesión que guarda el proveedor de identidad es independiente de nuestra base de datos y se borra cuando en el servidor se limpian las cuentas huérfanas."
       },
       {
         "id": "contact",
@@ -1376,7 +1376,7 @@
     "sendEmail": "Send to {count} users",
     "copyUid": "Copy my UID",
     "uidCopied": "UID copied!",
-    "uidHint": "Paste your UID into NEXT_PUBLIC_ADMIN_UIDS (Vercel) and ADMIN_UIDS (Worker) to become an admin.",
+    "uidHint": "Copia este UID y añádelo a ADMIN_UIDS en el .env del servidor de API; después reinicia meetzo.service — o pide a un propietario existente que te asigne un rol desde la pestaña Equipo de la Consola de Administración.",
     "payments": "Payments",
     "appeals": "Appeals",
     "revenueTotal": "Total revenue",
