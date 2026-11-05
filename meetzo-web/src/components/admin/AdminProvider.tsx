@@ -132,7 +132,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     const section = settings.settings.console.defaultSection;
     if (!section || section === "overview" || section === "dashboard") return;
     const target = ADMIN_NAV.find((item) => item.id === section);
-    if (target) router.replace(target.href);
+    if (target) {
+      const allowed = (settings.permissions?.[target.permission] ?? FALLBACK_PERMISSIONS[role]?.[target.permission]) === true;
+      if (allowed) router.replace(target.href);
+    }
   }, [role, settings, pathname, router]);
 
   const effectiveRole: AdminRole = role || "viewer";
