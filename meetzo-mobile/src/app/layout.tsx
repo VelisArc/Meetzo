@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     default: "Meetzo — Find Your Match & Meaningful Connections",
     template: "%s | Meetzo",
   },
-  description: "Discover genuine connections, verified profiles, and end-to-end encrypted chats on Meetzo. Swipe, match, and date on the luxury social discovery platform.",
+  description: "Real accounts, honest ranking: your filters decide who is eligible, profiles are scored on mutual intent, and chat is end-to-end encrypted. Twenty languages.",
   applicationName: "Meetzo",
   icons: {
     icon: "/icon.png",
