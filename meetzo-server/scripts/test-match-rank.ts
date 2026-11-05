@@ -309,6 +309,8 @@ const manySwipes = 30 * 40; // enough signal that alpha = 1 for a 40-profile poo
   }
   insert("insert into swipes (swiper_uid, target_uid, action, created_at) values ('a', 'c', 'super_like', ?)", hoursAgo(4));
   insert("insert into likes (from_uid, to_uid, is_super_like) values ('a', 'c', 1)");
+  // Exactly one like for d as well, so c and d have identical evidence.
+  insert("insert into swipes (swiper_uid, target_uid, action, created_at) values ('e', 'd', 'like', ?)", hoursAgo(4));
 
   const summary = await recomputeProfileStats(db);
   const stats = await loadProfileStats(db);
@@ -321,7 +323,9 @@ const manySwipes = 30 * 40; // enough signal that alpha = 1 for a 40-profile poo
   check("the adored profile is above the neutral prior", (stats.get("b")?.desirability ?? 0) > 0.5);
   check("the ignored profile is below the neutral prior", (stats.get("e")?.desirability ?? 1) < 0.5);
   check("desirability is smoothed, never 0 or 1", (stats.get("e")?.desirability ?? 0) > 0 && (stats.get("b")?.desirability ?? 1) < 1);
-  check("a profile with no events keeps the neutral prior", stats.get("d")?.desirability === 0.5 && stats.get("d")?.band === 2);
+  check("a profile with no inbound events keeps the neutral prior", stats.get("a")?.desirability === 0.5 && stats.get("a")?.band === 2);
+  check("identical evidence gets the same band, not an arbitrary order", stats.get("c")?.band === stats.get("d")?.band && stats.get("c")?.band === 2,
+    `c=${stats.get("c")?.band} d=${stats.get("d")?.band}`);
   check("the popularity prior is clamped into range", [...stats.values()].every((s) => s.popularityPrior >= 0.4 && s.popularityPrior <= 2.5));
   check("the hub gets a prior below 1 (discount, not promotion)", (stats.get("b")?.popularityPrior ?? 1) < 1, `prior ${stats.get("b")?.popularityPrior}`);
   // a liked twice and passed once: (2+3)/(3+6), i.e. shrunk toward 0.5.

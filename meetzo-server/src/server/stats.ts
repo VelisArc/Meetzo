@@ -183,12 +183,23 @@ export async function recomputeProfileStats(
   // Bands: quintiles of desirability, but only among profiles with evidence.
   // Everyone else stays in the middle band, so a new account is neither buried
   // nor over-promoted by an empty history.
-  const evidenced = list
-    .filter((s) => s.inboundLikes + s.inboundPasses >= MIN_INBOUND_FOR_BAND)
-    .sort((a, b) => a.desirability - b.desirability);
-  evidenced.forEach((s, index) => {
-    s.band = Math.min(4, Math.floor((index * 5) / Math.max(1, evidenced.length)));
-  });
+  //
+  // Position within a tie must not decide the band. Sorting and slicing by
+  // index gave three profiles with identical evidence bands 0, 1 and 3 — the
+  // tie was broken by row order, and the ranker then treated them as a real
+  // hierarchy. A mid-rank percentile puts every tie in the same quintile,
+  // which is the only defensible answer when the data says they are equal.
+  const evidenced = list.filter((s) => s.inboundLikes + s.inboundPasses >= MIN_INBOUND_FOR_BAND);
+  for (const s of evidenced) {
+    let less = 0;
+    let equal = 0;
+    for (const other of evidenced) {
+      if (other.desirability < s.desirability) less++;
+      else if (other.desirability === s.desirability) equal++;
+    }
+    const percentile = (less + equal / 2) / evidenced.length;
+    s.band = Math.min(4, Math.max(0, Math.floor(percentile * 5)));
+  }
 
   const meanDesirability = evidenced.length
     ? evidenced.reduce((sum, s) => sum + s.desirability, 0) / evidenced.length

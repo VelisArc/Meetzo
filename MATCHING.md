@@ -131,7 +131,7 @@ down).
 | `like_rate` | P(likes whoever they see) — generosity, smoothed |
 | `accept_rate` | P(their like became a match) — selectivity, smoothed |
 | `desirability` | P(others like them) — smoothed |
-| `band` | desirability quintile among profiles with evidence; **2** when there is none |
+| `band` | desirability quintile among profiles with evidence, by mid-rank percentile so ties share a band; **2** when there is none |
 | `popularity_prior` | clamped `mean / desirability` |
 
 All rates are Laplace-smoothed with a pseudo-count of 3 toward 0.5. A profile

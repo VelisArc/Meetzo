@@ -2,6 +2,24 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.23.1] - 2026-11-05
+
+### 📊 Equal evidence now gets an equal band
+
+The first deployed 2.23.0 assigned desirability quintiles by sorting the
+evidenced profiles and slicing them by index. Ties were therefore broken by row
+order: three profiles with exactly one like each came out of `profile_stats` as
+bands **0, 1 and 3**, and the ranker then treated that as a real hierarchy —
+band gap is the heaviest weight in P(target likes viewer), so an arbitrary tie
+break was moving the deck.
+
+Bands are now computed by mid-rank percentile, `(countLess + countEqual/2) / n`,
+which puts every tie in the same quintile and says the only defensible thing
+when the data cannot tell the profiles apart. `npm run test:match-rank` grew a
+case for exactly that: two profiles with identical evidence must share a band.
+29 checks, all passing; verified against production `profile_stats` after the
+redeploy.
+
 ## [2.23.0] - 2026-11-05
 
 ### 🧭 Discovery ranks on mutual intent instead of on who refreshed last
