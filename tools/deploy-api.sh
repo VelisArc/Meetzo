@@ -63,6 +63,18 @@ if [ -n "$missing_keys" ]; then
 fi
 say "required signing secrets present"
 
+# A deploy run once with `sudo` leaves node_modules owned by root, and the next
+# plain-user deploy then dies inside `npm install` — after the tree has already
+# been fast-forwarded, so the box ends up with new code checked out and the old
+# build still running. Health keeps answering 200, which is how this hides.
+# Checked before the fetch, so the tree is never left ahead of the build.
+if [ -d "$SERVER_DIR/node_modules" ]; then
+  FOREIGN="$(find "$SERVER_DIR/node_modules" -maxdepth 3 ! -user "$(id -un)" 2>/dev/null | head -1)"
+  if [ -n "$FOREIGN" ]; then
+    die "$SERVER_DIR/node_modules contains files this user does not own (first one: $FOREIGN). npm install will fail halfway, after the checkout moves. Fix ownership first: sudo chown -R $(id -un) $SERVER_DIR/node_modules"
+  fi
+fi
+
 # ---------------------------------------------------------------- 2. the tree
 say "git state before deploy"
 git --no-pager log --oneline -1 || true
