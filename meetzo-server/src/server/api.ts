@@ -779,10 +779,12 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 /**
  * Builds the WHERE clause shared by the deck and daily picks.
  *
- * The client sends its own filter state (gender, age range, distance, country,
- * verified-only, `column:value` preference tags); the stored profile values are
- * only the fallback when a filter is absent. Previously the endpoint ignored
- * every client filter, so changing filters in the UI had no effect.
+ * Who a member is looking for and their age range are PROFILE settings, so
+ * the deck is read off `me` rather than typed into the session filter sheet.
+ * The params below are the override path: the Telegram bridge sends them from
+ * its own /filters command, and app builds shipped before this change still
+ * send the values the old sheet held. When a param is absent, the stored
+ * profile is the fallback.
  */
 function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   conditions: string[];
@@ -793,11 +795,9 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   const params: unknown[] = [uid];
 
   const requestedGender = (url.searchParams.get("gender") || "").trim();
-  // "everyone" is an explicit pick in the filter sheet (Everyone / Women /
-  // Men), so it has to mean *no gender restriction*. Treating it as an
-  // unrecognised value fell through to the profile's looking_for, which made
-  // the button a silent no-op: a man looking for women who chose Everyone kept
-  // seeing only women.
+  // "everyone" / "all" means *no gender restriction*, not an unknown value:
+  // reading it as unrecognised and falling through to the profile's
+  // looking_for would make such a request a silent no-op.
   const gender = requestedGender === "everyone" || requestedGender === "all"
     ? null
     : ["woman", "man", "non_binary"].includes(requestedGender)
