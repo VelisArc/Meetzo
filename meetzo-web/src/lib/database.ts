@@ -233,9 +233,6 @@ export function subscribeToProfile(uid: string, callback: (profile: UserProfile 
 // ---------------------------------------------------------------------------
 
 export interface DiscoverFilters {
-  gender?: string;
-  minAge?: number;
-  maxAge?: number;
   verifiedOnly?: boolean;
   hasPhotos?: boolean;
   heightMin?: number;
@@ -268,13 +265,12 @@ export async function discoverProfiles(
   try {
     const params = new URLSearchParams();
     params.set("limit", String(limitCount));
-    // Send the choice even when it is "everyone" — dropping the param let the
-    // API fall back to the profile's looking_for, so the Everyone button did
-    // nothing. An older API ignores the unknown value exactly like before.
-    if (filters.gender) params.set("gender", filters.gender);
+    // "Looking for" and the age range are deliberately not sent. /api/discover
+    // reads them off the signed-in account (profiles.looking_for, age_min,
+    // age_max), so the deck can never disagree with the profile, and a session
+    // preference cannot quietly replace a decision the member made on their own
+    // profile.
     if (filters.country) params.set("country", filters.country);
-    if (filters.minAge) params.set("minAge", String(filters.minAge));
-    if (filters.maxAge) params.set("maxAge", String(filters.maxAge));
     if (filters.verifiedOnly) params.set("verifiedOnly", "true");
     // "Only profiles with a photo" — the API filters this before the LIMIT, so
     // the deck never runs short because of photo-less rows.

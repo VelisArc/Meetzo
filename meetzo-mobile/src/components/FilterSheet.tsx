@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Check, ChevronDown, ChevronUp, ShieldCheck, Camera, Globe2, Search, Crown, Home, Navigation2 } from "lucide-react";
-import { FILTER_AGE_MIN, FILTER_AGE_MAX, FILTER_DISTANCE_MAX, defaultFilters, type GenderFilter, type FilterState } from "@/lib/filters";
+import { FILTER_DISTANCE_MAX, type FilterState } from "@/lib/filters";
 import { countries } from "@/lib/countries";
 import { useTranslations } from "next-intl";
 import { useAppStore } from "@/lib/store";
@@ -196,8 +196,6 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
-    if (local.gender !== defaultFilters.gender) count++;
-    if (local.ageMin > FILTER_AGE_MIN || local.ageMax < FILTER_AGE_MAX) count++;
     if (nearbyMode === "location" && local.distance < FILTER_DISTANCE_MAX) count++;
     if ((local.countries || []).length > 0) count++;
     if (local.verifiedOnly) count++;
@@ -254,74 +252,6 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
                   <span className="font-serif text-sm text-accent italic">I</span>
                   <div className="flex-1 h-px bg-primary/10" />
                   <span className="text-[9px] uppercase tracking-[0.3em] text-primary-muted font-medium">{t("theEssentials")}</span>
-                </div>
-
-                {/* Gender — editorial segmented */}
-                <div className="space-y-3">
-                  <label className="block text-[10px] uppercase tracking-[0.25em] text-primary-muted font-semibold">{t("gender")}</label>
-                  <div className="grid grid-cols-3 border border-primary/15" role="radiogroup" aria-label={t("ariaGender")}>
-                    {(["Everyone", "Women", "Men"] as const).map((opt, i) => {
-                      const val = opt === "Everyone" ? "everyone" : opt === "Women" ? "woman" : "man";
-                      const active = local.gender === val;
-                      const label = opt === "Everyone" ? t("everyone") : opt === "Women" ? t("women") : t("men");
-                      return (
-                        <button
-                          key={opt}
-                          onClick={() => update({ gender: val as GenderFilter })}
-                          role="radio"
-                          aria-checked={active}
-                          className={`relative py-3 text-xs font-medium tracking-wide transition-colors duration-300 ${
-                            i > 0 ? "border-l border-primary/15" : ""
-                          } ${active ? "bg-primary text-accent-foreground" : "text-primary-muted hover:text-primary"}`}
-                        >
-                          {label}
-                          {active && <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-accent" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Age — dual range */}
-                <div className="space-y-3">
-                  <div className="flex items-baseline justify-between">
-                    <label className="text-[10px] uppercase tracking-[0.25em] text-primary-muted font-semibold">{t("ageRange")}</label>
-                    <span className="font-serif text-lg text-primary">
-                      {local.ageMin} <span className="text-accent italic">—</span> {local.ageMax}
-                    </span>
-                  </div>
-                  <div className="relative h-8 flex items-center">
-                    <div className="absolute left-0 right-0 h-px bg-primary/15" />
-                    <div
-                      className="absolute h-[2px] bg-accent"
-                      style={{
-                        left: `${Math.max(0, Math.min(100, ((local.ageMin - FILTER_AGE_MIN) / (FILTER_AGE_MAX - FILTER_AGE_MIN)) * 100))}%`,
-                        right: `${Math.max(0, 100 - Math.min(100, ((local.ageMax - FILTER_AGE_MIN) / (FILTER_AGE_MAX - FILTER_AGE_MIN)) * 100))}%`,
-                      }}
-                    />
-                    <input
-                      type="range"
-                      min={FILTER_AGE_MIN}
-                      max={FILTER_AGE_MAX}
-                      value={local.ageMin}
-                      onChange={(e) => update({ ageMin: Math.max(FILTER_AGE_MIN, Math.min(Number(e.target.value), (local.ageMax ?? FILTER_AGE_MAX) - 1)) })}
-                      className="absolute w-full h-8 appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:bg-accent [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-accent-foreground [&::-webkit-slider-thumb]:shadow-md cursor-pointer"
-                      aria-label={t("ariaMinAge")}
-                    />
-                    <input
-                      type="range"
-                      min={FILTER_AGE_MIN}
-                      max={FILTER_AGE_MAX}
-                      value={local.ageMax}
-                      onChange={(e) => update({ ageMax: Math.min(FILTER_AGE_MAX, Math.max(Number(e.target.value), (local.ageMin ?? FILTER_AGE_MIN) + 1)) })}
-                      className="absolute w-full h-8 appearance-none bg-transparent pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:bg-accent [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-accent-foreground [&::-webkit-slider-thumb]:shadow-md cursor-pointer"
-                      aria-label={t("ariaMaxAge")}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[9px] uppercase tracking-widest text-primary-muted">
-                    <span>{FILTER_AGE_MIN} {tc("yrs")}</span>
-                    <span>{FILTER_AGE_MAX} {tc("yrs")}</span>
-                  </div>
                 </div>
 
                 {/* Location — compact on/off framework: exactly one mode at a time */}

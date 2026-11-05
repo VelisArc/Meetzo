@@ -2,19 +2,17 @@
 
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { useAppStore } from "@/lib/store";
 import { useFiltersStore } from "@/lib/filters";
 import FilterSheet from "@/components/FilterSheet";
 import type { FilterState } from "@/lib/filters";
 
 export default function GlobalFilterSheet() {
   const { user } = useAuth();
-  const { profile } = useAppStore();
-  const { isOpen, filters, openFilters, closeFilters, applyFilters, seedFromProfile, hydrate, resetUser } = useFiltersStore();
+  const { isOpen, filters, openFilters, closeFilters, applyFilters, adoptSession, hydrate, resetUser } = useFiltersStore();
   const userRef = useRef(user?.uid ?? null);
 
-  // Apply persisted filter preferences after mount (client only, avoids
-  // hydration mismatch — the store must not read localStorage during render).
+  // Apply the saved session narrowing after mount (client only — the store must
+  // not touch storage during render, or the first paint mismatches).
   useEffect(() => {
     hydrate();
   }, [hydrate]);
@@ -26,31 +24,22 @@ export default function GlobalFilterSheet() {
     return () => window.removeEventListener("open-filters", handler);
   }, [openFilters]);
 
-  // Seed filters from the profile's primary "Looking for" preference —
-  // the filter sheet only ever READS from the profile, never writes back.
+  // The sheet no longer mirrors anything off the profile — "Looking for" and the
+  // age range are profile fields that /api/discover reads off the account — so
+  // the only account event it cares about is switching or clearing the session.
   useEffect(() => {
-    if (user?.uid !== userRef.current) {
-      userRef.current = user?.uid ?? null;
-      if (!user) {
-        resetUser();
-        return;
-      }
+    if (user?.uid !== userRef.current) userRef.current = user?.uid ?? null;
+    if (!user?.uid) {
+      resetUser();
+      return;
     }
-    if (user && profile) {
-      seedFromProfile({
-        uid: profile.uid,
-        lookingFor: profile.lookingFor,
-        ageMin: profile.ageMin,
-        ageMax: profile.ageMax,
-      });
-    }
-  }, [user, profile, seedFromProfile, resetUser]);
+    adoptSession(user.uid);
+  }, [user, adoptSession, resetUser]);
 
   const handleApply = (f: FilterState) => {
-    // Filters are a SECONDARY, temporary search preference used while
-    // browsing discovery. The profile's own "Looking for" (gender + age
-    // range) is the PRIMARY setting, edited on the profile page — applying
-    // filters never overwrites it.
+    // Filters are a session preference for the current browsing run: distance,
+    // countries, verified-only, photos-only, lifestyle and interests. Applying
+    // them never touches the profile, and closing the app forgets them.
     applyFilters(f);
   };
 

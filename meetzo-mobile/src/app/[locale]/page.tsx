@@ -24,7 +24,7 @@ export default function DiscoverPage() {
   const locale = useLocale();
   const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
-  const { filters, seedFromProfile, setFilter } = useFiltersStore();
+  const { filters, adoptSession, setFilter } = useFiltersStore();
   const { 
     profile: storeProfile, 
     setDiscoveredProfiles, 
@@ -100,30 +100,38 @@ export default function DiscoverPage() {
 
   // Stable scalar profile values to prevent infinite re-render loops
   const profileUid = storeProfile?.uid;
-  const profileLookingFor = storeProfile?.lookingFor;
-  const profileAgeMin = storeProfile?.ageMin;
-  const profileAgeMax = storeProfile?.ageMax;
 
-  // Sync profile's lookingFor/ageMin/ageMax to filters FIRST before fetching
+  // Adopt this account's session narrowing. "Looking for" and the age range are
+  // NOT seeded into the filters any more: they are profile fields, the profile
+  // page edits them, and /api/discover reads them off the account every request
+  // — so a profile change reaches the deck without any client-side mirroring.
   useEffect(() => {
-    if (profileUid) {
-      seedFromProfile({
-        uid: profileUid,
-        lookingFor: profileLookingFor ?? "everyone",
-        ageMin: profileAgeMin ?? null,
-        ageMax: profileAgeMax ?? null,
-      });
-      setProfileSeeded(true);
-      void ensureDailyLikesReset(profileUid);
-      void ensureSuperLikesReset(profileUid);
-    }
-  }, [profileUid, profileLookingFor, profileAgeMin, profileAgeMax, seedFromProfile]);
+    if (!profileUid) return;
+    adoptSession(profileUid);
+    setProfileSeeded(true);
+    void ensureDailyLikesReset(profileUid);
+    void ensureSuperLikesReset(profileUid);
+  }, [profileUid, adoptSession]);
+
+  // The cached deck is only reusable while nothing it was fetched for has
+  // changed. Session filters AND the profile's own "Looking for" / age range
+  // decide the result, so those four inputs form the signature; a filter change
+  // or a profile edit forces a real fetch instead of replaying stale cards.
+  const deckSignature = JSON.stringify({
+    uid: profileUid ?? null,
+    lookingFor: storeProfile?.lookingFor ?? null,
+    ageMin: storeProfile?.ageMin ?? null,
+    ageMax: storeProfile?.ageMax ?? null,
+    filters,
+  });
+  const fetchedForSignature = useRef<string | null>(null);
 
   const loadProfiles = useCallback(async (force = false) => {
     if (!user || !profileUid) return;
-    // If not forcing a refresh and we already have cached profiles in store, reuse them instantly!
+    // If not forcing a refresh and we already have cached profiles for this
+    // exact deck, reuse them instantly!
     const cached = useAppStore.getState().discoveredProfiles;
-    if (!force && cached.length > 0) {
+    if (!force && cached.length > 0 && fetchedForSignature.current === deckSignature) {
       setProfiles(cached);
       setLoading(false);
       return;
@@ -143,9 +151,6 @@ export default function DiscoverPage() {
       const targetCountries = global && filters.countries && filters.countries.length > 0 ? filters.countries : undefined;
 
       const results = await discoverProfiles(user.uid, {
-        gender: filters.gender,
-        minAge: filters.ageMin,
-        maxAge: filters.ageMax,
         maxDistanceKm: effectiveDistance,
         country: effectiveCountry,
         countries: targetCountries,
@@ -158,13 +163,16 @@ export default function DiscoverPage() {
       setLoadError(results.length === 0 && Boolean(getLastDiscoverError()));
       setDiscoveredProfiles(results);
       setHasLoadedDiscover(true);
+      // Only a completed fetch may claim the cache: a failed one has to be
+      // retried against the network, not replayed from stale cards.
+      fetchedForSignature.current = deckSignature;
     } catch {
       if (!hasProfilesRef.current) setProfiles([]);
       setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }, [user, profileUid, filters, storeProfile, setDiscoveredProfiles, setHasLoadedDiscover]);
+  }, [user, profileUid, filters, storeProfile, deckSignature, setDiscoveredProfiles, setHasLoadedDiscover]);
 
   useEffect(() => {
     if (!authLoading && !user) {

@@ -23,7 +23,7 @@ export default function DiscoverPage() {
   const te = useTranslations("error");
   const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
-  const { filters, seedFromProfile, setFilter } = useFiltersStore();
+  const { filters, adoptSession, setFilter } = useFiltersStore();
   const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile } = useAppStore();
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,24 +113,18 @@ export default function DiscoverPage() {
 
   // Stable scalar profile values to prevent infinite re-render loops
   const profileUid = storeProfile?.uid;
-  const profileLookingFor = storeProfile?.lookingFor;
-  const profileAgeMin = storeProfile?.ageMin;
-  const profileAgeMax = storeProfile?.ageMax;
 
-  // Sync profile's lookingFor/ageMin/ageMax to filters FIRST before fetching
+  // Adopt this account's session narrowing. "Looking for" and the age range are
+  // NOT seeded into the filters any more: they are profile fields, the profile
+  // page edits them, and /api/discover reads them off the account every request
+  // — so a profile change reaches the deck without any client-side mirroring.
   useEffect(() => {
-    if (profileUid) {
-      seedFromProfile({
-        uid: profileUid,
-        lookingFor: profileLookingFor ?? "everyone",
-        ageMin: profileAgeMin ?? null,
-        ageMax: profileAgeMax ?? null,
-      });
-      setProfileSeeded(true);
-      void ensureDailyLikesReset(profileUid);
-      void ensureSuperLikesReset(profileUid);
-    }
-  }, [profileUid, profileLookingFor, profileAgeMin, profileAgeMax, seedFromProfile]);
+    if (!profileUid) return;
+    adoptSession(profileUid);
+    setProfileSeeded(true);
+    void ensureDailyLikesReset(profileUid);
+    void ensureSuperLikesReset(profileUid);
+  }, [profileUid, adoptSession]);
 
   const loadProfiles = useCallback(async () => {
     if (!user || !profileUid) return;
@@ -151,9 +145,6 @@ export default function DiscoverPage() {
       const targetCountries = global && filters.countries && filters.countries.length > 0 ? filters.countries : undefined;
 
       const results = await discoverProfiles(user.uid, {
-        gender: filters.gender,
-        minAge: filters.ageMin,
-        maxAge: filters.ageMax,
         maxDistanceKm: effectiveDistance,
         country: effectiveCountry,
         countries: targetCountries,

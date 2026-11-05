@@ -27,7 +27,7 @@ export default function OnboardingTrigger() {
   const { user, needsOnboarding, loading } = useAuth();
   const { isOpen, openOnboarding, closeOnboarding, data, setCompleteHandler } = useOnboarding();
   const { setProfile } = useAppStore();
-  const { setOnboardingFilters } = useFiltersStore();
+  const { startSession } = useFiltersStore();
   const dataRef = useRef(data);
   const completingRef = useRef(false);
 
@@ -212,13 +212,10 @@ export default function OnboardingTrigger() {
         // Keep local backup so popup never returns on refresh
         savePendingProfile(user.uid, updates);
 
-        // Save default filter preferences
-        setOnboardingFilters(
-          user.uid,
-          finalLookingFor,
-          finalAgeMin,
-          finalAgeMax
-        );
+        // A brand-new account starts with no session narrowing. Its "Looking
+        // for" and age range live on the profile written just above, which is
+        // what /api/discover reads — nothing to copy into the filter store.
+        startSession(user.uid);
 
         // Save to Database. If DB save fails, the user can still proceed —
         // the pending profile backup will be retried on next app open.
@@ -262,7 +259,7 @@ export default function OnboardingTrigger() {
     // Safe to pass the handler directly: the context stores it in a ref, not
     // useState, so it is never invoked as an updater.
     setCompleteHandler(handleComplete);
-  }, [user, data, setCompleteHandler, setProfile, setOnboardingFilters]);
+  }, [user, data, setCompleteHandler, setProfile, startSession]);
 
   return null;
 }

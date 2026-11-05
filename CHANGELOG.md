@@ -4,6 +4,38 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🎛 The filter sheet stopped asking members to decide the same thing twice
+
+Section I of the sheet held *Looking for* (Everyone / Women / Men) and the age
+range — but those are profile fields, required before an account is visible to
+anyone and already editable on the profile page. Two controls for one decision,
+plus a session override that could quietly contradict what the profile says.
+
+- The two blocks are out of both sheets, and `gender / ageMin / ageMax` are out
+  of the session filter store itself: the defaults, the sanitizer, the persisted
+  shape and both badge counts no longer mention them. A blob saved by the old
+  version is sanitized on read, so nobody has to clear storage by hand.
+- The app no longer sends those params to `/api/discover`. `buildDiscoverFilters`
+  already falls back to `profiles.looking_for / age_min / age_max`, so the deck
+  is gated by the profile by construction: a profile edit changes the deck on the
+  next fetch, and no temporary narrowing can outlive its session. That removes
+  the entire class of sync bugs `seedFromProfile` and its `lastSeedSignature`
+  existed to patch — both are gone, replaced by `adoptSession(uid)` for an
+  account switch and `startSession(uid)` after onboarding.
+- **Mobile's cached deck was replayed whenever it was non-empty**, so applying a
+  filter on the phone changed nothing until a restart. Cards are now reused only
+  while the deck's inputs (session filters *and* the profile's primary values)
+  are unchanged; anything else forces a real fetch, and a failed fetch does not
+  get to claim the cache.
+- The web navbar badge and the mobile top bar count the same set the sheet
+  counts. They used to count the profile's gender and age — a number the sheet
+  offered no control for — while ignoring `countries` and `hasPhotos`.
+
+One stale line survives: the comment above the gender fallback in
+`meetzo-server/src/server/api.ts` still calls "everyone" an explicit pick in the
+filter sheet. It was left alone because that file was mid-edit; the behaviour it
+describes is still correct for the Telegram bridge, which does send the param.
+
 ### 🔐 The sign-in panel and the policy pages stopped inventing infrastructure
 
 Copy that was ahead of the code, found by reading what the pages claim against
