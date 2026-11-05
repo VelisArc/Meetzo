@@ -268,6 +268,11 @@ Actions secret.
 
 Outputs: `android/app/build/outputs/apk/release/app-release.apk` (installs directly)
 and `android/app/build/outputs/bundle/release/app-release.aab` (what Play accepts).
+The launcher icons come from `node tools/gen-android-icons.cjs`, which rebuilds every
+density plus `meetzo-mobile/store/play-icon-512.png` from `meetzo-mobile/public/icon.png`
+— run it whenever the brand mark changes, then rebuild. The store icon on the Play
+listing is uploaded separately (Grow → Store presence → Main store listing →
+High-resolution icon); the one inside the bundle is what the home screen uses.
 A release build cannot replace a debug build — different signing certificate — so
 `adb uninstall online.meetzo.app` first. Both files carry `versionCode`, which must
 increase before any Play upload; `tools/deps-check.cjs` keeps `versionName` and the

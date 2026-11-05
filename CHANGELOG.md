@@ -2,6 +2,18 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.22.1] - 2026-11-05
+
+### 🎨 The launcher icon is the actual Meetzo logo
+
+The Android icon set was still the Capacitor template art from the initial
+`cap add android` — the app on the home screen and the icon Play renders from the
+bundle did not match the heart mark the web app and `public/icon.png` use.
+
+- `tools/gen-android-icons.cjs` regenerates every density from `meetzo-mobile/public/icon.png` (512×512, alpha): square and round launchers (mark at 78% on white), the adaptive foreground (92%, transparent) and background (flat white), plus the 512×512 store icon at `meetzo-mobile/store/play-icon-512.png` for the Play listing's high-resolution icon. Rerun it whenever the logo changes: `node tools/gen-android-icons.cjs`.
+- The old adaptive XML put 16.7% insets on both layers, so replacing the PNGs is enough — no mask geometry to redo.
+- `versionCode` 41 so Play accepts the rebuilt bundle over the 40 already uploaded.
+
 ## [2.22.0] - 2026-11-05
 
 ### 🔐 Chat history that survives a reinstall
