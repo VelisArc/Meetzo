@@ -465,10 +465,6 @@ export default function AdminPage() {
       <aside className="hidden h-full w-64 shrink-0 flex-col border-r border-black/[0.07] bg-surface lg:flex">
         <div className="h-[3px] w-full shrink-0 bg-accent" />
         <div className="flex shrink-0 items-center gap-2.5 border-b border-black/[0.06] px-4 py-3.5">
-          <span className="relative flex h-8 w-8 shrink-0 items-center justify-center bg-primary text-white">
-            <Shield size={15} strokeWidth={2.4} />
-            <span className="absolute -bottom-[3px] -right-[3px] h-[6px] w-[6px] bg-accent" />
-          </span>
           <div className="min-w-0">
             <p className="font-serif text-[15px] font-bold leading-none tracking-tight text-primary">Meetzo</p>
             <p className="mt-1 text-[8.5px] font-bold uppercase tracking-[0.24em] text-primary-muted">Admin console</p>
