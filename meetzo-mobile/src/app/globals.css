@@ -276,4 +276,68 @@
     ring-offset: 2px;
     ring-offset-color: white;
   }
+
+  /* Admin console — quiet motion. Short distances, sharp edges, no bounce. */
+  @keyframes admin-rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes admin-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes admin-pop {
+    from { opacity: 0; transform: translateY(10px) scale(0.994); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes admin-sheen {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .admin-rise {
+    animation: admin-rise 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .admin-fade {
+    animation: admin-fade 240ms ease-out both;
+  }
+
+  .admin-pop {
+    animation: admin-pop 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .admin-stagger > * {
+    animation: admin-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .admin-stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .admin-stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .admin-stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .admin-stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .admin-stagger > *:nth-child(6) { animation-delay: 200ms; }
+
+  .admin-skeleton {
+    background-image: linear-gradient(
+      100deg,
+      var(--color-surface-muted) 20%,
+      #EEECE8 40%,
+      var(--color-surface-muted) 60%
+    );
+    background-size: 300% 100%;
+    animation: admin-sheen 1.5s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .admin-rise,
+    .admin-fade,
+    .admin-pop,
+    .admin-stagger > *,
+    .admin-skeleton {
+      animation: none !important;
+    }
+  }
 }

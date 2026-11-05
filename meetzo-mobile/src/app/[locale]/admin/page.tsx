@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -11,13 +11,13 @@ import {
   getAdminPayments, getAppeals, updateAppealStatus, getAdminRole,
   getAdminTeam, upsertAdminTeamMember, removeAdminTeamMember,
   getAdminUserDetail, getAdminAnalytics, getAdminIntegrations,
-  type AdminUserDetail, type AdminRole, type AdminTeamMember,
+  type AdminUserDetail, type AdminRole as AdminRoleType, type AdminTeamMember,
   type ReportRow, type FeedbackRow, type PaymentRow, type AppealRow,
   type AdminAnalytics, type AdminIntegrations,
 } from "@/lib/database";
-import { getApiUrl } from "@/lib/api";
 import type { UserProfile } from "@/types/profile";
 import { countries as ALL_COUNTRIES } from "@/lib/countries";
+import { getApiUrl } from "@/lib/api";
 
 // countries is a literal tuple (as const); a Set gives O(1) membership with
 // a plain-string signature.
@@ -35,6 +35,7 @@ import {
   LogOut, ChevronRight, UserPlus, Heart, Inbox, UserCog, Eye,
   TrendingUp, CreditCard, CalendarDays, Activity, BarChart3,
   Database, HardDrive, Globe, Server,
+  ArrowUpRight, Clock, ShieldAlert, UserCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -66,14 +67,14 @@ const TONE_DOT: Record<Tone, string> = {
   violet: "bg-violet-500",
 };
 
-const ROLE_LABEL: Record<AdminRole, string> = {
+const ROLE_LABEL: Record<string, string> = {
   owner: "Owner",
   admin: "Administrator",
   manager: "Manager",
   viewer: "Viewer",
 };
 
-const ROLE_TONE: Record<AdminRole, Tone> = {
+const ROLE_TONE: Record<string, Tone> = {
   owner: "gold",
   admin: "info",
   manager: "violet",
@@ -120,11 +121,12 @@ export default function AdminPage() {
   const [appeals, setAppeals] = useState<AppealRow[]>([]);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [userSearch, setUserSearch] = useState("");
   const [userFilter, setUserFilter] = useState<"all" | "dead" | "badloc" | "banned" | "suspended" | "verified" | "unverified" | "premium">("all");
-  const [role, setRole] = useState<AdminRole | null | undefined>(undefined);
+  const [role, setRole] = useState<string | AdminRoleType | null | undefined>(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -136,8 +138,12 @@ export default function AdminPage() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [analyticsUpdatedAt, setAnalyticsUpdatedAt] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
 
   const detailReqRef = useRef(0);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const tabStripRef = useRef<HTMLDivElement | null>(null);
 
   // Analytics + ecosystem snapshot: loaded lazily the first time the tab is
   // opened (and on manual refresh), so the console's initial paint stays fast.
@@ -201,6 +207,18 @@ export default function AdminPage() {
     return false;
   };
 
+  // A row that silently disappears leaves the admin guessing. Every action
+  // answers with one short line, then gets out of the way.
+  const notify = useCallback((tone: "ok" | "danger", text: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ tone, text });
+    toastTimer.current = setTimeout(() => setToast(null), 3400);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
+
   const envAdmin = !!user && ADMIN_UIDS.includes(user.uid);
 
   const loadAll = useCallback(async () => {
@@ -208,8 +226,8 @@ export default function AdminPage() {
     setLoadError(null);
     try {
       const [verifications, reportRows, adminProfiles, feedbackRows, statsData, paymentData, appealRows] = await Promise.all([
-        getPendingVerifications(), getReports("all"), getProfilesForAdmin(500),
-        getFeedback("all"), getAdminStats(), getAdminPayments(50), getAppeals("all"),
+        getPendingVerifications(), getReports("all", 500, 0), getProfilesForAdmin(500, ""),
+        getFeedback("all", 500, 0), getAdminStats(), getAdminPayments(50, 0), getAppeals("all", 500, 0),
       ]);
       setPendingVerifications(verifications);
       setReports(reportRows);
@@ -218,6 +236,7 @@ export default function AdminPage() {
       setStats(statsData);
       setPayments(paymentData);
       setAppeals(appealRows);
+      setLastSyncAt(new Date().toISOString());
     } catch (err) {
       console.error("Admin load error:", err);
       setLoadError(String(err));
@@ -225,13 +244,23 @@ export default function AdminPage() {
     setLoading(false);
   }, []);
 
+  // Every panel starts at its own top edge: switching sections after reading a
+  // long queue should not drop you halfway down the next one. On narrow
+  // screens the tab strip also glides the active tab into view.
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, behavior: "auto" });
+    tabStripRef.current
+      ?.querySelector<HTMLElement>('[data-active="true"]')
+      ?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [tab]);
+
   useEffect(() => {
     if (authLoading || !user || role !== undefined) return;
     if (envAdmin) {
       setRole("owner");
       return;
     }
-    void getAdminRole().then(setRole);
+    void getAdminRole(user.uid).then((r: { role?: string } | string | null) => setRole(typeof r === "string" ? r : (r?.role ?? null)));
   }, [authLoading, user, role, envAdmin]);
 
   useEffect(() => {
@@ -291,7 +320,11 @@ export default function AdminPage() {
     try {
       await setVerificationStatus(uid, status);
       await loadAll();
-    } catch (err) { console.error(err); }
+      notify("ok", status === "verified" ? "Verification approved." : "Verification rejected.");
+    } catch (err) {
+      console.error(err);
+      notify("danger", "Verification could not be updated. Check the API connection and retry.");
+    }
     setBusyId(null);
   };
 
@@ -300,7 +333,11 @@ export default function AdminPage() {
     try {
       await setModerationStatus(uid, banned ? "banned" : "clear");
       await loadAll();
-    } catch (err) { console.error(err); }
+      notify("ok", banned ? "Account banned." : "Account unbanned.");
+    } catch (err) {
+      console.error(err);
+      notify("danger", "The ban could not be saved. Check the API connection and retry.");
+    }
     setBusyId(null);
   };
 
@@ -309,7 +346,11 @@ export default function AdminPage() {
     try {
       await updateReportStatus(id, status, user.uid);
       await loadAll();
-    } catch (err) { console.error(err); }
+      notify("ok", `Report marked ${status}.`);
+    } catch (err) {
+      console.error(err);
+      notify("danger", "The report could not be updated. Check the API connection and retry.");
+    }
     setBusyId(null);
   };
 
@@ -318,7 +359,11 @@ export default function AdminPage() {
     try {
       await updateFeedbackStatus(id, status, reply);
       await loadAll();
-    } catch (err) { console.error(err); }
+      notify("ok", status === "replied" ? "Reply saved and sent." : `Feedback marked ${status}.`);
+    } catch (err) {
+      console.error(err);
+      notify("danger", "The feedback could not be updated. Check the API connection and retry.");
+    }
     setBusyId(null);
   };
 
@@ -327,7 +372,11 @@ export default function AdminPage() {
     try {
       await updateAppealStatus(id, status, input);
       await loadAll();
-    } catch (err) { console.error(err); }
+      notify("ok", status === "resolved" ? "Appeal resolved and access restored." : `Appeal marked ${status}.`);
+    } catch (err) {
+      console.error(err);
+      notify("danger", "The appeal could not be updated. Check the API connection and retry.");
+    }
     setBusyId(null);
   };
 
@@ -370,18 +419,20 @@ export default function AdminPage() {
     { id: "premium", label: t("filterPremium"), count: profiles.filter((p) => p.planTier !== "free").length },
   ];
 
-  const allTabs: { id: Tab; label: string; icon: LucideIcon; count?: number }[] = [
-    { id: "dashboard", label: t("dashboard"), icon: LayoutDashboard },
-    { id: "analytics", label: "Analytics", icon: Activity },
-    { id: "verifications", label: t("verifications"), icon: ShieldCheck, count: pendingVerifications.length },
-    { id: "reports", label: t("reports"), icon: Flag, count: reports.filter((r) => r.status === "open").length },
-    { id: "appeals", label: t("appeals"), icon: Gavel, count: appeals.filter((a) => a.status === "open").length },
-    { id: "users", label: t("users"), icon: Users, count: profiles.length },
-    { id: "feedback", label: t("feedback"), icon: MessageSquare, count: feedback.filter((f) => f.status === "open").length },
-    { id: "payments", label: t("payments"), icon: IndianRupee },
-    { id: "email", label: t("email"), icon: Mail },
-    { id: "team", label: "Team & access", icon: UserCog },
+  const allTabs: { id: Tab; label: string; icon: LucideIcon; count?: number; tone?: Tone; blurb: string }[] = [
+    { id: "dashboard", label: t("dashboard"), icon: LayoutDashboard, blurb: "Everything moving across the community right now." },
+    { id: "analytics", label: "Analytics", icon: Activity, blurb: "Traffic, engagement, storage and live connection health." },
+    { id: "verifications", label: t("verifications"), icon: ShieldCheck, count: pendingVerifications.length, tone: "warn", blurb: "Photo identity checks waiting for your call." },
+    { id: "reports", label: t("reports"), icon: Flag, count: reports.filter((r) => r.status === "open").length, tone: "danger", blurb: "Behaviour reports filed by members." },
+    { id: "appeals", label: t("appeals"), icon: Gavel, count: appeals.filter((a) => a.status === "open").length, tone: "info", blurb: "Members asking for a banned or warned account to be revisited." },
+    { id: "users", label: t("users"), icon: Users, count: profiles.length, blurb: "Search, inspect, moderate and export member profiles." },
+    { id: "feedback", label: t("feedback"), icon: MessageSquare, count: feedback.filter((f) => f.status === "open").length, tone: "ok", blurb: "Direct messages from members about the product." },
+    { id: "payments", label: t("payments"), icon: IndianRupee, blurb: "Subscription revenue and payment attempts." },
+    { id: "email", label: t("email"), icon: Mail, blurb: "Broadcast and transactional e-mail history." },
+    { id: "team", label: "Team & access", icon: UserCog, blurb: "Who can open this console and what they are allowed to do." },
   ];
+
+  const activeTab = allTabs.find((tb) => tb.id === tab) ?? allTabs[0];
 
   // Role-scoped navigation: broadcast and team management are surfaced only
   // to the roles that can actually use them (server enforces the same).
@@ -397,6 +448,14 @@ export default function AdminPage() {
     { label: "Access", items: visibleTabs.filter((tb) => tb.id === "team") },
   ].filter((g) => g.items.length > 0);
 
+  const currentGroup = navGroups.find((g) => g.items.some((tb) => tb.id === tab))?.label ?? "Overview";
+  const queueCounts = {
+    verifications: pendingVerifications.length,
+    reports: reports.filter((r) => r.status === "open").length,
+    appeals: appeals.filter((a) => a.status === "open").length,
+    feedback: feedback.filter((f) => f.status === "open").length,
+  };
+  const attentionTotal = Object.values(queueCounts).reduce((sum, n) => sum + n, 0);
   const refresh = () => void loadAll();
   const exit = () => router.push("/");
 
@@ -406,8 +465,9 @@ export default function AdminPage() {
       <aside className="hidden h-full w-64 shrink-0 flex-col border-r border-black/[0.07] bg-surface lg:flex">
         <div className="h-[3px] w-full shrink-0 bg-accent" />
         <div className="flex shrink-0 items-center gap-2.5 border-b border-black/[0.06] px-4 py-3.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center bg-primary text-white">
+          <span className="relative flex h-8 w-8 shrink-0 items-center justify-center bg-primary text-white">
             <Shield size={15} strokeWidth={2.4} />
+            <span className="absolute -bottom-[3px] -right-[3px] h-[6px] w-[6px] bg-accent" />
           </span>
           <div className="min-w-0">
             <p className="font-serif text-[15px] font-bold leading-none tracking-tight text-primary">Meetzo</p>
@@ -420,25 +480,39 @@ export default function AdminPage() {
             <div key={g.label}>
               <p className="px-3 pb-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-primary/35">{g.label}</p>
               <div className="space-y-0.5">
-                {g.items.map((tb) => (
-                  <button
-                    key={tb.id}
-                    onClick={() => setTab(tb.id)}
-                    className={`flex w-full items-center gap-2.5 px-3 py-2 text-left text-[11.5px] font-semibold transition-colors ${
-                      tab === tb.id
-                        ? "bg-primary text-white"
-                        : "text-primary-muted hover:bg-black/[0.04] hover:text-primary"
-                    }`}
-                  >
-                    <tb.icon size={14} strokeWidth={tab === tb.id ? 2.3 : 1.8} className="shrink-0" />
-                    <span className="flex-1 truncate">{tb.label}</span>
-                    {typeof tb.count === "number" && (
-                      <span className={`min-w-[20px] px-1 py-[1px] text-center text-[9px] font-bold tabular-nums ${tab === tb.id ? "bg-white/20 text-white" : "bg-black/[0.06] text-primary/60"}`}>
-                        {tb.count}
-                      </span>
-                    )}
-                  </button>
-                ))}
+                {g.items.map((tb) => {
+                  const active = tab === tb.id;
+                  return (
+                    <button
+                      key={tb.id}
+                      onClick={() => setTab(tb.id)}
+                      aria-current={active ? "page" : undefined}
+                      className={`group relative flex w-full items-center gap-2.5 px-3 py-2 text-left text-[11.5px] font-semibold transition-[background-color,color,transform] duration-200 ${
+                        active
+                          ? "bg-primary text-white shadow-[0_6px_16px_-12px_rgba(26,26,26,0.7)]"
+                          : "text-primary-muted hover:translate-x-[1px] hover:bg-black/[0.04] hover:text-primary"
+                      }`}
+                    >
+                      <span
+                        aria-hidden
+                        className={`absolute inset-y-1.5 left-0 w-[2px] bg-accent transition-opacity duration-200 ${active ? "opacity-100" : "opacity-0"}`}
+                      />
+                      <tb.icon size={14} strokeWidth={active ? 2.3 : 1.8} className="shrink-0" />
+                      <span className="flex-1 truncate">{tb.label}</span>
+                      {typeof tb.count === "number" && tb.count > 0 && (
+                        <span
+                          className={`min-w-[20px] px-1 py-[1px] text-center text-[9px] font-bold tabular-nums transition-colors ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : "bg-black/[0.06] text-primary/60 group-hover:bg-black/[0.09]"
+                          }`}
+                        >
+                          {tb.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -446,11 +520,15 @@ export default function AdminPage() {
 
         <div className="shrink-0 border-t border-black/[0.06] px-4 py-3.5">
           <div className="flex items-center gap-2.5">
-            <Avatar size="sm" name={user.displayName || ROLE_LABEL[role]} />
+            <span className="relative shrink-0">
+              <Avatar size="sm" name={user.displayName || (role ? ROLE_LABEL[String(role)] : "Admin")} ring />
+              <span className="absolute -bottom-[1px] -right-[1px] h-2 w-2 border-2 border-surface bg-emerald-500" />
+            </span>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-primary">{ROLE_LABEL[role]}</p>
+              <p className="text-[11px] font-semibold text-primary">{role ? ROLE_LABEL[String(role)] : "Admin"}</p>
               <p className="truncate font-mono text-[9.5px] text-primary-muted">{user.uid.slice(0, 14)}…</p>
             </div>
+            <span className="ml-auto shrink-0 text-[8px] font-bold uppercase tracking-[0.16em] text-emerald-600">Live</span>
           </div>
         </div>
       </aside>
@@ -461,18 +539,33 @@ export default function AdminPage() {
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-accent lg:hidden" />
           <div className="flex items-center gap-3 px-4 pt-[calc(0.9rem+env(safe-area-inset-top))] pb-3 lg:px-8 lg:py-3.5">
             <div className="min-w-0 flex-1">
-              <h1 className="truncate font-serif text-[17px] font-bold leading-tight tracking-tight text-primary lg:text-[20px]">{t("title")}</h1>
-              <p className="hidden truncate text-[10.5px] text-primary-muted sm:block">{t("subtitle")}</p>
+              <p className="flex items-center gap-1.5 text-[8.5px] font-bold uppercase tracking-[0.24em] text-primary/40">
+                <span aria-hidden className="block h-[2px] w-3 bg-accent" />
+                {currentGroup}
+              </p>
+              <h1 className="mt-1 truncate font-serif text-[18px] font-bold leading-tight tracking-tight text-primary lg:text-[21px]">
+                {activeTab?.label ?? t("title")}
+              </h1>
+              <p className="hidden max-w-lg truncate pt-0.5 text-[10.5px] text-primary-muted sm:block">
+                {activeTab?.blurb ?? t("subtitle")}
+              </p>
             </div>
             <span className="hidden shrink-0 sm:block">
-              <Chip tone={ROLE_TONE[role]} dot>{ROLE_LABEL[role]}</Chip>
+              <Chip tone={role && String(role) in ROLE_TONE ? ROLE_TONE[String(role)] : "neutral"} dot>{role ? ROLE_LABEL[String(role)] : "Admin"}</Chip>
             </span>
-            {loading && (
-              <span className="hidden items-center gap-1.5 text-[10px] font-medium text-primary-muted md:flex">
-                <span className="h-1.5 w-1.5 animate-pulse bg-emerald-500" />
-                Syncing…
-              </span>
-            )}
+            <span className="hidden shrink-0 items-center gap-1.5 text-[10px] font-medium text-primary-muted md:flex">
+              {loading ? (
+                <>
+                  <span className="h-1.5 w-1.5 animate-pulse bg-emerald-500" />
+                  Syncing…
+                </>
+              ) : lastSyncAt ? (
+                <>
+                  <Clock size={11} className="text-primary/35" />
+                  Synced {clockTime(lastSyncAt)}
+                </>
+              ) : null}
+            </span>
             <Btn
               size="sm"
               variant="secondary"
@@ -488,29 +581,46 @@ export default function AdminPage() {
             </Btn>
           </div>
 
+          {/* A gold sheen while data refreshes — the console stays readable
+              underneath instead of collapsing into skeletons. */}
+          <div
+            aria-hidden
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden transition-opacity duration-300 ${loading ? "opacity-100" : "opacity-0"}`}
+          >
+            <div className="h-full w-full animate-shimmer bg-[linear-gradient(90deg,transparent_0%,#D4AF37_55%,transparent_100%)] bg-[length:200%_100%]" />
+          </div>
+
           {/* Mobile / tablet tab strip */}
-          <nav className="flex gap-1.5 overflow-x-auto px-4 pb-2.5 lg:hidden">
-            {visibleTabs.map((tb) => (
-              <button
-                key={tb.id}
-                onClick={() => setTab(tb.id)}
-                className={`flex shrink-0 items-center gap-1.5 border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-                  tab === tb.id
-                    ? "border-primary bg-primary text-white"
-                    : "border-black/[0.08] bg-surface text-primary-muted hover:text-primary"
-                }`}
-              >
-                <tb.icon size={13} />
-                {tb.label}
-                {typeof tb.count === "number" && (
-                  <span className={`px-1 text-[9px] font-bold tabular-nums ${tab === tb.id ? "bg-white/20 text-white" : "bg-black/[0.06] text-primary/60"}`}>{tb.count}</span>
-                )}
-              </button>
-            ))}
+          <nav
+            ref={tabStripRef}
+            className="flex snap-x gap-1.5 overflow-x-auto px-4 pb-2.5 [-ms-overflow-style:none] [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
+          >
+            {visibleTabs.map((tb) => {
+              const active = tab === tb.id;
+              return (
+                <button
+                  key={tb.id}
+                  onClick={() => setTab(tb.id)}
+                  data-active={active}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex shrink-0 snap-start items-center gap-1.5 border px-2.5 py-1.5 text-[11px] font-semibold transition-[background-color,border-color,color,transform] duration-200 active:translate-y-[0.5px] ${
+                    active
+                      ? "border-primary bg-primary text-white shadow-[0_6px_16px_-12px_rgba(26,26,26,0.7)]"
+                      : "border-black/[0.08] bg-surface text-primary-muted hover:border-black/20 hover:text-primary"
+                  }`}
+                >
+                  <tb.icon size={13} />
+                  {tb.label}
+                  {typeof tb.count === "number" && tb.count > 0 && (
+                    <span className={`px-1 text-[9px] font-bold tabular-nums ${active ? "bg-white/20 text-white" : "bg-black/[0.06] text-primary/60"}`}>{tb.count}</span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {role === "viewer" && (
             <div className="flex items-center gap-2 border-b border-sky-500/15 bg-sky-500/[0.05] px-4 py-2.5 text-[10.5px] font-medium text-sky-700 lg:px-8">
               <Eye size={13} className="shrink-0" />
@@ -526,19 +636,22 @@ export default function AdminPage() {
             </div>
           )}
 
-          {loading ? (
+          <div key={tab} className="admin-rise">
+          {loading && !lastSyncAt ? (
             tab === "dashboard" ? <SkeletonPage /> : <SkeletonList />
           ) : tab === "dashboard" ? (
             <DashboardTab
               stats={stats}
               t={t}
-              counts={{
-                verifications: pendingVerifications.length,
-                reports: reports.filter((r) => r.status === "open").length,
-                appeals: appeals.filter((a) => a.status === "open").length,
-                feedback: feedback.filter((f) => f.status === "open").length,
-              }}
+              counts={queueCounts}
+              profiles={profiles}
+              reports={reports}
+              feedback={feedback}
+              appeals={appeals}
+              payments={payments?.recent ?? []}
+              verifications={pendingVerifications}
               onNavigate={setTab}
+              onOpenDetail={openDetail}
             />
           ) : tab === "analytics" ? (
             <AnalyticsTab
@@ -555,12 +668,18 @@ export default function AdminPage() {
                 <EmptyState icon={<ShieldCheck size={20} />} label={t("noVerifications")} hint="New identity checks will land here." />
               ) : (
                 pendingVerifications.map((p) => (
-                  <div key={p.uid} className="flex flex-col gap-3 border border-black/[0.06] bg-surface p-3.5 sm:flex-row sm:items-center">
-                    <Avatar size="lg" src={p.verifiedPhotoUrl} name={p.fullName} />
+                  <div key={p.uid} className={`${CARD} ${CARD_HOVER} flex flex-col gap-3 border-l-[3px] border-l-sky-400/70 p-3.5 sm:flex-row sm:items-center`}>
+                    <Avatar size="lg" src={p.verifiedPhotoUrl} name={p.fullName} ring />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-primary">{p.fullName}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-xs font-bold text-primary">{p.fullName}</p>
+                        <Chip tone="info" dot>pending</Chip>
+                      </div>
                       <p className="truncate text-[10.5px] text-primary-muted">{p.email}</p>
-                      <p className="mt-0.5 text-[10px] text-primary-muted">{t("requested", { date: new Date(p.updatedAt).toLocaleDateString() })}</p>
+                      <p className="mt-1 flex items-center gap-1 text-[10px] text-primary-muted">
+                        <Clock size={10} className="text-primary/30" />
+                        {t("requested", { date: new Date(p.updatedAt).toLocaleDateString() })}
+                      </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                       <Btn size="sm" variant="ghost" icon={<ChevronRight size={12} />} onClick={() => void openDetail(p.uid)}>
@@ -601,7 +720,10 @@ export default function AdminPage() {
                 <EmptyState icon={<Flag size={20} />} label={t("noReports")} hint="User reports will show up here for triage." />
               ) : (
                 reports.map((r) => (
-                  <div key={r.id} className="border border-black/[0.06] bg-surface p-3.5">
+                  <div
+                    key={r.id}
+                    className={`${CARD} ${CARD_HOVER} border-l-[3px] ${statusAccent(r.status)} p-3.5`}
+                  >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -616,8 +738,11 @@ export default function AdminPage() {
                             <span className="font-semibold text-primary/70">{t("details")}</span> {r.details}
                           </p>
                         )}
-                        <p className="mt-1.5 text-[10px] text-primary-muted">
-                          {new Date(r.created_at).toLocaleString()} · {t("reportedBy", { uid: (r.reporter_uid || "").slice(0, 8) })}
+                        <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] text-primary-muted">
+                          <Clock size={10} className="text-primary/30" />
+                          {new Date(r.created_at).toLocaleString()}
+                          <span className="text-primary/20">·</span>
+                          {t("reportedBy", { uid: (r.reporter_uid || "").slice(0, 8) })}
                         </p>
                       </div>
                       {canModerate && (
@@ -728,11 +853,11 @@ export default function AdminPage() {
                               <tr
                                 key={p.uid}
                                 onClick={() => void openDetail(p.uid)}
-                                className="cursor-pointer border-b border-black/[0.04] transition-colors last:border-0 hover:bg-black/[0.015]"
+                                className="group cursor-pointer border-b border-black/[0.04] transition-colors last:border-0 hover:bg-black/[0.025]"
                               >
                                 <td className="px-3.5 py-2.5">
                                   <div className="flex min-w-0 items-center gap-2.5">
-                                    <Avatar size="sm" src={p.photos?.[0]} name={p.fullName} />
+                                    <Avatar size="sm" src={p.photos?.[0]} name={p.fullName} ring />
                                     <div className="min-w-0">
                                       <p className="max-w-[180px] truncate text-[11.5px] font-semibold text-primary">{p.fullName}</p>
                                       <p className="max-w-[180px] truncate text-[10px] text-primary-muted">{p.email || p.uid}</p>
@@ -786,10 +911,10 @@ export default function AdminPage() {
                         role="button"
                         tabIndex={0}
                         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void openDetail(p.uid); } }}
-                        className="cursor-pointer border border-black/[0.06] bg-surface p-3.5 transition-colors hover:border-black/20"
+                        className={`${CARD} ${CARD_HOVER} cursor-pointer p-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
                       >
                         <div className="flex items-center gap-2.5">
-                          <Avatar size="sm" src={p.photos?.[0]} name={p.fullName} />
+                          <Avatar size="sm" src={p.photos?.[0]} name={p.fullName} ring />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[11.5px] font-semibold text-primary">{p.fullName}</p>
                             <p className="truncate text-[10px] text-primary-muted">{p.email || p.uid}</p>
@@ -830,6 +955,7 @@ export default function AdminPage() {
           ) : (
             <TeamTab profiles={profiles} t={t} selfUid={user.uid} />
           )}
+          </div>
 
           {/* User Report Card (details + history) */}
           <UserDetailModal
@@ -848,6 +974,31 @@ export default function AdminPage() {
           </div>
         </main>
       </div>
+
+      {/* Action feedback — one line, auto-dismissing, never blocks the queue. */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`admin-pop fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 z-[90] flex w-[min(22rem,calc(100vw-2rem))] items-start gap-2.5 border border-l-[3px] border-black/[0.08] bg-surface px-3.5 py-3 shadow-[0_18px_40px_-20px_rgba(26,26,26,0.45)] ${
+            toast.tone === "ok" ? "border-l-emerald-500" : "border-l-rose-500"
+          }`}
+        >
+          {toast.tone === "ok" ? (
+            <CheckCircle2 size={15} className="mt-[1px] shrink-0 text-emerald-600" />
+          ) : (
+            <AlertCircle size={15} className="mt-[1px] shrink-0 text-rose-600" />
+          )}
+          <p className="min-w-0 flex-1 text-[11px] font-semibold leading-relaxed text-primary">{toast.text}</p>
+          <button
+            onClick={() => setToast(null)}
+            className="-mr-1 -mt-1 flex h-6 w-6 shrink-0 items-center justify-center text-primary/35 transition-colors hover:bg-black/[0.04] hover:text-primary"
+            aria-label="Dismiss notification"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -856,21 +1007,36 @@ export default function AdminPage() {
    Shared UI primitives — one visual language across every console surface.
    ──────────────────────────────────────────────────────────────────────────── */
 
-function Panel({ title, icon: Icon, action, bodyClassName, children }: {
+// One card recipe everywhere: hairline border, white paper, and a shadow so
+// faint it only reads as depth on hover. Keeps the console flat, not skeuomorphic.
+const CARD = "border border-black/[0.07] bg-surface shadow-[0_1px_2px_rgba(26,26,26,0.03)]";
+const CARD_HOVER =
+  "transition-[border-color,background-color,box-shadow] hover:border-black/[0.16] hover:shadow-[0_8px_20px_-14px_rgba(26,26,26,0.45)]";
+
+function Panel({ title, icon: Icon, hint, action, bodyClassName, tone = "neutral", children }: {
   title: string;
   icon?: LucideIcon;
+  hint?: ReactNode;
   action?: ReactNode;
   bodyClassName?: string;
+  tone?: Tone;
   children: ReactNode;
 }) {
   return (
-    <section className="border border-black/[0.06] bg-surface">
-      <header className="flex items-center gap-2 border-b border-black/[0.06] px-3.5 py-2.5">
-        {Icon && <Icon size={13} className="shrink-0 text-primary/50" />}
-        <h3 className="min-w-0 flex-1 truncate text-[10px] font-bold uppercase tracking-[0.18em] text-primary">{title}</h3>
+    <section className={CARD}>
+      <header className="flex items-center gap-2.5 border-b border-black/[0.06] px-3.5 py-2.5 sm:px-4">
+        {Icon && (
+          <span className={`flex h-7 w-7 shrink-0 items-center justify-center border ${TONE_CLASS[tone]}`}>
+            <Icon size={13} strokeWidth={2.1} />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[10px] font-bold uppercase tracking-[0.18em] text-primary">{title}</h3>
+          {hint && <p className="mt-0.5 truncate text-[10px] leading-none text-primary-muted">{hint}</p>}
+        </div>
         {action}
       </header>
-      <div className={bodyClassName ?? "p-3.5"}>{children}</div>
+      <div className={bodyClassName ?? "p-3.5 sm:p-4"}>{children}</div>
     </section>
   );
 }
@@ -886,23 +1052,33 @@ function StatTile({ label, value, icon: Icon, tone = "neutral", hint, onClick }:
   const inner = (
     <>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">{label}</p>
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center border ${TONE_CLASS[tone]}`}>
-          <Icon size={13} />
+        <p className="pt-1.5 text-[9.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">{label}</p>
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center border ${TONE_CLASS[tone]}`}>
+          <Icon size={14} strokeWidth={2.1} />
         </span>
       </div>
-      <p className="mt-2 text-[22px] font-bold leading-none tracking-tight text-primary tabular-nums">{value}</p>
-      {hint && <p className="mt-1.5 text-[10px] text-primary-muted">{hint}</p>}
+      <p className="mt-1 text-[26px] font-bold leading-none tracking-[-0.02em] text-primary tabular-nums">{value}</p>
+      <div className="mt-2 flex min-h-[13px] items-center gap-1.5">
+        {hint && <p className="truncate text-[10px] text-primary-muted">{hint}</p>}
+        {onClick && (
+          <span className="ml-auto hidden shrink-0 items-center gap-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-primary/30 transition-colors group-hover:text-primary sm:flex">
+            Open <ArrowUpRight size={11} strokeWidth={2.4} />
+          </span>
+        )}
+      </div>
     </>
   );
   if (onClick) {
     return (
-      <button onClick={onClick} className="border border-black/[0.06] bg-surface p-3.5 text-left transition-colors hover:border-black/20 hover:bg-black/[0.015]">
+      <button
+        onClick={onClick}
+        className={`group ${CARD} ${CARD_HOVER} p-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-4`}
+      >
         {inner}
       </button>
     );
   }
-  return <div className="border border-black/[0.06] bg-surface p-3.5">{inner}</div>;
+  return <div className={`group ${CARD} p-3.5 sm:p-4`}>{inner}</div>;
 }
 
 function Chip({ tone = "neutral", children, dot = false, title }: {
@@ -919,6 +1095,25 @@ function Chip({ tone = "neutral", children, dot = false, title }: {
   );
 }
 
+// A hairline of colour on the left edge lets a long queue be triaged by eye
+// before reading a single word — open items read amber, settled ones green.
+const STATUS_ACCENT: Record<string, string> = {
+  open: "border-l-amber-400/80",
+  pending: "border-l-amber-400/80",
+  reviewing: "border-l-sky-400/80",
+  resolved: "border-l-emerald-400/80",
+  replied: "border-l-emerald-400/80",
+  captured: "border-l-emerald-400/80",
+  approved: "border-l-emerald-400/80",
+  failed: "border-l-rose-400/80",
+  rejected: "border-l-rose-400/80",
+  dismissed: "border-l-black/[0.12]",
+};
+
+function statusAccent(status: string): string {
+  return STATUS_ACCENT[(status || "").toLowerCase()] ?? "border-l-black/[0.12]";
+}
+
 function StatusChip({ status }: { status: string }) {
   const s = (status || "").toLowerCase();
   const tone: Tone =
@@ -930,14 +1125,15 @@ function StatusChip({ status }: { status: string }) {
   return <Chip tone={tone} dot>{status}</Chip>;
 }
 
-function Avatar({ name, src, size = "md" }: { name?: string | null; src?: string | null; size?: "sm" | "md" | "lg" }) {
+function Avatar({ name, src, size = "md", ring }: { name?: string | null; src?: string | null; size?: "sm" | "md" | "lg"; ring?: boolean }) {
   const cls = size === "sm" ? "h-8 w-8 text-[11px]" : size === "lg" ? "h-11 w-11 text-sm" : "h-9 w-9 text-xs";
+  const edge = ring ? "ring-1 ring-black/[0.06] ring-offset-1 ring-offset-surface" : "border border-black/[0.08]";
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" className={`shrink-0 rounded-full border border-black/[0.08] bg-surface-muted object-cover ${cls}`} />;
+    return <img src={src} alt="" className={`shrink-0 rounded-full bg-surface-muted object-cover ${edge} ${cls}`} />;
   }
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full bg-primary/[0.06] font-bold text-primary/45 ${cls}`}>
+    <span className={`flex shrink-0 items-center justify-center rounded-full bg-primary/[0.06] font-bold text-primary/45 ${edge} ${cls}`}>
       {name?.[0]?.toUpperCase() || "?"}
     </span>
   );
@@ -973,7 +1169,7 @@ function Btn({ children, onClick, disabled, variant = "secondary", size = "sm", 
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`inline-flex shrink-0 items-center justify-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`inline-flex shrink-0 items-center justify-center font-semibold transition-[background-color,border-color,color,transform,opacity] active:translate-y-[0.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:active:translate-y-0 ${
         confirm ? "border border-amber-500/40 bg-amber-500/15 text-amber-700" : variants[variant]
       } ${sizes[size]} ${className}`}
     >
@@ -983,27 +1179,33 @@ function Btn({ children, onClick, disabled, variant = "secondary", size = "sm", 
   );
 }
 
-function EmptyState({ icon, label, hint }: { icon: ReactNode; label: string; hint?: string }) {
+function EmptyState({ icon, label, hint, action }: { icon: ReactNode; label: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2.5 border border-dashed border-black/10 bg-surface px-6 py-14 text-center">
-      <span className="flex h-11 w-11 items-center justify-center border border-black/[0.06] bg-surface-muted text-primary/30">{icon}</span>
+    <div className="flex flex-col items-center justify-center gap-3 border border-dashed border-black/[0.12] bg-surface px-6 py-14 text-center">
+      <span className="flex h-12 w-12 items-center justify-center border border-black/[0.06] bg-surface-muted text-primary/30">{icon}</span>
       <div>
         <p className="text-xs font-semibold text-primary">{label}</p>
-        {hint && <p className="mt-0.5 text-[10.5px] text-primary-muted">{hint}</p>}
+        {hint && <p className="mx-auto mt-1 max-w-xs text-[10.5px] leading-relaxed text-primary-muted">{hint}</p>}
       </div>
+      {action}
     </div>
   );
 }
 
 function SkeletonPage() {
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:space-y-4">
+      <div className="admin-skeleton h-[46px] border border-black/[0.06]" />
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-[92px] animate-pulse border border-black/[0.06] bg-surface" />
+          <div key={i} className="admin-skeleton h-[112px] border border-black/[0.06]" style={{ animationDelay: `${i * 80}ms` }} />
         ))}
       </div>
-      <div className="h-28 animate-pulse border border-black/[0.06] bg-surface" />
+      <div className="grid gap-3 lg:grid-cols-4 lg:gap-4">
+        <div className="admin-skeleton h-[168px] border border-black/[0.06] lg:col-span-3" />
+        <div className="admin-skeleton hidden h-[168px] border border-black/[0.06] lg:block" />
+      </div>
+      <div className="admin-skeleton h-[260px] border border-black/[0.06]" />
     </div>
   );
 }
@@ -1012,39 +1214,177 @@ function SkeletonList({ rows = 4 }: { rows?: number }) {
   return (
     <div className="space-y-2">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-[72px] animate-pulse border border-black/[0.06] bg-surface" />
+        <div key={i} className="admin-skeleton h-[72px] border border-black/[0.06]" style={{ animationDelay: `${i * 90}ms` }} />
       ))}
     </div>
   );
+}
+
+// Human "3m ago" timestamps — the dashboard reads faster when recency is
+// obvious, and the exact date stays available in the title attribute.
+function relTime(ms: number): string {
+  const diff = Date.now() - ms;
+  if (!Number.isFinite(diff)) return "—";
+  if (diff < 45_000) return "just now";
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks}w ago`;
+  return new Date(ms).toLocaleDateString();
+}
+
+function clockTime(iso: string | null): string {
+  if (!iso) return "never";
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
    Tabs
    ──────────────────────────────────────────────────────────────────────────── */
 
-function DashboardTab({ stats, t, counts, onNavigate }: {
+type FeedItem = {
+  id: string;
+  icon: LucideIcon;
+  tone: Tone;
+  title: string;
+  detail?: string;
+  at: number;
+  uid?: string;
+  to?: Tab;
+};
+
+// Take the n most recent rows of any list by a timestamp field. Every feed
+// source below is already capped server-side, so sorting client-side is cheap.
+function newestBy<T>(rows: T[], at: (r: T) => number, n: number): T[] {
+  return [...rows].sort((a, b) => at(b) - at(a)).slice(0, n);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function DashboardTab({ stats, t, counts, profiles, reports, feedback, appeals, payments, verifications, onNavigate, onOpenDetail }: {
   stats: AdminStats | null;
   t: (k: string) => string;
   counts: { verifications: number; reports: number; appeals: number; feedback: number };
+  profiles: UserProfile[];
+  reports: ReportRow[];
+  feedback: FeedbackRow[];
+  appeals: AppealRow[];
+  payments: PaymentRow[];
+  verifications: UserProfile[];
   onNavigate?: (tab: Tab) => void;
+  onOpenDetail?: (uid: string) => void;
 }) {
-  const cards: { label: string; value: number; icon: LucideIcon; tone: Tone; to?: Tab }[] = [
-    { label: t("statUsers"), value: stats?.users ?? 0, icon: Users, tone: "neutral", to: "users" },
-    { label: t("statNewToday"), value: stats?.newToday ?? 0, icon: UserPlus, tone: "info" },
-    { label: t("statMatches"), value: stats?.matches ?? 0, icon: Heart, tone: "gold" },
-    { label: t("statMessages"), value: stats?.messages ?? 0, icon: MessageSquare, tone: "violet" },
-    { label: t("statOpenReports"), value: stats?.openReports ?? 0, icon: Flag, tone: "warn", to: "reports" },
-    { label: t("statOpenFeedback"), value: stats?.openFeedback ?? 0, icon: Inbox, tone: "ok", to: "feedback" },
+  const nameOf = useCallback((uid: string) => {
+    const p = profiles.find((x) => x.uid === uid);
+    if (p?.fullName) return p.fullName;
+    return uid ? `${uid.slice(0, 8)}…` : "Someone";
+  }, [profiles]);
+
+  const ts = (s: string | null | undefined): number => {
+    if (!s) return NaN;
+    const n = new Date(s).getTime();
+    return Number.isFinite(n) ? n : NaN;
+  };
+
+  // Everything the console already fetched — signups, reports, feedback,
+  // appeals, payments, verification requests — merged into one timeline so the
+  // dashboard answers "what happened here?" without opening another tab.
+  const feed = useMemo<FeedItem[]>(() => {
+    const items: FeedItem[] = [];
+    for (const p of newestBy(profiles, (r) => ts(r.createdAt), 10)) {
+      items.push({ id: `u-${p.uid}`, icon: UserPlus, tone: "neutral", title: `${p.fullName || "New member"} joined`, detail: [p.city, p.location].filter(Boolean).join(", ") || "no location set", at: ts(p.createdAt), uid: p.uid, to: "users" });
+    }
+    for (const r of newestBy(reports, (x) => ts(x.created_at), 10)) {
+      items.push({ id: `r-${r.id}`, icon: Flag, tone: r.status === "open" ? "danger" : "neutral", title: `Report on ${nameOf(r.reported_uid)}`, detail: r.reason, at: ts(r.created_at), uid: r.reported_uid, to: "reports" });
+    }
+    for (const f of newestBy(feedback, (x) => ts(x.created_at), 10)) {
+      items.push({ id: `f-${f.id}`, icon: Inbox, tone: f.status === "open" ? "warn" : "neutral", title: f.subject || "Feedback sent", detail: (f.message || "").slice(0, 90), at: ts(f.created_at), uid: f.uid, to: "feedback" });
+    }
+    for (const a of newestBy(appeals, (x) => ts(x.created_at), 10)) {
+      items.push({ id: `a-${a.id}`, icon: Gavel, tone: a.status === "open" ? "info" : "neutral", title: `Appeal from ${nameOf(a.uid)}`, detail: a.reason, at: ts(a.created_at), uid: a.uid, to: "appeals" });
+    }
+    for (const pay of newestBy(payments, (x) => ts(x.paid_at || x.created_at), 10)) {
+      items.push({ id: `p-${pay.id}`, icon: IndianRupee, tone: "ok", title: `${nameOf(pay.uid)} paid ₹${pay.amount}`, detail: `${pay.plan_id} · ${pay.status}`, at: ts(pay.paid_at || pay.created_at), uid: pay.uid, to: "payments" });
+    }
+    for (const v of newestBy(verifications, (x) => ts(x.updatedAt), 10)) {
+      items.push({ id: `v-${v.uid}`, icon: ShieldCheck, tone: "warn", title: `${v.fullName || "A member"} requested verification`, detail: v.email || undefined, at: ts(v.updatedAt), uid: v.uid, to: "verifications" });
+    }
+    return items.filter((i) => Number.isFinite(i.at)).sort((a, b) => b.at - a.at).slice(0, 12);
+  }, [profiles, reports, feedback, appeals, payments, verifications, nameOf]);
+
+  const now = Date.now();
+  const premiumCount = profiles.filter((p) => p.planTier !== "free").length;
+  const weekCount = profiles.filter((p) => now - ts(p.createdAt) < 7 * DAY_MS).length;
+  const activeWeek = profiles.filter((p) => p.lastSeenAt && now - ts(p.lastSeenAt) < 7 * DAY_MS).length;
+  const perMatch = stats && stats.matches > 0 ? Math.round((stats.messages / stats.matches) * 10) / 10 : null;
+
+  const cards: { label: string; value: number; icon: LucideIcon; tone: Tone; hint?: string; to?: Tab }[] = [
+    { label: t("statUsers"), value: stats?.users ?? 0, icon: Users, tone: "neutral", hint: `${premiumCount} premium`, to: "users" },
+    { label: t("statNewToday"), value: stats?.newToday ?? 0, icon: UserPlus, tone: "info", hint: `${weekCount} this week` },
+    { label: t("statMatches"), value: stats?.matches ?? 0, icon: Heart, tone: "gold", hint: `${activeWeek} active this week` },
+    { label: t("statMessages"), value: stats?.messages ?? 0, icon: MessageSquare, tone: "violet", hint: perMatch !== null ? `${perMatch} per match` : "no matches yet" },
+    { label: t("statOpenReports"), value: stats?.openReports ?? 0, icon: Flag, tone: "warn", hint: `${reports.length} filed all-time`, to: "reports" },
+    { label: t("statOpenFeedback"), value: stats?.openFeedback ?? 0, icon: Inbox, tone: "ok", hint: `${stats?.totalFeedback ?? feedback.length} total`, to: "feedback" },
   ];
+
   const queues: { tab: Tab; label: string; icon: LucideIcon; count: number; tone: Tone }[] = [
     { tab: "verifications", label: t("verifications"), icon: ShieldCheck, count: counts.verifications, tone: "warn" },
     { tab: "reports", label: t("reports"), icon: Flag, count: counts.reports, tone: "danger" },
     { tab: "appeals", label: t("appeals"), icon: Gavel, count: counts.appeals, tone: "info" },
     { tab: "feedback", label: t("feedback"), icon: MessageSquare, count: counts.feedback, tone: "ok" },
   ];
+  const openQueues = queues.filter((q) => q.count > 0);
+  const openTotal = openQueues.reduce((s, q) => s + q.count, 0);
+
+  const newestMembers = useMemo(
+    () => newestBy(profiles, (p) => ts(p.createdAt), 6).filter((p) => Number.isFinite(ts(p.createdAt))),
+    [profiles],
+  );
+
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
+    <div className="space-y-3 lg:space-y-4">
+      {/* Attention — the one thing an admin needs before reading any number. */}
+      {openTotal > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 border border-amber-500/25 bg-amber-500/[0.07] px-3.5 py-3 sm:px-4">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-amber-500/25 bg-amber-500/10 text-amber-700">
+            <ShieldAlert size={15} strokeWidth={2.1} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11.5px] font-bold text-primary">
+              {openTotal} {openTotal === 1 ? "item is" : "items are"} waiting for a decision
+            </p>
+            <p className="mt-0.5 truncate text-[10px] text-primary-muted">
+              {openQueues.map((q) => `${q.count} ${q.label.toLowerCase()}`).join(" · ")}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {openQueues.slice(0, 3).map((q) => (
+              <Btn key={q.tab} size="xs" variant="secondary" icon={<q.icon size={11} />} onClick={() => onNavigate?.(q.tab)}>
+                {q.label}
+              </Btn>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 border border-emerald-500/20 bg-emerald-500/[0.06] px-3.5 py-3 sm:px-4">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-emerald-500/20 bg-emerald-500/10 text-emerald-700">
+            <CheckCircle2 size={15} strokeWidth={2.1} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11.5px] font-bold text-primary">Every queue is clear</p>
+            <p className="mt-0.5 text-[10px] text-primary-muted">No verifications, reports, appeals or feedback need a decision.</p>
+          </div>
+          <span className="shrink-0 text-[10px] font-medium text-primary-muted">
+            {stats?.newToday ?? 0} {stats?.newToday === 1 ? "signup" : "signups"} today
+          </span>
+        </div>
+      )}
+
+      <div className="admin-stagger grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
         {cards.map((c) => (
           <StatTile
             key={c.label}
@@ -1052,31 +1392,129 @@ function DashboardTab({ stats, t, counts, onNavigate }: {
             value={c.value}
             icon={c.icon}
             tone={c.tone}
+            hint={c.hint}
             onClick={c.to && onNavigate ? () => onNavigate(c.to as Tab) : undefined}
           />
         ))}
       </div>
 
-      <Panel title="Moderation queues" icon={ShieldCheck}>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <Panel
+        title="Moderation queues"
+        icon={ShieldCheck}
+        hint={openTotal > 0 ? `${openTotal} awaiting review` : "nothing awaiting review"}
+        tone={openTotal > 0 ? "warn" : "ok"}
+        bodyClassName="p-3 sm:p-3.5"
+      >
+        <div className="admin-stagger grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {queues.map((q) => (
             <button
               key={q.tab}
               onClick={() => onNavigate?.(q.tab)}
-              className="group flex items-center gap-2.5 border border-black/[0.08] bg-surface px-3 py-2.5 text-left transition-colors hover:border-black/20 hover:bg-black/[0.02]"
+              className={`group ${CARD} ${CARD_HOVER} relative flex items-center gap-3 overflow-hidden py-3 pl-4 pr-3.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
             >
-              <span className={`flex h-7 w-7 shrink-0 items-center justify-center border ${TONE_CLASS[q.tone]}`}>
-                <q.icon size={13} />
+              <span className={`absolute inset-y-0 left-0 w-[3px] ${TONE_DOT[q.tone]} ${q.count > 0 ? "" : "opacity-20"}`} />
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center border ${TONE_CLASS[q.tone]}`}>
+                <q.icon size={15} strokeWidth={2.1} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11.5px] font-semibold text-primary">{q.label}</span>
-                <span className="block text-[10px] text-primary-muted">{q.count} open</span>
+                <span className="block truncate text-[11.5px] font-bold text-primary">{q.label}</span>
+                <span className="mt-0.5 block truncate text-[10px] text-primary-muted">
+                  {q.count > 0 ? `${q.count} waiting` : "All clear"}
+                </span>
               </span>
-              <ChevronRight size={14} className="shrink-0 text-primary/25 transition-transform group-hover:translate-x-0.5 group-hover:text-primary/60" />
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className={`text-[20px] font-bold leading-none tabular-nums ${q.count > 0 ? "text-primary" : "text-primary/25"}`}>{q.count}</span>
+                <ChevronRight size={13} className="text-primary/25 transition-transform group-hover:translate-x-0.5 group-hover:text-primary/60" />
+              </span>
             </button>
           ))}
         </div>
       </Panel>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
+        <div className="lg:col-span-2">
+          <Panel
+            title="Recent activity"
+            icon={Activity}
+            hint="Signups, reports, payments & feedback"
+            action={
+              <span className="shrink-0 border border-black/[0.06] bg-surface-muted px-1.5 py-[3px] text-[9px] font-bold uppercase tracking-[0.1em] text-primary-muted tabular-nums">
+                {feed.length}
+              </span>
+            }
+            bodyClassName="p-0"
+          >
+            {feed.length === 0 ? (
+              <p className="px-4 py-12 text-center text-[11px] text-primary-muted">
+                Nothing has happened yet — the timeline fills up as soon as members start joining.
+              </p>
+            ) : (
+              <ul className="divide-y divide-black/[0.05]">
+                {feed.map((f) => (
+                  <li key={f.id}>
+                    <button
+                      onClick={() => (f.uid && onOpenDetail ? onOpenDetail(f.uid) : f.to && onNavigate?.(f.to))}
+                      className="flex w-full items-start gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-black/[0.02] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:px-4"
+                    >
+                      <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border ${TONE_CLASS[f.tone]}`}>
+                        <f.icon size={12.5} strokeWidth={2.2} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[11.5px] font-semibold text-primary">{f.title}</span>
+                        {f.detail && <span className="mt-0.5 block truncate text-[10.5px] text-primary-muted">{f.detail}</span>}
+                      </span>
+                      <span className="shrink-0 pt-0.5 text-right">
+                        <span className="block text-[10px] font-medium tabular-nums text-primary-muted">{relTime(f.at)}</span>
+                        <span className="mt-0.5 hidden text-[9px] uppercase tracking-[0.1em] text-primary/30 sm:block">
+                          {new Date(f.at).toLocaleDateString()}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+
+        <Panel
+          title="Newest members"
+          icon={UserCheck}
+          hint="Latest signups"
+          action={
+            onNavigate && (
+              <Btn size="xs" variant="ghost" icon={<ArrowUpRight size={11} />} onClick={() => onNavigate("users")}>
+                All
+              </Btn>
+            )
+          }
+          bodyClassName="p-2"
+        >
+          {newestMembers.length === 0 ? (
+            <p className="px-2 py-10 text-center text-[11px] text-primary-muted">No member rows loaded yet.</p>
+          ) : (
+            <div className="space-y-0.5">
+              {newestMembers.map((p) => (
+                <button
+                  key={p.uid}
+                  onClick={() => (onOpenDetail ? onOpenDetail(p.uid) : onNavigate?.("users"))}
+                  className="flex w-full items-center gap-2.5 border border-transparent px-2 py-2 text-left transition-colors hover:border-black/[0.08] hover:bg-black/[0.02] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Avatar size="sm" src={p.photos?.[0]} name={p.fullName} ring />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[11.5px] font-semibold text-primary">{p.fullName || "Unnamed"}</span>
+                    <span className="block truncate text-[10px] text-primary-muted">{p.email || p.uid}</span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <Chip tone={p.planTier !== "free" ? "gold" : "neutral"}>{p.planTier}</Chip>
+                    <span className="text-[9.5px] tabular-nums text-primary-muted">{relTime(ts(p.createdAt))}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }
@@ -1128,7 +1566,7 @@ function StorageMeter({ icon: Icon, label, used, limit, detail, tracked }: {
       </div>
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
         <div
-          className={`h-full rounded-full ${barColor}`}
+          className={`h-full rounded-full transition-[width,background-color] duration-700 ease-out ${barColor}`}
           style={{ width: `${used !== null && used > 0 ? Math.max(2, Math.round(pct * 10) / 10) : 0}%` }}
         />
       </div>
@@ -1234,11 +1672,11 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
                 title={`${fmtDayShort(d.day)} · ${d.total} requests${d.errors ? ` · ${d.errors} errors` : ""}`}
               >
                 <div
-                  className="w-full bg-sky-500/70 transition-colors group-hover:bg-sky-600"
+                  className="w-full bg-sky-500/70 transition-[height,background-color] duration-500 ease-out group-hover:bg-sky-600"
                   style={{ height: `${Math.max(d.total > 0 ? 4 : 1, Math.round((d.total / maxDaily) * 100))}%` }}
                 />
                 {d.errors > 0 && (
-                  <div className="absolute bottom-0 w-full bg-rose-500" style={{ height: `${Math.max(3, Math.round((d.errors / maxDaily) * 100))}%` }} />
+                  <div className="absolute bottom-0 w-full bg-rose-500 transition-[height] duration-500 ease-out" style={{ height: `${Math.max(3, Math.round((d.errors / maxDaily) * 100))}%` }} />
                 )}
               </div>
             ))}
@@ -1255,7 +1693,7 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
           <div className="flex h-14 items-end gap-[2px]">
             {traffic.hourly.map((h, i) => (
               <div key={`${h.hour}-${i}`} className="flex h-full min-w-0 flex-1 items-end" title={`${h.hour}:00 · ${h.total} requests`}>
-                <div className="w-full bg-violet-500/70" style={{ height: `${Math.max(h.total > 0 ? 5 : 1, Math.round((h.total / maxHourly) * 100))}%` }} />
+                <div className="w-full bg-violet-500/70 transition-[height] duration-500 ease-out" style={{ height: `${Math.max(h.total > 0 ? 5 : 1, Math.round((h.total / maxHourly) * 100))}%` }} />
               </div>
             ))}
           </div>
@@ -1291,7 +1729,7 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
                   <div key={cls} className="flex items-center gap-2 text-[10.5px]">
                     <Chip tone={tone}>{cls}</Chip>
                     <div className="h-1.5 min-w-0 flex-1 bg-black/[0.05]">
-                      <div className={`h-full ${bar}`} style={{ width: `${pct}%` }} />
+                      <div className={`h-full transition-[width] duration-700 ease-out ${bar}`} style={{ width: `${pct}%` }} />
                     </div>
                     <span className="w-14 text-right font-semibold tabular-nums text-primary">{fmtNum(v)}</span>
                   </div>
@@ -1506,7 +1944,7 @@ function FeedbackTab({ feedback, busyId, onStatus, t, canModerate }: {
         <EmptyState icon={<MessageSquare size={20} />} label={t("noFeedback")} hint="User feedback and suggestions arrive here." />
       ) : (
         feedback.map((f) => (
-          <div key={f.id} className="border border-black/[0.06] bg-surface p-3.5">
+          <div key={f.id} className={`${CARD} ${CARD_HOVER} border-l-[3px] ${statusAccent(f.status)} p-3.5`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1523,7 +1961,12 @@ function FeedbackTab({ feedback, busyId, onStatus, t, canModerate }: {
                     <span className="font-semibold">{t("yourReply")}:</span> {f.admin_reply}
                   </p>
                 )}
-                <p className="mt-1.5 text-[10px] text-primary-muted">{new Date(f.created_at).toLocaleString()} · {f.email || (f.uid || "").slice(0, 8)}</p>
+                <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] text-primary-muted">
+                  <Clock size={10} className="text-primary/30" />
+                  {new Date(f.created_at).toLocaleString()}
+                  <span className="text-primary/20">·</span>
+                  {f.email || (f.uid || "").slice(0, 8)}
+                </p>
               </div>
               {canModerate && f.status === "open" && (
                 <div className="flex flex-wrap gap-1.5">
@@ -1595,7 +2038,7 @@ function AppealsTab({ appeals, busyId, onStatus, t, canModerate }: {
         <EmptyState icon={<Gavel size={20} />} label={t("noAppeals")} hint="Ban appeals from users will appear here." />
       ) : (
         appeals.map((a) => (
-          <div key={a.id} className="border border-black/[0.06] bg-surface p-3.5">
+          <div key={a.id} className={`${CARD} ${CARD_HOVER} border-l-[3px] ${statusAccent(a.status)} p-3.5`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1620,7 +2063,10 @@ function AppealsTab({ appeals, busyId, onStatus, t, canModerate }: {
                     <span className="font-semibold text-primary/70">{t("action")}</span> {a.action}
                   </p>
                 )}
-                <p className="mt-1.5 text-[10px] text-primary-muted">{new Date(a.created_at).toLocaleString()}</p>
+                <p className="mt-2 flex items-center gap-1.5 text-[10px] text-primary-muted">
+                  <Clock size={10} className="text-primary/30" />
+                  {new Date(a.created_at).toLocaleString()}
+                </p>
               </div>
               {canModerate && a.status === "open" && (
                 <div className="flex flex-wrap gap-1.5">
@@ -1697,7 +2143,7 @@ interface AdminEmailLogEntry {
 }
 
 function EmailTab({ profiles, user, t }: {
-  profiles: UserProfile[]; user: { uid: string; getIdToken?: () => Promise<string> };
+  profiles: UserProfile[]; user: { uid: string; getIdToken: () => Promise<string> };
   t: (key: string, values?: Record<string, string | number | Date>) => string;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -1715,7 +2161,7 @@ function EmailTab({ profiles, user, t }: {
   const loadBroadcasts = useCallback(async () => {
     try {
       const res = await fetch(getApiUrl("/api/admin/email-log"), {
-        headers: { Authorization: `Bearer ${await user.getIdToken?.() || ""}` },
+        headers: { Authorization: `Bearer ${await user.getIdToken()}` },
       });
       if (res.ok) {
         const data = (await res.json()) as { emails?: AdminEmailLogEntry[] };
@@ -1825,7 +2271,7 @@ function EmailTab({ profiles, user, t }: {
     try {
       const res = await fetch(getApiUrl("/api/admin/email"), {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken?.() || ""}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
         body: JSON.stringify({
           uids: [...selected],
           emails: parsedCustom.length > 0 ? parsedCustom : undefined,
@@ -2008,8 +2454,8 @@ function EmailTab({ profiles, user, t }: {
         </Panel>
       </div>
 
-      {/* Right: compose */}
-      <div className="xl:col-span-5">
+      {/* Right: compose — stays in view while the recipient list scrolls. */}
+      <div className="xl:sticky xl:top-4 xl:col-span-5 xl:self-start">
         <Panel title="Compose broadcast" icon={Mail} bodyClassName="space-y-3 p-3.5">
           <p className="-mt-0.5 text-[10.5px] leading-relaxed text-primary-muted">
             Delivered individually in private batches (Resend API).
@@ -2233,7 +2679,7 @@ function TeamTab({ profiles, t, selfUid }: {
             { role: "manager", desc: "Moderation only: verifications, reports, appeals, feedback and bans." },
             { role: "viewer", desc: "Read-only: can view every queue and profile but cannot act." },
           ].map((r) => (
-            <div key={r.role} className="border border-black/[0.06] bg-surface-muted/50 p-3">
+            <div key={r.role} className="group border border-black/[0.06] bg-surface-muted/50 p-3 transition-[border-color,background-color] hover:border-black/[0.14] hover:bg-surface">
               <Chip tone={roleTone(r.role)}>{r.role}</Chip>
               <p className="mt-2 text-[10.5px] leading-relaxed text-primary-muted">{r.desc}</p>
             </div>
@@ -2244,8 +2690,8 @@ function TeamTab({ profiles, t, selfUid }: {
       <Panel title={`Team members (${(team?.owners.length ?? 0) + (team?.members.length ?? 0)})`} icon={Users} bodyClassName="">
         {loading ? (
           <div className="space-y-2 p-3.5">
-            <div className="h-12 animate-pulse border border-black/[0.06] bg-surface-muted/60" />
-            <div className="h-12 animate-pulse border border-black/[0.06] bg-surface-muted/60" />
+            <div className="admin-skeleton h-12 border border-black/[0.06]" />
+            <div className="admin-skeleton h-12 border border-black/[0.06]" />
           </div>
         ) : (
           <div className="divide-y divide-black/[0.04]">
@@ -2353,6 +2799,20 @@ function UserDetailModal({
 }) {
   const [copiedUid, setCopiedUid] = useState(false);
 
+  // The report card behaves like a real dialog: Escape closes it, the page
+  // behind stays put, and a click on the dimmed area dismisses it.
+  useEffect(() => {
+    if (!detailUid) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [detailUid, onClose]);
+
   if (!detailUid) return null;
   const p = detail?.profile;
   const fmt = (s: string | null | undefined) => (s ? new Date(s).toLocaleString() : "—");
@@ -2366,11 +2826,19 @@ function UserDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-6">
-      <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto border border-black/[0.08] bg-surface shadow-2xl">
+    <div
+      className="admin-fade fixed inset-0 z-[80] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-6"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("userDetail")}
+        className="admin-pop max-h-[92vh] w-full max-w-4xl overflow-y-auto border border-black/[0.08] bg-surface shadow-[0_40px_90px_-40px_rgba(26,26,26,0.55)]"
+      >
         <div className="sticky top-0 z-10 border-b border-black/[0.06] bg-surface/95 backdrop-blur-xl">
           <div className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
-            <Avatar size="lg" src={p?.photos?.[0]} name={p?.fullName} />
+            <Avatar size="lg" src={p?.photos?.[0]} name={p?.fullName} ring />
             <div className="min-w-0 flex-1">
               <p className="truncate font-serif text-[15px] font-bold tracking-tight text-primary">{p?.fullName || detailUid}</p>
               <p className="truncate text-[10.5px] text-primary-muted">{p?.email || (detailUid || "").slice(0, 14)}</p>
@@ -2382,7 +2850,11 @@ function UserDetailModal({
                 </div>
               )}
             </div>
-            <button onClick={onClose} className="flex h-8 w-8 shrink-0 items-center justify-center text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary" aria-label={t("cancel")}>
+            <button
+              onClick={onClose}
+              className="flex h-8 w-8 shrink-0 items-center justify-center border border-transparent text-primary-muted transition-[background-color,border-color,color,transform] hover:border-black/[0.08] hover:bg-black/[0.04] hover:text-primary active:scale-[0.96]"
+              aria-label={t("cancel")}
+            >
               <X size={16} />
             </button>
           </div>
@@ -2433,8 +2905,8 @@ function UserDetailModal({
 
         {loading ? (
           <div className="space-y-3 p-4 sm:p-5">
-            <div className="h-24 animate-pulse border border-black/[0.06] bg-surface" />
-            <div className="h-48 animate-pulse border border-black/[0.06] bg-surface" />
+            <div className="admin-skeleton h-24 border border-black/[0.06]" />
+            <div className="admin-skeleton h-48 border border-black/[0.06]" />
           </div>
         ) : !p ? (
           <p className="px-4 py-10 text-center text-[11px] text-rose-600">{t("loadError", { message: "profile not found" })}</p>
@@ -2497,93 +2969,99 @@ function UserDetailModal({
             </Panel>
 
             {/* Stats */}
-            {detail && (
-              <Panel title={t("activityHistory")} bodyClassName="p-3.5">
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                  {[
-                    { label: t("statSwipes"), value: detail.stats.swipesGiven },
-                    { label: t("statLikesRecv"), value: detail.stats.likesReceived },
-                    { label: t("statViewsRecv"), value: detail.stats.viewsReceived },
-                    { label: t("statMatches"), value: detail.stats.matches },
-                    { label: t("statCompliments"), value: detail.stats.compliments },
-                    { label: t("statReportsAgainst"), value: detail.stats.reportsAgainst },
-                    { label: t("statFeedback"), value: detail.stats.feedbackCount },
-                    { label: t("statPayments"), value: detail.stats.paymentsCount },
-                    { label: t("statAppeals"), value: detail.stats.appealsCount },
-                    { label: t("statMessages"), value: detail.stats.messagesSent },
-                    { label: t("statLogins"), value: detail.stats.logins },
-                  ].map((s) => (
-                    <div key={s.label} className="border border-black/[0.06] bg-surface-muted/60 px-2 py-2.5 text-center">
-                      <p className="text-sm font-bold leading-none tabular-nums text-primary">{s.value}</p>
-                      <p className="mt-1 text-[8.5px] font-semibold uppercase leading-tight tracking-wider text-primary-muted">{s.label}</p>
-                    </div>
-                  ))}
-                </div>
-              </Panel>
-            )}
+            {detail?.stats && (() => {
+              const stats = detail.stats;
+              return (
+                <Panel title={t("activityHistory")} bodyClassName="p-3.5">
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                    {[
+                      { label: t("statSwipes"), value: stats.swipesGiven },
+                      { label: t("statLikesRecv"), value: stats.likesReceived },
+                      { label: t("statViewsRecv"), value: stats.viewsReceived },
+                      { label: t("statMatches"), value: stats.matches },
+                      { label: t("statCompliments"), value: stats.compliments },
+                      { label: t("statReportsAgainst"), value: stats.reportsAgainst },
+                      { label: t("statFeedback"), value: stats.feedbackCount },
+                      { label: t("statPayments"), value: stats.paymentsCount },
+                      { label: t("statAppeals"), value: stats.appealsCount },
+                      { label: t("statMessages"), value: stats.messagesSent },
+                      { label: t("statLogins"), value: stats.logins },
+                    ].map((s) => (
+                      <div key={s.label} className="border border-black/[0.06] bg-surface-muted/60 px-2 py-2.5 text-center">
+                        <p className="text-sm font-bold leading-none tabular-nums text-primary">{s.value}</p>
+                        <p className="mt-1 text-[8.5px] font-semibold uppercase leading-tight tracking-wider text-primary-muted">{s.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                </Panel>
+              );
+            })()}
 
             {/* Recent history */}
-            {detail && (
-              <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-                <Hist title={t("histSwipes")} empty={t("noHistory")}>
-                  {detail.recent.swipes.map((s, i) => (
-                    <Line key={i}>{s.action} → {(s.target_uid || "").slice(0, 8)} · {fmt(s.created_at)}</Line>
-                  ))}
-                </Hist>
-                <Hist title={t("histLikes")} empty={t("noHistory")}>
-                  {detail.recent.likes.map((l, i) => (
-                    <Line key={i}>{l.is_super_like ? "Super like" : "Like"} from {(l.from_uid || "").slice(0, 8)} · {fmt(l.created_at)}</Line>
-                  ))}
-                </Hist>
-                <Hist title={t("histViews")} empty={t("noHistory")}>
-                  {detail.recent.views.map((v, i) => (
-                    <Line key={i}>{(v.viewer_uid || "").slice(0, 8)} · {fmt(v.viewed_at)}</Line>
-                  ))}
-                </Hist>
-                <Hist title={t("histMatches")} empty={t("noHistory")}>
-                  {detail.recent.matches.map((m, i) => {
-                    let users = "?";
-                    try {
-                      const arr = JSON.parse(m.users || "[]");
-                      users = Array.isArray(arr) ? arr.map((u: string) => (u || "").slice(0, 8)).join(" ↔ ") : m.users;
-                    } catch { users = m.users; }
-                    return <Line key={i}>{users} · {fmt(m.created_at)}</Line>;
-                  })}
-                </Hist>
-                <Hist title={t("histCompliments")} empty={t("noHistory")}>
-                  {detail.recent.compliments.map((c, i) => (
-                    <Line key={i}>
-                      <span className="font-semibold">{c.from_uid === p.uid ? t("sent") : t("received")}</span>{(c.from_uid === p.uid ? ` → ${(c.to_uid || "").slice(0, 8)}` : ` ← ${(c.from_uid || "").slice(0, 8)}`)} · “{c.text}” · {fmt(c.created_at)}
-                    </Line>
-                  ))}
-                </Hist>
-                <Hist title={t("histReports")} empty={t("noHistory")}>
-                  {detail.recent.reports.map((r, i) => (
-                    <Line key={i}>{r.reason} ({r.status}) · {(r.reporter_uid || "").slice(0, 8)} · {fmt(r.created_at)}</Line>
-                  ))}
-                </Hist>
-                <Hist title={t("histFeedback")} empty={t("noHistory")}>
-                  {detail.recent.feedback.map((f, i) => (
-                    <Line key={i}>{f.subject || "—"} ({f.status}) · {fmt(f.created_at)}</Line>
-                  ))}
-                </Hist>
-                <Hist title={t("histPayments")} empty={t("noHistory")}>
-                  {detail.recent.payments.map((pa, i) => (
-                    <Line key={i}>{pa.plan_id || pa.plan_name || "—"} · ₹{(pa.amount / 100).toLocaleString("en-IN")} ({pa.status}) · {fmt(pa.paid_at || pa.created_at)}</Line>
-                  ))}
-                </Hist>
-                <Hist title={t("histAppeals")} empty={t("noHistory")}>
-                  {detail.recent.appeals.map((a, i) => (
-                    <Line key={i}>{a.reason} ({a.status}) · {fmt(a.created_at)}</Line>
-                  ))}
-                </Hist>
-                <Hist title={t("histMessages")} empty={t("noHistory")}>
-                  {detail.recent.messages.map((m, i) => (
-                    <Line key={i}>{fmt(m.timestamp)}</Line>
-                  ))}
-                </Hist>
-              </div>
-            )}
+            {detail?.recent && (() => {
+              const recent = detail.recent;
+              return (
+                <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+                  <Hist title={t("histSwipes")} empty={t("noHistory")}>
+                    {recent.swipes.map((s, i) => (
+                      <Line key={i}>{s.action} → {(s.target_uid || "").slice(0, 8)} · {fmt(s.created_at)}</Line>
+                    ))}
+                  </Hist>
+                  <Hist title={t("histLikes")} empty={t("noHistory")}>
+                    {recent.likes.map((l, i) => (
+                      <Line key={i}>{l.is_super_like ? "Super like" : "Like"} from {(l.from_uid || "").slice(0, 8)} · {fmt(l.created_at)}</Line>
+                    ))}
+                  </Hist>
+                  <Hist title={t("histViews")} empty={t("noHistory")}>
+                    {recent.views.map((v, i) => (
+                      <Line key={i}>{(v.viewer_uid || "").slice(0, 8)} · {fmt(v.viewed_at)}</Line>
+                    ))}
+                  </Hist>
+                  <Hist title={t("histMatches")} empty={t("noHistory")}>
+                    {recent.matches.map((m, i) => {
+                      let users = "?";
+                      try {
+                        const arr = JSON.parse(m.users || "[]");
+                        users = Array.isArray(arr) ? arr.map((u: string) => (u || "").slice(0, 8)).join(" ↔ ") : m.users;
+                      } catch { users = m.users; }
+                      return <Line key={i}>{users} · {fmt(m.created_at)}</Line>;
+                    })}
+                  </Hist>
+                  <Hist title={t("histCompliments")} empty={t("noHistory")}>
+                    {recent.compliments.map((c, i) => (
+                      <Line key={i}>
+                        <span className="font-semibold">{c.from_uid === p.uid ? t("sent") : t("received")}</span>{(c.from_uid === p.uid ? ` → ${(c.to_uid || "").slice(0, 8)}` : ` ← ${(c.from_uid || "").slice(0, 8)}`)} · “{c.text}” · {fmt(c.created_at)}
+                      </Line>
+                    ))}
+                  </Hist>
+                  <Hist title={t("histReports")} empty={t("noHistory")}>
+                    {recent.reports.map((r, i) => (
+                      <Line key={i}>{r.reason} ({r.status}) · {(r.reporter_uid || "").slice(0, 8)} · {fmt(r.created_at)}</Line>
+                    ))}
+                  </Hist>
+                  <Hist title={t("histFeedback")} empty={t("noHistory")}>
+                    {recent.feedback.map((f, i) => (
+                      <Line key={i}>{f.subject || "—"} ({f.status}) · {fmt(f.created_at)}</Line>
+                    ))}
+                  </Hist>
+                  <Hist title={t("histPayments")} empty={t("noHistory")}>
+                    {recent.payments.map((pa, i) => (
+                      <Line key={i}>{pa.plan_id || pa.plan_name || "—"} · ₹{(pa.amount / 100).toLocaleString("en-IN")} ({pa.status}) · {fmt(pa.paid_at || pa.created_at)}</Line>
+                    ))}
+                  </Hist>
+                  <Hist title={t("histAppeals")} empty={t("noHistory")}>
+                    {recent.appeals.map((a, i) => (
+                      <Line key={i}>{a.reason} ({a.status}) · {fmt(a.created_at)}</Line>
+                    ))}
+                  </Hist>
+                  <Hist title={t("histMessages")} empty={t("noHistory")}>
+                    {recent.messages.map((m, i) => (
+                      <Line key={i}>{fmt(m.timestamp)}</Line>
+                    ))}
+                  </Hist>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
