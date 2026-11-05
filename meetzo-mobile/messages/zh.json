@@ -447,7 +447,10 @@
     "storeBilling": "通过 Google Play / App Store 安全结算。",
     "restorePurchases": "恢复购买",
     "manageSubscription": "管理订阅",
-    "storePending": "已收到购买，激活可能需要片刻。"
+    "storePending": "已收到购买，激活可能需要片刻。",
+    "storeNotReady": "Meetzo 启用 Google Play 付款后即可购买。",
+    "billedByRazorpay": "Razorpay 已验证",
+    "billedByGooglePlay": "由 Google Play 计费"
   },
   "auth": {
     "meetSomeone": "遇见一个人",

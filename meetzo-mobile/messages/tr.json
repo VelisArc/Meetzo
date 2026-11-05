@@ -447,7 +447,10 @@
     "storeBilling": "Google Play / App Store üzerinden güvenli ödeme.",
     "restorePurchases": "Satın alımları geri yükle",
     "manageSubscription": "Aboneliği yönet",
-    "storePending": "Satın alma alındı. Etkinleşmesi biraz sürebilir."
+    "storePending": "Satın alma alındı. Etkinleşmesi biraz sürebilir.",
+    "storeNotReady": "Meetzo için Google Play faturalandırması açılır açılmaz satın alma mümkün olacak.",
+    "billedByRazorpay": "Razorpay doğrulandı",
+    "billedByGooglePlay": "Google Play tarafından faturalandırılır"
   },
   "auth": {
     "meetSomeone": "Biriyle tanış",

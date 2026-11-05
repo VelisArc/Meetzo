@@ -447,7 +447,10 @@
     "storeBilling": "Google Play / App Store کے ذریعے محفوظ بلنگ۔",
     "restorePurchases": "خریداریاں بحال کریں",
     "manageSubscription": "رکنیت کا انتظام کریں",
-    "storePending": "خریداری موصول ہو گئی۔ فعال ہونے میں کچھ وقت لگ سکتا ہے۔"
+    "storePending": "خریداری موصول ہو گئی۔ فعال ہونے میں کچھ وقت لگ سکتا ہے۔",
+    "storeNotReady": "Meetzo پر Google Play بلنگ شروع ہوتے ہی خریداری شروع ہو جائے گی۔",
+    "billedByRazorpay": "Razorpay تصدیق شدہ",
+    "billedByGooglePlay": "Google Play سے بل"
   },
   "auth": {
     "meetSomeone": "کسی سے ملیں",

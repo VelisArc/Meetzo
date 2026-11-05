@@ -447,7 +447,10 @@
     "storeBilling": "Sichere Abrechnung über Google Play / App Store.",
     "restorePurchases": "Käufe wiederherstellen",
     "manageSubscription": "Abonnement verwalten",
-    "storePending": "Kauf erhalten. Die Aktivierung kann einen Moment dauern."
+    "storePending": "Kauf erhalten. Die Aktivierung kann einen Moment dauern.",
+    "storeNotReady": "Käufe sind möglich, sobald die Google-Play-Abrechnung für Meetzo aktiv ist.",
+    "billedByRazorpay": "Razorpay verifiziert",
+    "billedByGooglePlay": "Abrechnung über Google Play"
   },
   "auth": {
     "meetSomeone": "Lern jemanden kennen",

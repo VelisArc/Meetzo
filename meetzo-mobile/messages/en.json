@@ -447,7 +447,10 @@
     "storeBilling": "Secure billing through Google Play / App Store.",
     "restorePurchases": "Restore purchases",
     "manageSubscription": "Manage subscription",
-    "storePending": "Purchase received. It may take a moment to activate."
+    "storePending": "Purchase received. It may take a moment to activate.",
+    "storeNotReady": "Purchases open as soon as Google Play billing is live for Meetzo.",
+    "billedByRazorpay": "Razorpay Verified",
+    "billedByGooglePlay": "Billed by Google Play"
   },
   "auth": {
     "meetSomeone": "Meet someone",

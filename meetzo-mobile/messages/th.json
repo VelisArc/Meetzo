@@ -447,7 +447,10 @@
     "storeBilling": "ชำระเงินอย่างปลอดภัยผ่าน Google Play / App Store",
     "restorePurchases": "กู้คืนการซื้อ",
     "manageSubscription": "จัดการการสมัครสมาชิก",
-    "storePending": "ได้รับการซื้อแล้ว อาจใช้เวลาสักครู่ในการเปิดใช้งาน"
+    "storePending": "ได้รับการซื้อแล้ว อาจใช้เวลาสักครู่ในการเปิดใช้งาน",
+    "storeNotReady": "การซื้อจะเปิดทันทีที่ระบบเรียกเก็บเงินของ Google Play ใช้งานได้ใน Meetzo",
+    "billedByRazorpay": "Razorpay ตรวจสอบแล้ว",
+    "billedByGooglePlay": "เรียกเก็บโดย Google Play"
   },
   "auth": {
     "meetSomeone": "พบกับใครสักคน",

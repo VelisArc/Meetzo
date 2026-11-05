@@ -447,7 +447,10 @@
     "storeBilling": "فوترة آمنة عبر Google Play / متجر التطبيقات.",
     "restorePurchases": "استعادة المشتريات",
     "manageSubscription": "إدارة الاشتراك",
-    "storePending": "تم استلام الشراء. قد يستغرق التفعيل لحظة."
+    "storePending": "تم استلام الشراء. قد يستغرق التفعيل لحظة.",
+    "storeNotReady": "تفتح عمليات الشراء بمجرد تفعيل الفوترة عبر Google Play لتطبيق Meetzo.",
+    "billedByRazorpay": "Razorpay موثّق",
+    "billedByGooglePlay": "الفوترة عبر Google Play"
   },
   "auth": {
     "meetSomeone": "قابل شخصًا",

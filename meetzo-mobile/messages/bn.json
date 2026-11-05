@@ -447,7 +447,10 @@
     "storeBilling": "Google Play / App Store-এর মাধ্যমে নিরাপদ বিলিং।",
     "restorePurchases": "কেনাকাটা পুনরুদ্ধার করুন",
     "manageSubscription": "সাবস্ক্রিপশন পরিচালনা করুন",
-    "storePending": "ক্রয় পাওয়া গেছে। সক্রিয় হতে কিছু সময় লাগতে পারে।"
+    "storePending": "ক্রয় পাওয়া গেছে। সক্রিয় হতে কিছু সময় লাগতে পারে।",
+    "storeNotReady": "Meetzo-তে Google Play বিলিং চালু হওয়ামাত্র কেনা শুরু হবে।",
+    "billedByRazorpay": "Razorpay যাচাইকৃত",
+    "billedByGooglePlay": "Google Play দ্বারে বিল"
   },
   "auth": {
     "meetSomeone": "কারো সাথে দেখা করুন",

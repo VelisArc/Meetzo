@@ -447,7 +447,10 @@
     "storeBilling": "Google Play / App Store வழியாக பாதுகாப்பான பில்லிங்.",
     "restorePurchases": "வாங்குதல்களை மீட்டமை",
     "manageSubscription": "சந்தாவை நிர்வகிக்கவும்",
-    "storePending": "வாங்குதல் பெறப்பட்டது. செயல்படுத்த சிறிது நேரம் ஆகலாம்."
+    "storePending": "வாங்குதல் பெறப்பட்டது. செயல்படுத்த சிறிது நேரம் ஆகலாம்.",
+    "storeNotReady": "Meetzo-க்கு Google Play பில்லிங் இயங்கத் தொடங்கியவுடன் வாங்கலாம்.",
+    "billedByRazorpay": "Razorpay சரிபார்க்கப்பட்டது",
+    "billedByGooglePlay": "Google Play விளக்கம்"
   },
   "auth": {
     "meetSomeone": "ஒருவரைச் சந்திக்கவும்",

@@ -2,6 +2,23 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.22.2] - 2026-11-05
+
+### 💳 The Android app stops taking money through Razorpay
+
+Google does not allow a digital good sold inside an Android app to be billed by
+anything except Play Billing. The app was doing exactly that: `iap.ts` and the
+premium page decided on one condition — *native platform **and** a compiled
+`NEXT_PUBLIC_REVENUECAT_ANDROID_KEY`* — and the key line in `meetzo-mobile/.env`
+was commented out, so every build fell through to the Razorpay checkout while the
+trust badge underneath said "Razorpay Verified".
+
+- The condition is now the **platform**, not the key. On a native shell the Razorpay branch is unreachable: subscriptions and packs go to `purchaseNativePlan`, and restore/manage are store calls too. Web keeps Razorpay, which is where it belongs — Play cannot bill a browser.
+- No key, or a configure that fails, is reported as what it is: "Purchases open as soon as Google Play billing is live for Meetzo." Previously a missing key meant a silent Razorpay sheet, and a failed configure meant "Payment failed" — which blamed the user's card for our unconfigured app.
+- The badge reads "Billed by Google Play" on native and "Razorpay Verified" on web, and both are now translated: `storeNotReady`, `billedByGooglePlay` and `billedByRazorpay` in all 20 locales (`tools/localize-store-guard.cjs`). The English literal inside `purchaseNativePlan` is gone so the localized string is the one shown.
+- `NEXT_PUBLIC_REVENUECAT_ANDROID_KEY` is compiled in again, and the export was verified to carry it (`out/_next/static/chunks/…`), along with `com.android.vending.BILLING` in the merged manifest from `@revenuecat/purchases-capacitor@11.0.0`.
+- What is still outside the app: the BillDesk payments profile and the three Play base plans (`premium_weekly` / `premium_monthly` / `premium_yearly`). Until those exist, RevenueCat has no offerings, so the app shows the honest message instead of charging. The server half — webhook, `REVENUECAT_PLANS`, `REVENUECAT_ALLOW_SANDBOX` — was already installed and verified live.
+
 ## [2.22.1] - 2026-11-05
 
 ### 🎨 The launcher icon is the actual Meetzo logo

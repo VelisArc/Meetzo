@@ -9,7 +9,7 @@ import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
-import { configureNativeIap, isNativeIapConfigured, openStoreSubscriptionManagement, purchaseNativePlan, restoreNativePurchases } from "@/lib/iap";
+import { configureNativeIap, isNativeIapConfigured, isNativeStore, openStoreSubscriptionManagement, purchaseNativePlan, restoreNativePurchases } from "@/lib/iap";
 
 interface RazorpayInstance {
   open: () => void;
@@ -99,10 +99,20 @@ export default function PremiumPage() {
   // Resolved after hydration: the static shell is rendered on a build host
   // where Capacitor is never native, so reading it during render would cause a
   // hydration mismatch inside the app.
-  const [nativeStoreActive, setNativeStoreActive] = useState(false);
+  //
+  // This is the *platform*, not the key. Google's policy follows the platform:
+  // a digital good sold inside the Android shell must be billed by Play whether
+  // or not the store key is compiled in yet, so every Play/App-Store string on
+  // this page (and the absence of a Razorpay sheet) is decided here.
+  const [onNativeStore, setOnNativeStore] = useState(false);
+  // True only when the store key was compiled in, i.e. a purchase can actually
+  // be attempted. Without it the buttons explain themselves instead of opening
+  // a checkout the app is not allowed to use.
+  const [storeBillingReady, setStoreBillingReady] = useState(false);
 
   useEffect(() => {
-    setNativeStoreActive(isNativeIapConfigured());
+    setOnNativeStore(isNativeStore());
+    setStoreBillingReady(isNativeIapConfigured());
   }, []);
 
   useEffect(() => {
@@ -168,12 +178,22 @@ export default function PremiumPage() {
     try {
       // Native shells must use Google Play / App Store billing for digital
       // goods. RevenueCat grants the entitlement through /api/billing/revenuecat.
-      if (isNativeIapConfigured()) {
-        // AuthProvider configures the SDK asynchronously; a fast tap can beat
-        // it. Await the same promise path here so offerings/checkout never run
-        // against an unconfigured (or previously signed-in) RevenueCat user.
+      if (onNativeStore) {
+        // No store key compiled in: the Play sheet cannot be opened, and the
+        // Razorpay path further down is not an option on this platform, so the
+        // button explains what is missing instead of lying about the checkout.
+        if (!storeBillingReady) {
+          setCheckoutError(t("storeNotReady"));
+          setProcessing(false);
+          return;
+        }
+        // This page is the only configure call site, so a tap may be the first
+        // store call in the process — and after an account switch it must be a
+        // logIn rather than a second configure. `configureNativeIap` queues both
+        // cases; awaiting it here keeps offerings/checkout from running against
+        // an unconfigured, or previously signed-in, RevenueCat user.
         if (!(await configureNativeIap(user.uid))) {
-          setCheckoutError(t("paymentFailed"));
+          setCheckoutError(t("storeNotReady"));
           setProcessing(false);
           return;
         }
@@ -188,7 +208,7 @@ export default function PremiumPage() {
           setProcessing(false);
           return;
         }
-        setCheckoutError(storeResult.message || t("paymentFailed"));
+        setCheckoutError(storeResult.message || t("storeNotReady"));
         setProcessing(false);
         return;
       }
@@ -304,9 +324,17 @@ export default function PremiumPage() {
     setCheckoutError(null);
     setPurchaseSuccessMsg(null);
     try {
-      if (isNativeIapConfigured()) {
+      // Consumable packs are store items too: on native they may only be sold
+      // through Play, and they are not in the catalogue yet, so this reports the
+      // missing store rather than opening a Razorpay sheet.
+      if (onNativeStore) {
+        if (!storeBillingReady) {
+          setCheckoutError(t("storeNotReady"));
+          setPurchasingPackId(null);
+          return;
+        }
         if (!(await configureNativeIap(user.uid))) {
-          setCheckoutError(t("paymentFailed"));
+          setCheckoutError(t("storeNotReady"));
           setPurchasingPackId(null);
           return;
         }
@@ -319,7 +347,7 @@ export default function PremiumPage() {
               : t("storePending")
           );
         } else if (storeResult.status !== "cancelled") {
-          setCheckoutError(t("paymentFailed"));
+          setCheckoutError(storeResult.message || t("storeNotReady"));
         }
         setPurchasingPackId(null);
         return;
@@ -634,22 +662,27 @@ export default function PremiumPage() {
         </button>
 
         <p className="mt-3 text-center text-xs text-primary-muted">
-          {nativeStoreActive ? t("storeBilling") : t("securePayment")}
+          {onNativeStore ? t("storeBilling") : t("securePayment")}
         </p>
 
-        {nativeStoreActive && (
+        {onNativeStore && (
           <button
             onClick={async () => {
               if (!user) return;
-              if (!(await configureNativeIap(user.uid))) {
-                setCheckoutError(t("paymentFailed"));
+              // Restore is a store call, so it needs the same key a purchase
+              // does. A purchase made on Play is still owed to the user; saying
+              // "payment failed" would hide that behind a generic error.
+              if (!storeBillingReady || !(await configureNativeIap(user.uid))) {
+                setCheckoutError(t("storeNotReady"));
                 return;
               }
               const restored = await restoreNativePurchases();
               if (restored.status === "purchased") {
                 const entitled = await waitForNativeEntitlement(user.uid, true);
                 if (entitled) setPurchaseSuccessMsg(`🎉 ${t("premiumActivated")}`);
-                else setCheckoutError(t("paymentFailed"));
+                else setCheckoutError(t("storePending"));
+              } else if (restored.status === "unavailable") {
+                setCheckoutError(t("storeNotReady"));
               } else if (restored.status !== "cancelled") {
                 setCheckoutError(t("paymentFailed"));
               }
@@ -665,7 +698,7 @@ export default function PremiumPage() {
             exists on Play's own page — so this hands off there. No error state:
             if the store page cannot open, nothing worse happened than a link
             not working, and "payment failed" would be a lie. */}
-        {nativeStoreActive && (
+        {onNativeStore && (
           <button
             onClick={() => { void openStoreSubscriptionManagement(); }}
             className="mt-2 mx-auto block text-xs font-semibold text-primary-muted underline underline-offset-2 hover:text-primary"
@@ -736,7 +769,7 @@ export default function PremiumPage() {
               <span className="text-primary-muted group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <p className="text-xs text-primary-muted mt-2.5 leading-relaxed">
-              {nativeStoreActive
+              {onNativeStore
                 ? "Yes. Google Play holds the subscription, so you cancel or pause it in the Play Store under Subscriptions — no cancellation fee, and Meetzo cannot stop you."
                 : "Yes, you can cancel your subscription renewal at any moment directly from your profile settings or Razorpay mandate without any cancellation fee."}
             </p>
@@ -748,7 +781,7 @@ export default function PremiumPage() {
               <span className="text-primary-muted group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <p className="text-xs text-primary-muted mt-2.5 leading-relaxed">
-              {nativeStoreActive
+              {onNativeStore
                 ? "Yes. The charge appears on your Google Play statement, and nothing in it names the app you subscribed to."
                 : "Yes, transactions are billed discreetly under our secure merchant name with end-to-end 256-bit encryption."}
             </p>
@@ -763,7 +796,7 @@ export default function PremiumPage() {
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Check size={16} className="text-blue-500" />
-            <span>{nativeStoreActive ? "Google Play Billing" : "Razorpay Verified"}</span>
+            <span>{onNativeStore ? t("billedByGooglePlay") : t("billedByRazorpay")}</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Star size={16} className="text-amber-500" />

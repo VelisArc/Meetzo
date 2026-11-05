@@ -120,7 +120,10 @@ export async function purchaseNativePlan(planId: string): Promise<NativeIapResul
     if (offerings.current) packages.push(...offerings.current.availablePackages);
     const match = packages.find((pkg) => pkg.product.identifier === planId);
     if (!match) {
-      return { status: "unavailable", message: "This plan is not available in the store yet." };
+      // No English string here on purpose: "not in the store yet" is the
+      // caller's message to localise, and an untranslated one would be shown
+      // to 19 of the 20 locales.
+      return { status: "unavailable" };
     }
     const result = await Purchases.purchasePackage({ aPackage: match });
     return { status: "purchased", productId: result.productIdentifier };

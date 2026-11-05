@@ -447,7 +447,10 @@
     "storeBilling": "Pembayaran aman melalui Google Play / App Store.",
     "restorePurchases": "Pulihkan pembelian",
     "manageSubscription": "Kelola langganan",
-    "storePending": "Pembelian diterima. Aktivasi mungkin butuh beberapa saat."
+    "storePending": "Pembelian diterima. Aktivasi mungkin butuh beberapa saat.",
+    "storeNotReady": "Pembelian terbuka segera setelah penagihan Google Play aktif untuk Meetzo.",
+    "billedByRazorpay": "Diverifikasi Razorpay",
+    "billedByGooglePlay": "Ditagih oleh Google Play"
   },
   "auth": {
     "meetSomeone": "Temui seseorang",

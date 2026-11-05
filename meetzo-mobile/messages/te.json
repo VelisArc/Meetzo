@@ -447,7 +447,10 @@
     "storeBilling": "Google Play / App Store ద్వారా సురక్షిత బిల్లింగ్.",
     "restorePurchases": "కొనుగోళ్లను పునరుద్ధరించండి",
     "manageSubscription": "సభ్యత్వాన్ని నిర్వహించండి",
-    "storePending": "కొనుగోలు అందింది. సక్రియం కావడానికి కొంత సమయం పట్టవచ్చు."
+    "storePending": "కొనుగోలు అందింది. సక్రియం కావడానికి కొంత సమయం పట్టవచ్చు.",
+    "storeNotReady": "Meetzo కోసం Google Play బిల్లింగ్ ఆన్ అవగానే కొనడం మొదలవుతుంది.",
+    "billedByRazorpay": "Razorpay ధృవీకరించబడింది",
+    "billedByGooglePlay": "Google Play బిల్లింగ్"
   },
   "auth": {
     "meetSomeone": "ఒకరిని కలవండి",

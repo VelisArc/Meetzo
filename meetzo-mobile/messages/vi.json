@@ -447,7 +447,10 @@
     "storeBilling": "Thanh toán an toàn qua Google Play / App Store.",
     "restorePurchases": "Khôi phục giao dịch",
     "manageSubscription": "Quản lý đăng ký",
-    "storePending": "Đã nhận giao dịch. Có thể mất một lúc để kích hoạt."
+    "storePending": "Đã nhận giao dịch. Có thể mất một lúc để kích hoạt.",
+    "storeNotReady": "Việc mua hàng mở ra ngay khi thanh toán Google Play hoạt động cho Meetzo.",
+    "billedByRazorpay": "Đã xác minh Razorpay",
+    "billedByGooglePlay": "Được tính tiền bởi Google Play"
   },
   "auth": {
     "meetSomeone": "Gặp gỡ một người",

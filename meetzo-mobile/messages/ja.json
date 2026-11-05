@@ -447,7 +447,10 @@
     "storeBilling": "Google Play / App Store による安全な決済。",
     "restorePurchases": "購入を復元",
     "manageSubscription": "登録を管理",
-    "storePending": "購入を受け付けました。有効化に少し時間がかかる場合があります。"
+    "storePending": "購入を受け付けました。有効化に少し時間がかかる場合があります。",
+    "storeNotReady": "Meetzo で Google Play 請求が有効になるとすぐに購入できます。",
+    "billedByRazorpay": "Razorpay 認証済み",
+    "billedByGooglePlay": "Google Play が課金"
   },
   "auth": {
     "meetSomeone": "誰かと出会う",

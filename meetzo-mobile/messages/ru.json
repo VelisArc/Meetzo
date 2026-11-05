@@ -447,7 +447,10 @@
     "storeBilling": "Безопасная оплата через Google Play / App Store.",
     "restorePurchases": "Восстановить покупки",
     "manageSubscription": "Управление подпиской",
-    "storePending": "Покупка получена. Активация может занять некоторое время."
+    "storePending": "Покупка получена. Активация может занять некоторое время.",
+    "storeNotReady": "Покупки станут доступны, как только для Meetzo включена оплата через Google Play.",
+    "billedByRazorpay": "Razorpay подтверждён",
+    "billedByGooglePlay": "Счёт выставляет Google Play"
   },
   "auth": {
     "meetSomeone": "Познакомься с кем-то",
