@@ -2,6 +2,96 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.25.0] - 2026-11-05
+
+### 🖋 The public landing page now describes the product it sits on
+
+`meetzo.online/[locale]/welcome` was a generic template bolted onto a designed
+app: rounded-full buttons, amber→rose gradient text, blurred colour blobs, and —
+the part that made it look fake rather than merely off — **numbers that do not
+exist**: `2M+ Active Users`, `190+ Countries`, `85% Match Rate`, and "Join
+thousands of people already connecting on Meetzo". The instance has six
+accounts. The page also ignored the locale entirely: 20 translated languages,
+one English landing page.
+
+**Claims.** Every number and sentence is now traceable to the code that
+implements it, and anything that cannot be is gone. 10 free likes a day is
+`FREE_DAILY_LIKES`; "eight filter dimensions" is what `buildDiscoverFilters`
+actually gates on; new-profile exposure fading over two weeks is
+`NEWNESS_HALF_LIFE_DAYS = 14`; "a place in the first six cards" is
+`BOOST_SLOT_WINDOW`; super likes per week is `PREMIUM_WEEKLY_SUPER_LIKES`; "no
+ads, no third-party analytics" holds because `SafeAnalytics` renders nothing
+without `NEXT_PUBLIC_VERCEL_ENV`, and there is no pixel, tag or external script
+in either client. The empty-deck FAQ answer says the honest thing: widen the
+filters, because the pool is real accounts.
+
+**Plans are read, not retyped.** The pricing section maps over
+`SUBSCRIPTION_PLANS` and `CONSUMABLE_PACKS` from `lib/plans` and pulls names,
+periods and perks from the already-translated `premium.plans.*` /
+`premium.planFeatures.*` keys. A price change now updates the landing page by
+itself, which is the only way marketing copy stays true after the next checkout
+edit.
+
+**Design.** The page uses the app's own tokens — charcoal `#1A1A1A` on white and
+taupe `#F7F6F4`, hairline `border-black/[0.08]` rules instead of shadows, zero
+border radius, Playfair Display for display type, one gold accent — so the
+public site and the signed-in product are visibly the same product. The headline
+word and the stage numbers use the darker gold stop (`#B8960C`) the app already
+paints its gradients with: `#D4AF37` on white is ~2.1:1 and fails even the
+large-text contrast bar.
+
+**Sections added:** how the deck is built (filters → mutual likelihood → fair
+shot, plus the honest note that boost and liked-you-first are the only bought or
+pinned placement), six feature cards, E2EE chat and password-wrapped key
+recovery, plans and one-time packs, platforms (web + Android beta), the 20
+languages, six FAQ answers, the policy grid, and a real footer.
+
+**i18n.** A new `welcome` namespace — 88 keys — in all 20 locales of
+`meetzo-web/messages`, mirrored into `meetzo-mobile/messages` by
+`tools/localize-welcome.cjs`, which copies the block rather than retyping it:
+the same page exists in the app for a logged-out user, and "built for web,
+never reached the app" is this repo's oldest failure mode. `--check` reports
+drift without writing. The policy links reuse the `legal` labels the policy
+pages themselves use, so the footer cannot name a document differently than the
+document does.
+
+Both welcome pages were rewritten in place (`meetzo-web` desktop,
+`meetzo-mobile` phone-first single column), and the mobile copy is generated
+from the web copy, so the two cannot disagree.
+
+### ⚙️ Settings stop being switches that switch nothing
+
+Four controls in Settings wrote to a place nothing read, and one useful action
+was hidden from the accounts that needed it most.
+
+- **Distance units.** `km / mi` wrote `meetzo_distance_unit` and no component
+  read it: every card still said `12 km`. A shared `lib/distance.ts` in both
+  clients now formats deck cards, the profile sheet, public profiles and the
+  filter summary, and a `useSyncExternalStore` hook repaints them the moment the
+  setting changes — no reload, no stale deck behind the sheet.
+- **Language on web.** The root shim hard-coded `/en/welcome`, so a visitor who
+  picked हिन्दी yesterday was back in English today. The last locale (or the
+  browser language on a first visit) is restored before the first navigation,
+  and every language switch — Settings or the landing menu — persists it.
+- **Set a password.** `/api/auth/password/change` has always accepted an empty
+  current password for Google/OTP accounts and set the first one. The sheet hid
+  the row unless a password provider existed, so those users could never add
+  one. The row now reads *Set password* and asks for the current password only
+  when there is one.
+- **Notification switches.** `likes`, `superLikes`, `boosts` and `promotions`
+  had toggles but no producer. The server now sends a push for a new one-sided
+  like and super like (never for a mutual like, which is already the match
+  moment), and checks the matching preference before delivery. The two dead
+  switches are gone; the four that remain correspond to real traffic. A failed
+  save rolls the switch back and says so instead of leaving the UI ahead of the
+  server.
+- **Smaller repairs.** The blocked list is collapsible with an empty state, the
+  sheet opens with who the account is and which plan it holds, the web copy
+  gains the website row the app already had, a failed account deletion shows the
+  server's reason, and the five new Settings strings are translated in all
+  20 locales of both bundles. `NEXT_PUBLIC_APP_URL` moved to the server's
+  `.env.example` (the only project that reads it) — `env-drift` is back to zero.
+
 ## [2.24.0] - 2026-11-05
 
 ### 🩺 Four pipelines that quietly recorded nothing now record

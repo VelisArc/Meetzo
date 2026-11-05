@@ -1,6 +1,6 @@
 {
   "name": "meetzo-web",
-  "version": "2.24.0",
+  "version": "2.25.0",
   "private": true,
   "overrides": {
     "postcss": "8.5.26",
