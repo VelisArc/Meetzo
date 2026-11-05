@@ -8,6 +8,7 @@ import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
 import { rankCandidates, dataFloorAlpha, type RankedCandidate, type ViewerProfile } from "./matchRank.js";
 import { loadProfileStats, type ProfileStats } from "./stats.js";
+import { recordEmailBroadcast } from "./observe.js";
 
 // Type helper for Hono context with our env
 type AppContext = Context<{
@@ -1817,6 +1818,11 @@ export async function handleExport(c: AppContext): Promise<Response> {
   const blocks = await db.prepare("SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(auth.uid, auth.uid).all();
   const reports = await db.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid).all();
   const compliments = await db.prepare("SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all();
+  // The security history and the behavioural log are about this account, so a
+  // portability export that left them out would hand back only part of the data
+  // the account generated.
+  const loginLogs = await db.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC").bind(auth.uid).all();
+  const trackedEvents = await db.prepare("SELECT name, page, locale, data, created_at FROM events WHERE uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid).all();
 
   // There is no separate `photos` table — gallery images live in profiles.photos.
   const data = {
@@ -1827,6 +1833,8 @@ export async function handleExport(c: AppContext): Promise<Response> {
     blocks: blocks.results,
     reports: reports.results,
     compliments: compliments.results,
+    loginLogs: loginLogs.results,
+    events: trackedEvents.results,
   };
 
   return new Response(JSON.stringify(data, null, 2), {
@@ -1845,21 +1853,65 @@ export async function handleExport(c: AppContext): Promise<Response> {
 export async function handleEvents(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
   // Events are fire-and-forget, accept even without auth
-  const body = await c.req.json().catch(() => ({})) as { name?: string; page?: string; locale?: string; data?: Record<string, unknown> };
-  if (!body.name) return c.json({ ok: false });
+  const body = await c.req.json().catch(() => ({})) as {
+    name?: string;
+    page?: string;
+    locale?: string;
+    data?: Record<string, unknown>;
+    events?: Array<{ name?: string; page?: string; locale?: string; data?: Record<string, unknown> }>;
+  };
 
+  // A queue in the client flushes several events per request, so a session that
+  // swipes fifty profiles costs one POST instead of fifty.
+  const incoming = Array.isArray(body.events) && body.events.length > 0
+    ? body.events.slice(0, 50)
+    : [body];
+
+  const identity = auth?.uid || null;
   const db = getDB();
-  await db.prepare(`
-    INSERT INTO events (uid, name, page, locale, data, created_at)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).bind(auth?.uid || null, body.name, body.page || null, body.locale || null, JSON.stringify(body.data || {}), nowIso()).run();
+  const rl = await checkRateLimit(db, `events:${identity || clientIp(c)}`, identity ? 600 : 120, 3_600_000);
+  if (!rl.allowed) return c.json({ ok: true, throttled: true });
 
-  return c.json({ ok: true });
+  const rows: unknown[][] = [];
+  for (const event of incoming) {
+    const name = typeof event?.name === "string" ? event.name.trim().slice(0, 60) : "";
+    // Event names end up in charts and in the ranker's feature list; anything
+    // with punctuation or a space in it is a client bug or an attempt to
+    // smuggle a payload through the name column.
+    if (!name || !/^[a-z0-9][a-z0-9_.:-]*$/i.test(name)) continue;
+    const page = typeof event.page === "string" ? event.page.trim().slice(0, 120) : null;
+    const locale = typeof event.locale === "string" ? event.locale.trim().slice(0, 12) : null;
+    let payload = "{}";
+    try {
+      payload = JSON.stringify(event.data || {}).slice(0, 2000);
+    } catch {
+      payload = "{}";
+    }
+    rows.push([identity, name, page, locale, payload, nowIso()]);
+  }
+
+  if (rows.length === 0) return c.json({ ok: true, stored: 0 });
+
+  const values = rows.map(() => "(?, ?, ?, ?, ?, ?)").join(", ");
+  await db.prepare(`INSERT INTO events (uid, name, page, locale, data, created_at) VALUES ${values}`)
+    .bind(...rows.flat()).run();
+
+  return c.json({ ok: true, stored: rows.length });
 }
 
 // ---------------------------------------------------------------------------
 // /api/login-log (POST)
 // ---------------------------------------------------------------------------
+/**
+ * Refines the device label of the login that was just recorded.
+ *
+ * The row itself is inserted by `recordLogin` when the session is minted, so a
+ * client that knows its own make ("Android 15 · Meetzo 2.24.0") can pass it
+ * here; it no longer creates the history. The endpoint used to be the only
+ * writer, called from a Next.js route that cannot run on the Cloudflare Pages
+ * export, which is why `login_logs` sat at zero rows while the security tab and
+ * the admin country chart read them.
+ */
 export async function handleLoginLog(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
   if (!auth) return c.json({ error: "Unauthorized" }, 401);
@@ -1868,14 +1920,14 @@ export async function handleLoginLog(c: AppContext): Promise<Response> {
   const db = getDB();
 
   const body = await c.req.json().catch(() => ({})) as { device?: string };
-  const device = body.device?.slice(0, 200) || "Unknown";
-  const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const country = c.req.header("cf-ipcountry") || c.req.header("x-vercel-ip-country") || "";
+  const device = body.device?.trim().slice(0, 200);
 
-  await db.prepare(`
-    INSERT INTO login_logs (uid, device, ip, country, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).bind(auth.uid, device, ip, country, nowIso()).run();
+  if (device) {
+    await db.prepare(
+      `UPDATE login_logs SET device = ?
+       WHERE id = (SELECT id FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 1)`
+    ).bind(device, auth.uid).run();
+  }
 
   // Return recent for new-device detection
   const recent = await db.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 2").bind(auth.uid).all();
@@ -2839,12 +2891,58 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
     }
   }
 
+  if (totalSent > 0) {
+    // The audit trail the Email tab shows. Before this, a broadcast left no
+    // trace at all: `email_log` had no writer, so "who have we mailed" was
+    // unanswerable after the tab was closed.
+    void recordEmailBroadcast({
+      senderUid: String(result.uid),
+      subject,
+      body: message,
+      recipients: totalSent,
+    }).catch((err) => {
+      console.warn("[admin] email log failed:", err instanceof Error ? err.message : err);
+    });
+  }
+
   return c.json({
     ok: totalSent > 0,
     sent: totalSent,
     failed: emails.length - totalSent,
     error: totalSent === 0 ? (errors[0] || "No emails sent") : undefined,
   }, totalSent > 0 ? 200 : 500, corsHeaders(origin));
+}
+
+// ---------------------------------------------------------------------------
+// /api/admin/email-log (GET)
+// ---------------------------------------------------------------------------
+/** Recent outbound broadcasts, newest first, for the admin Email tab. */
+export async function handleAdminEmailLog(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const guard = await requireAdmin(c);
+  if (guard instanceof Response) return guard;
+
+  const db = getDB();
+  const limit = Math.min(Math.max(Number(c.req.query("limit")) || 20, 1), 100);
+  const rows = await db
+    .prepare(
+      `SELECT e.id, e.sender_uid, e.subject, e.recipient_count, e.sent_at, p.full_name AS sender_name
+       FROM email_log e LEFT JOIN profiles p ON p.uid = e.sender_uid
+       ORDER BY e.sent_at DESC LIMIT ?`,
+    )
+    .bind(limit)
+    .all<{ id: string; sender_uid: string | null; subject: string; recipient_count: number; sent_at: string; sender_name: string | null }>();
+
+  return c.json({
+    emails: (rows.results || []).map((row) => ({
+      id: row.id,
+      senderUid: row.sender_uid,
+      senderName: row.sender_name || (row.sender_uid || "").slice(0, 8) || "unknown",
+      subject: row.subject,
+      recipients: Number(row.recipient_count || 0),
+      sentAt: row.sent_at,
+    })),
+  }, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -2907,6 +3005,7 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/admin/feedback", handleAdminFeedback);
   app.get("/api/admin/integrations", handleAdminIntegrations);
   app.post("/api/admin/email", handleAdminEmail);
+  app.get("/api/admin/email-log", handleAdminEmailLog);
   app.patch("/api/admin/report/:id", handleAdminReportUpdate);
   app.patch("/api/admin/user/:uid", handleAdminUserUpdate);
   app.get("/api/admin/team", handleAdminTeam);

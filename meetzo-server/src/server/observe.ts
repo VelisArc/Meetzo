@@ -1,0 +1,382 @@
+// ---------------------------------------------------------------------------
+// Observation: login history, traffic log, email audit, retention.
+//
+// Every table this module writes is read by a real surface (the security tab,
+// the admin Analytics tab, the admin Email tab). They were empty in production
+// because their only writer used to be the Cloudflare worker / Vercel route
+// that the static Cloudflare Pages export cannot run — a request to
+// meetzo.online/api/... answers 404, so the write silently never happened and
+// the dashboards below it reported zeros forever. Writing them here, at the
+// moment the event actually occurs, is the only place that exists in every
+// deployment.
+//
+// Nothing in this module may fail a user-facing request: every entry point is
+// fire-and-forget and swallows its own errors. An analytics row is worth less
+// than the login behind it.
+// ---------------------------------------------------------------------------
+
+import type { Context } from "hono";
+import { getDB, type D1DatabaseAdapter } from "./env.js";
+import { nowIso } from "../shared/common.js";
+import type { AppVariables } from "./env.js";
+
+type AppContext = Context<{ Variables: AppVariables }>;
+
+const RETENTION = {
+  trafficDays: 30,
+  loginDays: 180,
+  eventDays: 180,
+  emailLogDays: 365,
+};
+
+// ---------------------------------------------------------------------------
+// Request metadata
+// ---------------------------------------------------------------------------
+
+export interface RequestMeta {
+  ip: string;
+  country: string;
+  device: string;
+}
+
+/** One sign-in, as recorded in `login_logs`. */
+export interface LoginEventInput extends RequestMeta {
+  uid: string;
+  emailHint?: string;
+  createdAt?: string;
+}
+
+/**
+ * The visitor's real IP. nginx appends the socket address to the
+ * `X-Forwarded-For` that Cloudflare already set, so the *first* entry is the
+ * client and the last is our own edge — taking the last one logs the proxy.
+ */
+function clientIp(c: AppContext): string {
+  const forwarded = c.req.header("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first && first.length <= 64) return first;
+  }
+  return c.req.header("cf-connecting-ip") || c.req.header("x-real-ip") || "unknown";
+}
+
+/** Cloudflare sets CF-IPCountry on every request it proxies. */
+function country(c: AppContext): string {
+  const raw = c.req.header("cf-ipcountry") || c.req.header("x-vercel-ip-country") || "";
+  return /^[A-Z]{2}$/.test(raw) ? raw : "";
+}
+
+/**
+ * Device label. A client may describe itself precisely with `x-device-info`
+ * (e.g. "Android 14 · Meetzo 2.23.1"); otherwise fall back to the User-Agent,
+ * which is what a browser sends and enough to tell two machines apart.
+ */
+function deviceLabel(c: AppContext): string {
+  const declared = c.req.header("x-device-info")?.trim();
+  if (declared) return declared.slice(0, 200);
+  const ua = c.req.header("user-agent")?.trim() || "";
+  return (ua || "Unknown device").slice(0, 200);
+}
+
+export function requestMeta(c: AppContext): RequestMeta {
+  return { ip: clientIp(c), country: country(c), device: deviceLabel(c) };
+}
+
+// ---------------------------------------------------------------------------
+// login_logs + the new-device alert
+// ---------------------------------------------------------------------------
+
+// The alert used to be built in a Next.js route handler that only ever ran on
+// Vercel. The translations move with it; the body stays English because that is
+// what the shipped template said.
+const NEW_DEVICE_SUBJECTS: Record<string, string> = {
+  hi: "नया डिवाइस साइन-इन — Meetzo",
+  ta: "புதிய சாதன உள்நுழைவு — Meetzo",
+  te: "కొత్త పరికర సైన్-ఇన్ — Meetzo",
+  bn: "নতুন ডিভাইস সাইন-ইন — Meetzo",
+  mr: "नवीन डिव्हाइस साइन-इन — Meetzo",
+  gu: "નવો ડિવાઇસ સાઇન-ઇન — Meetzo",
+  kn: "ಹೊಸ ಸಾಧನ ಸೈನ್-ಇನ್ — Meetzo",
+  ml: "പുതിയ ഉപകരണ സൈൻ-ഇൻ — Meetzo",
+  pa: "ਨਵਾਂ ਡਿਵਾਈਸ ਸਾਈਨ-ਇਨ — Meetzo",
+  ar: "تسجيل دخول من جهاز جديد — Meetzo",
+  ur: "نئے ڈیوائس سائن ان — Meetzo",
+  es: "Inicio de sesión en un dispositivo nuevo — Meetzo",
+  pt: "Novo dispositivo conectado — Meetzo",
+  fr: "Connexion depuis un nouvel appareil — Meetzo",
+  de: "Anmeldung von einem neuen Gerät — Meetzo",
+  ru: "Вход с нового устройства — Meetzo",
+  zh: "新设备登录 — Meetzo",
+  ja: "新しいデバイスでのサインイン — Meetzo",
+  ko: "새 기기 로그인 — Meetzo",
+};
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * The DB-level half of the login log, split out so a test can drive it with an
+ * in-memory database instead of a fabricated HTTP context.
+ */
+export async function recordLoginEvent(
+  db: D1DatabaseAdapter,
+  input: LoginEventInput,
+): Promise<{ logged: boolean; alertDue: boolean }> {
+  const createdAt = input.createdAt || nowIso();
+  await db
+    .prepare("INSERT INTO login_logs (uid, device, ip, country, created_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(input.uid, input.device, input.ip, input.country, createdAt)
+    .run();
+
+  const account = await db
+    .prepare("SELECT email, locale FROM profiles WHERE uid = ?")
+    .bind(input.uid)
+    .first<{ email: string | null; locale: string | null }>();
+
+  const email = (input.emailHint || account?.email || "").trim();
+  if (!email) return { logged: true, alertDue: false };
+
+  // Seen before on this exact device+IP → not new. Requires one *earlier* row,
+  // so the very first login of a fresh account never cries wolf.
+  const seen = await db
+    .prepare(
+      `SELECT 1 AS hit FROM login_logs
+       WHERE uid = ? AND device = ? AND ip = ? AND created_at < ?
+         AND datetime(created_at) >= datetime('now', ?)
+       LIMIT 1`,
+    )
+    .bind(input.uid, input.device, input.ip, createdAt, `-${RETENTION.loginDays} day`)
+    .first<{ hit: number }>();
+  if (seen) return { logged: true, alertDue: false };
+
+  const prior = await db
+    .prepare("SELECT 1 AS hit FROM login_logs WHERE uid = ? AND created_at < ? LIMIT 1")
+    .bind(input.uid, createdAt)
+    .first<{ hit: number }>();
+  if (!prior) return { logged: true, alertDue: false };
+
+  void sendNewDeviceAlert(email, account?.locale || "", {
+    device: input.device,
+    ip: input.ip,
+    country: input.country,
+  }).catch(() => {
+    /* best-effort: a failed alert must not undo a good login */
+  });
+
+  return { logged: true, alertDue: true };
+}
+
+/** Records a successful sign-in taken from the live request. */
+export async function recordLogin(c: AppContext, uid: string, emailHint?: string): Promise<void> {
+  const meta = requestMeta(c);
+  await recordLoginEvent(getDB(), { uid, emailHint, ...meta });
+}
+
+async function sendNewDeviceAlert(email: string, locale: string, meta: RequestMeta): Promise<void> {
+  const key = process.env.RESEND_API_KEY || "";
+  if (!key) return;
+
+  const from = process.env.OTP_FROM_EMAIL || process.env.RESEND_FROM || "Meetzo <no-reply@meetzo.online>";
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://meetzo.online";
+  const subject = NEW_DEVICE_SUBJECTS[locale] || "New device sign-in — Meetzo";
+  const resetLink = `${appUrl}/${locale || "en"}/auth?reset=1&email=${encodeURIComponent(email)}`;
+
+  const deviceLine = meta.device ? `<p><strong>Device:</strong> ${escapeHtml(meta.device)}</p>` : "";
+  const ipLine = meta.ip ? `<p><strong>IP:</strong> ${escapeHtml(meta.ip)}</p>` : "";
+  const countryLine = meta.country ? `<p><strong>Country:</strong> ${escapeHtml(meta.country)}</p>` : "";
+
+  await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(8_000),
+    body: JSON.stringify({
+      from,
+      to: [email],
+      subject,
+      html: `<p>We noticed a new sign-in to your Meetzo account.</p>${deviceLine}${ipLine}${countryLine}<p><strong>Time:</strong> ${nowIso()}</p><p>If this was you, you can ignore this email. If not, <a href="${resetLink}">reset your password</a> and contact support.</p>`,
+    }),
+  }).catch((err) => {
+    console.warn("[observe] new-device alert failed:", err instanceof Error ? err.message : err);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// traffic_log — the admin Analytics tab
+// ---------------------------------------------------------------------------
+
+export interface TrafficRow {
+  method: string;
+  path: string;
+  status: number;
+  country: string;
+  ms: number;
+  created_at: string;
+}
+
+let buffer: TrafficRow[] = [];
+let flushTimer: NodeJS.Timeout | null = null;
+let flushing = false;
+
+/**
+ * Paths collapse to their route shape (`/api/profile/<uid>` → `/api/profile/:id`)
+ * so the top-paths chart aggregates per endpoint instead of per user, and a
+ * scraper cannot inflate the table with a million distinct URLs.
+ */
+export function normalizeTrafficPath(path: string): string {
+  const segments = path
+    .split("/")
+    .map((segment) => {
+      if (!segment) return segment;
+      if (/^\d+$/.test(segment)) return ":id";
+      if (/^[a-f0-9-]{16,}$/i.test(segment)) return ":id";
+      return segment;
+    })
+    .join("/");
+  return segments.slice(0, 120);
+}
+
+/** Noise that would otherwise dominate the chart and buy nothing. */
+function skipTraffic(path: string, method: string): boolean {
+  if (method === "OPTIONS") return true;
+  if (path === "/health" || path === "/api/health" || path === "/") return true;
+  if (path.startsWith("/photos/")) return true;
+  if (path.startsWith("/api/internal/")) return true;
+  if (path.startsWith("/internal/")) return true;
+  return false;
+}
+
+/** Queues one request row. Exported so the batching is testable. */
+export function queueTraffic(row: TrafficRow): void {
+  buffer.push(row);
+  if (buffer.length >= 200) {
+    void flushTraffic();
+    return;
+  }
+  // A low-traffic instance still has to show its requests within a page view,
+  // so a short timer backs the batch threshold.
+  if (!flushTimer) {
+    flushTimer = setInterval(() => void flushTraffic(), 3_000);
+    flushTimer.unref?.();
+  }
+}
+
+export async function flushTraffic(db: D1DatabaseAdapter = getDB()): Promise<void> {
+  if (flushing || buffer.length === 0) return;
+  flushing = true;
+  const rows = buffer;
+  buffer = [];
+  try {
+    const values = rows.map(() => "(?, ?, ?, ?, ?, ?)").join(", ");
+    const params = rows.flatMap((r) => [r.method, r.path, r.status, r.country, r.ms, r.created_at]);
+    await db
+      .prepare(`INSERT INTO traffic_log (method, path, status, country, ms, created_at) VALUES ${values}`)
+      .bind(...params)
+      .run();
+  } catch (err) {
+    // Losing a few hundred analytics rows is not worth dropping the WAL open
+    // handle or spamming the log on every subsequent request.
+    console.warn("[observe] traffic flush failed:", err instanceof Error ? err.message : err);
+  } finally {
+    flushing = false;
+  }
+}
+
+/** Records one API request. Registered first so `ms` covers the whole handler. */
+export async function trafficLogger(c: AppContext, next: () => Promise<void>): Promise<void> {
+  const startedAt = Date.now();
+  await next();
+  const path = c.req.path;
+  if (skipTraffic(path, c.req.method)) return;
+  queueTraffic({
+    method: c.req.method,
+    path: normalizeTrafficPath(path),
+    status: c.res.status,
+    country: country(c),
+    ms: Date.now() - startedAt,
+    created_at: nowIso(),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// email_log — audit of outbound mail
+// ---------------------------------------------------------------------------
+
+/**
+ * Records a broadcast so the admin console can answer "who did we mail, and
+ * how many of them got it". `body` holds the message text, not the recipient
+ * list: the list is reconstructible from the selection, the wording is not.
+ */
+export async function recordEmailBroadcast(
+  input: {
+    senderUid: string;
+    subject: string;
+    body: string;
+    recipients: number;
+  },
+  db: D1DatabaseAdapter = getDB(),
+): Promise<void> {
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  await db
+    .prepare(
+      `INSERT INTO email_log (id, sender_uid, subject, body, recipient_count, sent_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(id, input.senderUid, input.subject, input.body.slice(0, 5000), input.recipients, nowIso())
+    .run();
+}
+
+// ---------------------------------------------------------------------------
+// Retention
+// ---------------------------------------------------------------------------
+
+export async function runRetentionSweep(db: D1DatabaseAdapter = getDB()): Promise<{ traffic: number; logins: number; events: number; rateLimits: number }> {
+  const results = await Promise.all([
+    db.prepare("DELETE FROM traffic_log WHERE datetime(created_at) <= datetime('now', ?)")
+      .bind(`-${RETENTION.trafficDays} day`).run(),
+    db.prepare("DELETE FROM login_logs WHERE datetime(created_at) <= datetime('now', ?)")
+      .bind(`-${RETENTION.loginDays} day`).run(),
+    db.prepare("DELETE FROM events WHERE datetime(created_at) <= datetime('now', ?)")
+      .bind(`-${RETENTION.eventDays} day`).run(),
+    db.prepare("DELETE FROM email_log WHERE datetime(sent_at) <= datetime('now', ?)")
+      .bind(`-${RETENTION.emailLogDays} day`).run(),
+    // rate_limits is keyed per uid/ip/email and never expires on its own: one
+    // row per distinct key forever. Rows whose window has closed are dead.
+    db.prepare("DELETE FROM rate_limits WHERE CAST(window_start AS INTEGER) + window_seconds * 1000 < ?")
+      .bind(Date.now()).run(),
+  ]);
+  const [traffic, logins, events, emails, rateLimits] = results;
+  void emails;
+  return {
+    traffic: Number(traffic.meta?.changes ?? 0),
+    logins: Number(logins.meta?.changes ?? 0),
+    events: Number(events.meta?.changes ?? 0),
+    rateLimits: Number(rateLimits.meta?.changes ?? 0),
+  };
+}
+
+let maintenanceTimer: NodeJS.Timeout | null = null;
+
+/**
+ * Boot-time prune plus an hourly one. These tables only grow otherwise, and on
+ * the free tier the SQLite file lives on the same small disk as the photos.
+ */
+export function startMaintenance(): void {
+  if (maintenanceTimer) return;
+  void runRetentionSweep().catch(() => {});
+  maintenanceTimer = setInterval(() => {
+    void runRetentionSweep().catch(() => {});
+  }, 60 * 60 * 1000);
+  maintenanceTimer.unref?.();
+}
+
+export async function stopMaintenance(): Promise<void> {
+  if (maintenanceTimer) clearInterval(maintenanceTimer);
+  maintenanceTimer = null;
+  await flushTraffic().catch(() => {});
+}

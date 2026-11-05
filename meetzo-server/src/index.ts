@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { configuredFirebaseProjects } from "./firebase/firebaseAdmin.js";
 import { initEnv, closeDB, requireInternal, isOriginAllowed, ALLOWED_HEADERS, ALLOWED_METHODS, getDB, type AppVariables } from "./server/env.js";
 import { refreshProfileStatsQuietly } from "./server/stats.js";
+import { trafficLogger, startMaintenance, stopMaintenance } from "./server/observe.js";
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes, handlePhotoServe } from "./server/api.js";
 import { registerBillingRoutes } from "./server/billing.js";
@@ -53,6 +54,12 @@ app.use("*", cors({
   maxAge: 86400,
   credentials: true,
 }));
+
+// Request log for the admin Analytics tab. Installed before the routes so the
+// latency covers the whole handler, and fire-and-forget inside: the traffic
+// table used to be written only by the Cloudflare worker, so every chart on the
+// tab reported zero while the API was actually serving requests.
+app.use("*", trafficLogger);
 
 // Health check (public). The version must come from the environment: a
 // hard-coded string turns the endpoint that decides whether a deploy landed
@@ -293,6 +300,11 @@ async function start(): Promise<void> {
   // — the ranker just scores everyone against neutral priors until it works.
   void refreshProfileStatsQuietly(getDB());
 
+  // Retention for the append-only log tables (traffic, logins, events, expired
+  // rate-limit windows). Without this they grow forever on the same disk as the
+  // photos.
+  startMaintenance();
+
   httpServer.listen(config.port, config.host, () => {
     console.log(`Meetzo API listening on ${config.host}:${config.port}`);
     console.log(`WebSocket chat on ws://${config.host}:${config.port}/chat`);
@@ -369,6 +381,7 @@ process.on("SIGINT", async () => {
   console.log("Shutting down...");
   wss.close();
   httpServer.close();
+  await stopMaintenance();
   closeDB();
   process.exit(0);
 });
@@ -377,6 +390,7 @@ process.on("SIGTERM", async () => {
   console.log("Shutting down...");
   wss.close();
   httpServer.close();
+  await stopMaintenance();
   closeDB();
   process.exit(0);
 });

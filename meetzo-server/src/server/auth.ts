@@ -3,6 +3,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import crypto from "node:crypto";
 import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefreshToken } from "./jwt.js";
 import { getDB, corsHeaders, checkRateLimit } from "./env.js";
+import { recordLogin } from "./observe.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { FirebaseNotConfigured, verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { looksLikeGoogleIdToken, verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
@@ -66,6 +67,15 @@ function issueSession(c: AppContext, profile: Record<string, any>): Response {
   const accessToken = createAccessToken({ uid, email, provider });
   const refreshToken = createRefreshToken(uid);
   const secure = process.env.NODE_ENV === "production";
+
+  // The session is the event worth recording. Doing it here — rather than
+  // waiting for a client to POST /api/login-log afterwards — is what makes the
+  // device history and the new-device alert exist for every sign-in path,
+  // including the native app, whose only login-log caller used to be a Vercel
+  // route that Cloudflare Pages serves as a 404.
+  void recordLogin(c, uid, email).catch((err) => {
+    console.warn("[auth] login log failed:", err instanceof Error ? err.message : err);
+  });
 
   setCookie(c, "access_token", accessToken, {
     httpOnly: true,
@@ -881,6 +891,8 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
   const accessToken = createAccessToken({ uid: profile.uid, email, provider: "google" });
   const refreshToken = createRefreshToken(profile.uid);
 
+  void recordLogin(c, String(profile.uid), email).catch(() => {});
+
   let picture: string | undefined;
   try {
     const photos = profile.photos ? JSON.parse(profile.photos) : [];
@@ -985,6 +997,8 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     const uid = profile?.uid || crypto.randomUUID();
     const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google" });
     const refreshToken = createRefreshToken(uid);
+
+    void recordLogin(c, uid, googleEmail).catch(() => {});
 
     setCookie(c, "access_token", accessToken, {
       httpOnly: true,

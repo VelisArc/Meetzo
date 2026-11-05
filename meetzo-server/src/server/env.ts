@@ -133,6 +133,9 @@ export const ALLOWED_HEADERS = [
   "x-internal-secret",
   // Native (cookie-less WebView) clients refresh with this header.
   "x-refresh-token",
+  // Optional self-description attached to a sign-in ("Android 15 · Meetzo
+  // 2.24.0"). Without it the login log falls back to the User-Agent.
+  "x-device-info",
 ];
 
 export const ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
