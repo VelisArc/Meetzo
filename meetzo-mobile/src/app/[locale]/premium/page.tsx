@@ -736,7 +736,9 @@ export default function PremiumPage() {
               <span className="text-primary-muted group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <p className="text-xs text-primary-muted mt-2.5 leading-relaxed">
-              Yes, you can cancel your subscription renewal at any moment directly from your profile settings or Razorpay mandate without any cancellation fee.
+              {nativeStoreActive
+                ? "Yes. Google Play holds the subscription, so you cancel or pause it in the Play Store under Subscriptions — no cancellation fee, and Meetzo cannot stop you."
+                : "Yes, you can cancel your subscription renewal at any moment directly from your profile settings or Razorpay mandate without any cancellation fee."}
             </p>
           </details>
 
@@ -746,7 +748,9 @@ export default function PremiumPage() {
               <span className="text-primary-muted group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <p className="text-xs text-primary-muted mt-2.5 leading-relaxed">
-              Yes, transactions are billed discreetly under our secure merchant name with end-to-end 256-bit encryption.
+              {nativeStoreActive
+                ? "Yes. The charge appears on your Google Play statement, and nothing in it names the app you subscribed to."
+                : "Yes, transactions are billed discreetly under our secure merchant name with end-to-end 256-bit encryption."}
             </p>
           </details>
         </div>
@@ -759,7 +763,7 @@ export default function PremiumPage() {
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Check size={16} className="text-blue-500" />
-            <span>Razorpay Verified</span>
+            <span>{nativeStoreActive ? "Google Play Billing" : "Razorpay Verified"}</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Star size={16} className="text-amber-500" />
