@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "@/i18n/navigation";
+import AnnouncementBanner from "@/components/AnnouncementBanner";
 
 /**
  * Page shell <main> wrapper. Normal routes sit below the fixed site navbar
@@ -20,7 +21,10 @@ export default function ShellMain({ children }: { children: React.ReactNode }) {
   }
   return (
     <main className="relative flex min-h-0 flex-1 flex-col pt-16 pb-16 lg:pb-0">
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <AnnouncementBanner />
+        {children}
+      </div>
     </main>
   );
 }

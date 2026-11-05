@@ -21,20 +21,21 @@ import { isPremiumActive } from "@/lib/plans";
 import { APP_VERSION } from "@/lib/version";
 import { openExternal, openPolicy } from "@/lib/external";
 import { saveLocale } from "@/lib/localePref";
+import { setDistanceUnit as persistDistanceUnit, useDistanceUnit, type DistanceUnit } from "@/lib/distance";
 import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
-  Heart, Star, Zap, Megaphone, HelpCircle, Scale, FileText, Cookie,
+  Heart, Star, HelpCircle, Scale, FileText, Cookie,
   RotateCcw, Flag, UserX, Eye, Send, Globe,
 } from "lucide-react";
 
+// Only the kinds the server actually sends. Boosts and promotions had switches
+// here but no producer, so flipping them changed nothing.
 const DEFAULT_NOTIFICATION_PREFS: Record<string, boolean> = {
   likes: true,
   matches: true,
   messages: true,
   superLikes: true,
-  boosts: true,
-  promotions: true,
 };
 
 function Toggle({ on, onChange, accent = "primary" }: { on: boolean; onChange: () => void; accent?: "primary" | "emerald" }) {
@@ -109,15 +110,17 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   // Privacy (localStorage — same keys as the profile page so both stay in sync)
   const [readReceipts, setReadReceipts] = useState(true);
   const [onlineStatus, setOnlineStatus] = useState(true);
-  const [distanceUnit, setDistanceUnit] = useState<"km" | "mi">("km");
+  const distanceUnit = useDistanceUnit();
 
   // Notifications (server-synced via profile.notificationPrefs)
   const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({ ...DEFAULT_NOTIFICATION_PREFS });
   const [notifSaving, setNotifSaving] = useState(false);
+  const [notifError, setNotifError] = useState<string | null>(null);
 
   // Blocked users
   const [blocked, setBlocked] = useState<BlockedUser[]>([]);
   const [blockedLoading, setBlockedLoading] = useState(false);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
   // Account actions
@@ -149,10 +152,11 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     try {
       if (localStorage.getItem("meetzo_read_receipts") === "false") setReadReceipts(false);
       if (localStorage.getItem("meetzo_online_status") === "false") setOnlineStatus(false);
-      const unit = localStorage.getItem("meetzo_distance_unit");
-      if (unit === "mi" || unit === "km") setDistanceUnit(unit);
     } catch { /* ignore */ }
     setNotifPrefs(profile?.notificationPrefs ?? { ...DEFAULT_NOTIFICATION_PREFS });
+    setNotifError(null);
+    setConfirmSignOut(false);
+    setBlockedOpen(false);
   }, [open, profile?.notificationPrefs]);
 
   const setLocal = (key: string, value: string) => {
@@ -170,9 +174,10 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const toggleOnlineStatus = () => {
     setOnlineStatus((prev) => { const next = !prev; setLocal("meetzo_online_status", String(next)); return next; });
   };
-  const changeDistanceUnit = (unit: "km" | "mi") => {
-    setDistanceUnit(unit);
-    setLocal("meetzo_distance_unit", unit);
+  const changeDistanceUnit = (unit: DistanceUnit) => {
+    // Writes storage and notifies every mounted card, so the deck behind this
+    // sheet switches from km to mi immediately instead of after a reload.
+    persistDistanceUnit(unit);
   };
 
   const loadBlocked = useCallback(async () => {
@@ -194,12 +199,24 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setUnblockingId(null);
   };
 
-  const toggleNotif = (key: string) => {
+  const toggleNotif = async (key: string) => {
+    if (!user) return;
+    const previous = notifPrefs;
     const next = { ...notifPrefs, [key]: !notifPrefs[key] };
     setNotifPrefs(next);
     setNotifSaving(true);
-    void updateProfile(user!.uid, { notificationPrefs: next }).finally(() => setNotifSaving(false));
-    updateStore({ notificationPrefs: next });
+    setNotifError(null);
+    try {
+      await updateProfile(user.uid, { notificationPrefs: next });
+      updateStore({ notificationPrefs: next });
+    } catch {
+      // A switch that stays on while the server still has the old value is a
+      // lie; put it back and say why.
+      setNotifPrefs(previous);
+      setNotifError(t("notifSaveFailed"));
+    } finally {
+      setNotifSaving(false);
+    }
   };
 
   const isPremium = isPremiumActive(profile);
@@ -239,7 +256,10 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   };
 
   const handleChangePassword = async () => {
-    if (!pwCurrent || !pwNew) return;
+    // Accounts without a password (Google / OTP-only) are proving possession
+    // with the signed-in session; the API accepts an empty current password
+    // for them and sets the first one.
+    if ((hasPasswordProvider && !pwCurrent) || !pwNew) return;
     if (pwNew.length < 8 || !/[A-Za-z]/.test(pwNew) || !/[0-9]/.test(pwNew)) {
       setPwMsg({ ok: false, text: t("passwordTooShort") });
       return;
@@ -360,7 +380,9 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       router.push("/auth");
     } catch (err) {
       console.error("Delete account failed:", err);
-      setDeleteError(t("deleteError"));
+      // Surface the server's reason (expired proof, mismatch) instead of a
+      // single generic line that leaves the user guessing.
+      setDeleteError(err instanceof Error && err.message ? err.message : t("deleteError"));
       setDeleting(false);
     }
   };
@@ -373,13 +395,13 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
         ? t("verifiedRejected")
         : t("verifiedNo");
 
+  // Every row here maps to a push the server actually sends and checks against
+  // the recipient's stored preference: like, super-like, match and chat.
   const notificationRows: Array<{ key: string; icon: typeof Heart; label: string }> = [
     { key: "likes", icon: Heart, label: t("notifLikes") },
     { key: "matches", icon: MessageCircle, label: t("notifMatches") },
     { key: "messages", icon: MessageCircle, label: t("notifMessages") },
     { key: "superLikes", icon: Star, label: t("notifSuperLikes") },
-    { key: "boosts", icon: Zap, label: t("notifBoosts") },
-    { key: "promotions", icon: Megaphone, label: t("notifPromotions") },
   ];
 
   const sheet = (
@@ -408,6 +430,20 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] space-y-6">
+          {/* Who these settings belong to */}
+          <div className="flex items-center gap-3 p-4 rounded-2xl bg-white shadow-xs">
+            <span className="w-11 h-11 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center text-base font-bold">
+              {profile?.fullName?.[0]?.toUpperCase() || <User size={18} />}
+            </span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-primary truncate">{profile?.fullName || t("editProfile")}</p>
+              <p className="text-[10px] text-primary-muted truncate">{user?.email || ""}</p>
+            </div>
+            <span className={`shrink-0 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full ${isPremium ? "bg-amber-50 text-amber-600" : "bg-gray-100 text-gray-500"}`}>
+              {isPremium ? t("premiumActive") : t("freePlan")}
+            </span>
+          </div>
+
           {/* Premium banner */}
           {isPremium ? (
             <div className="flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 to-primary/5">
@@ -466,26 +502,34 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   ))}
                 </div>
               )}
-              {hasPasswordProvider && (
-                <>
-                  <RowLink icon={KeyRound} label={t("changePassword")} onClick={() => setPwOpen((o) => !o)} right={pwOpen ? <ChevronRight size={14} className="text-primary/30 shrink-0 rotate-90" /> : <ChevronRight size={14} className="text-primary/30 shrink-0" />} />
-                  {pwOpen && (
-                    <div className="px-1 pb-3 space-y-2">
-                      <input type="password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} placeholder={t("currentPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
-                      <input type="password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} placeholder={t("newPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
-                      <input type="password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} placeholder={t("confirmPassword")} className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
-                      {pwMsg && <p className={`text-xs font-medium ${pwMsg.ok ? "text-emerald-600" : "text-rose-600"}`}>{pwMsg.text}</p>}
-                      <button
-                        onClick={() => void handleChangePassword()}
-                        disabled={pwBusy}
-                        className="w-full flex items-center justify-center gap-2 py-2.5 text-xs font-semibold text-white bg-primary rounded-xl hover:opacity-90 transition-all disabled:opacity-50"
-                      >
-                        {pwBusy && <Loader2 size={14} className="animate-spin" />}
-                        {t("savePassword")}
-                      </button>
-                    </div>
+              <RowLink
+                icon={KeyRound}
+                label={hasPasswordProvider ? t("changePassword") : t("setPassword")}
+                desc={hasPasswordProvider ? undefined : t("setPasswordDesc")}
+                onClick={() => {
+                  setPwOpen((o) => !o);
+                  setPwMsg(null);
+                  setPwCurrent("");
+                }}
+                right={pwOpen ? <ChevronRight size={14} className="text-primary/30 shrink-0 rotate-90" /> : <ChevronRight size={14} className="text-primary/30 shrink-0" />}
+              />
+              {pwOpen && (
+                <div className="px-1 pb-3 space-y-2">
+                  {hasPasswordProvider && (
+                    <input type="password" value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} placeholder={t("currentPassword")} autoComplete="current-password" className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
                   )}
-                </>
+                  <input type="password" value={pwNew} onChange={(e) => setPwNew(e.target.value)} placeholder={t("newPassword")} autoComplete="new-password" className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
+                  <input type="password" value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} placeholder={t("confirmPassword")} autoComplete="new-password" className="w-full rounded-xl border border-primary/20 bg-white px-3 py-2.5 text-sm text-primary focus:outline-none focus:border-primary" />
+                  {pwMsg && <p className={`text-xs font-medium ${pwMsg.ok ? "text-emerald-600" : "text-rose-600"}`}>{pwMsg.text}</p>}
+                  <button
+                    onClick={() => void handleChangePassword()}
+                    disabled={pwBusy}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 text-xs font-semibold text-white bg-primary rounded-xl hover:opacity-90 transition-all disabled:opacity-50"
+                  >
+                    {pwBusy && <Loader2 size={14} className="animate-spin" />}
+                    {t("savePassword")}
+                  </button>
+                </div>
               )}
               <RowLink icon={FileDown} label={t("exportData")} onClick={() => void handleExportData()} right={
                 exporting
@@ -547,7 +591,14 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
 
             {/* Blocked users */}
             <div className="mt-2 bg-white rounded-2xl px-3 py-1 shadow-xs">
-              <button onClick={() => void loadBlocked()} className="w-full flex items-center gap-3 py-3 text-left transition-colors hover:bg-primary/5 rounded-lg">
+              <button
+                onClick={() => {
+                  const next = !blockedOpen;
+                  setBlockedOpen(next);
+                  if (next && blocked.length === 0) void loadBlocked();
+                }}
+                className="w-full flex items-center gap-3 py-3 text-left transition-colors hover:bg-primary/5 rounded-lg"
+              >
                 <span className="w-8 h-8 shrink-0 flex items-center justify-center bg-rose-50 text-rose-500 rounded-lg">
                   <Ban size={15} />
                 </span>
@@ -555,9 +606,12 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <span className="block text-xs font-semibold text-primary">{t("blockedUsers")}</span>
                   <span className="block text-[10px] text-primary-muted">{blockedLoading ? t("loading") : t("blockedUsersDesc", { count: blocked.length })}</span>
                 </span>
-                <ChevronRight size={14} className="text-primary/30 shrink-0" />
+                <ChevronRight size={14} className={`text-primary/30 shrink-0 transition-transform ${blockedOpen ? "rotate-90" : ""}`} />
               </button>
-              {blocked.length > 0 && (
+              {blockedOpen && blocked.length === 0 && !blockedLoading && (
+                <p className="pb-3 px-2 text-[10px] text-primary-muted">{t("blockedEmpty")}</p>
+              )}
+              {blockedOpen && blocked.length > 0 && (
                 <div className="pb-2 space-y-1.5">
                   {blocked.map((b) => (
                     <div key={b.uid} className="flex items-center gap-3 px-2 py-2 bg-gray-50 rounded-xl">
@@ -598,6 +652,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <Loader2 size={10} className="animate-spin" /> {t("saving")}
                 </p>
               )}
+              {notifError && <p className="pb-2 text-[10px] font-medium text-rose-600">{notifError}</p>}
             </div>
           </section>
 

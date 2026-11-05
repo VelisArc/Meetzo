@@ -1,0 +1,402 @@
+import {
+  Activity,
+  BarChart3,
+  Flag,
+  Gavel,
+  LayoutDashboard,
+  Mail,
+  MessageSquare,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  UserCog,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Console identity, permissions and navigation
+   ──────────────────────────────────────────────────────────────────────────── */
+
+export type AdminRole = "owner" | "admin" | "manager" | "viewer";
+
+export const ADMIN_ROLES: AdminRole[] = ["owner", "admin", "manager", "viewer"];
+
+export const ROLE_LABEL: Record<AdminRole, string> = {
+  owner: "Owner",
+  admin: "Administrator",
+  manager: "Manager",
+  viewer: "Viewer",
+};
+
+export const ROLE_TONE: Record<AdminRole, Tone> = {
+  owner: "gold",
+  admin: "info",
+  manager: "violet",
+  viewer: "neutral",
+};
+
+export const ROLE_DESCRIPTION: Record<AdminRole, string> = {
+  owner: "Full control including team management. Configured through ADMIN_UIDS.",
+  admin: "Full console: moderation, payments, broadcasts, settings and team access.",
+  manager: "Moderation and triage: verifications, reports, appeals, feedback and member actions.",
+  viewer: "Read-only: every queue and profile, no state-changing action.",
+};
+
+export type Tone = "neutral" | "info" | "ok" | "warn" | "danger" | "gold" | "violet";
+
+export type PermissionKey =
+  | "overview.view"
+  | "analytics.view"
+  | "users.view"
+  | "users.moderate"
+  | "users.export"
+  | "verifications.view"
+  | "verifications.manage"
+  | "reports.view"
+  | "reports.manage"
+  | "appeals.view"
+  | "appeals.manage"
+  | "feedback.view"
+  | "feedback.manage"
+  | "payments.view"
+  | "payments.export"
+  | "email.send"
+  | "email.templates"
+  | "coupons.manage"
+  | "settings.view"
+  | "settings.manage"
+  | "branding.manage"
+  | "team.view"
+  | "team.manage"
+  | "permissions.manage"
+  | "audit.view";
+
+export interface PermissionDefinition {
+  key: PermissionKey;
+  label: string;
+  group: string;
+}
+
+/**
+ * Offline fallback mirroring the server matrix. Used only when /api/admin/settings
+ * cannot be reached; the server remains the enforcement point.
+ */
+export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = {
+  owner: {
+    "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": true, "users.export": true,
+    "verifications.view": true, "verifications.manage": true, "reports.view": true, "reports.manage": true,
+    "appeals.view": true, "appeals.manage": true, "feedback.view": true, "feedback.manage": true,
+    "payments.view": true, "payments.export": true, "email.send": true, "email.templates": true,
+    "coupons.manage": true, "settings.view": true, "settings.manage": true, "branding.manage": true,
+    "team.view": true, "team.manage": true, "permissions.manage": true, "audit.view": true,
+  },
+  admin: {
+    "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": true, "users.export": true,
+    "verifications.view": true, "verifications.manage": true, "reports.view": true, "reports.manage": true,
+    "appeals.view": true, "appeals.manage": true, "feedback.view": true, "feedback.manage": true,
+    "payments.view": true, "payments.export": true, "email.send": true, "email.templates": true,
+    "coupons.manage": true, "settings.view": true, "settings.manage": true, "branding.manage": true,
+    "team.view": true, "team.manage": true, "permissions.manage": true, "audit.view": true,
+  },
+  manager: {
+    "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": true, "users.export": false,
+    "verifications.view": true, "verifications.manage": true, "reports.view": true, "reports.manage": true,
+    "appeals.view": true, "appeals.manage": true, "feedback.view": true, "feedback.manage": true,
+    "payments.view": true, "payments.export": false, "email.send": false, "email.templates": false,
+    "coupons.manage": false, "settings.view": true, "settings.manage": false, "branding.manage": false,
+    "team.view": true, "team.manage": false, "permissions.manage": false, "audit.view": false,
+  },
+  viewer: {
+    "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": false, "users.export": false,
+    "verifications.view": true, "verifications.manage": false, "reports.view": true, "reports.manage": false,
+    "appeals.view": true, "appeals.manage": false, "feedback.view": true, "feedback.manage": false,
+    "payments.view": true, "payments.export": false, "email.send": false, "email.templates": false,
+    "coupons.manage": false, "settings.view": true, "settings.manage": false, "branding.manage": false,
+    "team.view": false, "team.manage": false, "permissions.manage": false, "audit.view": false,
+  },
+};
+
+export interface AdminSettingsPayload {
+  settings: {
+    business: BusinessSettings;
+    branding: BrandingSettings;
+    console: ConsoleDefaults;
+  };
+  permissions: Record<string, boolean>;
+  definitions: PermissionDefinition[];
+  defaults: Record<string, Record<string, boolean>>;
+  matrix: Record<string, Record<string, boolean>>;
+  can: {
+    manage: boolean;
+    branding: boolean;
+    permissions: boolean;
+    coupons: boolean;
+    templates: boolean;
+  };
+  version: string;
+}
+
+export interface AnnouncementSettings {
+  enabled: boolean;
+  text: string;
+  level: "info" | "warn" | "critical";
+  link: string;
+  expiresAt: string;
+}
+
+export interface BusinessSettings {
+  maintenanceMode: boolean;
+  signupOpen: boolean;
+  verificationRequired: boolean;
+  autoBanReportThreshold: number;
+  supportSlaHours: number;
+  premiumEnabled: boolean;
+  broadcastDailyLimit: number;
+  announcement: AnnouncementSettings;
+}
+
+export interface BrandingSettings {
+  productName: string;
+  supportEmail: string;
+  accentColor: string;
+  emailFooter: string;
+  logoUrl: string;
+}
+
+export interface ConsoleDefaults {
+  defaultSection: string;
+  pageSize: number;
+  density: "compact" | "comfortable" | "spacious";
+  autoRefreshSeconds: number;
+}
+
+export interface AdminOverview {
+  generatedAt: string;
+  stats: {
+    users: number;
+    newToday: number;
+    new7d: number;
+    active24h: number;
+    onlineNow: number;
+    premium: number;
+    verified: number;
+    banned: number;
+    matches: number;
+    messages: number;
+    revenueToday: number;
+    revenueMonth: number;
+    openReports: number;
+    openAppeals: number;
+    openFeedback: number;
+    pendingVerifications: number;
+    totalReports: number;
+    totalFeedback: number;
+  };
+  queues: { verifications: number; reports: number; appeals: number; feedback: number };
+  channels: { telegramLinked: number; telegramGroups: number; broadcasts: number };
+  storage: { d1Bytes: number | null; d1Tables: number | null };
+  recent: {
+    users: import("@/types/profile").UserProfile[];
+    reports: ReportRow[];
+    payments: PaymentRow[];
+    appeals: AppealRow[];
+    feedback: FeedbackRow[];
+    verifications: import("@/types/profile").UserProfile[];
+  };
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Row shapes used by the admin APIs
+   ──────────────────────────────────────────────────────────────────────────── */
+
+export interface ReportRow {
+  id: number | string;
+  reporter_uid: string;
+  reported_uid: string;
+  reporter_name?: string | null;
+  reported_name?: string | null;
+  reason: string;
+  details?: string | null;
+  status: "open" | "reviewing" | "resolved" | "dismissed";
+  created_at: string;
+  resolved_at?: string | null;
+  resolved_by?: string | null;
+}
+
+export interface AppealRow {
+  id: string;
+  uid: string;
+  email?: string | null;
+  full_name?: string | null;
+  reason: string;
+  details?: string | null;
+  status: "open" | "resolved" | "dismissed";
+  admin_reply?: string | null;
+  action?: string | null;
+  created_at: string;
+  updated_at?: string | null;
+  resolved_at?: string | null;
+}
+
+export interface FeedbackRow {
+  id: string;
+  uid: string;
+  full_name?: string | null;
+  email?: string | null;
+  subject: string;
+  message: string;
+  image_url?: string | null;
+  status: "open" | "replied" | "dismissed";
+  admin_reply?: string | null;
+  created_at: string;
+  updated_at?: string | null;
+}
+
+export interface PaymentRow {
+  id: string;
+  uid: string;
+  order_id?: string | null;
+  rzp_payment_id?: string | null;
+  plan_id?: string | null;
+  plan_name?: string | null;
+  amount: number;
+  currency?: string | null;
+  status: string;
+  created_at: string;
+  paid_at?: string | null;
+}
+
+export interface AdminPaymentsPayload {
+  totalRevenue: number;
+  totalPayments: number;
+  monthRevenue: number;
+  monthPayments: number;
+  filteredRevenue: number;
+  filteredCount: number;
+  recent: PaymentRow[];
+}
+
+export interface AdminUsersPayload {
+  rows: import("@/types/profile").UserProfile[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface EmailTemplate {
+  id: string;
+  name: string;
+  category: string;
+  subject: string;
+  body: string;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCoupon {
+  code: string;
+  discountPercent: number;
+  description: string;
+  minAmountPaise: number | null;
+  planTypes: Array<"subscription" | "consumable"> | null;
+  expiresAt: string | null;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  actor_uid: string;
+  actor_name?: string | null;
+  actor_photos?: string | null;
+  actor_role?: string | null;
+  action: string;
+  target_type?: string | null;
+  target_id?: string | null;
+  detail?: string | null;
+  created_at: string;
+}
+
+export interface AuditPayload {
+  entries: AuditEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+  actions: string[];
+}
+
+export interface AdminTeamMember {
+  uid: string;
+  role: "admin" | "manager" | "viewer";
+  email: string | null;
+  granted_by: string | null;
+  granted_at: string | null;
+  updated_at: string | null;
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Navigation
+   ──────────────────────────────────────────────────────────────────────────── */
+
+export interface AdminNavItem {
+  id: string;
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  permission: PermissionKey;
+  blurb: string;
+  group: "Overview" | "Moderation" | "Community" | "Operations" | "Configuration";
+  /** Count key in the overview payload, when this page owns a queue. */
+  countKey?: "verifications" | "reports" | "appeals" | "feedback";
+}
+
+export const ADMIN_NAV: AdminNavItem[] = [
+  { id: "overview", label: "Overview", href: "/admin", icon: LayoutDashboard, permission: "overview.view", blurb: "Everything moving across the community right now.", group: "Overview" },
+  { id: "analytics", label: "Analytics", href: "/admin/analytics", icon: BarChart3, permission: "analytics.view", blurb: "Traffic, engagement, storage and live connection health.", group: "Overview" },
+  { id: "verifications", label: "Verifications", href: "/admin/verifications", icon: ShieldCheck, permission: "verifications.view", blurb: "Photo identity checks waiting for a call.", group: "Moderation", countKey: "verifications" },
+  { id: "reports", label: "Reports", href: "/admin/reports", icon: Flag, permission: "reports.view", blurb: "Behaviour reports filed by members.", group: "Moderation", countKey: "reports" },
+  { id: "appeals", label: "Appeals", href: "/admin/appeals", icon: Gavel, permission: "appeals.view", blurb: "Members asking for a moderation decision to be revisited.", group: "Moderation", countKey: "appeals" },
+  { id: "users", label: "Members", href: "/admin/users", icon: Users, permission: "users.view", blurb: "Search, inspect, moderate and export member profiles.", group: "Community" },
+  { id: "feedback", label: "Feedback", href: "/admin/feedback", icon: MessageSquare, permission: "feedback.view", blurb: "Direct messages from members about the product.", group: "Community", countKey: "feedback" },
+  { id: "payments", label: "Payments", href: "/admin/payments", icon: Wallet, permission: "payments.view", blurb: "Revenue, subscriptions and payment attempts.", group: "Operations" },
+  { id: "email", label: "Broadcasts", href: "/admin/email", icon: Mail, permission: "email.send", blurb: "Audience builder, templates and delivery history.", group: "Operations" },
+  { id: "audit", label: "Audit log", href: "/admin/audit", icon: ScrollText, permission: "audit.view", blurb: "Every action taken inside this console.", group: "Operations" },
+  { id: "settings", label: "Settings", href: "/admin/settings", icon: Settings, permission: "settings.view", blurb: "Business rules, branding, plans and coupons.", group: "Configuration" },
+  { id: "team", label: "Team & access", href: "/admin/team", icon: UserCog, permission: "team.view", blurb: "Who can open this console and what they can do.", group: "Configuration" },
+];
+
+export const NAV_GROUPS: AdminNavItem["group"][] = ["Overview", "Moderation", "Community", "Operations", "Configuration"];
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Console preferences (localStorage, per browser)
+   ──────────────────────────────────────────────────────────────────────────── */
+
+export interface SavedView {
+  id: string;
+  name: string;
+  page: string;
+  query: Record<string, string>;
+  createdAt: string;
+}
+
+export interface AdminPrefs {
+  density: "compact" | "comfortable" | "spacious";
+  pageSize: number;
+  autoRefreshSeconds: number;
+  sidebarCollapsed: boolean;
+  columns: Record<string, string[]>;
+  savedViews: SavedView[];
+}
+
+export const DEFAULT_PREFS: AdminPrefs = {
+  density: "comfortable",
+  pageSize: 25,
+  autoRefreshSeconds: 0,
+  sidebarCollapsed: false,
+  columns: {},
+  savedViews: [],
+};

@@ -35,7 +35,7 @@ export default function Navigation() {
     setLikesMenuOpen(false);
   }, [pathname]);
 
-  if (pathname === "/auth" || pathname === "/admin" || (!authLoading && (!user || needsOnboarding))) return null;
+  if (pathname === "/auth" || pathname === "/admin" || pathname.startsWith("/admin/") || (!authLoading && (!user || needsOnboarding))) return null;
 
   const activeFilterCount = [
     filters.gender !== "everyone" ? 1 : 0,

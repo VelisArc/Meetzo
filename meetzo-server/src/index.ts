@@ -158,6 +158,9 @@ const PUBLIC_API_PATHS = new Set([
   // so onboarding events and logged-out feedback were dropped entirely.
   "/api/events",
   "/api/feedback",
+  // Public branding / announcement / feature switch for every client. Only
+  // non-sensitive settings are returned by the handler.
+  "/api/public/config",
 ]);
 
 app.use("/api/*", async (c, next) => {

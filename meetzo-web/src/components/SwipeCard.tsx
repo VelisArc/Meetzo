@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import { MapPin, Briefcase, CheckCircle, Crown, GraduationCap } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
+import { formatDistance, useDistanceUnit } from "@/lib/distance";
 
 interface SwipeCardProps {
   profile: UserProfile;
@@ -16,6 +17,7 @@ interface SwipeCardProps {
 export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardProps) {
   const t = useTranslations("discover");
   const tc = useTranslations("common");
+  const distanceUnit = useDistanceUnit();
   const [exitX, setExitX] = useState(0);
   const constraintsRef = useRef(null);
   const isDragging = useRef(false);
@@ -149,7 +151,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
                 <MapPin size={12} />
                 <span>{profile.location}</span>
                 {profile.distanceKm != null && (
-                  <span className="text-white/70">({profile.distanceKm} {tc("km")})</span>
+                  <span className="text-white/70">({formatDistance(profile.distanceKm, distanceUnit)})</span>
                 )}
               </div>
             )}

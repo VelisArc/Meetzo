@@ -8,6 +8,7 @@ import { countries } from "@/lib/countries";
 import { useTranslations } from "next-intl";
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
+import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import { useRouter } from "@/i18n/navigation";
 
 interface FilterSheetProps {
@@ -134,6 +135,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
   const router = useRouter();
   const t = useTranslations("filters");
   const tc = useTranslations("common");
+  const distanceUnit = useDistanceUnit();
   const { profile } = useAppStore();
   const isFreeTier = !isPremiumActive(profile);
   const [local, setLocal] = useState<FilterState>(filters);
@@ -356,7 +358,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
                         <div className="min-w-0">
                           <span className="block text-sm font-medium text-primary">{t("nearbyMyLocation")}</span>
                           {nearbyMode === "location" && locationMode === "nearby" && (
-                            <span className="block text-[10px] text-primary-muted">{local.distance} {tc("km")}</span>
+                            <span className="block text-[10px] text-primary-muted">{formatDistance(local.distance, distanceUnit)}</span>
                           )}
                         </div>
                       </div>
@@ -387,7 +389,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
                         </div>
                         <div className="flex justify-between text-[9px] uppercase tracking-widest text-primary-muted">
                           <span>{tc("nearby")}</span>
-                          <span>{FILTER_DISTANCE_MAX} {tc("km")}</span>
+                          <span>{formatDistance(FILTER_DISTANCE_MAX, distanceUnit)}</span>
                         </div>
                       </div>
                     )}

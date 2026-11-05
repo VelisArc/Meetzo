@@ -3,8 +3,9 @@ import Razorpay from "razorpay";
 import type { Context, Hono } from "hono";
 import { getDB, checkRateLimit, json, err, clientIp, type AppVariables } from "./env.js";
 import { PLANS_BY_ID, isValidPlanId } from "../shared/billingPlans.js";
-import { validateCoupon, calculateDiscountedAmount } from "../shared/coupons.js";
+import { calculateDiscountedAmount } from "../shared/coupons.js";
 import { FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+import { getSettingsSection, validateCouponFromDb, type BusinessSettings } from "./adminEcosystem.js";
 
 // ---------------------------------------------------------------------------
 // Razorpay billing on the VM.
@@ -263,6 +264,10 @@ export async function handleCreateOrder(c: AppContext): Promise<Response> {
     return err("Account mismatch.", 403, origin);
   }
   if (!isValidPlanId(planId)) return err("Invalid plan.", 400, origin);
+  const business = await getSettingsSection<BusinessSettings>(getDB(), "business");
+  if (!business.premiumEnabled) {
+    return err("Purchases are paused for a moment. Please try again later.", 503, origin);
+  }
 
   const rl = await checkRateLimit(getDB(), `billing_create_${user.uid}`, 10, 3_600_000, true);
   if (!rl.allowed) return err("Too many requests. Try again later.", 429, origin);
@@ -275,7 +280,7 @@ export async function handleCreateOrder(c: AppContext): Promise<Response> {
     let validCouponCode = "";
 
     if (couponCode) {
-      const couponCheck = validateCoupon(couponCode, plan.type, baseAmount);
+      const couponCheck = await validateCouponFromDb(getDB(), couponCode, plan.type, baseAmount);
       if (!couponCheck.valid || !couponCheck.discountPercent) {
         return err(couponCheck.error || "This promo code is no longer valid.", 400, origin);
       }
@@ -432,7 +437,7 @@ export async function handleValidateCoupon(c: AppContext): Promise<Response> {
   if (!rl.allowed) return err("Too many coupon attempts. Please try again in a few minutes.", 429, origin);
 
   const plan = planId ? PLANS_BY_ID[planId] : undefined;
-  const result = validateCoupon(code, plan?.type, plan?.amount);
+  const result = await validateCouponFromDb(getDB(), code, plan?.type, plan?.amount);
 
   if (!result.valid) {
     return json({ valid: false, error: result.error || "Invalid coupon." }, 200, origin);

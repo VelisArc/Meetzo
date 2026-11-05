@@ -9,6 +9,7 @@ import { FirebaseNotConfigured, verifyGoogleIdToken } from "../firebase/firebase
 import { looksLikeGoogleIdToken, verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
+import { getSettingsSection, type BusinessSettings } from "./adminEcosystem.js";
 
 export interface AuthUser {
   uid: string;
@@ -17,6 +18,16 @@ export interface AuthUser {
 }
 
 type AppContext = Context<{ Variables: AppVariables }>;
+
+/** New registrations can be paused from the admin console. */
+async function registrationsOpen(): Promise<boolean> {
+  try {
+    const business = await getSettingsSection<BusinessSettings>(getDB(), "business");
+    return business.signupOpen;
+  } catch {
+    return true;
+  }
+}
 
 const OTP_SECRET = process.env.OTP_SECRET || process.env.RAZORPAY_KEY_SECRET || "dev-otp-secret";
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
@@ -371,6 +382,9 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
   const requestedName = (body.fullName || "").trim().slice(0, 80);
 
   if (!profile) {
+    if (!(await registrationsOpen())) {
+      return c.json({ error: "New sign-ups are paused right now. Please try again later." }, 403, corsHeaders(origin));
+    }
     const uid = crypto.randomUUID();
     const fullName = requestedName || "New User";
     // Guarded insert: a second verification for the same mailbox (another
@@ -865,6 +879,9 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
   let profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
 
   if (!profile) {
+    if (!(await registrationsOpen())) {
+      return c.json({ error: "New sign-ups are paused right now. Please try again later." }, 403, corsHeaders(origin));
+    }
     // A Google ID token identifies the account with `sub`; `uid` only exists on
     // Firebase-minted tokens. Reading just `uid` made every native sign-up fall
     // through to a fresh random uuid.
@@ -975,6 +992,10 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
       .first<Record<string, any>>();
 
     if (!profile) {
+      if (!(await registrationsOpen())) {
+        const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
+        return c.redirect(`${site}/auth?error=signups_paused`);
+      }
       const uid = crypto.randomUUID();
       const now = nowIso();
       const photos = googleUser.picture ? JSON.stringify([googleUser.picture]) : "[]";

@@ -1,0 +1,151 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Check, Clock, Eye, ShieldCheck, X } from "lucide-react";
+import { useAdmin } from "@/components/admin/AdminProvider";
+import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { UserDrawer } from "@/components/admin/UserDrawer";
+import { getAdminUsers, updateAdminUser } from "@/lib/adminApi";
+import type { UserProfile } from "@/types/profile";
+import {
+  Avatar,
+  Btn,
+  CARD,
+  CARD_HOVER,
+  Chip,
+  ConfirmButton,
+  EmptyState,
+  Notice,
+  Panel,
+  SkeletonList,
+  StatTile,
+  fmtDateTime,
+} from "@/components/admin/ui";
+
+export default function VerificationsPage() {
+  const { can, toast, refreshOverview, overview } = useAdmin();
+  const [pending, setPending] = useState<UserProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [drawerUid, setDrawerUid] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getAdminUsers({ status: "pending", limit: 100, sort: "oldest" });
+      setPending(data.rows);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load verification requests");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  useAdminRefreshSignal(load);
+
+  const decide = async (uid: string, status: "verified" | "rejected") => {
+    setBusy(uid);
+    try {
+      await updateAdminUser(uid, { verified: status });
+      setPending((current) => current.filter((row) => row.uid !== uid));
+      toast(status === "verified" ? "Verification approved" : "Verification rejected", "ok");
+      void refreshOverview();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not update verification", "danger");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <StatTile label="Waiting" value={pending.length} icon={ShieldCheck} tone={pending.length > 0 ? "warn" : "ok"} hint="selfies to review" />
+        <StatTile label="Verified members" value={overview?.stats.verified ?? "—"} icon={Check} tone="info" hint="lifetime approvals" />
+        <StatTile label="Pending total" value={overview?.stats.pendingVerifications ?? pending.length} icon={Clock} tone="violet" hint="server-wide queue" />
+        <StatTile label="Banned" value={overview?.stats.banned ?? "—"} icon={X} tone="danger" hint="accounts removed" />
+      </div>
+
+      {error && <Notice tone="danger" title="Queue unavailable">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
+
+      <Panel
+        title="Verification queue"
+        icon={ShieldCheck}
+        hint={loading ? "Loading…" : pending.length === 0 ? "Nothing waiting" : `${pending.length} waiting for a decision`}
+        tone={pending.length > 0 ? "warn" : "ok"}
+        action={<Btn size="xs" variant="secondary" onClick={() => void load()}>Refresh</Btn>}
+        bodyClassName={loading && pending.length === 0 ? "p-3.5" : "space-y-2 p-3"}
+      >
+        {loading && pending.length === 0 ? (
+          <SkeletonList rows={4} />
+        ) : pending.length === 0 ? (
+          <EmptyState icon={<ShieldCheck size={20} />} label="Every verification is handled" hint="New identity checks will land here automatically." />
+        ) : (
+          pending.map((profile) => (
+            <div key={profile.uid} className={`${CARD} ${CARD_HOVER} flex flex-col gap-3 border-l-[3px] border-l-sky-400/70 p-3.5 sm:flex-row sm:items-center`}>
+              <div className="flex shrink-0 items-center gap-2.5">
+                <Avatar size="lg" src={profile.verifiedPhotoUrl || profile.photos?.[0]} name={profile.fullName} ring />
+                <div className="sm:hidden">
+                  <p className="text-xs font-bold text-primary">{profile.fullName || "Unnamed"}</p>
+                  <p className="text-[10px] text-primary-muted">{profile.email || profile.uid}</p>
+                </div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="hidden flex-wrap items-center gap-2 sm:flex">
+                  <p className="truncate text-xs font-bold text-primary">{profile.fullName || "Unnamed"}</p>
+                  <Chip tone="info" dot>pending</Chip>
+                  {profile.age != null && <Chip tone="neutral">{profile.age} yrs</Chip>}
+                  {profile.gender && <Chip tone="neutral">{profile.gender}</Chip>}
+                </div>
+                <p className="truncate text-[10.5px] text-primary-muted">{profile.email || profile.uid}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-primary-muted">
+                  <Clock size={10} className="text-primary/30" />
+                  Requested {fmtDateTime(profile.updatedAt)}
+                  {profile.verifiedPhotoUrl && <Chip tone="warn">selfie attached</Chip>}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <Btn size="sm" variant="ghost" icon={<Eye size={12} />} onClick={() => setDrawerUid(profile.uid)}>Review</Btn>
+                {can("verifications.manage") && (
+                  <>
+                    <ConfirmButton
+                      variant="successSoft"
+                      icon={<Check size={12} />}
+                      disabled={busy === profile.uid}
+                      onConfirm={() => void decide(profile.uid, "verified")}
+                    >
+                      Approve
+                    </ConfirmButton>
+                    <ConfirmButton
+                      variant="dangerSoft"
+                      icon={<X size={12} />}
+                      disabled={busy === profile.uid}
+                      onConfirm={() => void decide(profile.uid, "rejected")}
+                    >
+                      Reject
+                    </ConfirmButton>
+                  </>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </Panel>
+
+      <Notice tone="info" title="How the queue works">
+        Requested selfies are compared against the member&apos;s profile photos. Approving adds the verified badge and unlocks the verification
+        email template; rejecting asks the member to retake the photo in better light.
+      </Notice>
+
+      <UserDrawer
+        uid={drawerUid}
+        onClose={() => setDrawerUid(null)}
+        canModerate={can("verifications.manage")}
+        onChanged={() => { void load(); void refreshOverview(); }}
+      />
+    </div>
+  );
+}

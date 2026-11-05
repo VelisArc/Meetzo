@@ -219,6 +219,16 @@ for (const { project, blobs } of apps) {
       /[?&]([a-zA-Z][a-zA-Z0-9_]{1,})=/g,
       /\b(?:params|searchParams|query|sp|q)\.(?:set|append|delete)\(\s*(["'`])([\w-]+)\1/g,
     ]);
+    // A query-builder call such as qs({ status, plan, sort }) sends every key in
+    // its object literal; the generic patterns above cannot see through it.
+    for (const { f, src } of clientBlobs) {
+      for (const call of src.matchAll(/\bqs\(\s*\{([^}]*)\}/g)) {
+        // Both `key: value` and shorthand `{ key }` forms.
+        for (const key of call[1].matchAll(/(?:^|,)\s*([a-zA-Z][\w]*)\s*(?=,|:|$)/g)) {
+          if (!clientProduced.has(key[1])) clientProduced.set(key[1], f);
+        }
+      }
+    }
     const serverProduced = literals(server.blobs, [
       /[?&]([a-zA-Z][a-zA-Z0-9_]{1,})=/g,
       /\b(?:params|searchParams|query|sp|q)\.(?:set|append)\(\s*(["'`])([\w-]+)\1/g,
@@ -237,6 +247,11 @@ for (const { project, blobs } of apps) {
         /[?&]([a-zA-Z][a-zA-Z0-9_]{1,})=/g,
         /\b(?:params|searchParams|query|sp|q)\.(?:set|append|delete)\(\s*(["'`])([\w-]+)\1/g,
       ]);
+      for (const { src } of blobs) {
+        for (const call of src.matchAll(/\bqs\(\s*\{([^}]*)\}/g)) {
+          for (const key of call[1].matchAll(/(?:^|,)\s*([a-zA-Z][\w]*)\s*(?=,|:|$)/g)) produced.set(key[1], "qs");
+        }
+      }
       for (const [name, where] of pageReads) {
         if (!produced.has(name) && !EXTERNAL_PARAMS.has(name)) orphans.push(`${project} reads "?${name}=" but no link in it produces it (${where})`);
       }

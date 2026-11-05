@@ -9,6 +9,31 @@ import { handleE2eeKeyBackup } from "./e2eeBackup.js";
 import { rankCandidates, dataFloorAlpha, type RankedCandidate, type ViewerProfile } from "./matchRank.js";
 import { loadProfileStats, type ProfileStats } from "./stats.js";
 import { recordEmailBroadcast } from "./observe.js";
+import {
+  ADMIN_ROLES,
+  DEFAULT_ROLE_PERMISSIONS,
+  PERMISSION_DEFINITIONS,
+  ensureDefaultTemplates,
+  getAllSettings,
+  getSettingsSection,
+  hasPermission,
+  isPermissionKey,
+  isSettingsKey,
+  listCoupons,
+  recordAudit,
+  resolvePermissions,
+  sanitizeBrandingSettings,
+  sanitizeBusinessSettings,
+  sanitizeConsoleDefaults,
+  saveSettingsSection,
+  type AdminCoupon,
+  type AdminRole,
+  type BrandingSettings,
+  type BusinessSettings,
+  type ConsoleDefaults,
+  type EmailTemplate,
+  type PermissionKey,
+} from "./adminEcosystem.js";
 
 // Type helper for Hono context with our env
 type AppContext = Context<{
@@ -31,6 +56,23 @@ function getAuthUser(c: AppContext): { uid: string; email?: string } | null {
  * ready-to-send 429 when the bucket is full, or null to continue. Limits are
  * kept generous for real users and tight where the cost of junk rows is high.
  */
+/**
+ * Fire-and-forget like notification. The push worker owns delivery, the
+ * recipient's stored preference and the subscription lookup; a failure here
+ * must never fail the swipe that earned it.
+ */
+function notifyLikePush(targetUid: string, fromUid: string, isSuperLike: boolean): void {
+  if (!config.internalApiUrl || !config.internalSecret) return;
+  void fetch(`${config.internalApiUrl}/api/internal/push-send`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
+    body: JSON.stringify({ toUid: targetUid, fromUid, kind: isSuperLike ? "superlike" : "like" }),
+  }).catch(() => {
+    // Offline/push worker down: the like is already recorded and visible
+    // in-app, which is the durable channel.
+  });
+}
+
 async function enforceLimit(
   scope: string,
   identity: string,
@@ -1212,11 +1254,13 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
   let spentSuperLike = false;
 
   if (action === "like" || isSuperLike) {
-    // Record like
-    await db.prepare(`
+    // Record like. INSERT OR IGNORE means a retried swipe reports zero changes,
+    // which is exactly the signal for "do not notify twice".
+    const likeWrite = await db.prepare(`
       INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at)
       VALUES (?, ?, ?, ?)
     `).bind(auth.uid, targetUid, isSuperLike ? 1 : 0, now).run();
+    const isNewLike = Number(likeWrite?.meta?.changes ?? 0) > 0;
 
     if (isSuperLike && spendsQuota) spentSuperLike = true;
 
@@ -1236,6 +1280,10 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
         match = true;
       }
     }
+
+    // Notify the recipient of a one-sided like. A mutual like is already the
+    // match moment (and both clients fire that push), so do not send both.
+    if (isNewLike && !mutual) notifyLikePush(targetUid, auth.uid, isSuperLike);
 
     // Decrement quotas. A Super Like spends Super Likes only — it never eats a
     // daily like as well — and Premium spends them too, because five a week is
@@ -1760,6 +1808,27 @@ export async function handleReport(c: AppContext): Promise<Response> {
     VALUES (?, ?, ?, ?, ?)
   `).bind(auth.uid, targetUid, reason, details, nowIso()).run();
 
+  // Optional safety rail configured in the console. A threshold of zero (the
+  // default) leaves every ban to a human; above zero the account is banned
+  // automatically once this many reports are still open.
+  try {
+    const business = await getSettingsSection<BusinessSettings>(db, "business");
+    if (business.autoBanReportThreshold > 0 && targetUid !== auth.uid) {
+      const row = await db
+        .prepare("SELECT COUNT(*) AS c FROM reports WHERE reported_uid = ? AND status = 'open'")
+        .bind(targetUid)
+        .first<{ c: number }>();
+      if (Number(row?.c ?? 0) >= business.autoBanReportThreshold) {
+        await db
+          .prepare("UPDATE profiles SET moderation_status = 'banned', updated_at = ? WHERE uid = ? AND moderation_status != 'banned'")
+          .bind(nowIso(), targetUid)
+          .run();
+      }
+    }
+  } catch {
+    // A missing settings table must never block a safety report.
+  }
+
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
@@ -2108,6 +2177,24 @@ function canManageTeam(role: string): boolean {
   return role === "owner" || role === "admin";
 }
 
+/**
+ * Granular gate for the console ecosystem. The role passed here is the one the
+ * API resolved for the caller; the permission matrix lives in admin_permissions
+ * (overrides) over DEFAULT_ROLE_PERMISSIONS, and the owner is always allowed.
+ */
+async function requirePermission(
+  c: AppContext,
+  permission: PermissionKey,
+): Promise<{ uid: string; role: string } | Response> {
+  const result = await requireAdmin(c);
+  if (result instanceof Response) return result;
+  const allowed = await hasPermission(getDB(), result.role, permission);
+  if (!allowed) {
+    return c.json({ error: "Insufficient permissions", permission }, 403, corsHeaders(c.req.header("origin")));
+  }
+  return result;
+}
+
 export async function handleAdminCheck(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const result = await requireAdmin(c);
@@ -2117,7 +2204,7 @@ export async function handleAdminCheck(c: AppContext): Promise<Response> {
 
 export async function handleAdminStats(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "overview.view");
   if (result instanceof Response) return result;
 
   const db = getDB();
@@ -2157,7 +2244,7 @@ export async function handleAdminStats(c: AppContext): Promise<Response> {
 
 export async function handleAdminAnalytics(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "analytics.view");
   if (result instanceof Response) return result;
 
   const db = getDB();
@@ -2368,7 +2455,7 @@ export async function handleAdminAnalytics(c: AppContext): Promise<Response> {
 
 export async function handleAdminProfiles(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "users.view");
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
@@ -2393,7 +2480,7 @@ export async function handleAdminProfiles(c: AppContext): Promise<Response> {
 
 export async function handleAdminUserDetail(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "users.view");
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
@@ -2465,45 +2552,80 @@ export async function handleAdminUserDetail(c: AppContext): Promise<Response> {
 
 export async function handleAdminPayments(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "payments.view");
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
   const { limit, offset } = pageParams(url, 100, 500);
+  const status = (url.searchParams.get("status") || "all").trim();
+  const plan = (url.searchParams.get("plan") || "all").trim();
+  const q = (url.searchParams.get("q") || "").trim();
+  const from = (url.searchParams.get("from") || "").trim();
+  const to = (url.searchParams.get("to") || "").trim();
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (status !== "all") { where.push("status = ?"); params.push(status); }
+  if (plan !== "all") { where.push("plan_id = ?"); params.push(plan); }
+  if (q) {
+    where.push("(uid = ? OR order_id LIKE ? OR plan_id LIKE ? OR rzp_payment_id LIKE ?)");
+    params.push(q, `%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  if (from) { where.push("datetime(created_at) >= datetime(?)"); params.push(from); }
+  if (to) { where.push("datetime(created_at) <= datetime(?)"); params.push(to); }
+  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
 
   const db = getDB();
-  const totals = await db.prepare(`
-    SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s
-    FROM payments WHERE status = 'captured'
-  `).first<{ c: number; s: number }>();
-  const month = await db.prepare(`
-    SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s
-    FROM payments WHERE status = 'captured' AND datetime(created_at) >= datetime(?, 'start of month')
-  `).bind(nowIso()).first<{ c: number; s: number }>();
-  const rows = await db.prepare(`
-    SELECT * FROM payments ORDER BY created_at DESC LIMIT ? OFFSET ?
-  `).bind(limit, offset).all();
+  const [totals, month, filtered, rows] = await Promise.all([
+    db.prepare(`
+      SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s
+      FROM payments WHERE status = 'captured'
+    `).first<{ c: number; s: number }>(),
+    db.prepare(`
+      SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s
+      FROM payments WHERE status = 'captured' AND datetime(created_at) >= datetime(?, 'start of month')
+    `).bind(nowIso()).first<{ c: number; s: number }>(),
+    db.prepare(`
+      SELECT COUNT(*) AS c, COALESCE(SUM(CASE WHEN status = 'captured' THEN amount ELSE 0 END), 0) AS s
+      FROM payments ${whereSql}
+    `).bind(...params).first<{ c: number; s: number }>(),
+    db.prepare(`
+      SELECT * FROM payments ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?
+    `).bind(...params, limit, offset).all(),
+  ]);
 
   return c.json({
     totalRevenue: Number(totals?.s ?? 0),
     totalPayments: Number(totals?.c ?? 0),
     monthRevenue: Number(month?.s ?? 0),
     monthPayments: Number(month?.c ?? 0),
+    filteredRevenue: Number(filtered?.s ?? 0),
+    filteredCount: Number(filtered?.c ?? 0),
     recent: rows.results || [],
   }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminReports(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "reports.view");
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
   const { limit, offset } = pageParams(url, 100, 500);
   const status = (url.searchParams.get("status") || "all").trim();
-  const filtered = status && status !== "all";
-  const where = filtered ? "WHERE r.status = ?" : "";
-  const params: unknown[] = filtered ? [status, limit, offset] : [limit, offset];
+  const q = (url.searchParams.get("q") || "").trim();
+  const from = (url.searchParams.get("from") || "").trim();
+  const to = (url.searchParams.get("to") || "").trim();
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (status && status !== "all") { clauses.push("r.status = ?"); params.push(status); }
+  if (q) {
+    clauses.push("(r.reason LIKE ? OR r.details LIKE ? OR r.reported_uid = ? OR r.reporter_uid = ? OR p2.full_name LIKE ? OR p1.full_name LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`, q, q, `%${q}%`, `%${q}%`);
+  }
+  if (from) { clauses.push("datetime(r.created_at) >= datetime(?)"); params.push(from); }
+  if (to) { clauses.push("datetime(r.created_at) <= datetime(?)"); params.push(to); }
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
 
   const db = getDB();
   const rows = await db.prepare(`
@@ -2514,7 +2636,7 @@ export async function handleAdminReports(c: AppContext): Promise<Response> {
     ${where}
     ORDER BY r.created_at DESC
     LIMIT ? OFFSET ?
-  `).bind(...params).all();
+  `).bind(...params, limit, offset).all();
 
   // Admin tables read bare arrays (the previous `{ reports }` wrapper made
   // every row disappear in the console).
@@ -2523,15 +2645,25 @@ export async function handleAdminReports(c: AppContext): Promise<Response> {
 
 export async function handleAdminAppeals(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "appeals.view");
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
   const { limit, offset } = pageParams(url, 100, 500);
   const status = (url.searchParams.get("status") || "all").trim();
-  const filtered = status && status !== "all";
-  const where = filtered ? "WHERE a.status = ?" : "";
-  const params: unknown[] = filtered ? [status, limit, offset] : [limit, offset];
+  const q = (url.searchParams.get("q") || "").trim();
+  const from = (url.searchParams.get("from") || "").trim();
+  const to = (url.searchParams.get("to") || "").trim();
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (status && status !== "all") { clauses.push("a.status = ?"); params.push(status); }
+  if (q) {
+    clauses.push("(a.reason LIKE ? OR a.details LIKE ? OR a.email LIKE ? OR a.uid = ? OR p.full_name LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, q, `%${q}%`);
+  }
+  if (from) { clauses.push("datetime(a.created_at) >= datetime(?)"); params.push(from); }
+  if (to) { clauses.push("datetime(a.created_at) <= datetime(?)"); params.push(to); }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
 
   const db = getDB();
   const rows = await db.prepare(`
@@ -2540,22 +2672,32 @@ export async function handleAdminAppeals(c: AppContext): Promise<Response> {
     ${where}
     ORDER BY a.created_at DESC
     LIMIT ? OFFSET ?
-  `).bind(...params).all();
+  `).bind(...params, limit, offset).all();
 
   return c.json(rows.results || [], 200, corsHeaders(origin));
 }
 
 export async function handleAdminFeedback(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "feedback.view");
   if (result instanceof Response) return result;
 
   const url = new URL(c.req.url);
   const { limit, offset } = pageParams(url, 100, 500);
   const status = (url.searchParams.get("status") || "all").trim();
-  const filtered = status && status !== "all";
-  const where = filtered ? "WHERE f.status = ?" : "";
-  const params: unknown[] = filtered ? [status, limit, offset] : [limit, offset];
+  const q = (url.searchParams.get("q") || "").trim();
+  const from = (url.searchParams.get("from") || "").trim();
+  const to = (url.searchParams.get("to") || "").trim();
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (status && status !== "all") { clauses.push("f.status = ?"); params.push(status); }
+  if (q) {
+    clauses.push("(f.subject LIKE ? OR f.message LIKE ? OR f.email LIKE ? OR f.uid = ? OR p.full_name LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, q, `%${q}%`);
+  }
+  if (from) { clauses.push("datetime(f.created_at) >= datetime(?)"); params.push(from); }
+  if (to) { clauses.push("datetime(f.created_at) <= datetime(?)"); params.push(to); }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
 
   const db = getDB();
   const rows = await db.prepare(`
@@ -2563,7 +2705,7 @@ export async function handleAdminFeedback(c: AppContext): Promise<Response> {
     FROM feedback f LEFT JOIN profiles p ON p.uid = f.uid
     ${where}
     ORDER BY f.created_at DESC LIMIT ? OFFSET ?
-  `).bind(...params).all();
+  `).bind(...params, limit, offset).all();
 
   return c.json(rows.results || [], 200, corsHeaders(origin));
 }
@@ -2574,9 +2716,8 @@ export async function handleAdminFeedback(c: AppContext): Promise<Response> {
 
 export async function handleAdminReportUpdate(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "reports.manage");
   if (result instanceof Response) return result;
-  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
 
   const id = c.req.param("id");
   const body = await c.req.json().catch(() => ({})) as { status?: string };
@@ -2593,6 +2734,15 @@ export async function handleAdminReportUpdate(c: AppContext): Promise<Response> 
     WHERE id = ?
   `).bind(status, closed, closed, result.uid, id).run();
 
+  await recordAudit(getDB(), {
+    actorUid: result.uid,
+    actorRole: result.role,
+    action: "report.status",
+    targetType: "report",
+    targetId: id,
+    detail: `Report #${id} → ${status}`,
+  });
+
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
@@ -2600,11 +2750,20 @@ export async function handleAdminUserUpdate(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const result = await requireAdmin(c);
   if (result instanceof Response) return result;
-  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
 
   const uid = c.req.param("uid");
   const body = await c.req.json().catch(() => ({})) as { moderationStatus?: string; verified?: string };
   if (!uid) return c.json({ error: "uid required" }, 400, corsHeaders(origin));
+
+  // A custom matrix can grant moderation and verification separately: the
+  // capability checked depends on which field the request actually changes.
+  const db = getDB();
+  if (body.moderationStatus !== undefined && !(await hasPermission(db, result.role, "users.moderate"))) {
+    return c.json({ error: "Insufficient permissions", permission: "users.moderate" }, 403, corsHeaders(origin));
+  }
+  if (body.verified !== undefined && !(await hasPermission(db, result.role, "verifications.manage"))) {
+    return c.json({ error: "Insufficient permissions", permission: "verifications.manage" }, 403, corsHeaders(origin));
+  }
 
   const updates: string[] = [];
   const params: unknown[] = [];
@@ -2627,8 +2786,17 @@ export async function handleAdminUserUpdate(c: AppContext): Promise<Response> {
   updates.push("updated_at = ?");
   params.push(nowIso(), uid);
 
-  const db = getDB();
   await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
+  await recordAudit(db, {
+    actorUid: result.uid,
+    actorRole: result.role,
+    action: "user.update",
+    targetType: "profile",
+    targetId: uid,
+    detail: [body.moderationStatus ? `moderation=${body.moderationStatus}` : "", body.verified ? `verified=${body.verified}` : ""]
+      .filter(Boolean)
+      .join(" · "),
+  });
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
@@ -2636,12 +2804,15 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const result = await requireAdmin(c);
   if (result instanceof Response) return result;
-  // Team management (grant/revoke console access) is owner/admin only, so a
-  // moderation manager cannot promote themselves.
-  if (!canManageTeam(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
-
   const db = getDB();
   const method = c.req.method;
+  // Reading the team requires team.view; granting or revoking requires
+  // team.manage. The matrix defaults preserve the old owner/admin-only rule
+  // for writes while letting a manager see who else has access.
+  const needed: PermissionKey = method === "GET" ? "team.view" : "team.manage";
+  if (!(await hasPermission(db, result.role, needed))) {
+    return c.json({ error: "Insufficient permissions", permission: needed }, 403, corsHeaders(origin));
+  }
 
   if (method === "GET") {
     const rows = await db.prepare(`
@@ -2669,6 +2840,10 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
         email = COALESCE(excluded.email, admin_roles.email),
         updated_at = excluded.updated_at
     `).bind(uid, role, body.email ?? null, result.uid, nowIso(), nowIso()).run();
+    await recordAudit(db, {
+      actorUid: result.uid, actorRole: result.role, action: "team.grant",
+      targetType: "admin_role", targetId: uid, detail: `role=${role}${body.email ? ` · ${body.email}` : ""}`,
+    });
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
 
@@ -2678,6 +2853,10 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
     if (!uid) return c.json({ error: "uid required" }, 400, corsHeaders(origin));
     if (OWNER_UIDS.has(uid)) return c.json({ error: "Cannot remove an owner" }, 400, corsHeaders(origin));
     await db.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(uid).run();
+    await recordAudit(db, {
+      actorUid: result.uid, actorRole: result.role, action: "team.revoke",
+      targetType: "admin_role", targetId: uid,
+    });
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
 
@@ -2686,9 +2865,8 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
 
 export async function handleAdminAppealUpdate(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "appeals.manage");
   if (result instanceof Response) return result;
-  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
 
   const id = c.req.param("id");
   const body = await c.req.json().catch(() => ({})) as { status?: string; adminReply?: string; action?: string };
@@ -2715,14 +2893,22 @@ export async function handleAdminAppealUpdate(c: AppContext): Promise<Response> 
       .bind(body.action === "unban" ? "clear" : "banned", nowIso(), appeal.uid).run();
   }
 
+  await recordAudit(db, {
+    actorUid: result.uid,
+    actorRole: result.role,
+    action: "appeal.update",
+    targetType: "appeal",
+    targetId: id,
+    detail: `${status}${body.action ? ` · ${body.action}` : ""}${body.adminReply ? " · reply sent" : ""}`,
+  });
+
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminFeedbackUpdate(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "feedback.manage");
   if (result instanceof Response) return result;
-  if (!canManage(result.role)) return c.json({ error: "Insufficient permissions" }, 403, corsHeaders(origin));
 
   const id = c.req.param("id");
   const body = await c.req.json().catch(() => ({})) as { status?: string; adminReply?: string };
@@ -2736,12 +2922,21 @@ export async function handleAdminFeedbackUpdate(c: AppContext): Promise<Response
     UPDATE feedback SET status = ?, admin_reply = ?, updated_at = ? WHERE id = ?
   `).bind(status, body.adminReply?.slice(0, 2000) ?? null, nowIso(), id).run();
 
+  await recordAudit(db, {
+    actorUid: result.uid,
+    actorRole: result.role,
+    action: "feedback.update",
+    targetType: "feedback",
+    targetId: id,
+    detail: `${status}${body.adminReply ? " · reply sent" : ""}`,
+  });
+
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminIntegrations(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "analytics.view");
   if (result instanceof Response) return result;
 
   const db = getDB();
@@ -2805,16 +3000,13 @@ function escapeHtml(value: string): string {
 
 export async function handleAdminEmail(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const result = await requireAdmin(c);
+  const result = await requirePermission(c, "email.send");
   if (result instanceof Response) return result;
 
-  // Broadcast email - owner/admin only
-  if (!canManageTeam(result.role)) {
-    return c.json({ error: "Your access level cannot send broadcast emails." }, 403, corsHeaders(origin));
-  }
-
   const db = getDB();
-  const rl = await checkRateLimit(db, `admin-email:${result.uid}`, 10, 3_600_000);
+  const business = await getSettingsSection<BusinessSettings>(db, "business");
+  const branding = await getSettingsSection<BrandingSettings>(db, "branding");
+  const rl = await checkRateLimit(db, `admin-email:${result.uid}`, business.broadcastDailyLimit, 3_600_000);
   if (!rl.allowed) return c.json({ error: "Too many broadcasts. Try again later." }, 429, { ...corsHeaders(origin), "Retry-After": "3600" });
 
   const body = await c.req.json().catch(() => ({})) as { uids?: string[]; emails?: string[]; subject?: string; message?: string };
@@ -2833,14 +3025,18 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
   const from = process.env.RESEND_FROM || "Meetzo <no-reply@meetzo.online>";
 
   const resolved = new Map<string, string>();
+  const namesByEmail = new Map<string, string>();
   for (let i = 0; i < uids.length; i += 500) {
     const chunk = uids.slice(i, i + 500);
     try {
       const rows = await db.prepare(
-        `SELECT uid, email FROM profiles WHERE uid IN (${chunk.map(() => "?").join(", ")})`
-      ).bind(...chunk).all<{ uid: string; email: string | null }>();
+        `SELECT uid, email, full_name FROM profiles WHERE uid IN (${chunk.map(() => "?").join(", ")})`
+      ).bind(...chunk).all<{ uid: string; email: string | null; full_name: string | null }>();
       for (const row of rows.results || []) {
-        if (row.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) resolved.set(row.uid, row.email);
+        if (row.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) {
+          resolved.set(row.uid, row.email);
+          if (row.full_name) namesByEmail.set(row.email.toLowerCase(), row.full_name);
+        }
       }
     } catch {
       // skip unresolved chunk
@@ -2852,12 +3048,39 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
     return c.json({ error: "No valid recipient emails found (selected users may not have an email stored yet)" }, 400, corsHeaders(origin));
   }
 
-  const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#fff8f0;border-radius:16px">
-    <h2 style="color:#e11d48;margin:0 0 12px">${escapeHtml(subject)}</h2>
-    <p style="color:#333;line-height:1.6;white-space:pre-wrap">${escapeHtml(message)}</p>
+  const accent = /^#[0-9a-fA-F]{6}$/.test(branding.accentColor) ? branding.accentColor : "#e11d48";
+  const logo = branding.logoUrl
+    ? `<img src="${escapeHtml(branding.logoUrl)}" alt="${escapeHtml(branding.productName)}" style="max-height:44px;margin:0 0 16px" />`
+    : "";
+  const footer = branding.emailFooter || `— ${branding.productName} Team`;
+  const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+
+  // Resolve {{variables}} per recipient. Templates are written once; the name,
+  // address, product and footer are filled in privately for each delivery.
+  const merge = (text: string, name: string, email: string): string =>
+    text
+      .replace(/\{\{\s*name\s*\}\}/gi, name)
+      .replace(/\{\{\s*email\s*\}\}/gi, email)
+      .replace(/\{\{\s*product\s*\}\}/gi, branding.productName)
+      .replace(/\{\{\s*date\s*\}\}/gi, today)
+      .replace(/\{\{\s*support\s*\}\}/gi, branding.supportEmail)
+      .replace(/\{\{\s*footer\s*\}\}/gi, footer);
+
+  const renderFor = (to: string): { subject: string; html: string } => {
+    const name = namesByEmail.get(to.toLowerCase()) || to.split("@")[0] || "there";
+    const personalSubject = merge(subject, name, to);
+    const personalBody = merge(message, name, to);
+    return {
+      subject: personalSubject,
+      html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#fff8f0;border-radius:16px">
+    ${logo}
+    <h2 style="color:${accent};margin:0 0 12px">${escapeHtml(personalSubject)}</h2>
+    <p style="color:#333;line-height:1.6;white-space:pre-wrap">${escapeHtml(personalBody)}</p>
     <hr style="border:none;border-top:1px solid #eee;margin:24px 0" />
-    <p style="color:#999;font-size:12px;margin:0">— Meetzo Team</p>
-  </div>`;
+    <p style="color:#999;font-size:12px;margin:0">${escapeHtml(footer)}</p>
+  </div>`,
+    };
+  };
 
   const BATCH_SIZE = 100;
   let totalSent = 0;
@@ -2871,13 +3094,13 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
             signal: AbortSignal.timeout(15_000),
-            body: JSON.stringify({ from, to: chunk[0], subject, html }),
+            body: JSON.stringify({ from, to: chunk[0], ...renderFor(chunk[0]) }),
           })
         : await fetch("https://api.resend.com/emails/batch", {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
             signal: AbortSignal.timeout(15_000),
-            body: JSON.stringify(chunk.map((to) => ({ from, to, subject, html }))),
+            body: JSON.stringify(chunk.map((to) => ({ from, to, ...renderFor(to) }))),
           });
 
       if (res.ok) {
@@ -2905,6 +3128,15 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
     });
   }
 
+  await recordAudit(db, {
+    actorUid: String(result.uid),
+    actorRole: result.role,
+    action: "email.broadcast",
+    targetType: "broadcast",
+    targetId: null,
+    detail: `“${subject}” → ${totalSent}/${emails.length} delivered`,
+  });
+
   return c.json({
     ok: totalSent > 0,
     sent: totalSent,
@@ -2919,7 +3151,7 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
 /** Recent outbound broadcasts, newest first, for the admin Email tab. */
 export async function handleAdminEmailLog(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const guard = await requireAdmin(c);
+  const guard = await requirePermission(c, "email.send");
   if (guard instanceof Response) return guard;
 
   const db = getDB();
@@ -2942,6 +3174,638 @@ export async function handleAdminEmailLog(c: AppContext): Promise<Response> {
       recipients: Number(row.recipient_count || 0),
       sentAt: row.sent_at,
     })),
+  }, 200, corsHeaders(origin));
+}
+
+// ---------------------------------------------------------------------------
+// Admin ecosystem — overview, rich member list, settings, permissions,
+// templates, audit and coupons.
+// ---------------------------------------------------------------------------
+
+/** One call that fills the whole overview page: KPIs, queues and activity. */
+export async function handleAdminOverview(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const guard = await requirePermission(c, "overview.view");
+  if (guard instanceof Response) return guard;
+
+  const db = getDB();
+  const counts = await db.batch([
+    db.prepare("SELECT COUNT(*) AS c FROM profiles"),
+    db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime('now', '-1 day')"),
+    db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(created_at) >= datetime('now', '-7 day')"),
+    db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(last_seen_at) >= datetime('now', '-1 day')"),
+    db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE datetime(last_seen_at) >= datetime('now', '-5 minute')"),
+    db.prepare(`SELECT COUNT(*) AS c FROM profiles
+                WHERE plan_tier != 'free' AND premium_status = 'active'
+                  AND (premium_expires_at IS NULL OR datetime(premium_expires_at) > datetime('now'))`),
+    db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE verified = 'verified'"),
+    db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE moderation_status = 'banned'"),
+    db.prepare("SELECT COUNT(*) AS c FROM matches"),
+    db.prepare("SELECT COUNT(*) AS c FROM messages"),
+    db.prepare("SELECT COALESCE(SUM(amount), 0) AS c FROM payments WHERE status = 'captured' AND datetime(created_at) >= datetime('now', '-1 day')"),
+    db.prepare("SELECT COALESCE(SUM(amount), 0) AS c FROM payments WHERE status = 'captured' AND datetime(created_at) >= datetime(?, 'start of month')").bind(nowIso()),
+    db.prepare("SELECT COUNT(*) AS c FROM reports WHERE status = 'open'"),
+    db.prepare("SELECT COUNT(*) AS c FROM appeals WHERE status = 'open'"),
+    db.prepare("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'"),
+    db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE verified = 'pending'"),
+    db.prepare("SELECT COUNT(*) AS c FROM reports"),
+    db.prepare("SELECT COUNT(*) AS c FROM feedback"),
+  ]);
+  const n = (i: number): number => Number(counts[i].results?.[0]?.c ?? 0);
+
+  const [recentUsers, recentReports, recentPayments, recentAppeals, recentFeedback, recentVerifications] = await Promise.all([
+    db.prepare("SELECT * FROM profiles ORDER BY created_at DESC LIMIT 8").all<Record<string, unknown>>(),
+    db.prepare(`SELECT r.*, p1.full_name AS reporter_name, p2.full_name AS reported_name
+                FROM reports r
+                LEFT JOIN profiles p1 ON p1.uid = r.reporter_uid
+                LEFT JOIN profiles p2 ON p2.uid = r.reported_uid
+                ORDER BY r.created_at DESC LIMIT 8`).all(),
+    db.prepare("SELECT * FROM payments ORDER BY created_at DESC LIMIT 8").all(),
+    db.prepare(`SELECT a.*, p.full_name FROM appeals a LEFT JOIN profiles p ON p.uid = a.uid
+                ORDER BY a.created_at DESC LIMIT 8`).all(),
+    db.prepare(`SELECT f.*, p.full_name FROM feedback f LEFT JOIN profiles p ON p.uid = f.uid
+                ORDER BY f.created_at DESC LIMIT 8`).all(),
+    db.prepare("SELECT * FROM profiles WHERE verified = 'pending' ORDER BY updated_at DESC LIMIT 8").all<Record<string, unknown>>(),
+  ]);
+
+  let d1Bytes: number | null = null;
+  let d1Tables: number | null = null;
+  try {
+    d1Bytes = fs.statSync(config.dbPath).size;
+    const tableRow = await db.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table'").first<{ c: number }>();
+    d1Tables = Number(tableRow?.c ?? 0);
+  } catch {
+    d1Bytes = null;
+  }
+
+  const channels = await db.batch([
+    db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE telegram_id IS NOT NULL AND telegram_id != ''"),
+    db.prepare("SELECT COUNT(*) AS c FROM telegram_groups"),
+    db.prepare("SELECT COUNT(*) AS c FROM email_log"),
+  ]);
+  const cn = (i: number): number => Number(channels[i].results?.[0]?.c ?? 0);
+
+  return c.json({
+    generatedAt: nowIso(),
+    stats: {
+      users: n(0), newToday: n(1), new7d: n(2), active24h: n(3), onlineNow: n(4),
+      premium: n(5), verified: n(6), banned: n(7), matches: n(8), messages: n(9),
+      revenueToday: n(10), revenueMonth: n(11),
+      openReports: n(12), openAppeals: n(13), openFeedback: n(14), pendingVerifications: n(15),
+      totalReports: n(16), totalFeedback: n(17),
+    },
+    queues: {
+      verifications: n(15),
+      reports: n(12),
+      appeals: n(13),
+      feedback: n(14),
+    },
+    channels: { telegramLinked: cn(0), telegramGroups: cn(1), broadcasts: cn(2) },
+    storage: { d1Bytes, d1Tables },
+    recent: {
+      users: (recentUsers.results || []).map((row) => mapProfileRow(row, true)),
+      reports: recentReports.results || [],
+      payments: recentPayments.results || [],
+      appeals: recentAppeals.results || [],
+      feedback: recentFeedback.results || [],
+      verifications: (recentVerifications.results || []).map((row) => mapProfileRow(row, true)),
+    },
+  }, 200, corsHeaders(origin));
+}
+
+/** Member directory with server-side filters, sorting and a real total. */
+export async function handleAdminUsers(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const guard = await requirePermission(c, "users.view");
+  if (guard instanceof Response) return guard;
+
+  const url = new URL(c.req.url);
+  const { limit, offset } = pageParams(url, 50, 500);
+  const q = (url.searchParams.get("q") || "").trim();
+  const status = (url.searchParams.get("status") || "all").trim();
+  const gender = (url.searchParams.get("gender") || "all").trim();
+  const plan = (url.searchParams.get("plan") || "all").trim();
+  const country = (url.searchParams.get("country") || "").trim();
+  const sort = (url.searchParams.get("sort") || "newest").trim();
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (q) {
+    where.push("(full_name LIKE ? OR email LIKE ? OR city LIKE ? OR location LIKE ? OR uid = ?)");
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, q);
+  }
+  if (gender !== "all") {
+    where.push("gender = ?");
+    params.push(gender);
+  }
+  if (plan === "premium") where.push("plan_tier != 'free'");
+  if (plan === "free") where.push("plan_tier = 'free'");
+  if (plan !== "all" && plan !== "premium" && plan !== "free") {
+    where.push("plan_tier = ?");
+    params.push(plan);
+  }
+  if (country) {
+    where.push("(location = ? OR location LIKE ?)");
+    params.push(country, `%, ${country}`);
+  }
+  switch (status) {
+    case "banned": where.push("moderation_status = 'banned'"); break;
+    case "warned": where.push("moderation_status = 'warned'"); break;
+    case "verified": where.push("verified = 'verified'"); break;
+    case "unverified": where.push("verified != 'verified'"); break;
+    case "pending": where.push("verified = 'pending'"); break;
+    case "dead":
+      where.push("(last_seen_at IS NULL OR datetime(last_seen_at) < datetime('now', '-30 day'))");
+      break;
+    case "active":
+      where.push("datetime(last_seen_at) >= datetime('now', '-30 day')");
+      break;
+    case "incomplete":
+      where.push(`(full_name IS NULL OR full_name = '' OR full_name = 'New User'
+                   OR age IS NULL OR gender IS NULL
+                   OR location IS NULL OR location = ''
+                   OR photos IS NULL OR photos = '[]'
+                   OR languages IS NULL OR languages = '[]')`);
+      break;
+    case "badloc": {
+      // Country membership is a client-owned list; the closest server-side
+      // approximation is "location holds a comma-separated city/state" or is
+      // empty. The console narrows this with its own country Set.
+      where.push("(location IS NULL OR location = '' OR location LIKE '%,%')");
+      break;
+    }
+    default: break;
+  }
+
+  const orderSql =
+    sort === "oldest" ? "created_at ASC"
+    : sort === "name" ? "full_name COLLATE NOCASE ASC"
+    : sort === "last_seen" ? "last_seen_at DESC"
+    : "created_at DESC";
+
+  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+  const db = getDB();
+  const [rows, totalRow] = await Promise.all([
+    db.prepare(`SELECT * FROM profiles ${whereSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`)
+      .bind(...params, limit, offset)
+      .all<Record<string, unknown>>(),
+    db.prepare(`SELECT COUNT(*) AS c FROM profiles ${whereSql}`).bind(...params).first<{ c: number }>(),
+  ]);
+
+  return c.json({
+    rows: (rows.results || []).map((row) => mapProfileRow(row, true)),
+    total: Number(totalRow?.c ?? 0),
+    limit,
+    offset,
+  }, 200, corsHeaders(origin));
+}
+
+/** Business, branding and console defaults, plus the caller's matrix. */
+export async function handleAdminSettings(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const guard = await requirePermission(c, "settings.view");
+  if (guard instanceof Response) return guard;
+
+  const db = getDB();
+
+  if (c.req.method === "GET") {
+    const [settings, permissions, resolvedAll] = await Promise.all([
+      getAllSettings(db),
+      resolvePermissions(db, guard.role),
+      Promise.all(
+        (["admin", "manager", "viewer"] as AdminRole[]).map(async (role) => [role, await resolvePermissions(db, role)] as const),
+      ),
+    ]);
+    return c.json({
+      settings,
+      permissions,
+      definitions: PERMISSION_DEFINITIONS,
+      defaults: DEFAULT_ROLE_PERMISSIONS,
+      matrix: Object.fromEntries(resolvedAll),
+      can: {
+        manage: await hasPermission(db, guard.role, "settings.manage"),
+        branding: await hasPermission(db, guard.role, "branding.manage"),
+        permissions: await hasPermission(db, guard.role, "permissions.manage"),
+        coupons: await hasPermission(db, guard.role, "coupons.manage"),
+        templates: await hasPermission(db, guard.role, "email.templates"),
+      },
+      version: process.env.APP_VERSION || "unknown",
+    }, 200, corsHeaders(origin));
+  }
+
+  if (c.req.method === "PUT") {
+    const body = await c.req.json().catch(() => ({})) as {
+      section?: string;
+      value?: unknown;
+      business?: Partial<BusinessSettings>;
+      branding?: Partial<BrandingSettings>;
+      console?: Partial<ConsoleDefaults>;
+    };
+    const sections: Array<{ key: "business" | "branding" | "console"; value: unknown; permission: PermissionKey }> = [];
+    if (body.section) {
+      if (!isSettingsKey(body.section)) return c.json({ error: "Unknown settings section" }, 400, corsHeaders(origin));
+      const permission: PermissionKey =
+        body.section === "branding" ? "branding.manage" : "settings.manage";
+      sections.push({ key: body.section, value: body.value, permission });
+    }
+    if (body.business) sections.push({ key: "business", value: body.business, permission: "settings.manage" });
+    if (body.branding) sections.push({ key: "branding", value: body.branding, permission: "branding.manage" });
+    if (body.console) sections.push({ key: "console", value: body.console, permission: "settings.manage" });
+    if (sections.length === 0) return c.json({ error: "Nothing to update" }, 400, corsHeaders(origin));
+
+    for (const section of sections) {
+      if (!(await hasPermission(db, guard.role, section.permission))) {
+        return c.json({ error: "Insufficient permissions", permission: section.permission }, 403, corsHeaders(origin));
+      }
+    }
+
+    for (const section of sections) {
+      if (section.key === "business") {
+        await saveSettingsSection(db, "business", sanitizeBusinessSettings(section.value as Partial<BusinessSettings>), guard.uid);
+      } else if (section.key === "branding") {
+        await saveSettingsSection(db, "branding", sanitizeBrandingSettings(section.value as Partial<BrandingSettings>), guard.uid);
+      } else {
+        await saveSettingsSection(db, "console", sanitizeConsoleDefaults(section.value as Partial<ConsoleDefaults>), guard.uid);
+      }
+    }
+
+    await recordAudit(db, {
+      actorUid: guard.uid,
+      actorRole: guard.role,
+      action: "settings.update",
+      targetType: "settings",
+      targetId: sections.map((s) => s.key).join(","),
+      detail: `Updated ${sections.map((s) => s.key).join(", ")} settings`,
+    });
+
+    return c.json({ ok: true, settings: await getAllSettings(db) }, 200, corsHeaders(origin));
+  }
+
+  return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
+}
+
+/** Permission matrix: read for the team page, write for the matrix editor. */
+export async function handleAdminPermissions(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const db = getDB();
+
+  if (c.req.method === "GET") {
+    const guard = await requirePermission(c, "team.view");
+    if (guard instanceof Response) return guard;
+    const roles: AdminRole[] = ["admin", "manager", "viewer"];
+    const resolved = Object.fromEntries(
+      await Promise.all(roles.map(async (role) => [role, await resolvePermissions(db, role)] as const)),
+    );
+    let overrides: Array<{ role: string; permission: string; allowed: number; updated_at: string }> = [];
+    try {
+      const rows = await db.prepare("SELECT role, permission, allowed, updated_at FROM admin_permissions ORDER BY role, permission").all();
+      overrides = (rows.results || []) as typeof overrides;
+    } catch {
+      overrides = [];
+    }
+    return c.json({
+      definitions: PERMISSION_DEFINITIONS,
+      defaults: Object.fromEntries(roles.map((role) => [role, DEFAULT_ROLE_PERMISSIONS[role]])),
+      matrix: resolved,
+      overrides,
+      owner: DEFAULT_ROLE_PERMISSIONS.owner,
+    }, 200, corsHeaders(origin));
+  }
+
+  if (c.req.method === "PUT") {
+    const guard = await requirePermission(c, "permissions.manage");
+    if (guard instanceof Response) return guard;
+    const body = await c.req.json().catch(() => ({})) as {
+      role?: string;
+      permission?: string;
+      allowed?: boolean;
+      matrix?: Record<string, Record<string, boolean>>;
+    };
+    const writes: Array<{ role: string; permission: string; allowed: boolean }> = [];
+    if (body.role && body.permission) {
+      writes.push({ role: body.role, permission: body.permission, allowed: Boolean(body.allowed) });
+    }
+    if (body.matrix) {
+      for (const [role, perms] of Object.entries(body.matrix)) {
+        for (const [permission, allowed] of Object.entries(perms || {})) {
+          writes.push({ role, permission, allowed: Boolean(allowed) });
+        }
+      }
+    }
+    if (writes.length === 0) return c.json({ error: "Nothing to update" }, 400, corsHeaders(origin));
+
+    for (const write of writes) {
+      if (!ADMIN_ROLES.includes(write.role as AdminRole) || write.role === "owner") {
+        return c.json({ error: "The owner role cannot be changed" }, 400, corsHeaders(origin));
+      }
+      if (!isPermissionKey(write.permission)) {
+        return c.json({ error: `Unknown permission: ${write.permission}` }, 400, corsHeaders(origin));
+      }
+    }
+
+    for (const write of writes) {
+      await db.prepare(`
+        INSERT INTO admin_permissions (role, permission, allowed, updated_by, updated_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(role, permission) DO UPDATE SET
+          allowed = excluded.allowed,
+          updated_by = excluded.updated_by,
+          updated_at = excluded.updated_at
+      `).bind(write.role, write.permission, write.allowed ? 1 : 0, guard.uid, nowIso()).run();
+    }
+
+    await recordAudit(db, {
+      actorUid: guard.uid,
+      actorRole: guard.role,
+      action: "permissions.update",
+      targetType: "permission_matrix",
+      detail: writes.map((w) => `${w.role}.${w.permission}=${w.allowed}`).join(", "),
+    });
+
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
+}
+
+/** Reusable broadcast templates. */
+export async function handleAdminTemplates(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const guard = await requirePermission(c, "email.templates");
+  if (guard instanceof Response) return guard;
+  const db = getDB();
+  await ensureDefaultTemplates(db);
+
+  if (c.req.method === "GET") {
+    const rows = await db.prepare("SELECT * FROM admin_email_templates ORDER BY category, name").all<Record<string, unknown>>();
+    const templates: EmailTemplate[] = (rows.results || []).map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      category: String(row.category),
+      subject: String(row.subject),
+      body: String(row.body),
+      createdBy: (row.created_by as string | null) ?? null,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
+    return c.json({ templates }, 200, corsHeaders(origin));
+  }
+
+  if (c.req.method === "POST") {
+    const body = await c.req.json().catch(() => ({})) as {
+      name?: string; category?: string; subject?: string; body?: string;
+    };
+    const name = (body.name || "").trim().slice(0, 120);
+    const subject = (body.subject || "").trim().slice(0, 200);
+    const text = (body.body || "").trim().slice(0, 20000);
+    const category = (body.category || "broadcast").trim().slice(0, 40) || "broadcast";
+    if (!name || !subject || !text) {
+      return c.json({ error: "name, subject and body are required" }, 400, corsHeaders(origin));
+    }
+    const id = crypto.randomUUID();
+    await db.prepare(`
+      INSERT INTO admin_email_templates (id, name, category, subject, body, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, name, category, subject, text, guard.uid, nowIso(), nowIso()).run();
+    await recordAudit(db, {
+      actorUid: guard.uid, actorRole: guard.role, action: "template.create",
+      targetType: "email_template", targetId: id, detail: name,
+    });
+    return c.json({ ok: true, id }, 200, corsHeaders(origin));
+  }
+
+  if (c.req.method === "PUT") {
+    const body = await c.req.json().catch(() => ({})) as {
+      id?: string; name?: string; category?: string; subject?: string; body?: string;
+    };
+    if (!body.id) return c.json({ error: "id required" }, 400, corsHeaders(origin));
+    const existing = await db.prepare("SELECT * FROM admin_email_templates WHERE id = ?").bind(body.id).first<Record<string, unknown>>();
+    if (!existing) return c.json({ error: "Template not found" }, 404, corsHeaders(origin));
+    const name = (body.name ?? String(existing.name)).trim().slice(0, 120);
+    const subject = (body.subject ?? String(existing.subject)).trim().slice(0, 200);
+    const text = (body.body ?? String(existing.body)).trim().slice(0, 20000);
+    const category = (body.category ?? String(existing.category)).trim().slice(0, 40) || "broadcast";
+    if (!name || !subject || !text) {
+      return c.json({ error: "name, subject and body are required" }, 400, corsHeaders(origin));
+    }
+    await db.prepare(`
+      UPDATE admin_email_templates SET name = ?, category = ?, subject = ?, body = ?, updated_at = ?
+      WHERE id = ?
+    `).bind(name, category, subject, text, nowIso(), body.id).run();
+    await recordAudit(db, {
+      actorUid: guard.uid, actorRole: guard.role, action: "template.update",
+      targetType: "email_template", targetId: body.id, detail: name,
+    });
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  if (c.req.method === "DELETE") {
+    const url = new URL(c.req.url);
+    const id = (url.searchParams.get("id") || "").trim();
+    if (!id) return c.json({ error: "id required" }, 400, corsHeaders(origin));
+    await db.prepare("DELETE FROM admin_email_templates WHERE id = ?").bind(id).run();
+    await recordAudit(db, {
+      actorUid: guard.uid, actorRole: guard.role, action: "template.delete",
+      targetType: "email_template", targetId: id,
+    });
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
+}
+
+/** Paged, searchable admin audit trail. */
+export async function handleAdminAudit(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const guard = await requirePermission(c, "audit.view");
+  if (guard instanceof Response) return guard;
+
+  const url = new URL(c.req.url);
+  const { limit, offset } = pageParams(url, 50, 200);
+  const q = (url.searchParams.get("q") || "").trim();
+  const action = (url.searchParams.get("action") || "").trim();
+  const actor = (url.searchParams.get("actor") || "").trim();
+  const from = (url.searchParams.get("from") || "").trim();
+  const to = (url.searchParams.get("to") || "").trim();
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (q) {
+    where.push("(a.action LIKE ? OR a.detail LIKE ? OR a.target_id LIKE ? OR a.actor_uid = ?)");
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, q);
+  }
+  if (action && action !== "all") {
+    where.push("a.action = ?");
+    params.push(action);
+  }
+  if (actor) {
+    where.push("a.actor_uid = ?");
+    params.push(actor);
+  }
+  if (from) { where.push("datetime(a.created_at) >= datetime(?)"); params.push(from); }
+  if (to) { where.push("datetime(a.created_at) <= datetime(?)"); params.push(to); }
+  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+
+  const db = getDB();
+  const [rows, total, actions] = await Promise.all([
+    db.prepare(`
+      SELECT a.*, p.full_name AS actor_name, p.photos AS actor_photos
+      FROM admin_audit_log a LEFT JOIN profiles p ON p.uid = a.actor_uid
+      ${whereSql}
+      ORDER BY a.created_at DESC, a.id DESC
+      LIMIT ? OFFSET ?
+    `).bind(...params, limit, offset).all(),
+    db.prepare(`SELECT COUNT(*) AS c FROM admin_audit_log a ${whereSql}`).bind(...params).first<{ c: number }>(),
+    db.prepare("SELECT DISTINCT action FROM admin_audit_log ORDER BY action").all<{ action: string }>(),
+  ]);
+
+  return c.json({
+    entries: rows.results || [],
+    total: Number(total?.c ?? 0),
+    limit,
+    offset,
+    actions: (actions.results || []).map((row) => row.action),
+  }, 200, corsHeaders(origin));
+}
+
+function sanitizeCouponInput(input: Partial<AdminCoupon>): { ok: boolean; coupon?: AdminCoupon; error?: string } {
+  const code = String(input.code || "").trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
+    return { ok: false, error: "Code must be 3–32 characters: A–Z, 0–9, _ or -" };
+  }
+  const discountPercent = Math.round(Number(input.discountPercent));
+  if (!Number.isFinite(discountPercent) || discountPercent < 1 || discountPercent > 100) {
+    return { ok: false, error: "Discount must be between 1 and 100 percent" };
+  }
+  const minAmountPaise = input.minAmountPaise == null || input.minAmountPaise === undefined
+    ? null
+    : Math.max(0, Math.round(Number(input.minAmountPaise)));
+  const planTypes = Array.isArray(input.planTypes)
+    ? input.planTypes.filter((v): v is "subscription" | "consumable" => v === "subscription" || v === "consumable")
+    : null;
+  const expiresAt = input.expiresAt ? String(input.expiresAt).slice(0, 40) : null;
+  return {
+    ok: true,
+    coupon: {
+      code,
+      discountPercent,
+      description: String(input.description || "").slice(0, 300),
+      minAmountPaise,
+      planTypes: planTypes && planTypes.length > 0 ? planTypes : null,
+      expiresAt,
+      active: input.active !== false,
+      createdAt: "",
+      updatedAt: "",
+    },
+  };
+}
+
+/** Coupon catalogue. Reading is part of the payments surface. */
+export async function handleAdminCoupons(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const db = getDB();
+
+  if (c.req.method === "GET") {
+    const guard = await requirePermission(c, "payments.view");
+    if (guard instanceof Response) return guard;
+    return c.json({ coupons: await listCoupons(db) }, 200, corsHeaders(origin));
+  }
+
+  const guard = await requirePermission(c, "coupons.manage");
+  if (guard instanceof Response) return guard;
+
+  if (c.req.method === "POST") {
+    const body = await c.req.json().catch(() => ({})) as Partial<AdminCoupon>;
+    const parsed = sanitizeCouponInput(body);
+    if (!parsed.ok || !parsed.coupon) return c.json({ error: parsed.error || "Invalid coupon" }, 400, corsHeaders(origin));
+    const coupon = parsed.coupon;
+    const existing = await db.prepare("SELECT code FROM admin_coupons WHERE code = ?").bind(coupon.code).first();
+    if (existing) return c.json({ error: "A coupon with this code already exists" }, 409, corsHeaders(origin));
+    await db.prepare(`
+      INSERT INTO admin_coupons
+        (code, discount_percent, description, min_amount_paise, plan_types, expires_at, active, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      coupon.code, coupon.discountPercent, coupon.description, coupon.minAmountPaise,
+      coupon.planTypes ? JSON.stringify(coupon.planTypes) : null,
+      coupon.expiresAt, coupon.active ? 1 : 0, guard.uid, nowIso(), nowIso(),
+    ).run();
+    await recordAudit(db, {
+      actorUid: guard.uid, actorRole: guard.role, action: "coupon.create",
+      targetType: "coupon", targetId: coupon.code, detail: `${coupon.discountPercent}% off`,
+    });
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  if (c.req.method === "PUT") {
+    const body = await c.req.json().catch(() => ({})) as Partial<AdminCoupon> & { originalCode?: string };
+    const originalCode = String(body.originalCode || body.code || "").trim().toUpperCase();
+    if (!originalCode) return c.json({ error: "code required" }, 400, corsHeaders(origin));
+    const existing = await db.prepare("SELECT code FROM admin_coupons WHERE code = ?").bind(originalCode).first();
+    if (!existing) return c.json({ error: "Coupon not found" }, 404, corsHeaders(origin));
+    const parsed = sanitizeCouponInput({ ...body, code: body.code || originalCode });
+    if (!parsed.ok || !parsed.coupon) return c.json({ error: parsed.error || "Invalid coupon" }, 400, corsHeaders(origin));
+    const coupon = parsed.coupon;
+    if (coupon.code !== originalCode) {
+      const clash = await db.prepare("SELECT code FROM admin_coupons WHERE code = ?").bind(coupon.code).first();
+      if (clash) return c.json({ error: "A coupon with this code already exists" }, 409, corsHeaders(origin));
+    }
+    await db.prepare(`
+      UPDATE admin_coupons SET
+        code = ?, discount_percent = ?, description = ?, min_amount_paise = ?,
+        plan_types = ?, expires_at = ?, active = ?, updated_at = ?
+      WHERE code = ?
+    `).bind(
+      coupon.code, coupon.discountPercent, coupon.description, coupon.minAmountPaise,
+      coupon.planTypes ? JSON.stringify(coupon.planTypes) : null,
+      coupon.expiresAt, coupon.active ? 1 : 0, nowIso(), originalCode,
+    ).run();
+    await recordAudit(db, {
+      actorUid: guard.uid, actorRole: guard.role, action: "coupon.update",
+      targetType: "coupon", targetId: coupon.code, detail: `${coupon.discountPercent}% off · ${coupon.active ? "active" : "paused"}`,
+    });
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  if (c.req.method === "DELETE") {
+    const url = new URL(c.req.url);
+    const code = (url.searchParams.get("code") || "").trim().toUpperCase();
+    if (!code) return c.json({ error: "code required" }, 400, corsHeaders(origin));
+    await db.prepare("DELETE FROM admin_coupons WHERE code = ?").bind(code).run();
+    await recordAudit(db, {
+      actorUid: guard.uid, actorRole: guard.role, action: "coupon.delete",
+      targetType: "coupon", targetId: code,
+    });
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
+}
+
+/**
+ * Public client configuration: only what a client may safely know. Used by the
+ * announcement banner and by checkout to hide premium when it is switched off.
+ */
+export async function handlePublicConfig(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const db = getDB();
+  const [business, branding] = await Promise.all([
+    getSettingsSection<BusinessSettings>(db, "business"),
+    getSettingsSection<BrandingSettings>(db, "branding"),
+  ]);
+  const announcement = business.announcement;
+  const expired = announcement.expiresAt ? new Date(announcement.expiresAt).getTime() < Date.now() : false;
+  return c.json({
+    productName: branding.productName,
+    supportEmail: branding.supportEmail,
+    accentColor: branding.accentColor,
+    logoUrl: branding.logoUrl,
+    signupOpen: business.signupOpen,
+    premiumEnabled: business.premiumEnabled,
+    maintenanceMode: business.maintenanceMode,
+    announcement: announcement.enabled && !expired
+      ? { text: announcement.text, level: announcement.level, link: announcement.link, expiresAt: announcement.expiresAt }
+      : null,
   }, 200, corsHeaders(origin));
 }
 
@@ -2994,9 +3858,14 @@ export function registerApiRoutes(app: any): void {
   app.post("/api/feedback", handleFeedback);
 
   // Admin
+  // Public configuration (announcement banner / premium switch)
+  app.get("/api/public/config", handlePublicConfig);
+
   app.get("/api/admin/check", handleAdminCheck);
   app.get("/api/admin/stats", handleAdminStats);
+  app.get("/api/admin/overview", handleAdminOverview);
   app.get("/api/admin/analytics", handleAdminAnalytics);
+  app.get("/api/admin/users", handleAdminUsers);
   app.get("/api/admin/profiles", handleAdminProfiles);
   app.get("/api/admin/user-detail", handleAdminUserDetail);
   app.get("/api/admin/payments", handleAdminPayments);
@@ -3013,5 +3882,20 @@ export function registerApiRoutes(app: any): void {
   app.delete("/api/admin/team", handleAdminTeam);
   app.patch("/api/admin/appeal/:id", handleAdminAppealUpdate);
   app.patch("/api/admin/feedback/:id", handleAdminFeedbackUpdate);
+
+  // Console ecosystem
+  app.get("/api/admin/settings", handleAdminSettings);
+  app.put("/api/admin/settings", handleAdminSettings);
+  app.get("/api/admin/permissions", handleAdminPermissions);
+  app.put("/api/admin/permissions", handleAdminPermissions);
+  app.get("/api/admin/templates", handleAdminTemplates);
+  app.post("/api/admin/templates", handleAdminTemplates);
+  app.put("/api/admin/templates", handleAdminTemplates);
+  app.delete("/api/admin/templates", handleAdminTemplates);
+  app.get("/api/admin/audit", handleAdminAudit);
+  app.get("/api/admin/coupons", handleAdminCoupons);
+  app.post("/api/admin/coupons", handleAdminCoupons);
+  app.put("/api/admin/coupons", handleAdminCoupons);
+  app.delete("/api/admin/coupons", handleAdminCoupons);
 }
 

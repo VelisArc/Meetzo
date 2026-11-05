@@ -1,0 +1,391 @@
+import { getApiUrl } from "./api";
+import { useAppStore } from "./store";
+import type { UserProfile } from "@/types/profile";
+import type {
+  AdminCoupon,
+  AdminOverview,
+  AdminPaymentsPayload,
+  AdminSettingsPayload,
+  AdminTeamMember,
+  AdminUsersPayload,
+  AppealRow,
+  AuditPayload,
+  EmailTemplate,
+  FeedbackRow,
+  ReportRow,
+} from "@/components/admin/types";
+
+/**
+ * Admin API client.
+ *
+ * The console is a static export, so every call goes to the VM API through
+ * getApiUrl. Errors keep their HTTP status and the server's message so a page
+ * can show a specific instruction instead of a generic failure.
+ */
+export class AdminApiError extends Error {
+  status: number;
+  permission?: string;
+  constructor(message: string, status: number, permission?: string) {
+    super(message);
+    this.name = "AdminApiError";
+    this.status = status;
+    this.permission = permission;
+  }
+}
+
+function token(): string | null {
+  if (typeof window === "undefined") return null;
+  return useAppStore.getState().idToken;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+  const authToken = token();
+  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  if (typeof init.body === "string" && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+
+  const res = await fetch(getApiUrl(path), { ...init, headers, credentials: "include" });
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const body = (data || {}) as { error?: string; permission?: string };
+    throw new AdminApiError(
+      body.error || `Request failed (${res.status})`,
+      res.status,
+      body.permission,
+    );
+  }
+  return data as T;
+}
+
+function qs(params: Record<string, string | number | boolean | undefined | null>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const str = search.toString();
+  return str ? `?${str}` : "";
+}
+
+/* ── Overview & analytics ─────────────────────────────────────────────────── */
+
+export function getAdminOverview(): Promise<AdminOverview> {
+  return request<AdminOverview>("/api/admin/overview");
+}
+
+export function getAdminAnalytics(): Promise<import("@/lib/database").AdminAnalytics> {
+  return request("/api/admin/analytics");
+}
+
+export function getAdminIntegrations(): Promise<import("@/lib/database").AdminIntegrations> {
+  return request("/api/admin/integrations");
+}
+
+export function getAdminRoleInfo(): Promise<{ admin: boolean; role: string }> {
+  return request("/api/admin/check");
+}
+
+/* ── Users ────────────────────────────────────────────────────────────────── */
+
+export interface UserQuery {
+  q?: string;
+  status?: string;
+  gender?: string;
+  plan?: string;
+  country?: string;
+  sort?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function getAdminUsers(query: UserQuery): Promise<AdminUsersPayload> {
+  // Spell the keys out: the wiring audit reads query parameter names from the
+  // source, and a cast `as Record<...>` hid every filter from it.
+  return request<AdminUsersPayload>(`/api/admin/users${qs({
+    q: query.q,
+    status: query.status,
+    gender: query.gender,
+    plan: query.plan,
+    country: query.country,
+    sort: query.sort,
+    limit: query.limit,
+    offset: query.offset,
+  })}`);
+}
+
+export async function getAdminUserDetail(uid: string): Promise<import("@/lib/database").AdminUserDetail | null> {
+  try {
+    const data = await request<{
+      profile?: UserProfile;
+      stats?: Record<string, number>;
+      recent?: Record<string, unknown[]>;
+    }>(`/api/admin/user-detail${qs({ uid })}`);
+    const profile = data.profile || null;
+    const recent = data.recent || {};
+    return {
+      profile,
+      stats: {
+        swipesGiven: 0,
+        likesReceived: 0,
+        viewsReceived: 0,
+        matches: 0,
+        compliments: 0,
+        reportsAgainst: 0,
+        feedbackCount: 0,
+        paymentsCount: 0,
+        appealsCount: 0,
+        messagesSent: 0,
+        logins: 0,
+        ...(data.stats || {}),
+      },
+      recent: {
+        swipes: [],
+        likes: [],
+        views: [],
+        matches: [],
+        compliments: [],
+        reports: [],
+        feedback: [],
+        payments: [],
+        appeals: [],
+        messages: [],
+        ...(recent as object),
+      },
+    } as import("@/lib/database").AdminUserDetail;
+  } catch (err) {
+    if (err instanceof AdminApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export function updateAdminUser(
+  uid: string,
+  body: { moderationStatus?: string; verified?: string },
+): Promise<{ ok: boolean }> {
+  return request(`/api/admin/user/${encodeURIComponent(uid)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+/* ── Moderation queues ───────────────────────────────────────────────────── */
+
+export interface QueueQuery {
+  status?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function getAdminReports(query: QueueQuery = {}): Promise<ReportRow[]> {
+  return request<ReportRow[]>(`/api/admin/reports${qs(query as Record<string, string | number | undefined>)}`);
+}
+
+export function updateAdminReport(id: string | number, status: ReportRow["status"]): Promise<{ ok: boolean }> {
+  return request(`/api/admin/report/${encodeURIComponent(String(id))}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function getAdminAppeals(query: QueueQuery = {}): Promise<AppealRow[]> {
+  return request<AppealRow[]>(`/api/admin/appeals${qs(query as Record<string, string | number | undefined>)}`);
+}
+
+export function updateAdminAppeal(
+  id: string,
+  status: AppealRow["status"],
+  input?: { adminReply?: string; action?: string },
+): Promise<{ ok: boolean }> {
+  return request(`/api/admin/appeal/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status, ...input }),
+  });
+}
+
+export function getAdminFeedback(query: QueueQuery = {}): Promise<FeedbackRow[]> {
+  return request<FeedbackRow[]>(`/api/admin/feedback${qs(query as Record<string, string | number | undefined>)}`);
+}
+
+export function updateAdminFeedback(
+  id: string,
+  status: FeedbackRow["status"],
+  adminReply?: string,
+): Promise<{ ok: boolean }> {
+  return request(`/api/admin/feedback/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status, adminReply }),
+  });
+}
+
+/* ── Payments ─────────────────────────────────────────────────────────────── */
+
+export interface PaymentQuery {
+  status?: string;
+  plan?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export function getAdminPayments(query: PaymentQuery = {}): Promise<AdminPaymentsPayload> {
+  return request<AdminPaymentsPayload>(`/api/admin/payments${qs({
+    status: query.status,
+    plan: query.plan,
+    q: query.q,
+    from: query.from,
+    to: query.to,
+    limit: query.limit,
+    offset: query.offset,
+  })}`);
+}
+
+/* ── Settings, permissions, templates, audit, coupons ────────────────────── */
+
+export function getAdminSettings(): Promise<AdminSettingsPayload> {
+  return request<AdminSettingsPayload>("/api/admin/settings");
+}
+
+export function saveAdminSettings(body: {
+  section?: "business" | "branding" | "console";
+  value?: unknown;
+  business?: object;
+  branding?: object;
+  console?: object;
+}): Promise<{ ok: boolean; settings: AdminSettingsPayload["settings"] }> {
+  return request("/api/admin/settings", { method: "PUT", body: JSON.stringify(body) });
+}
+
+export interface PermissionsPayload {
+  definitions: Array<{ key: string; label: string; group: string }>;
+  defaults: Record<string, Record<string, boolean>>;
+  matrix: Record<string, Record<string, boolean>>;
+  overrides: Array<{ role: string; permission: string; allowed: number; updated_at: string }>;
+  owner: Record<string, boolean>;
+}
+
+export function getAdminPermissions(): Promise<PermissionsPayload> {
+  return request<PermissionsPayload>("/api/admin/permissions");
+}
+
+export function saveAdminPermissions(body: {
+  role?: string;
+  permission?: string;
+  allowed?: boolean;
+  matrix?: Record<string, Record<string, boolean>>;
+}): Promise<{ ok: boolean }> {
+  return request("/api/admin/permissions", { method: "PUT", body: JSON.stringify(body) });
+}
+
+export function getAdminTemplates(): Promise<{ templates: EmailTemplate[] }> {
+  return request("/api/admin/templates");
+}
+
+export function createAdminTemplate(body: {
+  name: string;
+  category: string;
+  subject: string;
+  body: string;
+}): Promise<{ ok: boolean; id: string }> {
+  return request("/api/admin/templates", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateAdminTemplate(body: {
+  id: string;
+  name: string;
+  category: string;
+  subject: string;
+  body: string;
+}): Promise<{ ok: boolean }> {
+  return request("/api/admin/templates", { method: "PUT", body: JSON.stringify(body) });
+}
+
+export function deleteAdminTemplate(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/templates${qs({ id })}`, { method: "DELETE" });
+}
+
+export function getAdminAudit(query: {
+  q?: string;
+  action?: string;
+  actor?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<AuditPayload> {
+  return request<AuditPayload>(`/api/admin/audit${qs({
+    q: query.q,
+    action: query.action,
+    actor: query.actor,
+    from: query.from,
+    to: query.to,
+    limit: query.limit,
+    offset: query.offset,
+  })}`);
+}
+
+export function getAdminCoupons(): Promise<{ coupons: AdminCoupon[] }> {
+  return request("/api/admin/coupons");
+}
+
+export function createAdminCoupon(body: Partial<AdminCoupon>): Promise<{ ok: boolean }> {
+  return request("/api/admin/coupons", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateAdminCoupon(body: Partial<AdminCoupon> & { originalCode?: string }): Promise<{ ok: boolean }> {
+  return request("/api/admin/coupons", { method: "PUT", body: JSON.stringify(body) });
+}
+
+export function deleteAdminCoupon(code: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/coupons${qs({ code })}`, { method: "DELETE" });
+}
+
+/* ── Team & email ─────────────────────────────────────────────────────────── */
+
+export function getAdminTeam(): Promise<{ owners: string[]; members: AdminTeamMember[] }> {
+  return request("/api/admin/team");
+}
+
+export function saveAdminTeamMember(
+  uid: string,
+  role: "admin" | "manager" | "viewer",
+  email?: string,
+): Promise<{ ok: boolean }> {
+  return request("/api/admin/team", { method: "PUT", body: JSON.stringify({ uid, role, email }) });
+}
+
+export function removeAdminTeamMember(uid: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/team${qs({ uid })}`, { method: "DELETE" });
+}
+
+export interface BroadcastLogEntry {
+  id: string;
+  senderUid: string | null;
+  senderName: string;
+  subject: string;
+  recipients: number;
+  sentAt: string;
+}
+
+export function getAdminBroadcastLog(limit = 20): Promise<{ emails: BroadcastLogEntry[] }> {
+  return request(`/api/admin/email-log${qs({ limit })}`);
+}
+
+export function sendAdminBroadcast(body: {
+  uids: string[];
+  emails?: string[];
+  subject: string;
+  message: string;
+}): Promise<{ ok: boolean; sent: number; total: number; failed?: number; error?: string }> {
+  return request("/api/admin/email", { method: "POST", body: JSON.stringify(body) });
+}

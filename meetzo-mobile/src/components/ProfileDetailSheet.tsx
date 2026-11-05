@@ -13,6 +13,7 @@ import type { UserProfile } from "@/types/profile";
 import { submitReport, recordProfileView, blockUser, unblockUser, getBlockedUsers, getLikeState } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { labelKey } from "@/lib/labelKeys";
+import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import ProfileImage from "@/components/ProfileImage";
 
 const REPORT_REASON_KEYS = [
@@ -74,6 +75,7 @@ export default function ProfileDetailSheet({
   const tl = useTranslations("labels");
   const tr = useTranslations("report");
   const tc = useTranslations("common");
+  const distanceUnit = useDistanceUnit();
 
   const handleShareProfile = async () => {
     if (!profile) return;
@@ -351,7 +353,7 @@ export default function ProfileDetailSheet({
                       </div>
                     )}
                     {profile.distanceKm != null && (
-                      <span className="text-white/60">· {profile.distanceKm} {tc("km")}</span>
+                      <span className="text-white/60">· {formatDistance(profile.distanceKm, distanceUnit)}</span>
                     )}
                   </div>
                 </div>

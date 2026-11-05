@@ -665,6 +665,14 @@ function buildPushNotification(
   if (kind === "match") {
     return { title: "It's a match! 💕", body: `${safeName} liked you too. Say hi now!`, data: { url: `${prefix}/matches` } };
   }
+  // One-sided likes used to reach the activity queue silently: the Settings
+  // switches existed but no push was ever produced for them.
+  if (kind === "superlike") {
+    return { title: "Someone super liked you", body: `${safeName} sent you a Super Like.`, data: { url: `${prefix}/activity` } };
+  }
+  if (kind === "like") {
+    return { title: "New like", body: `${safeName} liked your profile.`, data: { url: `${prefix}/activity` } };
+  }
   const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}` : `${prefix}/chat`;
   return { title: "Meetzo", body: `${safeName} sent you a message.`, data: { url } };
 }
@@ -721,7 +729,17 @@ export async function handlePushSend(c: Context): Promise<Response> {
   }
   // Respect the recipient's notification toggles (matches / messages).
   if (prefs) {
-    const prefKey = kind === "match" ? "matches" : "messages";
+    const prefKey = kind === "match"
+      ? "matches"
+      : kind === "like"
+        ? "likes"
+        : kind === "superlike"
+          ? "superLikes"
+          : kind === "boost"
+            ? "boosts"
+            : kind === "promotion"
+              ? "promotions"
+              : "messages";
     if (prefs[prefKey] === false) return c.json({ ok: true, skipped: "recipient opted out" });
   }
 

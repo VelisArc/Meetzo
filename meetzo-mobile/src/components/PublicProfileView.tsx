@@ -8,6 +8,7 @@ import { useAppStore } from "@/lib/store";
 import { recordSwipe, getProfile } from "@/lib/database";
 import { isPremiumActive } from "@/lib/plans";
 import { playSound } from "@/lib/sound";
+import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import type { UserProfile } from "@/types/profile";
 import {
   Heart, CheckCircle, Crown, MapPin, Briefcase, GraduationCap,
@@ -24,6 +25,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
   const router = useRouter();
   const { user } = useAuth();
   const { profile: myProfile, updateProfile: updateMyProfile } = useAppStore();
+  const distanceUnit = useDistanceUnit();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -287,7 +289,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
                 <MapPin size={13} className="text-rose-400" />
                 <span>{profile.location}</span>
                 {typeof profile.distanceKm === "number" && (
-                  <span>· {Math.round(profile.distanceKm)} km away</span>
+                  <span>· {formatDistance(profile.distanceKm, distanceUnit)}</span>
                 )}
               </div>
             )}
