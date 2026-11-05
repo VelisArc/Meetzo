@@ -484,6 +484,7 @@ function UsersInner() {
         uid={drawerUid}
         onClose={() => setDrawerUid(null)}
         canModerate={can("users.moderate")}
+        canVerify={can("verifications.manage")}
         onChanged={() => { void load(); void refreshOverview(); }}
       />
 

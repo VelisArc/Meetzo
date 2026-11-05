@@ -209,7 +209,8 @@ export default function PaymentsPage() {
         )}
       </Drawer>
 
-      <UserDrawer uid={userUid} onClose={() => setUserUid(null)} canModerate={can("users.moderate")} />
+      <UserDrawer uid={userUid} onClose={() => setUserUid(null)} canModerate={can("users.moderate")}
+        canVerify={can("verifications.manage")} />
     </div>
   );
 }

@@ -220,7 +220,8 @@ export default function AppealsPage() {
         )}
       </Drawer>
 
-      <UserDrawer uid={userUid} onClose={() => setUserUid(null)} canModerate={can("users.moderate")} onChanged={() => { void load(); void refreshOverview(); }} />
+      <UserDrawer uid={userUid} onClose={() => setUserUid(null)} canModerate={can("users.moderate")}
+        canVerify={can("verifications.manage")} onChanged={() => { void load(); void refreshOverview(); }} />
     </div>
   );
 }

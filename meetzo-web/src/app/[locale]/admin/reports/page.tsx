@@ -267,6 +267,7 @@ export default function ReportsPage() {
         uid={userUid}
         onClose={() => setUserUid(null)}
         canModerate={can("users.moderate")}
+        canVerify={can("verifications.manage")}
         onChanged={() => { void load(); void refreshOverview(); }}
       />
     </div>

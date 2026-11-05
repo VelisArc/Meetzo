@@ -143,7 +143,8 @@ export default function VerificationsPage() {
       <UserDrawer
         uid={drawerUid}
         onClose={() => setDrawerUid(null)}
-        canModerate={can("verifications.manage")}
+        canModerate={can("users.moderate")}
+        canVerify={can("verifications.manage")}
         onChanged={() => { void load(); void refreshOverview(); }}
       />
     </div>

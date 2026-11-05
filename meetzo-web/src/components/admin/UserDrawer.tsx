@@ -23,11 +23,13 @@ export function UserDrawer({
   uid,
   onClose,
   canModerate,
+  canVerify,
   onChanged,
 }: {
   uid: string | null;
   onClose: () => void;
   canModerate: boolean;
+  canVerify?: boolean;
   onChanged?: () => void;
 }) {
   const [detail, setDetail] = useState<AdminUserDetail | null>(null);
@@ -93,16 +95,18 @@ export function UserDrawer({
       }
       header={
         <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {canModerate && profile && (
+          {profile && canModerate && (
+            <ConfirmButton
+              variant={banned ? "successSoft" : "dangerSoft"}
+              icon={<Ban size={11} />}
+              disabled={busy}
+              onConfirm={() => void act({ moderationStatus: banned ? "clear" : "banned" })}
+            >
+              {banned ? "Unban account" : "Ban account"}
+            </ConfirmButton>
+          )}
+          {profile && (canVerify ?? canModerate) && (
             <>
-              <ConfirmButton
-                variant={banned ? "successSoft" : "dangerSoft"}
-                icon={<Ban size={11} />}
-                disabled={busy}
-                onConfirm={() => void act({ moderationStatus: banned ? "clear" : "banned" })}
-              >
-                {banned ? "Unban account" : "Ban account"}
-              </ConfirmButton>
               <ConfirmButton
                 variant="successSoft"
                 icon={<Check size={11} />}
