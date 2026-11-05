@@ -2,6 +2,78 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.24.0] - 2026-11-05
+
+### 🩺 Four pipelines that quietly recorded nothing now record
+
+An ecosystem-wide audit (api-parity, contract-audit, wiring-audit, schema-audit,
+table-usage, env-drift, locale-parity, plus a row census of the production
+database) found the same shape of bug four times over: a table with readers and
+no writer, because the writer had lived in the Cloudflare worker or a Next.js
+`src/app/api/**` route. `meetzo.online` is a static export served by Cloudflare
+Pages, which has no Node runtime — so those handlers answer **404**, the call
+fails, nothing logs it, and the surface built on the table reports zero forever.
+
+| Table | Read by | Had a writer? | Now written by |
+|---|---|---|---|
+| `login_logs` | recent-devices, admin country chart | no (Vercel route) | `observe.ts` at session issuance |
+| `traffic_log` | 9 admin Analytics queries | no (worker) | request middleware |
+| `email_log` | the audit trail was never kept | no | admin broadcast |
+| `events` | GDPR export, ranker input | endpoint existed, no caller | `lib/track.ts` in both clients |
+
+Production row counts before the fix: `login_logs` 0, `traffic_log` 0,
+`events` 0, `email_log` 0 — while the API had served 700+ requests that day.
+
+**Logins** — every path that mints a session now writes the row itself: email
+OTP, password, password-reset, native Google, and the OAuth callback. The
+new-device alert that used to be assembled in a Vercel handler (with the 20
+localized subjects) moved to the server with it, so it fires for the native app
+too. Device, IP and country come from the request (`x-device-info`, else
+User-Agent; `cf-ipcountry`; the *first* `X-Forwarded-For` entry, because nginx
+appends the edge address). `/api/login-log` survives as a device-label
+*refinement* — it updates the newest row instead of inserting one, so a client
+that reports itself cannot forge a sign-in.
+
+**Traffic** — one middleware, batched in memory and flushed every 3 s or 200
+rows as a single multi-row insert. Path segments that are ids
+(`/api/matches/1024/messages`, uuid-keyed rows) collapse to `:id`, so `topPaths`
+aggregates per endpoint and a scraper cannot mint a million distinct URLs.
+Health, `/photos/*` and internal routes are skipped — they would dominate the
+chart and buy nothing.
+
+**Retention** — `startMaintenance()` prunes on boot and hourly: traffic 30 days,
+logins and events 180, email audit 365, and expired `rate_limits` windows, which
+nothing ever reclaimed and which grow one row per uid, ip and address forever.
+Shutdown flushes the traffic buffer before the DB handle closes.
+
+**Events** — `lib/track.ts` (same file in both clients) batches into
+`POST /api/events`: `session_start` per load, `swipe` with the action and whether
+it matched, `deck_empty` with the exact query string that starved the deck, and
+`checkout_started` / `purchase_completed` with `kind` and `planId`. The endpoint
+now accepts a batch, validates the event name, bounds the payload, and is
+rate-limited — anonymous and signed-in separately. `deck_empty` is the answer to
+"profiles are not suggesting": the query that produced the empty deck is now
+recoverable instead of a matter of opinion.
+
+**Admin Email tab** shows recent broadcasts (subject, recipients, sender, time)
+from the new `GET /api/admin/email-log`, so "did we already mail these people?"
+has an answer after the tab is closed. The GDPR export now includes
+`loginLogs` and `events` — both are the account's own data.
+
+Also: `x-device-info` added to the CORS allow-list; the dead
+`meetzo-web/src/app/api/login-log` handler and its two unreachable worker-proxy
+helpers removed; stale "served by the worker / Vercel route" comments corrected
+so the next reader does not repeat the mistake; `tools/table-usage.cjs` now
+whitelists the three Telegram *group* tables with the reason they are empty (the
+group engine was never ported to this build) rather than reporting them as bugs.
+
+`npm run test:observe` — 28 checks against the real migrations on a temporary
+database: one row per sign-in, a returning device never called new, a first login
+never alerts, a device older than the memory window alerts again, batching, path
+collapsing, and the sweep reclaiming exactly the rows it should. Server
+typecheck, web and mobile `tsc --noEmit` clean; `deps-check` reports 14 places at
+2.24.0.
+
 ## [2.23.1] - 2026-11-05
 
 ### 📊 Equal evidence now gets an equal band
