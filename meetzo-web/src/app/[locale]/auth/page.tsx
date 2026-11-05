@@ -1003,16 +1003,20 @@ export default function AuthPage() {
             {loading && <Loader2 size={16} className="animate-spin" />}
           </button>
 
-          <p className="mt-6 text-center text-xs text-gray-500">
-            {t("byContinuing")}{" "}
-            <Link href="/terms" className="text-primary underline hover:text-primary/80" target="_blank" rel="noopener noreferrer">
-              {t("termsOfService")}
-            </Link>
-            {t("and")}
-            <Link href="/privacy" className="text-primary underline hover:text-primary/80" target="_blank" rel="noopener noreferrer">
-              {t("privacyPolicy")}
-            </Link>
-          </p>
+          {/* One agreement statement, not two: the sign-up form's checkbox
+              already carries the same links right above this. */}
+          {!(!isLogin && signupStep === "form") && (
+            <p className="mt-6 text-center text-xs text-gray-500">
+              {t("byContinuing")}{" "}
+              <Link href="/terms" className="text-primary underline hover:text-primary/80" target="_blank" rel="noopener noreferrer">
+                {t("termsOfService")}
+              </Link>
+              {t("and")}
+              <Link href="/privacy" className="text-primary underline hover:text-primary/80" target="_blank" rel="noopener noreferrer">
+                {t("privacyPolicy")}
+              </Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

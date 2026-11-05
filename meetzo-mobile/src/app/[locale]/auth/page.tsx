@@ -64,7 +64,6 @@ export default function AuthPage() {
   const [resetStep, setResetStep] = useState<"email" | "code">("email");
   const [resetCode, setResetCode] = useState<string[]>(["", "", "", "", "", ""]);
   const [resetNewPassword, setResetNewPassword] = useState("");
-  const [resetConfirmPassword, setResetConfirmPassword] = useState("");
   const [resetShowPassword, setResetShowPassword] = useState(false);
   const resetOtpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -92,7 +91,6 @@ export default function AuthPage() {
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   // Password is the primary sign-in method; the email code stays reachable for
   // accounts that were created before passwords existed, and for anyone who
@@ -210,10 +208,6 @@ export default function AuthPage() {
     const policyError = passwordPolicyError(password);
     if (policyError) {
       setError(policyError);
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
       return;
     }
 
@@ -381,7 +375,6 @@ export default function AuthPage() {
       setResetError("");
       setResetCode(["", "", "", "", "", ""]);
       setResetNewPassword("");
-      setResetConfirmPassword("");
       setResetLoading(false);
     }
   };
@@ -418,10 +411,6 @@ export default function AuthPage() {
     const policyError = passwordPolicyError(resetNewPassword);
     if (policyError) {
       setResetError(policyError);
-      return;
-    }
-    if (resetNewPassword !== resetConfirmPassword) {
-      setResetError("Passwords do not match.");
       return;
     }
     setResetError("");
@@ -528,7 +517,7 @@ export default function AuthPage() {
           </div>
 
           {/* Header */}
-          <div className="mb-6">
+          <div className="mb-4">
             <h2 className="text-xl font-bold text-gray-900 mb-1">
               {signupStep === "otp" ? t("verifyEmailTitle") : isLogin ? t("welcomeBack") : t("createAccount")}
             </h2>
@@ -542,7 +531,7 @@ export default function AuthPage() {
           </div>
 
           {/* Language Selector */}
-          <div className="flex justify-end mb-3 relative" ref={langRef}>
+          <div className="flex justify-end mb-2 relative" ref={langRef}>
             <button
               type="button"
               onClick={() => setLangOpen((o) => !o)}
@@ -576,7 +565,7 @@ export default function AuthPage() {
           </div>
 
           {/* Tab Switcher (Sign In vs Sign Up) */}
-          <div className="flex bg-gray-100/80 p-1 mb-4 rounded-xl">
+          <div className="flex bg-gray-100/80 p-1 mb-3 rounded-xl">
             <button
               type="button"
               onClick={() => {
@@ -615,7 +604,7 @@ export default function AuthPage() {
 
           {/* Sign In Form */}
           {isLogin && signupStep === "form" && (
-            <form onSubmit={handleEmailAuth} className="space-y-4" noValidate>
+            <form onSubmit={handleEmailAuth} className="space-y-3" noValidate>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
                 <input
@@ -704,7 +693,7 @@ export default function AuthPage() {
 
           {/* Sign Up Form - Step 1 */}
           {!isLogin && signupStep === "form" && (
-            <form onSubmit={handleEmailAuth} className="space-y-4" noValidate>
+            <form onSubmit={handleEmailAuth} className="space-y-3" noValidate>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
                 <input
@@ -756,26 +745,6 @@ export default function AuthPage() {
                 </button>
               </div>
 
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-gray-400" />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder={t("confirmPasswordPlaceholder")}
-                  className={`w-full pl-10 pr-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white ${
-                    confirmPassword && confirmPassword !== password ? "border-red-300" : "border-gray-300"
-                  }`}
-                  autoComplete="new-password"
-                  required
-                  disabled={loading}
-                />
-              </div>
-
-              <p className="text-[11px] text-gray-500 -mt-1 pl-10">
-                {t("passwordHint")}
-              </p>
-
               <label className="flex items-start gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -806,7 +775,7 @@ export default function AuthPage() {
 
               <button
                 type="submit"
-                disabled={loading || !fullName || !email || !agreed || !password || !confirmPassword}
+                disabled={loading || !fullName || !email || !agreed || !password}
                 className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed rounded-xl transition-all"
               >
                 {loading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("sendCode")}
@@ -817,7 +786,7 @@ export default function AuthPage() {
           {/* Step 2: OTP Verification — used by sign-up, and by sign-in for
               accounts that still authenticate with a code. */}
           {signupStep === "otp" && (
-            <form onSubmit={handleVerifyOtpAndCreateAccount} className="space-y-4" noValidate>
+            <form onSubmit={handleVerifyOtpAndCreateAccount} className="space-y-3" noValidate>
               <p className="text-xs text-gray-500 text-center">
                 {`${t("codeSentTo")} ${email}`}
               </p>
@@ -894,7 +863,7 @@ export default function AuthPage() {
                 </div>
 
                 {resetStep === "email" ? (
-                  <form onSubmit={handleSendResetCode} className="space-y-4" noValidate>
+                  <form onSubmit={handleSendResetCode} className="space-y-3" noValidate>
                     <p className="text-xs text-gray-500 text-center">{t("resetSub")}</p>
 
                     <div className="relative">
@@ -928,7 +897,7 @@ export default function AuthPage() {
                     </button>
                   </form>
                 ) : (
-                  <form onSubmit={handleCompleteReset} className="space-y-4" noValidate>
+                  <form onSubmit={handleCompleteReset} className="space-y-3" noValidate>
                     <p className="text-xs text-gray-500 text-center">
                       {`${t("resetCodeSentTo")} `}
                       <span className="font-medium text-gray-800">{resetEmail}</span>
@@ -978,25 +947,6 @@ export default function AuthPage() {
                       </button>
                     </div>
 
-                    <input
-                      type={resetShowPassword ? "text" : "password"}
-                      value={resetConfirmPassword}
-                      onChange={(e) => setResetConfirmPassword(e.target.value)}
-                      placeholder={t("confirmPasswordPlaceholder")}
-                      className={`w-full px-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white ${
-                        resetConfirmPassword && resetConfirmPassword !== resetNewPassword
-                          ? "border-red-300"
-                          : "border-gray-300"
-                      }`}
-                      autoComplete="new-password"
-                      required
-                      disabled={resetLoading}
-                    />
-
-                    <p className="text-[11px] text-gray-500 -mt-1 pl-10">
-                      {t("passwordHint")}
-                    </p>
-
                     {resetError && (
                       <div className="p-2 text-xs bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-center gap-2" role="alert">
                         <X size={12} className="shrink-0" />
@@ -1006,12 +956,7 @@ export default function AuthPage() {
 
                     <button
                       type="submit"
-                      disabled={
-                        resetLoading ||
-                        resetCode.some((d) => !d) ||
-                        !resetNewPassword ||
-                        !resetConfirmPassword
-                      }
+                      disabled={resetLoading || resetCode.some((d) => !d) || !resetNewPassword}
                       className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed rounded-xl transition-all"
                     >
                       {resetLoading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("updatePassword")}
@@ -1035,7 +980,7 @@ export default function AuthPage() {
           )}
 
           {/* Google Sign In */}
-          <div className="relative my-6">
+          <div className="relative my-5">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-200" />
             </div>
@@ -1055,24 +1000,29 @@ export default function AuthPage() {
             {loading && <Loader2 size={16} className="animate-spin" />}
           </button>
 
-          <p className="mt-6 text-center text-xs text-gray-500">
-            {t("byContinuing")}{" "}
-            <button
-              type="button"
-              onClick={() => openPolicy(locale, "terms")}
-              className="text-primary underline hover:text-primary/80"
-            >
-              {t("termsOfService")}
-            </button>
-            {t("and")}
-            <button
-              type="button"
-              onClick={() => openPolicy(locale, "privacy")}
-              className="text-primary underline hover:text-primary/80"
-            >
-              {t("privacyPolicy")}
-            </button>
-          </p>
+          {/* One agreement statement, not two: the sign-up form already carries
+              the checkbox with the same links, so the footer line would repeat
+              it directly under the button. */}
+          {!(!isLogin && signupStep === "form") && (
+            <p className="mt-5 text-center text-xs text-gray-500">
+              {t("byContinuing")}{" "}
+              <button
+                type="button"
+                onClick={() => openPolicy(locale, "terms")}
+                className="text-primary underline hover:text-primary/80"
+              >
+                {t("termsOfService")}
+              </button>
+              {t("and")}
+              <button
+                type="button"
+                onClick={() => openPolicy(locale, "privacy")}
+                className="text-primary underline hover:text-primary/80"
+              >
+                {t("privacyPolicy")}
+              </button>
+            </p>
+          )}
         </div>
       </div>
     </div>
