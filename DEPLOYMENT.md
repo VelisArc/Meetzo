@@ -243,6 +243,36 @@ try{const j=v.trim().startsWith(\"{\")?JSON.parse(v):JSON.parse(Buffer.from(v,\"
 console.log(j.project_id, j.client_email)}catch(e){console.log(\"not set\")}"'
 ```
 
+### Building the signed release APK and AAB
+
+```bash
+cd meetzo-mobile
+npm run build                      # the static export that actually ships
+npx cap sync android
+cd android
+./gradlew assembleRelease bundleRelease
+```
+
+Signing material is read through `MEETZO_KEYSTORE_FILE`, `MEETZO_KEYSTORE_PASSWORD`,
+`MEETZO_KEY_ALIAS` and `MEETZO_KEY_PASSWORD` (`android/app/build.gradle`): keep them
+in `~/.gradle/gradle.properties` on the build machine — never in a file inside the
+repository, which is why `android/.gitignore` now ignores `keystore.properties`,
+`*.jks` and `*.keystore`.
+
+The store is **PKCS12**, and Java's PKCS12 protects the private key with the *store*
+password (`-keypasswd` is not even supported). A separate `-keypass` given at
+creation time is silently ignored, so Gradle then dies on `:app:packageRelease` with
+"Given final block not properly padded". Use the same value for
+`MEETZO_KEY_PASSWORD` as for `MEETZO_KEYSTORE_PASSWORD`, locally and as a GitHub
+Actions secret.
+
+Outputs: `android/app/build/outputs/apk/release/app-release.apk` (installs directly)
+and `android/app/build/outputs/bundle/release/app-release.aab` (what Play accepts).
+A release build cannot replace a debug build — different signing certificate — so
+`adb uninstall online.meetzo.app` first. Both files carry `versionCode`, which must
+increase before any Play upload; `tools/deps-check.cjs` keeps `versionName` and the
+rest of the release number in lockstep.
+
 ### Migrating the app to a different Firebase project
 
 1. Firebase console → the new project → **Project settings → Your apps → Add

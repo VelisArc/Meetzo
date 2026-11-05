@@ -2,6 +2,27 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.21.0] - 2026-11-05
+
+### 📱 The mobile app can finally sign in the way the web app already did
+
+The 2.19/2.20 password work landed in `meetzo-web` only. `meetzo-mobile` still had
+no password field at all, and its sign-in was broken in a second way: pressing
+"Send code" set `signupStep = "otp"` while the OTP block was gated on
+`!isLogin &&`, so the code boxes never rendered and the email form just sat there.
+A native user could not sign in with a password, and could not sign in with a code
+either.
+
+**Mobile auth**
+- `AuthProvider`: added `signInWithPassword` (`POST /api/auth/password/login`) and `resetPasswordWithOtp` (`POST /api/auth/password/reset`); `verifyEmailOTP` now accepts a password so sign-up stores one, matching the server's `issueSession` contract. Both new flows keep the WebView's session by storing the returned JWT pair — a cookie cannot survive in `capacitor://localhost`.
+- `/auth`: password is the primary sign-in with show/hide, and "Use a code instead" stays available for accounts that never set a password. Sign-up collects a password plus confirmation, validated by the same 8-character / letter+number rule the server enforces, so a code is never burned on a password the API would reject.
+- "Forgot password" now finishes inside the app: send code → enter code + new password → signed in. The old modal stopped at "check your email" and left the code nowhere to go.
+- The two 6-digit inputs share one paste/auto-advance implementation, so the keyboard committing a whole SMS code into the first box works in both.
+
+**Copy**
+- `passwordPlaceholder` said "Min 6 characters" in 19 of 20 locales while the policy is 8+ — it now reads "Enter your password" everywhere, in web and mobile.
+- The nine `auth` keys the password flow needs (`useCodeInstead`, `passwordHint`, `updatePassword`, …) were missing from every mobile locale; they are in place, translated, in all 20.
+
 ## [2.20.0] - 2026-11-04
 
 ### 🚀 Production hardening, then the release number itself

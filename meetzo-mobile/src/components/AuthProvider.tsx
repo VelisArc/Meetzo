@@ -62,12 +62,47 @@ function formatAuthUser(u: AuthUserInput | null | undefined): AuthUser | null {
   };
 }
 
+// The native Google button fails for four quite different reasons, and telling
+// them apart is the whole difference between "the app is broken" and "the
+// console needs one setting". `@capacitor-firebase/authentication` rethrows the
+// Firebase/PlayServices error untouched, so the code can arrive as
+// `auth/api-not-enabled`, as `API_NOT_AVAILABLE`, or as a bare status number
+// from GoogleApiAvailability. Normalise first, then match on content.
+export function nativeGoogleSignInError(err: unknown): string {
+  const raw = err as { code?: unknown; message?: unknown } | null;
+  const code = String(raw?.code ?? "")
+    .toLowerCase()
+    .replace(/^auth\//, "")
+    .replace(/-/g, "_");
+  const text = `${code} ${String(raw?.message ?? "")}`.toLowerCase();
+
+  if (/(cancel|dismiss|popup_closed|user_closed)/.test(text)) return "Google sign-in was cancelled.";
+  if (/(api_not_enabled|operation_not_allowed|not_configured|invalid_api_key|configuration_not_found)/.test(text))
+    return "Google sign-in is switched off in this build's Firebase project. Enable it under Authentication → Sign-in method → Google.";
+  if (/(development_error|not authorized|sha-1|signature|client_authentication_failed|invalid_credential)/.test(text))
+    return "This build's signing key is not registered yet: add its SHA-1 fingerprint in Firebase → Project settings → Your apps → Add fingerprint, then rebuild.";
+  if (/(network|timeout|offline|no_connection)/.test(text))
+    return "No connection to Google right now. Check the network and try again.";
+  if (/(play_services|google_play_services|service_missing|service_version_outdated|signature_mismatch)/.test(text))
+    return "Google Play services is missing or out of date on this device.";
+  if (/too_many_requests/.test(text)) return "Too many attempts. Wait a minute and try again.";
+  if (/account_exists_with_different_credential/.test(text))
+    return "That Google account already has an account with a different sign-in method. Use your email and password.";
+  if (/user_disabled/.test(text)) return "This Google account has been disabled.";
+
+  // Unmapped: keep the code visible — a device-only failure is otherwise
+  // impossible to diagnose from a screenshot.
+  return `Google sign-in failed${code ? ` (${code})` : ""}. You can use your email and password instead.`;
+}
+
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
   needsOnboarding: boolean;
   signInWithEmail: (email: string, signup?: boolean) => Promise<void>;
-  verifyEmailOTP: (email: string, code: string, fullName?: string) => Promise<void>;
+  verifyEmailOTP: (email: string, code: string, password?: string, fullName?: string) => Promise<void>;
+  signInWithPassword: (email: string, password: string) => Promise<void>;
+  resetPasswordWithOtp: (email: string, code: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -449,12 +484,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const verifyEmailOTP = async (email: string, code: string, fullName?: string) => {
+  const verifyEmailOTP = async (email: string, code: string, password?: string, fullName?: string) => {
     const cleanName = (fullName || "").trim();
     const res = await fetch(getApiUrl("/api/auth/email/verify"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, code, ...(cleanName ? { fullName: cleanName } : {}) }),
+      body: JSON.stringify({
+        email,
+        code,
+        ...(password ? { password } : {}),
+        ...(cleanName ? { fullName: cleanName } : {}),
+      }),
       credentials: "include",
     });
     if (!res.ok) {
@@ -464,6 +504,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const data = await res.json();
     // The WebView cannot hold the httpOnly cookie, so keep the JWT pair the
     // API returns and use it as a bearer token from here on.
+    saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    if (data.user) {
+      setUser(formatAuthUser(data.user));
+      setAuthenticated(true);
+      await loadUserProfile(data.user.uid);
+    }
+  };
+
+  // Email + password sign-in. The WebView cannot keep the httpOnly cookie that
+  // the API also sets, so the JWT pair from the response body is what makes the
+  // session survive — exactly like the OTP and native-Google flows above.
+  const signInWithPassword = async (email: string, password: string) => {
+    const res = await fetch(getApiUrl("/api/auth/password/login"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Invalid email or password.");
+    saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    if (data.user) {
+      setUser(formatAuthUser(data.user));
+      setAuthenticated(true);
+      await loadUserProfile(data.user.uid);
+    }
+  };
+
+  // "Forgot password" finishes in-app: the code proves mailbox control, the new
+  // password is stored, and the same response signs the user straight in.
+  const resetPasswordWithOtp = async (email: string, code: string, password: string) => {
+    const res = await fetch(getApiUrl("/api/auth/password/reset"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, code, password }),
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Password reset failed.");
     saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
     if (data.user) {
       setUser(formatAuthUser(data.user));
@@ -495,15 +574,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       result = await FirebaseAuthentication.signInWithGoogle();
     } catch (err) {
-      const code = (err as { code?: string })?.code || "";
-      if (code === "user-cancelled" || /cancel/i.test(String((err as Error)?.message || ""))) {
-        throw new Error("Google sign-in was cancelled.");
-      }
       console.error("Native Google sign-in failed:", err);
-      throw new Error(
-        "Google sign-in is not available on this build yet. Use your email and password.",
-      );
+      throw new Error(nativeGoogleSignInError(err));
     }
+
+    // Android reports a dismissed account chooser as a successful call with no
+    // user rather than as an error, so check before asking for a token.
+    if (!result?.user) throw new Error("Google sign-in was cancelled.");
 
     // `skipNativeAuth: false` (our config) means the plugin holds a Firebase
     // session, so the credential the API wants is Firebase's own ID token: it
@@ -608,6 +685,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         needsOnboarding,
         signInWithEmail,
         verifyEmailOTP,
+        signInWithPassword,
+        resetPasswordWithOtp,
         signInWithGoogle,
         signOut: signOutUser,
         resetPassword,

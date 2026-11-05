@@ -491,13 +491,13 @@ export default function AuthPage() {
           {/* Header */}
           <div className="mb-6">
             <h2 className="text-xl font-bold text-gray-900 mb-1">
-              {isLogin ? t("welcomeBack") : signupStep === "otp" ? "Verify Your Email" : t("createAccount")}
+              {signupStep === "otp" ? t("verifyEmailTitle") : isLogin ? t("welcomeBack") : t("createAccount")}
             </h2>
             <p className="text-xs text-gray-500">
-              {isLogin
-                ? t("signInSub")
-                : signupStep === "otp"
-                  ? `Enter the 6-digit code sent to ${email}`
+              {signupStep === "otp"
+                ? `${t("codeSentTo")} ${email}`
+                : isLogin
+                  ? t("signInSub")
                   : t("signUpSub")}
             </p>
           </div>
@@ -545,7 +545,7 @@ export default function AuthPage() {
                 setSignupStep("form");
                 setError("");
               }}
-              className={`flex-1 py-2 text-xs font-semibold transition-all duration-200 rounded-none cursor-pointer ${
+              className={`flex-1 py-2 text-xs font-semibold transition-all duration-200 rounded-lg cursor-pointer ${
                 isLogin ? "bg-white text-primary shadow-sm" : "text-primary-muted hover:text-primary"
               }`}
             >
@@ -558,7 +558,7 @@ export default function AuthPage() {
                 setSignupStep("form");
                 setError("");
               }}
-              className={`flex-1 py-2 text-xs font-semibold transition-all duration-200 rounded-none cursor-pointer ${
+              className={`flex-1 py-2 text-xs font-semibold transition-all duration-200 rounded-lg cursor-pointer ${
                 !isLogin ? "bg-white text-primary shadow-sm" : "text-primary-muted hover:text-primary"
               }`}
             >
@@ -584,7 +584,7 @@ export default function AuthPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t("emailPlaceholder")}
-                  className="w-full pl-10 pr-4 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                  className="w-full pl-10 pr-4 py-3 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                   autoComplete="email"
                   required
                   disabled={loading}
@@ -599,7 +599,7 @@ export default function AuthPage() {
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder={t("passwordPlaceholder")}
-                    className="w-full pl-10 pr-12 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                    className="w-full pl-10 pr-12 py-3 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                     autoComplete="current-password"
                     required
                     disabled={loading}
@@ -618,7 +618,7 @@ export default function AuthPage() {
               <button
                 type="submit"
                 disabled={loading || !email || (!otpLoginMode && !loginPassword)}
-                className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
+                className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed rounded-xl transition-all"
               >
                 {loading ? (
                   <Loader2 size={16} className="mx-auto animate-spin" />
@@ -670,7 +670,7 @@ export default function AuthPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder={t("fullNamePlaceholder")}
-                  className="w-full pl-10 pr-4 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                  className="w-full pl-10 pr-4 py-3 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                   autoComplete="name"
                   required
                   disabled={loading}
@@ -684,7 +684,7 @@ export default function AuthPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t("emailPlaceholder")}
-                  className="w-full pl-10 pr-4 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                  className="w-full pl-10 pr-4 py-3 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                   autoComplete="email"
                   required
                   disabled={loading}
@@ -698,7 +698,7 @@ export default function AuthPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t("passwordCreatePlaceholder")}
-                  className="w-full pl-10 pr-12 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                  className="w-full pl-10 pr-12 py-3 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                   autoComplete="new-password"
                   required
                   minLength={8}
@@ -722,7 +722,7 @@ export default function AuthPage() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder={t("confirmPasswordPlaceholder")}
                   className={`w-full pl-10 pr-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white ${
-                    confirmPassword && confirmPassword !== password ? "border-red-300" : "border-gray-200"
+                    confirmPassword && confirmPassword !== password ? "border-red-300" : "border-gray-300"
                   }`}
                   autoComplete="new-password"
                   required
@@ -730,7 +730,7 @@ export default function AuthPage() {
                 />
               </div>
 
-              <p className="text-[11px] text-gray-500 -mt-1">
+              <p className="text-[11px] text-gray-500 -mt-1 pl-10">
                 {t("passwordHint")}
               </p>
 
@@ -757,7 +757,7 @@ export default function AuthPage() {
               <button
                 type="submit"
                 disabled={loading || !fullName || !email || !agreed || !password || !confirmPassword}
-                className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
+                className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed rounded-xl transition-all"
               >
                 {loading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("sendCode")}
               </button>
@@ -785,7 +785,7 @@ export default function AuthPage() {
                     onKeyDown={(e) => handleOtpKeyDown(i, e)}
                     onPaste={handleOtpPaste}
                     autoComplete="one-time-code"
-                    className="h-12 w-12 text-center text-xl font-bold border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                    className="h-12 w-12 text-center text-xl font-bold border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                     aria-label={`Digit ${i + 1}`}
                   />
                 ))}
@@ -795,9 +795,9 @@ export default function AuthPage() {
                 <button
                   type="submit"
                   disabled={loading || otpCode.some((d) => !d)}
-                  className="flex-1 py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
+                  className="flex-1 py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed rounded-xl transition-all"
                 >
-                  {loading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("verifyAndContinue")}
+                  {loading ? <Loader2 size={16} className="mx-auto animate-spin" /> : isLogin ? t("verifyAndSignIn") : t("verifyAndContinue")}
                 </button>
               </div>
 
@@ -853,7 +853,7 @@ export default function AuthPage() {
                         value={resetEmail}
                         onChange={(e) => setResetEmail(e.target.value)}
                         placeholder={t("emailPlaceholder")}
-                        className="w-full pl-10 pr-4 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                        className="w-full pl-10 pr-4 py-3 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                         autoComplete="email"
                         required
                         disabled={resetLoading}
@@ -870,7 +870,7 @@ export default function AuthPage() {
                     <button
                       type="submit"
                       disabled={resetLoading || !resetEmail}
-                      className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
+                      className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed rounded-xl transition-all"
                     >
                       {resetLoading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("sendResetCode")}
                     </button>
@@ -896,7 +896,7 @@ export default function AuthPage() {
                           onKeyDown={(e) => handleResetOtpKeyDown(i, e)}
                           onPaste={handleResetOtpPaste}
                           autoComplete="one-time-code"
-                          className="h-12 w-12 text-center text-xl font-bold border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                          className="h-12 w-12 text-center text-xl font-bold border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                           aria-label={`Digit ${i + 1}`}
                           disabled={resetLoading}
                         />
@@ -910,7 +910,7 @@ export default function AuthPage() {
                         value={resetNewPassword}
                         onChange={(e) => setResetNewPassword(e.target.value)}
                         placeholder={t("passwordCreatePlaceholder")}
-                        className="w-full pl-10 pr-12 py-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
+                        className="w-full pl-10 pr-12 py-3 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
                         autoComplete="new-password"
                         required
                         minLength={8}
@@ -934,14 +934,14 @@ export default function AuthPage() {
                       className={`w-full px-4 py-3 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white ${
                         resetConfirmPassword && resetConfirmPassword !== resetNewPassword
                           ? "border-red-300"
-                          : "border-gray-200"
+                          : "border-gray-300"
                       }`}
                       autoComplete="new-password"
                       required
                       disabled={resetLoading}
                     />
 
-                    <p className="text-[11px] text-gray-500 -mt-1">
+                    <p className="text-[11px] text-gray-500 -mt-1 pl-10">
                       {t("passwordHint")}
                     </p>
 
@@ -960,7 +960,7 @@ export default function AuthPage() {
                         !resetNewPassword ||
                         !resetConfirmPassword
                       }
-                      className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all"
+                      className="w-full py-3 text-sm font-semibold text-white bg-primary hover:bg-primary/90 disabled:bg-gray-200 disabled:text-gray-500 disabled:cursor-not-allowed rounded-xl transition-all"
                     >
                       {resetLoading ? <Loader2 size={16} className="mx-auto animate-spin" /> : t("updatePassword")}
                     </button>
@@ -998,13 +998,13 @@ export default function AuthPage() {
             disabled={loading}
             className="w-full flex items-center justify-center gap-2 py-3 px-4 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
-            <Image src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" width={20} height={20} className="object-contain" />
+            <Image src="/google.svg" alt="Google" width={20} height={20} className="object-contain" />
             <span>{t("continueWithGoogle")}</span>
             {loading && <Loader2 size={16} className="animate-spin" />}
           </button>
 
           <p className="mt-6 text-center text-xs text-gray-500">
-            {t("byContinuing")}
+            {t("byContinuing")}{" "}
             <Link href="/terms" className="text-primary underline hover:text-primary/80" target="_blank" rel="noopener noreferrer">
               {t("termsOfService")}
             </Link>

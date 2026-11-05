@@ -492,6 +492,8 @@
     "forgotPassword": "Forgot password?",
     "resetTitle": "Reset your password",
     "resetSub": "Enter your email and we'll send you a 6-digit code to reset your password.",
+    "verifyEmailTitle": "Verify your email",
+    "verifyAndSignIn": "Verify & Sign In",
     "newPasswordTitle": "Set a new password",
     "resetCodeSentTo": "We sent a 6-digit reset code to",
     "updatePassword": "Update Password",
