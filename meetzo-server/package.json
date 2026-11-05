@@ -1,6 +1,6 @@
 {
   "name": "meetzo-server",
-  "version": "2.22.3",
+  "version": "2.23.0",
   "private": true,
   "type": "module",
   "description": "Meetzo VM backend: REST API, realtime chat, billing, OTP and Telegram bridge on Node 22 + SQLite.",
@@ -19,7 +19,9 @@
     "backup": "node scripts/backup.cjs",
     "verify:backup": "node scripts/verify-backup.cjs",
     "cleanup:auth": "node scripts/cleanup-firebase-auth.mjs",
-    "test:e2ee-backup": "tsx scripts/test-e2ee-backup.ts"
+    "test:e2ee-backup": "tsx scripts/test-e2ee-backup.ts",
+    "stats:recompute": "tsx scripts/recompute-stats.ts",
+    "test:match-rank": "tsx scripts/test-match-rank.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.6",

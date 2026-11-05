@@ -2,6 +2,36 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.23.0] - 2026-11-05
+
+### 🧭 Discovery ranks on mutual intent instead of on who refreshed last
+
+`/api/discover` ordered candidates by `boost_active DESC, last_seen_at DESC` — a
+sort on payment and on refresh timestamp. It answers nothing about whether a
+swipe is worth taking, and at scale it hands the deck to whoever opened the app
+last. Every match-rate metric downstream was luck.
+
+**The model** — `matchRank.ts`, full write-up in `MATCHING.md`
+- `mutual = P(viewer likes target) × P(target likes viewer)`, the product earning the slot. Twelve features on the first factor (age fit, the candidate's own stated range, distance decay, photos, completeness, interest Jaccard, lifestyle alignment, verified, recency, newness, band affinity, desirability) and five on the second (their generosity, the viewer's desirability, the viewer's completeness, their recency, band gap).
+- **Assortative matching + popularity prior** are the two terms that matter. Without them a like-rate model converges on showing the five most-liked profiles to every user — the top of the pool gets an unmanageable inbox, the other 90% is never seen, and supply collapses. That is the most common failure in this industry, so it is guarded by a test rather than by intent.
+- Weights are documented hand-set priors, not fitted values; the weekly re-fit is what turns them into estimates.
+
+**Statistics** — `profile_stats` (migration 0025) + `stats.ts`
+- Inbound/outbound likes and passes, super likes, matches, replies, views, then smoothed `like_rate`, `accept_rate`, `desirability`, a desirability quintile `band` and a clamped `popularity_prior`.
+- Every rate is Laplace-smoothed with a pseudo-count of 3 toward 0.5, so two swipes cannot make a profile 0% or 100% anything. Likes are counted as **distinct pairs across `swipes` and `likes`** — the same like written by the deck and by the Activity queue would otherwise double-weight the queue.
+- Rebuilt at boot, fire-and-forget, and by `npm run stats:recompute`. Derived and disposable.
+
+**Slot contract** — applied after scoring, because these are promises, not preferences
+- Profiles that liked the viewer and have not been answered are pinned (super likes first), *excluding* anyone the viewer already swiped on — otherwise last week's like sits at the top forever.
+- Up to 3 boosted profiles take reserved slots inside the first six, in rank order, plus a 1.8× multiplier so a boosted profile with bad odds cannot own the deck.
+- `/api/discover/daily-picks` now shares the same path, so the deck and the daily slate cannot disagree. It also finally applies the distance bound it never checked in JS — a viewer with a distance limit was getting picks from anywhere on the planet.
+
+**The data floor** — `α = swipes / (30 × pool)`, blending toward the old ordering continuously
+- Today's 6-account pool lands at α ≈ 0.02: the deck behaves exactly as before, and the model is not asked to invent preferences from three swipes. Nothing has to be flipped on later, and no deploy can make discovery worse than the ordering it replaced.
+- `X-Discover-Rank: alpha=…;pool=…` on both endpoints makes this observable without a token. A missing `profile_stats` table degrades to neutral priors instead of turning every request into a 500.
+
+**Verification** — `npm run test:match-rank`: 28 checks on an in-memory database, covering cold-pool equivalence with the old ordering, super-like/like pinning, reserved boost slots, the anti-hub property across ten synthetic viewers, distance and age fit beating freshness, no NaN on half-onboarded profiles, pagination stability, smoothing, band ordering, prior clamping, distinct-pair dedupe and recompute idempotence. Server typecheck and build clean; no client change, so no app rebuild.
+
 ## [2.22.3] - 2026-11-05
 
 ### 🎚️ The "Everyone" gender filter now does something

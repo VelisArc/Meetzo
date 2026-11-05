@@ -6,6 +6,8 @@ import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireIntern
 import { config } from "../config.js";
 import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
+import { rankCandidates, dataFloorAlpha, type RankedCandidate, type ViewerProfile } from "./matchRank.js";
+import { loadProfileStats, type ProfileStats } from "./stats.js";
 
 // Type helper for Hono context with our env
 type AppContext = Context<{
@@ -847,7 +849,9 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
 
 function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
   const profile = mapProfileRow(row as Record<string, any>, false);
-  // The deck sorts boosted profiles first; expose the flag even for non-owners.
+  // Boost is no longer a sort key; the ranker reserves slots for it. The flag
+  // still has to reach the client, which shows the badge and the "boosted"
+  // hint in the deck.
   profile.boostActive = Boolean(row.boost_active);
   profile.incognito = false;
   const lat = row.latitude as number | null;
@@ -860,6 +864,191 @@ function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
   }
   return profile;
 }
+
+// ---------------------------------------------------------------------------
+// Ranking: retrieve → rerank.
+//
+// SQL still owns the hard filters (gender, age, country, distance, already
+// swiped, blocked, incognito, moderation) because those are rules. What it no
+// longer owns is *order*: the window it returns is scored in memory by
+// rankCandidates(), which is the only place that can combine a viewer's own
+// statistics with each candidate's. Two-stage retrieval then re-ranking is the
+// standard shape for this, and it keeps discovery from becoming a full table
+// scan as the pool grows.
+// ---------------------------------------------------------------------------
+
+/** Rows pulled before re-ranking. A few hundred microseconds to score. */
+const DISCOVER_CANDIDATE_POOL = 400;
+
+const rankNum = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+const rankStr = (v: unknown): string => (typeof v === "string" ? v : v === null || v === undefined ? "" : String(v));
+
+/** The viewer's own side of the model: what they present, and what they want. */
+async function loadViewerProfile(uid: string): Promise<ViewerProfile | null> {
+  const row = await getDB().prepare(`
+    select age, latitude, longitude, bio, occupation, education, city, height,
+           interests, photos, verified, smoking, drinking, exercise, diet,
+           chronotype, kids, politics, religion
+    from profiles where uid = ?
+  `).bind(uid).first<Record<string, unknown>>();
+  if (!row) return null;
+  return {
+    uid,
+    age: rankNum(row.age),
+    latitude: rankNum(row.latitude),
+    longitude: rankNum(row.longitude),
+    bio: rankStr(row.bio),
+    occupation: rankStr(row.occupation),
+    education: rankStr(row.education),
+    city: rankStr(row.city),
+    height: rankNum(row.height),
+    interests: parseJsonArray(row.interests as string | null),
+    photos: parseJsonArray(row.photos as string | null),
+    verified: rankStr(row.verified),
+    smoking: rankStr(row.smoking),
+    drinking: rankStr(row.drinking),
+    exercise: rankStr(row.exercise),
+    diet: rankStr(row.diet),
+    chronotype: rankStr(row.chronotype),
+    kids: rankStr(row.kids),
+    politics: rankStr(row.politics),
+    religion: rankStr(row.religion),
+  };
+}
+
+/**
+ * Who liked this viewer and has not been answered yet.
+ *
+ * The exclusion of people the viewer already swiped on matters: without it a
+ * like from last week stays pinned at the top of the deck forever, and the deck
+ * fills with questions that have already been answered.
+ */
+async function loadLikedMeSets(uid: string): Promise<{ liked: Set<string>; superLiked: Set<string> }> {
+  const db = getDB();
+  const swipeRows = await db.prepare(`
+    select swiper_uid, action from swipes
+    where target_uid = ?
+      and action in ('like', 'super_like')
+      and swiper_uid not in (select target_uid from swipes where swiper_uid = ?)
+  `).bind(uid, uid).all<{ swiper_uid: string; action: string }>();
+
+  const likeRows = await db.prepare(`
+    select from_uid as swiper_uid, max(is_super_like) as is_super from likes
+    where to_uid = ?
+      and from_uid not in (select target_uid from swipes where swiper_uid = ?)
+    group by from_uid
+  `).bind(uid, uid).all<{ swiper_uid: string; is_super: number }>();
+
+  const liked = new Set<string>();
+  const superLiked = new Set<string>();
+  for (const r of swipeRows.results || []) {
+    if (r.action === "super_like") superLiked.add(r.swiper_uid);
+    else liked.add(r.swiper_uid);
+  }
+  for (const r of likeRows.results || []) {
+    if (Number(r.is_super) === 1) superLiked.add(r.swiper_uid);
+    else liked.add(r.swiper_uid);
+  }
+  // A super like is also a like; the pin only needs the stronger label.
+  for (const uid2 of superLiked) liked.delete(uid2);
+  return { liked, superLiked };
+}
+
+async function loadPoolSwipeCount(): Promise<number> {
+  const row = await getDB().prepare("select count(*) as n from swipes").first<{ n: number }>();
+  return Number(row?.n) || 0;
+}
+
+/**
+ * Scores the filtered window for one viewer.
+ *
+ * Returns the ranked list plus the blend factor and pool size, which the
+ * handlers publish as `X-Discover-Rank` — the only way to see, from outside a
+ * request, whether the model is actually driving the deck or still being
+ * blended down to recency because the pool has no signal.
+ */
+async function buildRankedPool(
+  me: DiscoverViewer,
+  uid: string,
+  conditions: string[],
+  params: unknown[],
+  maxDistanceKm: number | null,
+): Promise<{ ranked: RankedCandidate[]; alpha: number; pool: number }> {
+  const db = getDB();
+
+  const rows = await db.prepare(`
+    SELECT p.*
+    FROM profiles p
+    WHERE ${conditions.join(" AND ")}
+    ORDER BY p.last_seen_at DESC
+    LIMIT ?
+  `).bind(...params, DISCOVER_CANDIDATE_POOL).all<Record<string, unknown>>();
+
+  let candidates = rows.results || [];
+  if (maxDistanceKm !== null) {
+    candidates = candidates.filter((row) => {
+      const lat = row.latitude as number | null;
+      const lon = row.longitude as number | null;
+      if (
+        typeof me.latitude !== "number" || typeof me.longitude !== "number" ||
+        typeof lat !== "number" || typeof lon !== "number"
+      ) return false;
+      return haversineKm(me.latitude, me.longitude, lat, lon) <= maxDistanceKm;
+    });
+  }
+
+  // Each input is optional in the worst case. A missing profile_stats table —
+  // migration not applied yet, or a read that fails — must degrade the deck to
+  // neutral priors, not turn every discovery request into a 500. The old
+  // ordering is still recoverable from the data floor, which is exactly what
+  // alpha = 0 produces.
+  let stats = new Map<string, ProfileStats>();
+  let liked = { liked: new Set<string>(), superLiked: new Set<string>() };
+  let poolSwipes = 0;
+  let viewer: ViewerProfile | null = null;
+  try {
+    [viewer, stats, liked, poolSwipes] = await Promise.all([
+      loadViewerProfile(uid),
+      loadProfileStats(db),
+      loadLikedMeSets(uid),
+      loadPoolSwipeCount(),
+    ]);
+  } catch (err) {
+    console.warn(
+      "[discover] ranking inputs unavailable, scoring against neutral priors:",
+      err instanceof Error ? err.message : err,
+    );
+  }
+
+  // No viewer row means no model input at all — the deck is empty anyway, so
+  // the neutral shape is only a guard against a profile deleted mid-request.
+  const viewerProfile: ViewerProfile = viewer || {
+    uid, age: null, latitude: me.latitude, longitude: me.longitude, bio: "",
+    occupation: "", education: "", city: "", height: null, interests: [], photos: [],
+    verified: "", smoking: "", drinking: "", exercise: "", diet: "", chronotype: "",
+    kids: "", politics: "", religion: "",
+  };
+
+  const ranked = rankCandidates({
+    viewer: viewerProfile,
+    viewerStats: stats.get(uid) ?? null,
+    candidates: candidates.map((row) => ({ row, stats: stats.get(String(row.uid ?? "")) ?? null })),
+    likedMe: liked.liked,
+    superLikedMe: liked.superLiked,
+    poolSwipes,
+  });
+
+  return { ranked, alpha: dataFloorAlpha(poolSwipes, candidates.length), pool: candidates.length };
+}
+
+const rankHeader = (info: { alpha: number; pool: number }): Record<string, string> => ({
+  "X-Discover-Rank": `alpha=${info.alpha.toFixed(3)};pool=${info.pool}`,
+});
 
 export async function handleDiscover(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
@@ -881,29 +1070,14 @@ export async function handleDiscover(c: AppContext): Promise<Response> {
   if (!me) return c.json([], 200, corsHeaders(origin));
 
   const { conditions, params, maxDistanceKm } = buildDiscoverFilters(url, me, auth.uid);
-  const fetchLimit = maxDistanceKm !== null
-    ? Math.min(Math.max((limit + offset) * 3, 60), 200)
-    : limit;
-  const fetchOffset = maxDistanceKm !== null ? 0 : offset;
-
-  const rows = await db.prepare(`
-    SELECT p.*
-    FROM profiles p
-    WHERE ${conditions.join(" AND ")}
-    ORDER BY p.boost_active DESC, p.last_seen_at DESC
-    LIMIT ? OFFSET ?
-  `).bind(...params, fetchLimit, fetchOffset).all<Record<string, unknown>>();
-
-  let profiles = (rows.results || []).map((row) => mapDiscoverRow(row, me));
-
-  if (maxDistanceKm !== null) {
-    profiles = profiles
-      .filter((p) => typeof p.distanceKm === "number" && p.distanceKm <= maxDistanceKm)
-      .slice(offset, offset + limit);
-  }
+  const { ranked, alpha, pool } = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
 
   // The clients read this endpoint as a bare array (`as UserProfile[]`).
-  return c.json(profiles, 200, corsHeaders(origin));
+  return c.json(
+    ranked.slice(offset, offset + limit).map((item) => mapDiscoverRow(item.row, me)),
+    200,
+    { ...corsHeaders(origin), ...rankHeader({ alpha, pool }) },
+  );
 }
 
 export async function handleDailyPicks(c: AppContext): Promise<Response> {
@@ -926,35 +1100,18 @@ export async function handleDailyPicks(c: AppContext): Promise<Response> {
 
   if (!me) return c.json({ date, picks: [] }, 200, corsHeaders(origin));
 
-  const { conditions, params } = buildDiscoverFilters(url, me, auth.uid);
+  const { conditions, params, maxDistanceKm } = buildDiscoverFilters(url, me, auth.uid);
+  const { ranked, alpha, pool } = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
 
-  // Highest-intent first: people who already liked the viewer.
-  const likedMe = await db.prepare(`
-    SELECT p.*
-    FROM profiles p
-    WHERE ${conditions.join(" AND ")}
-      AND p.uid IN (SELECT from_uid FROM likes WHERE to_uid = ?)
-    ORDER BY p.boost_active DESC, p.last_seen_at DESC
-    LIMIT ?
-  `).bind(...params, auth.uid, limit).all<Record<string, unknown>>();
+  // Liked-me pinning and the reserved boost slots are the ranker's job now, so
+  // the daily slate is simply the head of the same list — the two surfaces
+  // cannot disagree about who a viewer should see first. This also closes a
+  // hole the old version had: daily-picks built its SQL from the same filter
+  // conditions but never applied the `maxDistanceKm` bound in JS, so a viewer
+  // with a distance limit got picks from anywhere on the planet.
+  const picks = ranked.slice(0, limit).map((item) => mapDiscoverRow(item.row, me));
 
-  const picks = (likedMe.results || []).map((row) => mapDiscoverRow(row, me));
-
-  if (picks.length < limit) {
-    const exclude = [auth.uid, ...picks.map((p) => p.uid)];
-    const fill = await db.prepare(`
-      SELECT p.*
-      FROM profiles p
-      WHERE ${conditions.join(" AND ")}
-        AND p.uid NOT IN (${exclude.map(() => "?").join(", ")})
-      ORDER BY p.boost_active DESC, p.last_seen_at DESC
-      LIMIT ?
-    `).bind(...params, ...exclude, limit - picks.length).all<Record<string, unknown>>();
-
-    for (const row of fill.results || []) picks.push(mapDiscoverRow(row, me));
-  }
-
-  return c.json({ date, picks }, 200, corsHeaders(origin));
+  return c.json({ date, picks }, 200, { ...corsHeaders(origin), ...rankHeader({ alpha, pool }) });
 }
 
 // ---------------------------------------------------------------------------

@@ -6,7 +6,8 @@ import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
 import { configuredFirebaseProjects } from "./firebase/firebaseAdmin.js";
-import { initEnv, closeDB, requireInternal, isOriginAllowed, ALLOWED_HEADERS, ALLOWED_METHODS, type AppVariables } from "./server/env.js";
+import { initEnv, closeDB, requireInternal, isOriginAllowed, ALLOWED_HEADERS, ALLOWED_METHODS, getDB, type AppVariables } from "./server/env.js";
+import { refreshProfileStatsQuietly } from "./server/stats.js";
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes, handlePhotoServe } from "./server/api.js";
 import { registerBillingRoutes } from "./server/billing.js";
@@ -285,6 +286,12 @@ async function start(): Promise<void> {
       throw e;
     }
   }
+
+  // Ranking input. Rebuilt at boot so a deploy never starts serving a deck
+  // against yesterday's statistics, and deliberately fire-and-forget: the
+  // table is derived data, so failing to refresh it must not take the API down
+  // — the ranker just scores everyone against neutral priors until it works.
+  void refreshProfileStatsQuietly(getDB());
 
   httpServer.listen(config.port, config.host, () => {
     console.log(`Meetzo API listening on ${config.host}:${config.port}`);

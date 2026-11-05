@@ -1,0 +1,430 @@
+import type { ProfileStats } from "./stats.js";
+
+// ---------------------------------------------------------------------------
+// Mutual-intent ranking for discovery.
+//
+// The deck used to be ordered by `boost_active DESC, last_seen_at DESC`. That
+// answers "who paid" and "who refreshed last"; the question a dating deck has
+// to answer is "who is likely to like me back", because a swipe on someone who
+// will never swipe right is pure loss — no match, no conversation, no reason to
+// come back. So every candidate is scored on
+//
+//     score = P(viewer likes target) x P(target likes viewer)
+//
+// and the product, not either factor alone, is what earns a slot. A beautiful
+// profile that never matches anyone scores low; an average profile that matches
+// people who look like the viewer scores high.
+//
+// Two deliberate design choices:
+//
+//  * **Assortative matching + popularity prior.** A plain like-rate model puts
+//    the five most-liked profiles in front of every single user, and the other
+//    90% of the pool is never seen — the most common failure in this industry
+//    and the fastest way to kill supply. Band affinity and the clamped
+//    popularity prior push each viewer toward people whose demonstrated
+//    desirability sits near their own.
+//  * **A data floor.** With a handful of swipes the statistics are noise, so
+//    the model blends toward today's recency ordering instead of pretending to
+//    have learned something. The blend is continuous, so nothing has to be
+//    flipped on later and nothing silently degrades when the pool is small.
+//
+// Weights are hand-set priors, not fitted values, and they are documented per
+// line below. `npm run test:match-rank` pins the behaviour that matters; the
+// weekly re-fit is the point at which these numbers become estimates instead of
+// opinions.
+// ---------------------------------------------------------------------------
+
+/** Haversine decay length: 200 km still counts, 1,200 km barely does. */
+const DISTANCE_LAMBDA_KM = 200;
+/** Recency decay: an hour-old profile is worth ~1, a month-old one ~0. */
+const RECENCY_HALF_LIFE_HOURS = 72;
+/** New accounts keep an exposure boost for this many days (cold start). */
+const NEWNESS_HALF_LIFE_DAYS = 14;
+/** Swipes per profile in the pool at which the model stops being blended down. */
+const FLOOR_SWIPES_PER_PROFILE = 30;
+/** Paid boost multiplier on the final score, on top of its reserved slots. */
+const BOOST_MULTIPLIER = 1.8;
+/** Boosted profiles get reserved slots inside the first N results. */
+const BOOST_SLOT_WINDOW = 6;
+const BOOST_MAX_SLOTS = 3;
+/** Liked-me profiles are pinned; the multiplier only breaks ties inside the pin. */
+const LIKED_ME_MULTIPLIER = 2.5;
+const SUPER_LIKED_ME_MULTIPLIER = 3.5;
+/** Neutral value for a feature that cannot be computed (missing data). */
+const NEUTRAL = 0.35;
+
+export interface ViewerProfile {
+  uid: string;
+  age: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  bio: string;
+  occupation: string;
+  education: string;
+  city: string;
+  height: number | null;
+  interests: string[];
+  photos: unknown[];
+  verified: string;
+  smoking: string;
+  drinking: string;
+  exercise: string;
+  diet: string;
+  chronotype: string;
+  kids: string;
+  politics: string;
+  religion: string;
+}
+
+export interface RankCandidate {
+  /** Raw `profiles` row — snake_case, exactly as the discover query returns it. */
+  row: Record<string, unknown>;
+  stats: ProfileStats | null;
+}
+
+export interface RankInput {
+  viewer: ViewerProfile;
+  viewerStats: ProfileStats | null;
+  candidates: RankCandidate[];
+  /** Uids that liked the viewer and have not been answered yet. */
+  likedMe: Set<string>;
+  superLikedMe: Set<string>;
+  /** Total inbound swipe events across the pool — drives the data floor. */
+  poolSwipes: number;
+  nowMs?: number;
+}
+
+export interface RankedCandidate {
+  uid: string;
+  row: Record<string, unknown>;
+  score: number;
+  /** The pre-blend mutual-intent probability, kept for logging and debugging. */
+  mutual: number;
+  pinned: "liked-me" | "super-liked-me" | null;
+  boosted: boolean;
+}
+
+// -------------------------------------------------------------------------
+// Small helpers. Every one of them has to tolerate NULL: the pool contains
+// accounts that never finished onboarding, and a NaN here would silently
+// reorder the whole deck.
+// -------------------------------------------------------------------------
+
+const num = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+const str = (v: unknown): string =>
+  typeof v === "string" ? v.trim() : v === null || v === undefined ? "" : String(v);
+
+const parseArray = (v: unknown): string[] => {
+  if (Array.isArray(v)) return v.map((x) => String(x));
+  const raw = str(v);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map((x) => String(x)) : [];
+  } catch {
+    return raw.split(",").map((x) => x.trim()).filter(Boolean);
+  }
+};
+
+const hoursSince = (iso: string, nowMs: number): number | null => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? Math.max(0, (nowMs - t) / 3_600_000) : null;
+};
+
+const haversine = (aLat: number, aLon: number, bLat: number, bLon: number): number => {
+  const toRad = (v: number) => (v * Math.PI) / 180;
+  const dLat = toRad(bLat - aLat);
+  const dLon = toRad(bLon - aLon);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/** Maps [0,1] onto [-1,1] so a neutral feature contributes nothing to the logit. */
+const centre = (v: number) => clamp01(v) * 2 - 1;
+const sigmoid = (z: number) => 1 / (1 + Math.exp(-Math.min(12, Math.max(-12, z))));
+
+/** 0 when either side is unknown: missing data must not be punished as dislike. */
+const jaccard = (a: string[], b: string[]): number => {
+  if (!a.length || !b.length) return 0;
+  const setB = new Set(b.map((x) => x.toLowerCase()));
+  const setA = new Set(a.map((x) => x.toLowerCase()));
+  const union = new Set([...setA, ...setB]);
+  let shared = 0;
+  for (const item of setA) if (setB.has(item)) shared++;
+  return union.size ? shared / union.size : 0;
+};
+
+const LIFESTYLE_FIELDS = [
+  "smoking", "drinking", "exercise", "diet", "chronotype", "kids", "politics", "religion",
+] as const;
+
+/**
+ * Agreement on stated lifestyle answers, in [-1,1].
+ *
+ * Only fields where *both* people said something count, and "any"/"none" is
+ * skipped — otherwise two empty profiles would look perfectly compatible, which
+ * is the opposite of what an empty profile means.
+ */
+const lifestyleAlignment = (viewer: ViewerProfile, target: Record<string, unknown>): number => {
+  let compared = 0;
+  let agreed = 0;
+  for (const field of LIFESTYLE_FIELDS) {
+    const a = viewer[field].toLowerCase();
+    const b = str(target[field]).toLowerCase();
+    if (!a || !b) continue;
+    if (a === "any" || a === "none" || b === "any" || b === "none") continue;
+    compared++;
+    if (a === b) agreed++;
+  }
+  return compared ? (agreed / compared) * 2 - 1 : 0;
+};
+
+/** Fraction of the fields that make a profile worth showing, in [0,1]. */
+const completenessOfRow = (p: Record<string, unknown>): number => {
+  const checks = [
+    str(p.bio).length >= 20,
+    !!str(p.occupation),
+    !!str(p.education),
+    !!str(p.city) || !!str(p.location),
+    num(p.height) !== null,
+    parseArray(p.interests).length >= 3,
+    parseArray(p.photos).length >= 1,
+    str(p.verified) === "verified",
+  ];
+  return checks.filter(Boolean).length / checks.length;
+};
+
+const completenessOfViewer = (v: ViewerProfile): number => {
+  const checks = [
+    v.bio.length >= 20,
+    !!v.occupation,
+    !!v.education,
+    !!v.city,
+    v.height !== null,
+    v.interests.length >= 3,
+    v.photos.length >= 1,
+    v.verified === "verified",
+  ];
+  return checks.filter(Boolean).length / checks.length;
+};
+
+const photoCountOfRow = (p: Record<string, unknown>): number => parseArray(p.photos).length;
+
+/** Recency in [0,1] with an exponential decay; unknown last-seen is neutral-low. */
+const recency = (iso: string, nowMs: number): number => {
+  const hours = hoursSince(iso, nowMs);
+  return hours === null ? NEUTRAL : Math.exp(-hours / RECENCY_HALF_LIFE_HOURS);
+};
+
+/** New accounts keep a decaying exposure boost so the pool can actually grow. */
+const newness = (iso: string, nowMs: number): number => {
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return 0.2;
+  const days = Math.max(0, (nowMs - ms) / 86_400_000);
+  return Math.exp(-days / NEWNESS_HALF_LIFE_DAYS);
+};
+
+const ageFit = (viewer: ViewerProfile, target: Record<string, unknown>): number => {
+  if (viewer.age === null) return NEUTRAL;
+  const other = num(target.age);
+  if (other === null) return NEUTRAL;
+  return clamp01(1 - Math.min(Math.abs(viewer.age - other), 20) / 20);
+};
+
+/** Does the *candidate's* stated range include the viewer? Two-sided intent. */
+const withinTargetAgeRange = (viewer: ViewerProfile, target: Record<string, unknown>): number => {
+  const min = num(target.age_min);
+  const max = num(target.age_max);
+  if (min === null || max === null || viewer.age === null) return 0.5;
+  return viewer.age >= min && viewer.age <= max ? 1 : 0.1;
+};
+
+const distanceFit = (viewer: ViewerProfile, target: Record<string, unknown>): number => {
+  const tLat = num(target.latitude);
+  const tLon = num(target.longitude);
+  if (viewer.latitude === null || viewer.longitude === null || tLat === null || tLon === null) {
+    return NEUTRAL;
+  }
+  return clamp01(Math.exp(-haversine(viewer.latitude, viewer.longitude, tLat, tLon) / DISTANCE_LAMBDA_KM));
+};
+
+/** Same-band pairs fit best; four bands apart is close to no affinity. */
+const bandAffinity = (viewerBand: number, targetBand: number): number =>
+  clamp01(1 - Math.abs(viewerBand - targetBand) / 4);
+
+/**
+ * The band a viewer is scored from.
+ *
+ * Their own demonstrated desirability when the pool has said anything about
+ * them; the middle band when it has not. A brand-new account therefore gets
+ * shown to middle-band people, which is what gives it real odds and keeps the
+ * top of the pool from being consumed by accounts with no history.
+ */
+const viewerBandOf = (stats: ProfileStats | null): number => {
+  const hasEvidence = Boolean(stats && stats.inboundLikes + stats.inboundPasses > 0);
+  return hasEvidence ? stats!.band : 2;
+};
+
+// -------------------------------------------------------------------------
+// The two probabilities.
+// -------------------------------------------------------------------------
+
+/**
+ * P(the viewer swipes right on this candidate).
+ *
+ * Fit features dominate: age, distance, photos, and how complete the profile
+ * is. `bandAffinity` and `targetDesirability` are here because people do reach
+ * a little above their own demonstrated desirability — but weakly, so the model
+ * cannot collapse into "show everyone the top of the list".
+ */
+function probabilityViewerLikesTarget(
+  viewer: ViewerProfile,
+  viewerBand: number,
+  target: Record<string, unknown>,
+  targetStats: ProfileStats | null,
+  nowMs: number,
+): number {
+  const features: Array<[number, number]> = [
+    [1.1, ageFit(viewer, target)],
+    [0.7, withinTargetAgeRange(viewer, target)],
+    [1.3, distanceFit(viewer, target)],
+    [0.9, clamp01(Math.min(5, photoCountOfRow(target)) / 5)],
+    [0.8, completenessOfRow(target)],
+    [0.7, jaccard(viewer.interests, parseArray(target.interests))],
+    [0.5, (lifestyleAlignment(viewer, target) + 1) / 2],
+    [0.4, str(target.verified) === "verified" ? 1 : 0],
+    [0.9, recency(str(target.last_seen_at), nowMs)],
+    [0.5, newness(str(target.created_at), nowMs)],
+    [0.6, bandAffinity(viewerBand, targetStats?.band ?? 2)],
+    [0.5, clamp01(targetStats?.desirability ?? 0.5)],
+  ];
+
+  let z = -0.2;
+  for (const [weight, value] of features) z += weight * centre(value);
+  return sigmoid(z);
+}
+
+/**
+ * P(this candidate swipes right on the viewer).
+ *
+ * Their generosity (`like_rate`, how often they like anyone at all) and the
+ * viewer's own demonstrated desirability carry it, then two corrections:
+ *
+ *  * **Band gap** — assortative matching. Someone whose likes are accepted by
+ *    the top quintile is measurably less likely to like someone two bands
+ *    below; without this term the ranker hands the whole deck to five profiles.
+ *  * **Popularity prior** — a clamped global-mean / their-desirability factor,
+ *    so an extremely popular profile is discounted for everyone rather than
+ *    promoted for everyone.
+ */
+function probabilityTargetLikesViewer(
+  viewer: ViewerProfile,
+  viewerStats: ProfileStats | null,
+  viewerBand: number,
+  targetStats: ProfileStats | null,
+  nowMs: number,
+): number {
+  const bandGap = Math.abs(viewerBand - (targetStats?.band ?? 2)) / 4;
+
+  const features: Array<[number, number]> = [
+    [1.4, clamp01(targetStats?.likeRate ?? 0.5)],
+    [1.2, clamp01(viewerStats?.desirability ?? 0.5)],
+    [0.8, completenessOfViewer(viewer)],
+    [0.6, recency(str(targetStats?.lastActivityAt ?? ""), nowMs)],
+    [-1.6, bandGap],
+  ];
+
+  let z = -0.2;
+  for (const [weight, value] of features) z += weight * centre(value);
+  return clamp01(sigmoid(z) * (targetStats?.popularityPrior ?? 1));
+}
+
+// -------------------------------------------------------------------------
+// Public entry point.
+// -------------------------------------------------------------------------
+
+/**
+ * Scores, blends, pins and reserves slots. Returns the full ranked list; the
+ * caller slices it for pagination.
+ */
+export function rankCandidates(input: RankInput): RankedCandidate[] {
+  const nowMs = input.nowMs ?? Date.now();
+  const { viewer, viewerStats } = input;
+  const viewerBand = viewerBandOf(viewerStats);
+  const alpha = dataFloorAlpha(input.poolSwipes, input.candidates.length);
+
+  const scored = input.candidates.map((candidate) => {
+    const { row: target, stats } = candidate;
+    const pViewerLikes = probabilityViewerLikesTarget(viewer, viewerBand, target, stats, nowMs);
+    const pTargetLikes = probabilityTargetLikesViewer(viewer, viewerStats, viewerBand, stats, nowMs);
+    const mutual = clamp01(pViewerLikes * pTargetLikes);
+
+    const uid = String(target.uid ?? "");
+    const boosted = Number(target.boost_active) === 1;
+    const pinned: RankedCandidate["pinned"] = input.superLikedMe.has(uid)
+      ? "super-liked-me"
+      : input.likedMe.has(uid) ? "liked-me" : null;
+
+    let score = mutual;
+    if (boosted) score *= BOOST_MULTIPLIER;
+    if (pinned === "liked-me") score *= LIKED_ME_MULTIPLIER;
+    if (pinned === "super-liked-me") score *= SUPER_LIKED_ME_MULTIPLIER;
+
+    return { uid, row: target, mutual, score, pinned, boosted };
+  });
+
+  // Baseline = the ordering the deck had before this existed, normalised by
+  // position so it can be blended with a probability on the same scale.
+  const baselineOrdered = [...scored].sort((a, b) => {
+    const boostDiff = (Number(b.row.boost_active) === 1 ? 1 : 0) - (Number(a.row.boost_active) === 1 ? 1 : 0);
+    if (boostDiff !== 0) return boostDiff;
+    return String(b.row.last_seen_at ?? "").localeCompare(String(a.row.last_seen_at ?? ""));
+  });
+  const baselineScore = new Map<string, number>();
+  baselineOrdered.forEach((item, index) => {
+    baselineScore.set(item.uid, 1 - index / Math.max(1, baselineOrdered.length - 1));
+  });
+
+  const byScore = scored
+    .map((item) => ({
+      ...item,
+      score: alpha * item.score + (1 - alpha) * (baselineScore.get(item.uid) ?? 0),
+    }))
+    .sort((a, b) => (b.score - a.score) || (a.uid < b.uid ? -1 : 1));
+
+  // Liked-me first: a swipe that is already answered is the only guaranteed
+  // match in the deck, and hiding it behind a ranking score wastes the one
+  // signal the user actually cares about.
+  const pinnedList = byScore.filter((c) => c.pinned !== null);
+  const rest = byScore.filter((c) => c.pinned === null);
+
+  // Boosted profiles then get reserved slots inside the first six, taken in
+  // rank order so the multiplier still decides which boost wins.
+  const boostedPool = rest.filter((c) => c.boosted).slice(0, BOOST_MAX_SLOTS);
+  const boostedUids = new Set(boostedPool.map((c) => c.uid));
+  const ordinary = rest.filter((c) => !boostedUids.has(c.uid));
+
+  const out: RankedCandidate[] = [...pinnedList];
+  let boostIndex = 0;
+  let ordinaryIndex = 0;
+  while (boostIndex < boostedPool.length || ordinaryIndex < ordinary.length) {
+    const slotIsReserved = out.length < BOOST_SLOT_WINDOW && boostIndex < boostedPool.length;
+    if (slotIsReserved) out.push(boostedPool[boostIndex++]);
+    else out.push(ordinary[ordinaryIndex++] ?? boostedPool[boostIndex++]);
+  }
+
+  return out;
+}
+
+/** Exposed for the spec and the tests: the blend factor a pool currently gets. */
+export function dataFloorAlpha(poolSwipes: number, poolSize: number): number {
+  return clamp01(poolSwipes / (FLOOR_SWIPES_PER_PROFILE * Math.max(1, poolSize)));
+}
