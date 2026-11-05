@@ -9,6 +9,8 @@ import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
+// Checkout funnel events → POST /api/events (the admin funnels group by `kind`).
+import { track } from "@/lib/track";
 
 interface RazorpayInstance {
   open: () => void;
@@ -135,6 +137,7 @@ export default function PremiumPage() {
       if (!res.ok || !data.orderId) {
         throw new Error(data.error || "Failed to create order");
       }
+      track("checkout_started", { kind: "plan", planId: selectedPlan });
 
       const plan = PLANS_BY_ID[selectedPlan];
       if (!plan) throw new Error("Unknown plan");
@@ -163,6 +166,7 @@ export default function PremiumPage() {
             });
             const verifyData = await verifyRes.json();
             if (verifyRes.ok && verifyData.success) {
+              track("purchase_completed", { kind: "plan", planId: selectedPlan });
               try {
                 const fresh = await getProfile(user.uid, true);
                 if (fresh) setProfile(fresh);
@@ -256,6 +260,7 @@ export default function PremiumPage() {
       if (!res.ok || !data.orderId) {
         throw new Error(data.error || "Failed to create order for pack");
       }
+      track("checkout_started", { kind: "pack", planId: packId });
 
       const pack = PLANS_BY_ID[packId];
       const options: RazorpayOptions = {
@@ -282,6 +287,7 @@ export default function PremiumPage() {
             });
             const verifyData = await verifyRes.json();
             if (verifyRes.ok && verifyData.success) {
+              track("purchase_completed", { kind: "pack", planId: packId });
               try {
                 const fresh = await getProfile(user.uid, true);
                 if (fresh) setProfile(fresh);

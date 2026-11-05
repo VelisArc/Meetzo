@@ -1687,6 +1687,15 @@ function isProfileIncomplete(p: UserProfile): boolean {
   return false;
 }
 
+interface AdminEmailLogEntry {
+  id: string;
+  senderUid: string | null;
+  senderName: string;
+  subject: string;
+  recipients: number;
+  sentAt: string;
+}
+
 function EmailTab({ profiles, user, t }: {
   profiles: UserProfile[]; user: { uid: string; getIdToken?: () => Promise<string> };
   t: (key: string, values?: Record<string, string | number | Date>) => string;
@@ -1697,6 +1706,29 @@ function EmailTab({ profiles, user, t }: {
   const [customEmails, setCustomEmails] = useState("");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [broadcasts, setBroadcasts] = useState<AdminEmailLogEntry[]>([]);
+
+  // Audit trail of what this console already sent. The server has always had an
+  // `email_log` table; it never had a writer, so a broadcast disappeared the
+  // moment the tab was closed and "did we already mail these people?" had no
+  // answer.
+  const loadBroadcasts = useCallback(async () => {
+    try {
+      const res = await fetch(getApiUrl("/api/admin/email-log"), {
+        headers: { Authorization: `Bearer ${await user.getIdToken?.() || ""}` },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { emails?: AdminEmailLogEntry[] };
+        setBroadcasts(Array.isArray(data.emails) ? data.emails : []);
+      }
+    } catch {
+      /* history is a convenience, never a blocker */
+    }
+  }, [user]);
+
+  useEffect(() => {
+    void loadBroadcasts();
+  }, [loadBroadcasts]);
 
   // Filters & Search
   const [search, setSearch] = useState("");
@@ -1803,6 +1835,7 @@ function EmailTab({ profiles, user, t }: {
       });
       const data = await res.json().catch(() => ({}));
       setResult({ ok: res.ok, text: data.error || `${data.sent ?? 0} individual emails sent securely` });
+      if (res.ok) void loadBroadcasts();
     } catch (err) {
       setResult({ ok: false, text: String(err) });
     }
@@ -2057,6 +2090,35 @@ function EmailTab({ profiles, user, t }: {
               <span>{result.text}</span>
             </div>
           )}
+
+          {/* What this console has already sent. */}
+          <div className="space-y-1.5">
+            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">
+              Recent broadcasts
+              {broadcasts.length > 0 && (
+                <span className="font-normal normal-case tracking-normal text-primary/40"> · last {broadcasts.length}</span>
+              )}
+            </p>
+            {broadcasts.length === 0 ? (
+              <p className="border border-dashed border-black/[0.12] p-2.5 text-[10px] text-primary-muted">
+                Nothing has been sent from this console yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-black/[0.06] border border-black/[0.08] bg-surface-muted/40">
+                {broadcasts.map((b) => (
+                  <li key={b.id} className="flex items-start justify-between gap-2 px-2.5 py-1.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[10px] font-semibold text-primary">{b.subject}</span>
+                      <span className="block text-[9px] text-primary-muted">
+                        {new Date(b.sentAt).toLocaleString()} · by {b.senderName}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[10px] font-bold tabular-nums text-emerald-700">{b.recipients} sent</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </Panel>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useAppStore } from "./store";
+import { track } from "./track";
 import {
   generateKeyPair,
   encryptMessage,
@@ -11,7 +12,7 @@ import type { UserProfile } from "@/types/profile";
 import type { Match, Like, SwipeAction } from "@/types";
 
 // ---------------------------------------------------------------------------
-// Cloudflare Worker API helper
+// API helper
 // ---------------------------------------------------------------------------
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, "");
@@ -290,6 +291,10 @@ export async function discoverProfiles(
     }
     const data = (await res.json()) as UserProfile[];
     lastDiscoverError = null;
+    // An empty deck is the single most common "the app is broken" report and it
+    // is almost always the filter combination, not the code. Recording the exact
+    // query makes that answerable from the admin console instead of by guessing.
+    if (data.length === 0) track("deck_empty", { query: params.toString().slice(0, 300) });
     return data;
   } catch (e) {
     console.error("discoverProfiles API failed:", e);
@@ -316,6 +321,11 @@ export async function recordSwipe(
     });
     if (res.ok) {
       const data = (await res.json()) as { matched: boolean; likesRemaining?: number; superLikesRemaining?: number };
+      // The single most valuable behavioural signal: what the deck offered and
+      // what the user did about it. `swipes` already stores the pair; this adds
+      // the moment, the surface and the outcome, which the ranker will use for
+      // implicit feedback.
+      track("swipe", { action: act, matched: Boolean(data.matched) });
       return { success: true, matched: data.matched, match: data.matched, limited: false, likesRemaining: data.likesRemaining, superLikesRemaining: data.superLikesRemaining };
     }
     try {
@@ -1134,7 +1144,9 @@ export async function getAdminStats(): Promise<{
 
 // ── Admin: analytics ecosystem ─────────────────────────────────────────────
 // Full snapshot for the Analytics tab: traffic, users, engagement, storage
-// and connection health. Served by the worker's /api/admin/analytics.
+// and connection health. Served by the API at /api/admin/analytics — the
+// `src/app/api/**` handlers in this project are development-only, Cloudflare
+// Pages has no Node runtime and answers them with a 404.
 
 export interface AdminAnalytics {
   generatedAt: string;
@@ -1208,9 +1220,11 @@ export async function getAdminAnalytics(): Promise<AdminAnalytics | null> {
   return null;
 }
 
-// ── Admin: integrations probe (Vercel route, not the worker) ──────────────
-// Needs server-only keys (firebase-admin, Cloudflare API) so it lives on the
-// web app origin: relative on web, absolute (getApiUrl) in the native app.
+// ── Admin: integrations probe ──────────────────────────────────────────────
+// The API answers this (it holds the server-only keys). A matching
+// `src/app/api/admin/integrations` handler exists in the repo, but it only ever
+// runs under `npm run dev`/SSR — Cloudflare Pages has no Node runtime and
+// answers it with a 404, so nothing may depend on it in production.
 
 export interface AdminIntegrations {
   version: string;

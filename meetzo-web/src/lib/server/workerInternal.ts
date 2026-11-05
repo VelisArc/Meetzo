@@ -81,19 +81,6 @@ export async function recordPayment(input: RecordPaymentInput): Promise<boolean>
   return Boolean(res?.ok);
 }
 
-export interface TrackEventInput {
-  name: string;
-  uid?: string | null;
-  page?: string;
-  locale?: string;
-  data?: Record<string, unknown>;
-}
-
-export async function trackEvent(input: TrackEventInput): Promise<boolean> {
-  const res = await internalPost("/api/events", input);
-  return Boolean(res?.ok);
-}
-
 export interface SendPushInput {
   uid: string;
   title: string;
@@ -114,6 +101,13 @@ export interface LoginLogInput {
   country?: string;
 }
 
+/**
+ * @deprecated The API now records the login itself, at the moment the session is
+ * minted (meetzo-server/src/server/observe.ts). Kept only as a device-label
+ * refinement, and unreachable from the static export anyway —
+ * meetzo.online/api/* is answered by Cloudflare Pages, which has no Node
+ * runtime, so this function could never run in production.
+ */
 export async function logLogin(input: LoginLogInput): Promise<boolean> {
   const res = await internalPost("/api/login-log", input);
   return Boolean(res?.ok);
