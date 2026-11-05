@@ -30,11 +30,20 @@ plus a session override that could quietly contradict what the profile says.
 - The web navbar badge and the mobile top bar count the same set the sheet
   counts. They used to count the profile's gender and age — a number the sheet
   offered no control for — while ignoring `countries` and `hasPhotos`.
+- **The empty deck stopped rewriting the member's own choices.** Its first button
+  was hard-coded English ("Expand Distance & Filters", in all 20 locales) and for
+  a premium account it silently set *Everywhere*, cleared the country list and
+  pushed the radius to the maximum — widening the search behind someone's back
+  rather than letting them decide it. It now opens the sheet and nothing else,
+  labelled *Filters* in the reader's language, with a quiet *Profile* link beside
+  it: age and *Looking for* are the two settings that decide most of an empty
+  deck, and they live on the profile now. Both reuse existing `nav` keys, so no
+  locale needed new strings.
 
-One stale line survives: the comment above the gender fallback in
-`meetzo-server/src/server/api.ts` still calls "everyone" an explicit pick in the
-filter sheet. It was left alone because that file was mid-edit; the behaviour it
-describes is still correct for the Telegram bridge, which does send the param.
+`buildDiscoverFilters` still accepts `gender / minAge / maxAge` — the Telegram
+bridge sends them from its own `/filters` command, and app builds shipped before
+this change still do — and the comments above it now name those callers instead
+of crediting a filter sheet that no longer offers the fields.
 
 ### 🔐 The sign-in panel and the policy pages stopped inventing infrastructure
 

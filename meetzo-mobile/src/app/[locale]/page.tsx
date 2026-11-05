@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { useFiltersStore, FILTER_DISTANCE_MAX } from "@/lib/filters";
+import { useFiltersStore } from "@/lib/filters";
 import { discoverProfiles, getLastDiscoverError, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
 import { playSound } from "@/lib/sound";
 import { isPremiumActive } from "@/lib/plans";
@@ -21,10 +21,11 @@ export default function DiscoverPage() {
   const router = useRouter();
   const t = useTranslations("discover");
   const te = useTranslations("error");
+  const tn = useTranslations("nav");
   const locale = useLocale();
   const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
-  const { filters, adoptSession, setFilter } = useFiltersStore();
+  const { filters, adoptSession } = useFiltersStore();
   const { 
     profile: storeProfile, 
     setDiscoveredProfiles, 
@@ -484,15 +485,12 @@ export default function DiscoverPage() {
     }
   };
 
+  // The deck came back empty. This opens the sheet instead of quietly rewriting
+  // what the member chose: widening is their decision, made in front of them.
+  // Age and "Looking for" are no longer in here — they are profile settings, so
+  // the Profile action next to this one is where they are changed now.
   const handleExpandSearch = () => {
-    if (!isPremiumActive(storeProfile)) {
-      window.dispatchEvent(new Event("open-filters"));
-      return;
-    }
-    setFilter("anywhere", true);
-    setFilter("country", "");
-    setFilter("countries", []);
-    setFilter("distance", FILTER_DISTANCE_MAX);
+    window.dispatchEvent(new Event("open-filters"));
   };
 
   useEffect(() => {
@@ -608,13 +606,22 @@ export default function DiscoverPage() {
                   className="w-full flex items-center justify-center gap-2 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white bg-primary hover:bg-primary/90 transition-all rounded-xl shadow-sm"
                 >
                   <SlidersHorizontal size={14} />
-                  <span>Expand Distance & Filters</span>
+                  <span>{tn("filters")}</span>
                 </button>
                 <button
                   onClick={() => void loadProfiles(true)}
                   className="w-full px-5 py-3 text-xs font-semibold uppercase tracking-wider text-primary bg-primary/5 hover:bg-primary/10 transition-all rounded-xl"
                 >
                   {t("refresh")}
+                </button>
+                {/* The two settings that decide most of the deck — age range and
+                    "Looking for" — are profile fields, so widening the search
+                    past the filters means going here. */}
+                <button
+                  onClick={() => router.push("/profile")}
+                  className="w-full py-1 text-[11px] uppercase tracking-widest text-primary-muted hover:text-primary transition-colors"
+                >
+                  {tn("profile")}
                 </button>
               </div>
             </div>
