@@ -22,6 +22,10 @@ export default function AuthPage() {
   const locale = useLocale();
   const t = useTranslations("auth");
   const tn = useTranslations("nav");
+  // The three facts on the panel are the landing page's, read from the same
+  // namespace — the claim a visitor sees before signing in has to be the claim
+  // they were given on /welcome, not a second copy that can drift from it.
+  const tw = useTranslations("welcome");
   const { verifyEmailOTP, signInWithPassword, resetPasswordWithOtp, signInWithGoogle, resetPassword } = useAuth();
   const searchParams = useSearchParams();
   const [langOpen, setLangOpen] = useState(false);
@@ -440,11 +444,11 @@ export default function AuthPage() {
               <span className="text-white/80">{t("specialToday")}</span>
             </h1>
             <p className="text-sm text-white/70 mb-8 leading-relaxed">
-              {t("joinThousands")}
+              {tw("ctaBody")}
             </p>
             <div className="space-y-3">
               {[
-                { icon: Users, text: t("activeMembers") },
+                { icon: Users, text: tw("heroFactOne") },
                 { icon: Shield, text: t("secureProfiles") },
                 { icon: MessageCircle, text: t("encryptedChat") },
               ].map((item, i) => (
