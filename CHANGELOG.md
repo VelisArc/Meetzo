@@ -2,6 +2,30 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## [2.25.1] - 2026-11-05
+
+### 🎚 The temp filter stops outliving the app
+
+The filter sheet is deliberately secondary: it narrows the deck for the current
+session and the profile's "Looking for" and age range remain the source of
+truth. Two bugs made it behave like the opposite.
+
+It was persisted in `localStorage`, so a temporary narrowing survived every
+restart and kept hiding profiles. Worse, `seedFromProfile` returned early once
+the store's uid matched the profile, so the saved profile values were never
+re-applied after that first seed: close and reopen the app and the temp filter
+was still there, while the profile filter was ignored.
+
+The temp copy now lives in `sessionStorage` (a fresh launch has none), the old
+`localStorage` key is removed on first read so existing installs heal, and the
+profile's primary values are applied on boot and whenever "Looking for" or the
+age range changes — a profile edit now reaches the deck without a restart,
+while the session's distance/country/preference narrowing is preserved.
+
+Verified with a six-scenario harness against the real store: fresh first launch,
+legacy localStorage cleanup, same-session reload, app restart, profile edit
+mid-session, and sign-out. Both clients use the same module.
+
 ## [2.25.0] - 2026-11-05
 
 ### 🖋 The public landing page now describes the product it sits on
@@ -91,6 +115,52 @@ was hidden from the accounts that needed it most.
   server's reason, and the five new Settings strings are translated in all
   20 locales of both bundles. `NEXT_PUBLIC_APP_URL` moved to the server's
   `.env.example` (the only project that reads it) — `env-drift` is back to zero.
+
+### 🔐 The sign-in panel and the policy pages stopped inventing infrastructure
+
+Two more places where the copy was ahead of the code, found by reading what the
+pages claim against what the servers actually run.
+
+- **Invented members.** The auth screen beside the new landing page still said
+  "Join thousands of people finding meaningful connections" and "10,000+ active
+  members". Both strings also rode inside every page's message bundle, so the
+  fake number was readable in the HTML source of a six-account instance. The
+  panel now reads the landing page's own facts from the already-translated
+  `welcome` namespace — one copy of a claim instead of two that can drift — and
+  the two dead keys are gone from `auth` in all 20 locales of both bundles.
+- **The privacy policy described a different product.** `legal.privacySections`
+  promised photos on Cloudflare R2 with CDN delivery, "edge security on
+  Cloudflare with distributed D1 database isolation", "TLS 1.3 with HSTS
+  preload", "industry-leading" controls, automated image safety filters,
+  analytics cookies, a 30-day photo purge and 90-day backups. What is deployed:
+  photos as files under `PHOTOS_DIR` on the VM behind nginx — `src/storage/r2.ts`
+  is a disk adapter wearing an R2-shaped interface, and nothing speaks to R2 —
+  no `Strict-Transport-Security` header anywhere, no image classifier (a report
+  is read by a moderator, and the auto-ban threshold defaults to zero so every
+  ban is a human decision), no analytics cookie because the API authenticates
+  with a bearer token, a photo delete that unlinks the file immediately rather
+  than in 30 days, and nightly backups pruned at `BACKUP_RETAIN_DAYS = 14`. Five
+  sections are rewritten to that reality in all 20 locales of both bundles, with
+  the log windows taken from the retention map in `src/server/observe.ts` and
+  the deletion paragraph from `handleAccountDelete`, which really does erase the
+  profile, media and interaction rows while detaching the payment ledger with an
+  unlinkable `erased:<digest>` uid.
+- **An admin hint that pointed at a file that does not exist.** The
+  access-denied screen told the operator to edit
+  `cloudflare/api/wrangler.toml` and redeploy "the worker". The real path is
+  `ADMIN_UIDS` in the API server's `.env` followed by a `meetzo.service`
+  restart — or a scoped role from the Team tab, which writes `admin_roles`.
+- **The metadata repeated the puffery.** Every page's `<meta description>`,
+  the Open Graph and Twitter copies, the keyword list ("luxury dating") and the
+  mobile shell's cold-start HTML called Meetzo "the luxury social discovery
+  platform". They now state the mechanism instead: filters gate eligibility,
+  profiles are scored on mutual intent, chat is end-to-end encrypted, twenty
+  languages.
+- **"Last updated: August 2026"** was two things at once: stale, and wrong for
+  Bengali readers, whose copy said ২০২৫. The date is re-rendered per locale with
+  `Intl` (month-and-year order, script and digits left as that locale writes
+  them) instead of translated by hand, so the 20 copies agree on the day the
+  document changed — which the policy itself promises they will.
 
 ## [2.24.0] - 2026-11-05
 
