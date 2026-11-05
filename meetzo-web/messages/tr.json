@@ -175,6 +175,7 @@
     "copy": "Kopyala",
     "edit": "Düzenle",
     "edited": "Düzenlendi",
+    "lockedOnThisDevice": "Bu mesaj bu cihazda açılamıyor",
     "unsend": "Gönderiyi geri al",
     "deleteForMe": "Benden sil",
     "editingMessage": "Mesaj düzenleniyor:",

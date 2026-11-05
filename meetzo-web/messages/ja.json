@@ -175,6 +175,7 @@
     "copy": "コピー",
     "edit": "編集",
     "edited": "編集済み",
+    "lockedOnThisDevice": "このメッセージはこのデバイスでは開けません",
     "unsend": "送信取り消し",
     "deleteForMe": "自分のみ削除",
     "editingMessage": "メッセージを編集：",

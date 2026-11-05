@@ -175,6 +175,7 @@
     "copy": "Copy",
     "edit": "Edit",
     "edited": "Edited",
+    "lockedOnThisDevice": "This message can't be opened on this device",
     "unsend": "Unsend",
     "deleteForMe": "Delete for me",
     "editingMessage": "Editing message:",

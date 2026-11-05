@@ -175,6 +175,7 @@
     "copy": "复制",
     "edit": "编辑",
     "edited": "已编辑",
+    "lockedOnThisDevice": "此消息无法在此设备上打开",
     "unsend": "撤回",
     "deleteForMe": "为我删除",
     "editingMessage": "正在编辑消息：",

@@ -175,6 +175,7 @@
     "copy": "نسخ",
     "edit": "تعديل",
     "edited": "معدل",
+    "lockedOnThisDevice": "لا يمكن فتح هذه الرسالة على هذا الجهاز",
     "unsend": "إلغاء الإرسال",
     "deleteForMe": "حذف عندي",
     "editingMessage": "تعديل الرسالة:",

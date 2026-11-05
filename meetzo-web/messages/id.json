@@ -175,6 +175,7 @@
     "copy": "Salin",
     "edit": "Edit",
     "edited": "Diedit",
+    "lockedOnThisDevice": "Pesan ini tidak dapat dibuka di perangkat ini",
     "unsend": "Batalkan kiriman",
     "deleteForMe": "Hapus untuk saya",
     "editingMessage": "Mengedit pesan:",

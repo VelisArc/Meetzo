@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
-import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, encryptMessageContent, decryptMessageContent } from "@/lib/database";
+import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, encryptMessageContent, decryptMessageContent, ENCRYPTED_MESSAGE_PLACEHOLDER } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import { useAuth } from "@/components/AuthProvider";
@@ -1153,7 +1153,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           {displayedMessages.map((msg) => {
             const isMine = msg.senderUid === currentUid;
             if (msg.deletedBy?.includes(currentUid)) return null;
-            const text = msg.content;
+            // A padlock here reads like a privacy feature. What actually
+            // happened is that this device's chat key is gone — reinstalled or
+            // switched phones — so say that, and let the new messages carry on.
+            const text = msg.content === ENCRYPTED_MESSAGE_PLACEHOLDER ? t("lockedOnThisDevice") : msg.content;
             const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
             const image = text ? parseImagePayload(text) : null;
             const audio = !image && text ? parseAudioPayload(text) : null;

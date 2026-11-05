@@ -273,6 +273,18 @@ A release build cannot replace a debug build — different signing certificate �
 increase before any Play upload; `tools/deps-check.cjs` keeps `versionName` and the
 rest of the release number in lockstep.
 
+**Uninstalling is destructive in a way that is easy to miss.** Chat is end-to-end
+encrypted with an RSA key pair whose private half lives only in that install's
+`localStorage`. `adb uninstall` (or Clear data) deletes it, and every message
+wrapped for the old key becomes permanently unreadable on that device — the
+conversation is fine on the other side, but the padlock bubbles never open again.
+The thread now says "This message can't be opened on this device" instead of
+pretending that is a privacy feature. Updates must go in with
+`adb install -r <apk>`; the uninstall above is a one-time, explained step when
+switching from a debug signature to the release one. There is still no key backup,
+which is the honest gap: a phone switch loses history for the same reason, and
+closing it needs a password-wrapped private key stored server-side.
+
 ### Migrating the app to a different Firebase project
 
 1. Firebase console → the new project → **Project settings → Your apps → Add

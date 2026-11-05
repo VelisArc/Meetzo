@@ -175,6 +175,7 @@
     "copy": "Copiar",
     "edit": "Editar",
     "edited": "Editado",
+    "lockedOnThisDevice": "Esta mensagem não pode ser aberta neste dispositivo",
     "unsend": "Cancelar envio",
     "deleteForMe": "Apagar para mim",
     "editingMessage": "Editando mensagem:",

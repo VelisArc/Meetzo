@@ -175,6 +175,7 @@
     "copy": "복사",
     "edit": "편집",
     "edited": "편집됨",
+    "lockedOnThisDevice": "이 메시지는 이 기기에서 열 수 없습니다",
     "unsend": "전송 취소",
     "deleteForMe": "나에게서만 삭제",
     "editingMessage": "메시지 편집:",
