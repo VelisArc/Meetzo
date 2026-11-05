@@ -63,17 +63,23 @@ if [ -n "$missing_keys" ]; then
 fi
 say "required signing secrets present"
 
-# A deploy run once with `sudo` leaves node_modules owned by root, and the next
-# plain-user deploy then dies inside `npm install` — after the tree has already
-# been fast-forwarded, so the box ends up with new code checked out and the old
-# build still running. Health keeps answering 200, which is how this hides.
-# Checked before the fetch, so the tree is never left ahead of the build.
-if [ -d "$SERVER_DIR/node_modules" ]; then
-  FOREIGN="$(find "$SERVER_DIR/node_modules" -maxdepth 3 ! -user "$(id -un)" 2>/dev/null | head -1)"
+# A deploy run once with `sudo` leaves the checkout owned by root, and the next
+# plain-user deploy then dies partway: `npm install` fails on root-owned
+# node_modules, `git fetch` fails with "insufficient permission for adding an
+# object to repository database .git/objects", or a checkout stops half-applied
+# on a root-owned tracked file. All three leave the box running the previous
+# build while the tree says something else — and /api/health keeps answering
+# 200, which is how that drift hides. Checked before the fetch, so nothing moves.
+CURRENT_USER="$(id -un)"
+[ -w "$REPO_DIR/.git" ] || die "$REPO_DIR/.git is not writable by $CURRENT_USER. A deploy was run with sudo; fix it: sudo chown -R $CURRENT_USER $REPO_DIR"
+for owned in "$REPO_DIR/.git/objects" "$SERVER_DIR/node_modules"; do
+  [ -d "$owned" ] || continue
+  FOREIGN="$(find "$owned" -maxdepth 3 ! -user "$CURRENT_USER" 2>/dev/null | head -1)"
   if [ -n "$FOREIGN" ]; then
-    die "$SERVER_DIR/node_modules contains files this user does not own (first one: $FOREIGN). npm install will fail halfway, after the checkout moves. Fix ownership first: sudo chown -R $(id -un) $SERVER_DIR/node_modules"
+    die "$owned contains files $CURRENT_USER does not own (first one: $FOREIGN). Fix ownership first: sudo chown -R $CURRENT_USER $REPO_DIR"
   fi
-fi
+done
+say "checkout is owned by $CURRENT_USER"
 
 # ---------------------------------------------------------------- 2. the tree
 say "git state before deploy"
