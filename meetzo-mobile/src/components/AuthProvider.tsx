@@ -98,6 +98,8 @@ export function nativeGoogleSignInError(err: unknown): string {
     return "No connection to Google right now. Check the network and try again.";
   if (/(play_services|service_missing|service_version_outdated|signature_mismatch)/.test(text))
     return "Google Play services is missing or out of date on this device.";
+  if (/(no credentials|no_credential|no_google_account)/.test(text))
+    return "No Google account is signed in on this device. Add one under Android Settings → Accounts, or use email and password.";
   if (/too_many_requests/.test(text)) return "Too many attempts. Wait a minute and try again.";
   if (/account_exists_with_different_credential/.test(text))
     return "That Google account already has an account with a different sign-in method. Use your email and password.";
@@ -718,9 +720,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setAuthenticated(false);
     // `useRouter` here comes from @/i18n/navigation and localePrefix is "always",
-    // so passing the locale again produced /en/en/welcome — a route that does not
+    // so passing the locale again produces /en/en/auth — a route that does not
     // exist in the static export, which sent sign-out to a 404.
-    router.push("/welcome");
+    //
+    // The destination is the sign-in screen, not the web landing page. The app
+    // used to push "/welcome" here, so signing out dropped a native user onto the
+    // marketing page with its Play-store copy and language switcher — visible in
+    // a WebView as a page that belongs to the website, not the app.
+    router.push("/auth");
   };
 
   const resetPassword = async (email: string) => {
