@@ -12,6 +12,7 @@ import {
 import type { UserProfile } from "@/types/profile";
 import { submitReport, recordProfileView, blockUser, unblockUser, getBlockedUsers, getLikeState } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
+import { useHardwareBack } from "@/lib/hardwareBack";
 import { labelKey } from "@/lib/labelKeys";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import ProfileImage from "@/components/ProfileImage";
@@ -71,6 +72,7 @@ export default function ProfileDetailSheet({
   const startY = useRef(0);
   const currentY = useRef(0);
   const { profile: myProfile } = useAppStore();
+  useHardwareBack(isOpen, onClose);
   const td = useTranslations("profileDetail");
   const tl = useTranslations("labels");
   const tr = useTranslations("report");

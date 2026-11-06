@@ -103,6 +103,12 @@ export async function handleE2eeKeyBackup(c: AppContext): Promise<Response> {
   const method = c.req.method;
 
   if (method === "GET") {
+    // The blob is an offline-guessable wrapper around the private chat key;
+    // reading it is cheap for the owner and expensive to expose without limit.
+    const readLimit = await checkRateLimit(db, `e2ee-backup-read:${uid}`, 30, 60 * 60_000, true);
+    if (!readLimit.allowed) {
+      return c.json({ error: "Too many backup reads. Try again later." }, 429, corsHeaders(origin));
+    }
     const row = await db
       .prepare("SELECT e2ee_key_backup FROM profiles WHERE uid = ?")
       .bind(uid)

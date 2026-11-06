@@ -18,10 +18,12 @@ interface SwipeCardProps {
   isTop: boolean;
   stackIndex?: number;
   onTap?: () => void;
+  /** Bumped when a swipe is refused, so the card returns to the stack. */
+  resetSignal?: number;
 }
 
 const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
-  { profile, onSwipe, isTop, stackIndex = 0, onTap },
+  { profile, onSwipe, isTop, stackIndex = 0, onTap, resetSignal = 0 },
   ref
 ) {
   const t = useTranslations("discover");
@@ -44,7 +46,7 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
     isDragging.current = false;
     x.set(0);
     setPhotoIndex(0);
-  }, [profile.uid, x]);
+  }, [profile.uid, resetSignal, x]);
 
   const triggerExit = useCallback(
     (action: "like" | "pass" | "super_like") => {

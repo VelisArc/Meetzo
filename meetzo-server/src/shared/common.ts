@@ -153,10 +153,29 @@ const COUNTRY_SET = new Set([
   "Vatican City","Venezuela","Vietnam","Yemen","Zambia","Zimbabwe",
 ]);
 
+/**
+ * SQLite's `datetime()` writes `YYYY-MM-DD HH:MM:SS` with no timezone marker.
+ * `new Date()` reads that form as *local* time, so every expiry written by
+ * billing (`datetime(...,'unixepoch')`) was shifted by the server's UTC offset
+ * — premium ended early or late depending on where the VM ran. Parse the SQL
+ * form explicitly as UTC; ISO strings already declare their zone.
+ */
+export function parseDbTimestamp(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (typeof value !== "string" || !value.trim()) return NaN;
+  const raw = value.trim();
+  const sqlForm = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(raw);
+  if (!sqlForm) return new Date(raw).getTime();
+  const iso = raw.replace(" ", "T");
+  // Add the missing seconds only when the string ends at HH:MM.
+  return new Date(/:\d{2}:\d{2}(?:\.\d+)?$/.test(iso) ? `${iso}Z` : `${iso}:00Z`).getTime();
+}
+
 function isPremiumActive(row: { plan_tier?: string | null; premium_status?: string | null; premium_expires_at?: string | null } | null): boolean {
   if (!row) return false;
-  if (row.premium_status === "active" && row.premium_expires_at && new Date(row.premium_expires_at) > new Date()) return true;
-  return false;
+  if (row.premium_status !== "active" || !row.premium_expires_at) return false;
+  const expiresAt = parseDbTimestamp(row.premium_expires_at);
+  return Number.isFinite(expiresAt) && expiresAt > Date.now();
 }
 
 export { PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive };

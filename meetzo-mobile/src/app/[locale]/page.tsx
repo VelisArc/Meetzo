@@ -55,6 +55,8 @@ export default function DiscoverPage() {
   const [complimentError, setComplimentError] = useState<string | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
   const topCardRef = useRef<SwipeCardRef | null>(null);
+  const [swipeReset, setSwipeReset] = useState(0);
+  const resetSwipeCard = useCallback(() => setSwipeReset((n) => n + 1), []);
 
   // Shared-profile popup: /?profile=<uid> opens the shared profile as a popup
   // on top of the deck (share links + deep links).
@@ -126,6 +128,7 @@ export default function DiscoverPage() {
     filters,
   });
   const fetchedForSignature = useRef<string | null>(null);
+  const lastDeckFull = useRef(false);
 
   const loadProfiles = useCallback(async (force = false) => {
     if (!user || !profileUid) return;
@@ -168,6 +171,7 @@ export default function DiscoverPage() {
       }, 20, 12_000);
 
       setProfiles(results);
+      lastDeckFull.current = results.length >= 20;
       setLoadError(results.length === 0 && Boolean(getLastDiscoverError()));
       setDiscoveredProfiles(results);
       setHasLoadedDiscover(true);
@@ -197,6 +201,15 @@ export default function DiscoverPage() {
       void loadProfiles();
     }
   }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router, sharedUid, locale]);
+
+  // Pull the next page before the stack empties. One top-up per full fetch:
+  // a pool smaller than the page cannot trigger an endless refetch loop.
+  useEffect(() => {
+    if (authLoading || !user || loading || needsOnboarding) return;
+    if (profiles.length > 3 || !lastDeckFull.current) return;
+    lastDeckFull.current = false;
+    void loadProfiles(true);
+  }, [profiles.length, authLoading, user, loading, needsOnboarding, loadProfiles]);
 
   // Fetch the shared profile once the visitor is signed in. Goes through
   // database.ts (apiFetch → the API worker) — the site origin has no
@@ -251,6 +264,7 @@ export default function DiscoverPage() {
       (storeProfile?.superLikesRemaining ?? 0) <= 0
     ) {
       showSwipeError("Super Likes need a pack or Premium. Buy a top-up pack or upgrade for 5 every week.");
+      resetSwipeCard();
       setDetailProfile(null);
       return;
     }
@@ -259,12 +273,14 @@ export default function DiscoverPage() {
     // explicit message so the card doesn't silently stay on screen.
     if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 0) <= 0) {
       showSwipeError("No Super Likes left this week. They refresh weekly — or grab a Super Like pack in the store.");
+      resetSwipeCard();
       setDetailProfile(null);
       return;
     }
 
     if (action === "like" && !isPremiumActive(storeProfile) && (storeProfile?.likesRemaining ?? 10) <= 0) {
       showSwipeError("You're out of daily likes. Free tier includes 10 likes per day (resets daily) — upgrade for unlimited likes.");
+      resetSwipeCard();
       setDetailProfile(null);
       return;
     }
@@ -294,6 +310,7 @@ export default function DiscoverPage() {
         } else {
           setLimitOpen(true);
         }
+        resetSwipeCard();
         setDetailProfile(null);
         return;
       }
@@ -302,6 +319,7 @@ export default function DiscoverPage() {
         // server and leave the card on screen so the user can retry.
         await refreshQuota();
         showSwipeError("Couldn't send that swipe. Check your connection and try again.");
+        resetSwipeCard();
         return;
       }
 
@@ -330,6 +348,7 @@ export default function DiscoverPage() {
     } catch (err) {
       console.error("Swipe error:", err);
       showSwipeError("Couldn't send that swipe. Check your connection and try again.");
+      resetSwipeCard();
       return;
     }
 
@@ -338,7 +357,7 @@ export default function DiscoverPage() {
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
-  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, removeDiscoveredProfile, applyQuotaCounters, refreshQuota]);
+  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, removeDiscoveredProfile, applyQuotaCounters, refreshQuota, resetSwipeCard]);
 
   // Like the shared profile from its popup. Mirrors the deck's like path
   // (limits, push, match splash) but never touches the visible card stack.
@@ -413,8 +432,11 @@ export default function DiscoverPage() {
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;
-    await swipeProfile(profiles[profiles.length - 1], action);
-  }, [user, profiles, swipeProfile]);
+    // The detail sheet's buttons act on the profile being viewed, not on the
+    // top card behind it.
+    const target = detailProfile ?? profiles[profiles.length - 1];
+    await swipeProfile(target, action);
+  }, [user, profiles, detailProfile, swipeProfile]);
 
   const handleActionButtonSwipe = useCallback((action: "like" | "pass" | "super_like") => {
     if (topCardRef.current) {
@@ -657,6 +679,7 @@ export default function DiscoverPage() {
                   isTop={isTop}
                   stackIndex={stackIndex}
                   onTap={() => setDetailProfile(p)}
+                  resetSignal={swipeReset}
                 />
               );
             })

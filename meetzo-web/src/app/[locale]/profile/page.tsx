@@ -146,9 +146,29 @@ function ProfileContent() {
     }
   }, [user, targetUid, router]);
 
+  // Seed the editor from the server only when an editable value actually
+  // changed. Depending on the profile *object* re-seeded the form on every
+  // 45-second presence heartbeat (last_seen_at is written to the same row),
+  // wiping unsaved edits mid-sentence.
+  const profileSeedSignature = profile
+    ? JSON.stringify([
+        profile.fullName, profile.age, profile.gender, profile.lookingFor,
+        profile.ageMin, profile.ageMax, profile.bio, profile.location, profile.city,
+        profile.latitude, profile.longitude, profile.height, profile.occupation,
+        profile.education, profile.photos, profile.interests, profile.languages,
+        profile.favorites, profile.smoking, profile.drinking, profile.exercise,
+        profile.diet, profile.chronotype, profile.kids, profile.politics,
+        profile.religion, profile.ethnicity, profile.zodiac,
+        profile.icebreakerQuestion, profile.icebreakerAnswer, profile.incognito,
+      ])
+    : "";
+  const seededProfileSignature = useRef<string | null>(null);
   useEffect(() => {
-    if (profile) setForm(profile);
-  }, [profile]);
+    if (!profile) return;
+    if (seededProfileSignature.current === profileSeedSignature) return;
+    seededProfileSignature.current = profileSeedSignature;
+    setForm(profile);
+  }, [profile, profileSeedSignature]);
 
   const handleSave = async () => {
     if (!user || !profile) return;

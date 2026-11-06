@@ -12,9 +12,15 @@ interface SwipeCardProps {
   onSwipe: (action: "like" | "pass" | "super_like") => void;
   isTop: boolean;
   onTap?: () => void;
+  /**
+   * Bumped by the deck when a swipe was refused. The card has already been
+   * animated off-screen at that point; without a reset it stays there and the
+   * deck looks empty even though the parent deliberately kept the profile.
+   */
+  resetSignal?: number;
 }
 
-export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardProps) {
+export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal = 0 }: SwipeCardProps) {
   const t = useTranslations("discover");
   const tc = useTranslations("common");
   const distanceUnit = useDistanceUnit();
@@ -31,7 +37,8 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap }: SwipeCardP
 
   useEffect(() => {
     didSwipe.current = false;
-  }, [profile.uid]);
+    setExitX(0);
+  }, [profile.uid, resetSignal]);
 
   const handleDragStart = () => {
     isDragging.current = true;

@@ -31,6 +31,7 @@ export interface AuthUser {
   picture?: string;
   emailVerified?: boolean;
   provider?: "email" | "google";
+  hasPassword?: boolean;
   providerData?: Array<{ providerId: string }>;
   createdAt?: string;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
@@ -152,7 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return useAppStore.getState().idToken || "";
   }, []);
 
-  const wrapUser = useCallback((u: { uid: string; email?: string; provider?: string; name?: string; displayName?: string }): AuthUser => ({
+  const wrapUser = useCallback((u: { uid: string; email?: string; provider?: string; name?: string; displayName?: string; hasPassword?: boolean }): AuthUser => ({
     ...u,
     email: u.email || "",
     displayName: u.displayName || u.name || u.email?.split("@")[0] || "User",

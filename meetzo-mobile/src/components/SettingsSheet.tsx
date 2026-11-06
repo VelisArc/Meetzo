@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { Capacitor } from "@capacitor/core";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter, usePathname } from "@/i18n/navigation";
@@ -18,6 +19,7 @@ import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
 import { getApiUrl } from "@/lib/api";
 import { isPremiumActive } from "@/lib/plans";
+import { useHardwareBack } from "@/lib/hardwareBack";
 import { APP_VERSION } from "@/lib/version";
 import { openExternal, openPolicy } from "@/lib/external";
 import { saveLocale } from "@/lib/localePref";
@@ -101,10 +103,13 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   // Google-only accounts have no password to change; showing the form only
   // produced an "invalid credential" error. The row appears once a password
   // provider is linked.
-  const hasPasswordProvider = Boolean(user?.providerData?.some((p) => p.providerId === "password"));
+  // The API's explicit flag beats guessing from the sign-in provider: a Google
+  // account that later set a password still needs the current-password field.
+  const hasPasswordProvider = user?.hasPassword ?? Boolean(user?.providerData?.some((p) => p.providerId === "password"));
   const profile = useAppStore((s) => s.profile);
   const updateStore = useAppStore((s) => s.updateProfile);
   const [langOpen, setLangOpen] = useState(false);
+  useHardwareBack(open, onClose);
 
   const switchLang = (next: string) => {
     setLangOpen(false);
@@ -253,13 +258,19 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const isIncognito = !!profile?.incognito;
 
   const handleIncognito = () => {
+    if (!user) return;
     if (!isPremium) {
       router.push("/premium");
       return;
     }
     const next = !isIncognito;
-    void updateProfile(user!.uid, { incognito: next });
+    // Optimistic, but not a lie: if the server refuses (a lapsed Premium
+    // session, a network drop), put the switch back where it was instead of
+    // claiming the member is hidden while decks still show them.
     updateStore({ incognito: next });
+    updateProfile(user.uid, { incognito: next }).catch(() => {
+      updateStore({ incognito: isIncognito });
+    });
   };
 
   const handleExportData = async () => {
@@ -272,12 +283,27 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `meetzo-data-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const filename = `meetzo-data-${new Date().toISOString().slice(0, 10)}.json`;
+      // A WebView has no download manager: an <a download> click silently does
+      // nothing, yet the old code still reported success. Hand the file to the
+      // Android share sheet when the platform supports it, and only fall back
+      // to the browser download elsewhere.
+      const file = new File([blob], filename, { type: "application/json" });
+      if (
+        Capacitor.isNativePlatform() &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({ files: [file], title: filename });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
       setExportMsg({ ok: true, text: t("exportDone") });
     } catch {
       setExportMsg({ ok: false, text: t("exportFailed") });

@@ -22,6 +22,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Shared profile links (https://meetzo.online/?profile=UID) open
+                 the app when Android has verified the domain, instead of
+                 dumping every recipient into Chrome. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="meetzo.online" />
+                <data android:scheme="https" android:host="www.meetzo.online" />
+            </intent-filter>
         </activity>
 
         <provider

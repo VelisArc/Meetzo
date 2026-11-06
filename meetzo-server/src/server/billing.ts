@@ -4,7 +4,7 @@ import type { Context, Hono } from "hono";
 import { getDB, checkRateLimit, json, err, clientIp, type AppVariables } from "./env.js";
 import { PLANS_BY_ID, isValidPlanId } from "../shared/billingPlans.js";
 import { calculateDiscountedAmount } from "../shared/coupons.js";
-import { FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES } from "../shared/common.js";
+import { FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, nowIso } from "../shared/common.js";
 import { getSettingsSection, validateCouponFromDb, type BusinessSettings } from "./adminEcosystem.js";
 
 // ---------------------------------------------------------------------------
@@ -696,7 +696,9 @@ const RC_GRANTING_EVENTS = new Set([
   "PRODUCT_PURCHASE",
   "RECURRING_PURCHASE",
   "TRIAL_STARTED",
-  "CUSTOMER_INFO_UPDATE",
+  // CUSTOMER_INFO_UPDATE deliberately excluded: RevenueCat emits it for
+  // subscriber-attribute and transfer changes that carry a product id but no
+  // purchase. Granting a term on it created paid access with no payment.
 ]);
 
 const RC_REVOKING_EVENTS = new Set(["EXPIRATION", "REFUND"]);
@@ -828,17 +830,26 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
     return json({ ok: true, skipped: "sandbox" });
   }
 
-  // RevenueCat retries a non-2xx delivery, so the event id is the ledger key:
-  // the second delivery of the same event must not double-grant anything.
+  // RevenueCat retries a non-2xx delivery, so the event id is the ledger key.
+  // Claim it *before* granting: two concurrent deliveries both passed the old
+  // SELECT-then-grant check and applied the term twice (or doubled credits).
+  // INSERT OR IGNORE is the atomic test — one delivery wins, the rest skip.
   const ledgerId = `rc_${event.id || `${type}_${uid}`}`;
   const db = getDB();
-  const seen = await db.prepare("SELECT 1 AS ok FROM payments WHERE id = ?").bind(ledgerId).first<{ ok: number }>();
-  if (seen && !RC_REVOKING_EVENTS.has(type)) {
-    return json({ ok: true, skipped: "already_processed" });
-  }
-
   const product = (event.product_identifier || "").trim();
   const planId = rcPlanMap()[product] || "";
+
+  const claim = await db
+    .prepare(
+      `INSERT OR IGNORE INTO payments
+         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at)
+       VALUES (?, ?, ?, '', 0, ?, ?, ?, 'pending', ?, NULL)`
+    )
+    .bind(ledgerId, uid, `rc:${product}`, event.currency || "USD", planId, product || planId, nowIso())
+    .run();
+  if (Number(claim?.meta?.changes ?? 0) === 0) {
+    return json({ ok: true, skipped: "already_processed" });
+  }
 
   try {
     if (RC_GRANTING_EVENTS.has(type)) {
@@ -887,18 +898,56 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
     }
 
     if (RC_REVOKING_EVENTS.has(type)) {
+      // A refund of a Super Like pack must not cancel the annual subscription
+      // bought on the web. Only a subscription product can revoke premium, and
+      // only when it is the plan currently active on this account.
+      const revokedPlan = planId ? PLANS_BY_ID[planId] : undefined;
+      if (!revokedPlan || revokedPlan.type !== "subscription") {
+        await rcLedger(ledgerId, {
+          uid,
+          productId: product,
+          planId: planId || product,
+          amount: 0,
+          currency: event.currency || "USD",
+          status: type === "REFUND" ? "refunded" : "expired",
+        });
+        return json({ ok: true, skipped: "non_subscription_revocation", product });
+      }
+
+      const profile = await db
+        .prepare("SELECT plan_tier, premium_expires_at FROM profiles WHERE uid = ?")
+        .bind(uid)
+        .first<{ plan_tier: string | null; premium_expires_at: string | null }>();
+      if (!profile) return json({ ok: true, skipped: "unknown_uid" });
+
       const expiry = rcExpiryIso(event);
       if (type === "EXPIRATION" && expiry && new Date(expiry).getTime() > Date.now()) {
         // Renewed already; this expiration event is stale.
         return json({ ok: true, skipped: "expiry_in_future" });
       }
+      if (profile.plan_tier !== planId) {
+        // Another plan (web Razorpay or a different store subscription) is what
+        // the account is actually on; this revocation belongs to a plan that is
+        // no longer active. Do not wipe unrelated paid access.
+        return json({ ok: true, skipped: "different_active_plan", active: profile.plan_tier });
+      }
+      if (
+        profile.premium_expires_at &&
+        expiry &&
+        new Date(profile.premium_expires_at).getTime() > new Date(expiry).getTime() + 60 * 60_000
+      ) {
+        // The account holds a longer term than this store says it sold (for
+        // example a Razorpay renewal). Leave the longer term in place.
+        return json({ ok: true, skipped: "longer_term_active" });
+      }
+
       // Back on the free plan, with the free daily allowance — the same
       // semantics as the API's internal deactivation, so web and store agree.
       await db
         .prepare(
           `UPDATE profiles
               SET plan_tier = 'free', premium_status = 'inactive', premium_expires_at = NULL,
-                  likes_remaining = ?, boost_active = 0, updated_at = ?
+                  likes_remaining = ?, boost_active = 0, boost_expires_at = NULL, updated_at = ?
             WHERE uid = ?`
         )
         .bind(FREE_DAILY_LIKES, new Date().toISOString(), uid)

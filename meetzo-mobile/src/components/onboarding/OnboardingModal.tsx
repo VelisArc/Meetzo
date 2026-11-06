@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useOnboarding } from "./OnboardingContext";
-import { LogOut, AlertTriangle } from "lucide-react";
+import { LogOut, AlertTriangle, ArrowLeft } from "lucide-react";
 import NameStep from "./NameStep";
 import AgeStep from "./AgeStep";
 import LocationStep from "./LocationStep";
@@ -59,7 +59,7 @@ export default function OnboardingModal() {
   const tc = useTranslations("common");
   const pathname = usePathname();
   const { user, signOut } = useAuth();
-  const { isOpen, currentStep, closeOnboarding } = useOnboarding();
+  const { isOpen, currentStep, prevStep, closeOnboarding } = useOnboarding();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -107,6 +107,19 @@ export default function OnboardingModal() {
             >
               <LogOut size={14} />
             </button>
+
+            {/* Back — the web flow has always had it; the app could only move
+                forward, so a mistyped age or wrong photo meant restarting. */}
+            {currentStep > 0 && (
+              <button
+                type="button"
+                onClick={prevStep}
+                aria-label={t("back")}
+                className="mb-4 flex h-8 w-8 items-center justify-center rounded-full bg-black/5 text-primary-muted transition-all hover:bg-black/10 hover:text-primary"
+              >
+                <ArrowLeft size={14} />
+              </button>
+            )}
 
             {/* Step Indicators */}
             <div className="flex items-center gap-1.5 mb-6">

@@ -190,12 +190,18 @@ export const injectInternalSecret: MiddlewareHandler<{ Variables: AppVariables }
  * security-decisive — only for grouping a rate-limit bucket.
  */
 export function clientIp(c: { req: { header(name: string): string | undefined } }): string {
+  // Cloudflare overwrites these with the edge peer, so they carry the real
+  // visitor even when the origin is reachable directly. X-Forwarded-For is the
+  // fallback, and its first entry is only as trustworthy as the proxy chain —
+  // never prefer it over a Cloudflare-set header.
+  const edge = c.req.header("cf-connecting-ip") || c.req.header("true-client-ip") || c.req.header("x-real-ip");
+  if (edge && edge.length <= 64) return edge;
   const forwarded = c.req.header("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first && first.length <= 64) return first;
   }
-  return c.req.header("cf-connecting-ip") || c.req.header("true-client-ip") || "unknown";
+  return "unknown";
 }
 
 // Rate limit (local in-memory fallback)

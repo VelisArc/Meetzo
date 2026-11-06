@@ -128,6 +128,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [mediaDrawerOpen, setMediaDrawerOpen] = useState(false);
   const [isPartnerTyping, setIsPartnerTyping] = useState(false);
+  // A history request that could not reach the chat process is not an empty
+  // conversation. Without this the window showed "Say hello" over an existing
+  // thread whenever the socket was still reconnecting.
+  const [historyError, setHistoryError] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [pendingImage, setPendingImage] = useState<{ file: File; previewUrl: string; caption: string } | null>(null);
@@ -271,7 +275,11 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   // History loads straight from the chat backend (Durable Object storage)
   const refreshHistory = useCallback(() => {
     void getChatSocket().requestHistory(match.id, 200).then(async (rows) => {
-      if (!rows) return;
+      if (!rows) {
+        setHistoryError(true);
+        return;
+      }
+      setHistoryError(false);
       // Rows may be E2EE envelopes (new) or plaintext (legacy/Telegram).
       const decryptedRows = await Promise.all(
         rows.map(async (row: HistoryRow) => ({
@@ -309,7 +317,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         }
         return next;
       });
-    }).catch(() => {});
+    }).catch(() => setHistoryError(true));
   }, [match.id, currentUid]);
 
   useEffect(() => { refreshHistory(); }, [refreshHistory]);
@@ -1098,11 +1106,23 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             </div>
           </div>
 
+          {/* History unreachable: offer a retry, never an empty-conversation lie */}
+          {displayedMessages.length === 0 && historyError && !isPartnerTyping && (
+            <div className="flex flex-col items-center py-6 px-4 text-center" role="status">
+              <p className="text-sm font-semibold text-gray-900 mb-1">{t("connectionLost")}</p>
+              <button
+                onClick={() => { setHistoryError(false); refreshHistory(); }}
+                className="mt-3 rounded-full border border-primary/20 px-4 py-1.5 text-xs font-semibold text-primary hover:border-primary/40"
+              >
+                {t("retry")}
+              </button>
+            </div>
+          )}
+
           {/* If no messages yet, show conversation starters */}
-          {displayedMessages.length === 0 && !isPartnerTyping && (
+          {displayedMessages.length === 0 && !historyError && !isPartnerTyping && (
             <div className="flex flex-col items-center pt-1 pb-3 px-4 text-center">
               <p className="text-sm font-semibold text-gray-900 mb-1">{t("sayHello")}</p>
-              <p className="text-xs text-primary-muted mb-3 max-w-xs leading-relaxed">Break the ice with one of these conversation starters:</p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md">
                 {STARTER_ICEBREAKERS.map((prompt) => (

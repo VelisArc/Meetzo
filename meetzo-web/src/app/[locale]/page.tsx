@@ -27,6 +27,10 @@ export default function DiscoverPage() {
   const { filters, adoptSession } = useFiltersStore();
   const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile } = useAppStore();
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  // Incremented whenever a swipe is refused so the animated card can snap back
+  // into the stack instead of leaving an empty-looking deck.
+  const [swipeReset, setSwipeReset] = useState(0);
+  const resetSwipeCard = useCallback(() => setSwipeReset((n) => n + 1), []);
   const [loading, setLoading] = useState(true);
   const [profileSeeded, setProfileSeeded] = useState(false);
   // If the profile never loads (API down, network error), stop the spinner
@@ -127,8 +131,27 @@ export default function DiscoverPage() {
     void ensureSuperLikesReset(profileUid);
   }, [profileUid, adoptSession]);
 
-  const loadProfiles = useCallback(async () => {
+  // The deck is fetched for exactly these inputs. A heartbeat or quota patch
+  // replaces the profile object without changing any of them, and the old
+  // dependency list treated that as a filter change — refetching and
+  // re-sorting the deck every 45 seconds, often under the member's thumb.
+  const deckSignature = JSON.stringify({
+    uid: profileUid ?? null,
+    lookingFor: storeProfile?.lookingFor ?? null,
+    ageMin: storeProfile?.ageMin ?? null,
+    ageMax: storeProfile?.ageMax ?? null,
+    filters,
+  });
+  const lastLoadedSignature = useRef<string | null>(null);
+  const lastDeckFull = useRef(false);
+  const loadSeq = useRef(0);
+
+  const loadProfiles = useCallback(async (force = false) => {
     if (!user || !profileUid) return;
+    // Reuse the deck that is already on screen when nothing it was fetched for
+    // changed. `force` is the explicit Refresh action.
+    if (!force && hasProfilesRef.current && lastLoadedSignature.current === deckSignature) return;
+    const seq = ++loadSeq.current;
     // Only show the full-screen loader when the deck is empty. Refreshing
     // after a filter change keeps the current cards visible (no flashing).
     if (!hasProfilesRef.current) setLoading(true);
@@ -160,6 +183,11 @@ export default function DiscoverPage() {
         interests: filters.interests,
         preferences: filters.preferences,
       });
+
+      // A slow earlier request must never overwrite the newer filter result.
+      if (seq !== loadSeq.current) return;
+      lastLoadedSignature.current = deckSignature;
+      lastDeckFull.current = results.length >= 20;
 
       const filtered = [...results];
 
@@ -215,11 +243,13 @@ export default function DiscoverPage() {
       setProfiles(filtered);
       setLoadError(filtered.length === 0 && Boolean(getLastDiscoverError()));
     } catch {
-      setProfiles([]);
-      setLoadError(true);
+      if (seq === loadSeq.current) {
+        setProfiles([]);
+        setLoadError(true);
+      }
     }
-    setLoading(false);
-  }, [user, profileUid, filters, storeProfile]);
+    if (seq === loadSeq.current) setLoading(false);
+  }, [user, profileUid, filters, storeProfile, deckSignature]);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -241,6 +271,16 @@ export default function DiscoverPage() {
       void loadProfiles();
     }
   }, [authLoading, user, profileUid, profileSeeded, needsOnboarding, loadProfiles, router, sharedUid]);
+
+  // Keep the stack from running dry: when the last few cards are left and the
+  // previous fetch came back full, pull the next page. Only one top-up runs
+  // per full fetch, so a small pool cannot cause a fetch loop.
+  useEffect(() => {
+    if (authLoading || !user || loading || needsOnboarding) return;
+    if (profiles.length > 3 || !lastDeckFull.current) return;
+    lastDeckFull.current = false;
+    void loadProfiles(true);
+  }, [profiles.length, authLoading, user, loading, needsOnboarding, loadProfiles]);
 
   // Fetch the shared profile once the visitor is signed in. Goes through
   // database.ts (apiFetch → the API worker) — /api/profile does NOT exist on
@@ -354,6 +394,7 @@ export default function DiscoverPage() {
       (storeProfile?.superLikesRemaining ?? 0) <= 0
     ) {
       showSwipeError("Super Likes need a pack or Premium. Buy a top-up pack or upgrade for 5 every week.");
+      resetSwipeCard();
       setDetailProfile(null);
       return;
     }
@@ -362,12 +403,14 @@ export default function DiscoverPage() {
     // explicit message so the card doesn't silently stay on screen.
     if (action === "super_like" && (storeProfile?.superLikesRemaining ?? 0) <= 0) {
       showSwipeError("No Super Likes left this week. They refresh weekly — or grab a Super Like pack in the store.");
+      resetSwipeCard();
       setDetailProfile(null);
       return;
     }
 
     if (action === "like" && !isPremiumActive(storeProfile) && (storeProfile?.likesRemaining ?? 10) <= 0) {
       showSwipeError("You're out of daily likes. Free tier includes 10 likes per day (resets daily) — upgrade for unlimited likes.");
+      resetSwipeCard();
       setDetailProfile(null);
       return;
     }
@@ -392,6 +435,7 @@ export default function DiscoverPage() {
         } else {
           setLimitOpen(true);
         }
+        resetSwipeCard();
         setDetailProfile(null);
         return;
       }
@@ -400,6 +444,7 @@ export default function DiscoverPage() {
         // server and leave the card on screen so the user can retry.
         await refreshQuota();
         showSwipeError("Couldn't send that swipe. Check your connection and try again.");
+        resetSwipeCard();
         return;
       }
 
@@ -428,6 +473,7 @@ export default function DiscoverPage() {
     } catch (err) {
       console.error("Swipe error:", err);
       showSwipeError("Couldn't send that swipe. Check your connection and try again.");
+      resetSwipeCard();
       return;
     }
 
@@ -435,12 +481,16 @@ export default function DiscoverPage() {
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
-  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, applyQuotaCounters, refreshQuota]);
+  }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, applyQuotaCounters, refreshQuota, resetSwipeCard]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;
-    await swipeProfile(profiles[profiles.length - 1], action);
-  }, [user, profiles, swipeProfile]);
+    // When the detail sheet is open, its Like/Pass buttons act on the profile
+    // being viewed — not on whatever card happens to be on top of the stack.
+    // They used to disagree whenever a member opened an older card in the deck.
+    const target = detailProfile ?? profiles[profiles.length - 1];
+    await swipeProfile(target, action);
+  }, [user, profiles, detailProfile, swipeProfile]);
 
   // Super Like fired from the top bar's like-actions popup. Two paths:
   // 1. Already on Discover → the event fires immediately.
@@ -584,7 +634,7 @@ export default function DiscoverPage() {
                   "Looking for" that decide most of the deck actually live. */}
               <div className="mt-4 flex items-center justify-center gap-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-primary-muted">
                 <button
-                  onClick={() => { setLoadError(false); void loadProfiles(); }}
+                  onClick={() => { setLoadError(false); void loadProfiles(true); }}
                   className="flex items-center gap-1.5 transition-colors hover:text-primary"
                 >
                   <RotateCcw size={12} strokeWidth={2} />
@@ -607,6 +657,7 @@ export default function DiscoverPage() {
                 onSwipe={handleSwipe}
                 isTop={index === arr.length - 1}
                 onTap={() => setDetailProfile(p)}
+                resetSignal={swipeReset}
               />
             ))
           )}

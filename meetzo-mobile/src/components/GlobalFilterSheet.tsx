@@ -5,11 +5,13 @@ import { useAuth } from "@/components/AuthProvider";
 import { useFiltersStore } from "@/lib/filters";
 import FilterSheet from "@/components/FilterSheet";
 import type { FilterState } from "@/lib/filters";
+import { useHardwareBack } from "@/lib/hardwareBack";
 
 export default function GlobalFilterSheet() {
   const { user } = useAuth();
   const { isOpen, filters, openFilters, closeFilters, applyFilters, adoptSession, hydrate, resetUser } = useFiltersStore();
   const userRef = useRef(user?.uid ?? null);
+  useHardwareBack(isOpen, closeFilters);
 
   // Apply the saved session narrowing after mount (client only — the store must
   // not touch storage during render, or the first paint mismatches).

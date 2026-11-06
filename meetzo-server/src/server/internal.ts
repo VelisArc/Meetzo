@@ -773,7 +773,7 @@ export async function handlePushSend(c: Context): Promise<Response> {
         token: row.fcm_token,
         notification: { title, body: text },
         data: { url, kind, matchId, fromUid },
-        android: { priority: "high", notification: { channelId: "meetzo_messages", sound: "default" } },
+        android: { priority: "high", notification: { channelId: "meetzo-messages", sound: "default" } },
         apns: { payload: { aps: { sound: "default", contentAvailable: true } } },
       });
       if (result.ok) {

@@ -9,6 +9,7 @@ import GlobalFilterSheet from "@/components/GlobalFilterSheet";
 import Navigation from "@/components/Navigation";
 import TopBar from "@/components/TopBar";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
+import AnnouncementBanner from "@/components/AnnouncementBanner";
 import MainLayoutWrapper from "@/components/MainLayoutWrapper";
 import ClientOnly from "@/components/ClientOnly";
 import LocaleHtmlAttributes from "@/components/LocaleHtmlAttributes";
@@ -41,6 +42,9 @@ export default async function LocaleLayout({
               <Navigation />
               <main className="flex-1 flex flex-col min-h-0 min-w-0 w-full max-w-full overflow-x-hidden relative bg-surface">
                 <TopBar />
+                {/* Admin announcements and maintenance notices were web-only;
+                    the app showed nothing at all. Same component, same API. */}
+                <AnnouncementBanner />
                 <MainLayoutWrapper>
                   {children}
                 </MainLayoutWrapper>

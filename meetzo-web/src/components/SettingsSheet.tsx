@@ -102,7 +102,9 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const { user, changePassword, signOut } = useAuth();
   // Google and OTP-only accounts have no password yet, but the API explicitly
   // lets them set one. Hiding the row locked those users out of password login.
-  const hasPasswordProvider = Boolean(user?.providerData?.some((p) => p.providerId === "password"));
+  // The API's explicit flag beats guessing from the sign-in provider: a Google
+  // account that later set a password still needs the current-password field.
+  const hasPasswordProvider = user?.hasPassword ?? Boolean(user?.providerData?.some((p) => p.providerId === "password"));
   const profile = useAppStore((s) => s.profile);
   const updateStore = useAppStore((s) => s.updateProfile);
   const [langOpen, setLangOpen] = useState(false);
@@ -263,8 +265,13 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       return;
     }
     const next = !isIncognito;
-    void updateProfile(user!.uid, { incognito: next });
+    // Optimistic, but not a lie: if the server refuses (a lapsed Premium
+    // session, a network drop), put the switch back where it was instead of
+    // claiming the member is hidden while decks still show them.
     updateStore({ incognito: next });
+    updateProfile(user.uid, { incognito: next }).catch(() => {
+      updateStore({ incognito: isIncognito });
+    });
   };
 
   const handleExportData = async () => {

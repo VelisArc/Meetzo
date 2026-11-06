@@ -173,10 +173,20 @@ app.use("/api/*", async (c, next) => {
       break;
     }
   }
+  // A shared profile link has to answer for a stranger. With the gate in front,
+  // GET /api/profile?uid=… 401'd and the page told visitors the profile had been
+  // "removed, set to incognito, or the link is invalid" when it was none of those
+  // things. Only this one read is anonymous: POST /api/profile keeps the session,
+  // and the sub-paths are deliberately not swept in — PUBLIC_API_PATHS matches by
+  // prefix, so adding "/api/profile" there would have made
+  // /api/profile/e2ee-key-backup reachable without a token as well. The handler
+  // still answers with the gated public shape and rate-limits by network.
+  const anonymousProfileRead =
+    c.req.method === "GET" && path === "/api/profile" && Boolean(c.req.query("uid"));
   // Return the middleware's Response: when auth rejects a request the result
   // must finalize the Hono context, otherwise unknown /api/* paths throw
   // "Context is not finalized" and surface as 500 instead of 401.
-  if (isPublic) {
+  if (isPublic || anonymousProfileRead) {
     return optionalUser(c, next);
   }
   return requireUser(c, next);

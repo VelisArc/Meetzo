@@ -4,9 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { config } from "../config.js";
-import { nowIso, monthStartIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
+import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
-import { rankCandidates, dataFloorAlpha, type RankedCandidate, type ViewerProfile } from "./matchRank.js";
+import { rankCandidates, dataFloorAlpha, boostIsActive, type RankedCandidate, type ViewerProfile } from "./matchRank.js";
 import { loadProfileStats, type ProfileStats } from "./stats.js";
 import { recordEmailBroadcast } from "./observe.js";
 import {
@@ -190,7 +190,11 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     occupation: row.occupation ?? "",
     education: row.education ?? "",
     verified: row.verified ?? "unverified",
-    verifiedPhotoUrl: row.verified_photo_url ?? null,
+    // The verification selfie is private evidence, not a profile photo. It was
+    // emitted on every public profile and every discover row, so any signed-in
+    // (or anonymous share-link) caller could download another member's selfie
+    // from `/photos/<key>`. Owner and console admin only.
+    verifiedPhotoUrl: isOwnerOrAdmin ? row.verified_photo_url ?? null : null,
     incognito: isOwnerOrAdmin ? Boolean(row.incognito) : false,
     incognitoRaw: row.incognito,
     referralCode: isOwnerOrAdmin ? row.referral_code ?? null : null,
@@ -215,7 +219,7 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     planTier: row.plan_tier ?? "free",
     premiumStatus: row.premium_status ?? "inactive",
     premiumExpiresAt: isOwnerOrAdmin ? row.premium_expires_at ?? null : null,
-    boostActive: isOwnerOrAdmin ? Boolean(row.boost_active) : false,
+    boostActive: isOwnerOrAdmin ? boostIsActive(row) : false,
     boostExpiresAt: isOwnerOrAdmin ? row.boost_expires_at ?? null : null,
     moderationStatus: isOwnerOrAdmin ? (row.moderation_status ?? "clear") : "clear",
     likesRemaining: isOwnerOrAdmin ? (row.likes_remaining ?? FREE_DAILY_LIKES) : null,
@@ -284,7 +288,7 @@ async function ensureQuotaResets(db: ReturnType<typeof getDB>, uid: string): Pro
   // allowance instead of locking the account out of it forever.
   const due = (stamp: string | null, windowMs: number): boolean => {
     if (!stamp) return true;
-    const at = new Date(stamp).getTime();
+    const at = parseDbTimestamp(stamp);
     return !Number.isFinite(at) || now - at >= windowMs;
   };
 
@@ -302,8 +306,21 @@ async function ensureQuotaResets(db: ReturnType<typeof getDB>, uid: string): Pro
   }
 
   if (due(row.daily_likes_reset, DAILY_RESET_MS)) {
-    await db.prepare("UPDATE profiles SET likes_remaining = ?, daily_likes_reset = ? WHERE uid = ?")
-      .bind(FREE_DAILY_LIKES, nowIso(), uid).run();
+    // Refill to the free floor without confiscating paid extras: referral
+    // bonuses and pack credits sit in the same balance, and the old plain
+    // assignment wiped them every morning. The 99999 marker is Premium's
+    // "unlimited" sentinel — if Premium has lapsed, reset it to the free
+    // allowance instead of leaving an unlimited free tier behind.
+    await db.prepare(
+      `UPDATE profiles
+          SET likes_remaining = CASE
+                WHEN COALESCE(likes_remaining, 0) >= 99999 THEN ?
+                WHEN COALESCE(likes_remaining, 0) < ? THEN ?
+                ELSE likes_remaining
+              END,
+              daily_likes_reset = ?
+        WHERE uid = ?`
+    ).bind(FREE_DAILY_LIKES, FREE_DAILY_LIKES, FREE_DAILY_LIKES, nowIso(), uid).run();
   }
 
   // Free accounts are never topped up for Super Likes; packs are the only
@@ -399,7 +416,14 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       : await checkRateLimit(db, `profile-write:${auth.uid}`, 60, 3600_000);
     if (!rl.allowed) return err("Too many profile updates", 429, origin);
 
-    const existingCodeRow = await db.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null }>();
+    const existingCodeRow = await db.prepare(
+      "SELECT referral_code, plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?"
+    ).bind(auth.uid).first<{
+      referral_code: string | null;
+      plan_tier: string | null;
+      premium_status: string | null;
+      premium_expires_at: string | null;
+    }>();
 
     const updates: string[] = [];
     const params: unknown[] = [];
@@ -418,6 +442,17 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       if (sk === "last_seen_at") {
         updates.push(`${sk} = ?`);
         params.push(nowIso());
+        continue;
+      }
+
+      // Incognito (invisible browsing) is a Premium entitlement. The clients
+      // hide the control for free accounts, but a direct POST could still set
+      // it and vanish from every deck without paying. Coerce to 0/1 as well:
+      // the string "false" is truthy.
+      if (sk === "incognito") {
+        if (!isPremiumActive(existingCodeRow)) continue;
+        updates.push("incognito = ?");
+        params.push(v === true || v === 1 || v === "1" || v === "true" ? 1 : 0);
         continue;
       }
 
@@ -963,7 +998,7 @@ function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
   // Boost is no longer a sort key; the ranker reserves slots for it. The flag
   // still has to reach the client, which shows the badge and the "boosted"
   // hint in the deck.
-  profile.boostActive = Boolean(row.boost_active);
+  profile.boostActive = boostIsActive(row);
   profile.incognito = false;
   const lat = row.latitude as number | null;
   const lon = row.longitude as number | null;
@@ -1249,6 +1284,13 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
 
   if (targetUid === auth.uid) return c.json({ error: "Cannot swipe yourself" }, 400, corsHeaders(origin));
 
+  // A banned or suspended account cannot act on anyone. Without this check it
+  // could still like a person, who then saw a dead "Match" button in Activity.
+  const meRow = await db.prepare("SELECT moderation_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ moderation_status: string | null }>();
+  if (!meRow || (meRow.moderation_status ?? "clear") !== "clear") {
+    return c.json({ error: "Your account is under review and cannot swipe right now." }, 403, corsHeaders(origin));
+  }
+
   // Check if target exists and not blocked
   const target = await db.prepare("SELECT uid FROM profiles WHERE uid = ? AND incognito = 0 AND moderation_status = 'clear'").bind(targetUid).first();
   if (!target) return c.json({ error: "User not found" }, 404, corsHeaders(origin));
@@ -1269,12 +1311,18 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     "SELECT action FROM swipes WHERE swiper_uid = ? AND target_uid = ?"
   ).bind(auth.uid, targetUid).first<{ action: string }>();
   const alreadyLiked = Boolean(existingSwipe) && existingSwipe!.action !== "pass";
-  const spendsQuota = (action === "like" || isSuperLike) && !alreadyLiked;
+  const alreadySuperLiked = existingSwipe?.action === "super_like";
+  // A Super Like sent on someone this account already liked is an *upgrade*:
+  // it used to ride in for free while rewriting the swipe to `super_like`, so
+  // the recipient got the 3.5x pin and the sender paid nothing. Charge it.
+  const spendsQuota = isSuperLike ? !alreadySuperLiked : (action === "like" && !alreadyLiked);
 
-  // Refill allowances for the window that elapsed, then check the balance.
-  // Super Likes are paid-only: a free account without pack credits cannot send
-  // one, and Premium gets five every week.
+  // Refill allowances for the window that elapsed, then spend atomically.
+  // The old code read the balance, wrote the swipe, then decremented — ten
+  // parallel requests all saw the same last like and all succeeded. A
+  // conditional UPDATE is the only claim that cannot be raced.
   let quota: QuotaRow | undefined;
+  let chargedSuperLike = false;
   if (spendsQuota) {
     await ensureQuotaResets(db, auth.uid);
     quota = await db.prepare(
@@ -1290,19 +1338,35 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     //
     // A refusal carries the live counters so a deck can correct its optimistic
     // copy instead of going on showing "9 likes left" after being refused.
-    if (isSuperLike && (quota?.super_likes_remaining ?? 0) <= 0) {
-      return c.json({
-        error: "No super likes remaining",
-        likesRemaining: Number(quota?.likes_remaining ?? 0),
-        superLikesRemaining: 0,
-      }, 429, corsHeaders(origin));
-    }
-    if (action === "like" && !premium && (quota?.likes_remaining ?? 0) <= 0) {
-      return c.json({
-        error: "Daily likes exhausted",
-        likesRemaining: 0,
-        superLikesRemaining: Number(quota?.super_likes_remaining ?? 0),
-      }, 429, corsHeaders(origin));
+    if (isSuperLike) {
+      const spend = await db.prepare(
+        `UPDATE profiles
+            SET super_likes_remaining = COALESCE(super_likes_remaining, 0) - 1
+          WHERE uid = ? AND COALESCE(super_likes_remaining, 0) > 0`
+      ).bind(auth.uid).run();
+      if (Number(spend?.meta?.changes ?? 0) === 0) {
+        return c.json({
+          error: "No super likes remaining",
+          code: "no_super_likes",
+          likesRemaining: Number(quota?.likes_remaining ?? 0),
+          superLikesRemaining: 0,
+        }, 429, corsHeaders(origin));
+      }
+      chargedSuperLike = true;
+    } else if (!premium) {
+      const spend = await db.prepare(
+        `UPDATE profiles
+            SET likes_remaining = COALESCE(likes_remaining, 0) - 1
+          WHERE uid = ? AND COALESCE(likes_remaining, 0) > 0`
+      ).bind(auth.uid).run();
+      if (Number(spend?.meta?.changes ?? 0) === 0) {
+        return c.json({
+          error: "Daily likes exhausted",
+          code: "daily_likes_exhausted",
+          likesRemaining: 0,
+          superLikesRemaining: Number(quota?.super_likes_remaining ?? 0),
+        }, 429, corsHeaders(origin));
+      }
     }
   }
 
@@ -1319,7 +1383,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
 
   let match = false;
   let matchId = "";
-  let spentSuperLike = false;
+  const spentSuperLike = chargedSuperLike;
 
   if (action === "like" || isSuperLike) {
     // Record like. INSERT OR IGNORE means a retried swipe reports zero changes,
@@ -1330,7 +1394,14 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     `).bind(auth.uid, targetUid, isSuperLike ? 1 : 0, now).run();
     const isNewLike = Number(likeWrite?.meta?.changes ?? 0) > 0;
 
-    if (isSuperLike && spendsQuota) spentSuperLike = true;
+    // A paid upgrade of an existing like must also update the Activity card's
+    // `is_super_like`; INSERT OR IGNORE left it 0 while `swipes` said
+    // super_like, so the recipient saw a Super Like in one place and a plain
+    // like in the other.
+    if (isSuperLike && !isNewLike) {
+      await db.prepare("UPDATE likes SET is_super_like = 1 WHERE from_uid = ? AND to_uid = ?")
+        .bind(auth.uid, targetUid).run();
+    }
 
     // Check for mutual like
     const mutual = await db.prepare("SELECT 1 FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(targetUid, auth.uid).first();
@@ -1351,20 +1422,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
 
     // Notify the recipient of a one-sided like. A mutual like is already the
     // match moment (and both clients fire that push), so do not send both.
-    if (isNewLike && !mutual) notifyLikePush(targetUid, auth.uid, isSuperLike);
-
-    // Decrement quotas. A Super Like spends Super Likes only — it never eats a
-    // daily like as well — and Premium spends them too, because five a week is
-    // an allowance rather than unlimited. Only the daily like balance is
-    // unlimited on Premium, so its 99999 marker is left alone.
-    if (spendsQuota) {
-      if (action === "like" && !isPremiumActive(quota)) {
-        await db.prepare("UPDATE profiles SET likes_remaining = MAX(0, COALESCE(likes_remaining, 0) - 1) WHERE uid = ?").bind(auth.uid).run();
-      }
-      if (isSuperLike) {
-        await db.prepare("UPDATE profiles SET super_likes_remaining = MAX(0, COALESCE(super_likes_remaining, 0) - 1) WHERE uid = ?").bind(auth.uid).run();
-      }
-    }
+    if ((isNewLike || chargedSuperLike) && !mutual) notifyLikePush(targetUid, auth.uid, isSuperLike);
   }
 
   // The deck reads `matched` (to open the match modal and play the sound) plus
@@ -1405,6 +1463,11 @@ export async function handleCompliment(c: AppContext): Promise<Response> {
   if (!targetUid || !message) return c.json({ error: "Invalid request" }, 400, corsHeaders(origin));
   if (targetUid === auth.uid) return c.json({ error: "Cannot compliment yourself" }, 400, corsHeaders(origin));
 
+  const meRow = await db.prepare("SELECT moderation_status FROM profiles WHERE uid = ?").bind(auth.uid).first<{ moderation_status: string | null }>();
+  if (!meRow || (meRow.moderation_status ?? "clear") !== "clear") {
+    return c.json({ error: "Your account is under review and cannot send compliments right now." }, 403, corsHeaders(origin));
+  }
+
   const rl = await checkRateLimit(db, `compliment:${auth.uid}`, 20, 3_600_000);
   if (!rl.allowed) return c.json({ error: "Too many compliments" }, 429, { ...corsHeaders(origin), "Retry-After": "3600" });
 
@@ -1417,13 +1480,26 @@ export async function handleCompliment(c: AppContext): Promise<Response> {
   const blocked = await db.prepare(`
     SELECT 1 FROM blocks WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?) LIMIT 1
   `).bind(auth.uid, targetUid, targetUid, auth.uid).first();
-  if (blocked) return c.json({ error: "Cannot send a compliment" }, 403, corsHeaders(origin));
+  // A block is private: answer exactly like a missing profile so the blocked
+  // person cannot infer that they were blocked by a different status code.
+  if (blocked) return c.json({ error: "User not found" }, 404, corsHeaders(origin));
 
   const profile = await db.prepare("SELECT compliments_remaining, plan_tier, premium_status, premium_expires_at, likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first();
   const premium = isPremiumActive(profile);
 
-  if (!premium && (profile?.compliments_remaining || 0) <= 0) {
-    return c.json({ error: "No compliments remaining" }, 429, corsHeaders(origin));
+  // Claim the compliment atomically. Two requests used to read the same last
+  // credit and both insert, so a free account could send without limit.
+  let complimentsRemaining = Number(profile?.compliments_remaining ?? 0);
+  if (!premium) {
+    const spend = await db.prepare(
+      `UPDATE profiles
+          SET compliments_remaining = COALESCE(compliments_remaining, 0) - 1
+        WHERE uid = ? AND COALESCE(compliments_remaining, 0) > 0`
+    ).bind(auth.uid).run();
+    if (Number(spend?.meta?.changes ?? 0) === 0) {
+      return c.json({ error: "No compliments remaining", code: "no_compliments" }, 429, corsHeaders(origin));
+    }
+    complimentsRemaining = Math.max(0, complimentsRemaining - 1);
   }
 
   const id = crypto.randomUUID();
@@ -1431,12 +1507,6 @@ export async function handleCompliment(c: AppContext): Promise<Response> {
     INSERT INTO compliments (id, from_uid, to_uid, text, created_at)
     VALUES (?, ?, ?, ?, ?)
   `).bind(id, auth.uid, targetUid, message, nowIso()).run();
-
-  let complimentsRemaining = profile?.compliments_remaining ?? 0;
-  if (!premium) {
-    await db.prepare("UPDATE profiles SET compliments_remaining = MAX(0, compliments_remaining - 1) WHERE uid = ?").bind(auth.uid).run();
-    complimentsRemaining = Math.max(0, Number(complimentsRemaining) - 1);
-  }
 
   // A compliment is its own quota'd gesture — it does not spend a like, so no
   // match can result. The clients read these keys unconditionally.
@@ -1460,10 +1530,11 @@ export async function handleGetCompliments(c: AppContext): Promise<Response> {
   const db = getDB();
 
   const res = await db.prepare(`
-    SELECT id, from_uid, to_uid, text, created_at
-    FROM compliments
-    WHERE to_uid = ? OR from_uid = ?
-    ORDER BY created_at DESC
+    SELECT c.id, c.from_uid, c.to_uid, c.text, c.created_at
+    FROM compliments c
+    JOIN profiles pf ON pf.uid = c.from_uid AND pf.moderation_status = 'clear'
+    WHERE c.to_uid = ? OR c.from_uid = ?
+    ORDER BY c.created_at DESC
     LIMIT 100
   `).bind(auth.uid, auth.uid).all<{
     id: string;
@@ -1473,7 +1544,17 @@ export async function handleGetCompliments(c: AppContext): Promise<Response> {
     created_at: string;
   }>();
 
-  const compliments = (res.results || []).map((r) => ({
+  const blocks = await db.prepare(
+    "SELECT blocker_uid, blocked_uid FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?"
+  ).bind(auth.uid, auth.uid).all<{ blocker_uid: string; blocked_uid: string }>();
+  const blockedUids = new Set<string>();
+  for (const row of blocks.results || []) {
+    blockedUids.add(row.blocker_uid === auth.uid ? row.blocked_uid : row.blocker_uid);
+  }
+
+  const compliments = (res.results || [])
+    .filter((r) => !blockedUids.has(r.from_uid === auth.uid ? r.to_uid : r.from_uid))
+    .map((r) => ({
     id: String(r.id),
     fromUid: r.from_uid,
     toUid: r.to_uid,
@@ -1533,9 +1614,9 @@ export async function handleMatches(c: AppContext): Promise<Response> {
     SELECT m.id, m.users, m.created_at, m.last_message_at, m.last_message, m.unread_by, m.hidden_by
     FROM matches m
     JOIN match_participants mp ON mp.match_id = m.id
-    WHERE mp.uid = ? AND m.hidden_by NOT LIKE ?
-    ORDER BY m.last_message_at DESC
-  `).bind(auth.uid, `%${auth.uid}%`).all<{
+    WHERE mp.uid = ?
+    ORDER BY COALESCE(m.last_message_at, m.created_at) DESC
+  `).bind(auth.uid).all<{
     id: string; users: string; created_at: string; last_message_at: string | null;
     last_message: string | null; unread_by: string; hidden_by: string;
   }>();
@@ -1545,7 +1626,12 @@ export async function handleMatches(c: AppContext): Promise<Response> {
   // `/chat` list, pending-message delivery), and without it every lookup missed,
   // which made the bot report "This match has ended" and discard queued offline
   // messages as stale.
-  return c.json((rows.results || []).map((m) => {
+  // `hidden_by` is a JSON array. Filtering it with LIKE matched substrings
+  // (a uid that happens to contain another) instead of array membership, so the
+  // check is done on the parsed value here.
+  return c.json((rows.results || [])
+    .filter((m) => !parseJsonArray(m.hidden_by).includes(auth.uid))
+    .map((m) => {
     const users = parseJsonArray(m.users);
     const partner = users.find((u) => u !== auth.uid) || users[0] || "";
     return {
@@ -1719,11 +1805,17 @@ export async function handleLikes(c: AppContext): Promise<Response> {
   const url = new URL(c.req.url);
   const type = url.searchParams.get("type") || "received"; // received | sent
 
+  // Moderation-cleared profiles only: a banned member must not keep showing up
+  // in Activity with a dead Match button. Blocks are removed below in JS.
   const rows = await db.prepare(type === "sent"
     ? `SELECT l.id, l.from_uid, l.to_uid, l.is_super_like, l.created_at
-       FROM likes l JOIN profiles p ON p.uid = l.to_uid WHERE l.from_uid = ? ORDER BY l.created_at DESC LIMIT 100`
+       FROM likes l JOIN profiles p ON p.uid = l.to_uid
+       WHERE l.from_uid = ? AND p.moderation_status = 'clear'
+       ORDER BY l.created_at DESC LIMIT 100`
     : `SELECT l.id, l.from_uid, l.to_uid, l.is_super_like, l.created_at
-       FROM likes l JOIN profiles p ON p.uid = l.from_uid WHERE l.to_uid = ? ORDER BY l.created_at DESC LIMIT 100`
+       FROM likes l JOIN profiles p ON p.uid = l.from_uid
+       WHERE l.to_uid = ? AND p.moderation_status = 'clear'
+       ORDER BY l.created_at DESC LIMIT 100`
   ).bind(auth.uid).all<{
     id: number; from_uid: string; to_uid: string; is_super_like: number; created_at: string;
   }>();
@@ -1754,6 +1846,18 @@ export async function handleLikes(c: AppContext): Promise<Response> {
     }
 
     list = list.filter((l) => !answered.has(l.from_uid));
+  }
+
+  // Blocking is bidirectional: neither side should see the other in Activity.
+  const blocks = await db.prepare(
+    "SELECT blocker_uid, blocked_uid FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?"
+  ).bind(auth.uid, auth.uid).all<{ blocker_uid: string; blocked_uid: string }>();
+  const blockedUids = new Set<string>();
+  for (const row of blocks.results || []) {
+    blockedUids.add(row.blocker_uid === auth.uid ? row.blocked_uid : row.blocker_uid);
+  }
+  if (blockedUids.size > 0) {
+    list = list.filter((l) => !blockedUids.has(type === "sent" ? l.to_uid : l.from_uid));
   }
 
   return c.json(list.map((l) => ({
@@ -2167,7 +2271,17 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
   }
 
   const likePattern = `%"${auth.uid}"%`;
+  let erasedMatchIds: string[] = [];
   try {
+    // Capture the matches before the delete: the live chat process caches each
+    // thread in memory, and without a purge it keeps replaying the erased
+    // person's messages to the other participant.
+    const matchRows = await db
+      .prepare("SELECT id FROM matches WHERE users LIKE ?")
+      .bind(likePattern)
+      .all<{ id: string }>();
+    erasedMatchIds = (matchRows.results || []).map((row) => row.id);
+
     await db.batch([
       db.prepare("DELETE FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(auth.uid, likePattern),
       db.prepare("DELETE FROM match_participants WHERE uid = ?").bind(auth.uid),
@@ -2194,6 +2308,8 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
     console.error("handleAccountDelete error:", error);
     return c.json({ error: "Could not delete account" }, 500, corsHeaders(origin));
   }
+
+  await purgeChatThreads(erasedMatchIds);
 
   return c.json({ ok: true, erasedObjects: keys.size }, 200, corsHeaders(origin));
 }

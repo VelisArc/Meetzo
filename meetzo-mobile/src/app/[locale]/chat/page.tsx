@@ -1,4 +1,5 @@
 "use client";
+import { useHardwareBack } from "@/lib/hardwareBack";
 
 import { useState, useEffect, Suspense, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
@@ -210,6 +211,11 @@ function ChatContent() {
     setSelectedMatchId(null);
     router.replace("/chat");
   }, [router, setSelectedMatchId]);
+
+  // Android back returns from an open conversation to the list, matching the
+  // visible back arrow; without it the press did nothing because the route
+  // never changed.
+  useHardwareBack(Boolean(selectedMatchId), handleBackToConversations);
 
   if (authLoading || loading) {
     return <div className="flex-1 flex items-center justify-center"><Loading label={t("loadingConversations")} size="lg" /></div>;

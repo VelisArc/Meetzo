@@ -53,12 +53,16 @@ export interface LoginEventInput extends RequestMeta {
  * client and the last is our own edge — taking the last one logs the proxy.
  */
 function clientIp(c: AppContext): string {
+  // Cloudflare-set headers first: they describe the edge peer, not anything the
+  // caller could have written into an X-Forwarded-For chain.
+  const edge = c.req.header("cf-connecting-ip") || c.req.header("true-client-ip") || c.req.header("x-real-ip");
+  if (edge && edge.length <= 64) return edge;
   const forwarded = c.req.header("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first && first.length <= 64) return first;
   }
-  return c.req.header("cf-connecting-ip") || c.req.header("x-real-ip") || "unknown";
+  return "unknown";
 }
 
 /** Cloudflare sets CF-IPCountry on every request it proxies. */

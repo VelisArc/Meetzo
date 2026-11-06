@@ -1,4 +1,17 @@
+import { parseDbTimestamp } from "../shared/common.js";
 import type { ProfileStats } from "./stats.js";
+
+/**
+ * A boost is only "on" while its paid window is open. `boost_active` used to be
+ * the whole truth, so a 24-hour pack kept its 1.8x multiplier and reserved
+ * slots forever — the flag was never cleared once the expiry passed.
+ */
+export function boostIsActive(row: Record<string, unknown> | Record<string, any>, nowMs = Date.now()): boolean {
+  if (Number(row.boost_active) !== 1) return false;
+  const expiresAt = parseDbTimestamp(row.boost_expires_at);
+  if (!Number.isFinite(expiresAt)) return true; // legacy row with no expiry
+  return expiresAt > nowMs;
+}
 
 // ---------------------------------------------------------------------------
 // Mutual-intent ranking for discovery.
@@ -368,7 +381,7 @@ export function rankCandidates(input: RankInput): RankedCandidate[] {
     const mutual = clamp01(pViewerLikes * pTargetLikes);
 
     const uid = String(target.uid ?? "");
-    const boosted = Number(target.boost_active) === 1;
+    const boosted = boostIsActive(target, nowMs);
     const pinned: RankedCandidate["pinned"] = input.superLikedMe.has(uid)
       ? "super-liked-me"
       : input.likedMe.has(uid) ? "liked-me" : null;
@@ -384,7 +397,7 @@ export function rankCandidates(input: RankInput): RankedCandidate[] {
   // Baseline = the ordering the deck had before this existed, normalised by
   // position so it can be blended with a probability on the same scale.
   const baselineOrdered = [...scored].sort((a, b) => {
-    const boostDiff = (Number(b.row.boost_active) === 1 ? 1 : 0) - (Number(a.row.boost_active) === 1 ? 1 : 0);
+    const boostDiff = (boostIsActive(b.row, nowMs) ? 1 : 0) - (boostIsActive(a.row, nowMs) ? 1 : 0);
     if (boostDiff !== 0) return boostDiff;
     return String(b.row.last_seen_at ?? "").localeCompare(String(a.row.last_seen_at ?? ""));
   });

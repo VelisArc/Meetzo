@@ -44,6 +44,8 @@ export interface SessionPayload {
   uid: string;
   email: string;
   provider: "email" | "google";
+  /** Per-account session version; bumped on password reset. */
+  ver: number;
   iat: number;
   exp: number;
 }
@@ -60,7 +62,7 @@ function base64UrlEncode(data: string | Buffer): string {
 }
 
 export function createAccessToken(
-  payload: { uid: string; email: string; provider?: "email" | "google" },
+  payload: { uid: string; email: string; provider?: "email" | "google"; ver?: number },
   expiresInSeconds = 15 * 60
 ): string {
   const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
@@ -70,6 +72,7 @@ export function createAccessToken(
       uid: payload.uid,
       email: payload.email,
       provider: payload.provider || "email",
+      ver: payload.ver ?? 0,
       iat: now,
       exp: now + expiresInSeconds,
     })
@@ -78,13 +81,14 @@ export function createAccessToken(
   return `${header}.${body}.${base64UrlEncode(signature)}`;
 }
 
-export function createRefreshToken(uid: string, expiresInSeconds = 30 * 24 * 60 * 60): string {
+export function createRefreshToken(uid: string, ver = 0, expiresInSeconds = 30 * 24 * 60 * 60): string {
   const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const now = Math.floor(Date.now() / 1000);
   const body = base64UrlEncode(
     JSON.stringify({
       uid,
       type: "refresh",
+      ver,
       iat: now,
       exp: now + expiresInSeconds,
     })
@@ -93,7 +97,7 @@ export function createRefreshToken(uid: string, expiresInSeconds = 30 * 24 * 60 
   return `${header}.${body}.${base64UrlEncode(signature)}`;
 }
 
-export async function verifyRefreshToken(token: string): Promise<{ uid: string } | null> {
+export async function verifyRefreshToken(token: string): Promise<{ uid: string; ver: number } | null> {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
@@ -111,6 +115,7 @@ export async function verifyRefreshToken(token: string): Promise<{ uid: string }
     const body = JSON.parse(base64UrlDecode(payload).toString("utf8")) as {
       uid?: unknown;
       type?: unknown;
+      ver?: unknown;
       exp?: unknown;
     };
     if (typeof body.uid !== "string" || body.type !== "refresh") return null;
@@ -118,7 +123,7 @@ export async function verifyRefreshToken(token: string): Promise<{ uid: string }
       return null;
     }
 
-    return { uid: body.uid };
+    return { uid: body.uid, ver: typeof body.ver === "number" ? body.ver : 0 };
   } catch {
     return null;
   }
@@ -143,6 +148,7 @@ export async function verifyAccessToken(token: string): Promise<SessionPayload |
       uid?: unknown;
       email?: unknown;
       provider?: unknown;
+      ver?: unknown;
       iat?: unknown;
       exp?: unknown;
     };
@@ -155,6 +161,7 @@ export async function verifyAccessToken(token: string): Promise<SessionPayload |
       uid: body.uid,
       email: typeof body.email === "string" ? body.email : "",
       provider: body.provider === "google" ? "google" : "email",
+      ver: typeof body.ver === "number" ? body.ver : 0,
       iat: typeof body.iat === "number" ? body.iat : 0,
       exp: body.exp,
     };

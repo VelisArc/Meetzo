@@ -89,22 +89,35 @@ const CALL_SHAPES = [
   },
 ];
 
+// Locally-named wrappers inside a client module. adminApi.ts funnels every
+// console call through one `request(path)` helper, which is invisible to the
+// shapes above — so the whole admin surface used to be reported as a server
+// capability nobody could reach. Applied to the client trees only: run against
+// meetzo-server/src it would match the route registrations themselves
+// (`app.get("/api/health", …)`) and report zero orphans by construction.
+const CLIENT_SHAPES = [
+  { re: /\b(?:request|apiRequest|http|api|call|send)\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s?]+)/g, verb: null },
+];
+
 function inferMethod(src, index, fallback) {
   // Only look inside the current call: stop at the next call site, otherwise a
   // neighbouring `{ method: "POST" }` leaks onto a bare GET and invents a
   // mismatch.
   const tail = src.slice(index + 1);
-  const next = tail.search(/(?:apiFetch|apiGet|apiPost|apiPut|apiPatch|apiDelete|internalFetch|getApiUrl|fetch)\s*\(/);
+  const next = tail.search(/(?:apiFetch|apiGet|apiPost|apiPut|apiPatch|apiDelete|internalFetch|getApiUrl|request|apiRequest|http|api|call|send|fetch)\s*\(/);
   const scope = (next === -1 ? tail.slice(0, 400) : tail.slice(0, Math.min(next, 400)));
   const m = scope.match(/method:\s*["'`](\w+)["'`]/);
   return m ? m[1].toUpperCase() : fallback;
 }
 
 for (const dir of ["meetzo-web/src", "meetzo-mobile/src", "meetzo-server/src"]) {
+  const shapes = dir.startsWith("meetzo-server")
+    ? CALL_SHAPES
+    : [...CALL_SHAPES, ...CLIENT_SHAPES];
   for (const f of walk(dir)) {
     const src = fs.readFileSync(f, "utf8");
     const rel = f.replace(/\\/g, "/");
-    for (const { re, verb } of CALL_SHAPES) {
+    for (const { re, verb } of shapes) {
       for (const m of src.matchAll(re)) {
         const line = src.slice(0, m.index).split("\n").length;
         addCall(m[1], inferMethod(src, m.index, verb || "GET"), `${rel}:${line}`);

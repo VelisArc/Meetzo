@@ -34,6 +34,7 @@ export interface AuthUser {
   photoURL?: string;
   emailVerified: boolean;
   provider: "email" | "google";
+  hasPassword?: boolean;
   providerData?: Array<{ providerId: string }>;
   createdAt: string;
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
@@ -57,7 +58,12 @@ function formatAuthUser(u: AuthUserInput | null | undefined): AuthUser | null {
     photoURL: u.photoURL || u.picture || "",
     emailVerified: u.emailVerified ?? true,
     provider: u.provider === "google" ? "google" : "email",
-    providerData: u.providerData || [{ providerId: u.provider || "email" }],
+    hasPassword: u.hasPassword,
+    // The API reports "email" for password accounts. Passing that through as a
+    // providerId made `hasPasswordProvider` false, so the app hid the
+    // current-password field and every real password change failed with
+    // "Enter your current password" — mirror the web mapping.
+    providerData: u.providerData || [{ providerId: u.provider === "google" ? "google.com" : "password" }],
     createdAt: u.createdAt ?? new Date().toISOString(),
     getIdToken: u.getIdToken ?? (async () => await getValidAccessToken()),
   };
@@ -178,6 +184,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }).then((handle) => { cleanupAppListener = () => handle.remove(); });
     }
 
+    // App Links: a shared profile URL arrives here, not as a fresh page load.
+    // Without this listener the manifest filter would open the app on a route
+    // that ignores the link.
+    let cleanupUrlOpen: (() => void) | null = null;
+    if (Capacitor.isNativePlatform()) {
+      App.addListener("appUrlOpen", ({ url }) => {
+        try {
+          const parsed = new URL(url);
+          const profile = parsed.searchParams.get("profile");
+          if (profile) {
+            router.push(`/?profile=${encodeURIComponent(profile)}`);
+            return;
+          }
+          const path = `${parsed.pathname}${parsed.search}`;
+          if (path && path !== "/") router.push(path as never);
+        } catch {
+          /* not a link this app can route */
+        }
+      }).then((handle) => { cleanupUrlOpen = () => handle.remove(); });
+    }
+
+    // Hardware back: let the top overlay close first (cancellable event), then
+    // navigate within the app, and only then leave it.
+    let cleanupBack: (() => void) | null = null;
+    if (Capacitor.isNativePlatform()) {
+      App.addListener("backButton", ({ canGoBack }) => {
+        const event = new CustomEvent("meetzo:hardware-back", { cancelable: true });
+        window.dispatchEvent(event);
+        if (event.defaultPrevented) return;
+        if (canGoBack) window.history.back();
+        else void App.exitApp();
+      }).then((handle) => { cleanupBack = () => handle.remove(); });
+    }
+
     const suspend = () => suspendSocket();
     const resume = () => resumeSocket(userUid, getIdToken);
     window.addEventListener("pagehide", suspend);
@@ -187,6 +227,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener("resume", resume);
 
     return () => {
+      cleanupUrlOpen?.();
+      cleanupBack?.();
       window.removeEventListener("pagehide", suspend);
       window.removeEventListener("pageshow", resume);
       window.removeEventListener("online", resume);
@@ -691,12 +733,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       credentials: "include",
       body: JSON.stringify({ currentPassword, newPassword }),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: string; code?: string; accessToken?: string; refreshToken?: string;
+    };
     if (!res.ok) {
       const err = new Error(data.error || "Couldn't change password") as Error & { code?: string };
       if (data.code === "wrong_password" || res.status === 401) err.code = "auth/wrong-password";
       throw err;
     }
+    // Changing the password bumps the account's token version and revokes
+    // every older session; this response carries the replacement pair for the
+    // device that made the change. The WebView must store it, or the next API
+    // call is rejected as an old session.
+    if (data.accessToken) saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
     // The backup is wrapped with the password, so a new password means the
     // stored blob has to be re-wrapped before the old one stops working.
     setSessionPassword(newPassword);

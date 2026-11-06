@@ -46,12 +46,18 @@ async function consumeOtp(
   code: string
 ): Promise<{ ok: boolean; status?: number; error?: string }> {
   const otp = (await db
-    .prepare("SELECT code_hash, expires_at, attempts FROM otps WHERE email = ?")
+    .prepare("SELECT code_hash, expires_at, attempts, purpose FROM otps WHERE email = ?")
     .bind(email)
-    .first()) as { code_hash: string; expires_at: string; attempts: number } | null;
+    .first()) as { code_hash: string; expires_at: string; attempts: number; purpose: string | null } | null;
 
   if (!otp) {
     return { ok: false, status: 400, error: "No verification code requested or code expired" };
+  }
+  // A deletion code proves intent to erase the account, not intent to sign in.
+  // Consuming it here would let a delete confirmation double as a login (and,
+  // for a profile with a password, as a password overwrite).
+  if (otp.purpose === "delete") {
+    return { ok: false, status: 400, error: "Request a sign-in code and try again." };
   }
   if (new Date(otp.expires_at).getTime() < Date.now()) {
     await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
@@ -75,8 +81,9 @@ function issueSession(c: AppContext, profile: Record<string, any>): Response {
   const uid = String(profile.uid);
   const email = String(profile.email || "");
   const provider = "email" as const;
-  const accessToken = createAccessToken({ uid, email, provider });
-  const refreshToken = createRefreshToken(uid);
+  const ver = Number(profile.token_version ?? 0);
+  const accessToken = createAccessToken({ uid, email, provider, ver });
+  const refreshToken = createRefreshToken(uid, ver);
   const secure = process.env.NODE_ENV === "production";
 
   // The session is the event worth recording. Doing it here — rather than
@@ -147,10 +154,12 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
       // a working token that can swipe, match and message as a ghost until it
       // expires. One indexed primary-key lookup per authenticated request.
       const exists = await getDB()
-        .prepare("SELECT 1 AS ok FROM profiles WHERE uid = ?")
+        .prepare("SELECT token_version FROM profiles WHERE uid = ?")
         .bind(payload.uid)
-        .first<{ ok: number }>();
-      if (exists) {
+        .first<{ token_version: number | null }>();
+      // A password reset bumps token_version; every token minted before it is
+      // dead even though its signature and expiry are still valid.
+      if (exists && Number(exists.token_version ?? 0) === payload.ver) {
         c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
         await next();
         return;
@@ -165,9 +174,9 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
     const refreshed = await verifyRefreshToken(refreshToken);
     if (refreshed) {
       const db = getDB();
-      const profile = await db.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string }>();
-      if (profile) {
-        const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email });
+      const profile = await db.prepare("SELECT uid, email, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string; token_version: number | null }>();
+      if (profile && Number(profile.token_version ?? 0) === refreshed.ver) {
+        const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email, ver: refreshed.ver });
         setCookie(c, "access_token", newAccessToken, {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
@@ -274,13 +283,14 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
   await db
     .prepare(
       `INSERT INTO otps (email, code_hash, expires_at, attempts, purpose)
-       VALUES (?, ?, ?, 0, 'login')
+       VALUES (?, ?, ?, 0, ?)
        ON CONFLICT(email) DO UPDATE SET
          code_hash = excluded.code_hash,
          expires_at = excluded.expires_at,
-         attempts = 0`
+         attempts = 0,
+         purpose = excluded.purpose`
     )
-    .bind(email, codeHash, expiresAt)
+    .bind(email, codeHash, expiresAt, isReset ? "reset" : "login")
     .run();
 
   const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
@@ -541,7 +551,12 @@ export async function handlePasswordReset(c: AppContext): Promise<Response> {
   const now = nowIso();
   const passwordHash = await hashPassword(password);
   await db
-    .prepare("UPDATE profiles SET password_hash = ?, password_updated_at = ?, updated_at = ? WHERE uid = ?")
+    .prepare(
+      `UPDATE profiles
+          SET password_hash = ?, password_updated_at = ?, updated_at = ?,
+              token_version = COALESCE(token_version, 0) + 1
+        WHERE uid = ?`
+    )
     .bind(passwordHash, now, now, existing.uid)
     .run();
 
@@ -600,12 +615,38 @@ export async function handlePasswordChange(c: AppContext): Promise<Response> {
 
   const now = nowIso();
   const passwordHash = await hashPassword(next);
+  // Changing the password is a recovery action: every token issued against the
+  // old credential must stop working. The current device gets a fresh pair in
+  // this response (and in its cookies), so the person who made the change
+  // stays signed in while every other session is revoked.
+  const nextVer = Number(profile.token_version ?? 0) + 1;
   await db
-    .prepare("UPDATE profiles SET password_hash = ?, password_updated_at = ?, updated_at = ? WHERE uid = ?")
-    .bind(passwordHash, now, now, user.uid)
+    .prepare(
+      `UPDATE profiles
+          SET password_hash = ?, password_updated_at = ?, updated_at = ?, token_version = ?
+        WHERE uid = ?`
+    )
+    .bind(passwordHash, now, now, nextVer, user.uid)
     .run();
 
-  return c.json({ ok: true }, 200, corsHeaders(origin));
+  const accessToken = createAccessToken({ uid: user.uid, email: user.email, ver: nextVer });
+  const refreshToken = createRefreshToken(user.uid, nextVer);
+  setCookie(c, "access_token", accessToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "Lax",
+    path: "/",
+    maxAge: 15 * 60,
+  });
+  setCookie(c, "refresh_token", refreshToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "Lax",
+    path: "/",
+    maxAge: 30 * 24 * 60 * 60,
+  });
+
+  return c.json({ ok: true, accessToken, refreshToken }, 200, corsHeaders(origin));
 }
 
 export async function handleAuthMe(c: AppContext): Promise<Response> {
@@ -630,10 +671,10 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
       const refreshed = await verifyRefreshToken(refreshToken);
       if (refreshed) {
         const db = getDB();
-        const p = await db.prepare("SELECT uid, email, full_name FROM profiles WHERE uid = ?").bind(refreshed.uid).first<Record<string, any>>();
-        if (p) {
+        const p = await db.prepare("SELECT uid, email, full_name, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<Record<string, any>>();
+        if (p && Number(p.token_version ?? 0) === refreshed.ver) {
           user = { uid: p.uid, email: p.email, provider: "email" };
-          const newAccess = createAccessToken({ uid: p.uid, email: p.email });
+          const newAccess = createAccessToken({ uid: p.uid, email: p.email, ver: refreshed.ver });
           setCookie(c, "access_token", newAccess, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
@@ -651,7 +692,7 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
   }
 
   const db = getDB();
-  const profile = await db.prepare("SELECT uid, email, full_name, photos, created_at FROM profiles WHERE uid = ?").bind(user.uid).first<Record<string, any>>();
+  const profile = await db.prepare("SELECT uid, email, full_name, photos, created_at, password_hash FROM profiles WHERE uid = ?").bind(user.uid).first<Record<string, any>>();
 
   // The account behind this session no longer exists (deleted, or deleted and
   // re-created under a different uid). Answering 200 here kept the apps signed
@@ -680,6 +721,7 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
         picture,
         emailVerified: true,
         provider: user.provider || "email",
+        hasPassword: Boolean(profile?.password_hash),
         createdAt: profile?.created_at || nowIso(),
       },
     },
@@ -723,10 +765,10 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
       const refreshed = await verifyRefreshToken(refreshToken);
       if (refreshed) {
         const db = getDB();
-        const profile = await db.prepare("SELECT uid, email FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string }>();
-        if (profile) {
-          const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email });
-          const newRefreshToken = createRefreshToken(profile.uid);
+        const profile = await db.prepare("SELECT uid, email, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string; token_version: number | null }>();
+        if (profile && Number(profile.token_version ?? 0) === refreshed.ver) {
+          const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email, ver: refreshed.ver });
+          const newRefreshToken = createRefreshToken(profile.uid, refreshed.ver);
           setCookie(c, "access_token", newAccessToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
@@ -915,8 +957,9 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     return c.json({ error: "Could not create account" }, 500, corsHeaders(origin));
   }
 
-  const accessToken = createAccessToken({ uid: profile.uid, email, provider: "google" });
-  const refreshToken = createRefreshToken(profile.uid);
+  const googleVer = Number(profile.token_version ?? 0);
+  const accessToken = createAccessToken({ uid: profile.uid, email, provider: "google", ver: googleVer });
+  const refreshToken = createRefreshToken(profile.uid, googleVer);
 
   void recordLogin(c, String(profile.uid), email).catch(() => {});
 
@@ -933,6 +976,7 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     picture,
     emailVerified: true,
     provider: "google",
+    hasPassword: Boolean(profile.password_hash),
     createdAt: profile.created_at || now,
   };
 
@@ -989,7 +1033,17 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
       email: string;
       name?: string;
       picture?: string;
+      verified_email?: boolean;
     };
+
+    // An unverified address on a Google identity must not unlock the Meetzo
+    // account that already owns that address. The native token path already
+    // rejects `email_verified === false`; the redirect callback did not, so a
+    // Google profile carrying a victim's unverified email could sign in as
+    // them. Fail closed only on an explicit false (older responses omit it).
+    if (googleUser.verified_email === false) {
+      return c.json({ error: "Google has not verified this email address." }, 403, corsHeaders(origin));
+    }
 
     const db = getDB();
     // Emails are identifiers: compare and store them normalised, otherwise
@@ -1028,8 +1082,9 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     }
 
     const uid = profile?.uid || crypto.randomUUID();
-    const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google" });
-    const refreshToken = createRefreshToken(uid);
+    const googleVer = Number(profile?.token_version ?? 0);
+    const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google", ver: googleVer });
+    const refreshToken = createRefreshToken(uid, googleVer);
 
     void recordLogin(c, uid, googleEmail).catch(() => {});
 
@@ -1186,5 +1241,14 @@ export async function handleDeleteOtpVerify(c: AppContext): Promise<Response> {
 }
 
 function clientIpOf(c: AppContext): string {
-  return c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("cf-connecting-ip") || "unknown";
+  // Cloudflare overwrites these with the real edge peer; a client cannot set
+  // them through the proxy. Prefer them over an X-Forwarded-For chain whose
+  // first entry is caller-supplied when the origin is reached directly.
+  return (
+    c.req.header("cf-connecting-ip") ||
+    c.req.header("true-client-ip") ||
+    c.req.header("x-real-ip") ||
+    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
 }
