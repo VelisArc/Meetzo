@@ -1585,7 +1585,17 @@
     "setPassword": "Définir un mot de passe",
     "setPasswordDesc": "Utilisez un mot de passe pour vous connecter sans Google",
     "notifSaveFailed": "Impossible d'enregistrer cette préférence. Réessayez.",
-    "blockedEmpty": "Vous n'avez bloqué personne."
+    "blockedEmpty": "Vous n'avez bloqué personne.",
+    "planBilling": "Abonnement et facturation",
+    "discovery": "Découverte",
+    "preferences": "Préférences",
+    "data": "Données",
+    "emailAddress": "Adresse e-mail",
+    "filtersDesc": "Distance, lieu et style de vie",
+    "whoYouSee": "Qui vous voyez",
+    "planExpires": "Actif jusqu'au {date}",
+    "pushNotifications": "Notifications push",
+    "pushNotificationsDesc": "Activez ou désactivez toutes les alertes"
   },
   "error": {
     "title": "Une erreur est survenue",

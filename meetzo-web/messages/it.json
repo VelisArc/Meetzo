@@ -1583,7 +1583,17 @@
     "setPassword": "Imposta password",
     "setPasswordDesc": "Usa una password per accedere senza Google",
     "notifSaveFailed": "Impossibile salvare questa preferenza. Riprova.",
-    "blockedEmpty": "Non hai bloccato nessuno."
+    "blockedEmpty": "Non hai bloccato nessuno.",
+    "planBilling": "Piano e fatturazione",
+    "discovery": "Scopri",
+    "preferences": "Preferenze",
+    "data": "Dati",
+    "emailAddress": "Indirizzo email",
+    "filtersDesc": "Distanza, luogo e stile di vita",
+    "whoYouSee": "Chi vedi",
+    "planExpires": "Attivo fino al {date}",
+    "pushNotifications": "Notifiche push",
+    "pushNotificationsDesc": "Attiva o disattiva tutti gli avvisi"
   },
   "error": {
     "title": "Qualcosa è andato storto",

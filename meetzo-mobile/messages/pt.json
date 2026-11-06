@@ -1585,7 +1585,17 @@
     "setPassword": "Definir palavra-passe",
     "setPasswordDesc": "Use uma palavra-passe para entrar sem o Google",
     "notifSaveFailed": "Não foi possível guardar essa preferência. Tente novamente.",
-    "blockedEmpty": "Não bloqueaste ninguém."
+    "blockedEmpty": "Não bloqueaste ninguém.",
+    "planBilling": "Plano e cobrança",
+    "discovery": "Descobrir",
+    "preferences": "Preferências",
+    "data": "Dados",
+    "emailAddress": "Endereço de e-mail",
+    "filtersDesc": "Distância, local e estilo de vida",
+    "whoYouSee": "Quem você vê",
+    "planExpires": "Ativo até {date}",
+    "pushNotifications": "Notificações push",
+    "pushNotificationsDesc": "Ative ou desative todos os alertas"
   },
   "error": {
     "title": "Algo deu errado",

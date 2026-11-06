@@ -1585,7 +1585,17 @@
     "setPassword": "Passwort festlegen",
     "setPasswordDesc": "Melde dich mit einem Passwort an, ohne Google",
     "notifSaveFailed": "Diese Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
-    "blockedEmpty": "Du hast niemanden blockiert."
+    "blockedEmpty": "Du hast niemanden blockiert.",
+    "planBilling": "Plan & Abrechnung",
+    "discovery": "Entdecken",
+    "preferences": "Präferenzen",
+    "data": "Daten",
+    "emailAddress": "E-Mail-Adresse",
+    "filtersDesc": "Entfernung, Ort und Lebensstil",
+    "whoYouSee": "Wen du siehst",
+    "planExpires": "Aktiv bis {date}",
+    "pushNotifications": "Push-Benachrichtigungen",
+    "pushNotificationsDesc": "Alle Hinweise ein- oder ausschalten"
   },
   "error": {
     "title": "Etwas ist schiefgelaufen",

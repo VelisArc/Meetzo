@@ -1583,7 +1583,17 @@
     "setPassword": "パスワードを設定",
     "setPasswordDesc": "Google を使わずにパスワードでサインインできます",
     "notifSaveFailed": "設定を保存できませんでした。もう一度お試しください。",
-    "blockedEmpty": "ブロックした相手はいません。"
+    "blockedEmpty": "ブロックした相手はいません。",
+    "planBilling": "プランと請求",
+    "discovery": "ディスカバー",
+    "preferences": "設定",
+    "data": "データ",
+    "emailAddress": "メールアドレス",
+    "filtersDesc": "距離・場所・ライフスタイル",
+    "whoYouSee": "表示する相手",
+    "planExpires": "{date} まで有効",
+    "pushNotifications": "プッシュ通知",
+    "pushNotificationsDesc": "すべての通知をオン/オフ"
   },
   "error": {
     "title": "問題が発生しました",

@@ -1585,7 +1585,17 @@
     "setPassword": "设置密码",
     "setPasswordDesc": "使用密码登录，无需 Google",
     "notifSaveFailed": "无法保存该偏好设置，请重试。",
-    "blockedEmpty": "你还没有屏蔽任何人。"
+    "blockedEmpty": "你还没有屏蔽任何人。",
+    "planBilling": "套餐与账单",
+    "discovery": "发现",
+    "preferences": "偏好设置",
+    "data": "数据",
+    "emailAddress": "电子邮箱",
+    "filtersDesc": "距离、位置和生活方式",
+    "whoYouSee": "你看到的人",
+    "planExpires": "有效期至 {date}",
+    "pushNotifications": "推送通知",
+    "pushNotificationsDesc": "开启或关闭所有提醒"
   },
   "error": {
     "title": "出了点问题",

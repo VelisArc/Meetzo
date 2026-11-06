@@ -1583,7 +1583,17 @@
     "setPassword": "Parola belirle",
     "setPasswordDesc": "Google olmadan giriş yapmak için parola kullan",
     "notifSaveFailed": "Bu tercih kaydedilemedi. Tekrar dene.",
-    "blockedEmpty": "Kimseyi engellemedin."
+    "blockedEmpty": "Kimseyi engellemedin.",
+    "planBilling": "Plan ve faturalandırma",
+    "discovery": "Keşfet",
+    "preferences": "Tercihler",
+    "data": "Veriler",
+    "emailAddress": "E-posta adresi",
+    "filtersDesc": "Mesafe, konum ve yaşam tarzı",
+    "whoYouSee": "Kimleri görürsün",
+    "planExpires": "{date} tarihine kadar aktif",
+    "pushNotifications": "Anlık bildirimler",
+    "pushNotificationsDesc": "Tüm uyarıları aç veya kapat"
   },
   "error": {
     "title": "Bir şeyler ters gitti",

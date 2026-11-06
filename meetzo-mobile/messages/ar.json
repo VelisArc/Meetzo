@@ -1585,7 +1585,17 @@
     "setPassword": "تعيين كلمة مرور",
     "setPasswordDesc": "استخدم كلمة مرور لتسجيل الدخول دون Google",
     "notifSaveFailed": "تعذّر حفظ هذا التفضيل. حاول مرة أخرى.",
-    "blockedEmpty": "لم تحظر أي شخص."
+    "blockedEmpty": "لم تحظر أي شخص.",
+    "planBilling": "الخطة والفواتير",
+    "discovery": "الاكتشاف",
+    "preferences": "التفضيلات",
+    "data": "البيانات",
+    "emailAddress": "البريد الإلكتروني",
+    "filtersDesc": "المسافة والموقع ونمط الحياة",
+    "whoYouSee": "من تراه",
+    "planExpires": "نشط حتى {date}",
+    "pushNotifications": "إشعارات فورية",
+    "pushNotificationsDesc": "تشغيل أو إيقاف كل التنبيهات"
   },
   "error": {
     "title": "حدث خطأ ما",

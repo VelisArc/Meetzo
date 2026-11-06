@@ -4,6 +4,31 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### ⚙️ Settings became one place for every part of the account
+
+The sheet had four uneven groups: export and delete sat under *Account*, the
+language list and distance unit were mixed into *Privacy*, and the plan was two
+large banners repeating the same pitch above everything else.
+
+- Eight sections now map to the account's real parts: **Plan & billing**,
+  **Account**, **Discovery**, **Preferences**, **Notifications**, **Privacy**,
+  **Data**, and **Help & Legal**. Nothing is hidden behind a tab, and every row
+  either changes something or states a fact.
+- **Plan** is one row again: current plan, expiry when premium, and a single
+  Manage/Upgrade destination. The duplicate banners are gone.
+- **Account** adds the signed-in email address as a readable row, next to
+  profile, verification, password and sign out.
+- **Discovery** holds Filters (opens the sheet without leaving Settings), the
+  profile's own "who you see" summary (gender + age range), and Ghost mode.
+- **Preferences** holds language and distance units.
+- **Notifications** gains a master switch that turns all four real push kinds on
+  or off in one write; the per-kind switches survive.
+- **Data** now owns export and delete; **Privacy** keeps online status, read
+  receipts and blocked users; **Help & Legal** keeps every policy and support
+  destination.
+- Both clients, same structure and copy. Ten new `settings` keys in all 20
+  locales of both bundles.
+
 ### 🌀 The loader is one flat ring now
 
 The waiting state that survived the revert below was the old "luxury" loader: a

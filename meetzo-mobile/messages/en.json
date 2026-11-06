@@ -1567,7 +1567,17 @@
     "setPassword": "Set password",
     "setPasswordDesc": "Use a password to sign in without Google",
     "notifSaveFailed": "Couldn't save that preference. Try again.",
-    "blockedEmpty": "You haven't blocked anyone."
+    "blockedEmpty": "You haven't blocked anyone.",
+    "planBilling": "Plan & billing",
+    "discovery": "Discovery",
+    "preferences": "Preferences",
+    "data": "Data",
+    "emailAddress": "Email address",
+    "filtersDesc": "Distance, location and lifestyle",
+    "whoYouSee": "Who you see",
+    "planExpires": "Active until {date}",
+    "pushNotifications": "Push notifications",
+    "pushNotificationsDesc": "Turn every alert on or off"
   },
   "appeal": {
     "back": "Back",

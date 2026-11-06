@@ -1583,7 +1583,17 @@
     "setPassword": "ตั้งรหัสผ่าน",
     "setPasswordDesc": "ใช้รหัสผ่านเพื่อเข้าสู่ระบบโดยไม่ต้องใช้ Google",
     "notifSaveFailed": "บันทึกการตั้งค่านี้ไม่สำเร็จ ลองอีกครั้ง",
-    "blockedEmpty": "คุณยังไม่ได้บล็อกใคร"
+    "blockedEmpty": "คุณยังไม่ได้บล็อกใคร",
+    "planBilling": "แพ็กเกจและการเรียกเก็บเงิน",
+    "discovery": "ค้นพบ",
+    "preferences": "การตั้งค่า",
+    "data": "ข้อมูล",
+    "emailAddress": "อีเมล",
+    "filtersDesc": "ระยะทาง ตำแหน่ง และไลฟ์สไตล์",
+    "whoYouSee": "คนที่คุณเห็น",
+    "planExpires": "ใช้งานถึง {date}",
+    "pushNotifications": "การแจ้งเตือนแบบพุช",
+    "pushNotificationsDesc": "เปิดหรือปิดการแจ้งเตือนทั้งหมด"
   },
   "error": {
     "title": "เกิดข้อผิดพลาด",

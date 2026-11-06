@@ -1583,7 +1583,17 @@
     "setPassword": "Crear contraseña",
     "setPasswordDesc": "Usa una contraseña para iniciar sesión sin Google",
     "notifSaveFailed": "No se pudo guardar esa preferencia. Inténtalo de nuevo.",
-    "blockedEmpty": "No has bloqueado a nadie."
+    "blockedEmpty": "No has bloqueado a nadie.",
+    "planBilling": "Plan y facturación",
+    "discovery": "Descubrir",
+    "preferences": "Preferencias",
+    "data": "Datos",
+    "emailAddress": "Correo electrónico",
+    "filtersDesc": "Distancia, ubicación y estilo de vida",
+    "whoYouSee": "A quién ves",
+    "planExpires": "Activo hasta {date}",
+    "pushNotifications": "Notificaciones push",
+    "pushNotificationsDesc": "Activa o desactiva todas las alertas"
   },
   "error": {
     "title": "Algo salió mal",

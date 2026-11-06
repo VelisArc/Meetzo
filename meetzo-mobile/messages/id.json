@@ -1585,7 +1585,17 @@
     "setPassword": "Atur kata sandi",
     "setPasswordDesc": "Gunakan kata sandi untuk masuk tanpa Google",
     "notifSaveFailed": "Tidak dapat menyimpan preferensi itu. Coba lagi.",
-    "blockedEmpty": "Kamu belum memblokir siapa pun."
+    "blockedEmpty": "Kamu belum memblokir siapa pun.",
+    "planBilling": "Paket & tagihan",
+    "discovery": "Jelajah",
+    "preferences": "Preferensi",
+    "data": "Data",
+    "emailAddress": "Alamat email",
+    "filtersDesc": "Jarak, lokasi, dan gaya hidup",
+    "whoYouSee": "Siapa yang kamu lihat",
+    "planExpires": "Aktif hingga {date}",
+    "pushNotifications": "Notifikasi push",
+    "pushNotificationsDesc": "Nyalakan atau matikan semua notifikasi"
   },
   "error": {
     "title": "Terjadi kesalahan",

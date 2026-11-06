@@ -1494,7 +1494,17 @@
     "setPassword": "پاس ورڈ سیٹ کریں",
     "setPasswordDesc": "Google کے بغیر سائن ان کرنے کے لیے پاس ورڈ استعمال کریں",
     "notifSaveFailed": "یہ ترجیح محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
-    "blockedEmpty": "آپ نے کسی کو بلاک نہیں کیا۔"
+    "blockedEmpty": "آپ نے کسی کو بلاک نہیں کیا۔",
+    "planBilling": "پلان اور بلنگ",
+    "discovery": "دریافت",
+    "preferences": "ترجیحات",
+    "data": "ڈیٹا",
+    "emailAddress": "ای میل پتہ",
+    "filtersDesc": "فاصلہ، مقام اور طرزِ زندگی",
+    "whoYouSee": "آپ کس کو دیکھتے ہیں",
+    "planExpires": "{date} تک فعال",
+    "pushNotifications": "پش اطلاعات",
+    "pushNotificationsDesc": "تمام الرٹس آن یا آف کریں"
   },
   "error": {
     "title": "کچھ غلط ہو گیا",

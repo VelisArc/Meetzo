@@ -1494,7 +1494,17 @@
     "setPassword": "పాస్‌వర్డ్ సెట్ చేయండి",
     "setPasswordDesc": "Google లేకుండా సైన్ ఇన్ చేయడానికి పాస్‌వర్డ్ ఉపయోగించండి",
     "notifSaveFailed": "ఆ ప్రాధాన్యతను సేవ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
-    "blockedEmpty": "మీరు ఎవరినీ బ్లాక్ చేయలేదు."
+    "blockedEmpty": "మీరు ఎవరినీ బ్లాక్ చేయలేదు.",
+    "planBilling": "ప్లాన్ & బిల్లింగ్",
+    "discovery": "కనుగొనండి",
+    "preferences": "ప్రాధాన్యతలు",
+    "data": "డేటా",
+    "emailAddress": "ఇమెయిల్ చిరునామా",
+    "filtersDesc": "దూరం, స్థానం & జీవనశైలి",
+    "whoYouSee": "మీరు ఎవరిని చూస్తారు",
+    "planExpires": "{date} వరకు యాక్టివ్",
+    "pushNotifications": "పుష్ నోటిఫికేషన్లు",
+    "pushNotificationsDesc": "అన్ని హెచ్చరికలను ఆన్ లేదా ఆఫ్ చేయండి"
   },
   "error": {
     "title": "ఏదో తప్పు జరిగింది",

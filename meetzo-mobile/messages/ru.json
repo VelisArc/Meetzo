@@ -1585,7 +1585,17 @@
     "setPassword": "Задать пароль",
     "setPasswordDesc": "Используйте пароль для входа без Google",
     "notifSaveFailed": "Не удалось сохранить настройку. Повторите попытку.",
-    "blockedEmpty": "Вы никого не заблокировали."
+    "blockedEmpty": "Вы никого не заблокировали.",
+    "planBilling": "План и оплата",
+    "discovery": "Поиск",
+    "preferences": "Настройки",
+    "data": "Данные",
+    "emailAddress": "Эл. почта",
+    "filtersDesc": "Расстояние, местоположение и образ жизни",
+    "whoYouSee": "Кого вы видите",
+    "planExpires": "Активно до {date}",
+    "pushNotifications": "Push-уведомления",
+    "pushNotificationsDesc": "Включить или отключить все уведомления"
   },
   "error": {
     "title": "Что-то пошло не так",

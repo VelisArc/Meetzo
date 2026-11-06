@@ -1583,7 +1583,17 @@
     "setPassword": "비밀번호 설정",
     "setPasswordDesc": "Google 없이 비밀번호로 로그인하세요",
     "notifSaveFailed": "환경설정을 저장하지 못했습니다. 다시 시도하세요.",
-    "blockedEmpty": "차단한 사용자가 없습니다."
+    "blockedEmpty": "차단한 사용자가 없습니다.",
+    "planBilling": "요금제 및 결제",
+    "discovery": "발견",
+    "preferences": "환경설정",
+    "data": "데이터",
+    "emailAddress": "이메일 주소",
+    "filtersDesc": "거리, 위치 및 라이프스타일",
+    "whoYouSee": "표시할 대상",
+    "planExpires": "{date}까지 활성",
+    "pushNotifications": "푸시 알림",
+    "pushNotificationsDesc": "모든 알림 켜기 또는 끄기"
   },
   "error": {
     "title": "문제가 발생했습니다",

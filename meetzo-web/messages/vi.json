@@ -1583,7 +1583,17 @@
     "setPassword": "Đặt mật khẩu",
     "setPasswordDesc": "Dùng mật khẩu để đăng nhập mà không cần Google",
     "notifSaveFailed": "Không thể lưu tùy chọn đó. Hãy thử lại.",
-    "blockedEmpty": "Bạn chưa chặn ai."
+    "blockedEmpty": "Bạn chưa chặn ai.",
+    "planBilling": "Gói & thanh toán",
+    "discovery": "Khám phá",
+    "preferences": "Tùy chọn",
+    "data": "Dữ liệu",
+    "emailAddress": "Địa chỉ email",
+    "filtersDesc": "Khoảng cách, vị trí và lối sống",
+    "whoYouSee": "Người bạn thấy",
+    "planExpires": "Hoạt động đến {date}",
+    "pushNotifications": "Thông báo đẩy",
+    "pushNotificationsDesc": "Bật hoặc tắt mọi thông báo"
   },
   "error": {
     "title": "Đã xảy ra lỗi",

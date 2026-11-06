@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations, useLocale } from "next-intl";
-import { useRouter, usePathname, Link } from "@/i18n/navigation";
+import { useRouter, usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { routing } from "@/i18n/routing";
@@ -26,7 +26,7 @@ import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
   Heart, Star, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye, Send, Globe,
+  RotateCcw, Flag, UserX, Eye, Send, Globe, Compass, SlidersHorizontal, Database,
 } from "lucide-react";
 
 // Only the kinds the server actually sends. Boosts and promotions had switches
@@ -65,11 +65,8 @@ function RowLink({ icon: Icon, label, desc, onClick, right }: {
   icon: typeof User; label: string; desc?: string;
   onClick?: () => void; right?: React.ReactNode;
 }) {
-  return (
-    <button
-      onClick={onClick}
-      className="w-full flex items-center gap-3 py-3 px-1 border-b border-primary/5 last:border-0 text-left transition-colors hover:bg-primary/5 rounded-lg"
-    >
+  const body = (
+    <>
       <span className="w-8 h-8 shrink-0 flex items-center justify-center bg-primary/5 text-primary rounded-lg">
         <Icon size={15} />
       </span>
@@ -78,6 +75,17 @@ function RowLink({ icon: Icon, label, desc, onClick, right }: {
         {desc && <span className="block text-[10px] text-primary-muted truncate">{desc}</span>}
       </span>
       {right ?? <ChevronRight size={14} className="text-primary/30 shrink-0" />}
+    </>
+  );
+  if (!onClick) {
+    return <div className="w-full flex items-center gap-3 py-3 px-1 border-b border-primary/5 last:border-0 text-left">{body}</div>;
+  }
+  return (
+    <button
+      onClick={onClick}
+      className="w-full flex items-center gap-3 py-3 px-1 border-b border-primary/5 last:border-0 text-left transition-colors hover:bg-primary/5 rounded-lg"
+    >
+      {body}
     </button>
   );
 }
@@ -85,6 +93,7 @@ function RowLink({ icon: Icon, label, desc, onClick, right }: {
 export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("settings");
   const tn = useTranslations("nav");
+  const tf = useTranslations("filters");
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
@@ -212,6 +221,27 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     } catch {
       // A switch that stays on while the server still has the old value is a
       // lie; put it back and say why.
+      setNotifPrefs(previous);
+      setNotifError(t("notifSaveFailed"));
+    } finally {
+      setNotifSaving(false);
+    }
+  };
+
+  const allNotificationsOn = Object.keys(DEFAULT_NOTIFICATION_PREFS).every((key) => notifPrefs[key] !== false);
+
+  const toggleAllNotifications = async () => {
+    if (!user) return;
+    const next: Record<string, boolean> = { ...notifPrefs };
+    for (const key of Object.keys(DEFAULT_NOTIFICATION_PREFS)) next[key] = !allNotificationsOn;
+    const previous = notifPrefs;
+    setNotifPrefs(next);
+    setNotifSaving(true);
+    setNotifError(null);
+    try {
+      await updateProfile(user.uid, { notificationPrefs: next });
+      updateStore({ notificationPrefs: next });
+    } catch {
       setNotifPrefs(previous);
       setNotifError(t("notifSaveFailed"));
     } finally {
@@ -444,30 +474,29 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </span>
           </div>
 
-          {/* Premium banner */}
-          {isPremium ? (
-            <div className="flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 to-primary/5">
-              <span className="w-10 h-10 flex items-center justify-center bg-gradient-to-br from-amber-400 to-amber-600 text-white rounded-xl shadow-md shadow-amber-500/20">
-                <Crown size={18} />
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-primary">{t("premiumActive")}</p>
-                <p className="text-[10px] text-primary-muted truncate">{t("premiumActiveDesc")}</p>
-              </div>
-              <Link href="/premium" className="text-[10px] font-bold text-amber-600 uppercase tracking-wider shrink-0">{t("manage")}</Link>
+          {/* Plan — one row instead of two banners repeating the same pitch */}
+          <section>
+            <SectionTitle icon={Crown}>{t("planBilling")}</SectionTitle>
+            <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink
+                icon={Crown}
+                label={isPremium ? t("premiumActive") : t("freePlan")}
+                desc={
+                  isPremium
+                    ? profile?.premiumExpiresAt
+                      ? t("planExpires", { date: new Date(profile.premiumExpiresAt).toLocaleDateString(locale) })
+                      : t("premiumActiveDesc")
+                    : t("premiumUpgradeDesc")
+                }
+                onClick={() => { onClose(); router.push("/premium"); }}
+                right={
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 shrink-0">
+                    {isPremium ? t("manage") : t("upgrade")}
+                  </span>
+                }
+              />
             </div>
-          ) : (
-            <div className="flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/25">
-              <span className="w-10 h-10 flex items-center justify-center bg-white/20 rounded-xl">
-                <Crown size={18} />
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold">{t("premiumUpgrade")}</p>
-                <p className="text-[10px] text-white/80 truncate">{t("premiumUpgradeDesc")}</p>
-              </div>
-              <Link href="/premium" className="text-[10px] font-bold uppercase tracking-wider shrink-0">{t("upgrade")}</Link>
-            </div>
-          )}
+          </section>
 
           {/* Account */}
           <section>
@@ -485,23 +514,12 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                 }
                 onClick={() => { onClose(); router.push("/profile"); }}
               />
-              <RowLink icon={Languages} label={tn(`languages.${locale}`)} desc={t("language")} onClick={() => setLangOpen((o) => !o)} right={<ChevronRight size={14} className={`text-primary/30 shrink-0 transition-transform ${langOpen ? "rotate-90" : ""}`} />} />
-              {langOpen && (
-                <div className="px-1 pb-3 space-y-0.5">
-                  {routing.locales.map((code) => (
-                    <button
-                      key={code}
-                      onClick={() => switchLang(code)}
-                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition-colors ${
-                        code === locale ? "bg-primary/5 text-primary font-semibold" : "text-primary hover:bg-primary/5"
-                      }`}
-                    >
-                      <span>{tn(`languages.${code}`)}</span>
-                      {code === locale && <Check size={13} className="text-accent" strokeWidth={3} />}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <RowLink
+                icon={Mail}
+                label={t("emailAddress")}
+                desc={user?.email || undefined}
+                right={<span className="max-w-[55%] truncate text-[10px] font-medium text-primary-muted shrink-0">{user?.email || "—"}</span>}
+              />
               <RowLink
                 icon={KeyRound}
                 label={hasPasswordProvider ? t("changePassword") : t("setPassword")}
@@ -531,14 +549,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   </button>
                 </div>
               )}
-              <RowLink icon={FileDown} label={t("exportData")} onClick={() => void handleExportData()} right={
-                exporting
-                  ? <Loader2 size={14} className="animate-spin text-primary/50 shrink-0" />
-                  : exportMsg
-                    ? <span className={`text-[10px] font-medium shrink-0 ${exportMsg.ok ? "text-emerald-600" : "text-rose-600"}`}>{exportMsg.text}</span>
-                    : <ChevronRight size={14} className="text-primary/30 shrink-0" />
-              } />
-              <RowLink icon={Trash2} label={t("deleteAccount")} onClick={openDeleteFlow} />
               <RowLink
                 icon={LogOut}
                 label={t("signOut")}
@@ -552,17 +562,73 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
-          {/* Privacy */}
+          {/* Discovery */}
           <section>
-            <SectionTitle icon={EyeOff}>{t("privacy")}</SectionTitle>
+            <SectionTitle icon={Compass}>{t("discovery")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
-              <div className="flex items-center justify-between py-3 border-b border-primary/5">
+              <RowLink
+                icon={SlidersHorizontal}
+                label={tn("filters")}
+                desc={t("filtersDesc")}
+                onClick={() => {
+                  onClose();
+                  requestAnimationFrame(() => window.dispatchEvent(new Event("open-filters")));
+                }}
+              />
+              <RowLink
+                icon={Heart}
+                label={t("whoYouSee")}
+                desc={`${profile?.lookingFor === "woman" ? tf("women") : profile?.lookingFor === "man" ? tf("men") : tf("everyone")} · ${profile?.ageMin ?? 18}–${profile?.ageMax ?? 60}`}
+                onClick={() => { onClose(); router.push("/profile"); }}
+              />
+              <div className="flex items-center justify-between py-3">
                 <div className="min-w-0 pr-3">
                   <h4 className="text-xs font-semibold text-primary">{t("ghostMode")}</h4>
                   <p className="text-[10px] text-primary-muted">{t("ghostModeDesc")}</p>
                 </div>
                 <Toggle on={isIncognito} onChange={handleIncognito} />
               </div>
+            </div>
+          </section>
+
+          {/* Preferences */}
+          <section>
+            <SectionTitle icon={SlidersHorizontal}>{t("preferences")}</SectionTitle>
+            <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink icon={Languages} label={tn(`languages.${locale}`)} desc={t("language")} onClick={() => setLangOpen((o) => !o)} right={<ChevronRight size={14} className={`text-primary/30 shrink-0 transition-transform ${langOpen ? "rotate-90" : ""}`} />} />
+              {langOpen && (
+                <div className="px-1 pb-3 space-y-0.5">
+                  {routing.locales.map((code) => (
+                    <button
+                      key={code}
+                      onClick={() => switchLang(code)}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs transition-colors ${
+                        code === locale ? "bg-primary/5 text-primary font-semibold" : "text-primary hover:bg-primary/5"
+                      }`}
+                    >
+                      <span>{tn(`languages.${code}`)}</span>
+                      {code === locale && <Check size={13} className="text-accent" strokeWidth={3} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center justify-between py-3">
+                <div className="min-w-0 pr-3">
+                  <h4 className="text-xs font-semibold text-primary">{t("distanceUnits")}</h4>
+                  <p className="text-[10px] text-primary-muted">{t("distanceUnitsDesc")}</p>
+                </div>
+                <div className="flex items-center p-1 bg-gray-100 rounded-xl shrink-0">
+                  <button onClick={() => changeDistanceUnit("km")} className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${distanceUnit === "km" ? "bg-white text-primary shadow-xs" : "text-gray-500"}`}>km</button>
+                  <button onClick={() => changeDistanceUnit("mi")} className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${distanceUnit === "mi" ? "bg-white text-primary shadow-xs" : "text-gray-500"}`}>mi</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Privacy */}
+          <section>
+            <SectionTitle icon={EyeOff}>{t("privacy")}</SectionTitle>
+            <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
               <div className="flex items-center justify-between py-3 border-b border-primary/5">
                 <div className="min-w-0 pr-3">
                   <h4 className="text-xs font-semibold text-primary">{t("onlineStatus")}</h4>
@@ -576,16 +642,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <p className="text-[10px] text-primary-muted">{t("readReceiptsDesc")}</p>
                 </div>
                 <Toggle on={readReceipts} onChange={toggleReadReceipts} />
-              </div>
-              <div className="flex items-center justify-between py-3 border-b border-primary/5">
-                <div className="min-w-0 pr-3">
-                  <h4 className="text-xs font-semibold text-primary">{t("distanceUnits")}</h4>
-                  <p className="text-[10px] text-primary-muted">{t("distanceUnitsDesc")}</p>
-                </div>
-                <div className="flex items-center p-1 bg-gray-100 rounded-xl shrink-0">
-                  <button onClick={() => changeDistanceUnit("km")} className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${distanceUnit === "km" ? "bg-white text-primary shadow-xs" : "text-gray-500"}`}>km</button>
-                  <button onClick={() => changeDistanceUnit("mi")} className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${distanceUnit === "mi" ? "bg-white text-primary shadow-xs" : "text-gray-500"}`}>mi</button>
-                </div>
               </div>
             </div>
 
@@ -636,6 +692,18 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={Bell}>{t("notifications")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <div className="flex items-center justify-between py-3 border-b border-primary/5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 shrink-0 flex items-center justify-center bg-primary/5 text-primary rounded-lg">
+                    <Bell size={14} />
+                  </span>
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-semibold text-primary">{t("pushNotifications")}</h4>
+                    <p className="text-[10px] text-primary-muted">{t("pushNotificationsDesc")}</p>
+                  </div>
+                </div>
+                <Toggle on={allNotificationsOn} onChange={() => void toggleAllNotifications()} />
+              </div>
               {notificationRows.map((row, i) => (
                 <div key={row.key} className={`flex items-center justify-between py-3 ${i < notificationRows.length - 1 ? "border-b border-primary/5" : ""}`}>
                   <div className="flex items-center gap-3 min-w-0">
@@ -656,6 +724,21 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
+
+          {/* Data */}
+          <section>
+            <SectionTitle icon={Database}>{t("data")}</SectionTitle>
+            <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink icon={FileDown} label={t("exportData")} onClick={() => void handleExportData()} right={
+                exporting
+                  ? <Loader2 size={14} className="animate-spin text-primary/50 shrink-0" />
+                  : exportMsg
+                    ? <span className={`text-[10px] font-medium shrink-0 ${exportMsg.ok ? "text-emerald-600" : "text-rose-600"}`}>{exportMsg.text}</span>
+                    : <ChevronRight size={14} className="text-primary/30 shrink-0" />
+              } />
+              <RowLink icon={Trash2} label={t("deleteAccount")} onClick={openDeleteFlow} />
+            </div>
+          </section>
 
           {/* Help & Legal */}
           <section>
