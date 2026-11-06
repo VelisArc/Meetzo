@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /*/admin
+Disallow: /*/chat
+Disallow: /*/matches
+Disallow: /*/profile
+Disallow: /*/activity
+
+Sitemap: https://www.meetzo.online/sitemap.xml
