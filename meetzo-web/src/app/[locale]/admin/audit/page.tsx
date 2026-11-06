@@ -141,10 +141,10 @@ export default function AuditPage() {
             <option value="all">All actions</option>
             {(data?.actions ?? []).map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
-          <div className="flex h-9 items-center gap-1.5 rounded-lg border border-black/[0.09] bg-surface px-2.5 text-primary-muted">
+          <div className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-2.5 text-primary-muted">
             <CalendarDays size={12} className="shrink-0" />
             <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" className="h-full bg-transparent text-[13px] text-primary outline-none" />
-            <span aria-hidden className="text-primary/30">–</span>
+            <span aria-hidden className="text-slate-300">–</span>
             <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} aria-label="To date" className="h-full bg-transparent text-[13px] text-primary outline-none" />
           </div>
           <Btn size="sm" variant="secondary" onClick={() => { setQ(""); setAction("all"); setFrom(""); setTo(""); setOffset(0); }}>Reset</Btn>
@@ -161,7 +161,7 @@ export default function AuditPage() {
         ) : (
           <DataTable columns={columns} rows={data?.entries ?? []} rowKey={(row) => String(row.id)} onRowClick={setActive} density={prefs.density} />
         )}
-        <div className="border-t border-black/[0.05] p-2.5">
+        <div className="border-t border-slate-100 p-2.5">
           <Pagination total={data?.total ?? 0} limit={pageSize} offset={offset} onPage={setOffset} label="Entries" />
         </div>
       </Panel>

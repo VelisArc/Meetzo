@@ -176,7 +176,7 @@ export default function AppealsPage() {
         ) : (
           <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={(row) => { setActive(row); setReply(row.admin_reply || ""); }} density={prefs.density} />
         )}
-        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[12px] text-primary-muted">
+        <div className="border-t border-slate-100 px-3.5 py-2.5 text-[12px] text-primary-muted">
           Showing all matching appeals (up to 200). Narrow the filters for an older queue.
         </div>
       </Panel>
@@ -223,12 +223,12 @@ export default function AppealsPage() {
       >
         {active && (
           <div className="space-y-5">
-            <button type="button" onClick={() => setUserUid(active.uid)} className="rounded-lg w-full border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
+            <button type="button" onClick={() => setUserUid(active.uid)} className="rounded-lg w-full border border-slate-200/70 bg-surface p-3 text-left hover:border-slate-300">
               <p className={LABEL}>Member</p>
               <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.full_name || active.uid}</p>
               <p className="mt-0.5 text-[12px] text-primary-muted">{active.email || active.uid}</p>
             </button>
-            <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
+            <div className="rounded-lg border border-slate-200/70 bg-surface p-3.5">
               <p className={LABEL}>Reason</p>
               <p className="mt-1 text-[13px] font-semibold text-primary">{active.reason}</p>
               {active.details && <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-primary-muted">{active.details}</p>}

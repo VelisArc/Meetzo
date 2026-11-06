@@ -454,7 +454,7 @@ export default function SettingsPage() {
             <div>
               <label className={`mb-1 block ${LABEL}`}>Accent colour</label>
               <div className="flex items-center gap-2">
-                <input type="color" value={branding.accentColor} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, accentColor: e.target.value })} className="h-8 w-10 border border-black/10 bg-surface" />
+                <input type="color" value={branding.accentColor} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, accentColor: e.target.value })} className="h-8 w-10 border border-slate-200 bg-surface" />
                 <input value={branding.accentColor} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, accentColor: e.target.value })} className={inputCls} />
               </div>
             </div>
@@ -535,11 +535,11 @@ export default function SettingsPage() {
       {tab === "billing" && (
         <>
           <Panel title="Plan catalogue" icon={BadgePercent} hint="Prices are compiled into the billing server" bodyClassName="p-0">
-            <div className="divide-y divide-black/[0.04]">
+            <div className="divide-y divide-slate-100">
               {plans.map((plan) => (
                 <div key={plan.id} className="flex flex-wrap items-center gap-3 px-3.5 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-semibold text-primary">{plan.label} <span className="font-mono text-[11px] text-primary/40">{plan.id}</span></p>
+                    <p className="truncate text-[13px] font-semibold text-primary">{plan.label} <span className="font-mono text-[11px] text-slate-400">{plan.id}</span></p>
                     <p className="truncate text-[12px] text-primary-muted">{plan.features.slice(0, 2).join(" · ")}</p>
                   </div>
                   <Chip tone={plan.type === "subscription" ? "info" : "violet"}>{plan.type}</Chip>
@@ -559,7 +559,7 @@ export default function SettingsPage() {
             {coupons.length === 0 ? (
               <div className="p-3.5"><EmptyState icon={<BadgePercent size={18} />} label="No coupons" hint="Create a code to run a promotion." /></div>
             ) : (
-              <div className="divide-y divide-black/[0.04]">
+              <div className="divide-y divide-slate-100">
                 {coupons.map((coupon) => (
                   <div key={coupon.code} className="flex flex-wrap items-center gap-2.5 px-3.5 py-2.5">
                     <div className="min-w-0 flex-1">
@@ -603,7 +603,7 @@ export default function SettingsPage() {
           ) : templates.length === 0 ? (
             <div className="p-3.5"><EmptyState icon={<Mail size={18} />} label="No templates yet" hint="Create one to reuse a welcome, reminder or announcement." /></div>
           ) : (
-            <div className="divide-y divide-black/[0.04]">
+            <div className="divide-y divide-slate-100">
               {templates.map((template) => (
                 <div key={template.id} className="flex flex-wrap items-center gap-2.5 px-3.5 py-2.5">
                   <div className="min-w-0 flex-1">
@@ -690,7 +690,7 @@ export default function SettingsPage() {
                             const next = checked ? current.filter((value) => value !== type) : [...current, type];
                             setCouponDraft({ ...couponDraft, planTypes: next.length > 0 ? next : null });
                           }}
-                          className="h-3.5 w-3.5 accent-primary"
+                          className="h-3.5 w-3.5 accent-slate-900"
                         />
                         {type === "subscription" ? "Subscriptions" : "One-time packs"}
                       </label>

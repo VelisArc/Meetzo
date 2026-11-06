@@ -83,7 +83,7 @@ export default function VerificationsPage() {
           <div className="p-3.5"><EmptyState icon={<ShieldCheck size={20} />} label="Every verification is handled" hint="New identity checks will land here automatically." /></div>
         ) : (
           pending.map((profile) => (
-            <div key={profile.uid} className="flex flex-col gap-3 border-b border-black/[0.04] px-4 py-3.5 transition-colors last:border-0 hover:bg-black/[0.015] sm:flex-row sm:items-center">
+            <div key={profile.uid} className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3.5 transition-colors last:border-0 hover:bg-slate-50 sm:flex-row sm:items-center">
               <div className="flex shrink-0 items-center gap-2.5">
                 <Avatar size="lg" src={profile.verifiedPhotoUrl || profile.photos?.[0]} name={profile.fullName} ring />
                 <div className="sm:hidden">
@@ -100,7 +100,7 @@ export default function VerificationsPage() {
                 </div>
                 <p className="truncate text-[12px] text-primary-muted">{profile.email || profile.uid}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-primary-muted">
-                  <Clock size={10} className="text-primary/30" />
+                  <Clock size={10} className="text-slate-300" />
                   Requested {fmtDateTime(profile.updatedAt)}
                   {profile.verifiedPhotoUrl && <Chip tone="warn">selfie attached</Chip>}
                 </p>

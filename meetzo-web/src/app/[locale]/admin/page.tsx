@@ -185,13 +185,13 @@ export default function AdminOverviewPage() {
   return (
     <div className="space-y-3 lg:space-y-4">
       {openTotal > 0 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-700">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
             <ShieldAlert size={15} strokeWidth={2.1} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-primary">{openTotal} {openTotal === 1 ? "item is" : "items are"} waiting for a decision</p>
-            <p className="mt-0.5 truncate text-[12px] text-primary-muted">
+            <p className="text-[13px] font-semibold text-slate-900">{openTotal} {openTotal === 1 ? "item is" : "items are"} waiting for a decision</p>
+            <p className="mt-0.5 truncate text-[12px] text-slate-600">
               {queuesList.filter((q) => q.count > 0).map((q) => `${q.count} ${q.label.toLowerCase()}`).join(" · ")}
             </p>
           </div>
@@ -204,15 +204,15 @@ export default function AdminOverviewPage() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-500/15 bg-emerald-500/[0.05] px-4 py-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
             <CheckCircle2 size={15} strokeWidth={2.1} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold text-primary">Every queue is clear</p>
-            <p className="mt-0.5 text-[12px] text-primary-muted">No verifications, reports, appeals or feedback need a decision.</p>
+            <p className="text-[13px] font-semibold text-slate-900">Every queue is clear</p>
+            <p className="mt-0.5 text-[12px] text-slate-600">No verifications, reports, appeals or feedback need a decision.</p>
           </div>
-          <span className="shrink-0 text-[12px] font-medium text-primary-muted">{stats.newToday} {stats.newToday === 1 ? "signup" : "signups"} today</span>
+          <span className="shrink-0 text-[12px] font-medium text-slate-500">{stats.newToday} {stats.newToday === 1 ? "signup" : "signups"} today</span>
         </div>
       )}
 
@@ -236,30 +236,30 @@ export default function AdminOverviewPage() {
             title="Recent activity"
             icon={Activity}
             hint="Signups, reports, payments, appeals & feedback"
-            action={<span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary-muted">{feed.length}</span>}
+            action={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">{feed.length}</span>}
             bodyClassName="p-0"
           >
             {feed.length === 0 ? (
               <p className="px-4 py-12 text-center text-[13px] text-primary-muted">Nothing has happened yet — the timeline fills up as members join.</p>
             ) : (
-              <ul className="divide-y divide-black/[0.05]">
+              <ul className="divide-y divide-slate-100">
                 {feed.map((item) => (
                   <li key={item.id}>
                     <button
                       type="button"
                       onClick={() => router.push(item.href)}
-                      className="flex w-full items-start gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-black/[0.02] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:px-4"
+                      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-900 sm:px-5"
                     >
                       <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${TONE_CLASS[item.tone]}`}>
                         <item.icon size={12.5} strokeWidth={2.2} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold text-primary">{item.title}</span>
-                        {item.detail && <span className="mt-0.5 block truncate text-[12px] text-primary-muted">{item.detail}</span>}
+                        <span className="block truncate text-[13px] font-semibold text-slate-900">{item.title}</span>
+                        {item.detail && <span className="mt-0.5 block truncate text-[12px] text-slate-500">{item.detail}</span>}
                       </span>
                       <span className="shrink-0 pt-0.5 text-right">
-                        <span className="block text-[12px] font-medium tabular-nums text-primary-muted">{relTime(item.at)}</span>
-                        <span className="mt-0.5 hidden text-[11px] uppercase tracking-[0.1em] text-primary/30 sm:block">{new Date(item.at).toLocaleDateString()}</span>
+                        <span className="block text-[12px] font-medium tabular-nums text-slate-500">{relTime(item.at)}</span>
+                        <span className="mt-0.5 hidden text-[11px] uppercase tracking-[0.1em] text-slate-400 sm:block">{new Date(item.at).toLocaleDateString()}</span>
                       </span>
                     </button>
                   </li>
@@ -282,7 +282,7 @@ export default function AdminOverviewPage() {
                 key={queue.href}
                 type="button"
                 onClick={() => router.push(queue.href)}
-                className="group relative flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-black/[0.03]"
+                className="group relative flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-slate-50"
               >
                 <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${TONE_CLASS[queue.tone]}`}>
                   <queue.icon size={14} strokeWidth={2.1} />
@@ -291,8 +291,8 @@ export default function AdminOverviewPage() {
                   <span className="block truncate text-[13px] font-semibold text-primary">{queue.label}</span>
                   <span className="mt-0.5 block truncate text-[11px] text-primary-muted">{queue.count > 0 ? `${queue.count} waiting` : "All clear"}</span>
                 </span>
-                <span className={`text-[18px] font-semibold leading-none tabular-nums ${queue.count > 0 ? "text-primary" : "text-primary/25"}`}>{queue.count}</span>
-                <ChevronRight size={13} className="text-primary/25 transition-transform group-hover:translate-x-0.5 group-hover:text-primary/60" />
+                <span className={`text-[18px] font-semibold leading-none tabular-nums ${queue.count > 0 ? "text-primary" : "text-slate-300"}`}>{queue.count}</span>
+                <ChevronRight size={13} className="text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-600" />
               </button>
             ))}
           </Panel>
@@ -307,7 +307,7 @@ export default function AdminOverviewPage() {
                     key={user.uid}
                     type="button"
                     onClick={() => router.push(`/admin/users?q=${encodeURIComponent(user.uid)}`)}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-black/[0.03]"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
                   >
                     <Avatar size="sm" src={user.photos?.[0]} name={user.fullName} ring />
                     <span className="min-w-0 flex-1">
@@ -328,7 +328,7 @@ export default function AdminOverviewPage() {
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
         <Panel title="Revenue" icon={Wallet} hint="Captured payments" bodyClassName="space-y-2 p-3.5">
-          <div className="flex items-end justify-between gap-3 border-b border-black/[0.05] pb-2.5">
+          <div className="flex items-end justify-between gap-3 border-b border-slate-100 pb-2.5">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary-muted">This month</p>
               <p className="mt-1 text-[24px] font-semibold tabular-nums text-primary">{fmtMoney(stats.revenueMonth)}</p>
@@ -379,16 +379,16 @@ export default function AdminOverviewPage() {
               key={action.href}
               type="button"
               onClick={() => router.push(action.href)}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-black/[0.03]"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/[0.035] text-primary/45">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-slate-500">
                 <action.icon size={14} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-semibold text-primary">{action.label}</span>
                 <span className="block truncate text-[11px] text-primary-muted">{action.hint}</span>
               </span>
-              <ChevronRight size={12} className="shrink-0 text-primary/25" />
+              <ChevronRight size={12} className="shrink-0 text-slate-300" />
             </button>
           ))}
         </Panel>

@@ -151,7 +151,7 @@ export default function ReportsPage() {
             });
           }}
           onClick={(event) => event.stopPropagation()}
-          className="h-3.5 w-3.5 cursor-pointer accent-primary"
+          className="h-3.5 w-3.5 cursor-pointer accent-slate-900"
           aria-label="Select report"
         />
       ),
@@ -261,7 +261,7 @@ export default function ReportsPage() {
         ) : (
           <DataTable columns={columns} rows={rows} rowKey={(row) => String(row.id)} onRowClick={setActive} density={prefs.density} />
         )}
-        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[12px] text-primary-muted">
+        <div className="border-t border-slate-100 px-3.5 py-2.5 text-[12px] text-primary-muted">
           Showing all matching reports (up to 200). Narrow the filters for an older queue.
         </div>
       </Panel>
@@ -311,18 +311,18 @@ export default function ReportsPage() {
         {active && (
           <div className="space-y-5">
             <div className="grid gap-2 sm:grid-cols-2">
-              <button type="button" onClick={() => setUserUid(active.reported_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
+              <button type="button" onClick={() => setUserUid(active.reported_uid)} className="rounded-lg border border-slate-200/70 bg-surface p-3 text-left hover:border-slate-300">
                 <p className={LABEL}>Reported member</p>
                 <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.reported_name || active.reported_uid}</p>
                 <p className="mt-0.5 font-mono text-[12px] text-primary-muted">{active.reported_uid}</p>
               </button>
-              <button type="button" onClick={() => setUserUid(active.reporter_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
+              <button type="button" onClick={() => setUserUid(active.reporter_uid)} className="rounded-lg border border-slate-200/70 bg-surface p-3 text-left hover:border-slate-300">
                 <p className={LABEL}>Reported by</p>
                 <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.reporter_name || active.reporter_uid}</p>
                 <p className="mt-0.5 font-mono text-[12px] text-primary-muted">{active.reporter_uid}</p>
               </button>
             </div>
-            <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
+            <div className="rounded-lg border border-slate-200/70 bg-surface p-3.5">
               <p className={LABEL}>Reason</p>
               <p className="mt-1 text-[13px] font-semibold text-primary">{active.reason}</p>
               {active.details && <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-primary-muted">{active.details}</p>}

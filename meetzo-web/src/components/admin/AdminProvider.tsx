@@ -206,19 +206,19 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   ]);
 
   if (authLoading || role === undefined) {
-    return <div className="flex h-full items-center justify-center bg-surface-muted"><LoadingBlock label="Checking console access…" /></div>;
+    return <div className="admin-ui flex h-full items-center justify-center bg-surface-muted"><LoadingBlock label="Checking console access…" /></div>;
   }
   if (!user) return null;
 
   if (role === null) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 bg-surface-muted px-6 text-center">
-        <span className="rounded-lg flex h-16 w-16 items-center justify-center border border-black/[0.06] bg-surface text-primary/25">
+      <div className="admin-ui flex h-full flex-col items-center justify-center gap-4 bg-surface-muted px-6 text-center">
+        <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm">
           <Shield size={28} />
         </span>
         <div>
-          <h1 className="font-sans text-[20px] font-semibold tracking-tight text-primary">Access denied</h1>
-          <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-primary-muted">
+          <h1 className="font-sans text-[20px] font-semibold tracking-tight text-slate-900">Access denied</h1>
+          <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-slate-500">
             This account does not have a console role. Ask an owner to grant access, or copy your UID and share it with them.
           </p>
         </div>
@@ -235,7 +235,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
           </Btn>
           <Btn size="md" variant="ghost" onClick={() => router.push("/")}>Back to app</Btn>
         </div>
-        <p className="max-w-xs font-mono text-[12px] leading-relaxed text-primary/40">{user.uid}</p>
+        <p className="max-w-xs font-mono text-[12px] leading-relaxed text-slate-400">{user.uid}</p>
       </div>
     );
   }
@@ -245,11 +245,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   return (
     <AdminContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[120] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2">
+      <div className="admin-ui pointer-events-none fixed bottom-4 right-4 z-[120] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2">
         {toasts.map((item) => (
           <div
             key={item.id}
-            className={`admin-pop pointer-events-auto flex items-start gap-2 border px-3 py-2.5 text-[13px] font-medium shadow-lg ${
+            className={`admin-pop pointer-events-auto flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[13px] font-medium shadow-lg shadow-slate-900/[0.08] ${
               item.tone === "ok" ? TONE_CLASS.ok : item.tone === "danger" ? TONE_CLASS.danger : TONE_CLASS.info
             }`}
           >

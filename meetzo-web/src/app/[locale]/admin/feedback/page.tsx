@@ -107,7 +107,7 @@ export default function FeedbackPage() {
       ),
     },
     { key: "status", label: "Status", width: "100px", render: (row) => <StatusChip status={row.status} /> },
-    { key: "image", label: "", width: "40px", render: (row) => row.image_url ? <ImageIcon size={13} className="text-primary/40" /> : null },
+    { key: "image", label: "", width: "40px", render: (row) => row.image_url ? <ImageIcon size={13} className="text-slate-400" /> : null },
     { key: "age", label: "Received", width: "92px", render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{relTime(row.created_at)}</span> },
     {
       key: "actions",
@@ -156,7 +156,7 @@ export default function FeedbackPage() {
         ) : (
           <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={(row) => { setActive(row); setReply(row.admin_reply || ""); }} density={prefs.density} />
         )}
-        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[12px] text-primary-muted">
+        <div className="border-t border-slate-100 px-3.5 py-2.5 text-[12px] text-primary-muted">
           Showing all matching messages (up to 200). Narrow the filters for an older queue.
         </div>
       </Panel>
@@ -211,12 +211,12 @@ export default function FeedbackPage() {
       >
         {active && (
           <div className="space-y-5">
-            <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
+            <div className="rounded-lg border border-slate-200/70 bg-surface p-3.5">
               <p className={LABEL}>Message</p>
               <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-primary">{active.message}</p>
               {active.image_url && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={active.image_url} alt="Feedback attachment" className="rounded-lg mt-2 max-h-56 border border-black/[0.06] bg-surface-muted object-contain" />
+                <img src={active.image_url} alt="Feedback attachment" className="rounded-lg mt-2 max-h-56 border border-slate-200/70 bg-surface-muted object-contain" />
               )}
             </div>
             {active.admin_reply && (

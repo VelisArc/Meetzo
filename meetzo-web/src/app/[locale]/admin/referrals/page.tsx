@@ -344,7 +344,7 @@ export default function ReferralsPage() {
         ) : (
           <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={setActive} density={prefs.density} />
         )}
-        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[12px] text-primary-muted">
+        <div className="border-t border-slate-100 px-3.5 py-2.5 text-[12px] text-primary-muted">
           {overview?.stats.totalReferrals != null ? `${overview.stats.totalReferrals} invites all-time. ` : ""}
           Showing up to 200 invites per view. A held invite stays in Review until someone decides.
         </div>
@@ -387,19 +387,19 @@ export default function ReferralsPage() {
         {active && (
           <div className="space-y-5">
             <div className="grid gap-2 sm:grid-cols-2">
-              <button type="button" onClick={() => setUserUid(active.referrer_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
+              <button type="button" onClick={() => setUserUid(active.referrer_uid)} className="rounded-lg border border-slate-200/70 bg-surface p-3 text-left hover:border-slate-300">
                 <p className={LABEL}>Referrer</p>
                 <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.referrer_name || active.referrer_uid}</p>
                 <p className="mt-0.5 truncate font-mono text-[12px] text-primary-muted">{active.referrer_email || active.referrer_uid}</p>
               </button>
-              <button type="button" onClick={() => setUserUid(active.referred_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
+              <button type="button" onClick={() => setUserUid(active.referred_uid)} className="rounded-lg border border-slate-200/70 bg-surface p-3 text-left hover:border-slate-300">
                 <p className={LABEL}>Invitee</p>
                 <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.invitee_name || active.referred_uid}</p>
                 <p className="mt-0.5 truncate font-mono text-[12px] text-primary-muted">{active.invitee_email || active.referred_uid}</p>
               </button>
             </div>
 
-            <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
+            <div className="rounded-lg border border-slate-200/70 bg-surface p-3.5">
               <p className={LABEL}>Why it did not qualify</p>
               <p className="mt-1 text-[13px] font-semibold text-primary">{reasonLabel(active.reason)}</p>
               {(active.risk_flags || []).length > 0 && (

@@ -227,3 +227,54 @@
     }
   }
 }
+
+/* ────────────────────────────────────────────────────────────────────────────
+   ADMIN CONSOLE THEME
+   A clean, white, product-grade surface set for /admin. It is scoped to the
+   console wrapper so the editorial marketing site keeps its square corners,
+   warm canvas and gold accent. Tokens live here (not in @theme) so utilities
+   such as `rounded-xl` / `bg-surface` resolve differently inside the console.
+   ──────────────────────────────────────────────────────────────────────────── */
+
+html .admin-ui {
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-primary: #0f172a;
+  --color-primary-muted: #64748b;
+  --color-accent: #d4af37;
+  --color-accent-foreground: #ffffff;
+}
+
+.admin-ui {
+  color: var(--color-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Quiet scrollbars — the console is read for hours. */
+.admin-ui ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.admin-ui ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.admin-ui ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+
+.admin-ui ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: content-box;
+}

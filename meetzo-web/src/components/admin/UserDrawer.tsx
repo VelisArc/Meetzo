@@ -6,7 +6,6 @@ import { getAdminUserDetail, updateAdminUser } from "@/lib/adminApi";
 import type { AdminUserDetail } from "@/lib/database";
 import { genderLabels, lookingForLabels } from "@/types/profile";
 import {
-  Avatar,
   Chip,
   ConfirmButton,
   CopyButton,
@@ -141,7 +140,7 @@ export function UserDrawer({
           {profile?.email && (
             <a
               href={`mailto:${profile.email}`}
-              className="inline-flex items-center gap-1.5 border border-black/10 bg-surface px-2 py-1 text-[12px] font-semibold text-primary hover:border-black/25"
+              className="inline-flex items-center gap-1.5 border border-slate-200 bg-surface px-2 py-1 text-[12px] font-semibold text-primary hover:border-slate-400"
             >
               Email member
             </a>
@@ -160,7 +159,7 @@ export function UserDrawer({
             <div className="flex gap-2 overflow-x-auto pb-0.5">
               {(profile.photos || []).map((src, index) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={index} src={src} alt={`Photo ${index + 1}`} className="h-16 w-16 shrink-0 rounded-full border border-black/[0.08] bg-surface-muted object-cover" />
+                <img key={index} src={src} alt={`Photo ${index + 1}`} className="h-16 w-16 shrink-0 rounded-full border border-slate-200 bg-surface-muted object-cover" />
               ))}
               {profile.verifiedPhotoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -185,7 +184,7 @@ export function UserDrawer({
                   ["Feedback", detail.stats.feedbackCount],
                   ["Compliments", detail.stats.compliments],
                 ].map(([label, value]) => (
-                  <div key={String(label)} className="rounded-lg border border-black/[0.06] bg-surface-muted/60 px-1.5 py-2 text-center">
+                  <div key={String(label)} className="rounded-lg border border-slate-200/70 bg-surface-muted/60 px-1.5 py-2 text-center">
                     <p className="text-[14px] font-semibold leading-none tabular-nums text-primary">{String(value)}</p>
                     <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-primary-muted">{label}</p>
                   </div>
@@ -236,56 +235,56 @@ export function UserDrawer({
             <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
               <History title="Recent swipes" empty="No swipes">
                 {detail.recent.swipes.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.action} → {row.target_uid?.slice(0, 8)} · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Recent likes" empty="No likes">
                 {detail.recent.likes.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.is_super_like ? "Super like" : "Like"} from {row.from_uid?.slice(0, 8)} · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Payments" empty="No payments">
                 {detail.recent.payments.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.plan_id || row.plan_name || "plan"} · {fmtMoney(row.amount)} <StatusChip status={row.status} /> · {fmtDateTime(row.paid_at || row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Reports against" empty="No reports">
                 {detail.recent.reports.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.reason} <StatusChip status={row.status} /> · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Appeals" empty="No appeals">
                 {detail.recent.appeals.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.reason} <StatusChip status={row.status} /> · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Feedback" empty="No feedback">
                 {detail.recent.feedback.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.subject || "—"} <StatusChip status={row.status} /> · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Matches" empty="No matches">
                 {detail.recent.matches.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.users} · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Messages" empty="No messages">
                 {detail.recent.messages.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {fmtDateTime(row.timestamp)}
                   </p>
                 ))}
@@ -309,7 +308,7 @@ function History({ title, empty, children }: { title: string; empty: string; chi
   return (
     <div className="min-w-0">
       <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{title}</p>
-      {items.length > 0 ? <div className="space-y-1">{items}</div> : <p className="text-[12px] text-primary/40">{empty}</p>}
+      {items.length > 0 ? <div className="space-y-1">{items}</div> : <p className="text-[12px] text-slate-400">{empty}</p>}
     </div>
   );
 }

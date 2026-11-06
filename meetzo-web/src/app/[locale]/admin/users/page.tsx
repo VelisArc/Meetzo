@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Ban,
@@ -36,7 +36,6 @@ import {
   Segmented,
   SelectionBar,
   SkeletonList,
-  StatusChip,
   Toolbar,
   fmtDate,
   fmtDateTime,
@@ -263,7 +262,7 @@ function UsersInner() {
           checked={selected.has(row.uid)}
           onChange={() => toggleSelected(row.uid)}
           onClick={(event) => event.stopPropagation()}
-          className="h-3.5 w-3.5 cursor-pointer accent-primary"
+          className="h-3.5 w-3.5 cursor-pointer accent-slate-900"
           aria-label={`Select ${row.fullName || row.uid}`}
         />
       ),
@@ -384,12 +383,12 @@ function UsersInner() {
           <div className="flex flex-wrap items-center gap-1.5">
             <Dropdown label={<><Columns3 size={12} /> Columns</>}>
               {COLUMN_DEFS.map((column) => (
-                <label key={column.key} className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[13px] text-primary hover:bg-black/[0.04]">
+                <label key={column.key} className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[13px] text-primary hover:bg-slate-100">
                   <input
                     type="checkbox"
                     checked={visibleSet.has(column.key)}
                     onChange={() => toggleColumn(column.key)}
-                    className="h-3.5 w-3.5 accent-primary"
+                    className="h-3.5 w-3.5 accent-slate-900"
                   />
                   {column.label}
                 </label>
@@ -431,15 +430,15 @@ function UsersInner() {
           <Btn size="sm" variant="ghost" icon={<RotateCcw size={12} />} onClick={resetFilters}>Reset</Btn>
         </Toolbar>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-black/[0.05] bg-surface-muted/40 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-100 bg-surface-muted/40 px-3.5 py-2.5">
           <Segmented value={status} options={STATUS_OPTIONS} onChange={(next) => { setStatus(next); setOffset(0); }} />
           {savedViews.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary/35">Saved views</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">Saved views</span>
               {savedViews.map((view) => (
-                <span key={view.id} className="rounded-lg inline-flex items-center gap-1 border border-black/[0.08] bg-surface px-2 py-1 text-[12px] font-semibold text-primary">
-                  <button type="button" onClick={() => applyView(view.query)} className="hover:text-primary/70">{view.name}</button>
-                  <button type="button" onClick={() => deleteView(view.id)} className="text-primary/35 hover:text-rose-600" aria-label={`Delete ${view.name}`}>
+                <span key={view.id} className="rounded-lg inline-flex items-center gap-1 border border-slate-200 bg-surface px-2 py-1 text-[12px] font-semibold text-primary">
+                  <button type="button" onClick={() => applyView(view.query)} className="hover:text-slate-700">{view.name}</button>
+                  <button type="button" onClick={() => deleteView(view.id)} className="text-slate-400 hover:text-rose-600" aria-label={`Delete ${view.name}`}>
                     <X size={10} />
                   </button>
                 </span>
@@ -447,7 +446,7 @@ function UsersInner() {
             </div>
           )}
           {selected.size === 0 && rows.length > 0 && (
-            <button type="button" onClick={toggleAllVisible} className="ml-auto shrink-0 text-[12px] font-semibold text-primary/45 hover:text-primary">
+            <button type="button" onClick={toggleAllVisible} className="ml-auto shrink-0 text-[12px] font-semibold text-slate-400 hover:text-primary">
               {allVisibleSelected ? "Deselect page" : `Select all ${rows.length} on this page`}
             </button>
           )}
@@ -515,7 +514,7 @@ function UsersInner() {
           />
         )}
 
-        <div className="border-t border-black/[0.05] p-2.5">
+        <div className="border-t border-slate-100 p-2.5">
           <Pagination total={total} limit={pageSize} offset={offset} onPage={setOffset} label="Members" />
         </div>
       </Panel>

@@ -33,7 +33,6 @@ import {
   Notice,
   Panel,
   SearchInput,
-  Segmented,
   SkeletonList,
   fmtDateTime,
   inputCls,
@@ -286,7 +285,7 @@ export default function EmailPage() {
               </select>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-black/[0.05] pt-2.5">
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
               <Btn size="xs" variant="secondary" icon={<Filter size={11} />} onClick={() => void selectAllFiltered()}>Select all filtered</Btn>
               {selected.size > 0 && <Btn size="xs" variant="ghost" onClick={() => setSelected(new Set())}>Clear selection</Btn>}
               <span className="ml-auto text-[12px] text-primary-muted">{selected.size} selected · {selectedWithEmail} with email</span>
@@ -302,7 +301,7 @@ export default function EmailPage() {
                 return (
                   <label
                     key={row.uid}
-                    className={`flex cursor-pointer items-center gap-2.5 border p-2 transition-colors ${checked ? "border-primary/40 bg-primary/[0.03]" : "border-black/[0.06] bg-surface hover:border-black/20"}`}
+                    className={`flex cursor-pointer items-center gap-2.5 border p-2 transition-colors ${checked ? "border-slate-400 bg-slate-50" : "border-slate-200/70 bg-surface hover:border-slate-300"}`}
                   >
                     <input
                       type="checkbox"
@@ -314,7 +313,7 @@ export default function EmailPage() {
                           return next;
                         });
                       }}
-                      className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-primary"
+                      className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-slate-900"
                     />
                     <Avatar size="sm" src={row.photos?.[0]} name={row.fullName} />
                     <div className="min-w-0 flex-1">
@@ -324,7 +323,7 @@ export default function EmailPage() {
                         {row.verified === "verified" && <Chip tone="info">verified</Chip>}
                         {row.moderationStatus === "banned" && <Chip tone="danger">banned</Chip>}
                       </div>
-                      <p className={`truncate text-[12px] ${row.email ? "text-primary-muted" : "italic text-primary/40"}`}>{row.email || "No email on record"}</p>
+                      <p className={`truncate text-[12px] ${row.email ? "text-primary-muted" : "italic text-slate-400"}`}>{row.email || "No email on record"}</p>
                     </div>
                   </label>
                 );
@@ -378,18 +377,18 @@ export default function EmailPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
-              <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-primary/35"><Wand2 size={10} /> Variables</span>
+              <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400"><Wand2 size={10} /> Variables</span>
               {VARIABLES.map((variable) => (
-                <button key={variable} type="button" onClick={() => appendVariable(variable)} className="rounded-lg border border-black/[0.08] bg-surface-muted/60 px-1.5 py-0.5 font-mono text-[11px] text-primary-muted hover:text-primary">
+                <button key={variable} type="button" onClick={() => appendVariable(variable)} className="rounded-lg border border-slate-200 bg-surface-muted/60 px-1.5 py-0.5 font-mono text-[11px] text-primary-muted hover:text-primary">
                   {variable}
                 </button>
               ))}
             </div>
 
-            <div className="rounded-lg space-y-1 border border-black/[0.08] bg-surface-muted/60 p-3 text-[13px]">
+            <div className="rounded-lg space-y-1 border border-slate-200 bg-surface-muted/60 p-3 text-[13px]">
               <div className="flex justify-between text-primary-muted"><span>Members with email</span><strong className="tabular-nums text-primary">{selectedWithEmail}</strong></div>
               {parsedCustom.length > 0 && <div className="flex justify-between text-primary-muted"><span>Custom addresses</span><strong className="tabular-nums text-primary">{parsedCustom.length}</strong></div>}
-              <div className="flex justify-between border-t border-black/[0.08] pt-1.5 font-semibold text-primary"><span>Total private deliveries</span><span className="tabular-nums">{recipientCount}</span></div>
+              <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-primary"><span>Total private deliveries</span><span className="tabular-nums">{recipientCount}</span></div>
             </div>
 
             <Btn
@@ -408,9 +407,9 @@ export default function EmailPage() {
             <div className="space-y-1.5">
               <p className={LABEL}>Recent broadcasts</p>
               {history.length === 0 ? (
-                <p className="border border-dashed border-black/[0.12] p-2.5 text-[12px] text-primary-muted">Nothing has been sent from this console yet.</p>
+                <p className="border border-dashed border-slate-300 p-2.5 text-[12px] text-primary-muted">Nothing has been sent from this console yet.</p>
               ) : (
-                <ul className="divide-y divide-black/[0.06] border border-black/[0.08] bg-surface-muted/40">
+                <ul className="divide-y divide-slate-200/70 border border-slate-200 bg-surface-muted/40">
                   {history.map((entry) => (
                     <li key={entry.id} className="flex items-start justify-between gap-2 px-2.5 py-1.5">
                       <span className="min-w-0 flex-1">
@@ -433,7 +432,7 @@ export default function EmailPage() {
         title="Email preview"
         footer={<div className="flex justify-end"><Btn size="sm" variant="secondary" onClick={() => setPreviewOpen(false)}>Close</Btn></div>}
       >
-        <div className="border border-black/[0.06] bg-[#fff8f0] p-5">
+        <div className="border border-slate-200/70 bg-[#fff8f0] p-5">
           {branding?.logoUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={branding.logoUrl} alt="" className="mb-3 max-h-11" />
