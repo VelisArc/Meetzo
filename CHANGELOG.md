@@ -4,6 +4,30 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 📱 The app stops opening on the website's landing page
+
+`meetzo-mobile` was shipping `src/app/[locale]/welcome/page.tsx` — the full
+marketing page, hero and Play-store copy, plan cards, FAQ, footer. Three in-app
+exits pointed at it, and the one every member hits was sign-out:
+`signOutUser()` pushed `/welcome`, so leaving an account dropped a native user
+onto a page that belongs to the website. The sign-in screen offered two more
+("Back to home" and both clickable logos).
+
+- The route is gone from the app. Sign-out now lands on `/auth`, which is where
+  an account-less member actually belongs.
+- The sign-in screen's logos are branding only — inside the app there is no
+  marketing page behind them to go back to — and the "Back to home" row is
+  removed with the `ArrowLeft` icon that only existed for it.
+- The app's 404 sends its "Meetzo" link to `/{locale}` instead of
+  `/{locale}/welcome`, and `welcome` is out of `KNOWN_ROUTES`, so a stale
+  `/welcome` deep link resolves to the 404 page rather than being rewritten to a
+  route that no longer exists.
+- `meetzo.online` is untouched: the web root still opens `/[locale]/welcome`,
+  because there the landing page is the point. The `welcome` message namespace
+  also stays in both bundles — the sign-in panel reads two facts from it
+  (`ctaBody`, `heroFactOne`), and deleting the other ~85 keys per locale is a
+  separate bundle-size decision, not part of this fix.
+
 ### 🔓 A profile link now opens for the person it was sent to
 
 Both clients already rendered a public profile for a signed-out visitor

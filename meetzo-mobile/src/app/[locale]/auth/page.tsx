@@ -4,9 +4,9 @@ import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { Mail, Lock, User, Loader2, Languages, Check, X, ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, User, Loader2, Languages, Check, X, Eye, EyeOff } from "lucide-react";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
 import { openPolicy } from "@/lib/external";
@@ -459,12 +459,12 @@ export default function AuthPage() {
         </div>
 
         <div className="relative z-10 flex flex-col h-full px-10 xl:px-14 text-white">
-          {/* Logo — click to go back to welcome */}
+          {/* Logo — the app has no marketing home to go back to */}
           <div className="pt-8 pb-4">
-            <Link href="/welcome" className="flex items-center gap-3 group w-fit">
-              <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain drop-shadow-lg group-hover:scale-105 transition-transform" />
-              <span className="text-lg font-black tracking-tight group-hover:text-white/90 transition-colors">Meetzo</span>
-            </Link>
+            <div className="flex items-center gap-3 w-fit">
+              <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain drop-shadow-lg" />
+              <span className="text-lg font-black tracking-tight">Meetzo</span>
+            </div>
           </div>
 
           {/* Content */}
@@ -506,21 +506,11 @@ export default function AuthPage() {
       {/* Right Form Panel */}
       <div className="flex-1 flex flex-col px-5 py-8 lg:px-10 xl:px-16 overflow-y-auto">
         <div className="w-full max-w-[380px] mx-auto my-auto shrink-0">
-          {/* Mobile Logo — click to go back */}
-          <Link href="/welcome" className="lg:hidden mb-6 flex items-center gap-3 justify-center group">
-            <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain group-hover:scale-105 transition-transform" />
-            <span className="text-lg font-black text-gray-900 group-hover:text-gray-700 transition-colors">Meetzo</span>
-          </Link>
-
-          {/* Back button */}
-          <div className="mb-4">
-            <Link
-              href="/welcome"
-              className="inline-flex items-center gap-2 text-xs text-gray-400 hover:text-gray-700 transition-colors"
-            >
-              <ArrowLeft size={14} />
-              Back to home
-            </Link>
+          {/* Mobile logo — branding only: the app opens here, there is no
+              marketing page behind it to go back to. */}
+          <div className="lg:hidden mb-6 flex items-center gap-3 justify-center">
+            <Image src="/icon.png?v=2" alt="Meetzo" width={36} height={36} className="object-contain" />
+            <span className="text-lg font-black text-gray-900">Meetzo</span>
           </div>
 
           {/* Header */}

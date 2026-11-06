@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import Link from "next/link";
 
 const KNOWN_ROUTES = [
-  "welcome",
   "auth",
   "chat",
   "matches",
@@ -56,7 +55,7 @@ export default function NotFound() {
         Looking for Meetzo? Redirecting...
       </p>
       <Link
-        href="/en/welcome"
+        href="/en"
         prefetch={false}
         style={{
           padding: "12px 28px",
