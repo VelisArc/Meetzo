@@ -150,8 +150,13 @@ const today = new Date().toISOString().slice(0, 10);
 const href = (locale, routePath) => `${siteUrl}/${locale}${routePath}`;
 const urlBlocks = routes.flatMap((route) =>
   locales.map((locale) => {
-    const alternates = locales
-      .map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${href(l, route.path)}"/>`)
+    // x-default points a crawler at the default locale when no language
+    // matches the searcher; Next's metadata route could not express it here.
+    const alternates = [
+      ...locales.map((l) => [l, href(l, route.path)]),
+      ["x-default", href("en", route.path)],
+    ]
+      .map(([l, url]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${url}"/>`)
       .join("\n");
     return [
       "  <url>",

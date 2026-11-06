@@ -25,6 +25,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi</loc>
@@ -51,6 +52,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es</loc>
@@ -77,6 +79,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr</loc>
@@ -103,6 +106,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de</loc>
@@ -129,6 +133,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt</loc>
@@ -155,6 +160,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it</loc>
@@ -181,6 +187,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru</loc>
@@ -207,6 +214,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar</loc>
@@ -233,6 +241,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh</loc>
@@ -259,6 +268,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja</loc>
@@ -285,6 +295,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko</loc>
@@ -311,6 +322,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr</loc>
@@ -337,6 +349,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id</loc>
@@ -363,6 +376,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi</loc>
@@ -389,6 +403,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th</loc>
@@ -415,6 +430,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn</loc>
@@ -441,6 +457,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta</loc>
@@ -467,6 +484,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te</loc>
@@ -493,6 +511,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur</loc>
@@ -519,6 +538,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/welcome</loc>
@@ -545,6 +565,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/welcome</loc>
@@ -571,6 +592,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/welcome</loc>
@@ -597,6 +619,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/welcome</loc>
@@ -623,6 +646,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/welcome</loc>
@@ -649,6 +673,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/welcome</loc>
@@ -675,6 +700,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/welcome</loc>
@@ -701,6 +727,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/welcome</loc>
@@ -727,6 +754,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/welcome</loc>
@@ -753,6 +781,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/welcome</loc>
@@ -779,6 +808,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/welcome</loc>
@@ -805,6 +835,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/welcome</loc>
@@ -831,6 +862,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/welcome</loc>
@@ -857,6 +889,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/welcome</loc>
@@ -883,6 +916,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/welcome</loc>
@@ -909,6 +943,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/welcome</loc>
@@ -935,6 +970,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/welcome</loc>
@@ -961,6 +997,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/welcome</loc>
@@ -987,6 +1024,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/welcome</loc>
@@ -1013,6 +1051,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/welcome</loc>
@@ -1039,6 +1078,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/welcome"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/welcome"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/welcome"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/welcome"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/auth</loc>
@@ -1065,6 +1105,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/auth</loc>
@@ -1091,6 +1132,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/auth</loc>
@@ -1117,6 +1159,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/auth</loc>
@@ -1143,6 +1186,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/auth</loc>
@@ -1169,6 +1213,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/auth</loc>
@@ -1195,6 +1240,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/auth</loc>
@@ -1221,6 +1267,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/auth</loc>
@@ -1247,6 +1294,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/auth</loc>
@@ -1273,6 +1321,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/auth</loc>
@@ -1299,6 +1348,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/auth</loc>
@@ -1325,6 +1375,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/auth</loc>
@@ -1351,6 +1402,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/auth</loc>
@@ -1377,6 +1429,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/auth</loc>
@@ -1403,6 +1456,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/auth</loc>
@@ -1429,6 +1483,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/auth</loc>
@@ -1455,6 +1510,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/auth</loc>
@@ -1481,6 +1537,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/auth</loc>
@@ -1507,6 +1564,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/auth</loc>
@@ -1533,6 +1591,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/auth</loc>
@@ -1559,6 +1618,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/auth"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/auth"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/auth"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/auth"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/premium</loc>
@@ -1585,6 +1645,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/premium</loc>
@@ -1611,6 +1672,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/premium</loc>
@@ -1637,6 +1699,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/premium</loc>
@@ -1663,6 +1726,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/premium</loc>
@@ -1689,6 +1753,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/premium</loc>
@@ -1715,6 +1780,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/premium</loc>
@@ -1741,6 +1807,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/premium</loc>
@@ -1767,6 +1834,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/premium</loc>
@@ -1793,6 +1861,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/premium</loc>
@@ -1819,6 +1888,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/premium</loc>
@@ -1845,6 +1915,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/premium</loc>
@@ -1871,6 +1942,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/premium</loc>
@@ -1897,6 +1969,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/premium</loc>
@@ -1923,6 +1996,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/premium</loc>
@@ -1949,6 +2023,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/premium</loc>
@@ -1975,6 +2050,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/premium</loc>
@@ -2001,6 +2077,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/premium</loc>
@@ -2027,6 +2104,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/premium</loc>
@@ -2053,6 +2131,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/premium</loc>
@@ -2079,6 +2158,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/premium"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/premium"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/premium"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/premium"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/privacy</loc>
@@ -2105,6 +2185,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/privacy</loc>
@@ -2131,6 +2212,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/privacy</loc>
@@ -2157,6 +2239,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/privacy</loc>
@@ -2183,6 +2266,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/privacy</loc>
@@ -2209,6 +2293,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/privacy</loc>
@@ -2235,6 +2320,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/privacy</loc>
@@ -2261,6 +2347,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/privacy</loc>
@@ -2287,6 +2374,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/privacy</loc>
@@ -2313,6 +2401,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/privacy</loc>
@@ -2339,6 +2428,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/privacy</loc>
@@ -2365,6 +2455,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/privacy</loc>
@@ -2391,6 +2482,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/privacy</loc>
@@ -2417,6 +2509,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/privacy</loc>
@@ -2443,6 +2536,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/privacy</loc>
@@ -2469,6 +2563,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/privacy</loc>
@@ -2495,6 +2590,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/privacy</loc>
@@ -2521,6 +2617,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/privacy</loc>
@@ -2547,6 +2644,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/privacy</loc>
@@ -2573,6 +2671,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/privacy</loc>
@@ -2599,6 +2698,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/privacy"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/privacy"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/privacy"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/terms</loc>
@@ -2625,6 +2725,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/terms</loc>
@@ -2651,6 +2752,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/terms</loc>
@@ -2677,6 +2779,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/terms</loc>
@@ -2703,6 +2806,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/terms</loc>
@@ -2729,6 +2833,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/terms</loc>
@@ -2755,6 +2860,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/terms</loc>
@@ -2781,6 +2887,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/terms</loc>
@@ -2807,6 +2914,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/terms</loc>
@@ -2833,6 +2941,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/terms</loc>
@@ -2859,6 +2968,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/terms</loc>
@@ -2885,6 +2995,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/terms</loc>
@@ -2911,6 +3022,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/terms</loc>
@@ -2937,6 +3049,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/terms</loc>
@@ -2963,6 +3076,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/terms</loc>
@@ -2989,6 +3103,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/terms</loc>
@@ -3015,6 +3130,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/terms</loc>
@@ -3041,6 +3157,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/terms</loc>
@@ -3067,6 +3184,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/terms</loc>
@@ -3093,6 +3211,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/terms</loc>
@@ -3119,6 +3238,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/terms"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/terms"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/terms"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/safety</loc>
@@ -3145,6 +3265,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/safety</loc>
@@ -3171,6 +3292,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/safety</loc>
@@ -3197,6 +3319,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/safety</loc>
@@ -3223,6 +3346,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/safety</loc>
@@ -3249,6 +3373,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/safety</loc>
@@ -3275,6 +3400,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/safety</loc>
@@ -3301,6 +3427,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/safety</loc>
@@ -3327,6 +3454,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/safety</loc>
@@ -3353,6 +3481,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/safety</loc>
@@ -3379,6 +3508,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/safety</loc>
@@ -3405,6 +3535,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/safety</loc>
@@ -3431,6 +3562,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/safety</loc>
@@ -3457,6 +3589,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/safety</loc>
@@ -3483,6 +3616,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/safety</loc>
@@ -3509,6 +3643,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/safety</loc>
@@ -3535,6 +3670,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/safety</loc>
@@ -3561,6 +3697,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/safety</loc>
@@ -3587,6 +3724,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/safety</loc>
@@ -3613,6 +3751,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/safety</loc>
@@ -3639,6 +3778,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/cookies</loc>
@@ -3665,6 +3805,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/cookies</loc>
@@ -3691,6 +3832,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/cookies</loc>
@@ -3717,6 +3859,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/cookies</loc>
@@ -3743,6 +3886,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/cookies</loc>
@@ -3769,6 +3913,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/cookies</loc>
@@ -3795,6 +3940,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/cookies</loc>
@@ -3821,6 +3967,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/cookies</loc>
@@ -3847,6 +3994,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/cookies</loc>
@@ -3873,6 +4021,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/cookies</loc>
@@ -3899,6 +4048,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/cookies</loc>
@@ -3925,6 +4075,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/cookies</loc>
@@ -3951,6 +4102,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/cookies</loc>
@@ -3977,6 +4129,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/cookies</loc>
@@ -4003,6 +4156,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/cookies</loc>
@@ -4029,6 +4183,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/cookies</loc>
@@ -4055,6 +4210,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/cookies</loc>
@@ -4081,6 +4237,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/cookies</loc>
@@ -4107,6 +4264,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/cookies</loc>
@@ -4133,6 +4291,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/cookies</loc>
@@ -4159,6 +4318,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/cookies"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/cookies"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/cookies"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/cookies"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/guidelines</loc>
@@ -4185,6 +4345,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/guidelines</loc>
@@ -4211,6 +4372,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/guidelines</loc>
@@ -4237,6 +4399,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/guidelines</loc>
@@ -4263,6 +4426,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/guidelines</loc>
@@ -4289,6 +4453,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/guidelines</loc>
@@ -4315,6 +4480,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/guidelines</loc>
@@ -4341,6 +4507,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/guidelines</loc>
@@ -4367,6 +4534,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/guidelines</loc>
@@ -4393,6 +4561,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/guidelines</loc>
@@ -4419,6 +4588,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/guidelines</loc>
@@ -4445,6 +4615,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/guidelines</loc>
@@ -4471,6 +4642,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/guidelines</loc>
@@ -4497,6 +4669,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/guidelines</loc>
@@ -4523,6 +4696,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/guidelines</loc>
@@ -4549,6 +4723,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/guidelines</loc>
@@ -4575,6 +4750,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/guidelines</loc>
@@ -4601,6 +4777,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/guidelines</loc>
@@ -4627,6 +4804,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/guidelines</loc>
@@ -4653,6 +4831,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/guidelines</loc>
@@ -4679,6 +4858,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/guidelines"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/guidelines"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/guidelines"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/guidelines"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/data-deletion</loc>
@@ -4705,6 +4885,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/data-deletion</loc>
@@ -4731,6 +4912,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/data-deletion</loc>
@@ -4757,6 +4939,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/data-deletion</loc>
@@ -4783,6 +4966,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/data-deletion</loc>
@@ -4809,6 +4993,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/data-deletion</loc>
@@ -4835,6 +5020,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/data-deletion</loc>
@@ -4861,6 +5047,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/data-deletion</loc>
@@ -4887,6 +5074,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/data-deletion</loc>
@@ -4913,6 +5101,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/data-deletion</loc>
@@ -4939,6 +5128,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/data-deletion</loc>
@@ -4965,6 +5155,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/data-deletion</loc>
@@ -4991,6 +5182,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/data-deletion</loc>
@@ -5017,6 +5209,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/data-deletion</loc>
@@ -5043,6 +5236,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/data-deletion</loc>
@@ -5069,6 +5263,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/data-deletion</loc>
@@ -5095,6 +5290,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/data-deletion</loc>
@@ -5121,6 +5317,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/data-deletion</loc>
@@ -5147,6 +5344,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/data-deletion</loc>
@@ -5173,6 +5371,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/data-deletion</loc>
@@ -5199,6 +5398,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/data-deletion"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/data-deletion"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/data-deletion"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/refund</loc>
@@ -5225,6 +5425,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/refund</loc>
@@ -5251,6 +5452,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/refund</loc>
@@ -5277,6 +5479,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/refund</loc>
@@ -5303,6 +5506,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/refund</loc>
@@ -5329,6 +5533,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/refund</loc>
@@ -5355,6 +5560,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/refund</loc>
@@ -5381,6 +5587,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/refund</loc>
@@ -5407,6 +5614,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/refund</loc>
@@ -5433,6 +5641,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/refund</loc>
@@ -5459,6 +5668,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/refund</loc>
@@ -5485,6 +5695,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/refund</loc>
@@ -5511,6 +5722,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/refund</loc>
@@ -5537,6 +5749,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/refund</loc>
@@ -5563,6 +5776,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/refund</loc>
@@ -5589,6 +5803,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/refund</loc>
@@ -5615,6 +5830,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/refund</loc>
@@ -5641,6 +5857,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/refund</loc>
@@ -5667,6 +5884,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/refund</loc>
@@ -5693,6 +5911,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/refund</loc>
@@ -5719,6 +5938,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/refund"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/refund"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/refund"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/refund"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/appeal</loc>
@@ -5745,6 +5965,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/appeal</loc>
@@ -5771,6 +5992,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/appeal</loc>
@@ -5797,6 +6019,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/appeal</loc>
@@ -5823,6 +6046,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/appeal</loc>
@@ -5849,6 +6073,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/appeal</loc>
@@ -5875,6 +6100,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/appeal</loc>
@@ -5901,6 +6127,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/appeal</loc>
@@ -5927,6 +6154,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/appeal</loc>
@@ -5953,6 +6181,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/appeal</loc>
@@ -5979,6 +6208,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/appeal</loc>
@@ -6005,6 +6235,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/appeal</loc>
@@ -6031,6 +6262,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/appeal</loc>
@@ -6057,6 +6289,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/appeal</loc>
@@ -6083,6 +6316,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/appeal</loc>
@@ -6109,6 +6343,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/appeal</loc>
@@ -6135,6 +6370,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/appeal</loc>
@@ -6161,6 +6397,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/appeal</loc>
@@ -6187,6 +6424,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/appeal</loc>
@@ -6213,6 +6451,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/appeal</loc>
@@ -6239,6 +6478,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/appeal"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/appeal"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/appeal"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/appeal"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/support</loc>
@@ -6265,6 +6505,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/support</loc>
@@ -6291,6 +6532,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/support</loc>
@@ -6317,6 +6559,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/support</loc>
@@ -6343,6 +6586,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/support</loc>
@@ -6369,6 +6613,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/support</loc>
@@ -6395,6 +6640,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/support</loc>
@@ -6421,6 +6667,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/support</loc>
@@ -6447,6 +6694,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/support</loc>
@@ -6473,6 +6721,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/support</loc>
@@ -6499,6 +6748,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/support</loc>
@@ -6525,6 +6775,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/support</loc>
@@ -6551,6 +6802,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/support</loc>
@@ -6577,6 +6829,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/support</loc>
@@ -6603,6 +6856,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/support</loc>
@@ -6629,6 +6883,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/support</loc>
@@ -6655,6 +6910,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/support</loc>
@@ -6681,6 +6937,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/support</loc>
@@ -6707,6 +6964,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/support</loc>
@@ -6733,6 +6991,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/support</loc>
@@ -6759,6 +7018,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/support"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/support"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/support"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/support"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/en/child-safety</loc>
@@ -6785,6 +7045,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/hi/child-safety</loc>
@@ -6811,6 +7072,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/es/child-safety</loc>
@@ -6837,6 +7099,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/fr/child-safety</loc>
@@ -6863,6 +7126,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/de/child-safety</loc>
@@ -6889,6 +7153,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/pt/child-safety</loc>
@@ -6915,6 +7180,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/it/child-safety</loc>
@@ -6941,6 +7207,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ru/child-safety</loc>
@@ -6967,6 +7234,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ar/child-safety</loc>
@@ -6993,6 +7261,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/zh/child-safety</loc>
@@ -7019,6 +7288,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ja/child-safety</loc>
@@ -7045,6 +7315,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ko/child-safety</loc>
@@ -7071,6 +7342,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/tr/child-safety</loc>
@@ -7097,6 +7369,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/id/child-safety</loc>
@@ -7123,6 +7396,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/vi/child-safety</loc>
@@ -7149,6 +7423,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/th/child-safety</loc>
@@ -7175,6 +7450,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/bn/child-safety</loc>
@@ -7201,6 +7477,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ta/child-safety</loc>
@@ -7227,6 +7504,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/te/child-safety</loc>
@@ -7253,6 +7531,7 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
   <url>
     <loc>https://www.meetzo.online/ur/child-safety</loc>
@@ -7279,5 +7558,6 @@
     <xhtml:link rel="alternate" hreflang="ta" href="https://www.meetzo.online/ta/child-safety"/>
     <xhtml:link rel="alternate" hreflang="te" href="https://www.meetzo.online/te/child-safety"/>
     <xhtml:link rel="alternate" hreflang="ur" href="https://www.meetzo.online/ur/child-safety"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.meetzo.online/en/child-safety"/>
   </url>
 </urlset>
