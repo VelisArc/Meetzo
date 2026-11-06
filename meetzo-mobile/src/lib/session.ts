@@ -105,7 +105,22 @@ export function refreshAccessToken(): Promise<string | null> {
         body: JSON.stringify({ refreshToken }),
         credentials: "include",
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        // A rejected refresh token is not a network hiccup: the session is over
+        // (expired, revoked by a password change, or the account is gone). Drop
+        // the dead pair so every later call does not replay it, and let the
+        // provider take the person to sign-in instead of leaving them in a
+        // half-signed-in app where every screen fails with 401.
+        if (res.status === 401) {
+          clearSession();
+          try {
+            window.dispatchEvent(new CustomEvent("meetzo:auth-expired"));
+          } catch {
+            /* non-browser */
+          }
+        }
+        return null;
+      }
       const data = (await res.json()) as { accessToken?: string | null; refreshToken?: string | null };
       if (!data.accessToken) return null;
       saveSession(data);

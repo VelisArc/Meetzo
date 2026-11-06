@@ -1026,6 +1026,28 @@ export async function handleChatInternalPurge(body: { matchIds?: string[] }): Pr
   return json({ ok: true, requested: ids.length, purged });
 }
 
+/**
+ * Close every live chat socket of these accounts.
+ *
+ * A session revocation bumps `token_version`, which kills the JWT pair — but an
+ * already-open WebSocket was authorized once at handshake and never re-checked,
+ * so after a password reset, a password change or a deletion the old device
+ * kept receiving messages until it happened to reconnect.
+ */
+export function revokeLiveSessions(uids: Array<string | null | undefined>, reason = "session_revoked"): number {
+  const targets = new Set(uids.filter((uid): uid is string => typeof uid === "string" && uid.length > 0));
+  if (targets.size === 0) return 0;
+  let closed = 0;
+  for (const ws of liveSockets()) {
+    const uid = ws.attachment?.uid;
+    if (uid && targets.has(uid)) {
+      closeWs(ws, 4001, reason);
+      closed++;
+    }
+  }
+  return closed;
+}
+
 // ---------------------------------------------------------------------------
 // WebSocket server setup
 // ---------------------------------------------------------------------------

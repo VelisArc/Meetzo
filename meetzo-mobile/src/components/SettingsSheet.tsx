@@ -9,7 +9,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { routing } from "@/i18n/routing";
 import {
-  updateProfile, getBlockedUsers, unblockUser,
+  apiFetch, updateProfile, getBlockedUsers, unblockUser,
   type BlockedUser,
 } from "@/lib/database";
 
@@ -369,9 +369,11 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleteSendingCode(true);
     setDeleteError(null);
     try {
-      const res = await fetch(getApiUrl("/api/otp/send"), {
+      // Through apiFetch: this route is behind requireUser and the WebView has
+      // no session cookie, so a plain fetch went out anonymous and answered 401.
+      // apiFetch also refreshes an expired bearer token and replays once.
+      const res = await apiFetch("/api/otp/send", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: deleteEmail }),
       });
       const data = await res.json();
@@ -394,9 +396,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleteSendingCode(true);
     setDeleteError(null);
     try {
-      const res = await fetch(getApiUrl("/api/otp/verify"), {
+      const res = await apiFetch("/api/otp/verify", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: deleteEmail, code: deleteCode }),
       });
       const data = await res.json();
@@ -418,10 +419,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     try {
       // One server-side call: token verification, D1/R2 purge and the
       // Firebase auth record are handled atomically-ish by the web route.
-      const idToken = await user.getIdToken(true);
-      const res = await fetch(getApiUrl("/api/account/delete"), {
+      const res = await apiFetch("/api/account/delete", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({ email: deleteEmail, proof: deleteProof }),
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;

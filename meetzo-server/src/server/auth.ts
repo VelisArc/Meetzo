@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefreshToken } from "./jwt.js";
 import { getDB, corsHeaders, checkRateLimit } from "./env.js";
 import { recordLogin } from "./observe.js";
+import { revokeLiveSessions } from "./chat.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
 import { FirebaseNotConfigured, verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { looksLikeGoogleIdToken, verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
@@ -125,6 +126,11 @@ function issueSession(c: AppContext, profile: Record<string, any>): Response {
     picture,
     provider,
     emailVerified: true,
+    // Clients read this from `user` (the same shape `/api/auth/me` and the
+    // native Google route return). It used to sit only at the top level, so a
+    // fresh sign-in lost the fact that the account has a password and the
+    // settings screen offered "set password" instead of "change password".
+    hasPassword: Boolean(profile.password_hash),
     createdAt: profile.created_at || nowIso(),
   };
 
@@ -208,7 +214,7 @@ export const optionalUser: MiddlewareHandler<{ Variables: AppVariables }> = asyn
   if (token && token.length <= 8192) {
     const payload = await verifyAccessToken(token);
     if (payload) {
-      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
+      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver });
     }
   }
   await next();
@@ -220,7 +226,7 @@ export const cookieAuth: MiddlewareHandler<{ Variables: AppVariables }> = async 
   if (accessToken) {
     const payload = await verifyAccessToken(accessToken);
     if (payload) {
-      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
+      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver });
     }
   }
   await next();
@@ -560,6 +566,10 @@ export async function handlePasswordReset(c: AppContext): Promise<Response> {
     .bind(passwordHash, now, now, existing.uid)
     .run();
 
+  // Every other device of this account is now holding a dead token pair; drop
+  // its live chat socket too, or it keeps streaming until it reconnects.
+  revokeLiveSessions([existing.uid]);
+
   const profile = await db
     .prepare("SELECT * FROM profiles WHERE uid = ?")
     .bind(existing.uid)
@@ -629,6 +639,11 @@ export async function handlePasswordChange(c: AppContext): Promise<Response> {
     .bind(passwordHash, now, now, nextVer, user.uid)
     .run();
 
+  // Same reason as the reset path: a socket authorized before this change is
+  // still open on devices whose tokens just died. The device making the change
+  // reconnects immediately with the pair returned below.
+  revokeLiveSessions([user.uid]);
+
   const accessToken = createAccessToken({ uid: user.uid, email: user.email, ver: nextVer });
   const refreshToken = createRefreshToken(user.uid, nextVer);
   setCookie(c, "access_token", accessToken, {
@@ -659,7 +674,7 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
     if (token) {
       const payload = await verifyAccessToken(token);
       if (payload) {
-        user = { uid: payload.uid, email: payload.email, provider: payload.provider };
+        user = { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver };
       }
     }
   }
@@ -692,7 +707,7 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
   }
 
   const db = getDB();
-  const profile = await db.prepare("SELECT uid, email, full_name, photos, created_at, password_hash FROM profiles WHERE uid = ?").bind(user.uid).first<Record<string, any>>();
+  const profile = await db.prepare("SELECT uid, email, full_name, photos, created_at, password_hash, token_version FROM profiles WHERE uid = ?").bind(user.uid).first<Record<string, any>>();
 
   // The account behind this session no longer exists (deleted, or deleted and
   // re-created under a different uid). Answering 200 here kept the apps signed
@@ -702,6 +717,20 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
     deleteCookie(c, "access_token", { path: "/" });
     deleteCookie(c, "refresh_token", { path: "/" });
     return c.json({ user: null, reason: "account_not_found" }, 401, corsHeaders(origin));
+  }
+
+  // `/api/auth/me` runs on `optionalUser`, which (unlike `requireUser`) does not
+  // compare the token version. A password reset or change bumps that version to
+  // revoke every older session; without this check `/api/auth/me` kept answering
+  // 200 for that dead token, so the apps stayed "signed in" while every other
+  // request answered 401.
+  if (
+    typeof user.ver === "number" &&
+    Number(profile.token_version ?? 0) !== user.ver
+  ) {
+    deleteCookie(c, "access_token", { path: "/" });
+    deleteCookie(c, "refresh_token", { path: "/" });
+    return c.json({ user: null, reason: "session_revoked" }, 401, corsHeaders(origin));
   }
 
   let picture: string | undefined;
@@ -984,20 +1013,27 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
 }
 
 export async function handleGoogleCallback(c: AppContext): Promise<Response> {
-  const origin = c.req.header("origin");
   const code = c.req.query("code");
   const state = c.req.query("state") || "";
   const expectedState = getCookie(c, "oauth_state") || "";
 
   deleteCookie(c, "oauth_state", { path: "/" });
 
+  // This handler is reached by a top-level browser navigation, so a JSON body
+  // is a dead end for the person: they see raw `{"error":…}` and have no way
+  // back. Send every failure to the sign-in page with a code it can explain.
+  const fail = (reason: string) => {
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
+    return c.redirect(`${site}/auth?error=${encodeURIComponent(reason)}`);
+  };
+
   if (!code || !GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
-    return c.json({ error: "Invalid Google OAuth configuration or code" }, 400, corsHeaders(origin));
+    return fail("google_failed");
   }
 
   // Reject a callback that did not originate from a flow we started.
   if (!expectedState || !state || !safeEqual(state, expectedState)) {
-    return c.json({ error: "Invalid OAuth state" }, 400, corsHeaders(origin));
+    return fail("google_state");
   }
 
   try {
@@ -1016,7 +1052,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     });
 
     if (!tokenRes.ok) {
-      return c.json({ error: "Failed to exchange Google OAuth code" }, 400, corsHeaders(origin));
+      return fail("google_failed");
     }
 
     const tokenData = (await tokenRes.json()) as { access_token: string };
@@ -1025,7 +1061,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     });
 
     if (!userRes.ok) {
-      return c.json({ error: "Failed to fetch Google user profile" }, 400, corsHeaders(origin));
+      return fail("google_failed");
     }
 
     const googleUser = (await userRes.json()) as {
@@ -1042,7 +1078,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     // Google profile carrying a victim's unverified email could sign in as
     // them. Fail closed only on an explicit false (older responses omit it).
     if (googleUser.verified_email === false) {
-      return c.json({ error: "Google has not verified this email address." }, 403, corsHeaders(origin));
+      return fail("google_unverified");
     }
 
     const db = getDB();
@@ -1107,7 +1143,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     return c.redirect(process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online");
   } catch (err) {
     console.error("Google callback error:", err);
-    return c.json({ error: "OAuth processing failed" }, 500, corsHeaders(origin));
+    return fail("google_failed");
   }
 }
 

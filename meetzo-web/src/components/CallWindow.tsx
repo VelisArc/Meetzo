@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Mic, MicOff, Video, VideoOff, PhoneOff, PhoneIncoming } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import ProfileImage from "@/components/ProfileImage";
 
 
 
@@ -304,7 +305,7 @@ export default function CallWindow({
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-indigo-950 to-purple-950">
                 <div className="w-32 h-32 rounded-full overflow-hidden ring-4 ring-indigo-500/50 mb-6 shadow-2xl relative">
                   {partnerImage ? (
-                    <img src={partnerImage} alt={partnerName} className="w-full h-full object-cover" />
+                    <ProfileImage src={partnerImage} alt={partnerName} fill className="object-cover" fallbackText={partnerName} />
                   ) : (
                     <div className="w-full h-full bg-indigo-600 flex items-center justify-center text-4xl text-white font-bold">
                       {partnerName.charAt(0)}

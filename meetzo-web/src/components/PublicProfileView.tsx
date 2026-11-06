@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Image from "next/image";
+import ProfileImage from "@/components/ProfileImage";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
@@ -216,12 +216,13 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
       <div className="max-w-xl mx-auto px-4 py-4 sm:py-6">
         {/* Photo Gallery Card */}
         <div className="relative aspect-[3/4] w-full rounded-3xl overflow-hidden bg-surface-muted shadow-xl border border-black/5">
-          <Image
+          <ProfileImage
             src={currentPhoto}
             alt={profile.fullName}
             fill
             priority
             className="object-cover"
+            fallbackText={profile.fullName}
             sizes="(max-width: 640px) 100vw, 540px"
           />
 

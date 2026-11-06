@@ -120,6 +120,24 @@ export default function AuthPage() {
     return () => clearInterval(timer);
   }, [resendTimer]);
 
+  // A Google callback (or a deep link) can land here with ?error=…; without
+  // this the page looked like the sign-in button had done nothing.
+  useEffect(() => {
+    const code = searchParams.get("error");
+    if (!code) return;
+    if (code === "signups_paused") {
+      setError("New sign-ups are paused right now. Please try again later.");
+    } else if (code === "google_unverified") {
+      setError("Google has not verified this email address, so it cannot be used to sign in.");
+    } else if (code === "google_state") {
+      setError("That sign-in link expired. Please tap Continue with Google again.");
+    } else if (code === "google_failed") {
+      setError("Google sign-in could not be completed. Please try again or use email.");
+    } else {
+      setError("Sign-in could not be completed. Please try again.");
+    }
+  }, [searchParams]);
+
   const sendOtpCode = async (targetEmail: string, signup = false): Promise<boolean> => {
     try {
       const res = await fetch(getApiUrl("/api/auth/email/send"), {

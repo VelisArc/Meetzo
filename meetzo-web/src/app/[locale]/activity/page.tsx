@@ -8,6 +8,7 @@ import { getProfile, getWhoLikedMe, getSentLikes, recordSwipe, getMatches, getPr
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
+import ProfileImage from "@/components/ProfileImage";
 import { Loading } from "@/components/Loading";
 import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame, Send } from "lucide-react";
 import type { UserProfile, Like } from "@/types";
@@ -444,11 +445,14 @@ export default function ActivityPage() {
                   >
                     {/* Background Photo */}
                     {p.photos[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <ProfileImage
                         src={p.photos[0]}
                         alt={p.fullName}
-                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        fill
+                        sizes="(max-width: 640px) 50vw, 260px"
+                        className="object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        fallbackText={p.fullName}
+                        fallbackClassName="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30"
                       />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30">
@@ -503,11 +507,14 @@ export default function ActivityPage() {
                   >
                     {/* Background Photo */}
                     {p?.photos[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <ProfileImage
                         src={p.photos[0]}
                         alt={p.fullName}
-                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        fill
+                        sizes="(max-width: 640px) 50vw, 260px"
+                        className="object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        fallbackText={p.fullName}
+                        fallbackClassName="w-full h-full bg-gradient-to-br from-purple-900/40 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30"
                       />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-purple-900/40 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30">
@@ -569,11 +576,14 @@ export default function ActivityPage() {
                     }`}
                   >
                     {partner?.photos[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <ProfileImage
                         src={partner.photos[0]}
                         alt={partner.fullName}
-                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        fill
+                        sizes="(max-width: 640px) 50vw, 260px"
+                        className="object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        fallbackText={partner.fullName}
+                        fallbackClassName="w-full h-full bg-gradient-to-br from-emerald-900/40 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30"
                       />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-emerald-900/40 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30">
@@ -634,13 +644,16 @@ export default function ActivityPage() {
                   >
                     {/* Photo with blur if paywalled */}
                     {partner?.photos[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <ProfileImage
                         src={partner.photos[0]}
                         alt={partner.fullName}
-                        className={`w-full h-full object-cover object-center group-hover:scale-105 transition-all duration-500 ${
+                        fill
+                        sizes="(max-width: 640px) 50vw, 260px"
+                        className={`object-cover object-center group-hover:scale-105 transition-all duration-500 ${
                           likesLocked ? "blur-xl scale-125 brightness-90" : ""
                         }`}
+                        fallbackText={partner.fullName}
+                        fallbackClassName="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30"
                       />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center text-4xl font-bold text-white/30">

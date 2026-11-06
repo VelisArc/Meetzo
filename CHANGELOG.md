@@ -4,6 +4,89 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🖼 A photo that fails once no longer stays broken
+
+The deck showed a black card for a member whose picture was perfectly reachable.
+`OptimizedImage` treated the *first* `onerror` as permanent proof that the file
+was gone: a single dropped request on a phone network — the normal case on LTE,
+not the exception — latched the failure for the life of the card, and there was
+no retry and no second candidate. Two more defects sat behind it:
+
+- The lazy-load path observed `imgRef.current`, but the `<img>` was deliberately
+  not rendered until the image was "in view", so the observer could never attach
+  and nothing ever set the state that renders it. Any non-priority image relied
+  on the browser happening to notice.
+- `SwipeCard` only ever asked for `photos[photoIndex]`. A member whose *first*
+  upload had been deleted from storage got a black card on every visit even
+  though photos 2–6 were fine.
+
+Now: two retries per URL with backoff (a cache-busting `_meetzo_retry` parameter
+so a bad edge response cannot be replayed from cache), a 15-second watchdog for a
+request that hangs without firing load *or* error, automatic fall-through to the
+profile's other photos, `complete`-inspection for images that resolve from cache
+before React attaches `onLoad`, and a skeleton that shows the member's initial
+over a gradient instead of an empty black rectangle. The deck preloads the next
+cards' photos, so the face is in the WebView cache at the moment the swipe
+reveals it, and `ProfileImage` (avatars, chat thumbnails, message photos) got the
+same retry chain instead of a one-shot fallback.
+
+Every remaining raw `<img>` of remote media — the four activity grids, the web
+deck, the call screen's partner tile, the chat lightbox, both public profile
+pages — now goes through those components, in both clients.
+
+Google account avatars were also being served at 96 px (`…=s96-c`, the size the
+sign-in SDK asks for), stretched across a full-height card. `mapProfileRow` now
+requests `=s512-c` from the same URL, which is what the existing decks render.
+
+### 🔐 Sessions and sign-in errors agree with the server again
+
+An audit of every authentication path found four ways in which a client asked
+for something the API could not hear, and three where the API answered in a form
+the client dropped.
+
+- **Change password never worked in the app.** `/api/auth/password/change` is
+  behind `requireUser`, and the WebView has no session cookie — the request went
+  out anonymous and answered 401, which the settings sheet reported as "wrong
+  password". It now carries the bearer token, and refreshes once *only* for an
+  uncoded 401, because replaying a genuinely wrong password would just burn the
+  rate limit.
+- **Account deletion could not be confirmed from either client.** The settings
+  sheet emailed a deletion code through `/api/otp/send` and `/api/otp/verify`,
+  both of which are behind `requireUser`: the app sent no bearer token, the web
+  app sent no credentials, and the flow died at step one — on a route that the
+  DPDP Act and the store account-deletion rule make mandatory. Both clients now
+  authenticate those calls (through `apiFetch` on native, with cookies on web).
+- **`hasPassword` sat outside the `user` object** in the OTP/password sign-in
+  response, while `/api/auth/me` and the native Google route put it inside. A
+  freshly signed-in member therefore lost the fact that the account has a
+  password, and settings offered "Set password" on an account that had one.
+- **`/api/auth/me` accepted a revoked token.** It runs on `optionalUser`, which
+  never compared `token_version`, so after a password reset or change that
+  endpoint kept returning the old session while every other route 401'd: the app
+  looked signed in and nothing worked. It now refuses the dead token and clears
+  the cookies.
+- **A Google callback failure rendered JSON in the browser.** Every failure
+  branch (`invalid state`, code exchange, userinfo, unverified address) returned
+  `{"error": …}` to a top-level navigation. They now redirect to
+  `/auth?error=…`, and both sign-in screens translate those codes — as they
+  already should have for the `signups_paused` redirect that existed.
+- **A live chat socket outlived its session.** Revocation bumps
+  `token_version`, which kills the JWT pair, but the WebSocket was authorized
+  once at handshake: after a password change, reset or deletion the old device
+  kept receiving messages. Sessions revoked on the server now close those
+  sockets with code 4001.
+- **A rejected refresh token left a half-session behind.** The native client
+  kept replaying the dead access token and every screen failed with 401. The
+  pair is now dropped and the provider takes the member to sign-in (web does the
+  same via the matching event). Sign-out no longer requires the API to be
+  reachable: a failed call used to leave the member stuck inside the session
+  they had just asked to end.
+
+Verified against a scratch API with three harnesses — 19 bearer-flow checks,
+8 cookie-flow checks and 5 WebSocket checks — covering sign-up, duplicate
+sign-up, password login, password change, refresh rotation, the deletion
+confirmation chain, revocation and post-deletion sessions.
+
 ### 🧭 The console reads as one product instead of twelve screens
 
 The admin console had already moved off its form-like density, but each screen

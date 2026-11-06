@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { motion, useMotionValue, useTransform, type PanInfo } from "framer-motion";
 import { MapPin, Briefcase, CheckCircle, Crown, GraduationCap } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
+import ProfileImage from "@/components/ProfileImage";
 
 interface SwipeCardProps {
   profile: UserProfile;
@@ -25,9 +26,22 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal 
   const tc = useTranslations("common");
   const distanceUnit = useDistanceUnit();
   const [exitX, setExitX] = useState(0);
+  // A member whose first upload is gone should still show a face: the deck
+  // falls through to the next photo instead of an empty card.
+  const [brokenPhotos, setBrokenPhotos] = useState<string[]>([]);
   const constraintsRef = useRef(null);
   const isDragging = useRef(false);
   const didSwipe = useRef(false);
+
+  const photos = useMemo(
+    () => (profile.photos && profile.photos.length > 0 ? profile.photos : []),
+    [profile.photos]
+  );
+  const usablePhotos = useMemo(
+    () => photos.filter((photo) => photo && !brokenPhotos.includes(photo)),
+    [photos, brokenPhotos]
+  );
+  const deckPhoto = usablePhotos[0] || "";
 
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-300, 0, 300], [-15, 0, 15]);
@@ -38,7 +52,20 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal 
   useEffect(() => {
     didSwipe.current = false;
     setExitX(0);
+    setBrokenPhotos([]);
   }, [profile.uid, resetSignal]);
+
+  // Warm the next cards' photos while the current one is on screen, so the face
+  // is already in the browser cache when the swipe reveals it.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    photos.slice(0, 2).forEach((photo) => {
+      if (!photo || photo.startsWith("data:") || photo.startsWith("blob:")) return;
+      const preload = new Image();
+      preload.decoding = "async";
+      preload.src = photo;
+    });
+  }, [photos]);
 
   const handleDragStart = () => {
     isDragging.current = true;
@@ -81,11 +108,15 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal 
         {/* Profile Image - Full Cover */}
         <div className="absolute inset-0">
           {profile.photos[0] ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <ProfileImage
               src={profile.photos[0]}
               alt={profile.fullName}
+              fill
+              priority={isTop}
+              sizes="100vw"
               className="w-full h-full object-cover"
+              fallbackText={profile.fullName}
+              fallbackClassName="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-7xl font-bold text-primary/20"
             />
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">

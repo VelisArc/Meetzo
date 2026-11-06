@@ -18,6 +18,7 @@ import {
 import { rankCandidates, dataFloorAlpha, boostIsActive, type RankedCandidate, type ViewerProfile } from "./matchRank.js";
 import { loadProfileStats, type ProfileStats } from "./stats.js";
 import { recordEmailBroadcast } from "./observe.js";
+import { revokeLiveSessions } from "./chat.js";
 import {
   ADMIN_ROLES,
   DEFAULT_ROLE_PERMISSIONS,
@@ -108,6 +109,17 @@ function parseJsonArray(val: string | null): string[] {
 }
 
 const PROFILE_JSON_FIELDS = ["interests", "photos", "languages", "favorites"] as const;
+
+/**
+ * Google sign-in hands us the account avatar at 96 px (`=s96-c`), the size the
+ * SDK asks for in the ID token. Rendering that on a full-height deck card looks
+ * like a failed load. The same URL serves any size, so ask for a deck-sized
+ * square instead of storing/displaying the thumbnail.
+ */
+function upgradeGoogleAvatar(url: string): string {
+  if (!/^https:\/\/lh\d\.googleusercontent\.com\//i.test(url)) return url;
+  return url.replace(/=s\d+(-c)?/i, "=s512-c");
+}
 
 /** Ceiling for chat attachments (photo, voice note, short clip). */
 const MAX_CHAT_UPLOAD_BYTES = 10_000_000;
@@ -247,6 +259,7 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
   };
 
   for (const field of PROFILE_JSON_FIELDS) base[field] = parseJsonArray(row[field]);
+  base.photos = ((base.photos as string[]) || []).map(upgradeGoogleAvatar);
   for (const field of ["email", "fcmToken", "pushSubscription", "telegramId", "telegramUsername", "telegramVisible"] as const) {
     if (isOwnerOrAdmin) base[field] = row[field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)] ?? null;
   }
@@ -2309,6 +2322,9 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
   }
 
   await purgeChatThreads(erasedMatchIds);
+  // The erased person's own sockets: without this their still-open chat
+  // connection keeps receiving partner messages for the life of the process.
+  revokeLiveSessions([auth.uid], "account_deleted");
 
   return c.json({ ok: true, erasedObjects: keys.size }, 200, corsHeaders(origin));
 }

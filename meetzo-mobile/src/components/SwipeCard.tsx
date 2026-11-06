@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, forwardRef, useImperativeHandle, useCallback } from "react";
+import { useState, useRef, useEffect, useMemo, forwardRef, useImperativeHandle, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { motion, useMotionValue, useTransform, animate, type PanInfo } from "framer-motion";
 import { MapPin, Briefcase, CheckCircle, Crown, GraduationCap, Info, ChevronRight, ChevronLeft } from "lucide-react";
@@ -30,11 +30,25 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
   const tc = useTranslations("common");
   const distanceUnit = useDistanceUnit();
   const [photoIndex, setPhotoIndex] = useState(0);
+  // Photos whose bytes could not be fetched after retries. A single deleted or
+  // refused file must not leave the whole card black when the member uploaded
+  // more than one picture.
+  const [brokenPhotos, setBrokenPhotos] = useState<string[]>([]);
   const isDragging = useRef(false);
   const isExiting = useRef(false);
 
-  const photos = profile.photos && profile.photos.length > 0 ? profile.photos : [];
-  const currentPhoto = photos[photoIndex] || photos[0];
+  const photos = useMemo(
+    () => (profile.photos && profile.photos.length > 0 ? profile.photos : []),
+    [profile.photos]
+  );
+  const usablePhotos = useMemo(
+    () => photos.filter((photo) => !brokenPhotos.includes(photo)),
+    [photos, brokenPhotos]
+  );
+  const safePhotoIndex = usablePhotos.length
+    ? Math.min(photoIndex, usablePhotos.length - 1)
+    : 0;
+  const currentPhoto = usablePhotos[safePhotoIndex] || "";
 
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-300, 0, 300], [-14, 0, 14]);
@@ -46,7 +60,21 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
     isDragging.current = false;
     x.set(0);
     setPhotoIndex(0);
+    setBrokenPhotos([]);
   }, [profile.uid, resetSignal, x]);
+
+  // Warm the next cards' first photos while the current card is on screen. When
+  // a swipe reveals the next member, their face is already in the WebView cache
+  // instead of starting a cold request at exactly that moment.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    photos.slice(0, 2).forEach((photo) => {
+      if (!photo || photo.startsWith("data:") || photo.startsWith("blob:")) return;
+      const preload = new Image();
+      preload.decoding = "async";
+      preload.src = photo;
+    });
+  }, [photos]);
 
   const triggerExit = useCallback(
     (action: "like" | "pass" | "super_like") => {
@@ -102,18 +130,24 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
   const handlePrevPhoto = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isDragging.current || isExiting.current) return;
-    if (photos.length > 1) {
-      setPhotoIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1));
+    if (usablePhotos.length > 1) {
+      setPhotoIndex((prev) => (prev > 0 ? prev - 1 : usablePhotos.length - 1));
     }
   };
 
   const handleNextPhoto = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isDragging.current || isExiting.current) return;
-    if (photos.length > 1) {
-      setPhotoIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0));
+    if (usablePhotos.length > 1) {
+      setPhotoIndex((prev) => (prev < usablePhotos.length - 1 ? prev + 1 : 0));
     }
   };
+
+  const handlePhotoFailed = useCallback((failed: string) => {
+    if (!failed) return;
+    setBrokenPhotos((prev) => (prev.includes(failed) ? prev : [...prev, failed]));
+    setPhotoIndex(0);
+  }, []);
 
   const handleInfoTap = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -159,9 +193,11 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
               priority={isTop}
               sizes="100vw"
               placeholder="blur"
+              fallbackText={profile.fullName}
+              onSourceFailed={handlePhotoFailed}
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center">
+            <div className="w-full h-full bg-gradient-to-br from-zinc-800 via-[#232128] to-zinc-900 flex items-center justify-center">
               <span className="text-8xl font-bold text-white/20">{profile.fullName[0]}</span>
             </div>
           )}
@@ -173,13 +209,13 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
         {/* Top Header: Multi-Photo Segment Indicators & Swipe Stamps */}
         <div className="relative z-10 pt-3 px-3.5 sm:px-4 shrink-0">
           {/* Story-style segmented photo indicators */}
-          {photos.length > 1 && (
+          {usablePhotos.length > 1 && (
             <div className="flex items-center gap-1.5 w-full">
-              {photos.map((_, i) => (
+              {usablePhotos.map((photo, i) => (
                 <div
-                  key={i}
+                  key={photo}
                   className={`h-1 flex-1 rounded-full transition-all duration-200 ${
-                    i === photoIndex
+                    i === safePhotoIndex
                       ? "bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"
                       : "bg-white/40"
                   }`}
@@ -212,7 +248,7 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
         </div>
 
         {/* Mid-Area Left / Right Tap Zones to switch photos */}
-        {photos.length > 1 && (
+        {usablePhotos.length > 1 && (
           <div className="relative z-10 flex-1 flex">
             <div
               className="w-1/2 h-full cursor-pointer flex items-center justify-start pl-2 group"

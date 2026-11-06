@@ -19,7 +19,7 @@ import type { Match, Like, SwipeAction } from "@/types";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, "");
 
-async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
+export async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
   const method = (init.method || "GET").toUpperCase();
   const maxNetworkRetries = ["GET", "HEAD", "PUT", "DELETE"].includes(method) ? retries : 0;
 

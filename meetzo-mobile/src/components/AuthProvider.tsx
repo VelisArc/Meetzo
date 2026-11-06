@@ -15,7 +15,7 @@ import { connectSocket, disconnectSocket, getChatSocket, suspendSocket, resumeSo
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { getApiUrl } from "@/lib/api";
-import { saveSession, clearSession, getValidAccessToken, hasSession } from "@/lib/session";
+import { saveSession, clearSession, getValidAccessToken, refreshAccessToken, hasSession } from "@/lib/session";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 
@@ -519,10 +519,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     initAuth();
 
+    // A refresh token the server rejects means the session was ended elsewhere
+    // (password reset, account deletion, expiry). Both stores must be cleared,
+    // or the deck keeps polling as a ghost and every screen answers 401.
+    const onAuthExpired = () => {
+      clearSession();
+      reset();
+      setUser(null);
+      setAuthenticated(false);
+      setLoading(false);
+      router.replace("/auth");
+    };
+    window.addEventListener("meetzo:auth-expired", onAuthExpired);
+
     return () => {
       isMountedRef.current = false;
+      window.removeEventListener("meetzo:auth-expired", onAuthExpired);
     };
-  }, [setAuthenticated, setMatches, setProfile, loadUserProfileRef]);
+  }, [setAuthenticated, setMatches, setProfile, loadUserProfileRef, reset, router]);
 
   // Auth methods
   const signInWithEmail = async (email: string, signup = false) => {
@@ -707,10 +721,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await FirebaseAuthentication.signOut();
       } catch { /* best effort */ }
     }
-    await fetch(getApiUrl("/api/auth/signout"), {
-      method: "POST",
-      credentials: "include",
-    });
+    // A failed call must not trap the member in a session they asked to end:
+    // the local token pair is what this WebView actually authenticates with.
+    try {
+      await fetch(getApiUrl("/api/auth/signout"), {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      /* offline: local sign-out below is what matters */
+    }
     resetPushRegistration();
     await resetNativeIapUser().catch(() => {});
     // The password is only useful while the session that supplied it is alive.
@@ -744,15 +764,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const changePassword = async (currentPassword: string, newPassword: string) => {
-    const res = await fetch(getApiUrl("/api/auth/password/change"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ currentPassword, newPassword }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
+    // This route is behind requireUser. In the WebView the httpOnly cookie the
+    // web app relies on is never attached, so the request must carry the bearer
+    // token — without it every change failed with a bare 401.
+    let token = await getValidAccessToken();
+    const sendChange = (bearer: string) =>
+      fetch(getApiUrl("/api/auth/password/change"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        },
+        credentials: "include",
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+
+    let res = await sendChange(token);
+    let data = (await res.json().catch(() => ({}))) as {
       error?: string; code?: string; accessToken?: string; refreshToken?: string;
     };
+    // A wrong current password also answers 401, but it carries a `code`; only
+    // an uncoded 401 means the session token expired, and only that is worth a
+    // refresh + replay (a replay of a wrong password would burn the rate limit).
+    if (res.status === 401 && !data.code) {
+      const fresh = await refreshAccessToken();
+      if (fresh) {
+        token = fresh;
+        res = await sendChange(token);
+        data = (await res.json().catch(() => ({}))) as typeof data;
+      }
+    }
     if (!res.ok) {
       const err = new Error(data.error || "Couldn't change password") as Error & { code?: string };
       if (data.code === "wrong_password" || res.status === 401) err.code = "auth/wrong-password";

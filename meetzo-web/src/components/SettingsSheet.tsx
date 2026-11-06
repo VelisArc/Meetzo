@@ -355,9 +355,13 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleteSendingCode(true);
     setDeleteError(null);
     try {
+      // Both routes are behind requireUser. The API lives on its own origin,
+      // so without `credentials: "include"` the session cookie is not attached
+      // and the request answers 401 before the code is ever emailed.
       const res = await fetch(getApiUrl("/api/otp/send"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ email: deleteEmail }),
       });
       const data = await res.json();
@@ -383,6 +387,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       const res = await fetch(getApiUrl("/api/otp/verify"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ email: deleteEmail, code: deleteCode }),
       });
       const data = await res.json();
@@ -409,6 +414,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       const res = await fetch(getApiUrl("/api/account/delete"), {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        credentials: "include",
         body: JSON.stringify({ email: deleteEmail, proof: deleteProof }),
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;

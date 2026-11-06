@@ -148,6 +148,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           useAppStore.getState().setIdToken(data.accessToken);
           return data.accessToken;
         }
+      } else if (res.status === 401) {
+        // The refresh cookie was rejected: ended elsewhere or expired. Tell the
+        // provider rather than letting every screen fail with a bare 401.
+        window.dispatchEvent(new CustomEvent("meetzo:auth-expired"));
       }
     } catch {}
     return useAppStore.getState().idToken || "";
@@ -490,10 +494,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await subscription?.unsubscribe();
       } catch { /* best effort */ }
     }
-    await fetch(getApiUrl("/api/auth/signout"), {
-      method: "POST",
-      credentials: "include",
-    });
+    // Do not let an unreachable API keep the person signed in after they asked
+    // to leave; local state is cleared either way.
+    try {
+      await fetch(getApiUrl("/api/auth/signout"), {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      /* offline */
+    }
     // The password is only useful while the session that supplied it is alive.
     setSessionPassword(null);
     reset();
@@ -534,6 +544,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionPassword(newPassword);
     if (user?.uid) void syncChatKeyBackup(user.uid);
   };
+
+  // A rejected session must land on sign-in, not leave a signed-out-looking
+  // shell where every request answers 401.
+  useEffect(() => {
+    const onAuthExpired = () => {
+      void fetch(getApiUrl("/api/auth/signout"), {
+        method: "POST",
+        credentials: "include",
+      }).catch(() => {});
+      setSessionPassword(null);
+      reset();
+      setUser(null);
+      setAuthenticated(false);
+      router.replace("/auth");
+    };
+    window.addEventListener("meetzo:auth-expired", onAuthExpired);
+    return () => window.removeEventListener("meetzo:auth-expired", onAuthExpired);
+  }, [reset, router, setAuthenticated]);
 
   return (
     <AuthContext.Provider

@@ -6,7 +6,9 @@ import { safeEqual } from "../shared/common.js";
 
 /** Variables shared by every Hono route in this server. */
 export interface AppVariables {
-  user?: { uid: string; email?: string; provider?: string };
+  /** `ver` is the token version the access token was minted with. Routes that
+   *  authenticate outside `requireUser` need it to notice a revoked session. */
+  user?: { uid: string; email?: string; provider?: string; ver?: number };
   INTERNAL_SECRET?: string;
 }
 

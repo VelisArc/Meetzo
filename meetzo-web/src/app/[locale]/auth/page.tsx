@@ -90,6 +90,25 @@ export default function AuthPage() {
     return () => clearInterval(timer);
   }, [resendTimer]);
 
+  // The Google callback redirects here with ?error=… when it cannot finish the
+  // sign-in. Nothing used to read it, so the page looked like the button had
+  // done nothing at all.
+  useEffect(() => {
+    const code = searchParams.get("error");
+    if (!code) return;
+    if (code === "signups_paused") {
+      setError("New sign-ups are paused right now. Please try again later.");
+    } else if (code === "google_unverified") {
+      setError("Google has not verified this email address, so it cannot be used to sign in.");
+    } else if (code === "google_state") {
+      setError("That sign-in link expired. Please tap Continue with Google again.");
+    } else if (code === "google_failed") {
+      setError("Google sign-in could not be completed. Please try again or use email.");
+    } else {
+      setError("Sign-in could not be completed. Please try again.");
+    }
+  }, [searchParams]);
+
   // Post-auth destination: honor ?returnUrl= (set by the discover page and the
   // public profile card for a shared-profile deep link) so signing in resumes
   // exactly where the visitor was headed instead of dropping them on the deck.

@@ -2083,11 +2083,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 className="relative max-w-full max-h-full flex items-center justify-center"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <ProfileImage
                   src={fullScreenImage.url}
                   alt={fullScreenImage.caption || "Full screen photo"}
-                   className="block max-h-full max-w-full object-contain rounded-xl shadow-2xl"
+                  width={1200}
+                  height={900}
+                  fallbackText={fullScreenImage.senderName || "Photo"}
+                  className="block max-h-full max-w-full object-contain rounded-xl shadow-2xl"
                 />
               </motion.div>
             </div>
