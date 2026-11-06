@@ -75,6 +75,23 @@ forbidden ones present and nothing the public view renders missing; `POST` witho
 session → 401; `/api/profile/e2ee-key-backup?uid=…` → 401; `GET` without `uid` → 401;
 unknown uid → 404; the 62nd read in an hour → 429.
 
+### 👤 The member profile reads like a product page
+
+The editor was an editorial collage: serif headings, sharp borders next to
+rounded cards, 9–10px labels and a rainbow completeness bar.
+
+- One surface language in both clients: a 26px sans title, rounded cards with a
+  single hairline border, one accent for status and a 12.5–14px reading scale.
+- The header keeps Snooze, Share and Edit in one quiet row. Identity,
+  looking-for, details, bio, favourites, interests and prompts follow in a
+  fixed 340px rail plus content column instead of a mixed collage.
+- The strength meter is a flat bar with the score inline; verification,
+  incognito, daily likes and the invite card share the same rhythm.
+- Editing uses bordered fields, pill selectors for gender, looking-for,
+  favourites and interests, and language/country pickers that match the filter
+  sheet. The mobile copy keeps its full-bleed cover photo and bottom-bar
+  clearance.
+
 ### 🛠 The admin console loses its form-like density
 
 The console was built out of sharp bordered boxes, serif headings and 8–11px
