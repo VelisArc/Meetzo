@@ -355,16 +355,24 @@ Already done through the Firebase Management API (no console click needed):
   `Firebase projects: meetzo-exclusive` on boot (`GET /internal/config` with
   `x-internal-secret` reports it too)
 
-Still only possible in the console, and required before a release build:
+Two steps had to happen in the console, and both are now done:
 
 1. **Authentication → Sign-in method → Google → Enable.** No service account can
-   do this: the Identity Platform API answers 404 for it.
-2. **Project settings → Your Android app → add SHA-1 and SHA-256** of the Play
-   App Signing certificate (Play Console → Release → Setup → App integrity),
-   otherwise Google sign-in fails on the store build even with the provider on.
-3. Existing installs keep `meetzo-21573` tokens until they update; put that
-   project's service account into `FIREBASE_SERVICE_ACCOUNT_EXTRA` so their
-   Google sign-in and notifications keep working in the meantime.
+   do this: the Identity Platform API answers 404 for it. The provider now reads
+   as enabled, and its web client id is the same `default_web_client_id` the app
+   uses.
+2. **Project settings → Your Android app → SHA-1 and SHA-256.** Three SHA-1
+   certificates and their SHA-256 pairs are registered against
+   `online.meetzo.app`; a release built with a key that is not in that list still
+   fails with `DEVELOPER_ERROR`/`NoCredentialException`.
+
+`google-services.json` was re-downloaded after the fingerprints were added — the
+previously committed copy still contained only the web client, without the
+Android OAuth clients Credential Manager needs.
+
+Existing installs keep `meetzo-21573` tokens until they update; put that project's
+service account into `FIREBASE_SERVICE_ACCOUNT_EXTRA` so their Google sign-in and
+notifications keep working in the meantime.
 
 ## Step 7: RevenueCat (Play Store / App Store purchases)
 

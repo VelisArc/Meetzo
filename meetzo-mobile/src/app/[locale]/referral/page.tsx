@@ -6,7 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import {
-  ArrowLeft, Check, Copy, Crown, Gift, Share2, ShieldCheck, Sparkles, UserPlus,
+  ArrowLeft, Check, Copy, Crown, Share2, ShieldCheck, Sparkles, UserPlus,
 } from "lucide-react";
 import { Loading } from "@/components/Loading";
 import {

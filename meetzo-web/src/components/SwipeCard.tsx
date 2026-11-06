@@ -23,7 +23,6 @@ interface SwipeCardProps {
 
 export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal = 0 }: SwipeCardProps) {
   const t = useTranslations("discover");
-  const tc = useTranslations("common");
   const distanceUnit = useDistanceUnit();
   const [exitX, setExitX] = useState(0);
   // A member whose first upload is gone should still show a face: the deck
@@ -91,6 +90,13 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal 
     }
   };
 
+  // A photo that exhausted its retries is dropped from the deck so the next one
+  // can render; when every photo is gone the gradient placeholder takes over.
+  const handlePhotoFailed = () => {
+    if (!deckPhoto) return;
+    setBrokenPhotos((prev) => (prev.includes(deckPhoto) ? prev : [...prev, deckPhoto]));
+  };
+
   return (
     <motion.div
       ref={constraintsRef}
@@ -107,9 +113,9 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal 
       <div className="relative h-full w-full overflow-hidden bg-surface rounded-3xl shadow-2xl shadow-primary/10">
         {/* Profile Image - Full Cover */}
         <div className="absolute inset-0">
-          {profile.photos[0] ? (
+          {deckPhoto ? (
             <ProfileImage
-              src={profile.photos[0]}
+              src={deckPhoto}
               alt={profile.fullName}
               fill
               priority={isTop}
@@ -117,6 +123,7 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal 
               className="w-full h-full object-cover"
               fallbackText={profile.fullName}
               fallbackClassName="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center text-7xl font-bold text-primary/20"
+              onFinalError={handlePhotoFailed}
             />
           ) : (
             <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">

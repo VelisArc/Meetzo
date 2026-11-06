@@ -108,6 +108,13 @@ the client dropped.
   same via the matching event). Sign-out no longer requires the API to be
   reachable: a failed call used to leave the member stuck inside the session
   they had just asked to end.
+- **Native Google sign-in could die before the account picker appeared.** The
+  Android plugin (7.5.0) asks Credential Manager for an ID token through
+  `GetGoogleIdOption`; some devices answer `NoCredentialException` without ever
+  showing an account. The app now retries once with the classic GoogleSignIn
+  activity, maps that flow's 12501/12500/12502 status codes, and the committed
+  `google-services.json` was re-downloaded with the three registered Android
+  OAuth clients — the checked-in file still carried only the web client.
 
 Verified against a scratch API with three harnesses — 19 bearer-flow checks,
 8 cookie-flow checks and 5 WebSocket checks — covering sign-up, duplicate

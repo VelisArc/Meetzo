@@ -199,7 +199,7 @@ export default function ActivityPage() {
     }
     setAcceptingUid(null);
     setSelectedProfile(null);
-  }, [user, acceptingUid, likedUids, myProfile, updateStoreProfile, setMatches]);
+  }, [user, acceptingUid, likedUids, updateStoreProfile, setMatches]);
 
   const handlePass = useCallback(async (profile: UserProfile) => {
     if (!user) return;

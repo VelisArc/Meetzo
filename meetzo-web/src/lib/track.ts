@@ -30,7 +30,7 @@ const FLUSH_AT = 12;
 const FLUSH_MS = 8_000;
 const MAX_QUEUE = 120;
 
-let queue: QueuedEvent[] = [];
+const queue: QueuedEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let lifecycleInstalled = false;
 

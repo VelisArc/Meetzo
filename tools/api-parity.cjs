@@ -194,7 +194,14 @@ const MACHINE = (r) =>
   r.endsWith("/webhook") ||
   r === "/api/health" ||
   /^\/api\/auth\/[^/]+\/callback$/.test(r);
-const dead = orphan.filter((r) => !MACHINE(r));
+// Routes kept for clients shipped before the canonical endpoint existed. They
+// still have to work (old APKs and cached bundles call them), so they are not
+// "dead" even though current sources no longer mention them.
+const BACKWARD_COMPAT = new Set([
+  "/api/messages/read", // alias of POST /api/match/:id/read
+  "/api/login-log", // device-label refinement for pre-2.24 clients
+]);
+const dead = orphan.filter((r) => !MACHINE(r) && !BACKWARD_COMPAT.has(r));
 const machine = orphan.filter(MACHINE);
 if (dead.length) console.log(`\nUNCONSUMED SERVER ROUTES — no client can reach these:\n${dead.sort().join("\n")}`);
 else console.log("\nEvery non-machine server route has a client caller.");

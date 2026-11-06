@@ -1,9 +1,9 @@
 const fs = require("fs");
 const path = require("path");
 
-// Usage: node tools/i18n-audit.js [projectRoot]
-// Defaults to ./meetzo and reads <projectRoot>/messages.
-const root = process.argv[2] || path.join(__dirname, "..", "meetzo");
+// Usage: node tools/i18n-audit.js [projectRoot] [msgDir]
+// Defaults to ./meetzo-web. Pass meetzo-mobile as projectRoot to audit the app.
+const root = process.argv[2] || path.join(__dirname, "..", "meetzo-web");
 const msgDir = process.argv[3] || path.join(root, "messages");
 
 const flat = (o, p = "") =>
@@ -38,6 +38,9 @@ for (const f of files) {
       "g"
     );
     for (const m of src.matchAll(re)) {
+      // Template-interpolated keys (`appeal.reason.${r}`) cannot be resolved
+      // statically; the runtime values are covered by the locale parity check.
+      if (m[1].includes("${")) continue;
       const key = ns ? ns + "." + m[1] : m[1];
       if (!all.has(key)) issues.push({ file: path.relative(root, f), ns, key });
     }

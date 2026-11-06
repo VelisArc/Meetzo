@@ -14,6 +14,30 @@
       },
       "oauth_client": [
         {
+          "client_id": "167471672911-l023d99gsdkoo03gt9fb5m8tt5tnhtk8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "online.meetzo.app",
+            "certificate_hash": "3b7ccf0934a4b68df9821c9fbac0cebcd9e9e4c8"
+          }
+        },
+        {
+          "client_id": "167471672911-uq00fc39bc2vugo0dr6gerr36baqck3r.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "online.meetzo.app",
+            "certificate_hash": "724a7ad9e74e9a9ee40a9ced6d6b65fcdf812c27"
+          }
+        },
+        {
+          "client_id": "167471672911-vjumg932bqqgtks2d4st0jjr5sgv8moe.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "online.meetzo.app",
+            "certificate_hash": "d2ce0f90267ee22390089f61d4b85c09a8420363"
+          }
+        },
+        {
           "client_id": "167471672911-qr8dbscil08svl7adg8v9eb1coietocq.apps.googleusercontent.com",
           "client_type": 3
         }

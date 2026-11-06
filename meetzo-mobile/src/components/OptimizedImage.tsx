@@ -66,15 +66,15 @@ export default function OptimizedImage({
   onFinalError,
   fallbackText,
 }: OptimizedImageProps) {
+  // Join the fallbacks so an inline `.filter()` from a caller does not restart
+  // the retry chain on every render.
+  const fallbackKey = fallbackSrcs.join("\u0000");
   const sources = useMemo(() => {
-    const list = [src, ...fallbackSrcs].filter(
+    const list = [src, ...fallbackKey.split("\u0000")].filter(
       (value): value is string => typeof value === "string" && value.length > 0
     );
     return Array.from(new Set(list));
-    // Join the fallbacks so an inline `.filter()` from a caller does not restart
-    // the retry chain on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, fallbackSrcs.join("\u0000")]);
+  }, [src, fallbackKey]);
   const sourceKey = sources.join("\u0000");
 
   const [status, setStatus] = useState<"loading" | "loaded" | "failed">("loading");

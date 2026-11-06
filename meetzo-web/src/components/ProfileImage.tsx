@@ -16,6 +16,8 @@ interface ProfileImageProps {
   fallbackClassName?: string;
   priority?: boolean;
   sizes?: string;
+  /** Called once every retry has failed, so the parent can try another photo. */
+  onFinalError?: () => void;
 }
 
 /** A dropped request on a phone network is common; the old component treated
@@ -46,6 +48,7 @@ export default function ProfileImage({
   fallbackClassName,
   priority = false,
   sizes,
+  onFinalError,
 }: ProfileImageProps) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -88,6 +91,7 @@ export default function ProfileImage({
       return;
     }
     setFailed(true);
+    onFinalError?.();
   };
 
   return fill ? (

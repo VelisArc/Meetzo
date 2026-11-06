@@ -27,7 +27,6 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
   ref
 ) {
   const t = useTranslations("discover");
-  const tc = useTranslations("common");
   const distanceUnit = useDistanceUnit();
   const [photoIndex, setPhotoIndex] = useState(0);
   // Photos whose bytes could not be fetched after retries. A single deleted or

@@ -13,4 +13,12 @@ ext {
     androidxJunitVersion = '1.2.1'
     androidxEspressoCoreVersion = '3.6.1'
     cordovaAndroidVersion = '10.1.1'
+    // @capacitor-firebase/authentication only compiles its Google classes
+    // against play-services-auth/credentials unless this is true. Firebase Auth
+    // happens to pull them transitively today, but the plugin docs require the
+    // flag, and 1.2.0-rc01 predates the Credential Manager fixes (1.3.0) for
+    // devices on older Play Services.
+    rgcfaIncludeGoogle = true
+    androidxCredentialsVersion = '1.3.0'
+    androidxCredentialsPlayServicesAuthVersion = '1.3.0'
 }

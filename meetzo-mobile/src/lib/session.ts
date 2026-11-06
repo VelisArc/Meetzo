@@ -12,13 +12,26 @@ import { useAppStore } from "./store";
 // native client keeps them here and sends `Authorization: Bearer`.
 // ---------------------------------------------------------------------------
 
-const ACCESS_KEY = "meetzo.acce…oken";
-const REFRESH_KEY = "meetzo.refre…oken";
+// The original constants contained a literal U+2026 ellipsis ("meetzo.acce…oken")
+// instead of the full names, so every install stored its session under a
+// corrupted-looking key. Rename them, but migrate the old value on first read
+// rather than silently signing everyone out.
+const ACCESS_KEY = "meetzo.accessToken";
+const REFRESH_KEY = "meetzo.refreshToken";
+const LEGACY_ACCESS_KEY = "meetzo.acce\u2026oken";
+const LEGACY_REFRESH_KEY = "meetzo.refre\u2026oken";
 
-function read(key: string): string | null {
+function read(key: string, legacyKey?: string): string | null {
   try {
     if (typeof window === "undefined") return null;
-    return window.localStorage.getItem(key);
+    const value = window.localStorage.getItem(key);
+    if (value !== null) return value;
+    if (!legacyKey) return null;
+    const legacy = window.localStorage.getItem(legacyKey);
+    if (legacy === null) return null;
+    window.localStorage.setItem(key, legacy);
+    window.localStorage.removeItem(legacyKey);
+    return legacy;
   } catch {
     return null;
   }
@@ -43,15 +56,15 @@ function remove(key: string): void {
 }
 
 export function getAccessToken(): string | null {
-  return read(ACCESS_KEY);
+  return read(ACCESS_KEY, LEGACY_ACCESS_KEY);
 }
 
 export function getRefreshToken(): string | null {
-  return read(REFRESH_KEY);
+  return read(REFRESH_KEY, LEGACY_REFRESH_KEY);
 }
 
 export function hasSession(): boolean {
-  return Boolean(read(ACCESS_KEY) || read(REFRESH_KEY));
+  return Boolean(getAccessToken() || getRefreshToken());
 }
 
 /** Persists a token pair and mirrors the access token into the app store. */
@@ -64,6 +77,8 @@ export function saveSession(tokens: { accessToken?: string | null; refreshToken?
 export function clearSession(): void {
   remove(ACCESS_KEY);
   remove(REFRESH_KEY);
+  remove(LEGACY_ACCESS_KEY);
+  remove(LEGACY_REFRESH_KEY);
   useAppStore.getState().setIdToken(null);
 }
 
@@ -80,7 +95,7 @@ function tokenExpiresAt(token: string): number | null {
 
 /** True while the stored access token still has >30s of life. */
 export function isAccessTokenFresh(): boolean {
-  const token = read(ACCESS_KEY);
+  const token = read(ACCESS_KEY, LEGACY_ACCESS_KEY);
   if (!token) return false;
   const exp = tokenExpiresAt(token);
   return exp === null || exp - Date.now() > 30_000;
@@ -93,7 +108,7 @@ export function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
 
   refreshInFlight = (async () => {
-    const refreshToken = read(REFRESH_KEY);
+    const refreshToken = read(REFRESH_KEY, LEGACY_REFRESH_KEY);
     if (!refreshToken) return null;
     try {
       const res = await fetch(getApiUrl("/api/auth/token"), {
@@ -137,7 +152,7 @@ export function refreshAccessToken(): Promise<string | null> {
 
 /** Access token for the next request, refreshed when it expired. */
 export async function getValidAccessToken(): Promise<string> {
-  const current = read(ACCESS_KEY);
+  const current = read(ACCESS_KEY, LEGACY_ACCESS_KEY);
   if (current && isAccessTokenFresh()) return current;
   const refreshed = await refreshAccessToken();
   return refreshed || current || "";

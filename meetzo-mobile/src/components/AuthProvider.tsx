@@ -74,21 +74,37 @@ function formatAuthUser(u: AuthUserInput | null | undefined): AuthUser | null {
 // console needs one setting". `@capacitor-firebase/authentication` rethrows the
 // Firebase/PlayServices error untouched, so the code can arrive as
 // `auth/api-not-enabled`, as `API_NOT_AVAILABLE`, or as a bare status number
-// from GoogleApiAvailability. Normalise first, then match on content.
-export function nativeGoogleSignInError(err: unknown): string {
-  // The plugin does not settle on one error shape: a Capacitor rejection carries
-  // `code`/`message`, the Play-services OAuth layer fills `errorMessage` and
-  // `exception`, and some paths only set `localizedMessage`. Read them all, or
-  // every real cause collapses into the same useless fallback.
+// from GoogleApiAvailability. The plugin also does not settle on one error
+// shape: a Capacitor rejection carries `code`/`message`, the Play-services OAuth
+// layer fills `errorMessage` and `exception`, and some paths only set
+// `localizedMessage`. Read them all, or every real cause collapses into the
+// same useless fallback.
+function nativeGoogleErrorText(err: unknown): string {
   const raw = err as Record<string, unknown> | null;
-  const parts = [raw?.code, raw?.message, raw?.errorMessage, raw?.exception, raw?.localizedMessage]
+  return [raw?.code, raw?.message, raw?.errorMessage, raw?.exception, raw?.localizedMessage]
     .map((v) => String(v ?? ""))
     .join(" ");
-  const code = String(raw?.code ?? "").toLowerCase().replace(/^auth\//, "").replace(/-/g, "_");
-  const text = parts.toLowerCase();
+}
 
-  if (/(cancel|dismiss|popup_closed|user_closed)/.test(text)) return "Google sign-in was cancelled.";
-  if (/(not registered to use oauth|not registered|sha-1|fingerprint|development_error|client_authentication_failed)/.test(text))
+export function nativeGoogleSignInError(err: unknown): string {
+  const raw = err as Record<string, unknown> | null;
+  const code = String(raw?.code ?? "").toLowerCase().replace(/^auth\//, "").replace(/-/g, "_");
+  const text = nativeGoogleErrorText(err).toLowerCase();
+  // `ApiException` can carry the Play-services status as the whole message
+  // ("10", "10: ") instead of a named error.
+  const developerErrorStatus =
+    String(raw?.code ?? "").trim() === "10" || /^\s*10\s*:?\s*$/.test(String(raw?.message ?? ""));
+
+  // The classic GoogleSignIn activity reports cancellation as status 12501,
+  // while Credential Manager uses a message. Neither may include the word
+  // "cancel", so match the status code too.
+  if (/(cancel|dismiss|popup_closed|user_closed|\b12501\b)/.test(text)) return "Google sign-in was cancelled.";
+  // `ApiException` status 10 is DEVELOPER_ERROR: the package/SHA-1 pair is not
+  // registered for this OAuth client. Match `10:` rather than a bare `10` so a
+  // "try again in 10 seconds" message is not mistaken for a signing-key error.
+  // "development_error" is kept because older Play Services releases spelled it
+  // that way.
+  if (developerErrorStatus || /(not registered to use oauth|not registered|sha-1|fingerprint|developer_error|development_error|client_authentication_failed|(^|\s)10:)/.test(text))
     return "This build's signing key is not registered with Google: add its SHA-1 in Firebase → Project settings → Your apps → Add fingerprint, then re-download google-services.json and rebuild.";
   if (/(api_not_enabled|operation_not_allowed|not_configured|invalid_api_key|configuration_not_found)/.test(text))
     return "Google sign-in is switched off in this build's Firebase project. Enable it under Authentication → Sign-in method → Google.";
@@ -98,8 +114,12 @@ export function nativeGoogleSignInError(err: unknown): string {
     return "No connection to Google right now. Check the network and try again.";
   if (/(play_services|service_missing|service_version_outdated|signature_mismatch)/.test(text))
     return "Google Play services is missing or out of date on this device.";
-  if (/(no credentials|no_credential)/.test(text))
+  // `NoCredentialException`, `No credentials available` and the code
+  // `NO_CREDENTIALS` all collapse to the same condition.
+  if (/no[\s_-]?credentials?/.test(text))
     return "Google didn't return an account. Tap Continue with Google and pick an account again, or use email and password.";
+  if (/\b12500\b/.test(text)) return "Google sign-in failed. Please try again.";
+  if (/\b12502\b/.test(text)) return "Another Google sign-in is already in progress. Finish it and try again.";
   if (/too_many_requests/.test(text)) return "Too many attempts. Wait a minute and try again.";
   if (/account_exists_with_different_credential/.test(text))
     return "That Google account already has an account with a different sign-in method. Use your email and password.";
@@ -108,6 +128,16 @@ export function nativeGoogleSignInError(err: unknown): string {
   // Unmapped: keep the code visible — a device-only failure is otherwise
   // impossible to diagnose from a screenshot.
   return `Google sign-in failed${code ? ` (${code})` : ""}. You can use your email and password instead.`;
+}
+
+// `@capacitor-firebase/authentication` 7.x asks Credential Manager for a Google
+// ID token (`GetGoogleIdOption`). On some devices that request returns
+// `NoCredentialException: No credentials available` without ever showing the
+// account picker. Upstream fixed it in 8.5.1 by switching to the
+// Sign-in-with-Google button flow; until this app moves to Capacitor 8, the
+// classic GoogleSignIn activity is a working fallback on the same device.
+export function isMissingGoogleCredentialError(err: unknown): boolean {
+  return /no[\s_-]?credentials?/.test(nativeGoogleErrorText(err).toLowerCase());
 }
 
 interface AuthContextType {
@@ -238,7 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("resume", resume);
       if (cleanupAppListener) cleanupAppListener();
     };
-  }, [user]);
+  }, [user, router]);
 
   // Global real-time message listener
   useEffect(() => {
@@ -650,7 +680,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let result: Awaited<ReturnType<typeof FirebaseAuthentication.signInWithGoogle>>;
     try {
-      result = await FirebaseAuthentication.signInWithGoogle();
+      try {
+        result = await FirebaseAuthentication.signInWithGoogle();
+      } catch (err) {
+        // Credential Manager can fail before showing any UI. Retry once with
+        // the classic GoogleSignIn activity, which opens the account picker
+        // through a different Play-services path. Only Android has the option;
+        // on iOS the same error is a genuine failure.
+        if (Capacitor.getPlatform() !== "android" || !isMissingGoogleCredentialError(err)) {
+          throw err;
+        }
+        console.warn("Credential Manager returned no Google account; retrying with the classic GoogleSignIn flow.", err);
+        result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
+      }
     } catch (err) {
       const message = nativeGoogleSignInError(err);
       // Dismissing the account chooser is a normal user action, not a failure.

@@ -464,7 +464,6 @@ export default function AdminPage() {
     // same attention count as the other queues.
     referrals: referrals.counts?.review ?? 0,
   };
-  const attentionTotal = Object.values(queueCounts).reduce((sum, n) => sum + n, 0);
   const refresh = () => void loadAll();
   const exit = () => router.push("/");
 
@@ -1339,7 +1338,9 @@ function DashboardTab({ stats, t, counts, profiles, reports, feedback, appeals, 
     return items.filter((i) => Number.isFinite(i.at)).sort((a, b) => b.at - a.at).slice(0, 12);
   }, [profiles, reports, feedback, appeals, payments, verifications, nameOf]);
 
-  const now = Date.now();
+  // Captured once per mount: the dashboard's "this week" counters do not need a
+  // fresh clock on every render, and Date.now() during render is impure.
+  const [now] = useState(() => Date.now());
   const premiumCount = profiles.filter((p) => p.planTier !== "free").length;
   const weekCount = profiles.filter((p) => now - ts(p.createdAt) < 7 * DAY_MS).length;
   const activeWeek = profiles.filter((p) => p.lastSeenAt && now - ts(p.lastSeenAt) < 7 * DAY_MS).length;

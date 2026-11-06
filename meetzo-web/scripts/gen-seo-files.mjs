@@ -135,7 +135,7 @@ for (const route of routes) {
 // localePrefix is "always", so "/admin" is reached as "/en/admin": a page is
 // covered when its locale-prefixed form appears in the robots patterns.
 const unaccounted = [...pagesOnDisk].filter(
-  (p) => p !== "" && !publicPaths.has(p) && !blocked.some((b) => patterns.includes(`/*${p}`)) && !blockedFlat.includes(p)
+  (p) => p !== "" && !publicPaths.has(p) && !blocked.some(() => patterns.includes(`/*${p}`)) && !blockedFlat.includes(p)
 );
 if (unaccounted.length) {
   die(
