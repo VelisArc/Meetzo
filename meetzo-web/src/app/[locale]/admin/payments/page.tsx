@@ -95,24 +95,24 @@ export default function PaymentsPage() {
       key: "member",
       label: "Member",
       width: "22%",
-      render: (row) => <span className="font-mono text-[10.5px] font-medium text-primary">{row.uid}</span>,
+      render: (row) => <span className="font-mono text-[11.5px] font-medium text-primary">{row.uid}</span>,
     },
     {
       key: "plan",
       label: "Plan",
       width: "18%",
-      render: (row) => <span className="text-[10.5px] text-primary">{row.plan_name || row.plan_id || "—"}</span>,
+      render: (row) => <span className="text-[11.5px] text-primary">{row.plan_name || row.plan_id || "—"}</span>,
     },
     {
       key: "amount",
       label: "Amount",
       width: "110px",
       align: "right",
-      render: (row) => <span className="text-[11px] font-semibold tabular-nums text-primary">{fmtMoney(row.amount)}</span>,
+      render: (row) => <span className="text-[12px] font-semibold tabular-nums text-primary">{fmtMoney(row.amount)}</span>,
     },
     { key: "status", label: "Status", width: "110px", render: (row) => <StatusChip status={row.status} /> },
-    { key: "created", label: "Created", width: "150px", render: (row) => <span className="whitespace-nowrap text-[10px] text-primary-muted">{fmtDateTime(row.created_at)}</span> },
-    { key: "paid", label: "Paid", width: "150px", render: (row) => <span className="whitespace-nowrap text-[10px] text-primary-muted">{fmtDateTime(row.paid_at)}</span> },
+    { key: "created", label: "Created", width: "150px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted">{fmtDateTime(row.created_at)}</span> },
+    { key: "paid", label: "Paid", width: "150px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted">{fmtDateTime(row.paid_at)}</span> },
     {
       key: "actions",
       label: "",
@@ -147,11 +147,11 @@ export default function PaymentsPage() {
             <option value="all">All plans</option>
             {plans.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
           </select>
-          <label className="flex items-center gap-1 text-[10px] text-primary-muted">
+          <label className="flex items-center gap-1 text-[11px] text-primary-muted">
             <CalendarDays size={11} />
             <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} className={selectCls} aria-label="From date" />
           </label>
-          <label className="flex items-center gap-1 text-[10px] text-primary-muted">
+          <label className="flex items-center gap-1 text-[11px] text-primary-muted">
             <span>to</span>
             <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} className={selectCls} aria-label="To date" />
           </label>
@@ -191,7 +191,7 @@ export default function PaymentsPage() {
         {active && (
           <div className="space-y-3">
             <Panel title="Transaction" bodyClassName="px-3.5 py-1">
-              <Field label="Payment id" value={<span className="font-mono text-[10px]">{active.id}</span>} />
+              <Field label="Payment id" value={<span className="font-mono text-[11px]">{active.id}</span>} />
               <Field label="Order id" value={active.order_id} />
               <Field label="Provider payment" value={active.rzp_payment_id} />
               <Field label="Plan id" value={active.plan_id} />
@@ -200,7 +200,7 @@ export default function PaymentsPage() {
               <Field label="Status" value={<StatusChip status={active.status} />} />
               <Field label="Created" value={fmtDateTime(active.created_at)} />
               <Field label="Paid" value={fmtDateTime(active.paid_at)} />
-              <Field label="Member UID" value={<span className="font-mono text-[10px]">{active.uid}</span>} />
+              <Field label="Member UID" value={<span className="font-mono text-[11px]">{active.uid}</span>} />
             </Panel>
             <Notice tone="info" title="Settled by Razorpay / RevenueCat">
               This ledger is read-only. Refunds are handled by the payment provider and appear here as a new status on the next sync.

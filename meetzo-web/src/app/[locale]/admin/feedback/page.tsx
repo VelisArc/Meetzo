@@ -88,8 +88,8 @@ export default function FeedbackPage() {
       width: "20%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[11.5px] font-semibold text-primary">{row.full_name || row.email || row.uid?.slice(0, 8)}</p>
-          <p className="truncate text-[10px] text-primary-muted">{row.email || row.uid}</p>
+          <p className="truncate text-[12.5px] font-semibold text-primary">{row.full_name || row.email || row.uid?.slice(0, 8)}</p>
+          <p className="truncate text-[11px] text-primary-muted">{row.email || row.uid}</p>
         </div>
       ),
     },
@@ -99,14 +99,14 @@ export default function FeedbackPage() {
       width: "48%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-semibold text-primary">{row.subject || "No subject"}</p>
-          <p className="truncate text-[10px] text-primary-muted">{row.message}</p>
+          <p className="truncate text-[12px] font-semibold text-primary">{row.subject || "No subject"}</p>
+          <p className="truncate text-[11px] text-primary-muted">{row.message}</p>
         </div>
       ),
     },
     { key: "status", label: "Status", width: "100px", render: (row) => <StatusChip status={row.status} /> },
     { key: "image", label: "", width: "40px", render: (row) => row.image_url ? <ImageIcon size={13} className="text-primary/40" /> : null },
-    { key: "age", label: "Received", width: "92px", render: (row) => <span className="whitespace-nowrap text-[10px] text-primary-muted">{relTime(row.created_at)}</span> },
+    { key: "age", label: "Received", width: "92px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted">{relTime(row.created_at)}</span> },
     {
       key: "actions",
       label: "",
@@ -203,21 +203,21 @@ export default function FeedbackPage() {
       >
         {active && (
           <div className="space-y-3">
-            <div className="border border-black/[0.06] bg-surface p-3.5">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Message</p>
-              <p className="mt-1 whitespace-pre-wrap text-[11.5px] leading-relaxed text-primary">{active.message}</p>
+            <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Message</p>
+              <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-primary">{active.message}</p>
               {active.image_url && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={active.image_url} alt="Feedback attachment" className="mt-2 max-h-56 border border-black/[0.06] bg-surface-muted object-contain" />
+                <img src={active.image_url} alt="Feedback attachment" className="rounded-lg mt-2 max-h-56 border border-black/[0.06] bg-surface-muted object-contain" />
               )}
             </div>
             {active.admin_reply && (
-              <div className="border border-emerald-500/20 bg-emerald-500/[0.07] p-3 text-[11px] text-emerald-700">
+              <div className="border border-emerald-500/20 bg-emerald-500/[0.07] p-3 text-[12px] text-emerald-700">
                 <p className="font-semibold">Reply already sent</p>
                 <p className="mt-1 whitespace-pre-wrap">{active.admin_reply}</p>
               </div>
             )}
-            <p className="text-[10px] text-primary-muted">
+            <p className="text-[11px] text-primary-muted">
               From {active.full_name || active.email || active.uid} · {active.email || active.uid}
               {active.status === "open" && Date.now() - new Date(active.created_at).getTime() > slaMs && (
                 <span className="ml-1 font-semibold text-rose-600">· past the {slaHours}h reply target</span>
@@ -225,7 +225,7 @@ export default function FeedbackPage() {
             </p>
             {can("feedback.manage") && active.status === "open" && (
               <div>
-                <label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reply</label>
+                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reply</label>
                 <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={4} placeholder="Write the reply visible to the member…" className={inputCls} />
                 <Btn
                   size="sm"

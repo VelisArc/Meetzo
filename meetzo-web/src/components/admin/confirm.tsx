@@ -138,24 +138,24 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="admin-confirm-title"
-            className="admin-pop w-full max-w-md border border-black/[0.08] bg-surface shadow-2xl"
+            className="admin-pop w-full max-w-md rounded-t-2xl border border-black/[0.08] bg-surface shadow-2xl sm:rounded-2xl"
           >
             <div className="flex items-start gap-3 border-b border-black/[0.06] px-4 py-3.5">
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center border ${TONE_ICON[tone]}`}>
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border ${TONE_ICON[tone]}`}>
                 {tone === "danger" || tone === "warn" ? <AlertTriangle size={16} strokeWidth={2.1} /> : <ShieldQuestion size={16} strokeWidth={2.1} />}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-primary-muted">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-primary-muted">
                   Step {step} of 2 · {step === 1 ? "Review" : "Confirm"}
                 </p>
-                <p id="admin-confirm-title" className="mt-0.5 font-serif text-[16px] font-bold leading-tight text-primary">
+                <p id="admin-confirm-title" className="mt-0.5 font-sans text-[16px] font-bold leading-tight text-primary">
                   {step === 1 ? request.title : "Send this action?"}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => settle(false)}
-                className="flex h-8 w-8 shrink-0 items-center justify-center text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary"
                 aria-label="Cancel"
               >
                 <X size={16} />
@@ -169,18 +169,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <div className="space-y-3 px-4 py-4">
               {step === 1 ? (
                 <>
-                  <p className="text-[11.5px] leading-relaxed text-primary-muted">
+                  <p className="text-[12.5px] leading-relaxed text-primary-muted">
                     {request.description || "Check the details below before continuing. Nothing has been changed yet."}
                   </p>
                   {request.details && request.details.length > 0 && (
-                    <dl className="border border-black/[0.06] bg-surface-muted/40">
+                    <dl className="rounded-lg border border-black/[0.06] bg-surface-muted/40">
                       {request.details.map((detail, index) => (
                         <div
                           key={index}
                           className="flex items-start justify-between gap-4 border-b border-black/[0.04] px-3 py-2 last:border-0"
                         >
-                          <dt className="shrink-0 text-[9px] font-bold uppercase tracking-[0.14em] text-primary-muted">{detail.label}</dt>
-                          <dd className="min-w-0 break-words text-right text-[11px] font-semibold text-primary">{detail.value}</dd>
+                          <dt className="shrink-0 text-[10.5px] font-bold uppercase tracking-[0.14em] text-primary-muted">{detail.label}</dt>
+                          <dd className="min-w-0 break-words text-right text-[12px] font-semibold text-primary">{detail.value}</dd>
                         </div>
                       ))}
                     </dl>
@@ -188,13 +188,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 </>
               ) : (
                 <>
-                  <div className={`border px-3 py-2.5 text-[11px] leading-relaxed ${TONE_ICON[tone]}`}>
+                  <div className={`rounded-lg border px-3.5 py-3 text-[12px] leading-relaxed ${TONE_ICON[tone]}`}>
                     <p className="font-bold">{request.title}</p>
                     <p className="mt-1">
                       {request.finalNote || "This takes effect immediately for live members and is recorded in the audit log."}
                     </p>
                   </div>
-                  <p className="text-[10.5px] text-primary-muted">
+                  <p className="text-[11.5px] text-primary-muted">
                     Press <strong className="font-semibold text-primary">{finalLabel}</strong> only if the details on the previous step were correct.
                   </p>
                 </>
@@ -207,7 +207,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   <button
                     type="button"
                     onClick={() => settle(false)}
-                    className="border border-black/10 bg-surface px-3 py-1.5 text-[11px] font-semibold text-primary-muted transition-colors hover:text-primary"
+                    className="rounded-lg border border-black/10 bg-surface px-3.5 py-2 text-[12px] font-semibold text-primary-muted transition-colors hover:text-primary"
                   >
                     Cancel
                   </button>
@@ -215,7 +215,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                     ref={stepOneRef}
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex items-center gap-1.5 bg-primary px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-primary/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Continue <ArrowRight size={12} strokeWidth={2.4} />
                   </button>
@@ -226,14 +226,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                     ref={stepTwoRef}
                     type="button"
                     onClick={() => setStep(1)}
-                    className="border border-black/10 bg-surface px-3 py-1.5 text-[11px] font-semibold text-primary-muted transition-colors hover:text-primary"
+                    className="rounded-lg border border-black/10 bg-surface px-3.5 py-2 text-[12px] font-semibold text-primary-muted transition-colors hover:text-primary"
                   >
                     Back
                   </button>
                   <button
                     type="button"
                     onClick={() => settle(true)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${TONE_FINAL[tone]}`}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[12px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${TONE_FINAL[tone]}`}
                   >
                     <Check size={12} strokeWidth={2.6} /> {finalLabel}
                   </button>

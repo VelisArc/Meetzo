@@ -273,8 +273,8 @@ function UsersInner() {
         <div className="flex min-w-0 items-center gap-2.5">
           <Avatar size="sm" src={row.photos?.[0]} name={row.fullName} />
           <div className="min-w-0">
-            <p className="max-w-[220px] truncate text-[11.5px] font-semibold text-primary">{row.fullName || "Unnamed"}</p>
-            <p className="max-w-[220px] truncate text-[10px] text-primary-muted">{row.email || row.uid}</p>
+            <p className="max-w-[220px] truncate text-[12.5px] font-semibold text-primary">{row.fullName || "Unnamed"}</p>
+            <p className="max-w-[220px] truncate text-[11px] text-primary-muted">{row.email || row.uid}</p>
           </div>
         </div>
       ),
@@ -298,7 +298,7 @@ function UsersInner() {
         const location = [row.city, bad ? null : row.location].filter(Boolean).join(", ");
         return (
           <div className="flex items-center gap-1.5">
-            <span className="max-w-[170px] truncate text-[10.5px] text-primary-muted">{location || "—"}</span>
+            <span className="max-w-[170px] truncate text-[11.5px] text-primary-muted">{location || "—"}</span>
             {bad && <Chip tone="warn" title={`"${row.location || "empty"}" is not a country — discovery filters skip this row`}>⚠ loc</Chip>}
           </div>
         );
@@ -323,7 +323,7 @@ function UsersInner() {
       key: "joined",
       label: "Joined",
       width: "104px",
-      render: (row) => <span className="whitespace-nowrap text-[10.5px] text-primary-muted">{fmtDate(row.createdAt)}</span>,
+      render: (row) => <span className="whitespace-nowrap text-[11.5px] text-primary-muted">{fmtDate(row.createdAt)}</span>,
     });
   }
   if (visibleSet.has("lastSeen")) {
@@ -331,7 +331,7 @@ function UsersInner() {
       key: "lastSeen",
       label: "Last seen",
       width: "118px",
-      render: (row) => <span className="whitespace-nowrap text-[10.5px] text-primary-muted">{fmtDateTime(row.lastSeenAt)}</span>,
+      render: (row) => <span className="whitespace-nowrap text-[11.5px] text-primary-muted">{fmtDateTime(row.lastSeenAt)}</span>,
     });
   }
   if (visibleSet.has("actions") && can("users.moderate")) {
@@ -381,7 +381,7 @@ function UsersInner() {
           <div className="flex flex-wrap items-center gap-1.5">
             <Dropdown label={<><Columns3 size={12} /> Columns</>}>
               {COLUMN_DEFS.map((column) => (
-                <label key={column.key} className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[10.5px] text-primary hover:bg-black/[0.04]">
+                <label key={column.key} className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[11.5px] text-primary hover:bg-black/[0.04]">
                   <input
                     type="checkbox"
                     checked={visibleSet.has(column.key)}
@@ -433,9 +433,9 @@ function UsersInner() {
 
           {(savedViews.length > 0) && (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-black/[0.05] pt-2.5">
-              <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-primary/35">Saved views</span>
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary/35">Saved views</span>
               {savedViews.map((view) => (
-                <span key={view.id} className="inline-flex items-center gap-1 border border-black/[0.08] bg-surface-muted/60 px-2 py-1 text-[10px] font-semibold text-primary">
+                <span key={view.id} className="rounded-lg inline-flex items-center gap-1 border border-black/[0.08] bg-surface-muted/60 px-2 py-1 text-[11px] font-semibold text-primary">
                   <button type="button" onClick={() => applyView(view.query)} className="hover:text-primary/70">{view.name}</button>
                   <button type="button" onClick={() => deleteView(view.id)} className="text-primary/35 hover:text-rose-600" aria-label={`Delete ${view.name}`}>
                     <X size={10} />
@@ -447,7 +447,7 @@ function UsersInner() {
 
           {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 border border-primary/15 bg-primary/[0.03] px-3 py-2">
-              <span className="text-[10.5px] font-semibold text-primary">{selected.size} selected</span>
+              <span className="text-[11.5px] font-semibold text-primary">{selected.size} selected</span>
               {can("users.moderate") && (
                 <>
                   <ConfirmButton
@@ -488,7 +488,7 @@ function UsersInner() {
           {error && <Notice tone="danger" title="Could not load members">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
 
           {selected.size === 0 && rows.length > 0 && (
-            <button type="button" onClick={toggleAllVisible} className="text-[10px] font-semibold text-primary/45 hover:text-primary">
+            <button type="button" onClick={toggleAllVisible} className="text-[11px] font-semibold text-primary/45 hover:text-primary">
               {allVisibleSelected ? "Deselect page" : `Select all ${rows.length} on this page`}
             </button>
           )}
@@ -547,7 +547,7 @@ function UsersInner() {
           </div>
         }
       >
-        <label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Name</label>
+        <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Name</label>
         <input
           autoFocus
           value={viewName}
@@ -555,7 +555,7 @@ function UsersInner() {
           placeholder="e.g. Dormant premium members"
           className={inputCls}
         />
-        <p className="mt-2 text-[10px] leading-relaxed text-primary-muted">
+        <p className="mt-2 text-[11px] leading-relaxed text-primary-muted">
           Saves the current search, status, plan, gender and sort in this browser. Columns and page size are already personal.
         </p>
       </Modal>

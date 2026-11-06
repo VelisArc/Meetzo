@@ -287,7 +287,7 @@ export default function EmailPage() {
             <div className="flex flex-wrap items-center gap-1.5 border-t border-black/[0.05] pt-2.5">
               <Btn size="xs" variant="secondary" icon={<Filter size={11} />} onClick={() => void selectAllFiltered()}>Select all filtered</Btn>
               {selected.size > 0 && <Btn size="xs" variant="ghost" onClick={() => setSelected(new Set())}>Clear selection</Btn>}
-              <span className="ml-auto text-[10px] text-primary-muted">{selected.size} selected · {selectedWithEmail} with email</span>
+              <span className="ml-auto text-[11px] text-primary-muted">{selected.size} selected · {selectedWithEmail} with email</span>
             </div>
 
             <div className="max-h-[26rem] space-y-1.5 overflow-y-auto pr-0.5">
@@ -317,27 +317,27 @@ export default function EmailPage() {
                     <Avatar size="sm" src={row.photos?.[0]} name={row.fullName} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-[11px] font-semibold text-primary">{row.fullName || row.uid}</span>
+                        <span className="truncate text-[12px] font-semibold text-primary">{row.fullName || row.uid}</span>
                         <Chip tone={row.planTier !== "free" ? "gold" : "neutral"}>{row.planTier}</Chip>
                         {row.verified === "verified" && <Chip tone="info">verified</Chip>}
                         {row.moderationStatus === "banned" && <Chip tone="danger">banned</Chip>}
                       </div>
-                      <p className={`truncate text-[10px] ${row.email ? "text-primary-muted" : "italic text-primary/40"}`}>{row.email || "No email on record"}</p>
+                      <p className={`truncate text-[11px] ${row.email ? "text-primary-muted" : "italic text-primary/40"}`}>{row.email || "No email on record"}</p>
                     </div>
                   </label>
                 );
               })}
               {total > users.length && (
-                <p className="px-1 pt-1 text-[10px] text-primary-muted">
+                <p className="px-1 pt-1 text-[11px] text-primary-muted">
                   Showing the first {users.length} of {total}. Use &ldquo;Select all filtered&rdquo; to target the whole filtered audience.
                 </p>
               )}
             </div>
 
             <div>
-              <label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Custom emails (optional)</label>
+              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Custom emails (optional)</label>
               <input value={customEmails} onChange={(e) => setCustomEmails(e.target.value)} placeholder="Comma or space separated" className={inputCls} />
-              {parsedCustom.length > 0 && <p className="mt-1 text-[10px] text-primary-muted">{parsedCustom.length} valid custom addresses</p>}
+              {parsedCustom.length > 0 && <p className="mt-1 text-[11px] text-primary-muted">{parsedCustom.length} valid custom addresses</p>}
             </div>
           </Panel>
         </div>
@@ -356,7 +356,7 @@ export default function EmailPage() {
             bodyClassName="space-y-3 p-3.5"
           >
             <div>
-              <label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Start from a template</label>
+              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Start from a template</label>
               <select value={templateId} onChange={(e) => pickTemplate(e.target.value)} className={`${selectCls} w-full`} disabled={templatesLoading}>
                 <option value="">Blank message</option>
                 {templates.map((template) => (
@@ -366,25 +366,25 @@ export default function EmailPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Subject</label>
+              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Subject</label>
               <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. New people joined {{product}}" className={inputCls} />
             </div>
 
             <div>
-              <label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Message</label>
+              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Message</label>
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={9} placeholder="Write the message. Use {{name}} to greet each recipient personally." className={inputCls} />
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
-              <span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.14em] text-primary/35"><Wand2 size={10} /> Variables</span>
+              <span className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-primary/35"><Wand2 size={10} /> Variables</span>
               {VARIABLES.map((variable) => (
-                <button key={variable} type="button" onClick={() => appendVariable(variable)} className="border border-black/[0.08] bg-surface-muted/60 px-1.5 py-0.5 font-mono text-[9px] text-primary-muted hover:text-primary">
+                <button key={variable} type="button" onClick={() => appendVariable(variable)} className="rounded-lg border border-black/[0.08] bg-surface-muted/60 px-1.5 py-0.5 font-mono text-[10.5px] text-primary-muted hover:text-primary">
                   {variable}
                 </button>
               ))}
             </div>
 
-            <div className="space-y-1 border border-black/[0.08] bg-surface-muted/60 p-3 text-[10.5px]">
+            <div className="rounded-lg space-y-1 border border-black/[0.08] bg-surface-muted/60 p-3 text-[11.5px]">
               <div className="flex justify-between text-primary-muted"><span>Members with email</span><strong className="tabular-nums text-primary">{selectedWithEmail}</strong></div>
               {parsedCustom.length > 0 && <div className="flex justify-between text-primary-muted"><span>Custom addresses</span><strong className="tabular-nums text-primary">{parsedCustom.length}</strong></div>}
               <div className="flex justify-between border-t border-black/[0.08] pt-1.5 font-bold text-primary"><span>Total private deliveries</span><span className="tabular-nums">{recipientCount}</span></div>
@@ -404,16 +404,16 @@ export default function EmailPage() {
             {result && <Notice tone={result.ok ? "ok" : "danger"} title={result.ok ? "Delivered" : "Not delivered"}>{result.text}</Notice>}
 
             <div className="space-y-1.5">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Recent broadcasts</p>
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Recent broadcasts</p>
               {history.length === 0 ? (
-                <p className="border border-dashed border-black/[0.12] p-2.5 text-[10px] text-primary-muted">Nothing has been sent from this console yet.</p>
+                <p className="border border-dashed border-black/[0.12] p-2.5 text-[11px] text-primary-muted">Nothing has been sent from this console yet.</p>
               ) : (
                 <ul className="divide-y divide-black/[0.06] border border-black/[0.08] bg-surface-muted/40">
                   {history.map((entry) => (
                     <li key={entry.id} className="flex items-start justify-between gap-2 px-2.5 py-1.5">
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[10px] font-semibold text-primary">{entry.subject}</span>
-                        <span className="block text-[9px] text-primary-muted">{fmtDateTime(entry.sentAt)} · by {entry.senderName}</span>
+                        <span className="block truncate text-[11px] font-semibold text-primary">{entry.subject}</span>
+                        <span className="block text-[10.5px] text-primary-muted">{fmtDateTime(entry.sentAt)} · by {entry.senderName}</span>
                       </span>
                       <Chip tone="ok">{entry.recipients}</Chip>
                     </li>
@@ -436,12 +436,12 @@ export default function EmailPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={branding.logoUrl} alt="" className="mb-3 max-h-11" />
           )}
-          <p className="font-serif text-lg font-bold" style={{ color: branding?.accentColor || "#e11d48" }}>{resolve(subject) || "Subject"}</p>
+          <p className="font-sans text-lg font-bold" style={{ color: branding?.accentColor || "#e11d48" }}>{resolve(subject) || "Subject"}</p>
           <p className="mt-3 whitespace-pre-wrap text-[12px] leading-relaxed text-[#333]">{resolve(message) || "Message body"}</p>
           <hr className="my-4 border-[#eee]" />
-          <p className="text-[11px] text-[#999]">{branding?.emailFooter || "— Meetzo Team"}</p>
+          <p className="text-[12px] text-[#999]">{branding?.emailFooter || "— Meetzo Team"}</p>
         </div>
-        <p className="mt-2 text-[10px] text-primary-muted">
+        <p className="mt-2 text-[11px] text-primary-muted">
           Previewing for {sample.name} · {sample.email}. Variables are resolved per recipient at send time.
         </p>
       </Modal>
@@ -457,9 +457,9 @@ export default function EmailPage() {
           </div>
         }
       >
-        <label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Template name</label>
+        <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Template name</label>
         <input autoFocus value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="e.g. Monthly re-engagement" className={inputCls} />
-        <p className="mt-2 text-[10px] text-primary-muted">Saved templates appear in this picker and in Settings → Email templates.</p>
+        <p className="mt-2 text-[11px] text-primary-muted">Saved templates appear in this picker and in Settings → Email templates.</p>
       </Modal>
 
     </div>

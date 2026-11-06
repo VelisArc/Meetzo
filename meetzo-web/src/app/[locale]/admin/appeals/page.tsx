@@ -92,8 +92,8 @@ export default function AppealsPage() {
       width: "22%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[11.5px] font-semibold text-primary">{row.full_name || row.uid?.slice(0, 8)}</p>
-          <p className="truncate text-[10px] text-primary-muted">{row.email || row.uid}</p>
+          <p className="truncate text-[12.5px] font-semibold text-primary">{row.full_name || row.uid?.slice(0, 8)}</p>
+          <p className="truncate text-[11px] text-primary-muted">{row.email || row.uid}</p>
         </div>
       ),
     },
@@ -103,13 +103,13 @@ export default function AppealsPage() {
       width: "38%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-primary">{row.reason}</p>
-          {row.details && <p className="truncate text-[10px] text-primary-muted">{row.details}</p>}
+          <p className="truncate text-[12px] font-medium text-primary">{row.reason}</p>
+          {row.details && <p className="truncate text-[11px] text-primary-muted">{row.details}</p>}
         </div>
       ),
     },
     { key: "status", label: "Status", width: "110px", render: (row) => <StatusChip status={row.status} /> },
-    { key: "age", label: "Filed", width: "92px", render: (row) => <span className="whitespace-nowrap text-[10px] text-primary-muted">{relTime(row.created_at)}</span> },
+    { key: "age", label: "Filed", width: "92px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted">{relTime(row.created_at)}</span> },
     {
       key: "actions",
       label: "",
@@ -215,18 +215,18 @@ export default function AppealsPage() {
       >
         {active && (
           <div className="space-y-3">
-            <button type="button" onClick={() => setUserUid(active.uid)} className="w-full border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Member</p>
+            <button type="button" onClick={() => setUserUid(active.uid)} className="rounded-lg w-full border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Member</p>
               <p className="mt-1 truncate text-[12px] font-semibold text-primary">{active.full_name || active.uid}</p>
-              <p className="mt-0.5 text-[10px] text-primary-muted">{active.email || active.uid}</p>
+              <p className="mt-0.5 text-[11px] text-primary-muted">{active.email || active.uid}</p>
             </button>
-            <div className="border border-black/[0.06] bg-surface p-3.5">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reason</p>
+            <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reason</p>
               <p className="mt-1 text-[12px] font-semibold text-primary">{active.reason}</p>
-              {active.details && <p className="mt-2 whitespace-pre-wrap text-[11px] leading-relaxed text-primary-muted">{active.details}</p>}
+              {active.details && <p className="mt-2 whitespace-pre-wrap text-[12px] leading-relaxed text-primary-muted">{active.details}</p>}
             </div>
             {active.admin_reply && (
-              <div className="border border-emerald-500/20 bg-emerald-500/[0.07] p-3 text-[11px] text-emerald-700">
+              <div className="border border-emerald-500/20 bg-emerald-500/[0.07] p-3 text-[12px] text-emerald-700">
                 <p className="font-semibold">Reply already sent</p>
                 <p className="mt-1 whitespace-pre-wrap">{active.admin_reply}</p>
               </div>
@@ -237,7 +237,7 @@ export default function AppealsPage() {
             </div>
             {can("appeals.manage") && active.status === "open" && (
               <div>
-                <label className="mb-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reply (optional)</label>
+                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reply (optional)</label>
                 <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={4} placeholder="Explain the decision to the member…" className={inputCls} />
                 <Btn
                   size="sm"

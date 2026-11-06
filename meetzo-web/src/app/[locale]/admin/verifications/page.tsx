@@ -90,7 +90,7 @@ export default function VerificationsPage() {
                 <Avatar size="lg" src={profile.verifiedPhotoUrl || profile.photos?.[0]} name={profile.fullName} ring />
                 <div className="sm:hidden">
                   <p className="text-xs font-bold text-primary">{profile.fullName || "Unnamed"}</p>
-                  <p className="text-[10px] text-primary-muted">{profile.email || profile.uid}</p>
+                  <p className="text-[11px] text-primary-muted">{profile.email || profile.uid}</p>
                 </div>
               </div>
               <div className="min-w-0 flex-1">
@@ -100,8 +100,8 @@ export default function VerificationsPage() {
                   {profile.age != null && <Chip tone="neutral">{profile.age} yrs</Chip>}
                   {profile.gender && <Chip tone="neutral">{profile.gender}</Chip>}
                 </div>
-                <p className="truncate text-[10.5px] text-primary-muted">{profile.email || profile.uid}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-primary-muted">
+                <p className="truncate text-[11.5px] text-primary-muted">{profile.email || profile.uid}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-primary-muted">
                   <Clock size={10} className="text-primary/30" />
                   Requested {fmtDateTime(profile.updatedAt)}
                   {profile.verifiedPhotoUrl && <Chip tone="warn">selfie attached</Chip>}

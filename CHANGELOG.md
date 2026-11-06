@@ -4,6 +4,24 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🛠 The admin console loses its form-like density
+
+The console was built out of sharp bordered boxes, serif headings and 8–11px
+type, so every screen read like a dense form instead of a dashboard.
+
+- One surface language: rounded panels and tiles, a single hairline border
+  weight, no boxes inside boxes. Body text is 12–13px and micro-labels 10.5px,
+  so the same screen carries less visual noise and more legible data.
+- The sidebar now has a brand mark, grouped navigation, a soft active row with
+  an accent marker and count pills; it still collapses to icons.
+- The header carries the section breadcrumb, a 20px title, the member search,
+  role, last-sync time and refresh/exit actions without wrapping.
+- All twelve pages inherit the change because it lives in the shared primitives:
+  `Panel`, `StatTile`, chips, buttons, inputs, segmented control, toggle, data
+  table, pagination, drawer, modal and dropdown were rebuilt once.
+- The two-step confirmation dialog follows the same language, so a destructive
+  action still reads as a review step, not a browser alert.
+
 ### 🎚 The filter sheet became a quiet, flat discovery console
 
 The sheet was two numbered blocks of nested boxes, a vertical masthead and three

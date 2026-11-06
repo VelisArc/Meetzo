@@ -86,8 +86,8 @@ export default function AuditPage() {
         <div className="flex min-w-0 items-center gap-2">
           <Avatar size="xs" src={row.actor_photos ? safeFirstPhoto(row.actor_photos) : null} name={row.actor_name || row.actor_uid} />
           <div className="min-w-0">
-            <p className="truncate text-[11px] font-semibold text-primary">{row.actor_name || row.actor_uid.slice(0, 10)}</p>
-            <p className="truncate text-[9.5px] text-primary-muted">{row.actor_role || "role unknown"}</p>
+            <p className="truncate text-[12px] font-semibold text-primary">{row.actor_name || row.actor_uid.slice(0, 10)}</p>
+            <p className="truncate text-[10.5px] text-primary-muted">{row.actor_role || "role unknown"}</p>
           </div>
         </div>
       ),
@@ -104,12 +104,12 @@ export default function AuditPage() {
       width: "38%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[11px] text-primary">{row.detail || "—"}</p>
-          {row.target_id && <p className="truncate font-mono text-[9.5px] text-primary-muted">{row.target_type || "target"} · {row.target_id}</p>}
+          <p className="truncate text-[12px] text-primary">{row.detail || "—"}</p>
+          {row.target_id && <p className="truncate font-mono text-[10.5px] text-primary-muted">{row.target_type || "target"} · {row.target_id}</p>}
         </div>
       ),
     },
-    { key: "when", label: "When", width: "140px", render: (row) => <span className="whitespace-nowrap text-[10px] text-primary-muted" title={fmtDateTime(row.created_at)}>{relTime(row.created_at)}</span> },
+    { key: "when", label: "When", width: "140px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted" title={fmtDateTime(row.created_at)}>{relTime(row.created_at)}</span> },
     {
       key: "open",
       label: "",
@@ -134,11 +134,11 @@ export default function AuditPage() {
             <option value="all">All actions</option>
             {(data?.actions ?? []).map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
-          <label className="flex items-center gap-1 text-[10px] text-primary-muted">
+          <label className="flex items-center gap-1 text-[11px] text-primary-muted">
             <CalendarDays size={11} />
             <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} className={selectCls} aria-label="From date" />
           </label>
-          <label className="flex items-center gap-1 text-[10px] text-primary-muted">
+          <label className="flex items-center gap-1 text-[11px] text-primary-muted">
             <span>to</span>
             <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} className={selectCls} aria-label="To date" />
           </label>
@@ -170,7 +170,7 @@ export default function AuditPage() {
         {active && (
           <Panel title="Entry" bodyClassName="px-3.5 py-1">
             <Field label="Actor" value={active.actor_name || active.actor_uid} />
-            <Field label="Actor UID" value={<span className="font-mono text-[10px]">{active.actor_uid}</span>} />
+            <Field label="Actor UID" value={<span className="font-mono text-[11px]">{active.actor_uid}</span>} />
             <Field label="Role" value={active.actor_role} />
             <Field label="Action" value={active.action} />
             <Field label="Target type" value={active.target_type} />

@@ -213,11 +213,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   if (role === null) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 bg-surface-muted px-6 text-center">
-        <span className="flex h-16 w-16 items-center justify-center border border-black/[0.06] bg-surface text-primary/25">
+        <span className="rounded-lg flex h-16 w-16 items-center justify-center border border-black/[0.06] bg-surface text-primary/25">
           <Shield size={28} />
         </span>
         <div>
-          <h1 className="font-serif text-xl font-bold tracking-tight text-primary">Access denied</h1>
+          <h1 className="font-sans text-xl font-bold tracking-tight text-primary">Access denied</h1>
           <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-primary-muted">
             This account does not have a console role. Ask an owner to grant access, or copy your UID and share it with them.
           </p>
@@ -235,7 +235,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
           </Btn>
           <Btn size="md" variant="ghost" onClick={() => router.push("/")}>Back to app</Btn>
         </div>
-        <p className="max-w-xs font-mono text-[10px] leading-relaxed text-primary/40">{user.uid}</p>
+        <p className="max-w-xs font-mono text-[11px] leading-relaxed text-primary/40">{user.uid}</p>
       </div>
     );
   }
@@ -249,7 +249,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         {toasts.map((item) => (
           <div
             key={item.id}
-            className={`admin-pop pointer-events-auto flex items-start gap-2 border px-3 py-2.5 text-[11px] font-medium shadow-lg ${
+            className={`admin-pop pointer-events-auto flex items-start gap-2 border px-3 py-2.5 text-[12px] font-medium shadow-lg ${
               item.tone === "ok" ? TONE_CLASS.ok : item.tone === "danger" ? TONE_CLASS.danger : TONE_CLASS.info
             }`}
           >
