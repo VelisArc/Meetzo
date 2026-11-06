@@ -98,8 +98,8 @@ export function nativeGoogleSignInError(err: unknown): string {
     return "No connection to Google right now. Check the network and try again.";
   if (/(play_services|service_missing|service_version_outdated|signature_mismatch)/.test(text))
     return "Google Play services is missing or out of date on this device.";
-  if (/(no credentials|no_credential|no_google_account)/.test(text))
-    return "No Google account is signed in on this device. Add one under Android Settings → Accounts, or use email and password.";
+  if (/(no credentials|no_credential)/.test(text))
+    return "Google didn't return an account. Tap Continue with Google and pick an account again, or use email and password.";
   if (/too_many_requests/.test(text)) return "Too many attempts. Wait a minute and try again.";
   if (/account_exists_with_different_credential/.test(text))
     return "That Google account already has an account with a different sign-in method. Use your email and password.";
