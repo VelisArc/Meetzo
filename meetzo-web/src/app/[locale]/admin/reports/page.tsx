@@ -15,6 +15,7 @@ import {
   DataTable,
   Drawer,
   EmptyState,
+  LABEL,
   Notice,
   Panel,
   SearchInput,
@@ -23,6 +24,7 @@ import {
   SkeletonList,
   StatTile,
   StatusChip,
+  Toolbar,
   fmtDateTime,
   relTime,
   type Column,
@@ -160,8 +162,8 @@ export default function ReportsPage() {
       width: "22%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[12.5px] font-semibold text-primary">{row.reported_name || row.reported_uid?.slice(0, 8)}</p>
-          <p className="truncate text-[11px] text-primary-muted">by {row.reporter_name || row.reporter_uid?.slice(0, 8)}</p>
+          <p className="truncate text-[13px] font-semibold text-primary">{row.reported_name || row.reported_uid?.slice(0, 8)}</p>
+          <p className="truncate text-[12px] text-primary-muted">by {row.reporter_name || row.reporter_uid?.slice(0, 8)}</p>
         </div>
       ),
     },
@@ -171,13 +173,13 @@ export default function ReportsPage() {
       width: "34%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-medium text-primary">{row.reason}</p>
-          {row.details && <p className="truncate text-[11px] text-primary-muted">{row.details}</p>}
+          <p className="truncate text-[13px] font-medium text-primary">{row.reason}</p>
+          {row.details && <p className="truncate text-[12px] text-primary-muted">{row.details}</p>}
         </div>
       ),
     },
     { key: "status", label: "Status", width: "110px", render: (row) => <StatusChip status={row.status} /> },
-    { key: "age", label: "Filed", width: "92px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted">{relTime(row.created_at)}</span> },
+    { key: "age", label: "Filed", width: "92px", render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{relTime(row.created_at)}</span> },
     {
       key: "actions",
       label: "",
@@ -211,7 +213,7 @@ export default function ReportsPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Open" value={overview?.stats.openReports ?? rows.filter((r) => r.status === "open").length} icon={Flag} tone="danger" hint="awaiting a decision" />
         <StatTile label="All-time" value={overview?.stats.totalReports ?? "—"} icon={ShieldAlert} tone="neutral" hint="reports filed" />
@@ -225,29 +227,33 @@ export default function ReportsPage() {
         hint={loading ? "Loading…" : `${rows.length} reports`}
         bodyClassName="p-0"
       >
-        <div className="space-y-3 border-b border-black/[0.05] p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
+        <Toolbar>
           <SearchInput value={search} onChange={setSearch} placeholder="Reason, details, member name or UID…" className="min-w-[220px] flex-1" />
-        </div>
-        <Segmented
-          value={status}
-          onChange={(next) => { setStatus(next); setSelected(new Set()); }}
-          options={[
-            { id: "open", label: "Open" },
-            { id: "reviewing", label: "Reviewing" },
-            { id: "resolved", label: "Resolved" },
-            { id: "dismissed", label: "Dismissed" },
-            { id: "all", label: "All" },
-          ]}
-        />
+          <Segmented
+            value={status}
+            onChange={(next) => { setStatus(next); setSelected(new Set()); }}
+            options={[
+              { id: "open", label: "Open" },
+              { id: "reviewing", label: "Reviewing" },
+              { id: "resolved", label: "Resolved" },
+              { id: "dismissed", label: "Dismissed" },
+              { id: "all", label: "All" },
+            ]}
+          />
+        </Toolbar>
         {selected.size > 0 && can("reports.manage") && (
-          <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
-            <Btn size="xs" variant="successSoft" icon={<Check size={12} />} onClick={async () => { if (await askBulk("resolved")) void bulk("resolved"); }}>Resolve selected</Btn>
-            <Btn size="xs" variant="ghost" onClick={async () => { if (await askBulk("dismissed")) void bulk("dismissed"); }}>Dismiss selected</Btn>
-          </SelectionBar>
+          <div className="px-3.5 pt-3">
+            <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
+              <Btn size="xs" variant="successSoft" icon={<Check size={12} />} onClick={async () => { if (await askBulk("resolved")) void bulk("resolved"); }}>Resolve selected</Btn>
+              <Btn size="xs" variant="ghost" onClick={async () => { if (await askBulk("dismissed")) void bulk("dismissed"); }}>Dismiss selected</Btn>
+            </SelectionBar>
+          </div>
         )}
-        {error && <Notice tone="danger" title="Could not load reports">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
-        </div>
+        {error && (
+          <div className="px-3.5 pt-3">
+            <Notice tone="danger" title="Could not load reports">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>
+          </div>
+        )}
         {loading && rows.length === 0 ? (
           <div className="p-3.5"><SkeletonList rows={5} /></div>
         ) : rows.length === 0 ? (
@@ -255,7 +261,7 @@ export default function ReportsPage() {
         ) : (
           <DataTable columns={columns} rows={rows} rowKey={(row) => String(row.id)} onRowClick={setActive} density={prefs.density} />
         )}
-        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[11px] text-primary-muted">
+        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[12px] text-primary-muted">
           Showing all matching reports (up to 200). Narrow the filters for an older queue.
         </div>
       </Panel>
@@ -303,23 +309,23 @@ export default function ReportsPage() {
         }
       >
         {active && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" onClick={() => setUserUid(active.reported_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reported member</p>
-                <p className="mt-1 truncate text-[12px] font-semibold text-primary">{active.reported_name || active.reported_uid}</p>
-                <p className="mt-0.5 font-mono text-[11px] text-primary-muted">{active.reported_uid}</p>
+                <p className={LABEL}>Reported member</p>
+                <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.reported_name || active.reported_uid}</p>
+                <p className="mt-0.5 font-mono text-[12px] text-primary-muted">{active.reported_uid}</p>
               </button>
               <button type="button" onClick={() => setUserUid(active.reporter_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reported by</p>
-                <p className="mt-1 truncate text-[12px] font-semibold text-primary">{active.reporter_name || active.reporter_uid}</p>
-                <p className="mt-0.5 font-mono text-[11px] text-primary-muted">{active.reporter_uid}</p>
+                <p className={LABEL}>Reported by</p>
+                <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.reporter_name || active.reporter_uid}</p>
+                <p className="mt-0.5 font-mono text-[12px] text-primary-muted">{active.reporter_uid}</p>
               </button>
             </div>
             <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reason</p>
-              <p className="mt-1 text-[12px] font-semibold text-primary">{active.reason}</p>
-              {active.details && <p className="mt-2 whitespace-pre-wrap text-[12px] leading-relaxed text-primary-muted">{active.details}</p>}
+              <p className={LABEL}>Reason</p>
+              <p className="mt-1 text-[13px] font-semibold text-primary">{active.reason}</p>
+              {active.details && <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-primary-muted">{active.details}</p>}
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Chip tone="neutral">id {String(active.id)}</Chip>

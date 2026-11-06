@@ -190,8 +190,8 @@ export default function AdminOverviewPage() {
             <ShieldAlert size={15} strokeWidth={2.1} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] font-semibold text-primary">{openTotal} {openTotal === 1 ? "item is" : "items are"} waiting for a decision</p>
-            <p className="mt-0.5 truncate text-[11px] text-primary-muted">
+            <p className="text-[13px] font-semibold text-primary">{openTotal} {openTotal === 1 ? "item is" : "items are"} waiting for a decision</p>
+            <p className="mt-0.5 truncate text-[12px] text-primary-muted">
               {queuesList.filter((q) => q.count > 0).map((q) => `${q.count} ${q.label.toLowerCase()}`).join(" · ")}
             </p>
           </div>
@@ -209,10 +209,10 @@ export default function AdminOverviewPage() {
             <CheckCircle2 size={15} strokeWidth={2.1} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] font-semibold text-primary">Every queue is clear</p>
-            <p className="mt-0.5 text-[11px] text-primary-muted">No verifications, reports, appeals or feedback need a decision.</p>
+            <p className="text-[13px] font-semibold text-primary">Every queue is clear</p>
+            <p className="mt-0.5 text-[12px] text-primary-muted">No verifications, reports, appeals or feedback need a decision.</p>
           </div>
-          <span className="shrink-0 text-[11px] font-medium text-primary-muted">{stats.newToday} {stats.newToday === 1 ? "signup" : "signups"} today</span>
+          <span className="shrink-0 text-[12px] font-medium text-primary-muted">{stats.newToday} {stats.newToday === 1 ? "signup" : "signups"} today</span>
         </div>
       )}
 
@@ -236,11 +236,11 @@ export default function AdminOverviewPage() {
             title="Recent activity"
             icon={Activity}
             hint="Signups, reports, payments, appeals & feedback"
-            action={<span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-primary-muted">{feed.length}</span>}
+            action={<span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary-muted">{feed.length}</span>}
             bodyClassName="p-0"
           >
             {feed.length === 0 ? (
-              <p className="px-4 py-12 text-center text-[12px] text-primary-muted">Nothing has happened yet — the timeline fills up as members join.</p>
+              <p className="px-4 py-12 text-center text-[13px] text-primary-muted">Nothing has happened yet — the timeline fills up as members join.</p>
             ) : (
               <ul className="divide-y divide-black/[0.05]">
                 {feed.map((item) => (
@@ -254,12 +254,12 @@ export default function AdminOverviewPage() {
                         <item.icon size={12.5} strokeWidth={2.2} />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12.5px] font-semibold text-primary">{item.title}</span>
-                        {item.detail && <span className="mt-0.5 block truncate text-[11.5px] text-primary-muted">{item.detail}</span>}
+                        <span className="block truncate text-[13px] font-semibold text-primary">{item.title}</span>
+                        {item.detail && <span className="mt-0.5 block truncate text-[12px] text-primary-muted">{item.detail}</span>}
                       </span>
                       <span className="shrink-0 pt-0.5 text-right">
-                        <span className="block text-[11px] font-medium tabular-nums text-primary-muted">{relTime(item.at)}</span>
-                        <span className="mt-0.5 hidden text-[10.5px] uppercase tracking-[0.1em] text-primary/30 sm:block">{new Date(item.at).toLocaleDateString()}</span>
+                        <span className="block text-[12px] font-medium tabular-nums text-primary-muted">{relTime(item.at)}</span>
+                        <span className="mt-0.5 hidden text-[11px] uppercase tracking-[0.1em] text-primary/30 sm:block">{new Date(item.at).toLocaleDateString()}</span>
                       </span>
                     </button>
                   </li>
@@ -284,13 +284,12 @@ export default function AdminOverviewPage() {
                 onClick={() => router.push(queue.href)}
                 className="group relative flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-black/[0.03]"
               >
-                
                 <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${TONE_CLASS[queue.tone]}`}>
                   <queue.icon size={14} strokeWidth={2.1} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] font-semibold text-primary">{queue.label}</span>
-                  <span className="mt-0.5 block truncate text-[10.5px] text-primary-muted">{queue.count > 0 ? `${queue.count} waiting` : "All clear"}</span>
+                  <span className="block truncate text-[13px] font-semibold text-primary">{queue.label}</span>
+                  <span className="mt-0.5 block truncate text-[11px] text-primary-muted">{queue.count > 0 ? `${queue.count} waiting` : "All clear"}</span>
                 </span>
                 <span className={`text-[18px] font-semibold leading-none tabular-nums ${queue.count > 0 ? "text-primary" : "text-primary/25"}`}>{queue.count}</span>
                 <ChevronRight size={13} className="text-primary/25 transition-transform group-hover:translate-x-0.5 group-hover:text-primary/60" />
@@ -300,7 +299,7 @@ export default function AdminOverviewPage() {
 
           <Panel title="Newest members" icon={UserCheck} hint="Latest signups" action={<Btn size="xs" variant="ghost" icon={<ArrowUpRight size={11} />} onClick={() => router.push("/admin/users")}>All</Btn>} bodyClassName="p-2">
             {overview.recent.users.length === 0 ? (
-              <p className="px-2 py-8 text-center text-[12px] text-primary-muted">No member rows yet.</p>
+              <p className="px-2 py-8 text-center text-[13px] text-primary-muted">No member rows yet.</p>
             ) : (
               <div className="space-y-0.5">
                 {overview.recent.users.slice(0, 6).map((user) => (
@@ -312,12 +311,12 @@ export default function AdminOverviewPage() {
                   >
                     <Avatar size="sm" src={user.photos?.[0]} name={user.fullName} ring />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12px] font-semibold text-primary">{user.fullName || "Unnamed"}</span>
-                      <span className="block truncate text-[10.5px] text-primary-muted">{user.email || user.uid}</span>
+                      <span className="block truncate text-[13px] font-semibold text-primary">{user.fullName || "Unnamed"}</span>
+                      <span className="block truncate text-[11px] text-primary-muted">{user.email || user.uid}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1">
                       <Chip tone={user.planTier !== "free" ? "gold" : "neutral"}>{user.planTier.replace(/_/g, " ")}</Chip>
-                      <span className="text-[10.5px] tabular-nums text-primary-muted">{relTime(user.createdAt)}</span>
+                      <span className="text-[11px] tabular-nums text-primary-muted">{relTime(user.createdAt)}</span>
                     </span>
                   </button>
                 ))}
@@ -331,16 +330,16 @@ export default function AdminOverviewPage() {
         <Panel title="Revenue" icon={Wallet} hint="Captured payments" bodyClassName="space-y-2 p-3.5">
           <div className="flex items-end justify-between gap-3 border-b border-black/[0.05] pb-2.5">
             <div>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-primary-muted">This month</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-primary">{fmtMoney(stats.revenueMonth)}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-primary-muted">This month</p>
+              <p className="mt-1 text-[24px] font-semibold tabular-nums text-primary">{fmtMoney(stats.revenueMonth)}</p>
             </div>
             <Chip tone="ok" dot>live</Chip>
           </div>
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex items-center justify-between text-[13px]">
             <span className="text-primary-muted">Today</span>
             <strong className="tabular-nums text-primary">{fmtMoney(stats.revenueToday)}</strong>
           </div>
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex items-center justify-between text-[13px]">
             <span className="text-primary-muted">Premium members</span>
             <strong className="tabular-nums text-primary">{fmtNum(stats.premium)}</strong>
           </div>
@@ -350,23 +349,23 @@ export default function AdminOverviewPage() {
         </Panel>
 
         <Panel title="System health" icon={Database} hint="Storage, database and channels" bodyClassName="space-y-2 p-3.5">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex items-center justify-between text-[13px]">
             <span className="flex items-center gap-1.5 text-primary-muted"><Database size={11} /> Database</span>
             <strong className="tabular-nums text-primary">{fmtBytes(storage.d1Bytes)} · {storage.d1Tables ?? "—"} tables</strong>
           </div>
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex items-center justify-between text-[13px]">
             <span className="flex items-center gap-1.5 text-primary-muted"><HardDrive size={11} /> Verification</span>
             <strong className="tabular-nums text-primary">{fmtNum(stats.pendingVerifications)} pending checks</strong>
           </div>
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex items-center justify-between text-[13px]">
             <span className="flex items-center gap-1.5 text-primary-muted"><Users size={11} /> Telegram</span>
             <strong className="tabular-nums text-primary">{fmtNum(channels.telegramLinked)} linked · {fmtNum(channels.telegramGroups)} groups</strong>
           </div>
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex items-center justify-between text-[13px]">
             <span className="flex items-center gap-1.5 text-primary-muted"><Mail size={11} /> Broadcasts</span>
             <strong className="tabular-nums text-primary">{fmtNum(channels.broadcasts)} sent</strong>
           </div>
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex items-center justify-between text-[13px]">
             <span className="flex items-center gap-1.5 text-primary-muted"><Clock size={11} /> Snapshot</span>
             <strong className="tabular-nums text-primary">{relTime(overview.generatedAt)}</strong>
           </div>
@@ -374,7 +373,7 @@ export default function AdminOverviewPage() {
 
         <Panel title="Quick actions" icon={LayoutDashboard} hint={`Signed in as ${role}`} bodyClassName="space-y-1.5 p-3">
           {quickActions.length === 0 ? (
-            <p className="px-2 py-6 text-center text-[11.5px] text-primary-muted">Your role has no quick actions.</p>
+            <p className="px-2 py-6 text-center text-[12px] text-primary-muted">Your role has no quick actions.</p>
           ) : quickActions.map((action) => (
             <button
               key={action.href}
@@ -386,8 +385,8 @@ export default function AdminOverviewPage() {
                 <action.icon size={14} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px] font-semibold text-primary">{action.label}</span>
-                <span className="block truncate text-[10.5px] text-primary-muted">{action.hint}</span>
+                <span className="block truncate text-[13px] font-semibold text-primary">{action.label}</span>
+                <span className="block truncate text-[11px] text-primary-muted">{action.hint}</span>
               </span>
               <ChevronRight size={12} className="shrink-0 text-primary/25" />
             </button>

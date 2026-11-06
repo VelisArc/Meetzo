@@ -211,7 +211,7 @@ export default function TeamPage() {
   const canEditMatrix = can("permissions.manage");
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Panel title="Access levels" icon={Shield} hint="What each role can do by default">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {(["owner", "admin", "manager", "viewer"] as AdminRole[]).map((role) => (
@@ -219,7 +219,7 @@ export default function TeamPage() {
               <Chip tone={role === "owner" ? "gold" : role === "admin" ? "info" : role === "manager" ? "violet" : "neutral"}>
                 {ROLE_LABEL[role]}
               </Chip>
-              <p className="mt-2 text-[11.5px] leading-relaxed text-primary-muted">{ROLE_DESCRIPTION[role]}</p>
+              <p className="mt-2 text-[12px] leading-relaxed text-primary-muted">{ROLE_DESCRIPTION[role]}</p>
             </div>
           ))}
         </div>
@@ -242,21 +242,21 @@ export default function TeamPage() {
               <div key={uid} className="flex flex-wrap items-center gap-3 px-3.5 py-3">
                 <Avatar size="sm" name="Owner" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-semibold text-primary">{uid === user.uid ? "You" : "Owner"}</p>
-                  <p className="truncate font-mono text-[11px] text-primary-muted">{uid}</p>
+                  <p className="truncate text-[13px] font-semibold text-primary">{uid === user.uid ? "You" : "Owner"}</p>
+                  <p className="truncate font-mono text-[12px] text-primary-muted">{uid}</p>
                 </div>
                 <Chip tone="gold" dot><Crown size={10} /> owner</Chip>
-                <span className="text-[11px] text-primary/40">Environment-configured</span>
+                <span className="text-[12px] text-primary/40">Environment-configured</span>
               </div>
             ))}
             {(team?.members ?? []).map((member) => (
               <div key={member.uid} className="flex flex-wrap items-center gap-3 px-3.5 py-3">
                 <Avatar size="sm" name={member.email || member.uid} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-semibold text-primary">
+                  <p className="truncate text-[13px] font-semibold text-primary">
                     {member.email || member.uid}{member.uid === user.uid ? " (you)" : ""}
                   </p>
-                  <p className="truncate font-mono text-[11px] text-primary-muted">{member.uid}</p>
+                  <p className="truncate font-mono text-[12px] text-primary-muted">{member.uid}</p>
                 </div>
                 <select
                   value={member.role}
@@ -293,7 +293,7 @@ export default function TeamPage() {
               </div>
             ))}
             {(team?.members.length ?? 0) === 0 && (
-              <p className="px-3.5 py-6 text-center text-[12px] text-primary-muted">No additional team members yet.</p>
+              <p className="px-3.5 py-6 text-center text-[13px] text-primary-muted">No additional team members yet.</p>
             )}
           </div>
         )}
@@ -342,12 +342,12 @@ export default function TeamPage() {
           <div className="p-3.5"><SkeletonList rows={6} /></div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="w-full min-w-[640px] text-left text-[13px]">
               <thead>
-                <tr className="border-b border-black/[0.06] bg-surface-muted/70 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-primary-muted">
-                  <th className="px-3.5 py-2.5">Permission</th>
+                <tr className="border-b border-black/[0.07] bg-surface-muted/50">
+                  <th scope="col" className="whitespace-nowrap px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary-muted">Permission</th>
                   {EDITABLE_ROLES.map((role) => (
-                    <th key={role} className="w-[100px] px-3.5 py-2.5 text-center">{ROLE_LABEL[role]}</th>
+                    <th key={role} scope="col" className="w-[110px] whitespace-nowrap px-4 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-primary-muted">{ROLE_LABEL[role]}</th>
                   ))}
                 </tr>
               </thead>
@@ -355,23 +355,24 @@ export default function TeamPage() {
                 {groups.map(([group, definitions]) => (
                   <Fragment key={group}>
                     <tr className="border-b border-black/[0.04] bg-surface-muted/40">
-                      <td colSpan={4} className="px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-primary/45">{group}</td>
+                      <td colSpan={EDITABLE_ROLES.length + 1} className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-primary/45">{group}</td>
                     </tr>
                     {definitions.map((definition) => (
-                      <tr key={definition.key} className="border-b border-black/[0.04] last:border-0">
-                        <td className="px-3.5 py-2">
-                          <p className="text-[12px] font-medium text-primary">{definition.label}</p>
-                          <p className="font-mono text-[10.5px] text-primary/35">{definition.key}</p>
+                      <tr key={definition.key} className="border-b border-black/[0.04] align-middle transition-colors last:border-0 hover:bg-black/[0.025]">
+                        <td className="px-4 py-2.5">
+                          <p className="text-[13px] font-medium text-primary">{definition.label}</p>
+                          <p className="font-mono text-[11px] text-primary/35">{definition.key}</p>
                         </td>
                         {EDITABLE_ROLES.map((role) => {
                           const checked = draft[role]?.[definition.key] === true;
                           return (
-                            <td key={role} className="px-3.5 py-2 text-center">
+                            <td key={role} className="px-4 py-2.5 text-center">
                               <button
                                 type="button"
                                 role="switch"
                                 aria-checked={checked}
                                 disabled={!canEditMatrix}
+                                aria-label={`${ROLE_LABEL[role]}: ${definition.label}`}
                                 onClick={() => togglePermission(role, definition.key)}
                                 className={`relative h-5 w-9 rounded-full border transition-colors disabled:opacity-50 ${checked ? "border-emerald-600 bg-emerald-600" : "border-black/15 bg-black/[0.08]"}`}
                               >

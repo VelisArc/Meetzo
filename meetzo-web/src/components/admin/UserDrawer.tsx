@@ -141,7 +141,7 @@ export function UserDrawer({
           {profile?.email && (
             <a
               href={`mailto:${profile.email}`}
-              className="inline-flex items-center gap-1.5 border border-black/10 bg-surface px-2 py-1 text-[11px] font-semibold text-primary hover:border-black/25"
+              className="inline-flex items-center gap-1.5 border border-black/10 bg-surface px-2 py-1 text-[12px] font-semibold text-primary hover:border-black/25"
             >
               Email member
             </a>
@@ -153,9 +153,9 @@ export function UserDrawer({
       {loading && !detail ? (
         <SkeletonList rows={4} />
       ) : !profile ? (
-        <p className="py-10 text-center text-[12px] text-rose-600">Profile not found.</p>
+        <p className="py-10 text-center text-[13px] text-rose-600">Profile not found.</p>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {(profile.photos?.length || profile.verifiedPhotoUrl) ? (
             <div className="flex gap-2 overflow-x-auto pb-0.5">
               {(profile.photos || []).map((src, index) => (
@@ -186,8 +186,8 @@ export function UserDrawer({
                   ["Compliments", detail.stats.compliments],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="rounded-lg border border-black/[0.06] bg-surface-muted/60 px-1.5 py-2 text-center">
-                    <p className="text-sm font-semibold leading-none tabular-nums text-primary">{String(value)}</p>
-                    <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-primary-muted">{label}</p>
+                    <p className="text-[14px] font-semibold leading-none tabular-nums text-primary">{String(value)}</p>
+                    <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-primary-muted">{label}</p>
                   </div>
                 ))}
               </div>
@@ -196,7 +196,7 @@ export function UserDrawer({
 
           <Panel title="Profile" bodyClassName="px-3.5 py-1">
             <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-              <Field label="UID" value={<span className="font-mono text-[11.5px]">{profile.uid}</span>} />
+              <Field label="UID" value={<span className="font-mono text-[13px]">{profile.uid}</span>} />
               <Field label="Email" value={profile.email} />
               <Field label="Age" value={profile.age != null ? String(profile.age) : null} />
               <Field label="Gender" value={profile.gender ? genderLabels[profile.gender] : null} />
@@ -236,56 +236,56 @@ export function UserDrawer({
             <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
               <History title="Recent swipes" empty="No swipes">
                 {detail.recent.swipes.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[11.5px]">
+                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.action} → {row.target_uid?.slice(0, 8)} · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Recent likes" empty="No likes">
                 {detail.recent.likes.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[11.5px]">
+                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.is_super_like ? "Super like" : "Like"} from {row.from_uid?.slice(0, 8)} · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Payments" empty="No payments">
                 {detail.recent.payments.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[11.5px]">
+                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.plan_id || row.plan_name || "plan"} · {fmtMoney(row.amount)} <StatusChip status={row.status} /> · {fmtDateTime(row.paid_at || row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Reports against" empty="No reports">
                 {detail.recent.reports.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[11.5px]">
+                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.reason} <StatusChip status={row.status} /> · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Appeals" empty="No appeals">
                 {detail.recent.appeals.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[11.5px]">
+                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.reason} <StatusChip status={row.status} /> · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Feedback" empty="No feedback">
                 {detail.recent.feedback.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[11.5px]">
+                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.subject || "—"} <StatusChip status={row.status} /> · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Matches" empty="No matches">
                 {detail.recent.matches.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[11.5px]">
+                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {row.users} · {fmtDateTime(row.created_at)}
                   </p>
                 ))}
               </History>
               <History title="Messages" empty="No messages">
                 {detail.recent.messages.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[11.5px]">
+                  <p key={index} className="rounded-lg border border-black/[0.05] bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
                     {fmtDateTime(row.timestamp)}
                   </p>
                 ))}
@@ -294,7 +294,7 @@ export function UserDrawer({
           )}
 
           {busy && (
-            <p className="flex items-center gap-1.5 text-[11px] text-primary-muted">
+            <p className="flex items-center gap-1.5 text-[12px] text-primary-muted">
               <CheckCircle2 size={11} className="animate-pulse" /> Applying change…
             </p>
           )}
@@ -308,8 +308,8 @@ function History({ title, empty, children }: { title: string; empty: string; chi
   const items = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{title}</p>
-      {items.length > 0 ? <div className="space-y-1">{items}</div> : <p className="text-[11.5px] text-primary/40">{empty}</p>}
+      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{title}</p>
+      {items.length > 0 ? <div className="space-y-1">{items}</div> : <p className="text-[12px] text-primary/40">{empty}</p>}
     </div>
   );
 }

@@ -51,21 +51,27 @@ const TONE_ICON: Record<Tone, string> = {
   violet: "text-violet-600",
 };
 
-export const CARD = "rounded-xl border border-black/[0.07] bg-surface shadow-[0_1px_2px_rgba(20,18,16,0.035)]";
+export const CARD = "rounded-xl border border-black/[0.07] bg-surface shadow-[0_1px_2px_rgba(20,18,16,0.03)]";
 export const CARD_HOVER =
   "transition-[border-color,box-shadow] hover:border-black/[0.12] hover:shadow-[0_12px_28px_-22px_rgba(20,18,16,0.5)]";
 
 export const inputCls =
-  "w-full rounded-lg border border-black/[0.09] bg-surface px-3 py-2 text-[12.5px] text-primary outline-none transition-[border-color,box-shadow] placeholder:text-primary/35 focus:border-primary/35 focus:ring-2 focus:ring-primary/[0.06]";
+  "h-9 w-full rounded-lg border border-black/[0.09] bg-surface px-3 text-[13px] text-primary outline-none transition-[border-color,box-shadow] placeholder:text-primary/35 focus:border-primary/35 focus:ring-2 focus:ring-primary/[0.06]";
+
+export const textareaCls =
+  "w-full rounded-lg border border-black/[0.09] bg-surface px-3 py-2.5 text-[13px] leading-relaxed text-primary outline-none transition-[border-color,box-shadow] placeholder:text-primary/35 focus:border-primary/35 focus:ring-2 focus:ring-primary/[0.06]";
 
 export const selectCls =
-  "admin-select h-9 rounded-lg border border-black/[0.09] bg-surface pl-3 text-[12.5px] font-medium text-primary outline-none transition-[border-color,box-shadow] focus:border-primary/35 focus:ring-2 focus:ring-primary/[0.06]";
+  "admin-select h-9 rounded-lg border border-black/[0.09] bg-surface pl-3 text-[13px] font-medium text-primary outline-none transition-[border-color,box-shadow] focus:border-primary/35 focus:ring-2 focus:ring-primary/[0.06]";
 
 export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string> = {
   compact: "py-2",
   comfortable: "py-3",
   spacious: "py-4",
 };
+
+/** The console's micro-label: every section heading uses this one class. */
+export const LABEL = "text-[11px] font-semibold uppercase tracking-[0.06em] text-primary-muted";
 
 export function fmtNum(n: number | null | undefined): string {
   if (!n) return "0";
@@ -134,21 +140,100 @@ export function Panel({
 }) {
   return (
     <section className={`${CARD} overflow-hidden`}>
-      <header className="flex items-center gap-3 border-b border-black/[0.05] px-4 py-3.5">
+      <header className="flex items-center gap-3 border-b border-black/[0.05] px-4 py-3">
         {Icon && (
-          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-black/[0.035] ${TONE_ICON[tone]}`}>
-            <Icon size={15} strokeWidth={1.9} />
+          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/[0.035] ${TONE_ICON[tone]}`}>
+            <Icon size={14} strokeWidth={1.9} />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[13px] font-semibold leading-tight text-primary">{title}</h3>
-          {hint && <p className="mt-1 truncate text-[11.5px] leading-tight text-primary-muted">{hint}</p>}
+          <h3 className="truncate text-[14px] font-semibold leading-tight tracking-[-0.01em] text-primary">{title}</h3>
+          {hint && <p className="mt-1 truncate text-[12px] leading-tight text-primary-muted">{hint}</p>}
         </div>
         {action}
       </header>
       <div className={bodyClassName ?? "p-4"}>{children}</div>
     </section>
   );
+}
+
+/**
+ * The page's own header, rendered by the console shell so every screen —
+ * including ones added later — opens with the same three things: where you are,
+ * what the screen is for, and the controls that act on it.
+ */
+export function PageHeader({
+  breadcrumb, title, description, actions, meta, tabs,
+}: {
+  breadcrumb?: ReactNode;
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  meta?: ReactNode;
+  tabs?: ReactNode;
+}) {
+  return (
+    <header className="shrink-0 border-b border-black/[0.06] bg-surface">
+      <div className="mx-auto w-full max-w-[1360px] px-4 pb-3 pt-4 sm:px-6 lg:px-8">
+        {breadcrumb && <nav aria-label="Breadcrumb" className="mb-1.5">{breadcrumb}</nav>}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-primary">{title}</h1>
+              {meta}
+            </div>
+            {description && (
+              <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-primary-muted">{description}</p>
+            )}
+          </div>
+          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+        {tabs && <div className="mt-3">{tabs}</div>}
+      </div>
+    </header>
+  );
+}
+
+/** Underlined section switcher — for screens with several views of one object. */
+export function Tabs<T extends string>({
+  value, items, onChange,
+}: {
+  value: T;
+  items: Array<{ id: T; label: string; count?: number }>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="tablist" className="-mb-px flex gap-1 overflow-x-auto border-b border-black/[0.06] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {items.map((item) => {
+        const active = item.id === value;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(item.id)}
+            className={`relative flex h-9 shrink-0 items-center gap-1.5 px-3 text-[13px] font-medium transition-colors ${
+              active ? "text-primary" : "text-primary-muted hover:text-primary"
+            }`}
+          >
+            {item.label}
+            {typeof item.count === "number" && (
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${active ? "bg-black/[0.07] text-primary" : "bg-black/[0.04] text-primary/50"}`}>
+                {item.count}
+              </span>
+            )}
+            {active && <span aria-hidden className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-primary" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Filter strip that sits directly above a table inside a panel. */
+export function Toolbar({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`flex flex-wrap items-center gap-2 border-b border-black/[0.05] px-3.5 py-3 ${className}`}>{children}</div>;
 }
 
 export function StatTile({
@@ -164,17 +249,18 @@ export function StatTile({
 }) {
   const inner = (
     <>
-      <div className="flex items-center gap-1.5">
-        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
-        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-primary-muted">{label}</p>
-        <Icon size={14} strokeWidth={1.9} className="ml-auto shrink-0 text-primary/20" />
+      <div className="flex items-start justify-between gap-3">
+        <p className={LABEL}>{label}</p>
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-black/[0.035] ${TONE_ICON[tone]}`}>
+          <Icon size={14} strokeWidth={1.9} />
+        </span>
       </div>
-      <p className="mt-2.5 text-[25px] font-semibold leading-none tracking-[-0.02em] text-primary tabular-nums">{value}</p>
-      <div className="mt-2 flex min-h-[15px] items-center gap-1.5">
-        {hint && <p className="truncate text-[11px] text-primary-muted">{hint}</p>}
+      <p className="mt-3 text-[26px] font-semibold leading-none tracking-[-0.02em] text-primary tabular-nums">{value}</p>
+      <div className="mt-2 flex min-h-[16px] items-center gap-1.5">
+        {hint && <p className="truncate text-[12px] text-primary-muted">{hint}</p>}
         {trend}
         {onClick && (
-          <span className="ml-auto hidden shrink-0 items-center gap-0.5 text-[10px] font-semibold text-primary/30 transition-colors group-hover:text-primary sm:flex">
+          <span className="ml-auto hidden shrink-0 items-center gap-0.5 text-[11px] font-semibold text-primary/30 transition-colors group-hover:text-primary sm:flex">
             Open <ArrowRight size={11} />
           </span>
         )}
@@ -203,7 +289,7 @@ export function Chip({
   title?: string;
 }) {
   return (
-    <span title={title} className={`inline-flex items-center gap-1 rounded-full border px-2 py-[3px] text-[10px] font-semibold uppercase tracking-[0.03em] ${TONE_CLASS[tone]}`}>
+    <span title={title} className={`inline-flex items-center gap-1 rounded-full border px-2 py-[3px] text-[11px] font-medium tracking-[0.01em] ${TONE_CLASS[tone]}`}>
       {dot && <span className={`h-[5px] w-[5px] shrink-0 rounded-full ${TONE_DOT[tone]}`} />}
       {children}
     </span>
@@ -219,7 +305,7 @@ export function StatusChip({ status }: { status: string }) {
     : s === "failed" || s === "rejected" || s === "banned" || s === "dismissed" ? "danger"
     : s === "warned" ? "warn"
     : "neutral";
-  return <Chip tone={tone} dot>{status || "unknown"}</Chip>;
+  return <Chip tone={tone} dot>{(status || "unknown").replace(/_/g, " ")}</Chip>;
 }
 
 export function Avatar({
@@ -265,9 +351,9 @@ const BTN_VARIANTS: Record<BtnVariant, string> = {
 };
 
 const BTN_SIZES = {
-  xs: "h-7 gap-1 px-2.5 text-[11px]",
-  sm: "h-8 gap-1.5 px-3 text-[12px]",
-  md: "h-9 gap-2 px-4 text-[12.5px]",
+  xs: "h-7 gap-1 px-2.5 text-[12px]",
+  sm: "h-8 gap-1.5 px-3 text-[13px]",
+  md: "h-9 gap-2 px-4 text-[13px]",
 } as const;
 
 export function Btn({
@@ -423,13 +509,13 @@ export function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(option.id)}
             aria-pressed={active}
-            className={`flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11.5px] font-medium transition-colors ${
+            className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors ${
               active ? "bg-surface text-primary shadow-[0_1px_2px_rgba(20,18,16,0.08)]" : "text-primary-muted hover:text-primary"
             }`}
           >
             {option.label}
             {typeof option.count === "number" && (
-              <span className={`rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${active ? "bg-black/[0.06] text-primary" : "bg-black/[0.05] text-primary/55"}`}>
+              <span className={`rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${active ? "bg-black/[0.06] text-primary" : "bg-black/[0.05] text-primary/55"}`}>
                 {option.count}
               </span>
             )}
@@ -455,8 +541,8 @@ export function SelectionBar({
   if (count <= 0) return null;
   return (
     <div className={`flex flex-wrap items-center gap-2 rounded-lg border border-primary/15 bg-primary/[0.025] px-3 py-2 ${className}`}>
-      <span className="inline-flex items-center gap-2 text-[11.5px] font-semibold text-primary">
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold tabular-nums text-white">{count}</span>
+      <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-primary">
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-white">{count}</span>
         selected
       </span>
       <span aria-hidden className="h-4 w-px bg-black/[0.08]" />
@@ -488,8 +574,8 @@ export function Toggle({
         <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-[left] ${checked ? "left-[22px]" : "left-0.5"}`} />
       </button>
       <span className="min-w-0">
-        <span className="block text-[12.5px] font-medium text-primary">{label}</span>
-        {hint && <span className="mt-0.5 block text-[11.5px] leading-relaxed text-primary-muted">{hint}</span>}
+        <span className="block text-[13px] font-medium text-primary">{label}</span>
+        {hint && <span className="mt-0.5 block text-[12px] leading-relaxed text-primary-muted">{hint}</span>}
       </span>
     </label>
   );
@@ -512,7 +598,7 @@ export function Notice({
   return (
     <div className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 ${TONE_CLASS[tone]} ${className}`}>
       <Icon size={15} className="mt-0.5 shrink-0" />
-      <div className="min-w-0 flex-1 text-[12px] leading-relaxed">
+      <div className="min-w-0 flex-1 text-[13px] leading-relaxed">
         {title && <p className="font-semibold">{title}</p>}
         {children}
       </div>
@@ -534,7 +620,7 @@ export function EmptyState({
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/[0.035] text-primary/30">{icon}</span>
       <div>
         <p className="text-[13px] font-semibold text-primary">{label}</p>
-        {hint && <p className="mx-auto mt-1 max-w-xs text-[11.5px] leading-relaxed text-primary-muted">{hint}</p>}
+        {hint && <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-primary-muted">{hint}</p>}
       </div>
       {action}
     </div>
@@ -552,8 +638,7 @@ export function LoadingBlock({ label }: { label?: string }) {
 
 export function SkeletonPage() {
   return (
-    <div className="space-y-4">
-      <div className="h-[52px] animate-pulse rounded-xl bg-black/[0.04]" />
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="h-[116px] animate-pulse rounded-xl bg-black/[0.04]" />
@@ -605,15 +690,15 @@ export function DataTable<T>({
   if (rows.length === 0) return <>{empty}</>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left">
+      <table className="w-full min-w-[640px] text-left text-[13px]">
         <thead>
-          <tr className="border-b border-black/[0.07] bg-surface-muted/50 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary-muted">
+          <tr className="border-b border-black/[0.07] bg-surface-muted/50">
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={`whitespace-nowrap px-4 py-2.5 font-semibold ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
+                className={`whitespace-nowrap px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary-muted ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
               >
                 {column.label}
               </th>
@@ -658,7 +743,7 @@ export function Pagination({
   const to = Math.min(total, offset + limit);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[11.5px] text-primary-muted">
+      <span className="text-[12px] text-primary-muted">
         {label || "Rows"} <strong className="tabular-nums text-primary">{from}–{to}</strong> of{" "}
         <strong className="tabular-nums text-primary">{total}</strong>
       </span>
@@ -745,7 +830,7 @@ export function Modal({
     <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="admin-pop w-full max-w-lg rounded-t-2xl border border-black/[0.08] bg-surface shadow-2xl sm:rounded-2xl">
         <div className="flex items-center gap-3 border-b border-black/[0.06] px-5 py-4">
-          <p className="min-w-0 flex-1 text-[15px] font-semibold text-primary">{title}</p>
+          <p className="min-w-0 flex-1 text-[16px] font-semibold text-primary">{title}</p>
           <button type="button" onClick={onClose} className="text-primary-muted hover:text-primary" aria-label="Close">
             <X size={16} />
           </button>
@@ -764,8 +849,8 @@ export function Modal({
 export function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-black/[0.04] py-2.5 last:border-0">
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary-muted">{label}</span>
-      <span className="min-w-0 break-words text-right text-[12.5px] font-medium text-primary">{value || "—"}</span>
+      <span className={`shrink-0 ${LABEL}`}>{label}</span>
+      <span className="min-w-0 break-words text-right text-[13px] font-medium text-primary">{value || "—"}</span>
     </div>
   );
 }
@@ -835,7 +920,7 @@ export function Dropdown({ label, children, align = "right" }: { label: ReactNod
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.09] bg-surface px-3 py-1.5 text-[11.5px] font-medium text-primary transition-colors hover:border-black/20"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.09] bg-surface px-3 py-1.5 text-[12px] font-medium text-primary transition-colors hover:border-black/20"
       >
         {label}
         <ChevronDown size={12} className={`transition-transform ${open ? "rotate-180" : ""}`} />
@@ -854,7 +939,7 @@ export function DropdownItem({ onClick, children, danger }: { onClick: () => voi
     <button
       type="button"
       onClick={onClick}
-      className={`block w-full rounded-md px-2.5 py-1.5 text-left text-[11.5px] font-medium transition-colors ${danger ? "text-rose-600 hover:bg-rose-500/10" : "text-primary hover:bg-black/[0.04]"}`}
+      className={`block w-full rounded-md px-2.5 py-1.5 text-left text-[12px] font-medium transition-colors ${danger ? "text-rose-600 hover:bg-rose-500/10" : "text-primary hover:bg-black/[0.04]"}`}
     >
       {children}
     </button>

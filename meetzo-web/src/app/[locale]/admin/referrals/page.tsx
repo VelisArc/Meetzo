@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, Download, Gift, ShieldCheck, Sparkles, Users, X } from "lucide-react";
+import { AlertTriangle, Check, Download, Gift, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import { useConfirmAction } from "@/components/admin/confirm";
@@ -14,13 +14,16 @@ import {
   DataTable,
   Drawer,
   EmptyState,
+  LABEL,
   Notice,
   Panel,
   SearchInput,
   Segmented,
   SkeletonList,
   StatTile,
+  Toolbar,
   fmtDateTime,
+  inputCls,
   relTime,
   type Column,
 } from "@/components/admin/ui";
@@ -63,7 +66,7 @@ function csvCell(value: unknown): string {
 }
 
 export default function ReferralsPage() {
-  const { can, overview, refreshOverview, toast } = useAdmin();
+  const { can, overview, refreshOverview, toast, prefs } = useAdmin();
   const confirm = useConfirmAction();
   const [status, setStatus] = useState<Status>("review");
   const [search, setSearch] = useState("");
@@ -182,10 +185,10 @@ export default function ReferralsPage() {
       width: "24%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[12.5px] font-semibold text-primary">
+          <p className="truncate text-[13px] font-semibold text-primary">
             {row.referrer_name || row.referrer_uid.slice(0, 8)}
           </p>
-          <p className="truncate text-[11px] text-primary-muted">{row.referrer_email || row.referrer_uid.slice(0, 12)}</p>
+          <p className="truncate text-[12px] text-primary-muted">{row.referrer_email || row.referrer_uid.slice(0, 12)}</p>
         </div>
       ),
     },
@@ -195,10 +198,10 @@ export default function ReferralsPage() {
       width: "22%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[12.5px] font-medium text-primary">
+          <p className="truncate text-[13px] font-medium text-primary">
             {row.invitee_name || row.referred_uid.slice(0, 8)}
           </p>
-          <p className="truncate text-[11px] text-primary-muted">{row.invitee_email || "no email on file"}</p>
+          <p className="truncate text-[12px] text-primary-muted">{row.invitee_email || "no email on file"}</p>
         </div>
       ),
     },
@@ -207,7 +210,7 @@ export default function ReferralsPage() {
       label: "Code",
       width: "104px",
       render: (row) => (
-        <span className="font-mono text-[11.5px] text-primary-muted">{row.code || "—"}</span>
+        <span className="font-mono text-[12px] text-primary-muted">{row.code || "—"}</span>
       ),
     },
     {
@@ -218,7 +221,7 @@ export default function ReferralsPage() {
         <div className="min-w-0">
           <Chip tone={STATUS_TONE[row.status] || "neutral"} dot>{row.status}</Chip>
           {row.reason && (
-            <p className="mt-1 truncate text-[10.5px] text-primary-muted" title={reasonLabel(row.reason)}>
+            <p className="mt-1 truncate text-[11px] text-primary-muted" title={reasonLabel(row.reason)}>
               {reasonLabel(row.reason)}
             </p>
           )}
@@ -232,7 +235,7 @@ export default function ReferralsPage() {
       render: (row) => {
         const score = row.risk_score ?? 0;
         const flags = row.risk_flags?.length ?? 0;
-        if (score === 0 && flags === 0) return <span className="text-[11px] text-primary-muted">clean</span>;
+        if (score === 0 && flags === 0) return <span className="text-[12px] text-primary-muted">clean</span>;
         return (
           <div className="flex flex-wrap items-center gap-1">
             <Chip tone={score >= RISK_REVIEW_THRESHOLD ? "warn" : "neutral"} title={`risk score ${score}`}>
@@ -247,7 +250,7 @@ export default function ReferralsPage() {
       key: "created",
       label: "Invited",
       width: "92px",
-      render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted">{relTime(row.created_at)}</span>,
+      render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{relTime(row.created_at)}</span>,
     },
     {
       key: "actions",
@@ -284,8 +287,8 @@ export default function ReferralsPage() {
   ], [busy, can, confirm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Qualified" value={counts.qualified ?? 0} icon={ShieldCheck} tone="ok" hint="invites that counted" />
         <StatTile label="In review" value={counts.review ?? 0} icon={AlertTriangle} tone="warn" hint="a decision is waiting" />
         <StatTile label="Trials granted" value={rewards.granted} icon={Gift} tone="gold" hint="once per account and device" />
@@ -296,46 +299,38 @@ export default function ReferralsPage() {
         title="Referral ledger"
         icon={Gift}
         hint={loading ? "Loading…" : `${rows.length} of ${total} invite${total === 1 ? "" : "s"} in this view`}
-        action={
-          <div className="flex items-center gap-1.5">
-            <Btn size="xs" variant="ghost" icon={<Download size={11} />} onClick={exportCsv} disabled={rows.length === 0}>
-              CSV
-            </Btn>
-          </div>
-        }
-        bodyClassName="space-y-3 p-3.5"
+        bodyClassName="p-0"
       >
-        <div className="flex flex-wrap items-center gap-2">
+        <Toolbar>
           <SearchInput
             value={search}
             onChange={setSearch}
             placeholder="Code, referrer or invitee name or email…"
             className="min-w-[240px] flex-1"
           />
-          <span className="text-[11px] text-primary-muted">
-            {overview?.stats.totalReferrals != null ? `${overview.stats.totalReferrals} invites all-time` : ""}
-          </span>
-        </div>
-        <Segmented
-          value={status}
-          onChange={(next) => setStatus(next)}
-          options={[
-            { id: "review", label: `Review${counts.review ? ` (${counts.review})` : ""}` },
-            { id: "pending", label: "Pending" },
-            { id: "qualified", label: "Qualified" },
-            { id: "rejected", label: "Rejected" },
-            { id: "all", label: "All" },
-          ]}
-        />
+          <Segmented
+            value={status}
+            onChange={(next) => setStatus(next)}
+            options={[
+              { id: "review", label: `Review${counts.review ? ` (${counts.review})` : ""}` },
+              { id: "pending", label: "Pending" },
+              { id: "qualified", label: "Qualified" },
+              { id: "rejected", label: "Rejected" },
+              { id: "all", label: "All" },
+            ]}
+          />
+          <Btn size="sm" variant="secondary" icon={<Download size={12} />} onClick={exportCsv} disabled={rows.length === 0}>
+            CSV
+          </Btn>
+        </Toolbar>
         {error && (
-          <Notice tone="danger" title="Could not load the ledger">
-            {error}{" "}
-            <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button>
-          </Notice>
+          <div className="px-3.5 pt-3">
+            <Notice tone="danger" title="Could not load the ledger">
+              {error}{" "}
+              <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button>
+            </Notice>
+          </div>
         )}
-      </Panel>
-
-      <Panel title="Invites" icon={Users} bodyClassName="p-0">
         {loading && rows.length === 0 ? (
           <div className="p-3.5"><SkeletonList rows={5} /></div>
         ) : rows.length === 0 ? (
@@ -347,9 +342,10 @@ export default function ReferralsPage() {
             />
           </div>
         ) : (
-          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={setActive} />
+          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={setActive} density={prefs.density} />
         )}
-        <div className="border-t border-black/[0.05] px-3.5 py-2 text-[11px] text-primary-muted">
+        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[12px] text-primary-muted">
+          {overview?.stats.totalReferrals != null ? `${overview.stats.totalReferrals} invites all-time. ` : ""}
           Showing up to 200 invites per view. A held invite stays in Review until someone decides.
         </div>
       </Panel>
@@ -372,7 +368,7 @@ export default function ReferralsPage() {
                 value={reason}
                 onChange={(event) => setReason(event.target.value.slice(0, 200))}
                 placeholder="Optional note for the audit log…"
-                className="w-full rounded-lg border border-black/[0.09] bg-surface px-3 py-2 text-[12px] text-primary outline-none focus:border-primary/40"
+                className={inputCls}
               />
               <div className="flex flex-wrap gap-1.5">
                 <Btn size="xs" variant="successSoft" icon={<Check size={11} />} disabled={busy === active.id}
@@ -389,23 +385,23 @@ export default function ReferralsPage() {
         }
       >
         {active && (
-          <div className="space-y-3">
+          <div className="space-y-5">
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" onClick={() => setUserUid(active.referrer_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Referrer</p>
-                <p className="mt-1 truncate text-[12px] font-semibold text-primary">{active.referrer_name || active.referrer_uid}</p>
-                <p className="mt-0.5 truncate font-mono text-[11px] text-primary-muted">{active.referrer_email || active.referrer_uid}</p>
+                <p className={LABEL}>Referrer</p>
+                <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.referrer_name || active.referrer_uid}</p>
+                <p className="mt-0.5 truncate font-mono text-[12px] text-primary-muted">{active.referrer_email || active.referrer_uid}</p>
               </button>
               <button type="button" onClick={() => setUserUid(active.referred_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Invitee</p>
-                <p className="mt-1 truncate text-[12px] font-semibold text-primary">{active.invitee_name || active.referred_uid}</p>
-                <p className="mt-0.5 truncate font-mono text-[11px] text-primary-muted">{active.invitee_email || active.referred_uid}</p>
+                <p className={LABEL}>Invitee</p>
+                <p className="mt-1 truncate text-[13px] font-semibold text-primary">{active.invitee_name || active.referred_uid}</p>
+                <p className="mt-0.5 truncate font-mono text-[12px] text-primary-muted">{active.invitee_email || active.referred_uid}</p>
               </button>
             </div>
 
             <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Why it did not qualify</p>
-              <p className="mt-1 text-[12px] font-semibold text-primary">{reasonLabel(active.reason)}</p>
+              <p className={LABEL}>Why it did not qualify</p>
+              <p className="mt-1 text-[13px] font-semibold text-primary">{reasonLabel(active.reason)}</p>
               {(active.risk_flags || []).length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   {active.risk_flags.map((flag) => (
@@ -425,7 +421,7 @@ export default function ReferralsPage() {
               {active.reward_seen_at && <Chip tone="neutral">celebrated {fmtDateTime(active.reward_seen_at)}</Chip>}
             </div>
 
-            <p className="text-[11px] leading-relaxed text-primary-muted">
+            <p className="text-[12px] leading-relaxed text-primary-muted">
               A trial is granted once per account and once per physical device. Two qualified invites unlock
               30 days of Premium; a paid plan keeps its own expiry.
             </p>

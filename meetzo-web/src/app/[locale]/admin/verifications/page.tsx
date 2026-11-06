@@ -59,7 +59,7 @@ export default function VerificationsPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Waiting" value={pending.length} icon={ShieldCheck} tone={pending.length > 0 ? "warn" : "ok"} hint="selfies to review" />
         <StatTile label="Verified members" value={overview?.stats.verified ?? "—"} icon={Check} tone="info" hint="lifetime approvals" />
@@ -87,19 +87,19 @@ export default function VerificationsPage() {
               <div className="flex shrink-0 items-center gap-2.5">
                 <Avatar size="lg" src={profile.verifiedPhotoUrl || profile.photos?.[0]} name={profile.fullName} ring />
                 <div className="sm:hidden">
-                  <p className="text-xs font-semibold text-primary">{profile.fullName || "Unnamed"}</p>
-                  <p className="text-[11px] text-primary-muted">{profile.email || profile.uid}</p>
+                  <p className="text-[13px] font-semibold text-primary">{profile.fullName || "Unnamed"}</p>
+                  <p className="text-[12px] text-primary-muted">{profile.email || profile.uid}</p>
                 </div>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="hidden flex-wrap items-center gap-2 sm:flex">
-                  <p className="truncate text-xs font-semibold text-primary">{profile.fullName || "Unnamed"}</p>
+                  <p className="truncate text-[13px] font-semibold text-primary">{profile.fullName || "Unnamed"}</p>
                   <Chip tone="info" dot>pending</Chip>
                   {profile.age != null && <Chip tone="neutral">{profile.age} yrs</Chip>}
                   {profile.gender && <Chip tone="neutral">{profile.gender}</Chip>}
                 </div>
-                <p className="truncate text-[11.5px] text-primary-muted">{profile.email || profile.uid}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-primary-muted">
+                <p className="truncate text-[12px] text-primary-muted">{profile.email || profile.uid}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-primary-muted">
                   <Clock size={10} className="text-primary/30" />
                   Requested {fmtDateTime(profile.updatedAt)}
                   {profile.verifiedPhotoUrl && <Chip tone="warn">selfie attached</Chip>}

@@ -26,6 +26,7 @@ import {
   Btn,
   Chip,
   EmptyState,
+  LABEL,
   MiniBars,
   Notice,
   Panel,
@@ -57,16 +58,16 @@ function StorageMeter({
     <div className="rounded-lg border border-black/[0.06] bg-surface-muted/40 px-3.5 py-3">
       <div className="flex items-center gap-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-semibold text-primary">{label}</p>
-          <p className="truncate text-[11px] text-primary-muted">{detail}</p>
+          <p className="text-[13px] font-semibold text-primary">{label}</p>
+          <p className="truncate text-[12px] text-primary-muted">{detail}</p>
         </div>
         <span className="shrink-0 text-right">
-          <span className="block text-sm font-black tabular-nums text-primary">{used !== null ? fmtBytes(used) : "—"}</span>
-          <span className="block text-[10.5px] text-primary-muted">of {fmtBytes(limit)} free</span>
+          <span className="block text-[14px] font-black tabular-nums text-primary">{used !== null ? fmtBytes(used) : "—"}</span>
+          <span className="block text-[11px] text-primary-muted">of {fmtBytes(limit)} free</span>
         </span>
       </div>
       <div className="mt-2"><Progress value={pct} /></div>
-      <p className="mt-1 text-[10.5px] text-primary-muted">
+      <p className="mt-1 text-[11px] text-primary-muted">
         {used === null && !tracked
           ? "not tracked — Cloudflare API token needed"
           : used === null
@@ -111,7 +112,7 @@ export default function AnalyticsPage() {
 
   if (!analytics) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         {error ? (
           <EmptyState
             icon={<BarChart3 size={20} />}
@@ -137,14 +138,14 @@ export default function AnalyticsPage() {
   const errPct = statusTotal > 0 ? Math.round((err7d / statusTotal) * 1000) / 10 : 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="rounded-lg flex flex-wrap items-center gap-2 border border-black/[0.06] bg-surface px-3.5 py-2.5">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-sky-500/20 bg-sky-500/10 text-sky-700">
           <Activity size={13} />
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">Live ecosystem</p>
-          <p className="text-[11px] text-primary-muted">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-primary">Live ecosystem</p>
+          <p className="text-[12px] text-primary-muted">
             {updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString()}` : "Loading…"}
             {integrations?.version ? ` · api v${integrations.version}` : ""}
           </p>
@@ -181,7 +182,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div>
-          <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Requests · last {range} days</p>
+          <p className={`mb-1.5 ${LABEL}`}>Requests · last {range} days</p>
           <MiniBars
             values={daily.map((day) => day.total)}
             height={96}
@@ -189,14 +190,14 @@ export default function AnalyticsPage() {
             titles={daily.map((day) => `${shortDay(day.day)} · ${day.total} requests${day.errors ? ` · ${day.errors} errors` : ""}`)}
           />
           {daily.some((day) => day.errors > 0) && (
-            <p className="mt-1 text-[10.5px] text-rose-600">
+            <p className="mt-1 text-[11px] text-rose-600">
               {daily.reduce((sum, day) => sum + day.errors, 0)} error responses in this window
             </p>
           )}
         </div>
 
         <div>
-          <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Last 24 hours (UTC)</p>
+          <p className={`mb-1.5 ${LABEL}`}>Last 24 hours (UTC)</p>
           <MiniBars
             values={traffic.hourly.map((hour) => hour.total)}
             tone="violet"
@@ -205,18 +206,18 @@ export default function AnalyticsPage() {
           />
         </div>
 
-        <p className="text-[10.5px] leading-relaxed text-primary-muted">
+        <p className="text-[11px] leading-relaxed text-primary-muted">
           Every request that reaches the API worker (web, app, bots) is counted here. Browser/Capacitor assets and
           health pings are excluded. Logs are kept for 30 days and then auto-deleted.
         </p>
 
         <div className="grid gap-3 lg:grid-cols-3">
           <div>
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Top endpoints · 7d</p>
+            <p className={`mb-1.5 ${LABEL}`}>Top endpoints · 7d</p>
             <div className="space-y-1">
-              {traffic.topPaths.length === 0 && <p className="text-[11.5px] text-primary-muted">No traffic recorded yet.</p>}
+              {traffic.topPaths.length === 0 && <p className="text-[12px] text-primary-muted">No traffic recorded yet.</p>}
               {traffic.topPaths.map((path) => (
-                <div key={path.path} className="flex items-center gap-2 text-[11.5px]">
+                <div key={path.path} className="flex items-center gap-2 text-[13px]">
                   <span className="min-w-0 flex-1 truncate font-mono text-primary/80">{path.path}</span>
                   <span className="font-semibold tabular-nums text-primary">{fmtNum(path.count)}</span>
                 </div>
@@ -224,14 +225,14 @@ export default function AnalyticsPage() {
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Responses · 7d</p>
+            <p className={`mb-1.5 ${LABEL}`}>Responses · 7d</p>
             <div className="space-y-1.5">
               {(["2xx", "3xx", "4xx", "5xx"] as const).map((klass) => {
                 const value = traffic.statusClasses[klass] || 0;
                 const pct = statusTotal > 0 ? Math.round((value / statusTotal) * 100) : 0;
                 const tone = klass === "2xx" ? "ok" : klass === "3xx" ? "info" : klass === "4xx" ? "warn" : "danger";
                 return (
-                  <div key={klass} className="flex items-center gap-2 text-[11.5px]">
+                  <div key={klass} className="flex items-center gap-2 text-[13px]">
                     <Chip tone={tone}>{klass}</Chip>
                     <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-black/[0.05]">
                       <div className={`h-full rounded-full ${klass === "2xx" ? "bg-emerald-500" : klass === "3xx" ? "bg-sky-500" : klass === "4xx" ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${pct}%` }} />
@@ -243,11 +244,11 @@ export default function AnalyticsPage() {
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Top countries · 30d</p>
+            <p className={`mb-1.5 ${LABEL}`}>Top countries · 30d</p>
             <div className="space-y-1">
-              {traffic.countries.length === 0 && <p className="text-[11.5px] text-primary-muted">No geo data yet.</p>}
+              {traffic.countries.length === 0 && <p className="text-[12px] text-primary-muted">No geo data yet.</p>}
               {traffic.countries.map((country) => (
-                <div key={country.name} className="flex items-center gap-2 text-[11.5px]">
+                <div key={country.name} className="flex items-center gap-2 text-[13px]">
                   <Globe size={11} className="shrink-0 text-primary/40" />
                   <span className="min-w-0 flex-1 truncate text-primary/80">{country.name}</span>
                   <span className="font-semibold tabular-nums text-primary">{fmtNum(country.count)}</span>
@@ -275,10 +276,10 @@ export default function AnalyticsPage() {
         </div>
         {users.byCountry.length > 0 && (
           <div>
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Top countries</p>
+            <p className={`mb-1.5 ${LABEL}`}>Top countries</p>
             <div className="grid gap-1 sm:grid-cols-2">
               {users.byCountry.map((country) => (
-                <div key={country.name} className="flex items-center gap-2 text-[11.5px]">
+                <div key={country.name} className="flex items-center gap-2 text-[13px]">
                   <Globe size={11} className="shrink-0 text-primary/40" />
                   <span className="min-w-0 flex-1 truncate text-primary/80">{country.name}</span>
                   <span className="font-semibold tabular-nums text-primary">{fmtNum(country.count)}</span>
@@ -344,8 +345,8 @@ export default function AnalyticsPage() {
           <div key={connection.id} className="rounded-lg flex items-center gap-2.5 border border-black/[0.06] bg-surface-muted/40 px-3 py-2.5">
             <span className={`h-2 w-2 shrink-0 rounded-full ${connection.connected ? "bg-emerald-500" : "bg-rose-400"}`} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[12px] font-semibold text-primary">{connection.name}</p>
-              <p className="truncate text-[11px] text-primary-muted">{connection.detail}</p>
+              <p className="truncate text-[13px] font-semibold text-primary">{connection.name}</p>
+              <p className="truncate text-[12px] text-primary-muted">{connection.detail}</p>
             </div>
             <Chip tone={connection.connected ? "ok" : "danger"}>{connection.connected ? "live" : "off"}</Chip>
           </div>
@@ -353,7 +354,7 @@ export default function AnalyticsPage() {
       </Panel>
 
       {!can("users.export") && (
-        <p className="text-[10.5px] text-primary-muted">Export is limited to admin and owner roles.</p>
+        <p className="text-[11px] text-primary-muted">Export is limited to admin and owner roles.</p>
       )}
     </div>
   );

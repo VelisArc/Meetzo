@@ -4,6 +4,33 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🧭 The console is now one product, not twelve screens with different habits
+
+Every admin screen had grown its own chrome: some pages wrote their own heading,
+some nested a card inside a card inside a panel, filters sat in a padded block
+that was neither a toolbar nor a table, and the type scale had drifted into
+12.5 px, 11.5 px and 10.5 px — sizes that look like a mistake next to each other.
+The console was rebuilt around one structure instead of patching twelve files.
+
+- **One shell renders the header.** The page title, breadcrumb, description and
+  live queue count now come from `ADMIN_NAV` metadata, so a new section is titled
+  and described the moment it is registered — no page can forget its own heading.
+  Search, sync state and Refresh live beside it.
+- **A dark rail replaced the icon strip.** Grouped sections with real labels, a
+  gold active bar, queue counts inline, a collapsed icon mode, and an exit/user
+  block at the bottom. Mobile gets the same rail in a drawer plus a scrollable
+  section strip under the header.
+- **One type scale:** 13 px body, 12 px secondary, 11 px labels, 10 px micro, and
+  tabular numbers for metrics. The fractional sizes are gone, and uppercase
+  section labels come from a single `LABEL` token instead of 54 copies of the
+  same class string.
+- **One shape per job:** `Toolbar` for filters, `Tabs` for views of one object,
+  one `Panel` per queue (filter row, status band, table, pagination — no orphan
+  second card), `SelectionBar` for bulk actions, and a real chevron on native
+  selects instead of the browser default.
+- Textareas stopped inheriting the fixed-height input class, so long moderator
+  replies and email bodies finally scroll properly inside their own box.
+
 ### 🖼 A photo that fails once no longer stays broken
 
 The deck showed a black card for a member whose picture was perfectly reachable.

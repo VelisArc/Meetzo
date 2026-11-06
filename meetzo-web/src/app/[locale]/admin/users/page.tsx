@@ -27,6 +27,7 @@ import {
   DataTable,
   Dropdown,
   EmptyState,
+  LABEL,
   Modal,
   Notice,
   Pagination,
@@ -36,6 +37,7 @@ import {
   SelectionBar,
   SkeletonList,
   StatusChip,
+  Toolbar,
   fmtDate,
   fmtDateTime,
   fmtNum,
@@ -274,8 +276,8 @@ function UsersInner() {
         <div className="flex min-w-0 items-center gap-2.5">
           <Avatar size="sm" src={row.photos?.[0]} name={row.fullName} />
           <div className="min-w-0">
-            <p className="max-w-[220px] truncate text-[12.5px] font-semibold text-primary">{row.fullName || "Unnamed"}</p>
-            <p className="max-w-[220px] truncate text-[11px] text-primary-muted">{row.email || row.uid}</p>
+            <p className="max-w-[220px] truncate text-[13px] font-semibold text-primary">{row.fullName || "Unnamed"}</p>
+            <p className="max-w-[220px] truncate text-[12px] text-primary-muted">{row.email || row.uid}</p>
           </div>
         </div>
       ),
@@ -299,7 +301,7 @@ function UsersInner() {
         const location = [row.city, bad ? null : row.location].filter(Boolean).join(", ");
         return (
           <div className="flex items-center gap-1.5">
-            <span className="max-w-[170px] truncate text-[11.5px] text-primary-muted">{location || "—"}</span>
+            <span className="max-w-[170px] truncate text-[12px] text-primary-muted">{location || "—"}</span>
             {bad && <Chip tone="warn" title={`"${row.location || "empty"}" is not a country — discovery filters skip this row`}>⚠ loc</Chip>}
           </div>
         );
@@ -324,7 +326,7 @@ function UsersInner() {
       key: "joined",
       label: "Joined",
       width: "104px",
-      render: (row) => <span className="whitespace-nowrap text-[11.5px] text-primary-muted">{fmtDate(row.createdAt)}</span>,
+      render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{fmtDate(row.createdAt)}</span>,
     });
   }
   if (visibleSet.has("lastSeen")) {
@@ -332,7 +334,7 @@ function UsersInner() {
       key: "lastSeen",
       label: "Last seen",
       width: "118px",
-      render: (row) => <span className="whitespace-nowrap text-[11.5px] text-primary-muted">{fmtDateTime(row.lastSeenAt)}</span>,
+      render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{fmtDateTime(row.lastSeenAt)}</span>,
     });
   }
   if (visibleSet.has("actions") && can("users.moderate")) {
@@ -373,7 +375,7 @@ function UsersInner() {
   const savedViews = prefs.savedViews.filter((view) => view.page === "users");
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Panel
         title="Member directory"
         icon={Users}
@@ -382,7 +384,7 @@ function UsersInner() {
           <div className="flex flex-wrap items-center gap-1.5">
             <Dropdown label={<><Columns3 size={12} /> Columns</>}>
               {COLUMN_DEFS.map((column) => (
-                <label key={column.key} className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[11.5px] text-primary hover:bg-black/[0.04]">
+                <label key={column.key} className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[13px] text-primary hover:bg-black/[0.04]">
                   <input
                     type="checkbox"
                     checked={visibleSet.has(column.key)}
@@ -401,42 +403,41 @@ function UsersInner() {
         }
         bodyClassName="p-0"
       >
-        <div className="space-y-3 p-3.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <SearchInput value={search} onChange={setSearch} placeholder="Name, email, city, country or UID…" className="min-w-[220px] flex-1" />
-            <select value={sort} onChange={(e) => { setSort(e.target.value as SortKey); setOffset(0); }} className={selectCls} aria-label="Sort">
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="name">Name A–Z</option>
-              <option value="last_seen">Recently active</option>
-            </select>
-            <select value={gender} onChange={(e) => { setGender(e.target.value); setOffset(0); }} className={selectCls} aria-label="Gender">
-              <option value="all">All genders</option>
-              <option value="woman">Women</option>
-              <option value="man">Men</option>
-              <option value="other">Other</option>
-            </select>
-            <select value={plan} onChange={(e) => { setPlan(e.target.value as PlanFilter); setOffset(0); }} className={selectCls} aria-label="Plan">
-              {PLAN_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-            </select>
-            <select
-              value={String(pageSize)}
-              onChange={(e) => updatePrefs({ pageSize: Number(e.target.value) })}
-              className={selectCls}
-              aria-label="Page size"
-            >
-              {[25, 50, 100, 200].map((size) => <option key={size} value={size}>{size} / page</option>)}
-            </select>
-            <Btn size="sm" variant="ghost" icon={<RotateCcw size={12} />} onClick={resetFilters}>Reset</Btn>
-          </div>
+        <Toolbar>
+          <SearchInput value={search} onChange={setSearch} placeholder="Name, email, city, country or UID…" className="min-w-[220px] flex-1" />
+          <select value={sort} onChange={(e) => { setSort(e.target.value as SortKey); setOffset(0); }} className={selectCls} aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name A–Z</option>
+            <option value="last_seen">Recently active</option>
+          </select>
+          <select value={gender} onChange={(e) => { setGender(e.target.value); setOffset(0); }} className={selectCls} aria-label="Gender">
+            <option value="all">All genders</option>
+            <option value="woman">Women</option>
+            <option value="man">Men</option>
+            <option value="other">Other</option>
+          </select>
+          <select value={plan} onChange={(e) => { setPlan(e.target.value as PlanFilter); setOffset(0); }} className={selectCls} aria-label="Plan">
+            {PLAN_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+          </select>
+          <select
+            value={String(pageSize)}
+            onChange={(e) => updatePrefs({ pageSize: Number(e.target.value) })}
+            className={selectCls}
+            aria-label="Page size"
+          >
+            {[25, 50, 100, 200].map((size) => <option key={size} value={size}>{size} / page</option>)}
+          </select>
+          <Btn size="sm" variant="ghost" icon={<RotateCcw size={12} />} onClick={resetFilters}>Reset</Btn>
+        </Toolbar>
 
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-black/[0.05] bg-surface-muted/40 px-3.5 py-2.5">
           <Segmented value={status} options={STATUS_OPTIONS} onChange={(next) => { setStatus(next); setOffset(0); }} />
-
-          {(savedViews.length > 0) && (
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-black/[0.05] pt-2.5">
-              <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary/35">Saved views</span>
+          {savedViews.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary/35">Saved views</span>
               {savedViews.map((view) => (
-                <span key={view.id} className="rounded-lg inline-flex items-center gap-1 border border-black/[0.08] bg-surface-muted/60 px-2 py-1 text-[11px] font-semibold text-primary">
+                <span key={view.id} className="rounded-lg inline-flex items-center gap-1 border border-black/[0.08] bg-surface px-2 py-1 text-[12px] font-semibold text-primary">
                   <button type="button" onClick={() => applyView(view.query)} className="hover:text-primary/70">{view.name}</button>
                   <button type="button" onClick={() => deleteView(view.id)} className="text-primary/35 hover:text-rose-600" aria-label={`Delete ${view.name}`}>
                     <X size={10} />
@@ -445,8 +446,15 @@ function UsersInner() {
               ))}
             </div>
           )}
+          {selected.size === 0 && rows.length > 0 && (
+            <button type="button" onClick={toggleAllVisible} className="ml-auto shrink-0 text-[12px] font-semibold text-primary/45 hover:text-primary">
+              {allVisibleSelected ? "Deselect page" : `Select all ${rows.length} on this page`}
+            </button>
+          )}
+        </div>
 
-          {selected.size > 0 && (
+        {selected.size > 0 && (
+          <div className="px-3.5 pt-3">
             <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
               {can("users.moderate") && (
                 <>
@@ -482,16 +490,14 @@ function UsersInner() {
                 </>
               )}
             </SelectionBar>
-          )}
+          </div>
+        )}
 
-          {error && <Notice tone="danger" title="Could not load members">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
-
-          {selected.size === 0 && rows.length > 0 && (
-            <button type="button" onClick={toggleAllVisible} className="text-[11px] font-semibold text-primary/45 hover:text-primary">
-              {allVisibleSelected ? "Deselect page" : `Select all ${rows.length} on this page`}
-            </button>
-          )}
-        </div>
+        {error && (
+          <div className="px-3.5 pt-3">
+            <Notice tone="danger" title="Could not load members">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>
+          </div>
+        )}
 
         {loading && rows.length === 0 ? (
           <div className="p-3.5"><SkeletonList rows={6} /></div>
@@ -546,7 +552,7 @@ function UsersInner() {
           </div>
         }
       >
-        <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Name</label>
+        <label className={`mb-1 block ${LABEL}`}>Name</label>
         <input
           autoFocus
           value={viewName}
@@ -554,7 +560,7 @@ function UsersInner() {
           placeholder="e.g. Dormant premium members"
           className={inputCls}
         />
-        <p className="mt-2 text-[11px] leading-relaxed text-primary-muted">
+        <p className="mt-2 text-[12px] leading-relaxed text-primary-muted">
           Saves the current search, status, plan, gender and sort in this browser. Columns and page size are already personal.
         </p>
       </Modal>

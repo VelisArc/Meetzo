@@ -20,6 +20,7 @@ import {
   SearchInput,
   SkeletonList,
   StatTile,
+  Toolbar,
   fmtDateTime,
   relTime,
   selectCls,
@@ -86,8 +87,8 @@ export default function AuditPage() {
         <div className="flex min-w-0 items-center gap-2">
           <Avatar size="xs" src={row.actor_photos ? safeFirstPhoto(row.actor_photos) : null} name={row.actor_name || row.actor_uid} />
           <div className="min-w-0">
-            <p className="truncate text-[12px] font-semibold text-primary">{row.actor_name || row.actor_uid.slice(0, 10)}</p>
-            <p className="truncate text-[10.5px] text-primary-muted">{row.actor_role || "role unknown"}</p>
+            <p className="truncate text-[13px] font-semibold text-primary">{row.actor_name || row.actor_uid.slice(0, 10)}</p>
+            <p className="truncate text-[11px] text-primary-muted">{row.actor_role || "role unknown"}</p>
           </div>
         </div>
       ),
@@ -104,12 +105,12 @@ export default function AuditPage() {
       width: "38%",
       render: (row) => (
         <div className="min-w-0">
-          <p className="truncate text-[12px] text-primary">{row.detail || "—"}</p>
-          {row.target_id && <p className="truncate font-mono text-[10.5px] text-primary-muted">{row.target_type || "target"} · {row.target_id}</p>}
+          <p className="truncate text-[13px] text-primary">{row.detail || "—"}</p>
+          {row.target_id && <p className="truncate font-mono text-[11px] text-primary-muted">{row.target_type || "target"} · {row.target_id}</p>}
         </div>
       ),
     },
-    { key: "when", label: "When", width: "140px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted" title={fmtDateTime(row.created_at)}>{relTime(row.created_at)}</span> },
+    { key: "when", label: "When", width: "140px", render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted" title={fmtDateTime(row.created_at)}>{relTime(row.created_at)}</span> },
     {
       key: "open",
       label: "",
@@ -119,7 +120,7 @@ export default function AuditPage() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Entries" value={data?.total ?? "—"} icon={ScrollText} tone="neutral" hint="matching this filter" />
         <StatTile label="Action types" value={data?.actions.length ?? "—"} icon={Eye} tone="info" hint="distinct in the log" />
@@ -134,8 +135,7 @@ export default function AuditPage() {
       </div>
 
       <Panel title="Audit trail" icon={ScrollText} hint={loading ? "Loading…" : `${data?.total ?? 0} entries`} bodyClassName="p-0">
-        <div className="space-y-3 border-b border-black/[0.05] p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
+        <Toolbar>
           <SearchInput value={q} onChange={setQ} placeholder="Action, detail, target or actor UID…" className="min-w-[220px] flex-1" />
           <select value={action} onChange={(e) => { setAction(e.target.value); setOffset(0); }} className={selectCls} aria-label="Action">
             <option value="all">All actions</option>
@@ -143,14 +143,17 @@ export default function AuditPage() {
           </select>
           <div className="flex h-9 items-center gap-1.5 rounded-lg border border-black/[0.09] bg-surface px-2.5 text-primary-muted">
             <CalendarDays size={12} className="shrink-0" />
-            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" className="h-full bg-transparent text-[12px] text-primary outline-none" />
+            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" className="h-full bg-transparent text-[13px] text-primary outline-none" />
             <span aria-hidden className="text-primary/30">–</span>
-            <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} aria-label="To date" className="h-full bg-transparent text-[12px] text-primary outline-none" />
+            <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} aria-label="To date" className="h-full bg-transparent text-[13px] text-primary outline-none" />
           </div>
           <Btn size="sm" variant="secondary" onClick={() => { setQ(""); setAction("all"); setFrom(""); setTo(""); setOffset(0); }}>Reset</Btn>
-        </div>
-        {error && <Notice tone="danger" title="Could not load audit log">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
-        </div>
+        </Toolbar>
+        {error && (
+          <div className="px-3.5 pt-3">
+            <Notice tone="danger" title="Could not load audit log">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>
+          </div>
+        )}
         {loading && !data ? (
           <div className="p-3.5"><SkeletonList rows={7} /></div>
         ) : (data?.entries.length ?? 0) === 0 ? (
@@ -173,7 +176,7 @@ export default function AuditPage() {
         {active && (
           <Panel title="Entry" bodyClassName="px-3.5 py-1">
             <Field label="Actor" value={active.actor_name || active.actor_uid} />
-            <Field label="Actor UID" value={<span className="font-mono text-[11px]">{active.actor_uid}</span>} />
+            <Field label="Actor UID" value={<span className="font-mono text-[12px]">{active.actor_uid}</span>} />
             <Field label="Role" value={active.actor_role} />
             <Field label="Action" value={active.action} />
             <Field label="Target type" value={active.target_type} />

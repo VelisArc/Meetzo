@@ -22,6 +22,7 @@ import {
   SkeletonList,
   StatTile,
   StatusChip,
+  Toolbar,
   fmtDateTime,
   fmtMoney,
   selectCls,
@@ -95,24 +96,24 @@ export default function PaymentsPage() {
       key: "member",
       label: "Member",
       width: "22%",
-      render: (row) => <span className="font-mono text-[11.5px] font-medium text-primary">{row.uid}</span>,
+      render: (row) => <span className="font-mono text-[13px] font-medium text-primary">{row.uid}</span>,
     },
     {
       key: "plan",
       label: "Plan",
       width: "18%",
-      render: (row) => <span className="text-[11.5px] text-primary">{row.plan_name || row.plan_id || "—"}</span>,
+      render: (row) => <span className="text-[13px] text-primary">{row.plan_name || row.plan_id || "—"}</span>,
     },
     {
       key: "amount",
       label: "Amount",
       width: "110px",
       align: "right",
-      render: (row) => <span className="text-[12px] font-semibold tabular-nums text-primary">{fmtMoney(row.amount)}</span>,
+      render: (row) => <span className="text-[13px] font-semibold tabular-nums text-primary">{fmtMoney(row.amount)}</span>,
     },
     { key: "status", label: "Status", width: "110px", render: (row) => <StatusChip status={row.status} /> },
-    { key: "created", label: "Created", width: "150px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted">{fmtDateTime(row.created_at)}</span> },
-    { key: "paid", label: "Paid", width: "150px", render: (row) => <span className="whitespace-nowrap text-[11px] text-primary-muted">{fmtDateTime(row.paid_at)}</span> },
+    { key: "created", label: "Created", width: "150px", render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{fmtDateTime(row.created_at)}</span> },
+    { key: "paid", label: "Paid", width: "150px", render: (row) => <span className="whitespace-nowrap text-[12px] text-primary-muted">{fmtDateTime(row.paid_at)}</span> },
     {
       key: "actions",
       label: "",
@@ -124,7 +125,7 @@ export default function PaymentsPage() {
   const plans = PLANS.map((entry) => ({ id: entry.id, label: `${entry.label} · ${entry.price}` }));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Revenue · all time" value={data ? fmtMoney(data.totalRevenue) : "—"} icon={IndianRupee} tone="ok" hint={`${data?.totalPayments ?? 0} captured payments`} />
         <StatTile label="Revenue · this month" value={data ? fmtMoney(data.monthRevenue) : "—"} icon={TrendingUp} tone="gold" hint={`${data?.monthPayments ?? 0} payments`} />
@@ -139,8 +140,7 @@ export default function PaymentsPage() {
       </div>
 
       <Panel title="Payment ledger" icon={CreditCard} hint={loading ? "Loading…" : `${data?.filteredCount ?? 0} matching payments`} bodyClassName="p-0">
-        <div className="space-y-3 border-b border-black/[0.05] p-3.5">
-          <div className="flex flex-wrap items-center gap-2">
+        <Toolbar>
           <SearchInput value={search} onChange={setSearch} placeholder="UID, order, payment or plan…" className="min-w-[220px] flex-1" />
           <select value={status} onChange={(e) => { setStatus(e.target.value); setOffset(0); }} className={selectCls} aria-label="Status">
             <option value="all">All statuses</option>
@@ -156,14 +156,17 @@ export default function PaymentsPage() {
           </select>
           <div className="flex h-9 items-center gap-1.5 rounded-lg border border-black/[0.09] bg-surface px-2.5 text-primary-muted">
             <CalendarDays size={12} className="shrink-0" />
-            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" className="h-full bg-transparent text-[12px] text-primary outline-none" />
+            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" className="h-full bg-transparent text-[13px] text-primary outline-none" />
             <span aria-hidden className="text-primary/30">–</span>
-            <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} aria-label="To date" className="h-full bg-transparent text-[12px] text-primary outline-none" />
+            <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} aria-label="To date" className="h-full bg-transparent text-[13px] text-primary outline-none" />
           </div>
           {can("payments.export") && <Btn size="sm" variant="secondary" icon={<Download size={12} />} onClick={exportCsv}>CSV</Btn>}
-        </div>
-          {error && <Notice tone="danger" title="Could not load payments">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
-        </div>
+        </Toolbar>
+        {error && (
+          <div className="px-3.5 pt-3">
+            <Notice tone="danger" title="Could not load payments">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>
+          </div>
+        )}
         {loading && !data ? (
           <div className="p-3.5"><SkeletonList rows={6} /></div>
         ) : (data?.recent.length ?? 0) === 0 ? (
@@ -192,9 +195,9 @@ export default function PaymentsPage() {
         }
       >
         {active && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <Panel title="Transaction" bodyClassName="px-3.5 py-1">
-              <Field label="Payment id" value={<span className="font-mono text-[11px]">{active.id}</span>} />
+              <Field label="Payment id" value={<span className="font-mono text-[12px]">{active.id}</span>} />
               <Field label="Order id" value={active.order_id} />
               <Field label="Provider payment" value={active.rzp_payment_id} />
               <Field label="Plan id" value={active.plan_id} />
@@ -203,7 +206,7 @@ export default function PaymentsPage() {
               <Field label="Status" value={<StatusChip status={active.status} />} />
               <Field label="Created" value={fmtDateTime(active.created_at)} />
               <Field label="Paid" value={fmtDateTime(active.paid_at)} />
-              <Field label="Member UID" value={<span className="font-mono text-[11px]">{active.uid}</span>} />
+              <Field label="Member UID" value={<span className="font-mono text-[12px]">{active.uid}</span>} />
             </Panel>
             <Notice tone="info" title="Settled by Razorpay / RevenueCat">
               This ledger is read-only. Refunds are handled by the payment provider and appear here as a new status on the next sync.
