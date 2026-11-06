@@ -62,12 +62,43 @@ for (const f of walk("meetzo-web/src/app/api")) {
 // --- consumers -------------------------------------------------------------
 const calls = []; // { path, method, where }
 
+// An interpolated URL means two different things, and reading them the same way
+// produced false "missing endpoint" reports:
+//   `/api/admin/user/${encodeURIComponent(uid)}`  — a path segment → the route is /api/admin/user/*
+//   `/api/admin/users${qs({ q })}`                — a query tail  → the route is /api/admin/users
+// So a `${…}` that follows a "/" becomes "*", and one that does not ends the path.
+function resolveInterp(raw) {
+  let out = "";
+  let i = 0;
+  for (;;) {
+    const idx = raw.indexOf("${", i);
+    if (idx === -1) {
+      out += raw.slice(i);
+      break;
+    }
+    out += raw.slice(i, idx);
+    if (raw[idx - 1] !== "/") break;
+    let depth = 0;
+    let j = idx;
+    for (; j < raw.length; j++) {
+      if (raw[j] === "{") depth++;
+      else if (raw[j] === "}" && --depth === 0) {
+        j++;
+        break;
+      }
+    }
+    out += "*";
+    i = j;
+  }
+  return out;
+}
+
 function addCall(rawPath, method, where) {
   if (typeof rawPath !== "string" || !rawPath) return;
   let p = rawPath.split("?")[0];
   if (!p.includes("/api/")) return;
   if (!p.startsWith("/api")) p = p.slice(p.indexOf("/api/"));
-  p = norm(p.replace(/\$\{[^}]*\}/g, "*"));
+  p = norm(resolveInterp(p));
   if (!p.startsWith("/api/")) return;
   calls.push({ path: p, method: (method || "GET").toUpperCase(), where });
 }
@@ -96,7 +127,7 @@ const CALL_SHAPES = [
 // meetzo-server/src it would match the route registrations themselves
 // (`app.get("/api/health", …)`) and report zero orphans by construction.
 const CLIENT_SHAPES = [
-  { re: /\b(?:request|apiRequest|http|api|call|send)\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s?]+)/g, verb: null },
+  { re: /\b(?:request|apiRequest|http|api|call|send)\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s]*)/g, verb: null },
 ];
 
 function inferMethod(src, index, fallback) {
@@ -155,6 +186,20 @@ else console.log("No method mismatches.");
 
 const consumed = new Set(calls.map((c) => c.path));
 const orphan = [...honoRoutes.keys()].filter((r) => !consumed.has(r) && !r.endsWith("*"));
-if (orphan.length) console.log(`\nUNCONSUMED SERVER ROUTES (informational):\n${orphan.sort().join("\n")}`);
+// A route with no client caller is only dead if a client is the only thing that
+// could ever call it. Payment providers, Telegram, the mobile push pipeline and
+// the deploy health check all arrive from outside a browser.
+const MACHINE = (r) =>
+  r.startsWith("/api/internal/") ||
+  r.endsWith("/webhook") ||
+  r === "/api/health" ||
+  /^\/api\/auth\/[^/]+\/callback$/.test(r);
+const dead = orphan.filter((r) => !MACHINE(r));
+const machine = orphan.filter(MACHINE);
+if (dead.length) console.log(`\nUNCONSUMED SERVER ROUTES — no client can reach these:\n${dead.sort().join("\n")}`);
+else console.log("\nEvery non-machine server route has a client caller.");
+if (machine.length && process.argv.includes("--list")) {
+  console.log(`\nNo client caller, external consumer expected:\n${machine.sort().join("\n")}`);
+}
 
 process.exit(missing.length || wrongMethod.length ? 1 : 0);

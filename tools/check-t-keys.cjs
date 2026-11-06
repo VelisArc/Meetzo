@@ -26,7 +26,12 @@ if (ROOTS.length === 0) {
   process.exit(1);
 }
 
-for (const root of ROOTS) checkProject(root);
+let missing = 0;
+for (const root of ROOTS) missing += checkProject(root);
+
+console.log(missing ? `\n${missing} translation key(s) used but absent from en.json` : "\nEvery t() key resolves.");
+// A check that prints findings and exits 0 is a check nobody has to read.
+process.exit(missing ? 1 : 0);
 
 function checkProject(root) {
   const en = flatten(JSON.parse(fs.readFileSync(path.join(root, "messages", "en.json"), "utf8")));
@@ -48,4 +53,5 @@ function checkProject(root) {
     }
   }
   console.log(`${root}: ${issues} potential missing keys`);
+  return issues;
 }
