@@ -139,6 +139,7 @@ export default function WelcomePage() {
                       <NextLink
                         key={l.code}
                         href={`/${l.code}/welcome`}
+                        prefetch={false}
                         onClick={() => saveLocale(l.code)}
                         className="flex w-full items-center justify-between px-3.5 py-2.5 text-[11px] text-primary-muted transition-colors hover:bg-surface-muted hover:text-primary"
                       >
@@ -372,6 +373,7 @@ export default function WelcomePage() {
               <NextLink
                 key={l.code}
                 href={loggedIn ? `/${l.code}` : `/${l.code}/welcome`}
+                prefetch={false}
                 onClick={() => saveLocale(l.code)}
                 className="flex items-center justify-between bg-surface px-3 py-2.5 transition-colors hover:bg-surface-muted"
               >

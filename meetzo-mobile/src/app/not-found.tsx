@@ -57,6 +57,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/en/welcome"
+        prefetch={false}
         style={{
           padding: "12px 28px",
           backgroundColor: "#ff3366",

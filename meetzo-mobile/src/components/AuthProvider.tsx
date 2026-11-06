@@ -636,13 +636,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       result = await FirebaseAuthentication.signInWithGoogle();
     } catch (err) {
+      const message = nativeGoogleSignInError(err);
+      // Dismissing the account chooser is a normal user action, not a failure.
+      // It was logged at E/ and shown as an error toast, which made a routine
+      // "not now" look like a broken sign-in. Hand the caller a marked error so
+      // the UI can stay silent; only genuine failures reach console/logcat.
+      if (message === "Google sign-in was cancelled.") {
+        throw Object.assign(new Error(message), { code: "google_sign_in_cancelled" });
+      }
       console.error("Native Google sign-in failed:", err);
-      throw new Error(nativeGoogleSignInError(err));
+      throw new Error(message);
     }
 
     // Android reports a dismissed account chooser as a successful call with no
     // user rather than as an error, so check before asking for a token.
-    if (!result?.user) throw new Error("Google sign-in was cancelled.");
+    if (!result?.user) {
+      throw Object.assign(new Error("Google sign-in was cancelled."), { code: "google_sign_in_cancelled" });
+    }
 
     // `skipNativeAuth: false` (our config) means the plugin holds a Firebase
     // session, so the credential the API wants is Firebase's own ID token: it

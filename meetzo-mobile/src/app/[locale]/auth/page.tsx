@@ -365,6 +365,9 @@ export default function AuthPage() {
       // /api/auth/google/native route completes the session in-app.
       // Web: signInWithGoogle navigates to the OAuth endpoint.
     } catch (err: unknown) {
+      // Closing the Google account chooser is not a failure: leave the form
+      // exactly as the person left it instead of painting a red error.
+      if ((err as { code?: string })?.code === "google_sign_in_cancelled") return;
       const message = err instanceof Error ? err.message : t("googleFailed");
       setError(message);
     } finally {
