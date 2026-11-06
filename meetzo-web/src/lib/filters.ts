@@ -16,7 +16,6 @@ export interface FilterState {
   country: string;
   countries: string[];
   verifiedOnly: boolean;
-  hasPhotos: boolean;
   preferences: string[];
 }
 
@@ -26,7 +25,6 @@ export const defaultFilters: FilterState = {
   country: "",
   countries: [],
   verifiedOnly: false,
-  hasPhotos: false,
   preferences: [],
 };
 
@@ -44,7 +42,6 @@ function sanitizeFilters(raw: Partial<FilterState> | null | undefined): FilterSt
     anywhere: Boolean(base.anywhere),
     country: typeof base.country === "string" ? base.country : "",
     verifiedOnly: Boolean(base.verifiedOnly),
-    hasPhotos: Boolean(base.hasPhotos),
     preferences: Array.isArray(base.preferences) ? base.preferences : [],
     countries: Array.isArray(base.countries)
       ? Array.from(new Set(base.countries.filter((c): c is string => typeof c === "string" && c.trim().length > 0))).slice(0, 20)

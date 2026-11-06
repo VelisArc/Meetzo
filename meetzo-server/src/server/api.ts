@@ -794,6 +794,20 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   const conditions: string[] = ["p.uid != ?", "p.incognito = 0", "p.moderation_status = 'clear'"];
   const params: unknown[] = [uid];
 
+  // A profile is not active until every onboarding step has written its field,
+  // so an incomplete account must never be suggested — that is the same test
+  // the clients apply before they stop showing the onboarding modal
+  // (AuthProvider: name, age, gender, location and at least one photo). The
+  // photo-less row in particular used to be reachable through a "With photos"
+  // filter; members should not have to filter out people who were never active.
+  conditions.push(
+    "p.full_name IS NOT NULL AND LOWER(TRIM(p.full_name)) NOT IN ('', 'new user')",
+    "p.age IS NOT NULL",
+    "p.gender IS NOT NULL",
+    "TRIM(COALESCE(p.location, '')) != ''",
+    "COALESCE(p.photos, '[]') NOT IN ('', '[]')",
+  );
+
   const requestedGender = (url.searchParams.get("gender") || "").trim();
   // "everyone" / "all" means *no gender restriction*, not an unknown value:
   // reading it as unrecognised and falling through to the profile's
@@ -827,9 +841,9 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   if (url.searchParams.get("verifiedOnly") === "true") {
     conditions.push("p.verified = 'verified'");
   }
-  if (url.searchParams.get("hasPhotos") === "true") {
-    conditions.push("COALESCE(p.photos, '[]') NOT IN ('', '[]')");
-  }
+  // No `hasPhotos` branch: completed profiles always carry a photo (see the
+  // active-profile conditions above), so the old "hide photo-less profiles"
+  // param became a no-op. Builds that still send it get the same deck.
 
   const education = (url.searchParams.get("education") || "").trim();
   if (education) {

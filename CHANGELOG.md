@@ -4,6 +4,27 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 👤 Only completed profiles are discoverable — the photo-less filter is gone
+
+A profile is not active until onboarding has written every field the deck
+matches on. Discovery never enforced that rule itself: it leaned on whichever
+gender and age filters the viewer happened to have, so a half-created account
+could still surface for a viewer with no narrowing. The sheet then offered a
+"With photos — hide photo-less profiles" switch to paper over profiles that
+should never have been in the deck.
+
+- `/api/discover` and `/api/daily-picks` now require a real name, age, gender,
+  a location and at least one photo on every candidate — the same test the
+  clients use before they stop showing onboarding. Inactive accounts cannot be
+  suggested to anyone, regardless of the viewer's filters; the gate applies
+  before the caller's own gender/age params and before the LIMIT.
+- The "With photos" row is removed from both filter sheets, and `hasPhotos` is
+  out of the session filter store, the sanitizer, the persisted shape, both
+  badge counts and the request the apps send. A blob written by the previous
+  version is sanitized on read.
+- The legacy `hasPhotos` query parameter is ignored: completed profiles always
+  have a photo, so it became a no-op.
+
 ### ↩ The skeleton loading system is back out of the member app
 
 `bcd73d3` replaced the route loader and every per-page waiting state with

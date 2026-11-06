@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Check, ChevronDown, ChevronUp, ShieldCheck, Camera, Globe2, Search, Crown, Home, Navigation2 } from "lucide-react";
+import { X, Check, ChevronDown, ChevronUp, ShieldCheck, Globe2, Search, Crown, Home, Navigation2 } from "lucide-react";
 import { FILTER_DISTANCE_MAX, type FilterState } from "@/lib/filters";
 import { countries } from "@/lib/countries";
 import { useTranslations } from "next-intl";
@@ -199,7 +199,6 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
     if (nearbyMode === "location" && local.distance < FILTER_DISTANCE_MAX) count++;
     if ((local.countries || []).length > 0) count++;
     if (local.verifiedOnly) count++;
-    if (local.hasPhotos) count++;
     if ((local.preferences || []).length > 0) count++;
     return count;
   }, [local, nearbyMode]);
@@ -412,26 +411,6 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
                     aria-checked={local.verifiedOnly}
                   >
                     <span className={`absolute top-0.5 left-0.5 w-[18px] h-[18px] bg-accent-foreground transition-transform duration-300 ${local.verifiedOnly ? "translate-x-5" : "bg-primary"}`} />
-                  </button>
-                </div>
-
-                {/* Photos — the API applies this before LIMIT, so the deck is
-                    never left short by photo-less rows. */}
-                <div className="flex items-center justify-between border border-primary/15 px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <Camera size={16} className="text-primary-muted" />
-                    <div>
-                      <span className="text-sm font-medium text-primary">{t("hasPhotosOnly")}</span>
-                      <p className="text-[10px] text-primary-muted uppercase tracking-widest">{t("hasPhotosHint")}</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => update({ hasPhotos: !local.hasPhotos })}
-                    className={`relative w-11 h-6 border transition-colors duration-300 ${local.hasPhotos ? "bg-accent border-accent" : "bg-surface-muted border-primary/15"}`}
-                    role="switch"
-                    aria-checked={local.hasPhotos}
-                  >
-                    <span className={`absolute top-0.5 left-0.5 w-[18px] h-[18px] bg-accent-foreground transition-transform duration-300 ${local.hasPhotos ? "translate-x-5" : "bg-primary"}`} />
                   </button>
                 </div>
               </section>

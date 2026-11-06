@@ -47,7 +47,6 @@ export default function Navigation() {
     filters.country ? 1 : 0,
     (filters.countries || []).length > 0 ? 1 : 0,
     filters.verifiedOnly ? 1 : 0,
-    filters.hasPhotos ? 1 : 0,
     (filters.preferences || []).length > 0 ? 1 : 0,
   ].reduce((a, b) => a + b, 0);
 

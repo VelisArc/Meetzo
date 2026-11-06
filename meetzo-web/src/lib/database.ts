@@ -234,7 +234,6 @@ export function subscribeToProfile(uid: string, callback: (profile: UserProfile 
 
 export interface DiscoverFilters {
   verifiedOnly?: boolean;
-  hasPhotos?: boolean;
   heightMin?: number;
   heightMax?: number;
   smoking?: string;
@@ -272,9 +271,6 @@ export async function discoverProfiles(
     // profile.
     if (filters.country) params.set("country", filters.country);
     if (filters.verifiedOnly) params.set("verifiedOnly", "true");
-    // "Only profiles with a photo" — the API filters this before the LIMIT, so
-    // the deck never runs short because of photo-less rows.
-    if (filters.hasPhotos) params.set("hasPhotos", "true");
     if (filters.education) params.set("education", filters.education);
     if (filters.preferences && filters.preferences.length > 0) params.set("preferences", filters.preferences.join(","));
     if (filters.maxDistanceKm) params.set("maxDistanceKm", String(filters.maxDistanceKm));

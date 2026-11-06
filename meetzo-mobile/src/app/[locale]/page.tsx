@@ -156,7 +156,6 @@ export default function DiscoverPage() {
         country: effectiveCountry,
         countries: targetCountries,
         verifiedOnly: filters.verifiedOnly,
-        hasPhotos: filters.hasPhotos,
         preferences: filters.preferences,
       }, 20, 12_000);
 
