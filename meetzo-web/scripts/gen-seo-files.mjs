@@ -68,6 +68,18 @@ const siteUrl =
   baseFromSource;
 if (!siteUrl) die("no base URL: set NEXT_PUBLIC_SITE_URL or give src/app/sitemap.ts a fallback host");
 
+// sitemap.ts keeps its own LOCALES list for the dev-mode route. If it drifts
+// from the routing config, dev and production would describe different sites.
+const sitemapLocales = [
+  ...(sitemapSrc.match(/LOCALES\s*=\s*\[([\s\S]*?)\]/)?.[1] || "").matchAll(/"([a-z-]+)"/g),
+].map((m) => m[1]);
+if (sitemapLocales.length && sitemapLocales.join(",") !== locales.join(",")) {
+  die(
+    `src/app/sitemap.ts LOCALES [${sitemapLocales.join(", ")}] does not match ` +
+      `src/i18n/routing.ts [${locales.join(", ")}]`
+  );
+}
+
 const routes = [
   ...sitemapSrc.matchAll(
     /\{\s*path:\s*"([^"]*)"[^{}]*?changeFrequency:\s*"([a-z]+)"[^{}]*?priority:\s*([\d.]+)/g
