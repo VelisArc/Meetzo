@@ -190,7 +190,10 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
     );
   }
 
-  const photos = profile.photos && profile.photos.length > 0 ? profile.photos : ["/placeholder-avatar.png"];
+  // A member who has not uploaded a photo still needs a face in the frame.
+  // This used to name /placeholder-avatar.png, a file public/ never contained,
+  // so the shared profile page showed a broken-image icon instead.
+  const photos = profile.photos && profile.photos.length > 0 ? profile.photos : ["/placeholder-avatar.svg"];
   const currentPhoto = photos[photoIndex] || photos[0];
 
   return (

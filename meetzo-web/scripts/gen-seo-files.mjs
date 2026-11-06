@@ -2,11 +2,13 @@
 // export can actually ship.
 //
 // meetzo.online is `output: "export"`: a directory of files Cloudflare Pages
-// serves verbatim. Next's image metadata routes survive that build (out/opengraph-image,
-// out/twitter-image are real files and answer 200), but robots.ts and sitemap.ts
-// do not — they compile, emit nothing, and https://meetzo.online/robots.txt and
-// /sitemap.xml answer 404 in production while the source still said they
-// existed. Search engines get no crawl rules and no URL list.
+// serves verbatim. `pageExtensions: ["tsx", "jsx"]` in that mode is what drops
+// these two — it is the deliberate trick that keeps the 22 `src/app/api/**`
+// route handlers (all `.ts`) from failing a build that cannot run them, and it
+// also unregisters every other `.ts` route, including robots.ts and sitemap.ts.
+// They compile, emit nothing, and https://meetzo.online/robots.txt and
+// /sitemap.xml answered 404 in production while the source still said they
+// existed. Search engines got no crawl rules, no URL list, no hreflang map.
 //
 // So the two files under src/app stay the single source of truth (they are what
 // `next dev` serves and what a person edits), and this script *reads them* to

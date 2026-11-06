@@ -84,6 +84,11 @@ const nextConfig: NextConfig = {
     // aborts (0xC0000409) when Windows commit memory is tight.
     webpackBuildWorker: false,
   },
+  // Export mode registers only .tsx/.jsx routes, which is what keeps the
+  // src/app/api/** handlers (all .ts) out of a build that could never run them
+  // on Pages. Side effect: robots.ts and sitemap.ts are .ts too, so they are
+  // unregistered as well — scripts/gen-seo-files.mjs compiles those two into
+  // public/ during build:static instead.
   pageExtensions: isStaticExport ? ["tsx", "jsx"] : ["tsx", "ts", "jsx", "js"],
   poweredByHeader: false,
   compress: true,
@@ -108,6 +113,13 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
+    // DEVELOPMENT ONLY. `output: "export"` cannot produce headers(), so the
+    // static build prints a warning and drops this whole block — meetzo.online
+    // gets its response headers from public/_headers instead, which mirrors
+    // everything here except CSP (never enforced on this origin; rollout notes
+    // live at the top of that file) and the /api/:path* CORS rules (a static
+    // export has no /api routes — see pageExtensions above).
+    // Keep the two in sync when you change this one.
     return [
       {
         source: "/api/:path*",

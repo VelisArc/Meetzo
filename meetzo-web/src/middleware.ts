@@ -5,6 +5,16 @@
 // `middleware.ts`. (`proxy.ts` is only auto-detected by Next 16, which the
 // native app uses.) Without this file the locale redirects and the API
 // throttle below never run in production.
+//
+// And with it, they still only run under `next dev` / `next start`: meetzo.online
+// is a static export on Cloudflare Pages, and an export has no server to run
+// middleware, so NONE of this executes there. What covers each job instead:
+//   locale routing   every locale is prerendered (/en.html … /ur.html) and
+//                    public/_redirects maps the bare paths to /en/…
+//   CORS             api.meetzo.online answers its own preflights
+//   rate limiting    the API (and the edge worker), not the static host
+//   /forgot-password public/_redirects, because this rule cannot fire
+// Response headers live in public/_headers for the same reason.
 // ---------------------------------------------------------------------------
 
 import createMiddleware from "next-intl/middleware";

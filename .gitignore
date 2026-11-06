@@ -31,3 +31,8 @@ keep-users.txt
 
 # Release bundles / key archives — never commit
 *.zip
+
+# Static export output: ~600 generated HTML files per app, rebuilt by every
+# build and deployed from the pipeline. Never a source file.
+meetzo-web/out/
+meetzo-mobile/out/

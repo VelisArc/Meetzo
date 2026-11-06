@@ -19,3 +19,9 @@
 /support /en/support 302
 /data-deletion /en/data-deletion 302
 
+
+# Legacy reset URLs. src/middleware.ts routed these to the reset modal, but a
+# static export never runs middleware, so both links have 404 on meetzo.online
+# since the day the site moved to Pages.
+/forgot-password /en/auth?reset=1 302
+/reset-password  /en/auth?reset=1 302
