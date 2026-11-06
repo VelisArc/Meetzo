@@ -1068,7 +1068,7 @@
       {
         "id": "collection",
         "title": "Thông tin chúng tôi thu thập",
-        "content": "Chúng tôi thu thập thông tin bạn cung cấp trực tiếp:\n• Dữ liệu hồ sơ: tên, tuổi, giới tính, vị trí, ảnh, phần giới thiệu, sở thích, mối quan tâm\n• Dữ liệu tài khoản: email, thông tin xác thực, thông tin thiết bị\n• Dữ liệu sử dụng: lượt vuốt, ghép đôi, tin nhắn, tương tác tính năng\n• Dữ liệu vị trí: vị trí gần đúng để ghép đôi (khi có sự đồng ý)\n• Giao tiếp: tin nhắn được gửi qua Ứng dụng"
+        "content": "Chúng tôi thu thập thông tin bạn cung cấp trực tiếp:\n• Dữ liệu hồ sơ: tên, tuổi, giới tính, vị trí, ảnh, phần giới thiệu, sở thích, mối quan tâm\n• Dữ liệu tài khoản: email, thông tin xác thực, thông tin thiết bị\n• Dữ liệu sử dụng: lượt vuốt, ghép đôi, tin nhắn, tương tác tính năng\n• Dữ liệu vị trí: vị trí gần đúng để ghép đôi (khi có sự đồng ý)\n• Giao tiếp: tin nhắn được gửi qua Ứng dụng\n• Dữ liệu giới thiệu: mã mời của bạn, ai đã mời ai, trạng thái từng lời mời, cùng bản tóm tắt một chiều của email và IP của người được mời và mã thiết bị cài ứng dụng. Dữ liệu này chỉ dùng để giữ ưu đãi một tháng miễn phí công bằng và không bao giờ hiển thị cho thành viên khác."
       },
       {
         "id": "usage",

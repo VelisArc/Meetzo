@@ -1070,7 +1070,7 @@
       {
         "id": "collection",
         "title": "Informations que nous collectons",
-        "content": "Nous collectons les informations que vous fournissez directement :\n• Données de profil : nom, âge, genre, localisation, photos, bio, centres d'intérêt, préférences\n• Données de compte : e-mail, identifiants d'authentification, informations sur l'appareil\n• Données d'utilisation : swipes, matchs, messages, interactions avec les fonctionnalités\n• Données de localisation : localisation approximative pour le matching (avec consentement)\n• Communications : messages envoyés via l'App"
+        "content": "Nous collectons les informations que vous fournissez directement :\n• Données de profil : nom, âge, genre, localisation, photos, bio, centres d'intérêt, préférences\n• Données de compte : e-mail, identifiants d'authentification, informations sur l'appareil\n• Données d'utilisation : swipes, matchs, messages, interactions avec les fonctionnalités\n• Données de localisation : localisation approximative pour le matching (avec consentement)\n• Communications : messages envoyés via l'App\n• Données de parrainage : votre code d'invitation, qui a invité qui, le statut de chaque invitation, ainsi qu'une empreinte irréversible de l'e-mail et de l'IP de l'invité et l'identifiant de l'appareil sur lequel l'app est installée. Ces données servent uniquement à garantir l'équité du mois gratuit et ne sont jamais montrées aux autres membres."
       },
       {
         "id": "usage",

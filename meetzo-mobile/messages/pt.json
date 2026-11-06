@@ -1070,7 +1070,7 @@
       {
         "id": "collection",
         "title": "Informações Que Coletamos",
-        "content": "Coletamos informações que você fornece diretamente:\n• Dados do perfil: nome, idade, gênero, localização, fotos, bio, interesses, preferências\n• Dados da conta: e-mail, credenciais de autenticação, informações do dispositivo\n• Dados de uso: deslizes, matchs, mensagens, interações com recursos\n• Dados de localização: localização aproximada para correspondência (com consentimento)\n• Comunicações: mensagens enviadas pelo Aplicativo"
+        "content": "Coletamos informações que você fornece diretamente:\n• Dados do perfil: nome, idade, gênero, localização, fotos, bio, interesses, preferências\n• Dados da conta: e-mail, credenciais de autenticação, informações do dispositivo\n• Dados de uso: deslizes, matchs, mensagens, interações com recursos\n• Dados de localização: localização aproximada para correspondência (com consentimento)\n• Comunicações: mensagens enviadas pelo Aplicativo\n• Dados de indicação: seu código de convite, quem convidou quem, o status de cada convite e um resumo irreversível do e-mail e do IP do convidado, além do identificador do dispositivo onde o app está instalado. Isso serve apenas para manter justa a oferta do mês grátis e nunca é mostrado a outros membros."
       },
       {
         "id": "usage",

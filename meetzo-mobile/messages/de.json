@@ -1070,7 +1070,7 @@
       {
         "id": "collection",
         "title": "Informationen, die wir erheben",
-        "content": "Wir erheben Informationen, die du direkt bereitstellst:\n• Profildaten: Name, Alter, Geschlecht, Standort, Fotos, Bio, Interessen, Vorlieben\n• Kontodaten: E-Mail, Anmeldedaten, Geräteinformationen\n• Nutzungsdaten: Swipes, Matches, Nachrichten, Interaktionen mit Funktionen\n• Standortdaten: ungefährer Standort für das Matching (mit Zustimmung)\n• Kommunikation: über die App gesendete Nachrichten"
+        "content": "Wir erheben Informationen, die du direkt bereitstellst:\n• Profildaten: Name, Alter, Geschlecht, Standort, Fotos, Bio, Interessen, Vorlieben\n• Kontodaten: E-Mail, Anmeldedaten, Geräteinformationen\n• Nutzungsdaten: Swipes, Matches, Nachrichten, Interaktionen mit Funktionen\n• Standortdaten: ungefährer Standort für das Matching (mit Zustimmung)\n• Kommunikation: über die App gesendete Nachrichten\n• Empfehlungsdaten: dein Einladungscode, wer wen eingeladen hat, der Status jeder Einladung sowie eine Einweg-Prüfsumme der E-Mail-Adresse und IP-Adresse des Eingeladenen und die Geräte-ID der App-Installation. Dies dient nur der Fairness des Gratismonats und wird anderen Mitgliedern niemals angezeigt."
       },
       {
         "id": "usage",

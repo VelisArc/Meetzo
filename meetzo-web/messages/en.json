@@ -1068,7 +1068,7 @@
       {
         "id": "collection",
         "title": "Information We Collect",
-        "content": "We collect information you provide directly:\n• Profile data: name, age, gender, location, photos, bio, interests, preferences\n• Account data: email, authentication credentials, device info\n• Usage data: swipes, matches, messages, feature interactions\n• Location data: approximate location for matching (with consent)\n• Communications: messages sent through the App"
+        "content": "We collect information you provide directly:\n• Profile data: name, age, gender, location, photos, bio, interests, preferences\n• Account data: email, authentication credentials, device info\n• Usage data: swipes, matches, messages, feature interactions\n• Location data: approximate location for matching (with consent)\n• Communications: messages sent through the App\n• Referral data: your invite code, who invited whom, each invite's status, and a one-way digest of the invitee's email address and IP address plus the app-install device id. This is used only to keep the free-month offer fair and is never shown to other members."
       },
       {
         "id": "usage",

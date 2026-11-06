@@ -1070,7 +1070,7 @@
       {
         "id": "collection",
         "title": "Topladığımız Bilgiler",
-        "content": "Doğrudan sağladığınız bilgileri toplarız:\n• Profil verileri: ad, yaş, cinsiyet, konum, fotoğraflar, biyografi, ilgi alanları, tercihler\n• Hesap verileri: e-posta, kimlik doğrulama bilgileri, cihaz bilgileri\n• Kullanım verileri: kaydırmalar, eşleşmeler, mesajlar, özellik etkileşimleri\n• Konum verileri: eşleşme için yaklaşık konum (rıza ile)\n• İletişimler: Uygulama üzerinden gönderilen mesajlar"
+        "content": "Doğrudan sağladığınız bilgileri toplarız:\n• Profil verileri: ad, yaş, cinsiyet, konum, fotoğraflar, biyografi, ilgi alanları, tercihler\n• Hesap verileri: e-posta, kimlik doğrulama bilgileri, cihaz bilgileri\n• Kullanım verileri: kaydırmalar, eşleşmeler, mesajlar, özellik etkileşimleri\n• Konum verileri: eşleşme için yaklaşık konum (rıza ile)\n• İletişimler: Uygulama üzerinden gönderilen mesajlar\n• Davet verileri: davet kodun, kimin kimi davet ettiği, her davetin durumu, davet edilenin e-posta ve IP adresinin tek yönlü özeti ve uygulamanın kurulu olduğu cihaz kimliği. Bu yalnızca ücretsiz ay teklifini adil tutmak için kullanılır ve diğer üyelere asla gösterilmez."
       },
       {
         "id": "usage",

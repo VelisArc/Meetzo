@@ -1068,7 +1068,7 @@
       {
         "id": "collection",
         "title": "Informasi yang Kami Kumpulkan",
-        "content": "Kami mengumpulkan informasi yang Anda berikan secara langsung:\n• Data profil: nama, usia, gender, lokasi, foto, bio, minat, preferensi\n• Data akun: email, kredensial autentikasi, info perangkat\n• Data penggunaan: geseran, kecocokan, pesan, interaksi fitur\n• Data lokasi: lokasi perkiraan untuk pencocokan (dengan persetujuan)\n• Komunikasi: pesan yang dikirim melalui Aplikasi"
+        "content": "Kami mengumpulkan informasi yang Anda berikan secara langsung:\n• Data profil: nama, usia, gender, lokasi, foto, bio, minat, preferensi\n• Data akun: email, kredensial autentikasi, info perangkat\n• Data penggunaan: geseran, kecocokan, pesan, interaksi fitur\n• Data lokasi: lokasi perkiraan untuk pencocokan (dengan persetujuan)\n• Komunikasi: pesan yang dikirim melalui Aplikasi\n• Data referral: kode undangan Anda, siapa mengundang siapa, status tiap undangan, serta ringkasan satu arah dari email dan IP pengundang beserta id perangkat tempat aplikasi dipasang. Ini hanya dipakai agar penawaran bulan gratis tetap adil dan tidak pernah ditampilkan ke anggota lain."
       },
       {
         "id": "usage",

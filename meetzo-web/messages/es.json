@@ -1068,7 +1068,7 @@
       {
         "id": "collection",
         "title": "Información que Recopilamos",
-        "content": "Recopilamos la información que nos proporcionas directamente:\n• Datos de perfil: nombre, edad, género, ubicación, fotos, bio, intereses, preferencias\n• Datos de cuenta: email, credenciales de autenticación, información del dispositivo\n• Datos de uso: deslizamientos, coincidencias, mensajes, interacciones con funciones\n• Datos de ubicación: ubicación aproximada para el emparejamiento (con consentimiento)\n• Comunicaciones: mensajes enviados a través de la App"
+        "content": "Recopilamos la información que nos proporcionas directamente:\n• Datos de perfil: nombre, edad, género, ubicación, fotos, bio, intereses, preferencias\n• Datos de cuenta: email, credenciales de autenticación, información del dispositivo\n• Datos de uso: deslizamientos, coincidencias, mensajes, interacciones con funciones\n• Datos de ubicación: ubicación aproximada para el emparejamiento (con consentimiento)\n• Comunicaciones: mensajes enviados a través de la App\n• Datos de referidos: tu código de invitación, quién invitó a quién, el estado de cada invitación y un resumen irreversible del correo y la IP del invitado, además del identificador del dispositivo donde se instaló la app. Solo se usa para que la oferta del mes gratis sea justa y nunca se muestra a otros miembros."
       },
       {
         "id": "usage",
