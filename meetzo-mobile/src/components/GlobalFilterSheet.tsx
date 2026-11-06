@@ -38,7 +38,7 @@ export default function GlobalFilterSheet() {
 
   const handleApply = (f: FilterState) => {
     // Filters are a session preference for the current browsing run: distance,
-    // countries, verified-only, photos-only, lifestyle and interests. Applying
+    // countries, verified-only, activity, height, interests and preferences. Applying
     // them never touches the profile, and closing the app forgets them.
     applyFilters(f);
   };

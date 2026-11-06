@@ -678,7 +678,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "Dengan foto",
-    "hasPhotosHint": "Sembunyikan profil tanpa foto"
+    "hasPhotosHint": "Sembunyikan profil tanpa foto",
+    "trustActivity": "Kepercayaan & aktivitas",
+    "recentlyActive": "Aktif baru-baru ini",
+    "recentlyActiveHint": "Terlihat dalam 7 hari terakhir",
+    "height": "Tinggi",
+    "heightHint": "Tampilkan anggota dalam rentang ini",
+    "interests": "Minat",
+    "interestsCaption": "Yang mereka sukai"
   },
   "report": {
     "report": "Laporkan",

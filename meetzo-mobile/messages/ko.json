@@ -678,7 +678,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "사진으로",
-    "hasPhotosHint": "사진 없는 프로필 숨기기"
+    "hasPhotosHint": "사진 없는 프로필 숨기기",
+    "trustActivity": "신뢰 및 활동",
+    "recentlyActive": "최근 활동",
+    "recentlyActiveHint": "지난 7일 이내 확인",
+    "height": "키",
+    "heightHint": "이 범위의 회원 표시",
+    "interests": "관심사",
+    "interestsCaption": "좋아하는 것"
   },
   "report": {
     "report": "신고",

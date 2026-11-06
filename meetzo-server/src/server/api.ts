@@ -325,8 +325,21 @@ export async function handleProfile(c: AppContext): Promise<Response> {
 
     if (!auth) {
       if (!targetUid) return err("Unauthorized", 401, origin);
-      // Public share links must never expose a banned, incognito profile or any
-      // credential column: gate on moderation status and map to the public shape.
+      // Reachable without a session on purpose: this is what a shared profile
+      // link looks like before anybody signs in. Two things keep it honest — the
+      // query only returns a clear, non-incognito row, and the answer goes
+      // through the public shape, so no credential, quota, plan or contact column
+      // can leave the process. There is no uid to count against, so the ceiling
+      // is per network rather than per member.
+      const limited = await enforceLimit(
+        "public-profile",
+        clientIp(c),
+        60,
+        3_600_000,
+        origin,
+        "Too many profiles viewed from this network. Please try again later."
+      );
+      if (limited) return limited;
       const row = await db.prepare(
         "SELECT * FROM profiles WHERE uid = ? AND incognito = 0 AND moderation_status = 'clear'"
       ).bind(targetUid).first();
@@ -841,6 +854,42 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   if (url.searchParams.get("verifiedOnly") === "true") {
     conditions.push("p.verified = 'verified'");
   }
+
+  // Activity: real data, not a stored preference. A profile seen in the last
+  // seven days is what the member means by "recently active".
+  if (url.searchParams.get("activeRecently") === "true") {
+    conditions.push("p.last_seen_at IS NOT NULL AND datetime(p.last_seen_at) >= datetime('now', '-7 day')");
+  }
+
+  // Height is nullable, so both ends are only applied when the caller sent
+  // them — the sheet sends them only once the range is narrower than "any".
+  const clampHeight = (value: number): number => Math.min(250, Math.max(100, Math.round(value)));
+  const heightMin = num("heightMin");
+  const heightMax = num("heightMax");
+  if (heightMin !== null && heightMax !== null && heightMin <= heightMax) {
+    conditions.push("p.height BETWEEN ? AND ?");
+    params.push(clampHeight(heightMin), clampHeight(heightMax));
+  } else if (heightMin !== null) {
+    conditions.push("p.height >= ?");
+    params.push(clampHeight(heightMin));
+  } else if (heightMax !== null) {
+    conditions.push("p.height <= ?");
+    params.push(clampHeight(heightMax));
+  }
+
+  // Interests are a JSON array of labels ("Travel", "Music", …). Exact
+  // membership is asked of json_each rather than LIKE, so a label containing
+  // % or _ cannot widen the match.
+  const interestTags = (url.searchParams.get("interests") || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+  if (interestTags.length > 0) {
+    conditions.push(`json_valid(p.interests) AND EXISTS (SELECT 1 FROM json_each(p.interests) WHERE json_each.value IN (${interestTags.map(() => "?").join(", ")}))`);
+    params.push(...interestTags);
+  }
+
   // No `hasPhotos` branch: completed profiles always carry a photo (see the
   // active-profile conditions above), so the old "hide photo-less profiles"
   // param became a no-op. Builds that still send it get the same deck.

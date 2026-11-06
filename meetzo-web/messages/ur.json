@@ -583,7 +583,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "تصاویر کے ساتھ",
-    "hasPhotosHint": "بغیر تصویر کے پروفائلز چھپائیں"
+    "hasPhotosHint": "بغیر تصویر کے پروفائلز چھپائیں",
+    "trustActivity": "اعتماد اور سرگرمی",
+    "recentlyActive": "حال ہی میں فعال",
+    "recentlyActiveHint": "پچھلے 7 دنوں میں دیکھا گیا",
+    "height": "قد",
+    "heightHint": "اس حد کے اراکین دکھائیں",
+    "interests": "دلچسپیاں",
+    "interestsCaption": "انہیں کیا پسند ہے"
   },
   "report": {
     "report": "رپورٹ",

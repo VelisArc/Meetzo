@@ -583,7 +583,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "ఫోటోలతో",
-    "hasPhotosHint": "ఫోటో లేని ప్రొఫైల్ ‌ లను దాచండి"
+    "hasPhotosHint": "ఫోటో లేని ప్రొఫైల్ ‌ లను దాచండి",
+    "trustActivity": "నమ్మకం & క్రియాశీలత",
+    "recentlyActive": "ఇటీవల క్రియాశీలం",
+    "recentlyActiveHint": "గత 7 రోజుల్లో కనిపించింది",
+    "height": "ఎత్తు",
+    "heightHint": "ఈ పరిధిలో సభ్యులను చూపించు",
+    "interests": "ఆసక్తులు",
+    "interestsCaption": "వారు ఇష్టపడేది"
   },
   "report": {
     "report": "రిపోర్ట్",

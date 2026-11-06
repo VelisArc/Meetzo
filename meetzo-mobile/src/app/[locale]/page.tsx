@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { useFiltersStore } from "@/lib/filters";
+import { useFiltersStore, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX } from "@/lib/filters";
 import { discoverProfiles, getLastDiscoverError, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
 import { playSound } from "@/lib/sound";
 import { isPremiumActive } from "@/lib/plans";
@@ -151,11 +151,19 @@ export default function DiscoverPage() {
       const effectiveDistance = !global && !myCountry ? filters.distance : undefined;
       const targetCountries = global && filters.countries && filters.countries.length > 0 ? filters.countries : undefined;
 
+      // Height is only sent when the member narrowed it: the default range is
+      // "any height", and sending 140–210 would exclude profiles with no height.
+      const heightNarrowed = filters.heightMin > FILTER_HEIGHT_MIN || filters.heightMax < FILTER_HEIGHT_MAX;
+
       const results = await discoverProfiles(user.uid, {
         maxDistanceKm: effectiveDistance,
         country: effectiveCountry,
         countries: targetCountries,
         verifiedOnly: filters.verifiedOnly,
+        activeRecently: filters.activeRecently,
+        heightMin: heightNarrowed ? filters.heightMin : undefined,
+        heightMax: heightNarrowed ? filters.heightMax : undefined,
+        interests: filters.interests,
         preferences: filters.preferences,
       }, 20, 12_000);
 

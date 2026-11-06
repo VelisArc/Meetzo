@@ -678,7 +678,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "网格带图片",
-    "hasPhotosHint": "隐藏无照片个人资料"
+    "hasPhotosHint": "隐藏无照片个人资料",
+    "trustActivity": "信任与活跃度",
+    "recentlyActive": "最近活跃",
+    "recentlyActiveHint": "最近 7 天内活跃",
+    "height": "身高",
+    "heightHint": "显示此范围内的成员",
+    "interests": "兴趣",
+    "interestsCaption": "他们的兴趣"
   },
   "report": {
     "report": "举报",

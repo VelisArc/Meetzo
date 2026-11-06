@@ -678,7 +678,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "写真付き",
-    "hasPhotosHint": "写真のないプロフィールを非表示にする"
+    "hasPhotosHint": "写真のないプロフィールを非表示にする",
+    "trustActivity": "信頼とアクティビティ",
+    "recentlyActive": "最近アクティブ",
+    "recentlyActiveHint": "過去7日以内に確認",
+    "height": "身長",
+    "heightHint": "この範囲のメンバーを表示",
+    "interests": "趣味",
+    "interestsCaption": "好きなこと"
   },
   "report": {
     "report": "報告",

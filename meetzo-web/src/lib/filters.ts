@@ -16,6 +16,10 @@ export interface FilterState {
   country: string;
   countries: string[];
   verifiedOnly: boolean;
+  activeRecently: boolean;
+  heightMin: number;
+  heightMax: number;
+  interests: string[];
   preferences: string[];
 }
 
@@ -25,10 +29,31 @@ export const defaultFilters: FilterState = {
   country: "",
   countries: [],
   verifiedOnly: false,
+  activeRecently: false,
+  heightMin: 140,
+  heightMax: 210,
+  interests: [],
   preferences: [],
 };
 
 export const FILTER_DISTANCE_MAX = 200;
+export const FILTER_HEIGHT_MIN = 140;
+export const FILTER_HEIGHT_MAX = 210;
+
+/** Every control the sheet offers, counted the same way everywhere. */
+export function countActiveFilters(filters: FilterState): number {
+  const radiusActive = !filters.anywhere && !filters.country && filters.distance < FILTER_DISTANCE_MAX;
+  return [
+    radiusActive,
+    Boolean(filters.country),
+    (filters.countries || []).length > 0,
+    Boolean(filters.verifiedOnly),
+    Boolean(filters.activeRecently),
+    filters.heightMin > FILTER_HEIGHT_MIN || filters.heightMax < FILTER_HEIGHT_MAX,
+    (filters.interests || []).length > 0,
+    (filters.preferences || []).length > 0,
+  ].filter(Boolean).length;
+}
 
 function sanitizeFilters(raw: Partial<FilterState> | null | undefined): FilterState {
   const base: FilterState = { ...defaultFilters, ...(raw || {}) };
@@ -37,11 +62,19 @@ function sanitizeFilters(raw: Partial<FilterState> | null | undefined): FilterSt
     if (!Number.isFinite(n)) return fallback;
     return Math.min(max, Math.max(min, Math.round(n)));
   };
+  const heightMin = num(base.heightMin, defaultFilters.heightMin, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX);
+  const heightMax = num(base.heightMax, defaultFilters.heightMax, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX);
   return {
     distance: num(base.distance, defaultFilters.distance, 1, FILTER_DISTANCE_MAX),
     anywhere: Boolean(base.anywhere),
     country: typeof base.country === "string" ? base.country : "",
     verifiedOnly: Boolean(base.verifiedOnly),
+    activeRecently: Boolean(base.activeRecently),
+    heightMin: Math.min(heightMin, heightMax),
+    heightMax: Math.max(heightMin, heightMax),
+    interests: Array.isArray(base.interests)
+      ? Array.from(new Set(base.interests.filter((v): v is string => typeof v === "string" && v.trim().length > 0))).slice(0, 20)
+      : [],
     preferences: Array.isArray(base.preferences) ? base.preferences : [],
     countries: Array.isArray(base.countries)
       ? Array.from(new Set(base.countries.filter((c): c is string => typeof c === "string" && c.trim().length > 0))).slice(0, 20)

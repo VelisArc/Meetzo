@@ -672,7 +672,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "С фотографиями",
-    "hasPhotosHint": "Скрыть профили без фото"
+    "hasPhotosHint": "Скрыть профили без фото",
+    "trustActivity": "Доверие и активность",
+    "recentlyActive": "Недавно активны",
+    "recentlyActiveHint": "Был(а) за последние 7 дней",
+    "height": "Рост",
+    "heightHint": "Показывать людей в этом диапазоне",
+    "interests": "Интересы",
+    "interestsCaption": "Что им нравится"
   },
   "report": {
     "report": "Пожаловаться",

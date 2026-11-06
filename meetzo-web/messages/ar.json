@@ -672,7 +672,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "مع صور",
-    "hasPhotosHint": "إخفاء الملفات الشخصية بدون صور"
+    "hasPhotosHint": "إخفاء الملفات الشخصية بدون صور",
+    "trustActivity": "الثقة والنشاط",
+    "recentlyActive": "نشط مؤخرًا",
+    "recentlyActiveHint": "شوهد خلال آخر 7 أيام",
+    "height": "الطول",
+    "heightHint": "اعرض الأعضاء في هذا النطاق",
+    "interests": "الاهتمامات",
+    "interestsCaption": "ما يستمتعون به"
   },
   "report": {
     "report": "إبلاغ",

@@ -4,6 +4,30 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🎚 The filter sheet became a real discovery console
+
+The sheet was two numbered blocks with three collapsed groups, and the only
+feedback on an applied narrowing was a small count at the bottom. It also had no
+way to say which filters were on without scrolling.
+
+- The sheet now opens with removable chips for every active narrowing — radius,
+  country, verified, activity, height, interests, preferences — so one tap clears
+  one filter instead of hunting for its control.
+- Sections follow the way people actually narrow a deck: **Who you see** (the
+  profile's own gender + age, one tap to edit), **Location** (Nearby or Global,
+  then my location or my country), **Trust & activity**, **Height**, **Lifestyle**,
+  **Identity**, **Interests**, and **More** (languages, zodiac).
+- Three filters are new and real, served by `/api/discover` rather than stored
+  and ignored: **recently active** (last seen within 7 days), **height range**
+  (140–210 cm, only sent when narrowed so members without a height are not
+  dropped by default), and **interests** (exact membership via `json_each`).
+- The badge, the chips and the footer count come from one exported
+  `countActiveFilters`, so the navbar, the mobile top bar and the sheet can no
+  longer disagree.
+- Reset returns every control to its default without touching the profile-owned
+  gender and age. Both clients, same structure; seven new `filters` keys in all
+  20 locales.
+
 ### 🔍 Two new lenses: the clients against each other, and copy that never became keys
 
 Every existing audit compares a client against the **server**. Nothing compared

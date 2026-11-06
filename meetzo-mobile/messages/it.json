@@ -678,7 +678,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "con foto",
-    "hasPhotosHint": "Nascondi profili senza foto"
+    "hasPhotosHint": "Nascondi profili senza foto",
+    "trustActivity": "Fiducia e attività",
+    "recentlyActive": "Attivo di recente",
+    "recentlyActiveHint": "Visto negli ultimi 7 giorni",
+    "height": "Altezza",
+    "heightHint": "Mostra membri in questo intervallo",
+    "interests": "Interessi",
+    "interestsCaption": "Cosa amano"
   },
   "report": {
     "report": "Segnala",

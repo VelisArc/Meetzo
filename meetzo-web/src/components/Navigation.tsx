@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { useFiltersStore, FILTER_DISTANCE_MAX } from "@/lib/filters";
+import { useFiltersStore, countActiveFilters } from "@/lib/filters";
 import { useAppStore } from "@/lib/store";
 import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings, Star, Eye, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -37,18 +37,9 @@ export default function Navigation() {
 
   if (pathname === "/auth" || pathname === "/admin" || pathname.startsWith("/admin/") || (!authLoading && (!user || needsOnboarding))) return null;
 
-  // Counts the same things the sheet counts, so the badge and the sheet can
-  // never disagree. "Looking for" and the age range are deliberately absent:
-  // they are profile settings, and counting them showed a number the sheet had
-  // no control for.
-  const locationRadiusActive = !filters.anywhere && !filters.country;
-  const activeFilterCount = [
-    locationRadiusActive && Number.isFinite(filters.distance) && filters.distance < FILTER_DISTANCE_MAX ? 1 : 0,
-    filters.country ? 1 : 0,
-    (filters.countries || []).length > 0 ? 1 : 0,
-    filters.verifiedOnly ? 1 : 0,
-    (filters.preferences || []).length > 0 ? 1 : 0,
-  ].reduce((a, b) => a + b, 0);
+  // Counts the same things the sheet counts, from one shared function, so the
+  // badge and the sheet cannot drift apart as controls are added.
+  const activeFilterCount = countActiveFilters(filters);
 
   const unreadMatchesCount = matches.filter((m) => (m.unreadBy || []).includes(profile?.uid || "")).length;
 

@@ -672,7 +672,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "Fotoğraflarla",
-    "hasPhotosHint": "Fotoğrafsız profilleri gizle"
+    "hasPhotosHint": "Fotoğrafsız profilleri gizle",
+    "trustActivity": "Güven ve etkinlik",
+    "recentlyActive": "Yakın zamanda aktif",
+    "recentlyActiveHint": "Son 7 günde görüldü",
+    "height": "Boy",
+    "heightHint": "Bu aralıktaki üyeleri göster",
+    "interests": "İlgi alanları",
+    "interestsCaption": "Nelerden hoşlanırlar"
   },
   "report": {
     "report": "Şikayet Et",

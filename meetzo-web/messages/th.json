@@ -672,7 +672,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "พร้อมรูปถ่าย",
-    "hasPhotosHint": "ซ่อนโปรไฟล์ที่ไม่มีรูป"
+    "hasPhotosHint": "ซ่อนโปรไฟล์ที่ไม่มีรูป",
+    "trustActivity": "ความน่าเชื่อถือและกิจกรรม",
+    "recentlyActive": "ใช้งานล่าสุด",
+    "recentlyActiveHint": "เห็นภายใน 7 วันที่ผ่านมา",
+    "height": "ส่วนสูง",
+    "heightHint": "แสดงสมาชิกในช่วงนี้",
+    "interests": "ความสนใจ",
+    "interestsCaption": "สิ่งที่ชอบ"
   },
   "report": {
     "report": "รายงาน",

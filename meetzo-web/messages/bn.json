@@ -583,7 +583,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "ছবি সহ",
-    "hasPhotosHint": "ফটোহীন প্রোফাইলগুলি লুকান"
+    "hasPhotosHint": "ফটোহীন প্রোফাইলগুলি লুকান",
+    "trustActivity": "বিশ্বাস ও কার্যকলাপ",
+    "recentlyActive": "সম্প্রতি সক্রিয়",
+    "recentlyActiveHint": "গত ৭ দিনে দেখা গেছে",
+    "height": "উচ্চতা",
+    "heightHint": "এই পরিসরের সদস্য দেখান",
+    "interests": "আগ্রহ",
+    "interestsCaption": "তারা যা পছন্দ করে"
   },
   "report": {
     "report": "রিপোর্ট",

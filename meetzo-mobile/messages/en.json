@@ -678,7 +678,14 @@
     "nearbyMyLocation": "My Location",
     "allCountriesHint": "No countries selected — showing profiles from everywhere",
     "countriesTargeted": "{count} countries selected",
-    "clearAllCountries": "Clear all countries"
+    "clearAllCountries": "Clear all countries",
+    "trustActivity": "Trust & activity",
+    "recentlyActive": "Recently active",
+    "recentlyActiveHint": "Seen in the last 7 days",
+    "height": "Height",
+    "heightHint": "Match members in this range",
+    "interests": "Interests",
+    "interestsCaption": "What they enjoy"
   },
   "report": {
     "report": "Report",

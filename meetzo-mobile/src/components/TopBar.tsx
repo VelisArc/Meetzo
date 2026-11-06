@@ -5,7 +5,7 @@ import { Link, useRouter, usePathname } from "@/i18n/navigation";
 import { Flame, Settings, SlidersHorizontal, Crown, Star, Eye, Zap } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { useFiltersStore, FILTER_DISTANCE_MAX } from "@/lib/filters";
+import { useFiltersStore, countActiveFilters } from "@/lib/filters";
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/components/AuthProvider";
@@ -59,18 +59,9 @@ export default function TopBar() {
   // the account exists (visible on every cold start).
   if (pathname === "/auth" || pathname === "/admin" || authLoading || !user || needsOnboarding || isChatWindow) return null;
 
-  // Counts the same things the sheet counts, so the badge and the sheet can
-  // never disagree. "Looking for" and the age range are deliberately absent:
-  // they are profile settings, and counting them showed a number the sheet had
-  // no control for.
-  const locationRadiusActive = !filters.anywhere && !filters.country;
-  const activeFilterCount = [
-    locationRadiusActive && Number.isFinite(filters.distance) && filters.distance < FILTER_DISTANCE_MAX ? 1 : 0,
-    filters.country ? 1 : 0,
-    (filters.countries || []).length > 0 ? 1 : 0,
-    filters.verifiedOnly ? 1 : 0,
-    (filters.preferences || []).length > 0 ? 1 : 0,
-  ].reduce((a, b) => a + b, 0);
+  // Counts the same things the sheet counts, from one shared function, so the
+  // badge and the sheet cannot drift apart as controls are added.
+  const activeFilterCount = countActiveFilters(filters);
 
   return (
     <div className="lg:hidden flex items-center justify-between px-3.5 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5 shrink-0 bg-surface border-b border-black/5 relative z-50">

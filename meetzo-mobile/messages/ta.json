@@ -678,7 +678,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "புகைப்படங்களுடன்",
-    "hasPhotosHint": "புகைப்படம் இல்லாத சுயவிவரங்களை மறைக்கவும்"
+    "hasPhotosHint": "புகைப்படம் இல்லாத சுயவிவரங்களை மறைக்கவும்",
+    "trustActivity": "நம்பிக்கை & செயல்பாடு",
+    "recentlyActive": "சமீபத்தில் செயலில்",
+    "recentlyActiveHint": "கடந்த 7 நாட்களில் பார்த்தது",
+    "height": "உயரம்",
+    "heightHint": "இந்த வரம்பில் உள்ளவர்களைக் காட்டு",
+    "interests": "ஆர்வங்கள்",
+    "interestsCaption": "அவர்கள் விரும்புவது"
   },
   "report": {
     "report": "புகார் செய்",

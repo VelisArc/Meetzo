@@ -248,8 +248,10 @@ export function subscribeToProfile(uid: string, callback: (profile: UserProfile 
 
 export interface DiscoverFilters {
   verifiedOnly?: boolean;
+  activeRecently?: boolean;
   heightMin?: number;
   heightMax?: number;
+  interests?: string[];
   smoking?: string;
   drinking?: string;
   exercise?: string;
@@ -285,6 +287,10 @@ export async function discoverProfiles(
     // profile.
     if (filters.country) params.set("country", filters.country);
     if (filters.verifiedOnly) params.set("verifiedOnly", "true");
+    if (filters.activeRecently) params.set("activeRecently", "true");
+    if (typeof filters.heightMin === "number") params.set("heightMin", String(filters.heightMin));
+    if (typeof filters.heightMax === "number") params.set("heightMax", String(filters.heightMax));
+    if (filters.interests && filters.interests.length > 0) params.set("interests", filters.interests.join(","));
     if (filters.education) params.set("education", filters.education);
     if (filters.preferences && filters.preferences.length > 0) params.set("preferences", filters.preferences.join(","));
     if (filters.maxDistanceKm) params.set("maxDistanceKm", String(filters.maxDistanceKm));

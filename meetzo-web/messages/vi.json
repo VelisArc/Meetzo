@@ -672,7 +672,14 @@
     "countriesTargeted": "{count} countries selected",
     "clearAllCountries": "Clear all countries",
     "hasPhotosOnly": "Có ảnh",
-    "hasPhotosHint": "Ẩn hồ sơ không có ảnh"
+    "hasPhotosHint": "Ẩn hồ sơ không có ảnh",
+    "trustActivity": "Tin cậy & hoạt động",
+    "recentlyActive": "Hoạt động gần đây",
+    "recentlyActiveHint": "Đã thấy trong 7 ngày qua",
+    "height": "Chiều cao",
+    "heightHint": "Hiển thị thành viên trong khoảng này",
+    "interests": "Sở thích",
+    "interestsCaption": "Điều họ thích"
   },
   "report": {
     "report": "Báo cáo",
