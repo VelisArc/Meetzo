@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Ban, Check, CheckCircle2, X } from "lucide-react";
 import { getAdminUserDetail, updateAdminUser } from "@/lib/adminApi";
 import type { AdminUserDetail } from "@/lib/database";
+import { genderLabels, lookingForLabels } from "@/types/profile";
 import {
   Avatar,
   Chip,
@@ -198,9 +199,19 @@ export function UserDrawer({
               <Field label="UID" value={<span className="font-mono text-[10.5px]">{profile.uid}</span>} />
               <Field label="Email" value={profile.email} />
               <Field label="Age" value={profile.age != null ? String(profile.age) : null} />
-              <Field label="Gender" value={profile.gender} />
-              <Field label="Looking for" value={profile.lookingFor} />
-              <Field label="Age range" value={`${profile.ageMin ?? 18} — ${profile.ageMax ?? 60}`} />
+              <Field label="Gender" value={profile.gender ? genderLabels[profile.gender] : null} />
+              <Field label="Looking for" value={profile.lookingFor ? lookingForLabels[profile.lookingFor] : null} />
+              {/* An unanswered range must read as unanswered. This used to
+                  print "18 — 60" for a member who never set either bound,
+                  because the table default was invented on their behalf. */}
+              <Field
+                label="Age range"
+                value={
+                  profile.ageMin != null || profile.ageMax != null
+                    ? `${profile.ageMin ?? "—"} — ${profile.ageMax ?? "—"}`
+                    : null
+                }
+              />
               <Field label="Location" value={[profile.city, profile.location].filter(Boolean).join(", ")} />
               <Field label="Occupation" value={profile.occupation} />
               <Field label="Education" value={profile.education} />

@@ -389,7 +389,12 @@ export default function ProfileDetailSheet({
                       </div>
                     </div>
                     <span className="px-2.5 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-full">
-                      {tl(labelKey(myProfile?.zodiac || "prefer_not_to_say") as never) as string} + {tl(labelKey(profile.zodiac || "prefer_not_to_say") as never) as string}
+                      {/* Both signs are known here (zodiacCompat requires them),
+                          so print them as they are. The old `|| "prefer_not_to_say"`
+                          invented a zodiac sign nobody had as an answer. */}
+                      {myProfile?.zodiac && profile.zodiac
+                        ? `${tl(labelKey(myProfile.zodiac) as never) as string} + ${tl(labelKey(profile.zodiac) as never) as string}`
+                        : null}
                     </span>
                   </div>
                 )}
@@ -431,7 +436,10 @@ export default function ProfileDetailSheet({
                   {profile.politics && profile.politics !== "not_political" && (
                     <InfoCard icon={<Vote size={13} />} label={td("politics")} value={tl(labelKey(profile.politics) as never) as string} />
                   )}
-                  {profile.zodiac && profile.zodiac !== "aries" && (
+                  {/* Aries used to be excluded because the API handed every
+                      unanswered profile "aries" as a default. It no longer
+                      does, so a real Aries gets shown like any other sign. */}
+                  {profile.zodiac && (
                     <InfoCard icon={<Calendar size={13} />} label={td("zodiac")} value={tl(labelKey(profile.zodiac) as never) as string} />
                   )}
                   {profile.ethnicity && profile.ethnicity !== "prefer_not_to_say" && (

@@ -2930,7 +2930,7 @@ function UserDetailModal({
                 <Field label={t("fieldAge")} value={p.age != null ? String(p.age) : null} />
                 <Field label={t("fieldGender")} value={p.gender ? (genderLabels as Record<string, string>)[p.gender] : null} />
                 <Field label={t("fieldLookingFor")} value={p.lookingFor ? (lookingForLabels as Record<string, string>)[p.lookingFor] : null} />
-                <Field label={t("fieldAgeRange")} value={p.ageMin != null || p.ageMax != null ? `${p.ageMin ?? 18} — ${p.ageMax ?? 60}` : null} />
+                <Field label={t("fieldAgeRange")} value={p.ageMin != null || p.ageMax != null ? `${p.ageMin ?? "—"} — ${p.ageMax ?? "—"}` : null} />
                 <Field label={t("fieldLocation")} value={[p.city, p.location].filter(Boolean).join(", ")} />
                 <Field label={t("fieldOccupation")} value={p.occupation} />
                 <Field label={t("fieldEducation")} value={p.education} />

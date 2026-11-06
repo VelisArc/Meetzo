@@ -389,7 +389,12 @@ export default function ProfileDetailSheet({
                       </div>
                     </div>
                     <span className="px-2.5 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-full">
-                      {tl(labelKey(myProfile?.zodiac || "prefer_not_to_say") as never) as string} + {tl(labelKey(profile.zodiac || "prefer_not_to_say") as never) as string}
+                      {/* Both signs are known here (zodiacCompat requires them),
+                          so print them as they are. The old `|| "prefer_not_to_say"`
+                          invented a zodiac sign nobody had as an answer. */}
+                      {myProfile?.zodiac && profile.zodiac
+                        ? `${tl(labelKey(myProfile.zodiac) as never) as string} + ${tl(labelKey(profile.zodiac) as never) as string}`
+                        : null}
                     </span>
                   </div>
                 )}

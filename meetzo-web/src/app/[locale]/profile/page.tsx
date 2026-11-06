@@ -823,7 +823,7 @@ function ProfileContent() {
                 <>
                   <div className="flex items-end gap-4 mb-2">
                     <h2 className="text-4xl lg:text-5xl font-serif text-primary tracking-tight">
-                      {profile.fullName} <span className="text-[#6C6863] italic font-normal text-3xl">{profile.age}</span>
+                      {profile.fullName} {profile.age != null && <span className="text-[#6C6863] italic font-normal text-3xl">{profile.age}</span>}
                     </h2>
                     {profile.gender === "man" && <span className="text-2xl text-primary/40 mb-1" title={tl("man")}>♂</span>}
                     {profile.gender === "woman" && <span className="text-2xl text-primary/40 mb-1" title={tl("woman")}>♀</span>}

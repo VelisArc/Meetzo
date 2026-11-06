@@ -176,8 +176,58 @@ for (const file of walk(path.join(ROOT, "meetzo-server/src"))) {
 }
 console.log(bad.length ? [...new Set(bad)].join("\n") : "All qualified references resolve.");
 
+// --- profile INSERT default guard -----------------------------------------
+// The profiles table still carries DEFAULT clauses for the questions a member
+// has to answer (looking_for 'everyone', age_min 18, zodiac 'aries', …). SQLite
+// applies them to any column an INSERT omits, so a new signup path that forgets
+// the explicit NULLs silently hands out answers nobody gave. This checks every
+// INSERT INTO profiles in the server lists all thirteen, either literally or
+// through PROFILE_UNSET_CHOICE_COLUMNS.
+const defaultProblems = [];
+const CHOICE_COLUMNS = [
+  "looking_for", "age_min", "age_max", "smoking", "drinking", "exercise",
+  "diet", "chronotype", "kids", "politics", "religion", "ethnicity", "zodiac",
+];
+const commonPath = path.join(ROOT, "meetzo-server/src/shared/common.ts");
+const commonSrc = fs.existsSync(commonPath) ? fs.readFileSync(commonPath, "utf8") : "";
+const constMatch = commonSrc.match(/PROFILE_UNSET_CHOICE_COLUMNS\s*=\s*"([^"]+)"/);
+const constCols = constMatch ? constMatch[1].split(",").map((s) => s.trim().toLowerCase()) : [];
+const constGaps = CHOICE_COLUMNS.filter((c) => !constCols.includes(c));
+if (constGaps.length) {
+  defaultProblems.push(`meetzo-server/src/shared/common.ts  PROFILE_UNSET_CHOICE_COLUMNS does not cover: ${constGaps.join(", ")}`);
+}
+
+for (const file of walk(path.join(ROOT, "meetzo-server/src"))) {
+  const src = fs.readFileSync(file, "utf8");
+  const rel = path.relative(ROOT, file).replace(/\\/g, "/");
+  for (const { text, line } of extractSql(rel, src)) {
+    if (!/\bINSERT\s+INTO\s+profiles\b/i.test(text)) continue;
+    const listMatch = text.match(/\bINSERT\s+INTO\s+profiles\s*\(([^)]*)\)/i);
+    const listed = listMatch ? listMatch[1].split(",").map((s) => s.trim().toLowerCase()) : [];
+    const usesConst = /PROFILE_UNSET_CHOICE_COLUMNS/.test(text);
+    const absent = CHOICE_COLUMNS.filter((c) => !listed.includes(c));
+    if (absent.length === 0) continue;
+    if (usesConst && absent.every((c) => constCols.includes(c))) continue;
+    defaultProblems.push(`${rel}:${line}  INSERT INTO profiles inherits table defaults for: ${absent.join(", ")}`);
+  }
+}
+
+console.log("\n=== PROFILE INSERT DEFAULT GUARD ===");
+if (defaultProblems.length) {
+  console.log(defaultProblems.join("\n"));
+  console.log("Add the missing columns with NULL, or interpolate PROFILE_UNSET_CHOICE_COLUMNS / _VALUES.");
+} else {
+  console.log("Every new profile starts unanswered — no INSERT inherits the table defaults.");
+}
+
+// The audit is only useful if CI can fail on it.
+const findings =
+  problems.length + colRefs.filter((r) => !/^\s*$/.test(r)).length + bad.length + defaultProblems.length;
+
 db.close();
 for (const suffix of ["", "-wal", "-shm"]) {
   const p = dbPath + suffix;
   if (fs.existsSync(p)) fs.unlinkSync(p);
 }
+
+process.exit(findings ? 1 : 0);
