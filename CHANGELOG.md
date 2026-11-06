@@ -4,6 +4,55 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🔍 Two new lenses: the clients against each other, and copy that never became keys
+
+Every existing audit compares a client against the **server**. Nothing compared
+the two clients against each other, even though `meetzo-web` and `meetzo-mobile`
+are two hand-written copies of one product — so a fix that lands in one of them
+is a live bug in the other until someone notices. That is how the loading system
+diverged (web grew skeletons, the app kept a bare spinner) and how four members'
+worth of copy drift went unseen.
+
+- `npm run audit:drift` (`tools/client-drift.cjs`) walks the paired trees and
+  reports identical / drifted / single-client files for `components`, `lib`,
+  `types` and `messages`. Today: 23 identical files, **51 drifted**, 34 that
+  exist in only one app. Most of the last group is legitimate (the app owns
+  `iap.ts`, `session.ts`, `TopBar.tsx`; the web owns `adminApi.ts` and the
+  console). The drifted list is the working queue.
+- `npm run audit:jsx` (`tools/jsx-literals.cjs`) finds English typed straight
+  into JSX — text nodes and `placeholder` / `aria-label` / `title` props — the
+  strings no message audit can see because they were never made keys. **249 of
+  them across 32 files**, both clients, admin excluded (the console is internal
+  and English by design). The heaviest surfaces are `ChatWindow` (29–31 each),
+  `premium` and `child-safety`.
+- Both are separate scripts rather than part of `npm run audit`, because an audit
+  that always fails on known debt trains everyone to ignore it.
+
+What the first run found and is now fixed:
+
+- **The web bundle was shipping English where the app had the translation.**
+  `labels.yes_regularly` said "Yes, regularly" in all 20 web locales while the
+  app carried `हाँ, नियमित रूप से`, `Ja, regelmäßig`, `是的，经常` and 16 more. A Hindi
+  member editing their lifestyle details on the web saw one English word in an
+  otherwise Hindi dropdown. The app's existing translations were copied over —
+  no new translation work, and the two bundles now agree on every key they
+  share (24 divergences found, 0 left).
+- **Four onboarding labels had drifted into two dialects of the same screen** —
+  "Full Name" vs "Full name", "Your Age" vs "Your age", "Enter your name" vs
+  "Your first and last name", and a `✓ Looks good!` next to a plain "Looks
+  good". English mobile copy now matches the web's editorial voice.
+- **The app's privacy policy described the old key model.** Its
+  Messages & End-to-End Encryption section still said private keys are
+  "stored solely on your local device", while the web version correctly states
+  what the code does: each device keeps its own private key and publishes only
+  the public half. Same product, one legal text now.
+
+Also verified on production rather than assumed: `679340e` deployed and healthy,
+the completed-profile gate hides exactly the one half-created account (5 of 6
+profiles discoverable, no legitimate profile caught), the hourly maintenance
+tick is really running (stats rebuild logged at 00:55 and 01:55), and
+`profile_stats` covers every profile the ranker can be shown.
+
 ### ⚙️ Settings became one place for every part of the account
 
 The sheet had four uneven groups: export and delete sat under *Account*, the

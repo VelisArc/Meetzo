@@ -20,6 +20,8 @@
     "audit:contract": "node tools/contract-audit.cjs",
     "audit:i18n": "node tools/check-t-keys.cjs meetzo-web meetzo-mobile && node tools/locale-parity.cjs && node tools/check-urls.cjs",
     "audit:wiring": "node tools/wiring-audit.cjs",
+    "audit:drift": "node tools/client-drift.cjs",
+    "audit:jsx": "node tools/jsx-literals.cjs",
     "audit:env": "node tools/env-drift.cjs",
     "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/locale-parity.cjs && node tools/check-urls.cjs",
     "test:quota": "npm run server:build && node tools/quota-harness.mjs",

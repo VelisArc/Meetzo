@@ -871,13 +871,13 @@
     "stepSubLanguages": "Languages you speak & a few favorites",
     "stepSubInterests": "Pick a few interests",
     "stepSubLookingFor": "Gender preference & age range",
-    "fullName": "Full Name",
-    "enterName": "Enter your name",
+    "fullName": "Full name",
+    "enterName": "Your first and last name",
     "nameMin": "Name must be at least 2 characters",
-    "looksGood": "✓ Looks good!",
+    "looksGood": "Looks good",
     "continue": "Continue",
     "back": "Back",
-    "yourAge": "Your Age",
+    "yourAge": "Your age",
     "enterAge": "Enter your age",
     "mustBe18": "You must be 18 or older",
     "mustBe18Sub": "Must be 18 or older to use Meetzo",
@@ -1088,7 +1088,7 @@
       {
         "id": "messages",
         "title": "Messages & End-to-End Encryption",
-        "content": "All 1-to-1 conversations are end-to-end encrypted (E2EE) on your device using Web Crypto RSA-OAEP-2048 key wrapping and AES-GCM-256 ciphers. Private cryptographic keys are stored solely on your local device and never transmitted to our servers. Automated edge systems perform rate-limiting and anti-spam protection without accessing decrypted conversation content."
+        "content": "All 1-to-1 conversations are end-to-end encrypted (E2EE) on your device using Web Crypto RSA-OAEP-2048 key wrapping and AES-GCM-256 ciphers. Each signed-in device keeps its own private key locally and publishes only the public half; private cryptographic keys are never transmitted to our servers. Automated edge systems perform rate-limiting and anti-spam protection without accessing decrypted conversation content."
       },
       {
         "id": "cookies",
