@@ -51,15 +51,15 @@ const TONE_ICON: Record<Tone, string> = {
   violet: "text-violet-600",
 };
 
-export const CARD = "rounded-xl border border-black/[0.07] bg-surface shadow-[0_1px_2px_rgba(16,16,16,0.03)]";
+export const CARD = "rounded-xl border border-black/[0.07] bg-surface shadow-[0_1px_2px_rgba(20,18,16,0.035)]";
 export const CARD_HOVER =
-  "transition-[border-color,box-shadow] hover:border-black/[0.12] hover:shadow-[0_10px_24px_-18px_rgba(16,16,16,0.45)]";
+  "transition-[border-color,box-shadow] hover:border-black/[0.12] hover:shadow-[0_12px_28px_-22px_rgba(20,18,16,0.5)]";
 
 export const inputCls =
   "w-full rounded-lg border border-black/[0.09] bg-surface px-3 py-2 text-[12.5px] text-primary outline-none transition-[border-color,box-shadow] placeholder:text-primary/35 focus:border-primary/35 focus:ring-2 focus:ring-primary/[0.06]";
 
 export const selectCls =
-  "rounded-lg border border-black/[0.09] bg-surface px-2.5 py-2 text-[12px] font-medium text-primary outline-none transition-colors focus:border-primary/35";
+  "admin-select h-9 rounded-lg border border-black/[0.09] bg-surface pl-3 text-[12.5px] font-medium text-primary outline-none transition-[border-color,box-shadow] focus:border-primary/35 focus:ring-2 focus:ring-primary/[0.06]";
 
 export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string> = {
   compact: "py-2",
@@ -134,15 +134,15 @@ export function Panel({
 }) {
   return (
     <section className={`${CARD} overflow-hidden`}>
-      <header className="flex items-center gap-3 border-b border-black/[0.05] px-4 py-3">
+      <header className="flex items-center gap-3 border-b border-black/[0.05] px-4 py-3.5">
         {Icon && (
-          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/[0.035] ${TONE_ICON[tone]}`}>
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-black/[0.035] ${TONE_ICON[tone]}`}>
             <Icon size={15} strokeWidth={1.9} />
           </span>
         )}
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[13px] font-semibold leading-tight text-primary">{title}</h3>
-          {hint && <p className="mt-0.5 truncate text-[11.5px] leading-tight text-primary-muted">{hint}</p>}
+          {hint && <p className="mt-1 truncate text-[11.5px] leading-tight text-primary-muted">{hint}</p>}
         </div>
         {action}
       </header>
@@ -166,12 +166,12 @@ export function StatTile({
     <>
       <div className="flex items-center gap-1.5">
         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE_DOT[tone]}`} />
-        <p className="truncate text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{label}</p>
+        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-primary-muted">{label}</p>
         <Icon size={14} strokeWidth={1.9} className="ml-auto shrink-0 text-primary/20" />
       </div>
-      <p className="mt-2.5 text-[26px] font-semibold leading-none tracking-[-0.02em] text-primary tabular-nums">{value}</p>
+      <p className="mt-2.5 text-[25px] font-semibold leading-none tracking-[-0.02em] text-primary tabular-nums">{value}</p>
       <div className="mt-2 flex min-h-[15px] items-center gap-1.5">
-        {hint && <p className="truncate text-[11.5px] text-primary-muted">{hint}</p>}
+        {hint && <p className="truncate text-[11px] text-primary-muted">{hint}</p>}
         {trend}
         {onClick && (
           <span className="ml-auto hidden shrink-0 items-center gap-0.5 text-[10px] font-semibold text-primary/30 transition-colors group-hover:text-primary sm:flex">
@@ -203,7 +203,7 @@ export function Chip({
   title?: string;
 }) {
   return (
-    <span title={title} className={`inline-flex items-center gap-1 rounded-full border px-2 py-[3px] text-[10px] font-semibold uppercase tracking-[0.06em] ${TONE_CLASS[tone]}`}>
+    <span title={title} className={`inline-flex items-center gap-1 rounded-full border px-2 py-[3px] text-[10px] font-semibold uppercase tracking-[0.03em] ${TONE_CLASS[tone]}`}>
       {dot && <span className={`h-[5px] w-[5px] shrink-0 rounded-full ${TONE_DOT[tone]}`} />}
       {children}
     </span>
@@ -265,9 +265,9 @@ const BTN_VARIANTS: Record<BtnVariant, string> = {
 };
 
 const BTN_SIZES = {
-  xs: "gap-1 px-2 py-1 text-[10.5px]",
-  sm: "gap-1.5 px-3 py-1.5 text-[12px]",
-  md: "gap-2 px-4 py-2 text-[13px]",
+  xs: "h-7 gap-1 px-2.5 text-[11px]",
+  sm: "h-8 gap-1.5 px-3 text-[12px]",
+  md: "h-9 gap-2 px-4 text-[12.5px]",
 } as const;
 
 export function Btn({
@@ -414,7 +414,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={`inline-flex flex-wrap gap-1 rounded-full bg-black/[0.04] p-1 ${className}`}>
+    <div className={`inline-flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-xl bg-black/[0.04] p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}>
       {options.map((option) => {
         const active = option.id === value;
         return (
@@ -422,8 +422,9 @@ export function Segmented<T extends string>({
             key={option.id}
             type="button"
             onClick={() => onChange(option.id)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
-              active ? "bg-surface text-primary shadow-sm" : "text-primary-muted hover:text-primary"
+            aria-pressed={active}
+            className={`flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11.5px] font-medium transition-colors ${
+              active ? "bg-surface text-primary shadow-[0_1px_2px_rgba(20,18,16,0.08)]" : "text-primary-muted hover:text-primary"
             }`}
           >
             {option.label}
@@ -435,6 +436,32 @@ export function Segmented<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * The strip that appears once rows are selected: a count, the bulk actions and
+ * a clear route out. Shared so every queue states selection the same way.
+ */
+export function SelectionBar({
+  count, children, onClear, className = "",
+}: {
+  count: number;
+  children: ReactNode;
+  onClear: () => void;
+  className?: string;
+}) {
+  if (count <= 0) return null;
+  return (
+    <div className={`flex flex-wrap items-center gap-2 rounded-lg border border-primary/15 bg-primary/[0.025] px-3 py-2 ${className}`}>
+      <span className="inline-flex items-center gap-2 text-[11.5px] font-semibold text-primary">
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold tabular-nums text-white">{count}</span>
+        selected
+      </span>
+      <span aria-hidden className="h-4 w-px bg-black/[0.08]" />
+      {children}
+      <Btn size="xs" variant="ghost" className="ml-auto" onClick={onClear}>Clear</Btn>
     </div>
   );
 }
@@ -578,14 +605,15 @@ export function DataTable<T>({
   if (rows.length === 0) return <>{empty}</>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left">
+      <table className="w-full min-w-[640px] text-left">
         <thead>
-          <tr className="border-b border-black/[0.07] text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">
+          <tr className="border-b border-black/[0.07] bg-surface-muted/50 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary-muted">
             {columns.map((column) => (
               <th
                 key={column.key}
+                scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={`px-4 py-2.5 font-semibold ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
+                className={`whitespace-nowrap px-4 py-2.5 font-semibold ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
               >
                 {column.label}
               </th>
@@ -597,7 +625,7 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`border-b border-black/[0.04] transition-colors last:border-0 ${onRowClick ? "cursor-pointer hover:bg-black/[0.02]" : ""} ${rowClassName?.(row) || ""}`}
+              className={`border-b border-black/[0.04] align-middle transition-colors last:border-0 ${onRowClick ? "cursor-pointer hover:bg-black/[0.025]" : ""} ${rowClassName?.(row) || ""}`}
             >
               {columns.map((column) => (
                 <td
@@ -736,7 +764,7 @@ export function Modal({
 export function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-black/[0.04] py-2.5 last:border-0">
-      <span className="shrink-0 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{label}</span>
+      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary-muted">{label}</span>
       <span className="min-w-0 break-words text-right text-[12.5px] font-medium text-primary">{value || "—"}</span>
     </div>
   );

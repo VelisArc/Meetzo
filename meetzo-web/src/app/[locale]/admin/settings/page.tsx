@@ -270,11 +270,12 @@ export default function SettingsPage() {
   const canTemplates = can("email.templates");
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-lg border border-black/[0.06] bg-surface p-1">
+    <div className="space-y-4">
+      <div className="rounded-xl border border-black/[0.06] bg-surface p-1.5">
         <Segmented
           value={tab}
           onChange={setTab}
+          className="w-full"
           options={[
             { id: "console", label: "Console" },
             { id: "business", label: "Business rules" },
@@ -289,7 +290,7 @@ export default function SettingsPage() {
         <>
           <Panel title="My console preferences" icon={LayoutDashboard} hint="Saved in this browser only" bodyClassName="grid gap-4 p-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Density</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Table density</label>
               <select value={prefs.density} onChange={(e) => updatePrefs({ density: e.target.value as typeof prefs.density })} className={`${selectCls} w-full`}>
                 <option value="compact">Compact</option>
                 <option value="comfortable">Comfortable</option>
@@ -297,13 +298,13 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Rows per page</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Rows per page</label>
               <select value={prefs.pageSize} onChange={(e) => updatePrefs({ pageSize: Number(e.target.value) })} className={`${selectCls} w-full`}>
                 {[25, 50, 100, 200].map((size) => <option key={size} value={size}>{size}</option>)}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Auto-refresh overview</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Auto-refresh overview</label>
               <select value={prefs.autoRefreshSeconds} onChange={(e) => updatePrefs({ autoRefreshSeconds: Number(e.target.value) })} className={`${selectCls} w-full`}>
                 <option value={0}>Off</option>
                 <option value={30}>Every 30 seconds</option>
@@ -312,7 +313,7 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Sidebar</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Sidebar</label>
               <div className="pt-1">
                 <Toggle checked={prefs.sidebarCollapsed} onChange={(checked) => updatePrefs({ sidebarCollapsed: checked })} label="Start collapsed" />
               </div>
@@ -327,7 +328,7 @@ export default function SettingsPage() {
             bodyClassName="grid gap-4 p-3.5 sm:grid-cols-2"
           >
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Default section</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Default section</label>
               <select
                 value={consoleDefaults.defaultSection}
                 disabled={!canManage}
@@ -338,7 +339,7 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Rows per page</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Rows per page</label>
               <select
                 value={consoleDefaults.pageSize}
                 disabled={!canManage}
@@ -349,7 +350,7 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Density</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Table density</label>
               <select
                 value={consoleDefaults.density}
                 disabled={!canManage}
@@ -362,7 +363,7 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Auto-refresh</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Auto-refresh</label>
               <select
                 value={consoleDefaults.autoRefreshSeconds}
                 disabled={!canManage}
@@ -393,7 +394,7 @@ export default function SettingsPage() {
             <Toggle checked={business.verificationRequired} disabled={!canManage} onChange={(checked) => setBusiness({ ...business, verificationRequired: checked })} label="Verification required" hint="Flag for clients to require the verified badge before discovery." />
             <Toggle checked={business.maintenanceMode} disabled={!canManage} onChange={(checked) => setBusiness({ ...business, maintenanceMode: checked })} label="Maintenance notice" hint="Clients show a maintenance banner; the API stays online for admins." />
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Auto-ban after reports</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Auto-ban after reports</label>
               <input
                 type="number"
                 min={0}
@@ -406,7 +407,7 @@ export default function SettingsPage() {
               <p className="mt-1 text-[10.5px] text-primary-muted">0 disables automatic bans. Otherwise an account is banned once this many open reports exist.</p>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Support SLA (hours)</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Support SLA (hours)</label>
               <input
                 type="number"
                 min={1}
@@ -418,7 +419,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Broadcasts per admin per hour</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Broadcasts per admin per hour</label>
               <input
                 type="number"
                 min={1}
@@ -444,26 +445,26 @@ export default function SettingsPage() {
             bodyClassName="grid gap-4 p-3.5 sm:grid-cols-2"
           >
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Product name</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Product name</label>
               <input value={branding.productName} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, productName: e.target.value })} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Support email</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Support email</label>
               <input value={branding.supportEmail} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, supportEmail: e.target.value })} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Accent colour</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Accent colour</label>
               <div className="flex items-center gap-2">
                 <input type="color" value={branding.accentColor} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, accentColor: e.target.value })} className="h-8 w-10 border border-black/10 bg-surface" />
                 <input value={branding.accentColor} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, accentColor: e.target.value })} className={inputCls} />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Email logo URL</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Email logo URL</label>
               <input value={branding.logoUrl} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, logoUrl: e.target.value })} placeholder="https://…" className={inputCls} />
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Email footer</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Email footer</label>
               <input value={branding.emailFooter} disabled={!canBranding} onChange={(e) => setBranding({ ...branding, emailFooter: e.target.value })} className={inputCls} />
             </div>
           </Panel>
@@ -478,7 +479,7 @@ export default function SettingsPage() {
             />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Message</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Message</label>
                 <input
                   value={business.announcement.text}
                   disabled={!canBranding}
@@ -488,7 +489,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Level</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Level</label>
                 <select
                   value={business.announcement.level}
                   disabled={!canBranding}
@@ -501,7 +502,7 @@ export default function SettingsPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Expires at</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Expires at</label>
                 <input
                   type="datetime-local"
                   value={business.announcement.expiresAt ? business.announcement.expiresAt.slice(0, 16) : ""}
@@ -511,7 +512,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Link (optional)</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Link (optional)</label>
                 <input
                   value={business.announcement.link}
                   disabled={!canBranding}
@@ -522,7 +523,7 @@ export default function SettingsPage() {
               </div>
             </div>
             <div className={`border px-3.5 py-2.5 text-[12px] ${business.announcement.level === "critical" ? "border-rose-500/25 bg-rose-500/[0.07] text-rose-700" : business.announcement.level === "warn" ? "border-amber-500/25 bg-amber-500/[0.07] text-amber-700" : "border-sky-500/20 bg-sky-500/[0.06] text-sky-700"}`}>
-              <p className="font-bold">{branding.productName} announcement</p>
+              <p className="font-semibold">{branding.productName} announcement</p>
               <p className="mt-0.5">{business.announcement.text || "Your announcement text appears here."}</p>
             </div>
             {canBranding && (
@@ -564,7 +565,7 @@ export default function SettingsPage() {
                   <div key={coupon.code} className="flex flex-wrap items-center gap-2.5 px-3.5 py-2.5">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono text-[12.5px] font-bold text-primary">{coupon.code}</span>
+                        <span className="font-mono text-[12.5px] font-semibold text-primary">{coupon.code}</span>
                         <Chip tone={coupon.active ? "ok" : "neutral"} dot>{coupon.active ? "active" : "paused"}</Chip>
                         <Chip tone="gold">{coupon.discountPercent}% off</Chip>
                       </div>
@@ -642,22 +643,22 @@ export default function SettingsPage() {
         }
       >
         {couponDraft && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Code</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Code</label>
                 <input value={couponDraft.code} onChange={(e) => setCouponDraft({ ...couponDraft, code: e.target.value.toUpperCase() })} placeholder="WELCOME2026" className={`${inputCls} font-mono`} />
               </div>
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Discount %</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Discount %</label>
                 <input type="number" min={1} max={100} value={couponDraft.discountPercent} onChange={(e) => setCouponDraft({ ...couponDraft, discountPercent: Number(e.target.value) })} className={inputCls} />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Description</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Description</label>
                 <input value={couponDraft.description} onChange={(e) => setCouponDraft({ ...couponDraft, description: e.target.value })} placeholder="20% off all plans" className={inputCls} />
               </div>
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Minimum order (₹)</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Minimum order (₹)</label>
                 <input
                   type="number"
                   min={0}
@@ -667,7 +668,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Expires at</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Expires at</label>
                 <input
                   type="datetime-local"
                   value={couponDraft.expiresAt ? couponDraft.expiresAt.slice(0, 16) : ""}
@@ -676,7 +677,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <p className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Applicable to</p>
+                <p className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Applicable to</p>
                 <div className="flex flex-wrap gap-3">
                   {(["subscription", "consumable"] as const).map((type) => {
                     const checked = couponDraft.planTypes?.includes(type) ?? false;
@@ -722,23 +723,23 @@ export default function SettingsPage() {
         }
       >
         {templateDraft && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Name</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Name</label>
                 <input value={templateDraft.name} onChange={(e) => setTemplateDraft({ ...templateDraft, name: e.target.value })} className={inputCls} />
               </div>
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Category</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Category</label>
                 <input value={templateDraft.category} onChange={(e) => setTemplateDraft({ ...templateDraft, category: e.target.value })} className={inputCls} />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Subject</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Subject</label>
               <input value={templateDraft.subject} onChange={(e) => setTemplateDraft({ ...templateDraft, subject: e.target.value })} className={inputCls} />
             </div>
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Body</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Body</label>
               <textarea value={templateDraft.body} onChange={(e) => setTemplateDraft({ ...templateDraft, body: e.target.value })} rows={9} className={inputCls} />
               <p className="mt-1 text-[10.5px] text-primary-muted">Variables: {"{{name}} {{email}} {{product}} {{date}} {{support}} {{footer}}"}</p>
             </div>

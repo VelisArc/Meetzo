@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Eye, ScrollText } from "lucide-react";
+import { CalendarDays, Clock, Eye, ScrollText } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import { getAdminAudit } from "@/lib/adminApi";
@@ -119,35 +119,38 @@ export default function AuditPage() {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Entries" value={data?.total ?? "—"} icon={ScrollText} tone="neutral" hint="matching this filter" />
         <StatTile label="Action types" value={data?.actions.length ?? "—"} icon={Eye} tone="info" hint="distinct in the log" />
-        <StatTile label="Page" value={`${Math.floor(offset / pageSize) + 1}`} icon={CalendarDays} tone="violet" hint={`${pageSize} per page`} />
-        <StatTile label="Retention" value="∞" icon={ScrollText} tone="ok" hint="audit rows are never auto-deleted" />
+        <StatTile label="In this view" value={data?.entries.length ?? "—"} icon={Eye} tone="violet" hint={`${pageSize} per page`} />
+        <StatTile
+          label="Latest entry"
+          value={data?.entries[0]?.created_at ? relTime(data.entries[0].created_at) : "—"}
+          icon={Clock}
+          tone="ok"
+          hint="most recent action"
+        />
       </div>
 
-      <Panel title="Audit trail" icon={ScrollText} hint={loading ? "Loading…" : `${data?.total ?? 0} entries`} bodyClassName="space-y-3 p-3.5">
+      <Panel title="Audit trail" icon={ScrollText} hint={loading ? "Loading…" : `${data?.total ?? 0} entries`} bodyClassName="p-0">
+        <div className="space-y-3 border-b border-black/[0.05] p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={q} onChange={setQ} placeholder="Action, detail, target or actor UID…" className="min-w-[220px] flex-1" />
           <select value={action} onChange={(e) => { setAction(e.target.value); setOffset(0); }} className={selectCls} aria-label="Action">
             <option value="all">All actions</option>
             {(data?.actions ?? []).map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
-          <label className="flex items-center gap-1 text-[11px] text-primary-muted">
-            <CalendarDays size={11} />
-            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} className={selectCls} aria-label="From date" />
-          </label>
-          <label className="flex items-center gap-1 text-[11px] text-primary-muted">
-            <span>to</span>
-            <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} className={selectCls} aria-label="To date" />
-          </label>
+          <div className="flex h-9 items-center gap-1.5 rounded-lg border border-black/[0.09] bg-surface px-2.5 text-primary-muted">
+            <CalendarDays size={12} className="shrink-0" />
+            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" className="h-full bg-transparent text-[12px] text-primary outline-none" />
+            <span aria-hidden className="text-primary/30">–</span>
+            <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} aria-label="To date" className="h-full bg-transparent text-[12px] text-primary outline-none" />
+          </div>
           <Btn size="sm" variant="secondary" onClick={() => { setQ(""); setAction("all"); setFrom(""); setTo(""); setOffset(0); }}>Reset</Btn>
         </div>
-        {error && <Notice tone="danger" title="Could not load audit log">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
-      </Panel>
-
-      <Panel title="Entries" icon={ScrollText} bodyClassName="p-0">
+        {error && <Notice tone="danger" title="Could not load audit log">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
+        </div>
         {loading && !data ? (
           <div className="p-3.5"><SkeletonList rows={7} /></div>
         ) : (data?.entries.length ?? 0) === 0 ? (

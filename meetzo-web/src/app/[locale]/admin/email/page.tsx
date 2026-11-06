@@ -245,7 +245,7 @@ export default function EmailPage() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {error && <Notice tone="danger" title="Something went wrong">{error}</Notice>}
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
@@ -335,7 +335,7 @@ export default function EmailPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Custom emails (optional)</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Custom emails (optional)</label>
               <input value={customEmails} onChange={(e) => setCustomEmails(e.target.value)} placeholder="Comma or space separated" className={inputCls} />
               {parsedCustom.length > 0 && <p className="mt-1 text-[11px] text-primary-muted">{parsedCustom.length} valid custom addresses</p>}
             </div>
@@ -356,7 +356,7 @@ export default function EmailPage() {
             bodyClassName="space-y-3 p-3.5"
           >
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Start from a template</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Start from a template</label>
               <select value={templateId} onChange={(e) => pickTemplate(e.target.value)} className={`${selectCls} w-full`} disabled={templatesLoading}>
                 <option value="">Blank message</option>
                 {templates.map((template) => (
@@ -366,17 +366,17 @@ export default function EmailPage() {
             </div>
 
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Subject</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Subject</label>
               <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. New people joined {{product}}" className={inputCls} />
             </div>
 
             <div>
-              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Message</label>
+              <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Message</label>
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={9} placeholder="Write the message. Use {{name}} to greet each recipient personally." className={inputCls} />
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
-              <span className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-primary/35"><Wand2 size={10} /> Variables</span>
+              <span className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-primary/35"><Wand2 size={10} /> Variables</span>
               {VARIABLES.map((variable) => (
                 <button key={variable} type="button" onClick={() => appendVariable(variable)} className="rounded-lg border border-black/[0.08] bg-surface-muted/60 px-1.5 py-0.5 font-mono text-[10.5px] text-primary-muted hover:text-primary">
                   {variable}
@@ -387,7 +387,7 @@ export default function EmailPage() {
             <div className="rounded-lg space-y-1 border border-black/[0.08] bg-surface-muted/60 p-3 text-[11.5px]">
               <div className="flex justify-between text-primary-muted"><span>Members with email</span><strong className="tabular-nums text-primary">{selectedWithEmail}</strong></div>
               {parsedCustom.length > 0 && <div className="flex justify-between text-primary-muted"><span>Custom addresses</span><strong className="tabular-nums text-primary">{parsedCustom.length}</strong></div>}
-              <div className="flex justify-between border-t border-black/[0.08] pt-1.5 font-bold text-primary"><span>Total private deliveries</span><span className="tabular-nums">{recipientCount}</span></div>
+              <div className="flex justify-between border-t border-black/[0.08] pt-1.5 font-semibold text-primary"><span>Total private deliveries</span><span className="tabular-nums">{recipientCount}</span></div>
             </div>
 
             <Btn
@@ -404,7 +404,7 @@ export default function EmailPage() {
             {result && <Notice tone={result.ok ? "ok" : "danger"} title={result.ok ? "Delivered" : "Not delivered"}>{result.text}</Notice>}
 
             <div className="space-y-1.5">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Recent broadcasts</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Recent broadcasts</p>
               {history.length === 0 ? (
                 <p className="border border-dashed border-black/[0.12] p-2.5 text-[11px] text-primary-muted">Nothing has been sent from this console yet.</p>
               ) : (
@@ -436,7 +436,7 @@ export default function EmailPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={branding.logoUrl} alt="" className="mb-3 max-h-11" />
           )}
-          <p className="font-sans text-lg font-bold" style={{ color: branding?.accentColor || "#e11d48" }}>{resolve(subject) || "Subject"}</p>
+          <p className="font-sans text-lg font-semibold" style={{ color: branding?.accentColor || "#e11d48" }}>{resolve(subject) || "Subject"}</p>
           <p className="mt-3 whitespace-pre-wrap text-[12px] leading-relaxed text-[#333]">{resolve(message) || "Message body"}</p>
           <hr className="my-4 border-[#eee]" />
           <p className="text-[12px] text-[#999]">{branding?.emailFooter || "— Meetzo Team"}</p>
@@ -457,7 +457,7 @@ export default function EmailPage() {
           </div>
         }
       >
-        <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Template name</label>
+        <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Template name</label>
         <input autoFocus value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="e.g. Monthly re-engagement" className={inputCls} />
         <p className="mt-2 text-[11px] text-primary-muted">Saved templates appear in this picker and in Settings → Email templates.</p>
       </Modal>

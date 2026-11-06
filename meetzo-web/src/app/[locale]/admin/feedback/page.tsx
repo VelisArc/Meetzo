@@ -29,7 +29,7 @@ import {
 type Status = "all" | "open" | "replied" | "dismissed";
 
 export default function FeedbackPage() {
-  const { can, overview, refreshOverview, toast, settings } = useAdmin();
+  const { can, overview, refreshOverview, toast, settings, prefs } = useAdmin();
   const confirm = useConfirmAction();
   const [status, setStatus] = useState<Status>("open");
   const [search, setSearch] = useState("");
@@ -120,15 +120,16 @@ export default function FeedbackPage() {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Open" value={overview?.stats.openFeedback ?? rows.filter((r) => r.status === "open").length} icon={Inbox} tone="warn" hint="needs a reply" />
         <StatTile label="Past SLA" value={overdue} icon={MessageSquare} tone={overdue > 0 ? "danger" : "ok"} hint={`older than ${slaHours}h`} />
         <StatTile label="In this view" value={rows.length} icon={Eye} tone="info" hint={status === "all" ? "every status" : status} />
         <StatTile label="Replied here" value={rows.filter((r) => r.status === "replied").length} icon={CheckCircle2} tone="ok" hint="answers sent" />
       </div>
 
-      <Panel title="Feedback inbox" icon={MessageSquare} hint={loading ? "Loading…" : `${rows.length} messages`} bodyClassName="space-y-3 p-3.5">
+      <Panel title="Feedback inbox" icon={MessageSquare} hint={loading ? "Loading…" : `${rows.length} messages`} bodyClassName="p-0">
+        <div className="space-y-3 border-b border-black/[0.05] p-3.5">
         <SearchInput value={search} onChange={setSearch} placeholder="Subject, message, name, email or UID…" />
         <Segmented
           value={status}
@@ -140,17 +141,18 @@ export default function FeedbackPage() {
             { id: "all", label: "All" },
           ]}
         />
-        {error && <Notice tone="danger" title="Could not load feedback">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
-      </Panel>
-
-      <Panel title="Results" icon={Inbox} bodyClassName="p-0">
+        {error && <Notice tone="danger" title="Could not load feedback">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
+        </div>
         {loading && rows.length === 0 ? (
           <div className="p-3.5"><SkeletonList rows={5} /></div>
         ) : rows.length === 0 ? (
           <div className="p-3.5"><EmptyState icon={<MessageSquare size={20} />} label="No feedback here" hint="Try another status or clear the search." /></div>
         ) : (
-          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={(row) => { setActive(row); setReply(row.admin_reply || ""); }} />
+          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={(row) => { setActive(row); setReply(row.admin_reply || ""); }} density={prefs.density} />
         )}
+        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[11px] text-primary-muted">
+          Showing all matching messages (up to 200). Narrow the filters for an older queue.
+        </div>
       </Panel>
 
       <Drawer
@@ -202,9 +204,9 @@ export default function FeedbackPage() {
         }
       >
         {active && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Message</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Message</p>
               <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-primary">{active.message}</p>
               {active.image_url && (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -225,7 +227,7 @@ export default function FeedbackPage() {
             </p>
             {can("feedback.manage") && active.status === "open" && (
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reply</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reply</label>
                 <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={4} placeholder="Write the reply visible to the member…" className={inputCls} />
                 <Btn
                   size="sm"

@@ -217,7 +217,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
           <Shield size={28} />
         </span>
         <div>
-          <h1 className="font-sans text-xl font-bold tracking-tight text-primary">Access denied</h1>
+          <h1 className="font-sans text-xl font-semibold tracking-tight text-primary">Access denied</h1>
           <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-primary-muted">
             This account does not have a console role. Ask an owner to grant access, or copy your UID and share it with them.
           </p>

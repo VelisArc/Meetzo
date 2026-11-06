@@ -4,6 +4,36 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🧭 The console reads as one product instead of twelve screens
+
+The admin console had already moved off its form-like density, but each screen
+still invented its own hierarchy: bold labels next to semibold ones, three
+different select heights in one toolbar, a queue toolbar in one card and its
+results in a second card, and stat tiles that reported *page size* and *retention
+∞* as if they were metrics.
+
+- **One header, one rhythm.** The top bar is 64 px with a `Section / Console`
+  eyebrow, the section name and its description; the sidebar matches, with a
+  quiet accent bar on the active row, pill counts and a taller row rhythm.
+  Page bodies share the same 16 px section spacing.
+- **Controls line up.** Buttons, selects and the search field now share a 36 px
+  control height; selects draw the console's own chevron (scoped to `select`, so
+  date inputs keep their native picker). Tables gained a tinted header, a
+  640 px minimum so columns stop crushing on narrow screens, and consistent
+  row hover.
+- **One surface per queue.** Reports, appeals, feedback, payments and the audit
+  log now put their filters, table and pagination inside a single panel instead
+  of stacking a toolbar card above a results card.
+- **Selection looks the same everywhere.** Members and reports use the new
+  `SelectionBar` (count badge, actions, one clear route) instead of two
+  hand-rolled strips.
+- **Filler metrics are gone.** Payments shows average payment per capture, and
+  the audit log shows entries in view and the latest action, rather than page
+  number and "retention ∞".
+- Typography was swept across every page and dialog: `font-bold` became
+  `font-semibold` (84 places) and the widest uppercase tracking came in from
+  `0.16em` to `0.1em` (53 places), so labels read as labels instead of shouting.
+
 ### 🎁 Two verified friends now buy a month of Premium — not a farm of Gmail aliases
 
 The app's only route to Premium is a referral trial: invite two people who are

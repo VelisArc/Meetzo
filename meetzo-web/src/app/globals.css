@@ -196,6 +196,24 @@
     animation: admin-sheen 1.5s linear infinite;
   }
 
+  /* Native selects, drawn once. The browser arrow differs by platform and made
+     two controls in the same toolbar different heights; this is the console's
+     own chevron so every select reads as one system. Scoped to `select` so date
+     inputs keep their native picker. */
+  select.admin-select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23807a72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 12px;
+    padding-right: 1.85rem;
+  }
+
+  select.admin-select::-ms-expand {
+    display: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .admin-rise,
     .admin-fade,

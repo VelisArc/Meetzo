@@ -57,7 +57,7 @@ function StorageMeter({
     <div className="rounded-lg border border-black/[0.06] bg-surface-muted/40 px-3.5 py-3">
       <div className="flex items-center gap-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-bold text-primary">{label}</p>
+          <p className="text-[12px] font-semibold text-primary">{label}</p>
           <p className="truncate text-[11px] text-primary-muted">{detail}</p>
         </div>
         <span className="shrink-0 text-right">
@@ -143,7 +143,7 @@ export default function AnalyticsPage() {
           <Activity size={13} />
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">Live ecosystem</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">Live ecosystem</p>
           <p className="text-[11px] text-primary-muted">
             {updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString()}` : "Loading…"}
             {integrations?.version ? ` · api v${integrations.version}` : ""}
@@ -173,7 +173,7 @@ export default function AnalyticsPage() {
         }
         bodyClassName="space-y-4 p-3.5"
       >
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatTile label="Requests 24h" value={fmtNum(traffic.last24h)} icon={Activity} tone="info" hint={`avg ${traffic.avgMs} ms · max ${traffic.maxMs} ms`} />
           <StatTile label="Requests 7d" value={fmtNum(traffic.last7d)} icon={BarChart3} tone="violet" />
           <StatTile label="Requests 30d" value={fmtNum(traffic.last30d)} icon={BarChart3} tone="neutral" />
@@ -181,7 +181,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div>
-          <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Requests · last {range} days</p>
+          <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Requests · last {range} days</p>
           <MiniBars
             values={daily.map((day) => day.total)}
             height={96}
@@ -196,7 +196,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div>
-          <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Last 24 hours (UTC)</p>
+          <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Last 24 hours (UTC)</p>
           <MiniBars
             values={traffic.hourly.map((hour) => hour.total)}
             tone="violet"
@@ -212,7 +212,7 @@ export default function AnalyticsPage() {
 
         <div className="grid gap-3 lg:grid-cols-3">
           <div>
-            <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Top endpoints · 7d</p>
+            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Top endpoints · 7d</p>
             <div className="space-y-1">
               {traffic.topPaths.length === 0 && <p className="text-[11.5px] text-primary-muted">No traffic recorded yet.</p>}
               {traffic.topPaths.map((path) => (
@@ -224,7 +224,7 @@ export default function AnalyticsPage() {
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Responses · 7d</p>
+            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Responses · 7d</p>
             <div className="space-y-1.5">
               {(["2xx", "3xx", "4xx", "5xx"] as const).map((klass) => {
                 const value = traffic.statusClasses[klass] || 0;
@@ -233,8 +233,8 @@ export default function AnalyticsPage() {
                 return (
                   <div key={klass} className="flex items-center gap-2 text-[11.5px]">
                     <Chip tone={tone}>{klass}</Chip>
-                    <div className="h-1.5 min-w-0 flex-1 bg-black/[0.05]">
-                      <div className={`h-full ${klass === "2xx" ? "bg-emerald-500" : klass === "3xx" ? "bg-sky-500" : klass === "4xx" ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${pct}%` }} />
+                    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-black/[0.05]">
+                      <div className={`h-full rounded-full ${klass === "2xx" ? "bg-emerald-500" : klass === "3xx" ? "bg-sky-500" : klass === "4xx" ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${pct}%` }} />
                     </div>
                     <span className="w-14 text-right font-semibold tabular-nums text-primary">{fmtNum(value)}</span>
                   </div>
@@ -243,7 +243,7 @@ export default function AnalyticsPage() {
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Top countries · 30d</p>
+            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Top countries · 30d</p>
             <div className="space-y-1">
               {traffic.countries.length === 0 && <p className="text-[11.5px] text-primary-muted">No geo data yet.</p>}
               {traffic.countries.map((country) => (
@@ -259,7 +259,7 @@ export default function AnalyticsPage() {
       </Panel>
 
       <Panel title="Community" icon={Users} bodyClassName="space-y-3 p-3.5">
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatTile label="Total profiles" value={fmtNum(users.total)} icon={Users} tone="neutral" hint={`${users.newToday} new today`} />
           <StatTile label="New · 7d" value={fmtNum(users.new7d)} icon={UserPlus} tone="info" hint={`${fmtNum(users.new30d)} in 30 days`} />
           <StatTile label="Active · 24h" value={fmtNum(users.active24h)} icon={Activity} tone="violet" hint={`${fmtNum(users.active7d)} in 7 days`} />
@@ -275,7 +275,7 @@ export default function AnalyticsPage() {
         </div>
         {users.byCountry.length > 0 && (
           <div>
-            <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Top countries</p>
+            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Top countries</p>
             <div className="grid gap-1 sm:grid-cols-2">
               {users.byCountry.map((country) => (
                 <div key={country.name} className="flex items-center gap-2 text-[11.5px]">
@@ -290,7 +290,7 @@ export default function AnalyticsPage() {
       </Panel>
 
       <Panel title="Engagement" icon={Heart} bodyClassName="space-y-3 p-3.5">
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatTile label="Swipes · 7d" value={fmtNum(engagement.swipes7d)} icon={Heart} tone="violet" hint={`${fmtNum(engagement.swipesTotal)} all time`} />
           <StatTile label="Matches" value={fmtNum(engagement.matchesTotal)} icon={Heart} tone="gold" hint={`${fmtNum(engagement.matches7d)} new in 7 days`} />
           <StatTile label="Profile views · 7d" value={fmtNum(engagement.profileViews7d)} icon={Activity} tone="info" hint={`${fmtNum(engagement.profileViewsTotal)} all time`} />
@@ -322,7 +322,7 @@ export default function AnalyticsPage() {
             tracked
           />
         </div>
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatTile label="Auth accounts" value={fbUsers !== null ? fmtNum(fbUsers) : "—"} icon={ShieldCheck} tone="ok" hint="login accounts" />
           <StatTile label="Chat edge" value={chat?.ok ? `${chat.sockets ?? 0}` : "0"} icon={MessageSquare} tone={chat?.ok ? "gold" : "neutral"} hint={chat?.ok ? `${chat.onlineUsers ?? 0} users online` : "no live sockets"} />
           <StatTile label="Profiles (D1)" value={fmtNum(users.total)} icon={Users} tone="info" hint="rows in profiles table" />

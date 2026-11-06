@@ -100,14 +100,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const navContent = (
     <>
-      <div className={`flex h-[58px] shrink-0 items-center gap-2.5 border-b border-black/[0.06] ${compact ? "justify-center px-3" : "px-3.5"}`}>
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-[12px] font-semibold text-white">
+      <div className={`flex h-16 shrink-0 items-center gap-2.5 border-b border-black/[0.06] ${compact ? "justify-center px-3" : "px-3.5"}`}>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-[12px] font-semibold text-white ring-1 ring-black/10 ring-offset-1 ring-offset-surface">
           M
         </span>
         {!compact && (
           <div className="min-w-0">
             <p className="text-[14px] font-semibold leading-none tracking-tight text-primary">Meetzo</p>
-            <p className="mt-1 text-[9.5px] font-medium uppercase tracking-[0.16em] text-primary/40">Console</p>
+            <p className="mt-1 text-[9.5px] font-medium uppercase tracking-[0.1em] text-primary/40">Console</p>
           </div>
         )}
         <button
@@ -146,16 +146,21 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     onClick={() => router.push(item.href)}
                     aria-current={active ? "page" : undefined}
                     title={compact ? item.label : undefined}
-                    className={`group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[12.5px] transition-colors ${
+                    className={`group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] transition-colors ${
                       active
                         ? "bg-black/[0.05] font-semibold text-primary"
                         : "font-medium text-primary-muted hover:bg-black/[0.03] hover:text-primary"
                     } ${compact ? "justify-center" : ""}`}
                   >
-                    <item.icon size={15} strokeWidth={active ? 2 : 1.8} className="shrink-0" />
+                    {active && (
+                      <span aria-hidden className="absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-accent" />
+                    )}
+                    <item.icon size={15} strokeWidth={active ? 2 : 1.8} className={`shrink-0 ${active ? "text-primary" : ""}`} />
                     {!compact && <span className="flex-1 truncate">{item.label}</span>}
                     {!compact && count > 0 && (
-                      <span className={`text-[10.5px] font-medium tabular-nums ${active ? "text-primary/55" : "text-primary/35 group-hover:text-primary/55"}`}>
+                      <span className={`min-w-[18px] rounded-full px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums ${
+                        active ? "bg-black/[0.08] text-primary" : "bg-black/[0.04] text-primary/50 group-hover:bg-black/[0.07] group-hover:text-primary/70"
+                      }`}>
                         {count > 99 ? "99+" : count}
                       </span>
                     )}
@@ -206,7 +211,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         <header className="relative shrink-0 border-b border-black/[0.06] bg-surface">
-          <div className="flex h-[58px] items-center gap-2 px-3 sm:px-4 lg:px-6">
+          <div className="flex h-16 items-center gap-2 px-3 sm:px-4 lg:px-6">
             <button
               type="button"
               onClick={() => setMobileNav(true)}
@@ -216,13 +221,20 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Menu size={16} />
             </button>
 
-            <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-              <h1 className="truncate text-[15px] font-semibold tracking-tight text-primary sm:text-[16px]">
-                {current?.label || "Admin console"}
-              </h1>
-              <span className="hidden truncate text-[11.5px] text-primary-muted lg:inline">
-                {current?.blurb || "Meetzo operations, moderation and configuration."}
-              </span>
+            <div className="flex min-w-0 flex-1 flex-col justify-center">
+              <p className="truncate text-[9px] font-semibold uppercase tracking-[0.14em] text-primary/35">
+                {current?.group ?? "Console"}
+                <span className="px-1.5 text-primary/20">/</span>
+                Console
+              </p>
+              <div className="mt-0.5 flex min-w-0 items-baseline gap-2.5">
+                <h1 className="truncate text-[15px] font-semibold tracking-tight text-primary sm:text-[16px]">
+                  {current?.label || "Admin console"}
+                </h1>
+                <span className="hidden truncate text-[11px] text-primary-muted lg:inline">
+                  {current?.blurb || "Meetzo operations, moderation and configuration."}
+                </span>
+              </div>
             </div>
 
             <div className="relative hidden w-[240px] shrink-0 md:block xl:w-[280px]">
@@ -330,7 +342,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               View-only access — moderation and configuration actions are disabled for this role.
             </div>
           )}
-          <div className={`mx-auto w-full max-w-[1440px] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7 ${prefs.density === "compact" ? "text-[0.97em]" : prefs.density === "spacious" ? "text-[1.03em]" : ""}`}>
+          <div key={pathname} className="admin-rise mx-auto w-full max-w-[1440px] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-7">
             {current && !can(current.permission) ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] bg-surface px-6 py-16 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/[0.035] text-primary/30">

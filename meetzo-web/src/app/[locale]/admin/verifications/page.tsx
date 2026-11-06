@@ -10,8 +10,6 @@ import type { UserProfile } from "@/types/profile";
 import {
   Avatar,
   Btn,
-  CARD,
-  CARD_HOVER,
   Chip,
   ConfirmButton,
   EmptyState,
@@ -61,15 +59,15 @@ export default function VerificationsPage() {
   };
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Waiting" value={pending.length} icon={ShieldCheck} tone={pending.length > 0 ? "warn" : "ok"} hint="selfies to review" />
         <StatTile label="Verified members" value={overview?.stats.verified ?? "—"} icon={Check} tone="info" hint="lifetime approvals" />
         <StatTile label="Pending total" value={overview?.stats.pendingVerifications ?? pending.length} icon={Clock} tone="violet" hint="server-wide queue" />
         <StatTile label="Banned" value={overview?.stats.banned ?? "—"} icon={X} tone="danger" hint="accounts removed" />
       </div>
 
-      {error && <Notice tone="danger" title="Queue unavailable">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
+      {error && <Notice tone="danger" title="Queue unavailable">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
 
       <Panel
         title="Verification queue"
@@ -77,25 +75,25 @@ export default function VerificationsPage() {
         hint={loading ? "Loading…" : pending.length === 0 ? "Nothing waiting" : `${pending.length} waiting for a decision`}
         tone={pending.length > 0 ? "warn" : "ok"}
         action={<Btn size="xs" variant="secondary" onClick={() => void load()}>Refresh</Btn>}
-        bodyClassName={loading && pending.length === 0 ? "p-3.5" : "space-y-2 p-3"}
+        bodyClassName="p-0"
       >
         {loading && pending.length === 0 ? (
-          <SkeletonList rows={4} />
+          <div className="p-3.5"><SkeletonList rows={4} /></div>
         ) : pending.length === 0 ? (
-          <EmptyState icon={<ShieldCheck size={20} />} label="Every verification is handled" hint="New identity checks will land here automatically." />
+          <div className="p-3.5"><EmptyState icon={<ShieldCheck size={20} />} label="Every verification is handled" hint="New identity checks will land here automatically." /></div>
         ) : (
           pending.map((profile) => (
-            <div key={profile.uid} className={`${CARD} ${CARD_HOVER} flex flex-col gap-3 border-l-[3px] border-l-sky-400/70 p-3.5 sm:flex-row sm:items-center`}>
+            <div key={profile.uid} className="flex flex-col gap-3 border-b border-black/[0.04] px-4 py-3.5 transition-colors last:border-0 hover:bg-black/[0.015] sm:flex-row sm:items-center">
               <div className="flex shrink-0 items-center gap-2.5">
                 <Avatar size="lg" src={profile.verifiedPhotoUrl || profile.photos?.[0]} name={profile.fullName} ring />
                 <div className="sm:hidden">
-                  <p className="text-xs font-bold text-primary">{profile.fullName || "Unnamed"}</p>
+                  <p className="text-xs font-semibold text-primary">{profile.fullName || "Unnamed"}</p>
                   <p className="text-[11px] text-primary-muted">{profile.email || profile.uid}</p>
                 </div>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="hidden flex-wrap items-center gap-2 sm:flex">
-                  <p className="truncate text-xs font-bold text-primary">{profile.fullName || "Unnamed"}</p>
+                  <p className="truncate text-xs font-semibold text-primary">{profile.fullName || "Unnamed"}</p>
                   <Chip tone="info" dot>pending</Chip>
                   {profile.age != null && <Chip tone="neutral">{profile.age} yrs</Chip>}
                   {profile.gender && <Chip tone="neutral">{profile.gender}</Chip>}

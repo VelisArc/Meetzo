@@ -151,6 +151,7 @@ export default function AdminOverviewPage() {
   const { stats, queues, channels, storage } = overview;
   const openTotal = queues.verifications + queues.reports + queues.appeals + queues.feedback;
 
+
   const cards: Array<{ label: string; value: number | string; icon: LucideIcon; tone: Tone; hint?: string; href?: string }> = [
     { label: "Members", value: fmtNum(stats.users), icon: Users, tone: "neutral", hint: `${stats.premium} premium · ${stats.verified} verified`, href: "/admin/users" },
     { label: "New today", value: fmtNum(stats.newToday), icon: UserPlus, tone: "info", hint: `${fmtNum(stats.new7d)} in 7 days`, href: "/admin/users" },
@@ -187,7 +188,7 @@ export default function AdminOverviewPage() {
             <ShieldAlert size={15} strokeWidth={2.1} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] font-bold text-primary">{openTotal} {openTotal === 1 ? "item is" : "items are"} waiting for a decision</p>
+            <p className="text-[12.5px] font-semibold text-primary">{openTotal} {openTotal === 1 ? "item is" : "items are"} waiting for a decision</p>
             <p className="mt-0.5 truncate text-[11px] text-primary-muted">
               {queuesList.filter((q) => q.count > 0).map((q) => `${q.count} ${q.label.toLowerCase()}`).join(" · ")}
             </p>
@@ -206,14 +207,14 @@ export default function AdminOverviewPage() {
             <CheckCircle2 size={15} strokeWidth={2.1} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] font-bold text-primary">Every queue is clear</p>
+            <p className="text-[12.5px] font-semibold text-primary">Every queue is clear</p>
             <p className="mt-0.5 text-[11px] text-primary-muted">No verifications, reports, appeals or feedback need a decision.</p>
           </div>
           <span className="shrink-0 text-[11px] font-medium text-primary-muted">{stats.newToday} {stats.newToday === 1 ? "signup" : "signups"} today</span>
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-8">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {cards.map((card) => (
           <StatTile
             key={card.label}
@@ -286,10 +287,10 @@ export default function AdminOverviewPage() {
                   <queue.icon size={14} strokeWidth={2.1} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] font-bold text-primary">{queue.label}</span>
+                  <span className="block truncate text-[12px] font-semibold text-primary">{queue.label}</span>
                   <span className="mt-0.5 block truncate text-[10.5px] text-primary-muted">{queue.count > 0 ? `${queue.count} waiting` : "All clear"}</span>
                 </span>
-                <span className={`text-[18px] font-bold leading-none tabular-nums ${queue.count > 0 ? "text-primary" : "text-primary/25"}`}>{queue.count}</span>
+                <span className={`text-[18px] font-semibold leading-none tabular-nums ${queue.count > 0 ? "text-primary" : "text-primary/25"}`}>{queue.count}</span>
                 <ChevronRight size={13} className="text-primary/25 transition-transform group-hover:translate-x-0.5 group-hover:text-primary/60" />
               </button>
             ))}
@@ -313,7 +314,7 @@ export default function AdminOverviewPage() {
                       <span className="block truncate text-[10.5px] text-primary-muted">{user.email || user.uid}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1">
-                      <Chip tone={user.planTier !== "free" ? "gold" : "neutral"}>{user.planTier}</Chip>
+                      <Chip tone={user.planTier !== "free" ? "gold" : "neutral"}>{user.planTier.replace(/_/g, " ")}</Chip>
                       <span className="text-[10.5px] tabular-nums text-primary-muted">{relTime(user.createdAt)}</span>
                     </span>
                   </button>
@@ -329,7 +330,7 @@ export default function AdminOverviewPage() {
           <div className="flex items-end justify-between gap-3 border-b border-black/[0.05] pb-2.5">
             <div>
               <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-primary-muted">This month</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-primary">{fmtMoney(stats.revenueMonth)}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-primary">{fmtMoney(stats.revenueMonth)}</p>
             </div>
             <Chip tone="ok" dot>live</Chip>
           </div>
@@ -394,7 +395,7 @@ export default function AdminOverviewPage() {
 
       {overviewError && (
         <Notice tone="warn" title="Latest refresh failed">
-          {overviewError} Showing the last snapshot. <button type="button" className="font-bold underline" onClick={() => void refreshOverview()}>Retry</button>
+          {overviewError} Showing the last snapshot. <button type="button" className="font-semibold underline" onClick={() => void refreshOverview()}>Retry</button>
         </Notice>
       )}
     </div>

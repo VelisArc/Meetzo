@@ -225,7 +225,7 @@ export default function TeamPage() {
         </div>
       </Panel>
 
-      {error && <Notice tone="danger" title="Could not load the team">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
+      {error && <Notice tone="danger" title="Could not load the team">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
 
       <Panel
         title={`Team members (${(team?.owners.length ?? 0) + (team?.members.length ?? 0)})`}
@@ -344,7 +344,7 @@ export default function TeamPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-black/[0.06] bg-surface-muted/70 text-[10.5px] font-bold uppercase tracking-[0.14em] text-primary-muted">
+                <tr className="border-b border-black/[0.06] bg-surface-muted/70 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-primary-muted">
                   <th className="px-3.5 py-2.5">Permission</th>
                   {EDITABLE_ROLES.map((role) => (
                     <th key={role} className="w-[100px] px-3.5 py-2.5 text-center">{ROLE_LABEL[role]}</th>
@@ -355,7 +355,7 @@ export default function TeamPage() {
                 {groups.map(([group, definitions]) => (
                   <Fragment key={group}>
                     <tr className="border-b border-black/[0.04] bg-surface-muted/40">
-                      <td colSpan={4} className="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary/45">{group}</td>
+                      <td colSpan={4} className="px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-primary/45">{group}</td>
                     </tr>
                     {definitions.map((definition) => (
                       <tr key={definition.key} className="border-b border-black/[0.04] last:border-0">

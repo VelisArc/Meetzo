@@ -186,7 +186,7 @@ export function UserDrawer({
                   ["Compliments", detail.stats.compliments],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="rounded-lg border border-black/[0.06] bg-surface-muted/60 px-1.5 py-2 text-center">
-                    <p className="text-sm font-bold leading-none tabular-nums text-primary">{String(value)}</p>
+                    <p className="text-sm font-semibold leading-none tabular-nums text-primary">{String(value)}</p>
                     <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-primary-muted">{label}</p>
                   </div>
                 ))}
@@ -308,7 +308,7 @@ function History({ title, empty, children }: { title: string; empty: string; chi
   const items = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.18em] text-primary-muted">{title}</p>
+      <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{title}</p>
       {items.length > 0 ? <div className="space-y-1">{items}</div> : <p className="text-[11.5px] text-primary/40">{empty}</p>}
     </div>
   );

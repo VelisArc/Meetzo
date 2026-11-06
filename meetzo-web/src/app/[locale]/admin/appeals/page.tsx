@@ -31,7 +31,7 @@ import {
 type Status = "all" | "open" | "resolved" | "dismissed";
 
 export default function AppealsPage() {
-  const { can, overview, refreshOverview, toast } = useAdmin();
+  const { can, overview, refreshOverview, toast, prefs } = useAdmin();
   const confirm = useConfirmAction();
   const [status, setStatus] = useState<Status>("open");
   const [search, setSearch] = useState("");
@@ -140,15 +140,16 @@ export default function AppealsPage() {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Open" value={overview?.stats.openAppeals ?? rows.filter((r) => r.status === "open").length} icon={Gavel} tone="violet" hint="awaiting a decision" />
         <StatTile label="In this view" value={rows.length} icon={Eye} tone="info" hint={status === "all" ? "every status" : status} />
         <StatTile label="Resolved here" value={rows.filter((r) => r.status === "resolved").length} icon={ShieldCheck} tone="ok" hint="unban applied when chosen" />
         <StatTile label="Dismissed here" value={rows.filter((r) => r.status === "dismissed").length} icon={X} tone="neutral" hint="no account change" />
       </div>
 
-      <Panel title="Appeal queue" icon={Gavel} hint={loading ? "Loading…" : `${rows.length} appeals`} bodyClassName="space-y-3 p-3.5">
+      <Panel title="Appeal queue" icon={Gavel} hint={loading ? "Loading…" : `${rows.length} appeals`} bodyClassName="p-0">
+        <div className="space-y-3 border-b border-black/[0.05] p-3.5">
         <SearchInput value={search} onChange={setSearch} placeholder="Reason, details, name, email or UID…" />
         <Segmented
           value={status}
@@ -160,17 +161,18 @@ export default function AppealsPage() {
             { id: "all", label: "All" },
           ]}
         />
-        {error && <Notice tone="danger" title="Could not load appeals">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
-      </Panel>
-
-      <Panel title="Results" icon={Gavel} bodyClassName="p-0">
+        {error && <Notice tone="danger" title="Could not load appeals">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
+        </div>
         {loading && rows.length === 0 ? (
           <div className="p-3.5"><SkeletonList rows={5} /></div>
         ) : rows.length === 0 ? (
           <div className="p-3.5"><EmptyState icon={<Gavel size={20} />} label="No appeals here" hint="Try another status or clear the search." /></div>
         ) : (
-          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={(row) => { setActive(row); setReply(row.admin_reply || ""); }} />
+          <DataTable columns={columns} rows={rows} rowKey={(row) => row.id} onRowClick={(row) => { setActive(row); setReply(row.admin_reply || ""); }} density={prefs.density} />
         )}
+        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[11px] text-primary-muted">
+          Showing all matching appeals (up to 200). Narrow the filters for an older queue.
+        </div>
       </Panel>
 
       <Drawer
@@ -214,14 +216,14 @@ export default function AppealsPage() {
         }
       >
         {active && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <button type="button" onClick={() => setUserUid(active.uid)} className="rounded-lg w-full border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Member</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Member</p>
               <p className="mt-1 truncate text-[12px] font-semibold text-primary">{active.full_name || active.uid}</p>
               <p className="mt-0.5 text-[11px] text-primary-muted">{active.email || active.uid}</p>
             </button>
             <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reason</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reason</p>
               <p className="mt-1 text-[12px] font-semibold text-primary">{active.reason}</p>
               {active.details && <p className="mt-2 whitespace-pre-wrap text-[12px] leading-relaxed text-primary-muted">{active.details}</p>}
             </div>
@@ -237,7 +239,7 @@ export default function AppealsPage() {
             </div>
             {can("appeals.manage") && active.status === "open" && (
               <div>
-                <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reply (optional)</label>
+                <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reply (optional)</label>
                 <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={4} placeholder="Explain the decision to the member…" className={inputCls} />
                 <Btn
                   size="sm"

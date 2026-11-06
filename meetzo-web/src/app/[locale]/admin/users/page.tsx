@@ -33,6 +33,7 @@ import {
   Panel,
   SearchInput,
   Segmented,
+  SelectionBar,
   SkeletonList,
   StatusChip,
   fmtDate,
@@ -285,7 +286,7 @@ function UsersInner() {
       key: "plan",
       label: "Plan",
       width: "92px",
-      render: (row) => <Chip tone={row.planTier !== "free" ? "gold" : "neutral"}>{row.planTier}</Chip>,
+      render: (row) => <Chip tone={row.planTier !== "free" ? "gold" : "neutral"}>{row.planTier.replace(/_/g, " ")}</Chip>,
     });
   }
   if (visibleSet.has("location")) {
@@ -372,7 +373,7 @@ function UsersInner() {
   const savedViews = prefs.savedViews.filter((view) => view.page === "users");
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <Panel
         title="Member directory"
         icon={Users}
@@ -433,7 +434,7 @@ function UsersInner() {
 
           {(savedViews.length > 0) && (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-black/[0.05] pt-2.5">
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary/35">Saved views</span>
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary/35">Saved views</span>
               {savedViews.map((view) => (
                 <span key={view.id} className="rounded-lg inline-flex items-center gap-1 border border-black/[0.08] bg-surface-muted/60 px-2 py-1 text-[11px] font-semibold text-primary">
                   <button type="button" onClick={() => applyView(view.query)} className="hover:text-primary/70">{view.name}</button>
@@ -446,8 +447,7 @@ function UsersInner() {
           )}
 
           {selected.size > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 border border-primary/15 bg-primary/[0.03] px-3 py-2">
-              <span className="text-[11.5px] font-semibold text-primary">{selected.size} selected</span>
+            <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
               {can("users.moderate") && (
                 <>
                   <ConfirmButton
@@ -481,11 +481,10 @@ function UsersInner() {
                   </Btn>
                 </>
               )}
-              <Btn size="xs" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>Clear</Btn>
-            </div>
+            </SelectionBar>
           )}
 
-          {error && <Notice tone="danger" title="Could not load members">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
+          {error && <Notice tone="danger" title="Could not load members">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
 
           {selected.size === 0 && rows.length > 0 && (
             <button type="button" onClick={toggleAllVisible} className="text-[11px] font-semibold text-primary/45 hover:text-primary">
@@ -547,7 +546,7 @@ function UsersInner() {
           </div>
         }
       >
-        <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Name</label>
+        <label className="mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Name</label>
         <input
           autoFocus
           value={viewName}

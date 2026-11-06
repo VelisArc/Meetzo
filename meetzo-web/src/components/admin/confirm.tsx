@@ -145,10 +145,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 {tone === "danger" || tone === "warn" ? <AlertTriangle size={16} strokeWidth={2.1} /> : <ShieldQuestion size={16} strokeWidth={2.1} />}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-primary-muted">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">
                   Step {step} of 2 · {step === 1 ? "Review" : "Confirm"}
                 </p>
-                <p id="admin-confirm-title" className="mt-0.5 font-sans text-[16px] font-bold leading-tight text-primary">
+                <p id="admin-confirm-title" className="mt-0.5 font-sans text-[16px] font-semibold leading-tight text-primary">
                   {step === 1 ? request.title : "Send this action?"}
                 </p>
               </div>
@@ -179,7 +179,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                           key={index}
                           className="flex items-start justify-between gap-4 border-b border-black/[0.04] px-3 py-2 last:border-0"
                         >
-                          <dt className="shrink-0 text-[10.5px] font-bold uppercase tracking-[0.14em] text-primary-muted">{detail.label}</dt>
+                          <dt className="shrink-0 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-primary-muted">{detail.label}</dt>
                           <dd className="min-w-0 break-words text-right text-[12px] font-semibold text-primary">{detail.value}</dd>
                         </div>
                       ))}
@@ -189,7 +189,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               ) : (
                 <>
                   <div className={`rounded-lg border px-3.5 py-3 text-[12px] leading-relaxed ${TONE_ICON[tone]}`}>
-                    <p className="font-bold">{request.title}</p>
+                    <p className="font-semibold">{request.title}</p>
                     <p className="mt-1">
                       {request.finalNote || "This takes effect immediately for live members and is recorded in the audit log."}
                     </p>

@@ -19,6 +19,7 @@ import {
   Panel,
   SearchInput,
   Segmented,
+  SelectionBar,
   SkeletonList,
   StatTile,
   StatusChip,
@@ -30,7 +31,7 @@ import {
 type Status = "all" | "open" | "reviewing" | "resolved" | "dismissed";
 
 export default function ReportsPage() {
-  const { can, overview, refreshOverview, toast } = useAdmin();
+  const { can, overview, refreshOverview, toast, prefs } = useAdmin();
   const confirm = useConfirmAction();
   const [status, setStatus] = useState<Status>("open");
   const [search, setSearch] = useState("");
@@ -210,8 +211,8 @@ export default function ReportsPage() {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Open" value={overview?.stats.openReports ?? rows.filter((r) => r.status === "open").length} icon={Flag} tone="danger" hint="awaiting a decision" />
         <StatTile label="All-time" value={overview?.stats.totalReports ?? "—"} icon={ShieldAlert} tone="neutral" hint="reports filed" />
         <StatTile label="In this view" value={rows.length} icon={Eye} tone="info" hint={status === "all" ? "every status" : status} />
@@ -222,16 +223,11 @@ export default function ReportsPage() {
         title="Report queue"
         icon={Flag}
         hint={loading ? "Loading…" : `${rows.length} reports`}
-        bodyClassName="space-y-3 p-3.5"
+        bodyClassName="p-0"
       >
+        <div className="space-y-3 border-b border-black/[0.05] p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={search} onChange={setSearch} placeholder="Reason, details, member name or UID…" className="min-w-[220px] flex-1" />
-          {selected.size > 0 && can("reports.manage") && (
-            <>
-              <Btn size="sm" variant="successSoft" icon={<Check size={12} />} onClick={async () => { if (await askBulk("resolved")) void bulk("resolved"); }}>Resolve {selected.size}</Btn>
-              <Btn size="sm" variant="ghost" onClick={async () => { if (await askBulk("dismissed")) void bulk("dismissed"); }}>Dismiss {selected.size}</Btn>
-            </>
-          )}
         </div>
         <Segmented
           value={status}
@@ -244,18 +240,22 @@ export default function ReportsPage() {
             { id: "all", label: "All" },
           ]}
         />
-        {error && <Notice tone="danger" title="Could not load reports">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
-      </Panel>
-
-      <Panel title="Results" icon={Flag} bodyClassName="p-0">
+        {selected.size > 0 && can("reports.manage") && (
+          <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
+            <Btn size="xs" variant="successSoft" icon={<Check size={12} />} onClick={async () => { if (await askBulk("resolved")) void bulk("resolved"); }}>Resolve selected</Btn>
+            <Btn size="xs" variant="ghost" onClick={async () => { if (await askBulk("dismissed")) void bulk("dismissed"); }}>Dismiss selected</Btn>
+          </SelectionBar>
+        )}
+        {error && <Notice tone="danger" title="Could not load reports">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
+        </div>
         {loading && rows.length === 0 ? (
           <div className="p-3.5"><SkeletonList rows={5} /></div>
         ) : rows.length === 0 ? (
           <div className="p-3.5"><EmptyState icon={<Flag size={20} />} label="No reports here" hint="Try another status or clear the search." /></div>
         ) : (
-          <DataTable columns={columns} rows={rows} rowKey={(row) => String(row.id)} onRowClick={setActive} />
+          <DataTable columns={columns} rows={rows} rowKey={(row) => String(row.id)} onRowClick={setActive} density={prefs.density} />
         )}
-        <div className="border-t border-black/[0.05] px-3.5 py-2 text-[11px] text-primary-muted">
+        <div className="border-t border-black/[0.05] px-3.5 py-2.5 text-[11px] text-primary-muted">
           Showing all matching reports (up to 200). Narrow the filters for an older queue.
         </div>
       </Panel>
@@ -303,21 +303,21 @@ export default function ReportsPage() {
         }
       >
         {active && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="grid gap-2 sm:grid-cols-2">
               <button type="button" onClick={() => setUserUid(active.reported_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reported member</p>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reported member</p>
                 <p className="mt-1 truncate text-[12px] font-semibold text-primary">{active.reported_name || active.reported_uid}</p>
                 <p className="mt-0.5 font-mono text-[11px] text-primary-muted">{active.reported_uid}</p>
               </button>
               <button type="button" onClick={() => setUserUid(active.reporter_uid)} className="rounded-lg border border-black/[0.06] bg-surface p-3 text-left hover:border-black/20">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reported by</p>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reported by</p>
                 <p className="mt-1 truncate text-[12px] font-semibold text-primary">{active.reporter_name || active.reporter_uid}</p>
                 <p className="mt-0.5 font-mono text-[11px] text-primary-muted">{active.reporter_uid}</p>
               </button>
             </div>
             <div className="rounded-lg border border-black/[0.06] bg-surface p-3.5">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-primary-muted">Reason</p>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">Reason</p>
               <p className="mt-1 text-[12px] font-semibold text-primary">{active.reason}</p>
               {active.details && <p className="mt-2 whitespace-pre-wrap text-[12px] leading-relaxed text-primary-muted">{active.details}</p>}
             </div>

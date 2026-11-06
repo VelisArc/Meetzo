@@ -124,16 +124,23 @@ export default function PaymentsPage() {
   const plans = PLANS.map((entry) => ({ id: entry.id, label: `${entry.label} · ${entry.price}` }));
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Revenue · all time" value={data ? fmtMoney(data.totalRevenue) : "—"} icon={IndianRupee} tone="ok" hint={`${data?.totalPayments ?? 0} captured payments`} />
         <StatTile label="Revenue · this month" value={data ? fmtMoney(data.monthRevenue) : "—"} icon={TrendingUp} tone="gold" hint={`${data?.monthPayments ?? 0} payments`} />
         <StatTile label="Filtered revenue" value={data ? fmtMoney(data.filteredRevenue) : "—"} icon={Wallet} tone="info" hint={`${data?.filteredCount ?? 0} matching rows`} />
-        <StatTile label="Page size" value={pageSize} icon={CreditCard} tone="neutral" hint="change in Settings → Console" />
+        <StatTile
+          label="Average payment"
+          value={data && data.totalPayments > 0 ? fmtMoney(Math.round(data.totalRevenue / data.totalPayments)) : "—"}
+          icon={CreditCard}
+          tone="neutral"
+          hint="per captured payment"
+        />
       </div>
 
-      <Panel title="Payment ledger" icon={CreditCard} hint={loading ? "Loading…" : `${data?.filteredCount ?? 0} matching payments`} bodyClassName="space-y-3 p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
+      <Panel title="Payment ledger" icon={CreditCard} hint={loading ? "Loading…" : `${data?.filteredCount ?? 0} matching payments`} bodyClassName="p-0">
+        <div className="space-y-3 border-b border-black/[0.05] p-3.5">
+          <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={search} onChange={setSearch} placeholder="UID, order, payment or plan…" className="min-w-[220px] flex-1" />
           <select value={status} onChange={(e) => { setStatus(e.target.value); setOffset(0); }} className={selectCls} aria-label="Status">
             <option value="all">All statuses</option>
@@ -147,20 +154,16 @@ export default function PaymentsPage() {
             <option value="all">All plans</option>
             {plans.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
           </select>
-          <label className="flex items-center gap-1 text-[11px] text-primary-muted">
-            <CalendarDays size={11} />
-            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} className={selectCls} aria-label="From date" />
-          </label>
-          <label className="flex items-center gap-1 text-[11px] text-primary-muted">
-            <span>to</span>
-            <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} className={selectCls} aria-label="To date" />
-          </label>
+          <div className="flex h-9 items-center gap-1.5 rounded-lg border border-black/[0.09] bg-surface px-2.5 text-primary-muted">
+            <CalendarDays size={12} className="shrink-0" />
+            <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" className="h-full bg-transparent text-[12px] text-primary outline-none" />
+            <span aria-hidden className="text-primary/30">–</span>
+            <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setOffset(0); }} aria-label="To date" className="h-full bg-transparent text-[12px] text-primary outline-none" />
+          </div>
           {can("payments.export") && <Btn size="sm" variant="secondary" icon={<Download size={12} />} onClick={exportCsv}>CSV</Btn>}
         </div>
-        {error && <Notice tone="danger" title="Could not load payments">{error} <button type="button" className="font-bold underline" onClick={() => void load()}>Retry</button></Notice>}
-      </Panel>
-
-      <Panel title="Results" icon={Wallet} bodyClassName="p-0">
+          {error && <Notice tone="danger" title="Could not load payments">{error} <button type="button" className="font-semibold underline" onClick={() => void load()}>Retry</button></Notice>}
+        </div>
         {loading && !data ? (
           <div className="p-3.5"><SkeletonList rows={6} /></div>
         ) : (data?.recent.length ?? 0) === 0 ? (
@@ -189,7 +192,7 @@ export default function PaymentsPage() {
         }
       >
         {active && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <Panel title="Transaction" bodyClassName="px-3.5 py-1">
               <Field label="Payment id" value={<span className="font-mono text-[11px]">{active.id}</span>} />
               <Field label="Order id" value={active.order_id} />
