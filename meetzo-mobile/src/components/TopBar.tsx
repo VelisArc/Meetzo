@@ -66,7 +66,11 @@ export default function TopBar() {
   return (
     <div className="lg:hidden flex items-center justify-between px-3.5 pt-[calc(0.6rem+env(safe-area-inset-top))] pb-2.5 shrink-0 bg-surface border-b border-black/5 relative z-50">
       {/* Brand */}
-      <Link href="/" className="flex items-center gap-1.5">
+      {/* Prefetch off: in Next 16's static export the locale root resolves to
+          the dynamic-segment fallback payload (`__next.$d$locale.__PAGE__.txt`),
+          which does not exist on disk — Capacitor logs a failed asset open on
+          every revalidation. These pages are local; prefetch buys nothing. */}
+      <Link href="/" prefetch={false} className="flex items-center gap-1.5">
         <div className="w-8 h-8 flex items-center justify-center">
           <Image src="/icon.png?v=2" alt="Meetzo" width={32} height={32} className="object-contain" priority />
         </div>
