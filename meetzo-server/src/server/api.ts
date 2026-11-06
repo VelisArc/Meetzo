@@ -6,6 +6,15 @@ import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireIntern
 import { config } from "../config.js";
 import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
+import {
+  handleReferralApply as referralApply,
+  handleReferralStats as referralStats,
+  handleReferralProgram,
+  handleReferralTrialAck,
+  maybeQualifyReferralsForUser,
+  decideReferral,
+  retainFraudSignalsOnDelete,
+} from "./referral.js";
 import { rankCandidates, dataFloorAlpha, boostIsActive, type RankedCandidate, type ViewerProfile } from "./matchRank.js";
 import { loadProfileStats, type ProfileStats } from "./stats.js";
 import { recordEmailBroadcast } from "./observe.js";
@@ -566,6 +575,12 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     }
 
     const saved = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first();
+    // Finishing the profile is the invitee's half of a referral. Re-run the
+    // rules here so a pending invite moves to qualified (and may unlock the
+    // referrer's month) without waiting for either side to reopen the card.
+    if (bodyKeys.some((k) => ["full_name", "age", "gender", "photos"].includes(k))) {
+      await maybeQualifyReferralsForUser(db, auth.uid);
+    }
     return saved ? json(mapProfileRow(saved, true), 200, origin) : err("Could not save profile", 500, origin);
   }
 
@@ -1754,52 +1769,11 @@ export async function handleBlock(c: AppContext): Promise<Response> {
 // /api/referral/apply (POST) & /api/referral/stats (GET)
 // ---------------------------------------------------------------------------
 export async function handleReferralApply(c: AppContext): Promise<Response> {
-  const auth = getAuthUser(c);
-  if (!auth) return c.json({ error: "Unauthorized" }, 401);
-
-  const origin = c.req.header("origin");
-  const db = getDB();
-
-  const body = await c.req.json().catch(() => ({})) as { code?: string };
-  const code = body.code?.trim().toUpperCase();
-  if (!code) return c.json({ error: "Code required" }, 400, corsHeaders(origin));
-
-  const limited = await enforceLimit("referral", auth.uid, 20, 24 * 3600_000, origin, "Too many attempts. Please try again later.");
-  if (limited) return limited;
-
-  const existing = await db.prepare("SELECT referred_by FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referred_by: string | null }>();
-  if (existing?.referred_by) return c.json({ error: "Already applied a referral code" }, 400, corsHeaders(origin));
-
-  const referrer = await db.prepare("SELECT uid FROM profiles WHERE referral_code = ? AND uid != ?").bind(code, auth.uid).first<{ uid: string }>();
-  if (!referrer) return c.json({ error: "Invalid referral code" }, 404, corsHeaders(origin));
-
-  await db.prepare("UPDATE profiles SET referred_by = ? WHERE uid = ?").bind(code, auth.uid).run();
-  await db.prepare("UPDATE profiles SET likes_remaining = likes_remaining + 3 WHERE uid = ?").bind(auth.uid).run();
-  await db.prepare("UPDATE profiles SET likes_remaining = likes_remaining + 3 WHERE uid = ?").bind(referrer.uid).run();
-
-  return c.json({ ok: true, bonus: 3 }, 200, corsHeaders(origin));
+  return referralApply(c);
 }
 
 export async function handleReferralStats(c: AppContext): Promise<Response> {
-  const auth = getAuthUser(c);
-  if (!auth) return c.json({ error: "Unauthorized" }, 401);
-
-  const origin = c.req.header("origin");
-  const db = getDB();
-
-  const row = await db.prepare("SELECT referral_code, likes_remaining FROM profiles WHERE uid = ?").bind(auth.uid).first<{ referral_code: string | null; likes_remaining: number }>();
-  const referrals = await db.prepare("SELECT COUNT(*) as c FROM profiles WHERE referred_by = ?").bind(row?.referral_code || "").first<{ c: number }>();
-
-  const referralsCount = Number(referrals?.c ?? 0);
-  // `referralsCount`/`likesEarned` are the keys the referral UI reads; the
-  // older `referrals`/`bonusLikes` aliases are kept for compatibility.
-  return c.json({
-    code: row?.referral_code ?? null,
-    referralsCount,
-    likesEarned: referralsCount * 3,
-    referrals: referralsCount,
-    bonusLikes: row?.likes_remaining || 0,
-  }, 200, corsHeaders(origin));
+  return referralStats(c);
 }
 
 // ---------------------------------------------------------------------------
@@ -2280,6 +2254,10 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
     }
   }
 
+  // One reward per handset has to survive account deletion, or delete-and-
+  // recreate would reset it. Only a one-way device digest is kept, with no uid.
+  await retainFraudSignalsOnDelete(db, auth.uid);
+
   const likePattern = `%"${auth.uid}"%`;
   let erasedMatchIds: string[] = [];
   try {
@@ -2307,6 +2285,9 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM feedback WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM appeals WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM referrals WHERE referrer_uid = ? OR referred_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM referral_rewards WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM profile_devices WHERE uid = ?").bind(auth.uid),
       // The payment ledger is kept for accounting, tax and chargeback defence,
       // but the row is detached from the person: the uid becomes an unlinkable
       // digest of itself, so nothing in `payments` still points at a name,
@@ -4007,6 +3988,86 @@ export async function handlePublicConfig(c: AppContext): Promise<Response> {
   }, 200, corsHeaders(origin));
 }
 
+/**
+ * GET /api/admin/referrals — who invited whom, with the signals that decided
+ * it. PATCH /api/admin/referrals/:id — approve or reject an invite held for
+ * review. The audit log records every manual decision.
+ */
+export async function handleAdminReferrals(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const db = getDB();
+
+  if (c.req.method === "PATCH") {
+    const guard = await requirePermission(c, "users.moderate");
+    if (guard instanceof Response) return guard;
+    const id = c.req.param("id") || "";
+    const body = await c.req.json().catch(() => ({})) as { decision?: string; reason?: string };
+    const decision = body.decision === "qualified" ? "qualified" : body.decision === "rejected" ? "rejected" : null;
+    if (!id || !decision) return err("decision must be qualified or rejected", 400, origin);
+    const result = await decideReferral(db, id, decision, body.reason);
+    if (!result.ok) return err("Referral not found", 404, origin);
+    await recordAudit(db, {
+      actorUid: guard.uid,
+      actorRole: guard.role,
+      action: decision === "qualified" ? "referral.approve" : "referral.reject",
+      targetType: "referral",
+      targetId: id,
+      detail: body.reason || decision,
+    });
+    return json({ ok: true, status: result.status, rewardGranted: Boolean(result.reward) }, 200, origin);
+  }
+
+  const guard = await requirePermission(c, "users.view");
+  if (guard instanceof Response) return guard;
+
+  const url = new URL(c.req.url);
+  const status = (url.searchParams.get("status") || "").trim();
+  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit")) || 100));
+  const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (status) {
+    where.push("r.status = ?");
+    params.push(status);
+  }
+  const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+
+  const [rows, total, counts, rewards] = await Promise.all([
+    db.prepare(
+      `SELECT r.id, r.referrer_uid, r.referred_uid, r.code, r.status, r.reason,
+              r.risk_score, r.risk_flags, r.platform, r.created_at, r.qualified_at,
+              r.rejected_at, r.reward_id,
+              rp.full_name AS referrer_name, rp.email AS referrer_email,
+              ip.full_name AS invitee_name, ip.email AS invitee_email,
+              rw.expires_at AS reward_expires_at, rw.seen_at AS reward_seen_at
+       FROM referrals r
+       LEFT JOIN profiles rp ON rp.uid = r.referrer_uid
+       LEFT JOIN profiles ip ON ip.uid = r.referred_uid
+       LEFT JOIN referral_rewards rw ON rw.uid = r.referrer_uid AND rw.kind = 'trial_2_invites'
+       ${whereSql}
+       ORDER BY r.created_at DESC LIMIT ? OFFSET ?`
+    ).bind(...params, limit, offset).all(),
+    db.prepare(`SELECT COUNT(*) AS c FROM referrals r ${whereSql}`).bind(...params).first<{ c: number }>(),
+    db.prepare("SELECT status, COUNT(*) AS c FROM referrals GROUP BY status").all<{ status: string; c: number }>(),
+    db.prepare(
+      "SELECT COUNT(*) AS c, SUM(CASE WHEN expires_at > datetime('now') THEN 1 ELSE 0 END) AS active FROM referral_rewards WHERE kind = 'trial_2_invites'"
+    ).first<{ c: number; active: number }>(),
+  ]);
+
+  return json({
+    total: Number(total?.c ?? 0),
+    counts: Object.fromEntries((counts.results || []).map((row) => [row.status, Number(row.c)])),
+    rewards: { granted: Number(rewards?.c ?? 0), active: Number(rewards?.active ?? 0) },
+    items: (rows.results || []).map((row: Record<string, unknown>) => ({
+      ...row,
+      risk_flags: (() => {
+        try { return JSON.parse(String(row.risk_flags || "[]")); } catch { return []; }
+      })(),
+    })),
+  }, 200, origin);
+}
+
 // ---------------------------------------------------------------------------
 // Route registration
 // ---------------------------------------------------------------------------
@@ -4043,6 +4104,9 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/blocked", handleBlock);
   app.post("/api/referral/apply", handleReferralApply);
   app.get("/api/referral/stats", handleReferralStats);
+  // App-only trial program. The handler answers 404 to browsers on purpose.
+  app.get("/api/referral/program", handleReferralProgram);
+  app.post("/api/referral/trial/ack", handleReferralTrialAck);
   app.get("/api/likes", handleLikes);
   app.get("/api/like-state", handleLikeState);
   app.post("/api/profile-view", handleProfileView);
@@ -4091,6 +4155,9 @@ export function registerApiRoutes(app: any): void {
   app.put("/api/admin/templates", handleAdminTemplates);
   app.delete("/api/admin/templates", handleAdminTemplates);
   app.get("/api/admin/audit", handleAdminAudit);
+  app.get("/api/admin/referrals", handleAdminReferrals);
+  app.patch("/api/admin/referrals/:id", handleAdminReferrals);
+
   app.get("/api/admin/coupons", handleAdminCoupons);
   app.post("/api/admin/coupons", handleAdminCoupons);
   app.put("/api/admin/coupons", handleAdminCoupons);

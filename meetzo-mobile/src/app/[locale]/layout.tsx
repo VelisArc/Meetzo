@@ -6,6 +6,7 @@ import { OnboardingProvider } from "@/components/onboarding";
 import OnboardingModal from "@/components/onboarding/OnboardingModal";
 import OnboardingTrigger from "@/components/onboarding/OnboardingTrigger";
 import GlobalFilterSheet from "@/components/GlobalFilterSheet";
+import TrialCelebration from "@/components/TrialCelebration";
 import Navigation from "@/components/Navigation";
 import TopBar from "@/components/TopBar";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
@@ -53,6 +54,7 @@ export default async function LocaleLayout({
             <OnboardingModal />
             <OnboardingTrigger />
             <GlobalFilterSheet />
+            <TrialCelebration />
             <PwaInstallPrompt />
           </OnboardingProvider>
         </AuthProvider>

@@ -9,6 +9,7 @@ const KNOWN_ROUTES = [
   "matches",
   "profile",
   "premium",
+  "referral",
   "activity",
   "admin",
   "safety",

@@ -136,6 +136,11 @@ export const ALLOWED_HEADERS = [
   // Optional self-description attached to a sign-in ("Android 15 · Meetzo
   // 2.24.0"). Without it the login log falls back to the User-Agent.
   "x-device-info",
+  // App-only surfaces (the referral trial) read the native platform and a
+  // stable per-install id from these. They are not a security boundary on
+  // their own; the server also checks account, mailbox and device history.
+  "x-meetzo-platform",
+  "x-meetzo-device-id",
 ];
 
 export const ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];

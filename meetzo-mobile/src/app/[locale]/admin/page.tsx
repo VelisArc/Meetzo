@@ -10,7 +10,8 @@ import {
   getAdminStats, getFeedback, updateFeedbackStatus,
   getAdminPayments, getAppeals, updateAppealStatus, getAdminRole,
   getAdminTeam, upsertAdminTeamMember, removeAdminTeamMember,
-  getAdminUserDetail, getAdminAnalytics, getAdminIntegrations,
+  getAdminUserDetail, getAdminAnalytics, getAdminIntegrations, getAdminReferrals, decideAdminReferral,
+  type AdminReferralData,
   type AdminUserDetail, type AdminRole as AdminRoleType, type AdminTeamMember,
   type ReportRow, type FeedbackRow, type PaymentRow, type AppealRow,
   type AdminAnalytics, type AdminIntegrations,
@@ -34,7 +35,7 @@ import {
   Filter, Send, AlertCircle, CheckCircle, RefreshCw, Gavel,
   LogOut, ChevronRight, UserPlus, Heart, Inbox, UserCog, Eye,
   TrendingUp, CreditCard, CalendarDays, Activity, BarChart3,
-  Database, HardDrive, Globe, Server,
+  Database, HardDrive, Globe, Server, Gift, Crown,
   ArrowUpRight, Clock, ShieldAlert, UserCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -43,7 +44,7 @@ const ADMIN_UIDS = (process.env.NEXT_PUBLIC_ADMIN_UIDS || "").split(",").map((s)
 
 const DEAD_PROFILE_CUTOFF_MS = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
-type Tab = "dashboard" | "analytics" | "verifications" | "reports" | "users" | "payments" | "appeals" | "feedback" | "email" | "team";
+type Tab = "dashboard" | "analytics" | "verifications" | "reports" | "users" | "payments" | "referrals" | "appeals" | "feedback" | "email" | "team";
 
 type Tone = "neutral" | "info" | "ok" | "warn" | "danger" | "gold" | "violet";
 
@@ -119,6 +120,8 @@ export default function AdminPage() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [payments, setPayments] = useState<{ totalRevenue: number; totalPayments: number; monthRevenue: number; monthPayments: number; recent: PaymentRow[] } | null>(null);
   const [appeals, setAppeals] = useState<AppealRow[]>([]);
+  const [referrals, setReferrals] = useState<AdminReferralData>({ total: 0, counts: {}, rewards: { granted: 0, active: 0 }, items: [] });
+  const [referralsLoading, setReferralsLoading] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
@@ -225,9 +228,10 @@ export default function AdminPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [verifications, reportRows, adminProfiles, feedbackRows, statsData, paymentData, appealRows] = await Promise.all([
+      const [verifications, reportRows, adminProfiles, feedbackRows, statsData, paymentData, appealRows, referralData] = await Promise.all([
         getPendingVerifications(), getReports("all", 500, 0), getProfilesForAdmin(500, ""),
         getFeedback("all", 500, 0), getAdminStats(), getAdminPayments(50, 0), getAppeals("all", 500, 0),
+        getAdminReferrals(),
       ]);
       setPendingVerifications(verifications);
       setReports(reportRows);
@@ -236,6 +240,7 @@ export default function AdminPage() {
       setStats(statsData);
       setPayments(paymentData);
       setAppeals(appealRows);
+      setReferrals(referralData);
       setLastSyncAt(new Date().toISOString());
     } catch (err) {
       console.error("Admin load error:", err);
@@ -428,6 +433,7 @@ export default function AdminPage() {
     { id: "users", label: t("users"), icon: Users, count: profiles.length, blurb: "Search, inspect, moderate and export member profiles." },
     { id: "feedback", label: t("feedback"), icon: MessageSquare, count: feedback.filter((f) => f.status === "open").length, tone: "ok", blurb: "Direct messages from members about the product." },
     { id: "payments", label: t("payments"), icon: IndianRupee, blurb: "Subscription revenue and payment attempts." },
+    { id: "referrals", label: t("referrals"), icon: Gift, count: referrals.counts?.review ?? 0, tone: "violet", blurb: "Who invited whom, and which invites failed verification." },
     { id: "email", label: t("email"), icon: Mail, blurb: "Broadcast and transactional e-mail history." },
     { id: "team", label: "Team & access", icon: UserCog, blurb: "Who can open this console and what they are allowed to do." },
   ];
@@ -444,7 +450,7 @@ export default function AdminPage() {
     { label: "Overview", items: visibleTabs.filter((tb) => tb.id === "dashboard" || tb.id === "analytics") },
     { label: "Moderation", items: visibleTabs.filter((tb) => tb.id === "verifications" || tb.id === "reports" || tb.id === "appeals") },
     { label: "Community", items: visibleTabs.filter((tb) => tb.id === "users" || tb.id === "feedback") },
-    { label: "Operations", items: visibleTabs.filter((tb) => tb.id === "payments" || tb.id === "email") },
+    { label: "Operations", items: visibleTabs.filter((tb) => tb.id === "payments" || tb.id === "referrals" || tb.id === "email") },
     { label: "Access", items: visibleTabs.filter((tb) => tb.id === "team") },
   ].filter((g) => g.items.length > 0);
 
@@ -942,6 +948,24 @@ export default function AdminPage() {
             </div>
           ) : tab === "payments" ? (
             <PaymentsTab payments={payments} t={t} />
+          ) : tab === "referrals" ? (
+            <ReferralsTab
+              data={referrals}
+              loading={referralsLoading}
+              t={t}
+              canModerate={canModerate}
+              busyId={busyId}
+              onDecide={async (id, decision) => {
+                setBusyId(id);
+                const result = await decideAdminReferral(id, decision);
+                setBusyId(null);
+                if (!result.ok) { notify("danger", t("referralActionFailed")); return; }
+                notify("ok", decision === "qualified" ? t("referralApproved") : t("referralRejectedMsg"));
+                setReferralsLoading(true);
+                setReferrals(await getAdminReferrals());
+                setReferralsLoading(false);
+              }}
+            />
           ) : tab === "appeals" ? (
             <AppealsTab appeals={appeals} busyId={busyId} onStatus={handleAppealStatus} t={t} canModerate={canModerate} />
           ) : tab === "feedback" ? (
@@ -1854,6 +1878,116 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
             <Chip tone={c.connected ? "ok" : "danger"}>{c.connected ? "live" : "off"}</Chip>
           </div>
         ))}
+      </Panel>
+    </div>
+  );
+}
+
+function ReferralsTab({ data, loading, t, canModerate, busyId, onDecide }: {
+  data: AdminReferralData;
+  loading: boolean;
+  t: (key: string, values?: Record<string, string | number | Date>) => string;
+  canModerate: boolean;
+  busyId: string | null;
+  onDecide: (id: string, decision: "qualified" | "rejected") => void;
+}) {
+  const cards: { label: string; value: string | number; icon: LucideIcon; tone: Tone }[] = [
+    { label: t("referralsTotal"), value: data.total, icon: Gift, tone: "info" },
+    { label: t("referralsQualified"), value: data.counts?.qualified ?? 0, icon: CheckCircle2, tone: "ok" },
+    { label: t("referralsReview"), value: data.counts?.review ?? 0, icon: AlertCircle, tone: "warn" },
+    { label: t("referralsRejected"), value: data.counts?.rejected ?? 0, icon: Ban, tone: "danger" },
+  ];
+  const statusTone = (status: string): Tone =>
+    status === "qualified" ? "ok"
+    : status === "pending" ? "warn"
+    : status === "review" ? "info"
+    : status === "rejected" ? "danger"
+    : "neutral";
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        {cards.map((c) => (
+          <StatTile key={c.label} label={c.label} value={c.value} icon={c.icon} tone={c.tone} />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <StatTile label={t("rewardsGranted")} value={data.rewards?.granted ?? 0} icon={Crown} tone="gold" />
+        <StatTile label={t("rewardsActive")} value={data.rewards?.active ?? 0} icon={Activity} tone="ok" />
+        <StatTile label={t("referralsPending")} value={data.counts?.pending ?? 0} icon={Clock} tone="neutral" />
+        <StatTile label={t("referralsLegacy")} value={data.counts?.legacy ?? 0} icon={Database} tone="neutral" />
+      </div>
+
+      <Panel
+        title={t("referralLedger")}
+        icon={Gift}
+        hint={t("referralLedgerHint")}
+        action={loading ? <RefreshCw size={14} className="animate-spin text-primary-muted" /> : undefined}
+        bodyClassName=""
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b border-black/[0.06] bg-surface-muted/70 text-[9.5px] font-bold uppercase tracking-[0.14em] text-primary-muted">
+                <th className="px-3.5 py-2.5 font-bold">{t("thReferrer")}</th>
+                <th className="px-3.5 py-2.5 font-bold">{t("thInvitee")}</th>
+                <th className="px-3.5 py-2.5 font-bold">{t("thStatus")}</th>
+                <th className="px-3.5 py-2.5 font-bold">{t("thSignals")}</th>
+                <th className="px-3.5 py-2.5 font-bold">{t("thDate")}</th>
+                <th className="px-3.5 py-2.5 font-bold">{t("thAction")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data.items || []).map((r) => (
+                <tr key={r.id} className="border-b border-black/[0.04] align-top transition-colors last:border-0 hover:bg-black/[0.015]">
+                  <td className="px-3.5 py-2.5">
+                    <p className="text-[11px] font-semibold text-primary">{r.referrer_name || r.referrer_uid.slice(0, 8)}</p>
+                    <p className="text-[9.5px] text-primary-muted">{r.referrer_email || r.referrer_uid.slice(0, 10)}</p>
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    <p className="text-[11px] font-semibold text-primary">{r.invitee_name || r.referred_uid.slice(0, 8)}</p>
+                    <p className="text-[9.5px] text-primary-muted">{r.invitee_email || r.referred_uid.slice(0, 10)}</p>
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    <Chip tone={statusTone(r.status)}>{r.status}</Chip>
+                    {r.reason && <p className="mt-1 text-[9.5px] text-primary-muted">{r.reason}</p>}
+                  </td>
+                  <td className="max-w-[13rem] px-3.5 py-2.5">
+                    <p className="text-[9.5px] text-primary-muted">
+                      {(r.risk_flags || []).length ? r.risk_flags.join(", ") : "—"}
+                    </p>
+                    <p className="text-[9px] text-primary-muted/70">
+                      {r.platform || "web"} · risk {r.risk_score}
+                    </p>
+                  </td>
+                  <td className="px-3.5 py-2.5 text-[10.5px] text-primary-muted">
+                    {new Date(r.created_at).toLocaleDateString()}
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    {r.status === "review" && canModerate ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        <Btn size="xs" variant="successSoft" disabled={busyId === r.id} onClick={() => onDecide(r.id, "qualified")}>
+                          {t("approve")}
+                        </Btn>
+                        <Btn size="xs" variant="dangerSoft" disabled={busyId === r.id} onClick={() => onDecide(r.id, "rejected")}>
+                          {t("reject")}
+                        </Btn>
+                      </div>
+                    ) : (
+                      <span className="text-[9.5px] text-primary-muted/60">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {(data.items || []).length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-3.5 py-10 text-center text-[11px] text-primary-muted">{t("noReferrals")}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Panel>
     </div>
   );

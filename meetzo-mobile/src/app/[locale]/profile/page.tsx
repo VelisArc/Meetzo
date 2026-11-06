@@ -8,12 +8,12 @@ import { useRouter } from "@/i18n/navigation";
 import { labelKey } from "@/lib/labelKeys";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { getProfile, updateProfile, uploadPhoto, ensureDailyLikesReset, ensureReferralCode, applyReferral, getReferralStats } from "@/lib/database";
+import { getProfile, updateProfile, uploadPhoto, ensureDailyLikesReset, ensureReferralCode, getReferralProgram, type ReferralProgram } from "@/lib/database";
 import {
   Camera, MapPin, Briefcase, GraduationCap, Ruler, Wine, Cigarette,
   Heart, CheckCircle, Crown, Edit3, X, Check, Dumbbell,
   Moon, Baby, Vote, Church, Globe, Star, Languages, Sparkles,
-  Loader2, Trash2, ImagePlus, ChevronDown, Search, Navigation, Share2,
+  Loader2, Trash2, ImagePlus, ChevronDown, ChevronRight, Search, Navigation, Share2,
 } from "lucide-react";
 import { Loading } from "@/components/Loading";
 import PublicProfileView from "@/components/PublicProfileView";
@@ -53,6 +53,7 @@ function ProfileContent() {
   const tp = useTranslations("premium");
   const tl = useTranslations("labels");
   const tc = useTranslations("common");
+  const tt = useTranslations("trial");
   const { user, loading: authLoading } = useAuth();
   const { profile, updateProfile: updateStore } = useAppStore();
   // "Snooze discovery" is the same server-side flag as incognito: the profile
@@ -90,10 +91,7 @@ function ProfileContent() {
   const verificationInputRef = useRef<HTMLInputElement>(null);
   const [resetLabel, setResetLabel] = useState("");
   const [referralCode, setReferralCode] = useState("");
-  const [referralInput, setReferralInput] = useState("");
-  const [referralMsg, setReferralMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [referralStats, setReferralStats] = useState<{ referralsCount: number; likesEarned: number } | null>(null);
+  const [referralProgram, setReferralProgram] = useState<ReferralProgram | null>(null);
   const [prompts, setPrompts] = useState<Array<{ q: string; a: string }>>([
     { q: "Together, we could...", a: "Go on impromptu weekend road trips and find hidden coffee gems ☕🚗" },
     { q: "My simple pleasures...", a: "Late night acoustic playlists and stargazing ✨" },
@@ -115,7 +113,11 @@ function ProfileContent() {
       setReferralCode(code);
       if (profile && !profile.referralCode) updateStore({ referralCode: code });
     }).catch(() => {});
-    void getReferralStats(user.uid).then(setReferralStats).catch(() => {});
+    void getReferralProgram().then((data) => {
+      if (!data) return;
+      setReferralProgram(data);
+      if (data.code) setReferralCode(data.code);
+    }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, profile?.referralCode]);
 
@@ -381,8 +383,6 @@ function ProfileContent() {
     );
   }
 
-  const inviteParts = t("inviteDesc").split("+5 likes");
-
   const { score: profileScore, tip: profileTip } = calculateProfileStrength(profile);
 
   return (
@@ -645,76 +645,67 @@ function ProfileContent() {
               </button>
             </div>
 
-            {/* Referral */}
-            <div className="rounded-2xl border border-black/[0.07] bg-surface p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary-muted mb-3">{t("inviteEarn")}</p>
-              <p className="text-[11.5px] text-primary-muted mb-3">
-                {inviteParts.length === 2 ? (
-                  <>
-                    {inviteParts[0]}<span className="font-semibold text-primary">+5 likes</span>{inviteParts[1]}
-                  </>
-                ) : t("inviteDesc")}
-              </p>
-              <div className="flex items-center gap-2 mb-3">
-                <code className="flex-1 rounded-lg bg-black/[0.04] px-3 py-2 text-center text-[13px] font-semibold tracking-[0.18em] text-primary">
-                  {referralCode || "…"}
-                </code>
-                <button
-                  onClick={async () => {
-                    try {
-                      const shareText = t("joinInvite", { code: referralCode || "" });
-                      if (typeof navigator.share === "function") {
-                        await navigator.share({ title: t("inviteEarn"), text: shareText });
-                        return;
-                      }
-                      await navigator.clipboard.writeText(shareText);
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 2000);
-                    } catch { /* dismissed or clipboard unavailable */ }
-                  }}
-                  className="inline-flex shrink-0 items-center justify-center rounded-lg bg-primary px-3 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-primary/90"
-                >
-                  {copied ? tc("copied") : t("shareInvite")}
-                </button>
-              </div>
-              {referralStats && referralStats.referralsCount > 0 && (
-                <p className="text-[11.5px] font-medium text-emerald-600 mb-3">
-                  {t("referralStats", { count: String(referralStats.referralsCount), likes: String(referralStats.likesEarned) })}
-                </p>
-              )}
-              {!profile.referredBy ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    value={referralInput}
-                    onChange={(e) => setReferralInput(e.target.value.toUpperCase().slice(0, 20))}
-                    placeholder={t("enterFriendCode")}
-                    className="flex-1 rounded-lg border border-black/[0.09] bg-surface px-3 py-2 text-[13px] text-primary outline-none transition-colors placeholder:text-primary/30 focus:border-primary/40"
-                  />
-                  <button
-                    onClick={async () => {
-                      if (!user || !referralInput.trim()) return;
-                      setReferralMsg(null);
-                      try {
-                        await applyReferral(user.uid, referralInput);
-                        updateStore({ referredBy: referralInput.trim().toUpperCase() });
-                        setReferralMsg({ ok: true, text: t("referralApplied") });
-                        setReferralInput("");
-                      } catch (err) {
-                        setReferralMsg({ ok: false, text: err instanceof Error ? err.message : t("invalidCode") });
-                      }
-                    }}
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-3 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-700"
-                  >
-                    {tc("apply")}
-                  </button>
+            {/* Referral trial — the app-only route to a free month. */}
+            <button
+              type="button"
+              onClick={() => router.push("/referral")}
+              className="w-full rounded-2xl border border-black/[0.07] bg-surface p-4 text-left transition-colors hover:border-black/[0.12]"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{tt("badge")}</p>
+                  <p className="mt-1.5 text-[13px] font-semibold leading-snug text-primary">{tt("cardTitle")}</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-primary-muted">
+                    {referralProgram?.reward.active
+                      ? tt("activeBody", {
+                          date: referralProgram.reward.expiresAt
+                            ? new Date(referralProgram.reward.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "long" })
+                            : "",
+                        })
+                      : tt("cardBody")}
+                  </p>
                 </div>
-              ) : (
-                <p className="text-[11.5px] font-medium text-emerald-600">{t("referralDone")}</p>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 ring-1 ring-amber-500/20">
+                  <Crown size={18} className="text-amber-600" />
+                </span>
+              </div>
+
+              {referralProgram && !referralProgram.reward.active && (
+                <>
+                  <div className="mt-3 flex items-center gap-1.5">
+                    {Array.from({ length: referralProgram.threshold }).map((_, index) => (
+                      <span
+                        key={index}
+                        className={`h-1.5 flex-1 rounded-full ${
+                          index < referralProgram.qualified ? "bg-amber-500" : "bg-black/[0.07]"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-medium text-primary-muted">
+                      {tt("progress", { count: referralProgram.qualified, target: referralProgram.threshold })}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-primary">
+                      {tt("openTrial")}
+                      <ChevronRight size={12} />
+                    </span>
+                  </div>
+                </>
               )}
-              {referralMsg && (
-                <p className={`mt-2 text-[11.5px] font-medium ${referralMsg.ok ? "text-emerald-600" : "text-rose-500"}`}>{referralMsg.text}</p>
+
+              {!referralProgram && referralCode && (
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <code className="rounded-lg bg-black/[0.04] px-2.5 py-1 text-[11px] font-semibold tracking-[0.16em] text-primary">
+                    {referralCode}
+                  </code>
+                  <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-primary">
+                    {tt("openTrial")}
+                    <ChevronRight size={12} />
+                  </span>
+                </div>
               )}
-            </div>
+            </button>
 
             <div className="rounded-2xl border border-black/[0.07] bg-surface p-4 flex items-center justify-between">
               <div>

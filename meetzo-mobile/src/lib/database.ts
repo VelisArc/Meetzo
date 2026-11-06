@@ -9,6 +9,7 @@ import {
   getStoredPrivateKey,
 } from "./crypto";
 import { isPremiumActive } from "./plans";
+import { getClientPlatform, getDeviceId } from "./device";
 import type { UserProfile } from "@/types/profile";
 import type { Match, Like, SwipeAction } from "@/types";
 
@@ -34,6 +35,12 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
       ...(init.headers as Record<string, string> || {}),
     };
     if (token) headers["Authorization"] = `Bearer ${token}`;
+    // Which shell is calling, and which install. The server needs both for the
+    // app-only referral trial; it ignores them everywhere else. A browser sends
+    // "web" and the trial endpoints answer 404, which is exactly the intent.
+    headers["x-meetzo-platform"] = getClientPlatform();
+    const deviceId = getDeviceId();
+    if (deviceId) headers["x-meetzo-device-id"] = deviceId;
     if (typeof init.body === "string" && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
     }
@@ -1291,6 +1298,67 @@ export async function getAdminPayments(limitCount = 50, _offset = 0): Promise<{
   return { totalRevenue: 0, totalPayments: 0, monthRevenue: 0, monthPayments: 0, recent: [] };
 }
 
+export interface AdminReferralRow {
+  id: string;
+  referrer_uid: string;
+  referred_uid: string;
+  code: string;
+  status: "pending" | "qualified" | "review" | "rejected" | "legacy";
+  reason: string | null;
+  risk_score: number;
+  risk_flags: string[];
+  platform: string | null;
+  created_at: string;
+  qualified_at: string | null;
+  rejected_at: string | null;
+  reward_id: string | null;
+  referrer_name: string | null;
+  referrer_email: string | null;
+  invitee_name: string | null;
+  invitee_email: string | null;
+  reward_expires_at: string | null;
+  reward_seen_at: string | null;
+}
+
+export interface AdminReferralData {
+  total: number;
+  counts: Record<string, number>;
+  rewards: { granted: number; active: number };
+  items: AdminReferralRow[];
+}
+
+export async function getAdminReferrals(status = "", limitCount = 200): Promise<AdminReferralData> {
+  const empty: AdminReferralData = { total: 0, counts: {}, rewards: { granted: 0, active: 0 }, items: [] };
+  try {
+    const q = new URLSearchParams({ limit: String(limitCount) });
+    if (status) q.set("status", status);
+    const res = await apiFetch(`/api/admin/referrals?${q.toString()}`);
+    if (res.ok) return (await res.json()) as AdminReferralData;
+  } catch (e) {
+    console.error("getAdminReferrals API failed:", e);
+  }
+  return empty;
+}
+
+export async function decideAdminReferral(
+  id: string,
+  decision: "qualified" | "rejected",
+  reason?: string,
+): Promise<{ ok: boolean; status?: string; rewardGranted?: boolean }> {
+  try {
+    const res = await apiFetch(`/api/admin/referrals/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ decision, reason }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: string; rewardGranted?: boolean; error?: string };
+    if (res.ok) return { ok: true, status: data.status, rewardGranted: Boolean(data.rewardGranted) };
+    return { ok: false };
+  } catch (e) {
+    console.error("decideAdminReferral API failed:", e);
+    return { ok: false };
+  }
+}
+
 export interface AppealRow {
   id: string;
   uid: string;
@@ -1390,14 +1458,88 @@ export function generateReferralCode(uid: string): string {
   return uid.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase() || "MEETZO";
 }
 
-export async function applyReferral(_uid: string, code: string): Promise<void> {
+export type ReferralInviteStatus = "pending" | "qualified" | "review" | "rejected" | "legacy";
+
+export interface ReferralInvite {
+  id: string;
+  name: string | null;
+  status: ReferralInviteStatus;
+  reason: string | null;
+  risk: number;
+  flags: string[];
+  platform: string | null;
+  invitedAt: string;
+  qualifiedAt: string | null;
+}
+
+export interface ReferralReward {
+  granted: boolean;
+  active: boolean;
+  seen: boolean;
+  days: number;
+  grantedAt?: string;
+  expiresAt?: string;
+}
+
+export interface ReferralProgram {
+  enabled: boolean;
+  code: string | null;
+  threshold: number;
+  qualified: number;
+  pending: number;
+  review: number;
+  remaining: number;
+  invites: ReferralInvite[];
+  reward: ReferralReward;
+  membership: {
+    planTier: string;
+    status: string;
+    expiresAt: string | null;
+  };
+}
+
+export interface ReferralApplyResult {
+  ok: boolean;
+  already?: boolean;
+  status: ReferralInviteStatus;
+  reason: string | null;
+  qualified?: boolean;
+  threshold?: number;
+  rewardGranted?: boolean;
+  bonus?: number;
+  legacy?: boolean;
+}
+
+/** The trial program is app-only; a 404 (web shell) is a normal "not here". */
+export async function getReferralProgram(): Promise<ReferralProgram | null> {
+  try {
+    const res = await apiFetch("/api/referral/program");
+    if (!res.ok) return null;
+    return (await res.json()) as ReferralProgram;
+  } catch (e) {
+    console.error("getReferralProgram API failed:", e);
+    return null;
+  }
+}
+
+export async function applyReferral(_uid: string, code: string): Promise<ReferralApplyResult> {
   const res = await apiFetch("/api/referral/apply", {
     method: "POST",
     body: JSON.stringify({ code }),
   });
+  const data = (await res.json().catch(() => ({}))) as ReferralApplyResult & { error?: string };
   if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(data.error || "Failed to apply referral code");
+  }
+  return data;
+}
+
+/** Marks the congratulations card as seen so it appears exactly once. */
+export async function acknowledgeReferralTrial(): Promise<void> {
+  try {
+    await apiFetch("/api/referral/trial/ack", { method: "POST" });
+  } catch (e) {
+    console.error("acknowledgeReferralTrial API failed:", e);
   }
 }
 

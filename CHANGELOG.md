@@ -4,6 +4,45 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🎁 Two verified friends now buy a month of Premium — not a farm of Gmail aliases
+
+The app's only route to Premium is a referral trial: invite two people who are
+new to Meetzo, and once both profiles are complete and clear, a 30-day Premium
+term is granted automatically. Google Play billing is paused on the Premium
+screen and explains that paid plans are coming soon; the store's "manage
+subscription" hand-off stays for anyone who already pays.
+
+The reward needed a ledger, not a single "referred_by" string. Migration 0028
+adds `referrals`, `referral_rewards`, `profile_devices` and a device-digest flag
+table, and the API records every attempt with the signals that decided it:
+
+- a one-way HMAC of the mailbox and IP (never the raw value), the device id seen
+  for each account, the account's age, provider and profile completeness;
+- hard rejections for the same canonical mailbox (Gmail dots and `+tags` fold
+  together), the same device, a device already tied to another account, a
+  disposable mailbox, an account older than seven days, a banned account, or an
+  invite burst;
+- softer signals (same network, email+password account) raise a score and hold
+  a complete invite for console review instead of counting it;
+- one reward per account and, through a digest that survives account deletion,
+  one per physical device. A second invite cannot stack a second month.
+
+New endpoints: `GET /api/referral/program`, `POST /api/referral/trial/ack`,
+and the console's `GET /api/admin/referrals` + `PATCH /api/admin/referrals/:id`.
+The program is app-only — a browser gets 404, a website code application keeps
+the old bonus-likes behaviour and is stored as `legacy`, never counted. The
+invitee's profile save triggers qualification, and the app reconciles pending
+invites whenever the invite card is opened, so a missed write cannot strand an
+invite.
+
+The app gets a dedicated invite page (code, share sheet, live invite statuses
+with reasons, apply-a-code card, fair-play rules), a progress card on the
+profile, and a one-time congratulations overlay with a quiet confetti fall. The
+30-day term uses the existing `premium_expires_at` entitlement, so every
+Premium feature locks again on expiry with no extra sweep. All copy is
+translated into the 20 app locales, and the console has a Referral ledger tab
+showing who invited whom, the risk flags, and approve/reject actions.
+
 ### 🎙 Voice notes reach the server instead of failing on an image-only route
 
 `uploadChatImage()` served two payloads — photos and recorded voice notes — but
