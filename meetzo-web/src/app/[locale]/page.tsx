@@ -14,7 +14,7 @@ import { getApiUrl } from "@/lib/api";
 import SwipeCard from "@/components/SwipeCard";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import { Loading } from "@/components/Loading";
-import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2 } from "lucide-react";
+import { Heart, X, Star, Zap, Flame, MessageSquareHeart, SlidersHorizontal, Send, Loader2, Users, RotateCcw } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 
 export default function DiscoverPage() {
@@ -547,33 +547,45 @@ export default function DiscoverPage() {
       <div className="flex-1 min-h-0 px-3 sm:px-4 pt-1 pb-1 flex items-center justify-center">
         <div className="relative w-full max-w-sm h-full mx-auto" style={{ perspective: "1200px" }}>
           {profiles.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center text-center p-6 bg-white/60 backdrop-blur-sm rounded-3xl shadow-sm border border-primary/10">
-              <div className="mb-5 h-20 w-20 flex items-center justify-center bg-gradient-to-br from-amber-400/20 to-primary/10 rounded-full">
-                <Flame size={36} className="text-primary/40" />
-              </div>
-              <h3 className="text-xl font-bold text-primary mb-1.5">{loadError ? te("title") : t("noMoreProfiles")}</h3>
-              <p className="text-xs text-primary-muted max-w-xs mb-6 leading-relaxed">{loadError ? te("description") : t("noMoreProfilesDesc")}</p>
-              
-              <div className="flex flex-col gap-2.5 w-full max-w-xs">
-                <button
-                  onClick={handleExpandSearch}
-                  className="w-full flex items-center justify-center gap-2 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white bg-primary hover:bg-primary/90 transition-all rounded-xl shadow-sm"
-                >
-                  <SlidersHorizontal size={14} />
-                  <span>{tn("filters")}</span>
-                </button>
+            <div className="flex h-full flex-col items-center justify-center rounded-3xl border border-primary/[0.07] bg-surface px-8 text-center">
+              {/* One mark, one headline, one line of reason, one primary
+                  action. The old version stacked three full-width buttons of
+                  nearly equal weight inside a frosted panel, so nothing said
+                  which to press; this is the hierarchy every deck app uses
+                  when there is genuinely nothing to show. */}
+              <span className="mb-6 flex h-14 w-14 items-center justify-center rounded-full border border-primary/10 text-primary/35">
+                <Users size={22} strokeWidth={1.6} />
+              </span>
+              <h3 className="font-serif text-[19px] font-bold leading-tight tracking-tight text-primary">
+                {loadError ? te("title") : t("noMoreProfiles")}
+              </h3>
+              <p className="mt-2 max-w-[16rem] text-[12.5px] leading-relaxed text-primary-muted">
+                {loadError ? te("description") : t("noMoreProfilesDesc")}
+              </p>
+
+              <button
+                onClick={handleExpandSearch}
+                className="mt-7 flex w-full max-w-[15rem] items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:bg-primary/90"
+              >
+                <SlidersHorizontal size={14} strokeWidth={2} />
+                <span>{tn("filters")}</span>
+              </button>
+
+              {/* Two quiet text actions instead of a second and third button:
+                  a reload, and the profile, where the age range and
+                  "Looking for" that decide most of the deck actually live. */}
+              <div className="mt-4 flex items-center justify-center gap-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-primary-muted">
                 <button
                   onClick={() => { setLoadError(false); void loadProfiles(); }}
-                  className="w-full px-5 py-3 text-xs font-semibold uppercase tracking-wider text-primary bg-primary/5 hover:bg-primary/10 transition-all rounded-xl"
+                  className="flex items-center gap-1.5 transition-colors hover:text-primary"
                 >
+                  <RotateCcw size={12} strokeWidth={2} />
                   {t("refresh")}
                 </button>
-                {/* The two settings that decide most of the deck — age range and
-                    "Looking for" — are profile fields, so widening the search
-                    past the filters means going here. */}
+                <span aria-hidden className="h-3 w-px bg-primary/15" />
                 <button
                   onClick={() => router.push("/profile")}
-                  className="w-full py-1 text-[11px] uppercase tracking-widest text-primary-muted hover:text-primary transition-colors"
+                  className="transition-colors hover:text-primary"
                 >
                   {tn("profile")}
                 </button>
