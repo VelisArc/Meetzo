@@ -4,6 +4,23 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### ↩ The skeleton loading system is back out of the member app
+
+`bcd73d3` replaced the route loader and every per-page waiting state with
+layout skeletons — `DeckSkeleton`, `MatchSkeleton`, `ChatSkeleton`,
+`ActivitySkeleton`, `ProfileSkeleton` — plus a sheen animation and a 320ms
+`content-enter` fade on five pages. It is reverted: `Loading.tsx` is the single
+branded spinner again, `/[locale]/loading.tsx` renders it, and the deck,
+matches, chat, activity and profile pages are back to the waiting states they
+had 12 hours ago, with the enter animation and the new utilities gone from
+`globals.css`.
+
+Nothing else from that window moved. The admin console keeps its own design —
+its `animate-pulse` panels in `components/admin/ui.tsx` were never part of the
+loading system — along with the double-confirm pass. The filter-sheet and
+empty-deck work below stays exactly as shipped: those were decisions about what
+a member controls, not about how a page looks while it loads.
+
 ### 🎛 The filter sheet stopped asking members to decide the same thing twice
 
 Section I of the sheet held *Looking for* (Everyone / Women / Men) and the age

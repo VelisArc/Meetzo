@@ -12,7 +12,7 @@ import { getChatSocket } from "@/lib/socket";
 import { isRecentlySeen } from "@/lib/lastSeen";
 import ChatWindow from "@/components/ChatWindow";
 import ProfileImage from "@/components/ProfileImage";
-import { ChatSkeleton } from "@/components/Loading";
+import { Loading } from "@/components/Loading";
 import { MessageCircle, Search, Crown, Sparkles, ShieldCheck } from "lucide-react";
 import type { UserProfile } from "@/types";
 
@@ -179,7 +179,7 @@ function ChatContent() {
   }, [deepLinkMatch]);
 
   if (authLoading || loading) {
-    return <ChatSkeleton />;
+    return <div className="flex-1 flex items-center justify-center"><Loading label={t("loadingConversations")} size="lg" /></div>;
   }
   if (!user) return null;
 
@@ -203,7 +203,7 @@ function ChatContent() {
   });
 
   return (
-    <div className="content-enter flex-1 min-h-0 relative">
+    <div className="flex-1 min-h-0 relative">
     <div className="absolute inset-0 flex overflow-hidden">
       {/* Sidebar */}
       <div className={`w-full shrink-0 bg-white border-r border-gray-100 md:w-80 lg:w-96 flex flex-col min-h-0 ${selectedMatchId ? "hidden md:flex" : "flex"}`}>
@@ -379,7 +379,7 @@ function ChatContent() {
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={<ChatSkeleton />}>
+    <Suspense fallback={<div className="flex-1 flex items-center justify-center"><Loading /></div>}>
       <ChatContent />
     </Suspense>
   );
