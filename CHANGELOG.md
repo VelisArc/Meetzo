@@ -4,6 +4,31 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🎙 Voice notes reach the server instead of failing on an image-only route
+
+`uploadChatImage()` served two payloads — photos and recorded voice notes — but
+posted both to `/api/photo`, the profile-image endpoint. That handler rejects any
+request whose `Content-Type` is not an image with a 415, so every recording failed
+with *"Failed to upload voice note"* while photos kept working, which made the
+bug look like a microphone problem. The API already had the right endpoint,
+`/api/chat/upload`: multipart, a 10 MB ceiling, and header sniffing for WebM,
+OGG, MP3 and MP4. Nothing called it, so the parity audit reported it as an
+unconsumed route.
+
+- Both clients now upload attachments as `multipart/form-data` to
+  `/api/chat/upload`; images are still compressed to 1080 px first, audio is
+  passed through untouched.
+- `/api/photo` stays image-only, which is what its name and storage layout imply.
+
+### 🎓 The education filter stops promising a match it cannot make
+
+The filter sheet offered "Bachelor's"/"Graduate degree" as
+`education:university` and `education:graduate`, and the server matched them with
+`p.education = ?`. Education is captured as free text on the profile and in
+onboarding ("B.Tech", "Bachelor's in CS"), so neither tag could match a real row:
+selecting either one returned an empty deck with no explanation. The two options
+are removed; the free-text `education` query parameter stays for older builds.
+
 ### 📱 The app stops opening on the website's landing page
 
 `meetzo-mobile` was shipping `src/app/[locale]/welcome/page.tsx` — the full

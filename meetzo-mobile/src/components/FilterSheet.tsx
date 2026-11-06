@@ -70,9 +70,6 @@ const PREFERENCE_GROUPS: PreferenceGroup[] = [
     id: "identity",
     labelKey: "identity",
     tags: [
-      // Education
-      { labelKey: "bachelors", value: "education:university" },
-      { labelKey: "graduateDegree", value: "education:graduate" },
       // Faith
       { labelKey: "spiritual", value: "religion:spiritual" },
       { labelKey: "christian", value: "religion:christianity" },

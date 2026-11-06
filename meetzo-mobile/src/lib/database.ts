@@ -791,6 +791,14 @@ export async function uploadPhoto(uid: string, file: File): Promise<string | nul
   return null;
 }
 
+/**
+ * Uploads a chat attachment (photo OR voice note).
+ *
+ * `/api/photo` is the profile-image endpoint and rejects anything whose
+ * content-type is not `image/*` with a 415, so routing voice notes through it
+ * made every recording fail. `/api/chat/upload` is the attachment endpoint: it
+ * takes multipart form-data, sniffs WebM/OGG/MP3 and returns the stored URL.
+ */
 export async function uploadChatImage(_matchId: string, _messageId: string, file: File): Promise<string | null> {
   const uid = useAppStore.getState().profile?.uid || "";
   if (!uid) return null;
@@ -798,11 +806,11 @@ export async function uploadChatImage(_matchId: string, _messageId: string, file
   const timer = setTimeout(() => controller.abort(), 120_000);
   try {
     const small = await compressImage(file);
-    const ext = small.name.split(".").pop() || "jpg";
-    const res = await apiFetch(`/api/photo?ext=${ext}`, {
+    const form = new FormData();
+    form.append("file", small, small.name || "attachment");
+    const res = await apiFetch("/api/chat/upload", {
       method: "POST",
-      headers: { "Content-Type": small.type || "application/octet-stream" },
-      body: small,
+      body: form,
       signal: controller.signal,
     });
     if (res.ok) {
