@@ -4,6 +4,53 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🔓 A profile link now opens for the person it was sent to
+
+Both clients already rendered a public profile for a signed-out visitor
+(`/[locale]/profile/page.tsx`: `if (targetUid && !user) return <PublicProfileView/>`),
+and the server already had an anonymous branch in `handleProfile` that answered a
+share link with a gated row. Neither could ever run: `/api/profile` is not in
+`PUBLIC_API_PATHS`, so `requireUser` 401'd the request first, and the page told the
+visitor *"This profile may have been removed, set to incognito, or the link is
+invalid"* about a profile that was none of those things. Two halves of one feature,
+written a week apart, and no audit could see the seam because every existing audit
+checks a client against the server, never a call site against a route guard.
+
+- The router now makes exactly one request anonymous: `GET /api/profile` **with a
+  `uid`**. It is deliberately not a `PUBLIC_API_PATHS` entry — that set matches by
+  prefix, so adding `/api/profile` would also have published
+  `/api/profile/e2ee-key-backup`, which is the member's encrypted chat-key backup.
+  `POST /api/profile` and a `GET` with no `uid` still require the session.
+- **What a stranger receives is narrower than what a member receives.** The scratch
+  harness proved the leak before it could ship: `mapProfileRow(row, false)` is the
+  *member* shape, so it carried `latitude` and `longitude` (the raw coordinates,
+  not the coarse city), `lastSeenAt` (presence), `publicKey` (the E2EE transport
+  key) and the account timeline. The anonymous branch deletes those six fields, and
+  the row is already restricted to `incognito = 0 AND moderation_status = 'clear'`.
+  Contact, credential, quota and preference columns were never in the shape.
+- 60 anonymous reads per network per hour, then
+  *"Too many profiles viewed from this network. Please try again later."* — there
+  is no uid to count against, so the ceiling is per network.
+- **The privacy policy says so now.** `legal.privacySections` *Information Sharing*
+  claimed data is shared "only: with other members / with the services that keep
+  Meetzo running / for legal reasons / in a business transfer". A new bullet was
+  added to that list in all 20 locales of both bundles — 40 files, verified to hold
+  exactly the five bullets — because shipping this feature without it would have
+  made the policy describe a product that no longer exists.
+- `npm run audit` gained `tools/idor-audit.cjs --strict`: it reads every handler
+  that takes an identifier from the request — query string, path param, body
+  property or destructured body — and asks whether anything compared it to the
+  caller, either in the handler (`auth.uid`, `isOwner`, `requireAdmin`,
+  `requirePermission`) or at the router (`requireInternal` on
+  `/api/internal/*`). 36 handlers read identifiers today; all 36 are covered, and
+  the next one that is not fails the audit chain instead of waiting for a pen test.
+
+Verified with a throwaway server on a scratch copy of the database (7/7, DB deleted
+afterwards): anonymous `GET /api/profile?uid=…` → 200 with 50 keys, none of the six
+forbidden ones present and nothing the public view renders missing; `POST` without a
+session → 401; `/api/profile/e2ee-key-backup?uid=…` → 401; `GET` without `uid` → 401;
+unknown uid → 404; the 62nd read in an hour → 429.
+
 ### 🛠 The admin console loses its form-like density
 
 The console was built out of sharp bordered boxes, serif headings and 8–11px
@@ -12,8 +59,11 @@ type, so every screen read like a dense form instead of a dashboard.
 - One surface language: rounded panels and tiles, a single hairline border
   weight, no boxes inside boxes. Body text is 12–13px and micro-labels 10.5px,
   so the same screen carries less visual noise and more legible data.
-- The sidebar now has a brand mark, grouped navigation, a soft active row with
-  an accent marker and count pills; it still collapses to icons.
+- The sidebar follows the same rhythm and matches the bar exactly: a 58px
+  header line, brand mark, 9.5px group labels, 12.5px rows with a soft active
+  fill and plain tabular counts instead of pills, and a compact identity footer.
+  It still collapses to icons, and the mobile drawer always opens fully
+  labelled even when the desktop rail is collapsed.
 - The top bar is a single 58px row instead of a three-line masthead: section
   title with its description inline, a pill search with the `/` shortcut, a live
   sync dot with the last snapshot time, refresh, signed-in identity and exit.

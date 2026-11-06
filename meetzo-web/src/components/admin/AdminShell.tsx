@@ -94,16 +94,20 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const lastSync = overview?.generatedAt || null;
 
+  // The mobile drawer always renders the full navigation, even when the
+  // desktop rail is collapsed to icons.
+  const compact = collapsed && !mobileNav;
+
   const navContent = (
     <>
-      <div className={`flex shrink-0 items-center gap-2.5 border-b border-black/[0.05] ${collapsed ? "justify-center px-3 py-4" : "px-5 py-4"}`}>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-[13px] font-semibold text-white">
+      <div className={`flex h-[58px] shrink-0 items-center gap-2.5 border-b border-black/[0.06] ${compact ? "justify-center px-3" : "px-3.5"}`}>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary text-[12px] font-semibold text-white">
           M
         </span>
-        {!collapsed && (
+        {!compact && (
           <div className="min-w-0">
-            <p className="text-[15px] font-semibold leading-none tracking-tight text-primary">Meetzo</p>
-            <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.18em] text-primary-muted">Console</p>
+            <p className="text-[14px] font-semibold leading-none tracking-tight text-primary">Meetzo</p>
+            <p className="mt-1 text-[9.5px] font-medium uppercase tracking-[0.16em] text-primary/40">Console</p>
           </div>
         )}
         <button
@@ -113,7 +117,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label="Toggle sidebar"
         >
-          {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+          {compact ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
         </button>
         <button
           type="button"
@@ -125,11 +129,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </button>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
         {groups.map(({ group, items }) => (
-          <div key={group} className="mb-5 last:mb-0">
-            {!collapsed && (
-              <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary/35">{group}</p>
+          <div key={group} className="mb-4 last:mb-0">
+            {!compact && (
+              <p className="px-2.5 pb-1.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-primary/35">{group}</p>
             )}
             <div className="space-y-0.5">
               {items.map((item) => {
@@ -141,26 +145,21 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     type="button"
                     onClick={() => router.push(item.href)}
                     aria-current={active ? "page" : undefined}
-                    title={collapsed ? item.label : undefined}
-                    className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition-colors ${
+                    title={compact ? item.label : undefined}
+                    className={`group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[12.5px] transition-colors ${
                       active
-                        ? "bg-black/[0.055] font-semibold text-primary"
+                        ? "bg-black/[0.05] font-semibold text-primary"
                         : "font-medium text-primary-muted hover:bg-black/[0.03] hover:text-primary"
-                    } ${collapsed ? "justify-center" : ""}`}
+                    } ${compact ? "justify-center" : ""}`}
                   >
-                    {active && (
-                      <span aria-hidden className="absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-accent" />
-                    )}
-                    <item.icon size={16} strokeWidth={active ? 2 : 1.8} className="shrink-0" />
-                    {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                    {!collapsed && count > 0 && (
-                      <span className={`min-w-[20px] rounded-full px-1.5 py-0.5 text-center text-[10px] font-semibold tabular-nums ${
-                        active ? "bg-black/[0.07] text-primary" : "bg-black/[0.05] text-primary/55 group-hover:bg-black/[0.08]"
-                      }`}>
+                    <item.icon size={15} strokeWidth={active ? 2 : 1.8} className="shrink-0" />
+                    {!compact && <span className="flex-1 truncate">{item.label}</span>}
+                    {!compact && count > 0 && (
+                      <span className={`text-[10.5px] font-medium tabular-nums ${active ? "text-primary/55" : "text-primary/35 group-hover:text-primary/55"}`}>
                         {count > 99 ? "99+" : count}
                       </span>
                     )}
-                    {collapsed && count > 0 && (
+                    {compact && count > 0 && (
                       <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
                     )}
                   </button>
@@ -171,16 +170,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-black/[0.05] p-3">
-        <div className={`flex items-center gap-2.5 rounded-lg px-2 py-2 ${collapsed ? "justify-center" : ""}`}>
+      <div className="shrink-0 border-t border-black/[0.06] p-2.5">
+        <div className={`flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 ${compact ? "justify-center" : ""}`}>
           <span className="relative shrink-0">
             <Avatar size="sm" name={user.displayName} ring />
             <span className="absolute -bottom-[1px] -right-[1px] h-2 w-2 rounded-full border-2 border-surface bg-emerald-500" />
           </span>
-          {!collapsed && (
+          {!compact && (
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-semibold text-primary">{ROLE_LABEL[role]}</p>
-              <p className="truncate font-mono text-[10px] text-primary-muted">{user.uid.slice(0, 14)}…</p>
+              <p className="text-[11.5px] font-semibold text-primary">{ROLE_LABEL[role]}</p>
+              <p className="truncate font-mono text-[9.5px] text-primary-muted">{user.uid.slice(0, 14)}…</p>
             </div>
           )}
         </div>
@@ -191,7 +190,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden bg-surface-muted text-primary">
       <aside
-        className={`hidden h-full shrink-0 flex-col border-r border-black/[0.07] bg-surface lg:flex ${collapsed ? "w-[76px]" : "w-[264px]"} transition-[width] duration-200`}
+        className={`hidden h-full shrink-0 flex-col border-r border-black/[0.06] bg-surface lg:flex ${collapsed ? "w-[72px]" : "w-[256px]"} transition-[width] duration-200`}
       >
         {navContent}
       </aside>
@@ -199,7 +198,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {/* Mobile drawer */}
       {mobileNav && (
         <div className="fixed inset-0 z-[85] flex bg-black/50 backdrop-blur-sm lg:hidden" onMouseDown={(e) => { if (e.target === e.currentTarget) setMobileNav(false); }}>
-          <aside className="admin-fade flex h-full w-[280px] flex-col border-r border-black/[0.07] bg-surface">
+          <aside className="admin-fade flex h-full w-[264px] flex-col border-r border-black/[0.06] bg-surface">
             {navContent}
           </aside>
         </div>
