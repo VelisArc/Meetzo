@@ -14,8 +14,11 @@ type, so every screen read like a dense form instead of a dashboard.
   so the same screen carries less visual noise and more legible data.
 - The sidebar now has a brand mark, grouped navigation, a soft active row with
   an accent marker and count pills; it still collapses to icons.
-- The header carries the section breadcrumb, a 20px title, the member search,
-  role, last-sync time and refresh/exit actions without wrapping.
+- The top bar is a single 58px row instead of a three-line masthead: section
+  title with its description inline, a pill search with the `/` shortcut, a live
+  sync dot with the last snapshot time, refresh, signed-in identity and exit.
+  On mobile the same row collapses to icons and the section switcher becomes a
+  slim pill strip underneath.
 - All twelve pages inherit the change because it lives in the shared primitives:
   `Panel`, `StatTile`, chips, buttons, inputs, segmented control, toggle, data
   table, pagination, drawer, modal and dropdown were rebuilt once.

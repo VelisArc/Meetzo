@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  Clock,
   LogOut,
   Menu,
   RefreshCw,
@@ -18,10 +17,9 @@ import {
   ADMIN_NAV,
   NAV_GROUPS,
   ROLE_LABEL,
-  ROLE_TONE,
   type AdminNavItem,
 } from "./types";
-import { Avatar, Btn, Chip, inputCls } from "./ui";
+import { Avatar } from "./ui";
 
 export const ADMIN_REFRESH_EVENT = "meetzo:admin-refresh";
 
@@ -94,7 +92,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return overview.queues[item.countKey] || 0;
   };
 
-  const roleTone = ROLE_TONE[role] || "neutral";
   const lastSync = overview?.generatedAt || null;
 
   const navContent = (
@@ -210,74 +207,96 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         <header className="relative shrink-0 border-b border-black/[0.06] bg-surface">
-          <div className="flex items-center gap-2.5 px-4 pb-3 pt-[calc(1rem+env(safe-area-inset-top))] lg:px-8 lg:py-4">
+          <div className="flex h-[58px] items-center gap-2 px-3 sm:px-4 lg:px-6">
             <button
               type="button"
               onClick={() => setMobileNav(true)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-black/[0.09] text-primary-muted transition-colors hover:text-primary lg:hidden"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary lg:hidden"
               aria-label="Open menu"
             >
               <Menu size={16} />
             </button>
 
-            <div className="min-w-0 flex-1">
-              <p className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-primary/40">
-                {current?.group || "Overview"}
-              </p>
-              <h1 className="mt-0.5 truncate text-[19px] font-semibold leading-tight tracking-tight text-primary lg:text-[21px]">
+            <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+              <h1 className="truncate text-[15px] font-semibold tracking-tight text-primary sm:text-[16px]">
                 {current?.label || "Admin console"}
               </h1>
-              <p className="hidden truncate pt-0.5 text-[12px] text-primary-muted sm:block">
+              <span className="hidden truncate text-[11.5px] text-primary-muted lg:inline">
                 {current?.blurb || "Meetzo operations, moderation and configuration."}
-              </p>
+              </span>
             </div>
 
-            <div className="relative hidden w-60 shrink-0 xl:block">
-              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary/35" />
+            <div className="relative hidden w-[240px] shrink-0 md:block xl:w-[280px]">
+              <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary/35" />
               <input
                 ref={searchRef}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
-                placeholder="Search members  /"
-                className={`${inputCls} pl-9`}
+                placeholder="Search members"
+                className="h-9 w-full rounded-full border border-transparent bg-black/[0.04] pl-9 pr-10 text-[12px] text-primary outline-none transition-[border-color,background-color] placeholder:text-primary/35 focus:border-black/[0.1] focus:bg-surface"
               />
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-black/[0.08] bg-surface px-1.5 py-0.5 text-[9.5px] font-medium leading-none text-primary/40">
+                /
+              </kbd>
             </div>
 
-            <span className="hidden shrink-0 sm:block">
-              <Chip tone={roleTone} dot>{ROLE_LABEL[role]}</Chip>
-            </span>
+            <button
+              type="button"
+              onClick={() => router.push("/admin/users")}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary md:hidden"
+              aria-label="Search members"
+            >
+              <Search size={15} />
+            </button>
 
-            <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-medium text-primary-muted md:flex">
+            <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-medium text-primary-muted lg:flex">
               {overviewLoading ? (
                 <>
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                  Syncing…
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
+                  Syncing
                 </>
               ) : lastSync ? (
                 <>
-                  <Clock size={12} className="text-primary/35" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   {new Date(lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
                 </>
               ) : null}
             </span>
 
-            <Btn
-              size="sm"
-              variant="secondary"
+            <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-black/[0.08] sm:block" />
+
+            <button
+              type="button"
               onClick={refreshAll}
               disabled={overviewLoading}
-              icon={<RefreshCw size={13} className={overviewLoading ? "animate-spin" : ""} />}
               title="Refresh data"
+              aria-label="Refresh data"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <span className="hidden sm:inline">Refresh</span>
-            </Btn>
-            <Btn size="sm" variant="ghost" onClick={() => router.push("/")} icon={<LogOut size={13} />} title="Exit console">
-              <span className="hidden md:inline">Exit</span>
-            </Btn>
+              <RefreshCw size={15} className={overviewLoading ? "animate-spin" : ""} />
+            </button>
+
+            <span className="hidden shrink-0 items-center gap-2 sm:flex" title={`${ROLE_LABEL[role]} — signed in`}>
+              <Avatar size="sm" name={user.displayName} ring />
+              <span className="hidden text-[11px] font-medium text-primary-muted xl:block">{ROLE_LABEL[role]}</span>
+            </span>
+            <span className="shrink-0 sm:hidden" title={`${ROLE_LABEL[role]} — signed in`}>
+              <Avatar size="xs" name={user.displayName} ring />
+            </span>
+
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              title="Exit console"
+              aria-label="Exit console"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-primary-muted transition-colors hover:bg-black/[0.04] hover:text-primary"
+            >
+              <LogOut size={15} />
+            </button>
           </div>
 
-          <nav className="flex snap-x gap-1.5 overflow-x-auto px-4 pb-3 [-ms-overflow-style:none] [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+          <nav className="flex gap-1 overflow-x-auto border-t border-black/[0.04] px-3 py-2 [-ms-overflow-style:none] [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
             {visible.map((item) => {
               const active = current?.id === item.id;
               const count = queueCount(item);
@@ -286,18 +305,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   key={item.id}
                   type="button"
                   onClick={() => router.push(item.href)}
-                  data-active={active}
                   aria-current={active ? "page" : undefined}
-                  className={`flex shrink-0 snap-start items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
                     active
-                      ? "border-transparent bg-primary text-white"
-                      : "border-black/[0.09] bg-surface text-primary-muted hover:text-primary"
+                      ? "bg-primary text-white"
+                      : "text-primary-muted hover:bg-black/[0.04] hover:text-primary"
                   }`}
                 >
-                  <item.icon size={13} />
+                  <item.icon size={12.5} />
                   {item.label}
                   {count > 0 && (
-                    <span className={`rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${active ? "bg-white/20 text-white" : "bg-black/[0.06] text-primary/60"}`}>
+                    <span className={`rounded-full px-1.5 text-[9.5px] font-semibold tabular-nums ${active ? "bg-white/20 text-white" : "bg-black/[0.06] text-primary/60"}`}>
                       {count > 99 ? "99+" : count}
                     </span>
                   )}
