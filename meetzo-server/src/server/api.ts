@@ -360,7 +360,17 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       const row = await db.prepare(
         "SELECT * FROM profiles WHERE uid = ? AND incognito = 0 AND moderation_status = 'clear'"
       ).bind(targetUid).first();
-      return row ? json(mapProfileRow(row, false), 200, origin) : err("Profile not found", 404, origin);
+      if (!row) return err("Profile not found", 404, origin);
+      const shape = mapProfileRow(row, false);
+      // mapProfileRow answers "what another member may see", which is wider
+      // than what a stranger on a share link may see. The public view renders
+      // none of these, and every one of them is a reason not to hand a profile
+      // to an anonymous reader: raw coordinates (not the coarse city), presence
+      // (last seen), the E2EE transport key, and the account timeline.
+      for (const field of [
+        "latitude", "longitude", "lastSeenAt", "publicKey", "createdAt", "updatedAt",
+      ]) delete shape[field];
+      return json(shape, 200, origin);
     }
 
     // Refill daily likes (free) / weekly Super Likes (Premium) once per window.
