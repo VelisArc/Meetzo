@@ -9,6 +9,7 @@ import { recordSwipe, getProfile } from "@/lib/database";
 import { isPremiumActive } from "@/lib/plans";
 import { playSound } from "@/lib/sound";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
+import { Loading } from "@/components/Loading";
 import type { UserProfile } from "@/types/profile";
 import {
   Heart, CheckCircle, Crown, MapPin, Briefcase, GraduationCap,
@@ -164,8 +165,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
   if (loading) {
     return (
       <div className="flex-1 w-full min-h-[70vh] flex flex-col items-center justify-center p-6 bg-surface">
-        <Loader2 size={36} className="animate-spin text-primary mb-3" />
-        <p className="text-sm font-medium text-primary-muted">Loading Meetzo Profile…</p>
+        <Loading size="lg" />
       </div>
     );
   }

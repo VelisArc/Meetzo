@@ -1,17 +1,18 @@
-import { Heart } from "lucide-react";
-
 type LoaderSize = "sm" | "md" | "lg";
 
-const DIMS: Record<LoaderSize, { box: string; core: string; heart: number; label: string }> = {
-  sm: { box: "h-8 w-8", core: "h-[68%] w-[68%]", heart: 12, label: "text-[11px]" },
-  md: { box: "h-14 w-14", core: "h-[64%] w-[64%]", heart: 20, label: "text-sm" },
-  lg: { box: "h-20 w-20", core: "h-[62%] w-[62%]", heart: 30, label: "text-base" },
+/**
+ * One flat ring in three sizes. The track stays visible so the shape reads as a
+ * ring rather than a dot, and only the top edge moves: no glow, no conic
+ * gradient, no pulse rings, no heartbeat. Rotation is the built-in 1s linear
+ * spin — constant and unhurried — and prefers-reduced-motion stops it in
+ * globals.css, leaving a still ring with the same label.
+ */
+const DIMS: Record<LoaderSize, { ring: string; label: string }> = {
+  sm: { ring: "h-4 w-4 border-[1.5px]", label: "text-[11px]" },
+  md: { ring: "h-7 w-7 border-2", label: "text-sm" },
+  lg: { ring: "h-11 w-11 border-2", label: "text-base" },
 };
 
-/**
- * Meetzo luxury loader: sweeping gold arc + expanding pulse rings + beating heart.
- * Use <Loading /> for full page/section loaders.
- */
 export function Loading({
   label,
   size = "md",
@@ -23,36 +24,17 @@ export function Loading({
   fullScreen?: boolean;
   className?: string;
 }) {
-  const { box, core, heart, label: labelCls } = DIMS[size];
-
-  const visual = (
-    <div className={`relative flex items-center justify-center ${box}`}>
-      {/* expanding gold pulse rings */}
-      <span className="absolute inset-0 rounded-[50%] border border-accent/50 animate-ring-pulse" />
-      <span
-        className="absolute inset-0 rounded-[50%] border border-accent/50 animate-ring-pulse"
-        style={{ animationDelay: "1s" }}
-      />
-      {/* sweeping gold arc */}
-      <span
-        className="absolute inset-0 rounded-[50%] animate-spin-slow"
-        style={{
-          background:
-            "conic-gradient(from 0deg, transparent 0deg, transparent 200deg, var(--color-accent) 250deg, transparent 300deg, transparent 360deg)",
-          filter: "drop-shadow(0 0 6px var(--color-accent))",
-        }}
-      />
-      {/* beating heart core */}
-      <span className={`relative flex items-center justify-center rounded-[50%] bg-surface shadow-lg ${core}`}>
-        <Heart size={heart} className="text-accent fill-accent animate-heartbeat" />
-      </span>
-    </div>
-  );
+  const { ring, label: labelCls } = DIMS[size];
 
   const content = (
-    <div className={`flex flex-col items-center gap-3 ${className}`}>
-      {visual}
-      {label ? <p className={`font-medium tracking-wide text-primary-muted ${labelCls}`}>{label}</p> : null}
+    <div className={`flex flex-col items-center gap-3 ${className}`} role="status">
+      <span
+        className={`animate-spin rounded-full border-primary/15 border-t-primary ${ring}`}
+        aria-hidden
+      />
+      {label ? (
+        <p className={`font-medium tracking-wide text-primary-muted ${labelCls}`}>{label}</p>
+      ) : null}
     </div>
   );
 
@@ -63,17 +45,21 @@ export function Loading({
 }
 
 /**
- * Small inline spinner for buttons / busy actions.
+ * Small inline ring for a button that is mid-action. It borrows the surrounding
+ * text colour, so a primary button keeps a primary spinner and a ghost button
+ * keeps a muted one.
  */
 export function Spinner({ size = 16, className = "" }: { size?: number; className?: string }) {
   return (
     <span
-      className={`inline-block rounded-[50%] animate-spin-slow ${className}`}
+      className={`inline-block animate-spin rounded-full ${className}`}
       style={{
         width: size,
         height: size,
-        background:
-          "conic-gradient(from 0deg, transparent 0deg, transparent 240deg, currentColor 285deg, transparent 330deg, transparent 360deg)",
+        borderWidth: 2,
+        borderStyle: "solid",
+        borderColor: "color-mix(in oklab, currentColor 22%, transparent)",
+        borderTopColor: "currentColor",
       }}
       aria-hidden
     />
@@ -81,17 +67,9 @@ export function Spinner({ size = 16, className = "" }: { size?: number; classNam
 }
 
 /**
- * Shimmer skeleton used while content is loading.
+ * Flat placeholder for content that has not arrived: one tinted block with the
+ * gentle opacity pulse, no moving highlight.
  */
 export function Skeleton({ className = "" }: { className?: string }) {
-  return (
-    <div
-      className={`rounded-[8px] animate-shimmer ${className}`}
-      style={{
-        background:
-          "linear-gradient(90deg, rgba(0,0,0,0.05) 25%, rgba(0,0,0,0.11) 37%, rgba(0,0,0,0.05) 63%)",
-        backgroundSize: "400% 100%",
-      }}
-    />
-  );
+  return <div className={`animate-pulse rounded-lg bg-primary/[0.07] ${className}`} aria-hidden />;
 }

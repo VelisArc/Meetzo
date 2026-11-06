@@ -4,6 +4,33 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### 🌀 The loader is one flat ring now
+
+The waiting state that survived the revert below was the old "luxury" loader: a
+gold conic arc with a `drop-shadow` glow, two expanding pulse rings and a
+beating heart inside it. The member app now has one quiet ring instead.
+
+- `Loading` is a hairline track with a single moving edge — `border-primary/15`
+  plus `border-t-primary`, the built-in 1s linear spin, three sizes (16/28/44px)
+  and `role="status"` so assistive tech still announces it. No glow, no gradient,
+  no heartbeat, nothing expanding. `Spinner` keeps the same idea inline and
+  borrows `currentColor` through `color-mix()`, so a ghost button spins in its
+  own colour instead of the brand's. `Skeleton` is a flat tinted block on
+  `animate-pulse` rather than a highlight sliding across it.
+- The four `@theme` animations written only for that loader (`spin-slow`,
+  `heartbeat`, `ring-pulse`, `shimmer`) and their keyframes are deleted from the
+  web stylesheet — nothing else ever referenced them. Mobile keeps `shimmer`
+  alone, because its admin console uses it and the console was not part of this.
+- `prefers-reduced-motion` now stops `.animate-spin`, `.animate-pulse` and
+  `.animate-typing-dot` as well as the admin classes. Someone with that setting
+  gets a still ring with the same label instead of no signal at all.
+- **Both clients now carry the same `Loading.tsx`, byte for byte.** The phone had
+  a bare `Loader2` where the web had the gold heart, so every waiting state
+  looked different across the two. Two ad-hoc loaders were folded into the
+  component on the way: the profile page's hand-rolled ring `div`, and the public
+  profile's `Loader2` beside a hard-coded English "Loading Meetzo Profile…" —
+  that string goes with it, and no new message key was needed.
+
 ### 👤 Only completed profiles are discoverable — the photo-less filter is gone
 
 A profile is not active until onboarding has written every field the deck
