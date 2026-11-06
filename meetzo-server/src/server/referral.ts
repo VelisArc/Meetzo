@@ -489,18 +489,27 @@ async function markRewardBlocked(db: D1DatabaseAdapter, referrerUid: string, rea
  * Grants the trial once, when the second invite is qualified. The reward insert
  * carries a one-off grant token; the profile update only runs if that exact
  * token is present, so two concurrent qualifications cannot stack two months.
+ *
+ * `granted` answers the question the clients actually ask — "did this action
+ * unlock the month?" — and is false when the account already had its reward.
+ * Reporting `Boolean(reward)` made every later qualification claim a grant.
  */
-export async function maybeGrantReward(db: D1DatabaseAdapter, referrerUid: string): Promise<RewardRow | null> {
+export interface RewardGrant {
+  reward: RewardRow | null;
+  granted: boolean;
+}
+
+export async function maybeGrantReward(db: D1DatabaseAdapter, referrerUid: string): Promise<RewardGrant> {
   const existing = await rewardRow(db, referrerUid);
-  if (existing) return existing;
+  if (existing) return { reward: existing, granted: false };
 
   const countRow = await db.prepare(
     "SELECT COUNT(*) AS c FROM referrals WHERE referrer_uid = ? AND status = 'qualified'"
   ).bind(referrerUid).first<{ c: number }>();
-  if (Number(countRow?.c ?? 0) < REFERRAL_THRESHOLD) return null;
+  if (Number(countRow?.c ?? 0) < REFERRAL_THRESHOLD) return { reward: null, granted: false };
 
   const referrer = await getProfileSignal(db, referrerUid);
-  if (!referrer || !isClear(referrer)) return null;
+  if (!referrer || !isClear(referrer)) return { reward: null, granted: false };
 
   const device = referrer.last_device_id || (await latestDeviceFor(db, referrerUid));
   if (device) {
@@ -509,7 +518,7 @@ export async function maybeGrantReward(db: D1DatabaseAdapter, referrerUid: strin
     ).bind(digest(`device:${device}`), nowIso()).first<{ reason: string }>();
     if (flagged) {
       await markRewardBlocked(db, referrerUid, "device_flagged");
-      return null;
+      return { reward: null, granted: false };
     }
     // Another rewarded account already exists on this handset.
     const sibling = await db.prepare(
@@ -519,7 +528,7 @@ export async function maybeGrantReward(db: D1DatabaseAdapter, referrerUid: strin
     ).bind(REWARD_KIND, referrerUid, device).first<{ uid: string }>();
     if (sibling) {
       await markRewardBlocked(db, referrerUid, "device_reused");
-      return null;
+      return { reward: null, granted: false };
     }
   }
 
@@ -582,7 +591,8 @@ export async function maybeGrantReward(db: D1DatabaseAdapter, referrerUid: strin
     ).bind(digest(`device:${id}`), now, expiry).run();
   }
 
-  return rewardRow(db, referrerUid);
+  const granted = await rewardRow(db, referrerUid);
+  return { reward: granted, granted: Boolean(granted) };
 }
 
 /**
@@ -604,7 +614,8 @@ export async function reconcileReferrer(db: D1DatabaseAdapter, referrerUid: stri
       await persistEvaluation(db, row, result);
     }
   }
-  return maybeGrantReward(db, referrerUid);
+  const grant = await maybeGrantReward(db, referrerUid);
+  return grant.reward;
 }
 
 /** Called from the profile save path: the invitee may have just finished
@@ -931,9 +942,11 @@ export async function handleReferralApply(c: AppContext): Promise<Response> {
     ).bind(now, uid).run();
   }
 
-  const reward = evaluation.status === "qualified"
+  // `granted` is false when this invite did not unlock anything — the account
+  // already had its trial, or the threshold is not reached yet.
+  const grant = evaluation.status === "qualified"
     ? await maybeGrantReward(db, referrer.uid)
-    : null;
+    : { reward: null, granted: false };
 
   return json({
     ok: true,
@@ -941,7 +954,7 @@ export async function handleReferralApply(c: AppContext): Promise<Response> {
     reason: publicReason(evaluation.reason),
     qualified: evaluation.status === "qualified",
     threshold: REFERRAL_THRESHOLD,
-    rewardGranted: Boolean(reward),
+    rewardGranted: grant.granted,
     bonus: evaluation.status === "rejected" ? 0 : 3,
   }, 200, origin);
 }
@@ -989,7 +1002,7 @@ export async function decideReferral(
   id: string,
   decision: "qualified" | "rejected",
   reason?: string,
-): Promise<{ ok: boolean; status?: string; referrerUid?: string; reward?: RewardRow | null }> {
+): Promise<{ ok: boolean; status?: string; referrerUid?: string; reward?: RewardRow | null; rewardGranted?: boolean }> {
   const row = await db.prepare("SELECT * FROM referrals WHERE id = ?").bind(id).first<ReferralRow>();
   if (!row) return { ok: false };
   const now = nowIso();
@@ -998,8 +1011,8 @@ export async function decideReferral(
       `UPDATE referrals SET status = 'qualified', reason = NULL, qualified_at = ?, rejected_at = NULL, updated_at = ?
        WHERE id = ?`
     ).bind(now, now, id).run();
-    const reward = await maybeGrantReward(db, row.referrer_uid);
-    return { ok: true, status: "qualified", referrerUid: row.referrer_uid, reward };
+    const grant = await maybeGrantReward(db, row.referrer_uid);
+    return { ok: true, status: "qualified", referrerUid: row.referrer_uid, reward: grant.reward, rewardGranted: grant.granted };
   }
   await db.prepare(
     `UPDATE referrals SET status = 'rejected', reason = ?, rejected_at = ?, updated_at = ?

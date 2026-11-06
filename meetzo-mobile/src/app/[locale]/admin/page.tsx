@@ -460,6 +460,9 @@ export default function AdminPage() {
     reports: reports.filter((r) => r.status === "open").length,
     appeals: appeals.filter((a) => a.status === "open").length,
     feedback: feedback.filter((f) => f.status === "open").length,
+    // A held invite is a member waiting on a decision, so it belongs in the
+    // same attention count as the other queues.
+    referrals: referrals.counts?.review ?? 0,
   };
   const attentionTotal = Object.values(queueCounts).reduce((sum, n) => sum + n, 0);
   const refresh = () => void loadAll();
@@ -1288,7 +1291,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function DashboardTab({ stats, t, counts, profiles, reports, feedback, appeals, payments, verifications, onNavigate, onOpenDetail }: {
   stats: AdminStats | null;
   t: (k: string) => string;
-  counts: { verifications: number; reports: number; appeals: number; feedback: number };
+  counts: { verifications: number; reports: number; appeals: number; feedback: number; referrals: number };
   profiles: UserProfile[];
   reports: ReportRow[];
   feedback: FeedbackRow[];
@@ -1356,6 +1359,7 @@ function DashboardTab({ stats, t, counts, profiles, reports, feedback, appeals, 
     { tab: "reports", label: t("reports"), icon: Flag, count: counts.reports, tone: "danger" },
     { tab: "appeals", label: t("appeals"), icon: Gavel, count: counts.appeals, tone: "info" },
     { tab: "feedback", label: t("feedback"), icon: MessageSquare, count: counts.feedback, tone: "ok" },
+    { tab: "referrals", label: t("referrals"), icon: Gift, count: counts.referrals, tone: "violet" },
   ];
   const openQueues = queues.filter((q) => q.count > 0);
   const openTotal = openQueues.reduce((s, q) => s + q.count, 0);

@@ -5,6 +5,7 @@ import type {
   AdminCoupon,
   AdminOverview,
   AdminPaymentsPayload,
+  AdminReferralsPayload,
   AdminSettingsPayload,
   AdminTeamMember,
   AdminUsersPayload,
@@ -171,6 +172,28 @@ export function updateAdminUser(
   return request(`/api/admin/user/${encodeURIComponent(uid)}`, {
     method: "PATCH",
     body: JSON.stringify(body),
+  });
+}
+
+/* ── Referral ledger ──────────────────────────────────────────────────────── */
+// The invite ledger earns a member a month of Premium at two qualified
+// invites, so a held invite is money waiting on a decision. It shares the
+// users.* permissions because that is exactly what the server enforces.
+
+export function getAdminReferrals(
+  query: { status?: string; q?: string; limit?: number; offset?: number } = {},
+): Promise<AdminReferralsPayload> {
+  return request(`/api/admin/referrals${qs(query as Record<string, string | number | undefined>)}`);
+}
+
+export function decideAdminReferral(
+  id: string,
+  decision: "qualified" | "rejected",
+  reason?: string,
+): Promise<{ ok: boolean; status?: string; rewardGranted?: boolean }> {
+  return request(`/api/admin/referrals/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ decision, reason }),
   });
 }
 

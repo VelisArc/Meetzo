@@ -3,6 +3,7 @@ import {
   BarChart3,
   Flag,
   Gavel,
+  Gift,
   LayoutDashboard,
   Mail,
   MessageSquare,
@@ -193,8 +194,10 @@ export interface AdminOverview {
     pendingVerifications: number;
     totalReports: number;
     totalFeedback: number;
+    openReferrals: number;
+    totalReferrals: number;
   };
-  queues: { verifications: number; reports: number; appeals: number; feedback: number };
+  queues: { verifications: number; reports: number; appeals: number; feedback: number; referrals: number };
   channels: { telegramLinked: number; telegramGroups: number; broadcasts: number };
   storage: { d1Bytes: number | null; d1Tables: number | null };
   recent: {
@@ -252,6 +255,37 @@ export interface FeedbackRow {
   admin_reply?: string | null;
   created_at: string;
   updated_at?: string | null;
+}
+
+export interface ReferralRow {
+  id: string;
+  referrer_uid: string;
+  referred_uid: string;
+  code: string | null;
+  status: "pending" | "review" | "qualified" | "rejected" | "legacy";
+  /** Machine reason for the current status (`same_device`, `profile_incomplete`, …). */
+  reason: string | null;
+  risk_score: number | null;
+  /** Parsed server-side from the JSON column; never a string here. */
+  risk_flags: string[];
+  platform: string | null;
+  created_at: string;
+  qualified_at: string | null;
+  rejected_at: string | null;
+  reward_id: string | null;
+  referrer_name?: string | null;
+  referrer_email?: string | null;
+  invitee_name?: string | null;
+  invitee_email?: string | null;
+  reward_expires_at?: string | null;
+  reward_seen_at?: string | null;
+}
+
+export interface AdminReferralsPayload {
+  total: number;
+  counts: Record<string, number>;
+  rewards: { granted: number; active: number };
+  items: ReferralRow[];
 }
 
 export interface PaymentRow {
@@ -351,7 +385,7 @@ export interface AdminNavItem {
   blurb: string;
   group: "Overview" | "Moderation" | "Community" | "Operations" | "Configuration";
   /** Count key in the overview payload, when this page owns a queue. */
-  countKey?: "verifications" | "reports" | "appeals" | "feedback";
+  countKey?: "verifications" | "reports" | "appeals" | "feedback" | "referrals";
 }
 
 export const ADMIN_NAV: AdminNavItem[] = [
@@ -361,6 +395,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "reports", label: "Reports", href: "/admin/reports", icon: Flag, permission: "reports.view", blurb: "Behaviour reports filed by members.", group: "Moderation", countKey: "reports" },
   { id: "appeals", label: "Appeals", href: "/admin/appeals", icon: Gavel, permission: "appeals.view", blurb: "Members asking for a moderation decision to be revisited.", group: "Moderation", countKey: "appeals" },
   { id: "users", label: "Members", href: "/admin/users", icon: Users, permission: "users.view", blurb: "Search, inspect, moderate and export member profiles.", group: "Community" },
+  { id: "referrals", label: "Referrals", href: "/admin/referrals", icon: Gift, permission: "users.view", blurb: "Who invited whom, the signals behind each decision, and the trials it earned.", group: "Community", countKey: "referrals" },
   { id: "feedback", label: "Feedback", href: "/admin/feedback", icon: MessageSquare, permission: "feedback.view", blurb: "Direct messages from members about the product.", group: "Community", countKey: "feedback" },
   { id: "payments", label: "Payments", href: "/admin/payments", icon: Wallet, permission: "payments.view", blurb: "Revenue, subscriptions and payment attempts.", group: "Operations" },
   { id: "email", label: "Broadcasts", href: "/admin/email", icon: Mail, permission: "email.send", blurb: "Audience builder, templates and delivery history.", group: "Operations" },

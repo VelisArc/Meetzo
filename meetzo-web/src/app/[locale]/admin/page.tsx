@@ -10,6 +10,7 @@ import {
   Database,
   Flag,
   Gavel,
+  Gift,
   HardDrive,
   Heart,
   Inbox,
@@ -149,8 +150,7 @@ export default function AdminOverviewPage() {
   }
 
   const { stats, queues, channels, storage } = overview;
-  const openTotal = queues.verifications + queues.reports + queues.appeals + queues.feedback;
-
+  const openTotal = queues.verifications + queues.reports + queues.appeals + queues.feedback + queues.referrals;
 
   const cards: Array<{ label: string; value: number | string; icon: LucideIcon; tone: Tone; hint?: string; href?: string }> = [
     { label: "Members", value: fmtNum(stats.users), icon: Users, tone: "neutral", hint: `${stats.premium} premium · ${stats.verified} verified`, href: "/admin/users" },
@@ -161,6 +161,7 @@ export default function AdminOverviewPage() {
     { label: "Pending checks", value: fmtNum(stats.pendingVerifications), icon: ShieldCheck, tone: stats.pendingVerifications > 0 ? "warn" : "ok", hint: "photo verification queue", href: "/admin/verifications" },
     { label: "Revenue today", value: fmtMoney(stats.revenueToday), icon: TrendingUp, tone: "ok", hint: `${fmtMoney(stats.revenueMonth)} this month`, href: "/admin/payments" },
     { label: "Feedback", value: fmtNum(stats.openFeedback), icon: Inbox, tone: stats.openFeedback > 0 ? "warn" : "ok", hint: `${fmtNum(stats.totalFeedback)} all-time`, href: "/admin/feedback" },
+    { label: "Invites in review", value: fmtNum(stats.openReferrals), icon: Gift, tone: stats.openReferrals > 0 ? "violet" : "ok", hint: `${fmtNum(stats.totalReferrals)} invites all-time`, href: "/admin/referrals" },
   ];
 
   const queuesList: Array<{ label: string; count: number; icon: LucideIcon; tone: Tone; href: string }> = [
@@ -168,6 +169,7 @@ export default function AdminOverviewPage() {
     { label: "Reports", count: queues.reports, icon: Flag, tone: "danger", href: "/admin/reports" },
     { label: "Appeals", count: queues.appeals, icon: Gavel, tone: "violet", href: "/admin/appeals" },
     { label: "Feedback", count: queues.feedback, icon: MessageSquare, tone: "ok", href: "/admin/feedback" },
+    { label: "Referrals", count: queues.referrals, icon: Gift, tone: "violet", href: "/admin/referrals" },
   ];
 
   // The annotation has to sit on the array literal, not on the filtered result:

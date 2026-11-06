@@ -3397,6 +3397,11 @@ export async function handleAdminOverview(c: AppContext): Promise<Response> {
     db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE verified = 'pending'"),
     db.prepare("SELECT COUNT(*) AS c FROM reports"),
     db.prepare("SELECT COUNT(*) AS c FROM feedback"),
+    // The referral ledger is its own queue: an invite held for review means a
+    // real member is waiting on a decision, so it belongs in the attention
+    // counts next to reports and appeals.
+    db.prepare("SELECT COUNT(*) AS c FROM referrals WHERE status = 'review'"),
+    db.prepare("SELECT COUNT(*) AS c FROM referrals"),
   ]);
   const n = (i: number): number => Number(counts[i].results?.[0]?.c ?? 0);
 
@@ -3440,12 +3445,14 @@ export async function handleAdminOverview(c: AppContext): Promise<Response> {
       revenueToday: n(10), revenueMonth: n(11),
       openReports: n(12), openAppeals: n(13), openFeedback: n(14), pendingVerifications: n(15),
       totalReports: n(16), totalFeedback: n(17),
+      openReferrals: n(18), totalReferrals: n(19),
     },
     queues: {
       verifications: n(15),
       reports: n(12),
       appeals: n(13),
       feedback: n(14),
+      referrals: n(18),
     },
     channels: { telegramLinked: cn(0), telegramGroups: cn(1), broadcasts: cn(2) },
     storage: { d1Bytes, d1Tables },
@@ -4012,7 +4019,12 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
     const body = await c.req.json().catch(() => ({})) as { decision?: string; reason?: string };
     const decision = body.decision === "qualified" ? "qualified" : body.decision === "rejected" ? "rejected" : null;
     if (!id || !decision) return err("decision must be qualified or rejected", 400, origin);
-    const result = await decideReferral(db, id, decision, body.reason);
+    // The row keeps a machine reason the clients can translate; a moderator's
+    // free-text note goes to the audit entry below, where a human reads it.
+    // Writing the note into referrals.reason used to make the ledger's reason
+    // column hold prose that no client could map to a label.
+    const note = (body.reason || "").trim().slice(0, 200);
+    const result = await decideReferral(db, id, decision, "manual_rejection");
     if (!result.ok) return err("Referral not found", 404, origin);
     await recordAudit(db, {
       actorUid: guard.uid,
@@ -4020,9 +4032,9 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
       action: decision === "qualified" ? "referral.approve" : "referral.reject",
       targetType: "referral",
       targetId: id,
-      detail: body.reason || decision,
+      detail: note ? `${decision}: ${note}` : decision,
     });
-    return json({ ok: true, status: result.status, rewardGranted: Boolean(result.reward) }, 200, origin);
+    return json({ ok: true, status: result.status, rewardGranted: Boolean(result.rewardGranted) }, 200, origin);
   }
 
   const guard = await requirePermission(c, "users.view");
@@ -4030,6 +4042,7 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
 
   const url = new URL(c.req.url);
   const status = (url.searchParams.get("status") || "").trim();
+  const q = (url.searchParams.get("q") || "").trim().slice(0, 80);
   const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit")) || 100));
   const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
 
@@ -4039,7 +4052,18 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
     where.push("r.status = ?");
     params.push(status);
   }
+  if (q) {
+    // One box for the three things a moderator actually has in front of them:
+    // the code on a screenshot, the referrer, the invitee.
+    const like = `%${q}%`;
+    where.push("(r.code LIKE ? OR rp.full_name LIKE ? OR rp.email LIKE ? OR ip.full_name LIKE ? OR ip.email LIKE ?)");
+    params.push(like, like, like, like, like);
+  }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+  // The count has to join the same profiles: `q` filters on their names, and a
+  // count that skipped the joins would fail with "no such column: rp.full_name".
+  const profileJoins = `LEFT JOIN profiles rp ON rp.uid = r.referrer_uid
+                        LEFT JOIN profiles ip ON ip.uid = r.referred_uid`;
 
   const [rows, total, counts, rewards] = await Promise.all([
     db.prepare(
@@ -4050,13 +4074,12 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
               ip.full_name AS invitee_name, ip.email AS invitee_email,
               rw.expires_at AS reward_expires_at, rw.seen_at AS reward_seen_at
        FROM referrals r
-       LEFT JOIN profiles rp ON rp.uid = r.referrer_uid
-       LEFT JOIN profiles ip ON ip.uid = r.referred_uid
+       ${profileJoins}
        LEFT JOIN referral_rewards rw ON rw.uid = r.referrer_uid AND rw.kind = 'trial_2_invites'
        ${whereSql}
        ORDER BY r.created_at DESC LIMIT ? OFFSET ?`
     ).bind(...params, limit, offset).all(),
-    db.prepare(`SELECT COUNT(*) AS c FROM referrals r ${whereSql}`).bind(...params).first<{ c: number }>(),
+    db.prepare(`SELECT COUNT(*) AS c FROM referrals r ${profileJoins} ${whereSql}`).bind(...params).first<{ c: number }>(),
     db.prepare("SELECT status, COUNT(*) AS c FROM referrals GROUP BY status").all<{ status: string; c: number }>(),
     db.prepare(
       "SELECT COUNT(*) AS c, SUM(CASE WHEN julianday(expires_at) > julianday('now') THEN 1 ELSE 0 END) AS active FROM referral_rewards WHERE kind = 'trial_2_invites'"
