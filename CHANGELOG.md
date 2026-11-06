@@ -4,24 +4,25 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
-### 🎚 The filter sheet became a real discovery console
+### 🎚 The filter sheet became a quiet, flat discovery console
 
-The sheet was two numbered blocks with three collapsed groups, and the only
-feedback on an applied narrowing was a small count at the bottom. It also had no
-way to say which filters were on without scrolling.
+The sheet was two numbered blocks of nested boxes, a vertical masthead and three
+collapsed groups; the only feedback on an applied narrowing was a small count at
+the bottom, and it had no way to say which filters were on without scrolling.
 
-- The sheet now opens with removable chips for every active narrowing — radius,
-  country, verified, activity, height, interests, preferences — so one tap clears
-  one filter instead of hunting for its control.
+- One flat column with hairline separators replaces the boxed sections. Each
+  control is a pill, a switch or a chip; the header states how many filters are
+  active instead of hiding it below the fold.
 - Sections follow the way people actually narrow a deck: **Who you see** (the
   profile's own gender + age, one tap to edit), **Location** (Nearby or Global,
-  then my location or my country), **Trust & activity**, **Height**, **Lifestyle**,
-  **Identity**, **Interests**, and **More** (languages, zodiac).
+  then my location or my country), **Verified and recently active**, **Height**,
+  **Interests**, and collapsed **Lifestyle**, **Identity**, **More** groups whose
+  selected count is always visible.
 - Three filters are new and real, served by `/api/discover` rather than stored
   and ignored: **recently active** (last seen within 7 days), **height range**
   (140–210 cm, only sent when narrowed so members without a height are not
   dropped by default), and **interests** (exact membership via `json_each`).
-- The badge, the chips and the footer count come from one exported
+- The badge, the header count and the apply count come from one exported
   `countActiveFilters`, so the navbar, the mobile top bar and the sheet can no
   longer disagree.
 - Reset returns every control to its default without touching the profile-owned
