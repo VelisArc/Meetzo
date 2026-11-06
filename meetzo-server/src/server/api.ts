@@ -557,8 +557,16 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       if (sk === "referral_code") {
         if (existingCodeRow?.referral_code) continue;
         if (typeof v !== "string" || !/^[A-Z0-9]{4,16}$/.test(v.trim().toUpperCase())) continue;
+        const code = v.trim().toUpperCase();
+        // A code identifies exactly one inviter. Without this check a member
+        // could claim someone else's code before they minted it, splitting the
+        // referral between two rows that the apply lookup can only pick one of.
+        const codeTaken = await db.prepare(
+          "SELECT uid FROM profiles WHERE referral_code = ? AND uid != ? LIMIT 1"
+        ).bind(code, auth.uid).first();
+        if (codeTaken) continue;
         updates.push(`${sk} = ?`);
-        params.push(v.trim().toUpperCase());
+        params.push(code);
         continue;
       }
 
@@ -4051,7 +4059,7 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
     db.prepare(`SELECT COUNT(*) AS c FROM referrals r ${whereSql}`).bind(...params).first<{ c: number }>(),
     db.prepare("SELECT status, COUNT(*) AS c FROM referrals GROUP BY status").all<{ status: string; c: number }>(),
     db.prepare(
-      "SELECT COUNT(*) AS c, SUM(CASE WHEN expires_at > datetime('now') THEN 1 ELSE 0 END) AS active FROM referral_rewards WHERE kind = 'trial_2_invites'"
+      "SELECT COUNT(*) AS c, SUM(CASE WHEN julianday(expires_at) > julianday('now') THEN 1 ELSE 0 END) AS active FROM referral_rewards WHERE kind = 'trial_2_invites'"
     ).first<{ c: number; active: number }>(),
   ]);
 

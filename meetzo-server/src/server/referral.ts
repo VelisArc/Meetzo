@@ -694,6 +694,43 @@ async function programPayload(db: D1DatabaseAdapter, uid: string): Promise<Recor
 }
 
 /**
+ * Server-side minting so an invite code always exists on the row that the
+ * invitee's apply will search. The client used to mint it during a profile
+ * save; if that save was rate-limited the card could show a code the server
+ * had never stored.
+ */
+async function ensuredReferralCode(db: D1DatabaseAdapter, uid: string, existing: string | null): Promise<string | null> {
+  let current = existing;
+  if (!current) {
+    const row = await db.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(uid).first<{ referral_code: string | null }>();
+    current = row?.referral_code || null;
+  }
+  if (current) {
+    const clash = await db.prepare("SELECT uid FROM profiles WHERE referral_code = ? AND uid != ? LIMIT 1").bind(current, uid).first();
+    if (!clash) return current;
+    // A duplicate from the old client-side mint: replace it below.
+  }
+
+  const base = uid.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase() || "MEETZO";
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const code = attempt === 0 ? base : `${base.slice(0, 6)}${crypto.randomInt(10, 100)}`;
+    const taken = await db.prepare("SELECT uid FROM profiles WHERE referral_code = ? AND uid != ? LIMIT 1").bind(code, uid).first();
+    if (taken) continue;
+    await db.prepare(
+      "UPDATE profiles SET referral_code = ?, updated_at = ? WHERE uid = ?"
+    ).bind(code, nowIso(), uid).run();
+    // Another request may have minted concurrently; return what the row holds
+    // only if it is still collision-free.
+    const stored = await db.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(uid).first<{ referral_code: string | null }>();
+    const settled = stored?.referral_code || code;
+    const clash = await db.prepare("SELECT uid FROM profiles WHERE referral_code = ? AND uid != ? LIMIT 1").bind(settled, uid).first();
+    if (!clash) return settled;
+  }
+  const row = await db.prepare("SELECT referral_code FROM profiles WHERE uid = ?").bind(uid).first<{ referral_code: string | null }>();
+  return row?.referral_code || null;
+}
+
+/**
  * GET /api/referral/program — app-only. The website intentionally gets 404:
  * the offer is taken through the app, and a browser has no device id to make
  * the fairness rules meaningful.
@@ -720,8 +757,9 @@ export async function handleReferralProgram(c: AppContext): Promise<Response> {
   ).bind(uid).first<{ referral_code: string | null; plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
   if (!profile) return err("Profile not found", 404, origin);
 
+  const code = await ensuredReferralCode(db, uid, profile.referral_code);
   const payload = await programPayload(db, uid);
-  payload.code = profile.referral_code || null;
+  payload.code = code;
   // The premium page also needs to know whether the member is Premium for a
   // reason other than this trial (a paid term or an admin grant).
   payload.membership = {
