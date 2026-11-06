@@ -1,6 +1,5 @@
 # Cloudflare Pages Redirects
 # Redirect root routes to default locale (/en)
-/welcome /en/welcome 302
 /auth /en/auth 302
 /chat /en/chat 302
 /matches /en/matches 302
