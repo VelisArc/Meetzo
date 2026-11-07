@@ -140,6 +140,7 @@ export default function AdminPage() {
   const [integrations, setIntegrations] = useState<AdminIntegrations | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [integrationsError, setIntegrationsError] = useState<string | null>(null);
   const [analyticsUpdatedAt, setAnalyticsUpdatedAt] = useState<string | null>(null);
   const [toast, setToast] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
 
@@ -154,14 +155,36 @@ export default function AdminPage() {
     if (!user) return;
     setAnalyticsLoading(true);
     setAnalyticsError(null);
+    setIntegrationsError(null);
     try {
-      const [snapshot, ext] = await Promise.all([getAdminAnalytics(), getAdminIntegrations()]);
-      if (snapshot) {
-        setAnalytics(snapshot);
+      // The integrations probe depends on optional provider credentials. Its
+      // failure must not hide the independent analytics snapshot.
+      const [snapshotResult, integrationsResult] = await Promise.allSettled([
+        getAdminAnalytics(),
+        getAdminIntegrations(),
+      ]);
+
+      if (snapshotResult.status === "fulfilled" && snapshotResult.value) {
+        setAnalytics(snapshotResult.value);
+      } else if (snapshotResult.status === "rejected") {
+        setAnalyticsError(snapshotResult.reason instanceof Error
+          ? snapshotResult.reason.message
+          : "Analytics snapshot unavailable. The API worker did not answer.");
       } else {
         setAnalyticsError("Analytics snapshot unavailable. The API worker did not answer.");
       }
-      setIntegrations(ext);
+
+      if (integrationsResult.status === "fulfilled" && integrationsResult.value) {
+        setIntegrations(integrationsResult.value);
+      } else if (integrationsResult.status === "fulfilled") {
+        setIntegrations(null);
+        setIntegrationsError("No integration status was returned by the API.");
+      } else {
+        setIntegrations(null);
+        setIntegrationsError(integrationsResult.reason instanceof Error
+          ? integrationsResult.reason.message
+          : "Integration health is unavailable.");
+      }
       setAnalyticsUpdatedAt(new Date().toISOString());
     } finally {
       setAnalyticsLoading(false);
@@ -663,6 +686,7 @@ export default function AdminPage() {
               integrations={integrations}
               loading={analyticsLoading}
               error={analyticsError}
+              integrationsError={integrationsError}
               updatedAt={analyticsUpdatedAt}
               onRefresh={() => void loadAnalytics()}
             />
@@ -1148,14 +1172,17 @@ function StatusChip({ status }: { status: string }) {
 }
 
 function Avatar({ name, src, size = "md", ring }: { name?: string | null; src?: string | null; size?: "sm" | "md" | "lg"; ring?: boolean }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const cls = size === "sm" ? "h-8 w-8 text-[11px]" : size === "lg" ? "h-11 w-11 text-sm" : "h-9 w-9 text-xs";
   const edge = ring ? "ring-1 ring-black/[0.06] ring-offset-1 ring-offset-surface" : "border border-black/[0.08]";
-  if (src) {
+  const fallbackTones = ["bg-[#eaf4d3] text-[#17362d]", "bg-sky-100 text-sky-800", "bg-amber-100 text-amber-900", "bg-rose-100 text-rose-800", "bg-violet-100 text-violet-800"];
+  const fallbackTone = fallbackTones[(name?.charCodeAt(0) ?? 0) % fallbackTones.length];
+  if (src && failedSrc !== src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" className={`shrink-0 rounded-full bg-surface-muted object-cover ${edge} ${cls}`} />;
+    return <img src={src} alt="" onError={() => setFailedSrc(src)} className={`shrink-0 rounded-full bg-surface-muted object-cover ${edge} ${cls}`} />;
   }
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full bg-primary/[0.06] font-bold text-primary/45 ${edge} ${cls}`}>
+    <span className={`flex shrink-0 items-center justify-center rounded-full font-bold ${fallbackTone} ${edge} ${cls}`}>
       {name?.[0]?.toUpperCase() || "?"}
     </span>
   );
@@ -1606,11 +1633,12 @@ function StorageMeter({ icon: Icon, label, used, limit, detail, tracked }: {
   );
 }
 
-function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRefresh }: {
+function AnalyticsTab({ analytics, integrations, loading, error, integrationsError, updatedAt, onRefresh }: {
   analytics: AdminAnalytics | null;
   integrations: AdminIntegrations | null;
   loading: boolean;
   error: string | null;
+  integrationsError: string | null;
   updatedAt: string | null;
   onRefresh: () => void;
 }) {
@@ -1668,7 +1696,14 @@ function AnalyticsTab({ analytics, integrations, loading, error, updatedAt, onRe
       {error && (
         <div className="flex items-center gap-3 border border-amber-500/25 bg-amber-500/[0.08] px-3.5 py-2.5 text-[11px] font-medium text-amber-700">
           <AlertCircle size={13} className="shrink-0" />
-          <span className="min-w-0 flex-1">{error} Showing the last snapshot.</span>
+          <span className="min-w-0 flex-1">{error}{analytics ? " Showing the last snapshot." : ""}</span>
+        </div>
+      )}
+
+      {integrationsError && (
+        <div className="flex items-center gap-2 border border-slate-200 bg-surface px-3.5 py-2.5 text-[10.5px] text-primary-muted">
+          <AlertCircle size={13} className="shrink-0 text-amber-600" />
+          <span className="min-w-0 flex-1">Integration health could not be refreshed: {integrationsError}</span>
         </div>
       )}
 

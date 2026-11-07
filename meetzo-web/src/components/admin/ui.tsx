@@ -317,6 +317,7 @@ export function Avatar({
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   ring?: boolean;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const cls =
     size === "xs" ? "h-6 w-6 text-[9px]"
     : size === "sm" ? "h-8 w-8 text-[11px]"
@@ -324,12 +325,20 @@ export function Avatar({
     : size === "xl" ? "h-16 w-16 text-lg"
     : "h-9 w-9 text-xs";
   const edge = ring ? "ring-1 ring-slate-200 ring-offset-1 ring-offset-white" : "border border-slate-200";
-  if (src) {
+  const fallbackTones = [
+    "bg-[#eaf4d3] text-[#17362d]",
+    "bg-sky-100 text-sky-800",
+    "bg-amber-100 text-amber-900",
+    "bg-rose-100 text-rose-800",
+    "bg-violet-100 text-violet-800",
+  ];
+  const fallbackTone = fallbackTones[(name?.charCodeAt(0) ?? 0) % fallbackTones.length];
+  if (src && failedSrc !== src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" className={`shrink-0 rounded-full bg-slate-100 object-cover ${edge} ${cls}`} />;
+    return <img src={src} alt="" onError={() => setFailedSrc(src)} className={`admin-avatar shrink-0 rounded-full bg-slate-100 object-cover ${edge} ${cls}`} />;
   }
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-500 ${edge} ${cls}`}>
+    <span className={`admin-avatar flex shrink-0 items-center justify-center rounded-full font-semibold ${fallbackTone} ${edge} ${cls}`}>
       {name?.[0]?.toUpperCase() || "?"}
     </span>
   );

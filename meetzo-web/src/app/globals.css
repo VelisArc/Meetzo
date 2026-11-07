@@ -320,8 +320,12 @@ html .admin-ui {
 }
 
 .admin-ui img {
-  filter: grayscale(1) contrast(1.04);
   border-radius: 0 !important;
+}
+
+.admin-ui .admin-avatar {
+  filter: none !important;
+  border-radius: 50% !important;
 }
 
 .admin-ui :is(button, a, input, textarea, select):focus-visible {
