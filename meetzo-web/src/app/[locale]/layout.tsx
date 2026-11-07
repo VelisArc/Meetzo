@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { EB_Garamond, IBM_Plex_Mono, Inter, Playfair_Display, Source_Serif_4 } from "next/font/google";
 import SafeAnalytics from "@/components/SafeAnalytics";
 import { NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
@@ -15,39 +14,7 @@ import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 import EmailVerifyGate from "@/components/EmailVerifyGate";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-playfair",
-  display: "swap",
-});
-
-const monochromeDisplay = EB_Garamond({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-monochrome-display",
-  display: "swap",
-});
-
-const monochromeText = Source_Serif_4({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-monochrome-text",
-  display: "swap",
-});
-
-const monochromeMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-monochrome-mono",
-  display: "swap",
-});
+import "../fonts.css";
 
 export const viewport: Viewport = {
   themeColor: "#FFFFFF",
@@ -211,7 +178,6 @@ export default async function RootLayout({
     <html
       lang={locale}
       dir={RTL_LOCALES.has(locale) ? "rtl" : "ltr"}
-      className={`${inter.variable} ${playfair.variable} ${monochromeDisplay.variable} ${monochromeText.variable} ${monochromeMono.variable}`}
       style={{ colorScheme: "light" }}
     >
       <head>

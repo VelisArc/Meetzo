@@ -1,18 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-playfair",
-  display: "swap",
-});
+// Self-hosted copies of the same font files the web app ships. Importing
+// next/font/google made every APK build depend on fonts.googleapis.com being
+// reachable; a blocked or rate-limited response failed the whole build. The
+// fonts themselves never change without a new content-hashed filename.
+import "./fonts.css";
 
 export const viewport: Viewport = {
   themeColor: "#171924",
@@ -45,7 +37,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable} h-full w-full overflow-hidden`}>
+    <html lang="en" className="h-full w-full overflow-hidden">
       <body className="antialiased overscroll-none overflow-hidden h-[100dvh] h-full w-full flex flex-col bg-surface m-0 p-0">
         {/* Architectural 4-column visible grid lines */}
         <div className="fixed inset-0 pointer-events-none z-0 hidden lg:block" aria-hidden="true">

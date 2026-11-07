@@ -63,3 +63,8 @@
 # screen until their cache expired.
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Self-hosted font files carry a content hash in the filename (the build no
+# longer fetches Google Fonts), so they can be cached exactly like build output.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
