@@ -9,6 +9,8 @@ import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
+import CountryPhoneInput from "@/components/CountryPhoneInput";
+import { DEFAULT_DIAL_COUNTRY, type CountryDial } from "@/lib/countryDialCodes";
 // Checkout funnel events → POST /api/events (the admin funnels group by `kind`).
 import { track } from "@/lib/track";
 
@@ -105,6 +107,7 @@ export default function PremiumPage() {
   const [checkoutChoice, setCheckoutChoice] = useState<{ planId: string; isPack: boolean } | null>(null);
   const [paymentProvider, setPaymentProvider] = useState<"razorpay" | "payu">("razorpay");
   const [payuPhone, setPayuPhone] = useState("");
+  const [payuCountry, setPayuCountry] = useState<CountryDial>(DEFAULT_DIAL_COUNTRY);
   const [payuPhoneError, setPayuPhoneError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -410,9 +413,13 @@ export default function PremiumPage() {
 
   const continueWithPaymentProvider = () => {
     if (!checkoutChoice) return;
-    const phone = payuPhone.replace(/\D/g, "");
-    if (paymentProvider === "payu" && !/^\d{10,15}$/.test(phone)) {
-      setPayuPhoneError("Enter a valid mobile number (10–15 digits) for PayU.");
+    const national = payuPhone.replace(/\D/g, "");
+    // PayU wants one phone string: dial code + national number. The backend
+    // accepts 7–15 digits (E.164's upper bound), so short national numbers
+    // from smaller countries are not rejected as "invalid Indian mobile".
+    const phone = `${payuCountry.dialCode}${national}`;
+    if (paymentProvider === "payu" && (national.length < 4 || phone.length < 7 || phone.length > 15)) {
+      setPayuPhoneError(`Enter a valid mobile number for ${payuCountry.name} (+${payuCountry.dialCode}).`);
       return;
     }
     const { planId, isPack } = checkoutChoice;
@@ -806,20 +813,16 @@ export default function PremiumPage() {
             {payuEnabled && paymentProvider === "payu" && (
               <div className="mt-4">
                 <label htmlFor="payu-phone" className="mb-1.5 block text-sm font-semibold text-primary">Mobile number <span className="font-normal text-primary-muted">(required by PayU)</span></label>
-                <input
+                <CountryPhoneInput
                   id="payu-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  value={payuPhone}
-                  onChange={(event) => { setPayuPhone(event.target.value.replace(/\D/g, "").slice(0, 15)); setPayuPhoneError(null); }}
-                  placeholder="10-digit mobile number"
-                  aria-invalid={!!payuPhoneError}
-                  aria-describedby={payuPhoneError ? "payu-phone-error" : "payu-phone-help"}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                  country={payuCountry}
+                  nationalNumber={payuPhone}
+                  onCountryChange={(next) => { setPayuCountry(next); setPayuPhoneError(null); }}
+                  onNationalNumberChange={(digits) => { setPayuPhone(digits); setPayuPhoneError(null); }}
+                  error={payuPhoneError}
                 />
                 <p id={payuPhoneError ? "payu-phone-error" : "payu-phone-help"} className={`mt-1.5 text-xs ${payuPhoneError ? "text-rose-600" : "text-primary-muted"}`}>
-                  {payuPhoneError || "Sent securely to PayU for this payment only."}
+                  {payuPhoneError || "Select your country and enter the number registered with your bank. Sent securely to PayU for this payment only."}
                 </p>
               </div>
             )}

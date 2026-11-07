@@ -551,7 +551,9 @@ export async function handlePayUCreateOrder(c: AppContext): Promise<Response> {
   const phone = payUSafeField(str(body?.phone, 20), 20).replace(/\D/g, "");
   if (!isValidPlanId(planId)) return err("Invalid plan.", 400, origin);
   if (!email || !email.includes("@")) return err("A valid account email is required for checkout.", 400, origin);
-  if (!/^\d{10,15}$/.test(phone)) return err("Enter a valid mobile number for PayU checkout.", 400, origin);
+  // Dial code + national number must fit E.164 (max 15 digits). The old
+  // 10-digit floor silently rejected shorter national numbers abroad.
+  if (!/^\d{7,15}$/.test(phone)) return err("Enter a valid mobile number for PayU checkout.", 400, origin);
 
   const business = await getSettingsSection<BusinessSettings>(getDB(), "business");
   if (!business.premiumEnabled) return err("Purchases are paused for a moment. Please try again later.", 503, origin);
