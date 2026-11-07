@@ -62,6 +62,7 @@ export type PermissionKey =
   | "feedback.manage"
   | "payments.view"
   | "payments.export"
+  | "payments.refund"
   | "email.send"
   | "email.templates"
   | "coupons.manage"
@@ -88,7 +89,7 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": true, "users.export": true,
     "verifications.view": true, "verifications.manage": true, "reports.view": true, "reports.manage": true,
     "appeals.view": true, "appeals.manage": true, "feedback.view": true, "feedback.manage": true,
-    "payments.view": true, "payments.export": true, "email.send": true, "email.templates": true,
+    "payments.view": true, "payments.export": true, "payments.refund": true, "email.send": true, "email.templates": true,
     "coupons.manage": true, "settings.view": true, "settings.manage": true, "branding.manage": true,
     "team.view": true, "team.manage": true, "permissions.manage": true, "audit.view": true,
   },
@@ -96,7 +97,7 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": true, "users.export": true,
     "verifications.view": true, "verifications.manage": true, "reports.view": true, "reports.manage": true,
     "appeals.view": true, "appeals.manage": true, "feedback.view": true, "feedback.manage": true,
-    "payments.view": true, "payments.export": true, "email.send": true, "email.templates": true,
+    "payments.view": true, "payments.export": true, "payments.refund": true, "email.send": true, "email.templates": true,
     "coupons.manage": true, "settings.view": true, "settings.manage": true, "branding.manage": true,
     "team.view": true, "team.manage": true, "permissions.manage": true, "audit.view": true,
   },
@@ -104,7 +105,7 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": true, "users.export": false,
     "verifications.view": true, "verifications.manage": true, "reports.view": true, "reports.manage": true,
     "appeals.view": true, "appeals.manage": true, "feedback.view": true, "feedback.manage": true,
-    "payments.view": true, "payments.export": false, "email.send": false, "email.templates": false,
+    "payments.view": true, "payments.export": false, "payments.refund": false, "email.send": false, "email.templates": false,
     "coupons.manage": false, "settings.view": true, "settings.manage": false, "branding.manage": false,
     "team.view": true, "team.manage": false, "permissions.manage": false, "audit.view": false,
   },
@@ -112,7 +113,7 @@ export const FALLBACK_PERMISSIONS: Record<AdminRole, Record<string, boolean>> = 
     "overview.view": true, "analytics.view": true, "users.view": true, "users.moderate": false, "users.export": false,
     "verifications.view": true, "verifications.manage": false, "reports.view": true, "reports.manage": false,
     "appeals.view": true, "appeals.manage": false, "feedback.view": true, "feedback.manage": false,
-    "payments.view": true, "payments.export": false, "email.send": false, "email.templates": false,
+    "payments.view": true, "payments.export": false, "payments.refund": false, "email.send": false, "email.templates": false,
     "coupons.manage": false, "settings.view": true, "settings.manage": false, "branding.manage": false,
     "team.view": false, "team.manage": false, "permissions.manage": false, "audit.view": false,
   },
@@ -296,10 +297,18 @@ export interface PaymentRow {
   plan_name?: string | null;
   amount: number;
   currency?: string | null;
-  provider?: string;
+  provider?: string | null;
   status: string;
   created_at: string;
   paid_at?: string | null;
+  /** Cumulative paise refunded against the original charge (0 on refund rows). */
+  refundedAmount?: number;
+  /** rzp_payment_id of the original charge, set on refund ledger rows. */
+  refund_of?: string | null;
+  /** Admin/webhook reason recorded on the refund row. */
+  refund_reason?: string | null;
+  /** 1 once the purchase's entitlements were clawed back. */
+  entitlement_revoked?: number | null;
 }
 
 export interface AdminPaymentsPayload {
@@ -309,6 +318,8 @@ export interface AdminPaymentsPayload {
   monthPayments: number;
   filteredRevenue: number;
   filteredCount: number;
+  refundCount: number;
+  refundedTotal: number;
   recent: PaymentRow[];
 }
 

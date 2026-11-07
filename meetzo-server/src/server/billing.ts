@@ -120,7 +120,7 @@ async function releasePayment(paymentId: string): Promise<void> {
   await getDB().prepare("DELETE FROM payment_fulfillments WHERE payment_id = ?").bind(paymentId).run();
 }
 
-async function recordPayment(input: {
+export async function recordPayment(input: {
   uid: string;
   orderId: string;
   rzpPaymentId?: string;
@@ -130,14 +130,24 @@ async function recordPayment(input: {
   planId?: string;
   planName?: string;
   status: string;
-}): Promise<void> {
+  /** rzp_payment_id of the payment a refund row reverses. */
+  refundOf?: string | null;
+  /** Free-text reason captured for refund rows. */
+  refundReason?: string | null;
+}): Promise<"inserted" | "updated"> {
   const now = new Date().toISOString();
   const id = `${input.orderId}_${input.rzpPaymentId || "pending"}`;
-  await getDB()
+  const db = getDB();
+  // The id is deterministic, so the ON CONFLICT path is how a webhook redelivery
+  // and the admin refund action converge on one row. Callers that apply
+  // non-idempotent side effects (entitlement clawbacks) must only act on
+  // "inserted".
+  const existed = await db.prepare("SELECT 1 FROM payments WHERE id = ?").bind(id).first();
+  await db
     .prepare(
       `INSERT INTO payments
-         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at, provider)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at, provider, refund_of, refund_reason)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          uid = excluded.uid,
          order_id = excluded.order_id,
@@ -148,6 +158,8 @@ async function recordPayment(input: {
          plan_name = excluded.plan_name,
          status = excluded.status,
          provider = excluded.provider,
+         refund_of = COALESCE(excluded.refund_of, payments.refund_of),
+         refund_reason = COALESCE(excluded.refund_reason, payments.refund_reason),
          paid_at = COALESCE(excluded.paid_at, payments.paid_at)`
     )
     .bind(
@@ -162,9 +174,12 @@ async function recordPayment(input: {
       input.status,
       now,
       input.status === "captured" || input.status === "partially_refunded" ? now : null,
-      input.provider || "razorpay"
+      input.provider || "razorpay",
+      input.refundOf || null,
+      input.refundReason || null
     )
     .run();
+  return existed ? "updated" : "inserted";
 }
 
 /**
@@ -238,22 +253,182 @@ async function applyPlan(uid: string, planId: string, _paymentId: string): Promi
   return { expiresAt: row?.premium_expires_at || "" };
 }
 
-async function deactivatePremium(uid: string, planTier?: string): Promise<void> {
+// ---------------------------------------------------------------------------
+// Entitlement clawback
+//
+// A refund reverses the transaction; this is where the purchased goods go
+// back. Subscription purchases are reset only when the account is still on
+// the plan that was refunded (pass force to take back a differently-tiered
+// account as well). Consumable packs (Super Likes / Compliments / Boost) have
+// no term to overwrite, so the credits granted by that pack are removed,
+// floored at zero. This is the ONE implementation every path uses — webhook,
+// admin-initiated refund and the manual console action — so the outcome can
+// never drift between channels.
+// ---------------------------------------------------------------------------
+
+export interface RevocationDetails {
+  planId: string;
+  planType: string;
+  subscriptionRevoked: boolean;
+  superLikesRemoved: number;
+  complimentsRemoved: number;
+  boostSecondsRemoved: number;
+  skipped?: string;
+}
+
+function parseDbTimestamp(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  // D1/SQLite writes "YYYY-MM-DD HH:MM:SS" (UTC) while ISO strings carry a T.
+  const normalized = text.includes("T") ? text : `${text.replace(" ", "T")}Z`;
+  const time = new Date(normalized).getTime();
+  return Number.isFinite(time) ? time : null;
+}
+
+export async function revokePlanEntitlements(
+  uid: string,
+  planId: string,
+  opts: { force?: boolean } = {},
+): Promise<RevocationDetails> {
   const db = getDB();
   const now = new Date().toISOString();
-  if (planTier) {
+  const plan = planId ? PLANS_BY_ID[planId] : undefined;
+  const details: RevocationDetails = {
+    planId,
+    planType: plan?.type || "unknown",
+    subscriptionRevoked: false,
+    superLikesRemoved: 0,
+    complimentsRemoved: 0,
+    boostSecondsRemoved: 0,
+  };
+  if (!plan) {
+    details.skipped = "unknown_plan";
+    return details;
+  }
+
+  const profile = await db
+    .prepare(
+      `SELECT plan_tier, premium_expires_at, super_likes_remaining, compliments_remaining, boost_active, boost_expires_at
+         FROM profiles WHERE uid = ?`
+    )
+    .bind(uid)
+    .first<{
+      plan_tier: string | null;
+      premium_expires_at: string | null;
+      super_likes_remaining: number | null;
+      compliments_remaining: number | null;
+      boost_active: number | null;
+      boost_expires_at: string | null;
+    }>();
+  if (!profile) {
+    details.skipped = "unknown_uid";
+    return details;
+  }
+
+  if (plan.type === "subscription") {
+    if (!opts.force && profile.plan_tier !== planId) {
+      // A different plan is active now (e.g. Razorpay renewal made after this
+      // purchase, or a currency-store subscription). Don't wipe it.
+      details.skipped = "different_active_plan";
+      return details;
+    }
+    // Same semantics as the API's internal deactivation: free tier, inactive
+    // status, no expiry, daily allowance, no boost. The old webhook path only
+    // flipped premium_status while the account kept plan_tier, likes_remaining
+    // 99999 and its badge.
     await db
       .prepare(
-        "UPDATE profiles SET premium_status = 'inactive', premium_expires_at = '', updated_at = ? WHERE uid = ? AND plan_tier = ?"
+        `UPDATE profiles
+            SET plan_tier = 'free',
+                premium_status = 'inactive',
+                premium_expires_at = NULL,
+                likes_remaining = ?,
+                boost_active = 0,
+                boost_expires_at = NULL,
+                updated_at = ?
+          WHERE uid = ?`
       )
-      .bind(now, uid, planTier)
+      .bind(FREE_DAILY_LIKES, now, uid)
       .run();
-    return;
+    details.subscriptionRevoked = true;
+    return details;
   }
-  await db
-    .prepare("UPDATE profiles SET premium_status = 'inactive', premium_expires_at = '', updated_at = ? WHERE uid = ?")
-    .bind(now, uid)
-    .run();
+
+  // Consumable pack: remove exactly the credits this pack granted (floored at
+  // zero, so a refunded-then-rebought pack keeps the new credits' share intact
+  // as best as a simple subtraction can).
+  const credits = plan.consumableCredits || {};
+  const removeLikes = credits.superLikes ?? 0;
+  const removeCompliments = credits.compliments ?? 0;
+  const boostSeconds = (credits.boosts ?? 0) * 24 * 3600;
+
+  if (removeLikes > 0) {
+    const current = Math.max(0, Number(profile.super_likes_remaining ?? 0));
+    details.superLikesRemoved = Math.min(current, removeLikes);
+    await db
+      .prepare("UPDATE profiles SET super_likes_remaining = MAX(0, COALESCE(super_likes_remaining, 0) - ?), updated_at = ? WHERE uid = ?")
+      .bind(removeLikes, now, uid)
+      .run();
+  }
+  if (removeCompliments > 0) {
+    const current = Math.max(0, Number(profile.compliments_remaining ?? 0));
+    details.complimentsRemoved = Math.min(current, removeCompliments);
+    await db
+      .prepare("UPDATE profiles SET compliments_remaining = MAX(0, COALESCE(compliments_remaining, 0) - ?), updated_at = ? WHERE uid = ?")
+      .bind(removeCompliments, now, uid)
+      .run();
+  }
+  if (boostSeconds > 0) {
+    const expiryMs = parseDbTimestamp(profile.boost_expires_at);
+    const remainingSeconds = expiryMs ? Math.max(0, Math.floor((expiryMs - Date.now()) / 1000)) : 0;
+    details.boostSecondsRemoved = Math.min(remainingSeconds, boostSeconds);
+    if (expiryMs && remainingSeconds > boostSeconds) {
+      // Boost outlasts this pack's share: shorten by the pack's hours.
+      await db
+        .prepare("UPDATE profiles SET boost_expires_at = datetime(COALESCE(strftime('%s', boost_expires_at), strftime('%s','now')) - ?, 'unixepoch'), updated_at = ? WHERE uid = ?")
+        .bind(boostSeconds, now, uid)
+        .run();
+    } else {
+      // The boost time came from this pack and nothing else.
+      await db
+        .prepare("UPDATE profiles SET boost_active = 0, boost_expires_at = NULL, updated_at = ? WHERE uid = ?")
+        .bind(now, uid)
+        .run();
+    }
+  }
+  return details;
+}
+
+
+
+/** Admin-facing: issue a Razorpay refund and return the gateway's refund. */
+export async function createRazorpayRefund(
+  paymentId: string,
+  amount: number,
+  notes: Record<string, string>,
+): Promise<{ id: string; status: string }> {
+  if (!isRazorpayConfigured()) {
+    throw new Error("Razorpay server credentials are not configured.");
+  }
+  const refund = (await getRazorpay().payments.refund(paymentId, {
+    amount,
+    notes,
+  })) as { id?: string; status?: string };
+  return { id: refund.id || `rfnd_${Date.now()}`, status: refund.status || "processed" };
+}
+
+/** Admin-facing: Razorpay's own cumulative amount_refunded (the source of
+ * truth for how much is still refundable). Null when the gateway is
+ * unreachable or unconfigured — callers then fall back to the ledger. */
+export async function fetchLiveRefundedTotal(paymentId: string): Promise<number | null> {
+  if (!isRazorpayConfigured()) return null;
+  try {
+    const payment = (await getRazorpay().payments.fetch(paymentId)) as { amount_refunded?: number };
+    return typeof payment.amount_refunded === "number" ? payment.amount_refunded : 0;
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -871,7 +1046,7 @@ export async function handleBillingWebhook(c: AppContext): Promise<Response> {
       return json({ ok: true });
     }
 
-    // Refunds: record a negative ledger row; revoke only a fully refunded subscription.
+    // Refunds: record a negative ledger row; revoke what was purchased.
     if (
       (event.event === "refund.processed" || event.event === "refund.created") &&
       refundEntity?.payment_id
@@ -893,28 +1068,58 @@ export async function handleBillingWebhook(c: AppContext): Promise<Response> {
       const processed = event.event === "refund.processed";
 
       if (payment.uid && payment.planId && payment.order_id && processed) {
+        const refundAmount = Math.abs(refundEntity.amount || 0) || 0;
         try {
           await recordPayment({
             uid: payment.uid,
             orderId: payment.order_id,
             rzpPaymentId: refundEntity.id || `${refundEntity.payment_id}_refund`,
-            amount: -Math.abs(refundEntity.amount || refundedTotal),
+            amount: -refundAmount,
             currency: payment.currency || "INR",
             planId: payment.planId,
             planName: payment.planId,
             status: fullyRefunded ? "refunded" : "partially_refunded",
+            refundOf: refundEntity.payment_id,
           });
         } catch (e) {
           console.error("Refund record error:", e);
         }
-      }
-
-      if (processed && fullyRefunded && plan?.type === "subscription" && payment.uid) {
+        // The original purchase row stops counting as captured revenue the
+        // moment any money goes back — the ledger no longer overstates it.
         try {
-          await deactivatePremium(payment.uid, payment.planId);
+          await getDB()
+            .prepare("UPDATE payments SET status = ? WHERE order_id = ? AND rzp_payment_id = ? AND amount > 0")
+            .bind(fullyRefunded ? "refunded" : "partially_refunded", payment.order_id, refundEntity.payment_id)
+            .run();
         } catch (e) {
-          console.error("Webhook deactivation failed:", e);
-          return err("Deactivation failed", 500);
+          console.error("Refund status flip error:", e);
+        }
+
+        // Claw back what was bought. The `entitlement_revoked` flag on the
+        // original row makes this idempotent across webhook redeliveries and
+        // the admin-initiated refund path, which records its own ledger row
+        // before this webhook ever arrives.
+        const original = await getDB()
+          .prepare("SELECT id, entitlement_revoked FROM payments WHERE order_id = ? AND rzp_payment_id = ? AND amount > 0")
+          .bind(payment.order_id, refundEntity.payment_id)
+          .first<{ id: string; entitlement_revoked: number | null }>();
+        const alreadyRevoked = original ? Number(original.entitlement_revoked) === 1 : false;
+        if (original && !alreadyRevoked) {
+          const isSubscription = plan?.type === "subscription";
+          // Subscriptions: only on a full refund. Consumable packs: any refund.
+          const shouldRevoke = isSubscription ? fullyRefunded : true;
+          if (shouldRevoke) {
+            try {
+              await revokePlanEntitlements(payment.uid, payment.planId);
+              await getDB()
+                .prepare("UPDATE payments SET entitlement_revoked = 1 WHERE id = ?")
+                .bind(original.id)
+                .run();
+            } catch (e) {
+              console.error("Webhook entitlement clawback failed:", e);
+              return err("Entitlement clawback failed", 500);
+            }
+          }
         }
       }
       return json({ ok: true });

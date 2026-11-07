@@ -35,6 +35,7 @@ export const PERMISSION_DEFINITIONS = [
 
   { key: "payments.view", label: "View payments", group: "Operations" },
   { key: "payments.export", label: "Export payments", group: "Operations" },
+  { key: "payments.refund", label: "Refund & revoke purchases", group: "Operations" },
   { key: "email.send", label: "Send broadcasts", group: "Operations" },
   { key: "email.templates", label: "Manage email templates", group: "Operations" },
   { key: "coupons.manage", label: "Manage coupons", group: "Operations" },

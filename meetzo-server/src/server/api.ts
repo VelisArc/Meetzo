@@ -44,6 +44,14 @@ import {
   type EmailTemplate,
   type PermissionKey,
 } from "./adminEcosystem.js";
+import { PLANS_BY_ID } from "../shared/billingPlans.js";
+import {
+  createRazorpayRefund,
+  fetchLiveRefundedTotal,
+  recordPayment,
+  revokePlanEntitlements,
+  type RevocationDetails,
+} from "./billing.js";
 
 // Type helper for Hono context with our env
 type AppContext = Context<{
@@ -134,7 +142,7 @@ const MAX_CHAT_UPLOAD_BYTES = 10_000_000;
  * Parsed `?limit=` / `?offset=` for a listing route.
  *
  * `parseInt("abc")` is NaN, `Math.min/Math.max` propagate NaN, and a NaN bound
- * reaches `LIMIT ?` — better-sqlite3 then throws "datatype mismatch", so a typo
+ * reaches `LIMIT ?` â€” better-sqlite3 then throws "datatype mismatch", so a typo
  * in a URL or a crawler probing `?limit=abc` answered a 500 instead of the list.
  */
 function pageParams(url: URL, defaultLimit: number, maxLimit: number): { limit: number; offset: number } {
@@ -151,7 +159,7 @@ function pageParams(url: URL, defaultLimit: number, maxLimit: number): { limit: 
  *
  * Unmatch and block removed `matches`/`match_participants` but left the message
  * rows behind. Match ids are deterministic (`uidA_uidB`), so unmatching,
- * re-matching and reopening the thread brought the old conversation back — and
+ * re-matching and reopening the thread brought the old conversation back â€” and
  * the still-connected sockets kept serving it from their cache.
  */
 async function purgeChatThreads(matchIds: string[]): Promise<void> {
@@ -170,8 +178,8 @@ async function purgeChatThreads(matchIds: string[]): Promise<void> {
 }
 
 /**
- * `profiles` has no country column — location is stored as "City, Country" (or
- * a bare country, which is all the validator accepts) — yet both clients read
+ * `profiles` has no country column â€” location is stored as "City, Country" (or
+ * a bare country, which is all the validator accepts) â€” yet both clients read
  * `profile.country` to seed the FilterSheet "Nearby" mode. Without this the
  * field was always undefined and every user's nearby search silently fell back
  * to the caller's hardcoded default country.
@@ -187,7 +195,7 @@ function countryFromLocation(location: unknown): string {
 /**
  * Maps a raw D1/SQLite profile row to the client's `UserProfile` shape.
  * Sensitive contact/credential columns are only exposed to the owner (or a
- * console admin) — other users get the public profile only, so an unauthenticated
+ * console admin) â€” other users get the public profile only, so an unauthenticated
  * share link can never leak email, push tokens, Telegram link or moderation state.
  */
 function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
@@ -297,11 +305,11 @@ interface QuotaRow {
  * in the paying user's disfavour:
  *   * the free-tier branch refilled Super Likes on EVERY profile read, with no
  *     seven-day window at all, so a free account effectively had unlimited
- *     Super Likes — while the deck and the plan copy say Super Likes are paid;
+ *     Super Likes â€” while the deck and the plan copy say Super Likes are paid;
  *   * every reset required an existing timestamp, so a profile whose
  *     `daily_likes_reset` was still NULL (any account that had never burned a
- *     day of likes) could never refill, and Premium — whose top-up lived inside
- *     the `!premium` branch — never received the 5 weekly Super Likes it buys.
+ *     day of likes) could never refill, and Premium â€” whose top-up lived inside
+ *     the `!premium` branch â€” never received the 5 weekly Super Likes it buys.
  */
 async function ensureQuotaResets(db: ReturnType<typeof getDB>, uid: string): Promise<void> {
   const row = await db.prepare(
@@ -341,7 +349,7 @@ async function ensureQuotaResets(db: ReturnType<typeof getDB>, uid: string): Pro
     // Refill to the free floor without confiscating paid extras: referral
     // bonuses and pack credits sit in the same balance, and the old plain
     // assignment wiped them every morning. The 99999 marker is Premium's
-    // "unlimited" sentinel — if Premium has lapsed, reset it to the free
+    // "unlimited" sentinel â€” if Premium has lapsed, reset it to the free
     // allowance instead of leaving an unlimited free tier behind.
     await db.prepare(
       `UPDATE profiles
@@ -375,7 +383,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     if (!auth) {
       if (!targetUid) return err("Unauthorized", 401, origin);
       // Reachable without a session on purpose: this is what a shared profile
-      // link looks like before anybody signs in. Two things keep it honest — the
+      // link looks like before anybody signs in. Two things keep it honest â€” the
       // query only returns a clear, non-incognito row, and the answer goes
       // through the public shape, so no credential, quota, plan or contact column
       // can leave the process. There is no uid to count against, so the ceiling
@@ -529,7 +537,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
         if (typeof v !== "string") continue;
         const value = v.trim().slice(0, 120);
         // Accept both a bare country and the "City, Country" form the
-        // onboarding/profile pages write — the old check only allowed the
+        // onboarding/profile pages write â€” the old check only allowed the
         // exact country name, so every city-qualified location was dropped.
         const country = value.includes(",")
           ? value.slice(value.lastIndexOf(",") + 1).trim()
@@ -541,7 +549,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       }
 
       // Verification state is admin-owned. The owner may only push their own
-      // account into the review queue after uploading a selfie — granting or
+      // account into the review queue after uploading a selfie â€” granting or
       // clearing the badge has to stay with /api/admin moderation, otherwise
       // anyone could self-verify by POSTing `verified: "verified"`.
       if (sk === "verified") {
@@ -624,7 +632,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
 
 /**
  * Public origin for stored media. `PUBLIC_API_URL` is the API origin itself,
- * so the origin has to be parsed out of it — a previous `replace("/api", "")`
+ * so the origin has to be parsed out of it â€” a previous `replace("/api", "")`
  * cut the characters out of the *hostname* instead and produced
  * `https:.meetzo.online/photos/...`, a URL browsers treat as relative, so every
  * uploaded photo 404'd against the web app's own origin.
@@ -644,8 +652,8 @@ export function photoUrlFor(key: string): string {
 /**
  * Storage key behind a photo URL (or a bare key).
  *
- * Profiles store absolute URLs (`…/photos/<uid>/<file>`), so stripping the file
- * name alone pointed at `<photosDir>/<file>` — a path that never exists. Account
+ * Profiles store absolute URLs (`â€¦/photos/<uid>/<file>`), so stripping the file
+ * name alone pointed at `<photosDir>/<file>` â€” a path that never exists. Account
  * deletion therefore left every image of a deleted user on disk.
  */
 export function photoKeyFromRef(ref: string): string {
@@ -732,12 +740,12 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// /photos/<key> — public read of stored media
+// /photos/<key> â€” public read of stored media
 // ---------------------------------------------------------------------------
 /**
  * Serves the files whose URLs `photoUrlFor()` hands to clients. The previous
  * `serveStatic({ root: config.photosDir })` resolved `<photosDir>/photos/<key>`
- * — one directory too deep — so every photo 404'd even though the bytes were on
+ * â€” one directory too deep â€” so every photo 404'd even though the bytes were on
  * disk. Keys go through the bucket adapter, which rejects `..` and absolute
  * paths, so nothing outside the photo root can be read.
  */
@@ -795,7 +803,7 @@ export async function handleChatUpload(c: AppContext): Promise<Response> {
   const photos = getPhotos();
 
   // `formData()` throws when the body is JSON/base64 rather than multipart, and
-  // the old catch-all turned that into a 500 "Upload failed" — the clients had
+  // the old catch-all turned that into a 500 "Upload failed" â€” the clients had
   // no way to tell a malformed request from a broken bucket.
   const contentType = c.req.header("content-type") || "";
   if (!contentType.includes("multipart/form-data")) {
@@ -899,7 +907,7 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   const params: unknown[] = [uid];
 
   // A profile is not active until every onboarding step has written its field,
-  // so an incomplete account must never be suggested — that is the same test
+  // so an incomplete account must never be suggested â€” that is the same test
   // the clients apply before they stop showing the onboarding modal
   // (AuthProvider: name, age, gender, location and at least one photo). The
   // photo-less row in particular used to be reachable through a "With photos"
@@ -953,7 +961,7 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   }
 
   // Height is nullable, so both ends are only applied when the caller sent
-  // them — the sheet sends them only once the range is narrower than "any".
+  // them â€” the sheet sends them only once the range is narrower than "any".
   const clampHeight = (value: number): number => Math.min(250, Math.max(100, Math.round(value)));
   const heightMin = num("heightMin");
   const heightMax = num("heightMax");
@@ -968,7 +976,7 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
     params.push(clampHeight(heightMax));
   }
 
-  // Interests are a JSON array of labels ("Travel", "Music", …). Exact
+  // Interests are a JSON array of labels ("Travel", "Music", â€¦). Exact
   // membership is asked of json_each rather than LIKE, so a label containing
   // % or _ cannot widen the match.
   const interestTags = (url.searchParams.get("interests") || "")
@@ -1068,7 +1076,7 @@ function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
 }
 
 // ---------------------------------------------------------------------------
-// Ranking: retrieve → rerank.
+// Ranking: retrieve â†’ rerank.
 //
 // SQL still owns the hard filters (gender, age, country, distance, already
 // swiped, blocked, incognito, moderation) because those are rules. What it no
@@ -1170,7 +1178,7 @@ async function loadPoolSwipeCount(): Promise<number> {
  * Scores the filtered window for one viewer.
  *
  * Returns the ranked list plus the blend factor and pool size, which the
- * handlers publish as `X-Discover-Rank` — the only way to see, from outside a
+ * handlers publish as `X-Discover-Rank` â€” the only way to see, from outside a
  * request, whether the model is actually driving the deck or still being
  * blended down to recency because the pool has no signal.
  */
@@ -1204,8 +1212,8 @@ async function buildRankedPool(
     });
   }
 
-  // Each input is optional in the worst case. A missing profile_stats table —
-  // migration not applied yet, or a read that fails — must degrade the deck to
+  // Each input is optional in the worst case. A missing profile_stats table â€”
+  // migration not applied yet, or a read that fails â€” must degrade the deck to
   // neutral priors, not turn every discovery request into a 500. The old
   // ordering is still recoverable from the data floor, which is exactly what
   // alpha = 0 produces.
@@ -1227,7 +1235,7 @@ async function buildRankedPool(
     );
   }
 
-  // No viewer row means no model input at all — the deck is empty anyway, so
+  // No viewer row means no model input at all â€” the deck is empty anyway, so
   // the neutral shape is only a guard against a profile deleted mid-request.
   const viewerProfile: ViewerProfile = viewer || {
     uid, age: null, latitude: me.latitude, longitude: me.longitude, bio: "",
@@ -1306,7 +1314,7 @@ export async function handleDailyPicks(c: AppContext): Promise<Response> {
   const { ranked, alpha, pool } = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
 
   // Liked-me pinning and the reserved boost slots are the ranker's job now, so
-  // the daily slate is simply the head of the same list — the two surfaces
+  // the daily slate is simply the head of the same list â€” the two surfaces
   // cannot disagree about who a viewer should see first. This also closes a
   // hole the old version had: daily-picks built its SQL from the same filter
   // conditions but never applied the `maxDistanceKm` bound in JS, so a viewer
@@ -1374,7 +1382,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
   const spendsQuota = isSuperLike ? !alreadySuperLiked : (action === "like" && !alreadyLiked);
 
   // Refill allowances for the window that elapsed, then spend atomically.
-  // The old code read the balance, wrote the swipe, then decremented — ten
+  // The old code read the balance, wrote the swipe, then decremented â€” ten
   // parallel requests all saw the same last like and all succeeded. A
   // conditional UPDATE is the only claim that cannot be raced.
   let quota: QuotaRow | undefined;
@@ -1388,7 +1396,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     ).bind(auth.uid).first<QuotaRow>();
 
     const premium = isPremiumActive(quota);
-    // Super Likes are finite on every tier — Premium buys five a week, it does
+    // Super Likes are finite on every tier â€” Premium buys five a week, it does
     // not make them unlimited. Only the daily like balance is unlimited, and
     // that is the `likes_remaining = 99999` marker Premium carries.
     //
@@ -1564,7 +1572,7 @@ export async function handleCompliment(c: AppContext): Promise<Response> {
     VALUES (?, ?, ?, ?, ?)
   `).bind(id, auth.uid, targetUid, message, nowIso()).run();
 
-  // A compliment is its own quota'd gesture — it does not spend a like, so no
+  // A compliment is its own quota'd gesture â€” it does not spend a like, so no
   // match can result. The clients read these keys unconditionally.
   return c.json({
     ok: true,
@@ -1841,7 +1849,7 @@ export async function handleLikes(c: AppContext): Promise<Response> {
     // The Activity list is an action queue (Pass / Match buttons), so a like
     // must leave it once it has been answered. It used to never leave: a
     // mutual like created the match, yet the card kept offering "Match"
-    // forever — and reappeared after every reload because the server kept
+    // forever â€” and reappeared after every reload because the server kept
     // returning the row.
     const [swiped, matched] = await Promise.all([
       db.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ?").bind(auth.uid).all<{ target_uid: string }>(),
@@ -1856,7 +1864,7 @@ export async function handleLikes(c: AppContext): Promise<Response> {
           for (const uid of pair) if (typeof uid === "string" && uid !== auth.uid) answered.add(uid);
         }
       } catch {
-        /* legacy row shape — ignore */
+        /* legacy row shape â€” ignore */
       }
     }
 
@@ -2080,7 +2088,7 @@ export async function handleExport(c: AppContext): Promise<Response> {
   const loginLogs = await db.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC").bind(auth.uid).all();
   const trackedEvents = await db.prepare("SELECT name, page, locale, data, created_at FROM events WHERE uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid).all();
 
-  // There is no separate `photos` table — gallery images live in profiles.photos.
+  // There is no separate `photos` table â€” gallery images live in profiles.photos.
   const data = {
     profile,
     matches: matches.results,
@@ -2162,7 +2170,7 @@ export async function handleEvents(c: AppContext): Promise<Response> {
  * Refines the device label of the login that was just recorded.
  *
  * The row itself is inserted by `recordLogin` when the session is minted, so a
- * client that knows its own make ("Android 15 · Meetzo 2.24.0") can pass it
+ * client that knows its own make ("Android 15 Â· Meetzo 2.24.0") can pass it
  * here; it no longer creates the history. The endpoint used to be the only
  * writer, called from a Next.js route that cannot run on the Cloudflare Pages
  * export, which is why `login_logs` sat at zero rows while the security tab and
@@ -2197,7 +2205,7 @@ export async function handleFeedback(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
   const origin = c.req.header("origin");
   // Feedback can be anonymous (the `feedback.uid` column is NOT NULL, so use a
-  // sentinel instead of null — this previously made every anonymous submit 500).
+  // sentinel instead of null â€” this previously made every anonymous submit 500).
   const body = await c.req.json().catch(() => ({})) as {
     subject?: string;
     message?: string;
@@ -2229,7 +2237,7 @@ export async function handleFeedback(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// /api/account (DELETE) — permanent account + data erasure
+// /api/account (DELETE) â€” permanent account + data erasure
 // ---------------------------------------------------------------------------
 export async function handleAccountDelete(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
@@ -2263,7 +2271,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
   }
 
   // Everything this account ever uploaded lives under its own key prefixes, so
-  // erase the objects (not just the DB pointers) — chat media included.
+  // erase the objects (not just the DB pointers) â€” chat media included.
   const storage = getPhotos();
   const keys = new Set(photos.map(photoKeyFromRef).filter(Boolean));
   for (const prefix of [`${auth.uid}/`, `chat/${auth.uid}/`]) {
@@ -2371,7 +2379,7 @@ async function requireAdmin(c: AppContext): Promise<{ uid: string; role: string 
 /**
  * Moderation rights. Migration 0017 defines `manager` as the moderation role
  * ("manager = moderation"), so a granted manager must be able to act on reports,
- * appeals and user status — only viewers are read-only. Team management stays
+ * appeals and user status â€” only viewers are read-only. Team management stays
  * admin/owner-only via its own check in handleAdminTeam.
  */
 function canManage(role: string): boolean {
@@ -2427,7 +2435,7 @@ export async function handleAdminStats(c: AppContext): Promise<Response> {
     db.prepare("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'"),
     db.prepare("SELECT COUNT(*) AS c FROM feedback"),
     db.prepare("SELECT COUNT(*) AS c FROM swipes WHERE datetime(created_at) >= datetime('now', '-1 day')"),
-    db.prepare("SELECT COALESCE(SUM(amount), 0) AS c FROM payments WHERE status = 'captured'"),
+    db.prepare("SELECT COALESCE(SUM(CASE WHEN (status IN ('captured','partially_refunded','refunded') AND amount > 0) OR amount < 0 THEN amount ELSE 0 END), 0) AS c FROM payments WHERE status IN ('captured','partially_refunded','refunded') OR amount < 0"),
   ]);
 
   const n = (i: number): number => Number(counts[i].results?.[0]?.c ?? 0);
@@ -2543,7 +2551,7 @@ export async function handleAdminAnalytics(c: AppContext): Promise<Response> {
     count("SELECT COUNT(*) AS c FROM profile_views WHERE datetime(viewed_at) >= datetime('now', '-7 day')"),
     count("SELECT COUNT(*) AS c FROM compliments"),
     count("SELECT COUNT(*) AS c FROM reports"),
-    count("SELECT COALESCE(SUM(amount), 0) AS c FROM payments WHERE status = 'captured'"),
+    count("SELECT COALESCE(SUM(CASE WHEN (status IN ('captured','partially_refunded','refunded') AND amount > 0) OR amount < 0 THEN amount ELSE 0 END), 0) AS c FROM payments WHERE status IN ('captured','partially_refunded','refunded') OR amount < 0"),
     count("SELECT COUNT(*) AS c FROM messages"),
   ]);
 
@@ -2786,23 +2794,53 @@ export async function handleAdminPayments(c: AppContext): Promise<Response> {
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
 
   const db = getDB();
-  const [totals, month, filtered, rows] = await Promise.all([
+  const [totals, month, filtered, rows, refundAgg, refundTotals] = await Promise.all([
     db.prepare(`
-      SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s
-      FROM payments WHERE status = 'captured'
+      SELECT COUNT(*) AS c,
+             COALESCE(SUM(CASE WHEN (status IN ('captured', 'partially_refunded', 'refunded') AND amount > 0) OR amount < 0 THEN amount ELSE 0 END), 0) AS s
+      FROM payments
+      WHERE status IN ('captured', 'partially_refunded', 'refunded') OR amount < 0
     `).first<{ c: number; s: number }>(),
     db.prepare(`
-      SELECT COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s
-      FROM payments WHERE status = 'captured' AND datetime(created_at) >= datetime(?, 'start of month')
+      SELECT COUNT(*) AS c,
+             COALESCE(SUM(CASE WHEN (status IN ('captured', 'partially_refunded', 'refunded') AND amount > 0) OR amount < 0 THEN amount ELSE 0 END), 0) AS s
+      FROM payments
+      WHERE datetime(created_at) >= datetime(?, 'start of month')
+        AND (status IN ('captured', 'partially_refunded', 'refunded') OR amount < 0)
     `).bind(nowIso()).first<{ c: number; s: number }>(),
     db.prepare(`
-      SELECT COUNT(*) AS c, COALESCE(SUM(CASE WHEN status = 'captured' THEN amount ELSE 0 END), 0) AS s
+      SELECT COUNT(*) AS c, COALESCE(SUM(CASE WHEN (status IN ('captured', 'partially_refunded', 'refunded') AND amount > 0) OR amount < 0 THEN amount ELSE 0 END), 0) AS s
       FROM payments ${whereSql}
     `).bind(...params).first<{ c: number; s: number }>(),
     db.prepare(`
       SELECT * FROM payments ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?
     `).bind(...params, limit, offset).all(),
+    // How much each original charge has been refunded (sum of negative rows
+    // pointing back at it). The console shows it next to every payment so an
+    // admin can see a â‚¹0-remaining refund before issuing another one.
+    db.prepare(`
+      SELECT refund_of, COALESCE(-SUM(amount), 0) AS s
+      FROM payments
+      WHERE refund_of IS NOT NULL AND refund_of <> ''
+      GROUP BY refund_of
+    `).all<{ refund_of: string; s: number }>(),
+    db.prepare(`
+      SELECT COUNT(*) AS c, COALESCE(-SUM(amount), 0) AS s
+      FROM payments WHERE amount < 0
+    `).first<{ c: number; s: number }>(),
   ]);
+
+  const refundedByOriginal = new Map<string, number>(
+    (refundAgg.results || []).map((entry) => [String(entry.refund_of), Number(entry.s) || 0]),
+  );
+  const withRefunds = (rows.results || []).map((row) => {
+    const record = row as Record<string, unknown>;
+    const originalId = String(record.rzp_payment_id || "");
+    return {
+      ...record,
+      refundedAmount: originalId ? refundedByOriginal.get(originalId) ?? 0 : 0,
+    };
+  });
 
   return c.json({
     totalRevenue: Number(totals?.s ?? 0),
@@ -2811,8 +2849,235 @@ export async function handleAdminPayments(c: AppContext): Promise<Response> {
     monthPayments: Number(month?.c ?? 0),
     filteredRevenue: Number(filtered?.s ?? 0),
     filteredCount: Number(filtered?.c ?? 0),
-    recent: rows.results || [],
+    refundCount: Number(refundTotals?.c ?? 0),
+    refundedTotal: Number(refundTotals?.s ?? 0),
+    recent: withRefunds,
   }, 200, corsHeaders(origin));
+}
+
+function describeRevocation(details: RevocationDetails): string {
+  if (details.skipped) return `clawback skipped (${details.skipped})`;
+  const parts: string[] = [];
+  if (details.subscriptionRevoked) parts.push("subscription reset to free");
+  if (details.superLikesRemoved > 0) parts.push(`superLikes-${details.superLikesRemoved}`);
+  if (details.complimentsRemoved > 0) parts.push(`compliments-${details.complimentsRemoved}`);
+  if (details.boostSecondsRemoved >= 3600) parts.push(`boost-${Math.round(details.boostSecondsRemoved / 3600)}h`);
+  else if (details.boostSecondsRemoved > 0) parts.push("boost cleared");
+  return parts.length > 0 ? `revoked: ${parts.join(", ")}` : "nothing to revoke";
+}
+
+interface AdminPaymentRow {
+  id: string;
+  uid: string;
+  order_id?: string | null;
+  rzp_payment_id?: string | null;
+  amount: number;
+  currency?: string | null;
+  plan_id?: string | null;
+  plan_name?: string | null;
+  status: string;
+  provider?: string | null;
+  refund_reason?: string | null;
+  entitlement_revoked?: number | null;
+}
+
+// /api/admin/payments/refund (POST) â€” issue a refund through Razorpay and
+// take back what the purchase granted. Money out and access back, one action.
+export async function handleAdminPaymentRefund(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requirePermission(c, "payments.refund");
+  if (result instanceof Response) return result;
+
+  const body = await c.req.json().catch(() => ({})) as {
+    paymentRowId?: string;
+    amount?: number;
+    reason?: string;
+    revoke?: "auto" | "always" | "never";
+  };
+  const rowId = typeof body.paymentRowId === "string" ? body.paymentRowId.trim() : "";
+  if (!rowId) return c.json({ error: "paymentRowId required" }, 400, corsHeaders(origin));
+
+  const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+  const revokeMode = body.revoke === "always" || body.revoke === "never" ? body.revoke : "auto";
+
+  const db = getDB();
+  const row = await db.prepare("SELECT * FROM payments WHERE id = ?").bind(rowId).first<AdminPaymentRow>();
+  if (!row) return c.json({ error: "Payment not found." }, 404, corsHeaders(origin));
+
+  const rowAmount = Number(row.amount ?? 0);
+  if (!(rowAmount > 0)) {
+    return c.json({ error: "This row is a refund entry. Refunds must target the original charge." }, 400, corsHeaders(origin));
+  }
+  const orderId = String(row.order_id || "");
+  const rzpPaymentId = String(row.rzp_payment_id || "");
+  if (!orderId || !rzpPaymentId) {
+    return c.json({ error: "Payment has no provider reference." }, 400, corsHeaders(origin));
+  }
+  const provider = String(row.provider || "razorpay");
+  if (provider !== "razorpay") {
+    return c.json({
+      error: `This is a ${provider} payment: issue the refund in the ${provider === "payu" ? "PayU" : "store"} dashboard, then use â€œRevoke purchaseâ€ here to take the access back.`,
+    }, 400, corsHeaders(origin));
+  }
+
+  // How much has already gone back? Prefer Razorpay (the source of truth)
+  // and never let it read below our own ledger rows.
+  const ledgerRow = await db
+    .prepare("SELECT COALESCE(-SUM(amount), 0) AS s FROM payments WHERE refund_of = ?")
+    .bind(rzpPaymentId)
+    .first<{ s: number }>();
+  const ledgerRefunded = Number(ledgerRow?.s ?? 0);
+  const liveRefunded = await fetchLiveRefundedTotal(rzpPaymentId);
+  const alreadyRefunded = Math.max(ledgerRefunded, liveRefunded ?? 0);
+  const remaining = Math.max(0, rowAmount - alreadyRefunded);
+  if (remaining <= 0) {
+    return c.json({ error: "This payment is already fully refunded." }, 400, corsHeaders(origin));
+  }
+
+  const requested = typeof body.amount === "number" && Number.isFinite(body.amount)
+    ? Math.floor(body.amount)
+    : remaining;
+  if (requested <= 0 || requested > remaining) {
+    return c.json({ error: `Amount must be between 1 and ${remaining} paise (â‚¹${(remaining / 100).toFixed(2)} remaining).` }, 400, corsHeaders(origin));
+  }
+
+  let refund: { id: string; status: string };
+  try {
+    refund = await createRazorpayRefund(rzpPaymentId, requested, {
+      order_id: orderId,
+      plan_id: String(row.plan_id || ""),
+      reason: reason || "admin_refund",
+      admin_uid: result.uid,
+    });
+  } catch (e) {
+    const gateway = e as { error?: { description?: string }; message?: string };
+    const detail = gateway?.error?.description || gateway?.message || "unknown gateway error";
+    return c.json({ error: `Razorpay refund failed: ${detail}` }, 502, corsHeaders(origin));
+  }
+
+  const planId = String(row.plan_id || "");
+  const newTotal = alreadyRefunded + requested;
+  const fullyRefunded = newTotal >= rowAmount;
+  const alreadyRevoked = Number(row.entitlement_revoked) === 1;
+
+  try {
+    await recordPayment({
+      uid: String(row.uid),
+      orderId,
+      rzpPaymentId: refund.id,
+      amount: -requested,
+      currency: String(row.currency || "INR"),
+      planId,
+      planName: String(row.plan_name || planId),
+      status: fullyRefunded ? "refunded" : "partially_refunded",
+      provider: "razorpay",
+      refundOf: rzpPaymentId,
+      refundReason: reason || null,
+    });
+  } catch (e) {
+    console.error("[admin] refund ledger write failed:", e instanceof Error ? e.message : e);
+  }
+  // The charge stops counting as captured once money goes back.
+  await db.prepare("UPDATE payments SET status = ? WHERE id = ?")
+    .bind(fullyRefunded ? "refunded" : "partially_refunded", row.id)
+    .run();
+
+  // Claw back the purchase. Subscriptions only on a FULL refund (or when the
+  // admin forces it); consumable packs for any refund. The entitlement_revoked
+  // flag on the original row keeps this action â€” and the webhook it triggers â€”
+  // from ever taking the same credits twice.
+  const plan = planId ? PLANS_BY_ID[planId] : undefined;
+  const isSubscription = plan?.type === "subscription";
+  let revocation: RevocationDetails | null = null;
+  if (!alreadyRevoked && plan && revokeMode !== "never") {
+    const shouldRevoke = revokeMode === "always" || (isSubscription ? fullyRefunded : true);
+    if (shouldRevoke) {
+      revocation = await revokePlanEntitlements(String(row.uid), planId, {
+        force: revokeMode === "always",
+      });
+      await db.prepare("UPDATE payments SET entitlement_revoked = 1 WHERE id = ?").bind(row.id).run();
+    }
+  }
+
+  const revokedSummary = revocation ? describeRevocation(revocation) : alreadyRevoked ? "already revoked" : "kept (partial subscription refund)";
+  const entitlementRevoked = alreadyRevoked || (revocation
+    ? revocation.subscriptionRevoked
+      || revocation.superLikesRemoved > 0
+      || revocation.complimentsRemoved > 0
+      || revocation.boostSecondsRemoved > 0
+    : false);
+
+  await recordAudit(db, {
+    actorUid: result.uid,
+    actorRole: result.role,
+    action: "payment.refund",
+    targetType: "payment",
+    targetId: row.id,
+    detail: `Refunded ${requested} paise (${fullyRefunded ? "full" : "partial"}, total ${newTotal}/${rowAmount}) for ${planId || "unknown plan"} Â· uid ${row.uid}${reason ? ` Â· ${reason}` : ""} Â· ${revokedSummary}`,
+  });
+
+  return c.json({
+    ok: true,
+    refundId: refund.id,
+    refundStatus: refund.status,
+    refundedAmount: requested,
+    refundedTotal: newTotal,
+    remainingRefundable: Math.max(0, rowAmount - newTotal),
+    fullyRefunded,
+    revoked: revocation,
+    revokedSummary: revokedSummary,
+    entitlementRevoked,
+  }, 200, corsHeaders(origin));
+}
+
+// /api/admin/payments/revoke (POST) â€” take back a purchase without moving
+// money (e.g. the refund was issued in the Razorpay/PayU dashboard, by the
+// store, via a chargeback, or the purchase was granted by mistake).
+export async function handleAdminPaymentRevoke(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requirePermission(c, "payments.refund");
+  if (result instanceof Response) return result;
+
+  const body = await c.req.json().catch(() => ({})) as { paymentRowId?: string; force?: boolean };
+  const rowId = typeof body.paymentRowId === "string" ? body.paymentRowId.trim() : "";
+  if (!rowId) return c.json({ error: "paymentRowId required" }, 400, corsHeaders(origin));
+
+  const db = getDB();
+  const row = await db.prepare("SELECT * FROM payments WHERE id = ?").bind(rowId).first<AdminPaymentRow>();
+  if (!row) return c.json({ error: "Payment not found." }, 404, corsHeaders(origin));
+  if (!(Number(row.amount ?? 0) > 0)) {
+    return c.json({ error: "This row is a refund entry; there is no purchase to revoke." }, 400, corsHeaders(origin));
+  }
+  const planId = String(row.plan_id || "");
+  if (!planId || !PLANS_BY_ID[planId]) {
+    return c.json({ error: "This purchase has no known plan, so there is nothing tracked to take back." }, 400, corsHeaders(origin));
+  }
+  if (Number(row.entitlement_revoked) === 1) {
+    return c.json({ ok: true, alreadyRevoked: true, revoked: null, revokedSummary: "already revoked", entitlementRevoked: true }, 200, corsHeaders(origin));
+  }
+
+  const revocation = await revokePlanEntitlements(String(row.uid), planId, {
+    force: body.force === true,
+  });
+  const didWork = revocation.subscriptionRevoked
+    || revocation.superLikesRemoved > 0
+    || revocation.complimentsRemoved > 0
+    || revocation.boostSecondsRemoved > 0;
+  if (didWork) {
+    await db.prepare("UPDATE payments SET entitlement_revoked = 1 WHERE id = ?").bind(row.id).run();
+  }
+
+  const revokedSummary = describeRevocation(revocation);
+  await recordAudit(db, {
+    actorUid: result.uid,
+    actorRole: result.role,
+    action: "payment.revoke",
+    targetType: "payment",
+    targetId: row.id,
+    detail: `Revoked purchase ${planId} for uid ${row.uid}${body.force === true ? " (forced)" : ""} Â· ${revokedSummary}`,
+  });
+
+  return c.json({ ok: true, revoked: revocation, revokedSummary, entitlementRevoked: didWork }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminReports(c: AppContext): Promise<Response> {
@@ -2950,7 +3215,7 @@ export async function handleAdminReportUpdate(c: AppContext): Promise<Response> 
     action: "report.status",
     targetType: "report",
     targetId: id,
-    detail: `Report #${id} → ${status}`,
+    detail: `Report #${id} â†’ ${status}`,
   });
 
   return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -3005,7 +3270,7 @@ export async function handleAdminUserUpdate(c: AppContext): Promise<Response> {
     targetId: uid,
     detail: [body.moderationStatus ? `moderation=${body.moderationStatus}` : "", body.verified ? `verified=${body.verified}` : ""]
       .filter(Boolean)
-      .join(" · "),
+      .join(" Â· "),
   });
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
@@ -3056,7 +3321,7 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
     `).bind(uid, role, body.email ?? null, result.uid, nowIso(), nowIso()).run();
     await recordAudit(db, {
       actorUid: result.uid, actorRole: result.role, action: "team.grant",
-      targetType: "admin_role", targetId: uid, detail: `role=${role}${body.email ? ` · ${body.email}` : ""}`,
+      targetType: "admin_role", targetId: uid, detail: `role=${role}${body.email ? ` Â· ${body.email}` : ""}`,
     });
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
@@ -3113,7 +3378,7 @@ export async function handleAdminAppealUpdate(c: AppContext): Promise<Response> 
     action: "appeal.update",
     targetType: "appeal",
     targetId: id,
-    detail: `${status}${body.action ? ` · ${body.action}` : ""}${body.adminReply ? " · reply sent" : ""}`,
+    detail: `${status}${body.action ? ` Â· ${body.action}` : ""}${body.adminReply ? " Â· reply sent" : ""}`,
   });
 
   return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -3142,7 +3407,7 @@ export async function handleAdminFeedbackUpdate(c: AppContext): Promise<Response
     action: "feedback.update",
     targetType: "feedback",
     targetId: id,
-    detail: `${status}${body.adminReply ? " · reply sent" : ""}`,
+    detail: `${status}${body.adminReply ? " Â· reply sent" : ""}`,
   });
 
   return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -3192,7 +3457,7 @@ export async function handleAdminIntegrations(c: AppContext): Promise<Response> 
     { id: "revenuecat", name: "RevenueCat webhook", connected: Boolean(process.env.REVENUECAT_WEBHOOK_SECRET), detail: "Play Store / App Store billing" },
     { id: "telegram_webhook", name: "Telegram webhook", connected: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET), detail: "bot updates" },
     { id: "push", name: "Web Push (VAPID)", connected: Boolean(process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY && process.env.WEB_PUSH_PRIVATE_KEY), detail: process.env.VAPID_SUBJECT || "browser notifications" },
-    { id: "chat", name: "Chat WebSocket", connected: Boolean(chat?.ok), detail: chat?.ok ? `${chat.sockets ?? 0} live sockets · ${chat.onlineUsers ?? 0} online` : "unreachable" },
+    { id: "chat", name: "Chat WebSocket", connected: Boolean(chat?.ok), detail: chat?.ok ? `${chat.sockets ?? 0} live sockets Â· ${chat.onlineUsers ?? 0} online` : "unreachable" },
   ];
 
   return c.json({
@@ -3268,7 +3533,7 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
   const logo = branding.logoUrl
     ? `<img src="${escapeHtml(branding.logoUrl)}" alt="${escapeHtml(branding.productName)}" style="max-height:44px;margin:0 0 16px" />`
     : "";
-  const footer = branding.emailFooter || `— ${branding.productName} Team`;
+  const footer = branding.emailFooter || `â€” ${branding.productName} Team`;
   const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 
   // Resolve {{variables}} per recipient. Templates are written once; the name,
@@ -3350,7 +3615,7 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
     action: "email.broadcast",
     targetType: "broadcast",
     targetId: null,
-    detail: `“${subject}” → ${totalSent}/${emails.length} delivered`,
+    detail: `â€œ${subject}â€ â†’ ${totalSent}/${emails.length} delivered`,
   });
 
   return c.json({
@@ -3394,7 +3659,7 @@ export async function handleAdminEmailLog(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// Admin ecosystem — overview, rich member list, settings, permissions,
+// Admin ecosystem â€” overview, rich member list, settings, permissions,
 // templates, audit and coupons.
 // ---------------------------------------------------------------------------
 
@@ -3418,8 +3683,8 @@ export async function handleAdminOverview(c: AppContext): Promise<Response> {
     db.prepare("SELECT COUNT(*) AS c FROM profiles WHERE moderation_status = 'banned'"),
     db.prepare("SELECT COUNT(*) AS c FROM matches"),
     db.prepare("SELECT COUNT(*) AS c FROM messages"),
-    db.prepare("SELECT COALESCE(SUM(amount), 0) AS c FROM payments WHERE status = 'captured' AND datetime(created_at) >= datetime('now', '-1 day')"),
-    db.prepare("SELECT COALESCE(SUM(amount), 0) AS c FROM payments WHERE status = 'captured' AND datetime(created_at) >= datetime(?, 'start of month')").bind(nowIso()),
+    db.prepare("SELECT COALESCE(SUM(CASE WHEN (status IN ('captured','partially_refunded','refunded') AND amount > 0) OR amount < 0 THEN amount ELSE 0 END), 0) AS c FROM payments WHERE (status IN ('captured','partially_refunded','refunded') OR amount < 0) AND datetime(created_at) >= datetime('now', '-1 day')"),
+    db.prepare("SELECT COALESCE(SUM(CASE WHEN (status IN ('captured','partially_refunded','refunded') AND amount > 0) OR amount < 0 THEN amount ELSE 0 END), 0) AS c FROM payments WHERE (status IN ('captured','partially_refunded','refunded') OR amount < 0) AND datetime(created_at) >= datetime(?, 'start of month')").bind(nowIso()),
     db.prepare("SELECT COUNT(*) AS c FROM reports WHERE status = 'open'"),
     db.prepare("SELECT COUNT(*) AS c FROM appeals WHERE status = 'open'"),
     db.prepare("SELECT COUNT(*) AS c FROM feedback WHERE status = 'open'"),
@@ -3894,7 +4159,7 @@ export async function handleAdminAudit(c: AppContext): Promise<Response> {
 function sanitizeCouponInput(input: Partial<AdminCoupon>): { ok: boolean; coupon?: AdminCoupon; error?: string } {
   const code = String(input.code || "").trim().toUpperCase();
   if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
-    return { ok: false, error: "Code must be 3–32 characters: A–Z, 0–9, _ or -" };
+    return { ok: false, error: "Code must be 3â€“32 characters: Aâ€“Z, 0â€“9, _ or -" };
   }
   const discountPercent = Math.round(Number(input.discountPercent));
   if (!Number.isFinite(discountPercent) || discountPercent < 1 || discountPercent > 100) {
@@ -3985,7 +4250,7 @@ export async function handleAdminCoupons(c: AppContext): Promise<Response> {
     ).run();
     await recordAudit(db, {
       actorUid: guard.uid, actorRole: guard.role, action: "coupon.update",
-      targetType: "coupon", targetId: coupon.code, detail: `${coupon.discountPercent}% off · ${coupon.active ? "active" : "paused"}`,
+      targetType: "coupon", targetId: coupon.code, detail: `${coupon.discountPercent}% off Â· ${coupon.active ? "active" : "paused"}`,
     });
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
@@ -4033,8 +4298,8 @@ export async function handlePublicConfig(c: AppContext): Promise<Response> {
 }
 
 /**
- * GET /api/admin/referrals — who invited whom, with the signals that decided
- * it. PATCH /api/admin/referrals/:id — approve or reject an invite held for
+ * GET /api/admin/referrals â€” who invited whom, with the signals that decided
+ * it. PATCH /api/admin/referrals/:id â€” approve or reject an invite held for
  * review. The audit log records every manual decision.
  */
 export async function handleAdminReferrals(c: AppContext): Promise<Response> {
@@ -4163,7 +4428,7 @@ export function registerApiRoutes(app: any): void {
   app.post("/api/match/:id/read", handleMessagesRead);
   app.delete("/api/account", handleAccountDelete);
   // Email-confirmed deletion, used by the app's Settings screen
-  // (/api/otp/send → /api/otp/verify → this route with the returned proof).
+  // (/api/otp/send â†’ /api/otp/verify â†’ this route with the returned proof).
   app.post("/api/account/delete", handleAccountDelete);
   app.post("/api/chat/upload", handleChatUpload);
   app.post("/api/match/:id/unmatch", handleUnmatch);
@@ -4199,6 +4464,8 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/admin/profiles", handleAdminProfiles);
   app.get("/api/admin/user-detail", handleAdminUserDetail);
   app.get("/api/admin/payments", handleAdminPayments);
+  app.post("/api/admin/payments/refund", handleAdminPaymentRefund);
+  app.post("/api/admin/payments/revoke", handleAdminPaymentRevoke);
   app.get("/api/admin/reports", handleAdminReports);
   app.get("/api/admin/appeals", handleAdminAppeals);
   app.get("/api/admin/feedback", handleAdminFeedback);

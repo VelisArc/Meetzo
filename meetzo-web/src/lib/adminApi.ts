@@ -273,6 +273,57 @@ export function getAdminPayments(query: PaymentQuery = {}): Promise<AdminPayment
   })}`);
 }
 
+export interface AdminRefundResult {
+  ok: boolean;
+  refundId: string;
+  refundStatus: string;
+  refundedAmount: number;
+  refundedTotal: number;
+  remainingRefundable: number;
+  fullyRefunded: boolean;
+  revoked: RevocationDetails | null;
+  revokedSummary: string;
+  entitlementRevoked: boolean;
+}
+
+export interface RevocationDetails {
+  planId: string;
+  planType: string;
+  subscriptionRevoked: boolean;
+  superLikesRemoved: number;
+  complimentsRemoved: number;
+  boostSecondsRemoved: number;
+  skipped?: string;
+}
+
+/** Issue a Razorpay refund and take back what the purchase granted. */
+export function issueAdminRefund(body: {
+  paymentRowId: string;
+  /** Paise; omit to refund everything that remains. */
+  amount?: number;
+  reason?: string;
+  /** auto = subscription on full refund, consumables on any refund (default);
+   *  always = also take back a differently-tiered subscription;
+   *  never = money back, access stays. */
+  revoke?: "auto" | "always" | "never";
+}): Promise<AdminRefundResult> {
+  return request<AdminRefundResult>("/api/admin/payments/refund", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** Take back a purchase without moving money (refund already issued elsewhere). */
+export function revokeAdminPayment(body: {
+  paymentRowId: string;
+  force?: boolean;
+}): Promise<{ ok: boolean; revoked: RevocationDetails | null; revokedSummary: string; alreadyRevoked?: boolean; entitlementRevoked: boolean }> {
+  return request("/api/admin/payments/revoke", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 /* ── Settings, permissions, templates, audit, coupons ────────────────────── */
 
 export function getAdminSettings(): Promise<AdminSettingsPayload> {

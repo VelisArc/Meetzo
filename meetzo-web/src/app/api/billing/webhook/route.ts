@@ -4,6 +4,7 @@ import {
   isWebhookConfigured,
   verifyWebhookSignature,
   activatePremiumForOrder,
+  clawbackConsumablePack,
   deactivatePremiumForOrder,
   getRazorpayServer,
 } from "@/lib/billing";
@@ -211,8 +212,16 @@ export async function POST(req: NextRequest) {
       }
 
       // Consumable packs never granted a tier — deactivating would wipe an
-      // unrelated active subscription. Only full refunds of subscriptions
-      // revoke premium, and only if that plan is still the active one.
+      // unrelated active subscription. Any refund of a consumable takes its
+      // credits back; only full refunds of subscriptions revoke premium.
+      if (processed && plan?.type === "consumable" && payment.uid && payment.planId) {
+        try {
+          await clawbackConsumablePack(payment.uid, payment.planId);
+        } catch (err) {
+          console.error("Webhook consumable clawback failed:", err);
+          return NextResponse.json({ error: "Consumable clawback failed" }, { status: 500 });
+        }
+      }
       if (processed && fullyRefunded && plan?.type === "subscription" && payment.uid) {
         try {
           await deactivatePremiumForOrder(payment.uid, refundEntity.payment_id, payment.planId);

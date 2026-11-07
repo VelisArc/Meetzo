@@ -31,6 +31,7 @@ const ACTION_TONE = (action: string) => {
   if (action.startsWith("team.") || action.startsWith("permissions.")) return "gold" as const;
   if (action.startsWith("settings.") || action.startsWith("coupon.")) return "violet" as const;
   if (action.startsWith("email.") || action.startsWith("template.")) return "info" as const;
+  if (action.startsWith("payment.")) return "danger" as const;
   if (action.includes("ban") || action.includes("delete") || action.includes("revoke")) return "danger" as const;
   if (action.startsWith("report.") || action.startsWith("appeal.") || action.startsWith("feedback.") || action.startsWith("referral.")) return "warn" as const;
   return "neutral" as const;

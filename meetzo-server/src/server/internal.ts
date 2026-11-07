@@ -849,6 +849,9 @@ export async function handleUserPremium(c: Context): Promise<Response> {
     addSuperLikes?: number;
     addCompliments?: number;
     addBoostHours?: number;
+    removeSuperLikes?: number;
+    removeCompliments?: number;
+    removeBoostHours?: number;
     onlyIfPlanTier?: string;
   };
 
@@ -933,6 +936,24 @@ export async function handleUserPremium(c: Context): Promise<Response> {
   }
   if (body.paymentId) {
     updates.push("premium_status = 'active'");
+  }
+  // Refund-side removals. Consumable clawback floors at zero so refunded
+  // credits can never drive the balance negative, and a shortened boost is
+  // dropped entirely when nothing remains.
+  if (typeof body.removeSuperLikes === "number" && body.removeSuperLikes > 0) {
+    updates.push("super_likes_remaining = MAX(0, COALESCE(super_likes_remaining, 0) - ?)");
+    params.push(Math.floor(body.removeSuperLikes));
+  }
+  if (typeof body.removeCompliments === "number" && body.removeCompliments > 0) {
+    updates.push("compliments_remaining = MAX(0, COALESCE(compliments_remaining, 0) - ?)");
+    params.push(Math.floor(body.removeCompliments));
+  }
+  if (typeof body.removeBoostHours === "number" && body.removeBoostHours > 0) {
+    const seconds = Math.floor(body.removeBoostHours * 3600);
+    updates.push("boost_expires_at = CASE WHEN boost_expires_at IS NULL THEN NULL WHEN strftime('%s', boost_expires_at) - ? <= strftime('%s', 'now') THEN NULL ELSE datetime(strftime('%s', boost_expires_at) - ?, 'unixepoch') END");
+    params.push(seconds, seconds);
+    updates.push("boost_active = CASE WHEN boost_expires_at IS NULL THEN 0 WHEN strftime('%s', boost_expires_at) - ? <= strftime('%s', 'now') THEN 0 ELSE boost_active END");
+    params.push(seconds);
   }
 
   if (updates.length) {

@@ -157,6 +157,34 @@ async function fulfillConsumablePack(uid: string, planId: string): Promise<void>
   } as never);
 }
 
+// Removes the credits a consumable pack granted. The VM API implements the
+// same rule for refunds received there; this mirrors it for the Next.js
+// route so both channels behave identically.
+export async function clawbackConsumablePack(uid: string, planId: string): Promise<void> {
+  const plan = PLANS_BY_ID[planId];
+  if (!plan || !plan.consumableCredits) return;
+  const boostHours = (plan.consumableCredits.boosts ?? 0) * 24;
+  if (!API_URL || !INTERNAL_SECRET) {
+    throw new Error("Billing backend is not configured (NEXT_PUBLIC_API_URL / INTERNAL_SECRET).");
+  }
+  const res = await fetch(`${API_URL}/api/internal/user/premium`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": INTERNAL_SECRET,
+    },
+    body: JSON.stringify({
+      uid,
+      removeSuperLikes: plan.consumableCredits.superLikes ?? 0,
+      removeCompliments: plan.consumableCredits.compliments ?? 0,
+      ...(boostHours > 0 ? { removeBoostHours: boostHours } : {}),
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Consumable clawback failed (HTTP ${res.status}).`);
+  }
+}
+
 export async function activatePremiumForOrder(orderId: string, paymentId: string): Promise<ActivatedPlanResult> {
   const razorpay = getRazorpayServer();
   const order = (await razorpay.orders.fetch(orderId)) as {

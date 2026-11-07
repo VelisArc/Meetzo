@@ -301,9 +301,10 @@ export function StatusChip({ status }: { status: string }) {
   const s = (status || "").toLowerCase();
   const tone: Tone =
     s === "open" || s === "pending" || s === "authorized" || s === "created" ? "warn"
-    : s === "reviewing" ? "info"
+    : s === "reviewing" || s === "partially_refunded" ? "info"
     : s === "resolved" || s === "replied" || s === "captured" || s === "approved" || s === "active" || s === "verified" ? "ok"
     : s === "failed" || s === "rejected" || s === "banned" || s === "dismissed" ? "danger"
+    : s === "warned" || s === "refunded" ? "warn"
     : s === "warned" ? "warn"
     : "neutral";
   return <Chip tone={tone} dot>{(status || "unknown").replace(/_/g, " ")}</Chip>;
