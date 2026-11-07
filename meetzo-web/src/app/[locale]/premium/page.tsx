@@ -104,6 +104,8 @@ export default function PremiumPage() {
   const [payuEnabled, setPayuEnabled] = useState(false);
   const [checkoutChoice, setCheckoutChoice] = useState<{ planId: string; isPack: boolean } | null>(null);
   const [paymentProvider, setPaymentProvider] = useState<"razorpay" | "payu">("razorpay");
+  const [payuPhone, setPayuPhone] = useState("");
+  const [payuPhoneError, setPayuPhoneError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -233,7 +235,7 @@ export default function PremiumPage() {
     }
   };
 
-  const handlePayUCheckout = async (planId: string, isPack = false) => {
+  const handlePayUCheckout = async (planId: string, isPack = false, phone: string) => {
     if (!user) return;
     if (isPack) setPurchasingPackId(planId);
     else setProcessing(true);
@@ -248,6 +250,7 @@ export default function PremiumPage() {
         body: JSON.stringify({
           planId,
           locale,
+          phone,
           couponCode: !isPack && discountPercent ? couponCode.trim() : undefined,
         }),
       });
@@ -400,16 +403,22 @@ export default function PremiumPage() {
 
   const openPaymentChoice = (planId: string, isPack = false) => {
     setCheckoutError(null);
+    setPayuPhoneError(null);
     setPaymentProvider("razorpay");
     setCheckoutChoice({ planId, isPack });
   };
 
   const continueWithPaymentProvider = () => {
     if (!checkoutChoice) return;
+    const phone = payuPhone.replace(/\D/g, "");
+    if (paymentProvider === "payu" && !/^\d{10,15}$/.test(phone)) {
+      setPayuPhoneError("Enter a valid mobile number (10–15 digits) for PayU.");
+      return;
+    }
     const { planId, isPack } = checkoutChoice;
     setCheckoutChoice(null);
     if (paymentProvider === "payu") {
-      void handlePayUCheckout(planId, isPack);
+      void handlePayUCheckout(planId, isPack, phone);
     } else if (isPack) {
       void handleBuyPack(planId);
     } else {
@@ -794,6 +803,26 @@ export default function PremiumPage() {
                 </button>
               )}
             </div>
+            {payuEnabled && paymentProvider === "payu" && (
+              <div className="mt-4">
+                <label htmlFor="payu-phone" className="mb-1.5 block text-sm font-semibold text-primary">Mobile number <span className="font-normal text-primary-muted">(required by PayU)</span></label>
+                <input
+                  id="payu-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  value={payuPhone}
+                  onChange={(event) => { setPayuPhone(event.target.value.replace(/\D/g, "").slice(0, 15)); setPayuPhoneError(null); }}
+                  placeholder="10-digit mobile number"
+                  aria-invalid={!!payuPhoneError}
+                  aria-describedby={payuPhoneError ? "payu-phone-error" : "payu-phone-help"}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-primary outline-none focus:border-primary"
+                />
+                <p id={payuPhoneError ? "payu-phone-error" : "payu-phone-help"} className={`mt-1.5 text-xs ${payuPhoneError ? "text-rose-600" : "text-primary-muted"}`}>
+                  {payuPhoneError || "Sent securely to PayU for this payment only."}
+                </p>
+              </div>
+            )}
             <button
               type="button"
               onClick={continueWithPaymentProvider}

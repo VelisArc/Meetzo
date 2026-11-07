@@ -572,13 +572,15 @@ export async function handlePayUCreateOrder(c: AppContext): Promise<Response> {
 
   const user = c.get("user");
   if (!user) return err("Unauthorized access. Please log in again.", 401, origin);
-  const body = await c.req.json().catch(() => null) as { planId?: unknown; couponCode?: unknown; locale?: unknown } | null;
+  const body = await c.req.json().catch(() => null) as { planId?: unknown; couponCode?: unknown; locale?: unknown; phone?: unknown } | null;
   const planId = str(body?.planId);
   const couponCode = str(body?.couponCode, 64).toUpperCase();
   const locale = str(body?.locale, 8);
   const email = payUSafeField(str(user.email || "", 160), 160);
+  const phone = payUSafeField(str(body?.phone, 20), 20).replace(/\D/g, "");
   if (!isValidPlanId(planId)) return err("Invalid plan.", 400, origin);
   if (!email || !email.includes("@")) return err("A valid account email is required for checkout.", 400, origin);
+  if (!/^\d{10,15}$/.test(phone)) return err("Enter a valid mobile number for PayU checkout.", 400, origin);
 
   const business = await getSettingsSection<BusinessSettings>(getDB(), "business");
   if (!business.premiumEnabled) return err("Purchases are paused for a moment. Please try again later.", 503, origin);
@@ -615,6 +617,7 @@ export async function handlePayUCreateOrder(c: AppContext): Promise<Response> {
       productinfo: payUSafeField(`Meetzo ${plan.id}`, 100),
       firstname: name,
       email,
+      phone,
       surl: payUReturnUrl(),
       furl: payUReturnUrl(),
       udf1: payUSafeField(user.uid, 255),
