@@ -296,6 +296,7 @@ export interface PaymentRow {
   plan_name?: string | null;
   amount: number;
   currency?: string | null;
+  provider?: string;
   status: string;
   created_at: string;
   paid_at?: string | null;

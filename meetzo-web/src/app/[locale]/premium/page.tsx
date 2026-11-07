@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2, Sparkles, MessageSquareHeart, Globe } from "lucide-react";
+import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2, Sparkles, MessageSquareHeart, Globe, CreditCard } from "lucide-react";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
@@ -82,6 +82,7 @@ function loadRazorpayScript(): Promise<boolean> {
 
 export default function PremiumPage() {
   const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations("premium");
   const tc = useTranslations("common");
   const { user, loading: authLoading } = useAuth();
@@ -100,6 +101,33 @@ export default function PremiumPage() {
   const [couponValidating, setCouponValidating] = useState(false);
   const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
   const [purchaseSuccessMsg, setPurchaseSuccessMsg] = useState<string | null>(null);
+  const [payuEnabled, setPayuEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(getApiUrl("/api/billing/providers"), { credentials: "include" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((providers) => { if (active) setPayuEnabled(providers?.payu === true); })
+      .catch(() => { if (active) setPayuEnabled(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!user || typeof window === "undefined") return;
+    const result = new URLSearchParams(window.location.search).get("payu");
+    if (!result) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("payu");
+    window.history.replaceState({}, "", url.toString());
+    if (result === "success") {
+      setPurchaseSuccessMsg("Payment confirmed. Your Meetzo purchase is active.");
+      void getProfile(user.uid, true).then((fresh) => { if (fresh) setProfile(fresh); }).catch(() => {});
+    } else if (result === "failed") {
+      setCheckoutError("PayU could not complete the payment. You can safely try again.");
+    } else {
+      setCheckoutError("Payment status is still being confirmed. Refresh your profile shortly before retrying.");
+    }
+  }, [user, setProfile]);
 
   useEffect(() => {
     setIsBoostActive(!!(
@@ -200,6 +228,53 @@ export default function PremiumPage() {
       console.error(err);
       setCheckoutError(err instanceof Error ? err.message : t("paymentFailed"));
       setProcessing(false);
+    }
+  };
+
+  const handlePayUCheckout = async (planId: string, isPack = false) => {
+    if (!user) return;
+    if (isPack) setPurchasingPackId(planId);
+    else setProcessing(true);
+    setCheckoutError(null);
+    setPurchaseSuccessMsg(null);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(getApiUrl("/api/billing/payu/create-order"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        credentials: "include",
+        body: JSON.stringify({
+          planId,
+          locale,
+          couponCode: !isPack && discountPercent ? couponCode.trim() : undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.action || !data.fields || typeof data.fields !== "object") {
+        throw new Error(data.error || "PayU checkout could not be started.");
+      }
+      const action = new URL(data.action);
+      if (action.protocol !== "https:" || !["test.payu.in", "secure.payu.in"].includes(action.hostname) || action.pathname !== "/_payment") {
+        throw new Error("PayU returned an unexpected checkout address.");
+      }
+      track("checkout_started", { kind: isPack ? "pack" : "plan", planId, provider: "payu" });
+      const form = document.createElement("form");
+      form.method = "POST";
+      form.action = action.toString();
+      form.style.display = "none";
+      for (const [name, value] of Object.entries(data.fields as Record<string, unknown>)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = String(value ?? "");
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "PayU checkout could not be started.");
+      if (isPack) setPurchasingPackId(null);
+      else setProcessing(false);
     }
   };
 
@@ -506,6 +581,14 @@ export default function PremiumPage() {
                   {purchasingPackId === pack.id && <Loader2 size={12} className="animate-spin" />}
                   <span>{t("plans.buy")}</span>
                 </button>
+                {payuEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => void handlePayUCheckout(pack.id, true)}
+                    disabled={purchasingPackId === pack.id}
+                    className="px-2.5 py-1.5 text-[11px] font-semibold text-primary border border-primary/15 hover:bg-primary/5 rounded-xl transition-all disabled:opacity-50 shrink-0"
+                  >PayU</button>
+                )}
               </div>
             ))}
           </div>
@@ -557,6 +640,18 @@ export default function PremiumPage() {
             </>
           )}
         </button>
+
+        {payuEnabled && (
+          <button
+            type="button"
+            onClick={() => void handlePayUCheckout(selectedPlan)}
+            disabled={processing}
+            className="mt-2 w-full py-3 text-sm font-semibold text-primary border border-primary/20 hover:bg-primary/5 transition-all disabled:opacity-50 flex items-center justify-center gap-2 rounded-xl cursor-pointer"
+          >
+            {processing ? <Loader2 size={15} className="animate-spin" /> : <CreditCard size={15} />}
+            Continue with PayU
+          </button>
+        )}
 
         <p className="mt-3 text-center text-xs text-primary-muted">
           {t("securePayment")}
@@ -624,7 +719,7 @@ export default function PremiumPage() {
               <span className="text-primary-muted group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <p className="text-xs text-primary-muted mt-2.5 leading-relaxed">
-              Yes, you can cancel your subscription renewal at any moment directly from your profile settings or Razorpay mandate without any cancellation fee.
+              Manage your Premium access from your profile. If a recurring mandate is active, cancel it with the payment provider that created it.
             </p>
           </details>
 
@@ -647,7 +742,7 @@ export default function PremiumPage() {
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Check size={16} className="text-blue-500" />
-            <span>Razorpay Verified</span>
+            <span>Secure payment processing</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Star size={16} className="text-amber-500" />

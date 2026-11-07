@@ -147,6 +147,9 @@ const PUBLIC_API_PATHS = new Set([
   // Razorpay calls the webhook server-to-server (verified by signature only)
   // and coupon validation is safe to expose without a session.
   "/api/billing/webhook",
+  // PayU posts signed transaction results to these server-side endpoints.
+  "/api/billing/payu/return",
+  "/api/billing/payu/webhook",
   // RevenueCat posts store events server-to-server, authenticated by the
   // HMAC in X-RevenueCat-Webhook-Signature — there is no user session here.
   "/api/billing/revenuecat/webhook",
@@ -161,6 +164,8 @@ const PUBLIC_API_PATHS = new Set([
   // Public branding / announcement / feature switch for every client. Only
   // non-sensitive settings are returned by the handler.
   "/api/public/config",
+  // Exposes provider availability only; no API key or merchant secret.
+  "/api/billing/providers",
 ]);
 
 app.use("/api/*", async (c, next) => {

@@ -75,9 +75,9 @@ export default function PaymentsPage() {
       return;
     }
     const rows = data?.recent ?? [];
-    const header = ["id", "uid", "order_id", "payment_id", "plan", "amount_paise", "currency", "status", "created", "paid"];
+    const header = ["id", "uid", "provider", "order_id", "payment_id", "plan", "amount_paise", "currency", "status", "created", "paid"];
     const lines = rows.map((row) => [
-      row.id, row.uid, row.order_id || "", row.rzp_payment_id || "", row.plan_id || "",
+      row.id, row.uid, row.provider || "unknown", row.order_id || "", row.rzp_payment_id || "", row.plan_id || "",
       row.amount, row.currency || "INR", row.status, row.created_at, row.paid_at || "",
     ]);
     const csv = [header, ...lines].map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -198,6 +198,7 @@ export default function PaymentsPage() {
           <div className="space-y-5">
             <Panel title="Transaction" bodyClassName="px-3.5 py-1">
               <Field label="Payment id" value={<span className="font-mono text-[12px]">{active.id}</span>} />
+              <Field label="Provider" value={active.provider || "Razorpay"} />
               <Field label="Order id" value={active.order_id} />
               <Field label="Provider payment" value={active.rzp_payment_id} />
               <Field label="Plan id" value={active.plan_id} />
@@ -208,7 +209,7 @@ export default function PaymentsPage() {
               <Field label="Paid" value={fmtDateTime(active.paid_at)} />
               <Field label="Member UID" value={<span className="font-mono text-[12px]">{active.uid}</span>} />
             </Panel>
-            <Notice tone="info" title="Settled by Razorpay / RevenueCat">
+            <Notice tone="info" title={`Settled by ${active.provider || "Razorpay"}`}>
               This ledger is read-only. Refunds are handled by the payment provider and appear here as a new status on the next sync.
             </Notice>
           </div>

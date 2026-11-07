@@ -21,6 +21,13 @@ type AppContext = Context<{ Variables: AppVariables }>;
 const KEY_ID = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || "";
 const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "";
 const WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || "";
+const PAYU_KEY = process.env.PAYU_MERCHANT_KEY || "";
+const PAYU_SALT = process.env.PAYU_MERCHANT_SALT || "";
+const PAYU_ENV = (process.env.PAYU_ENV || "test").trim().toLowerCase();
+const PAYU_LOCALES = new Set([
+  "en", "hi", "es", "fr", "de", "pt", "it", "ru", "ar", "zh",
+  "ja", "ko", "tr", "id", "vi", "th", "bn", "ta", "te", "ur",
+]);
 
 const MAX_FIELD_LENGTH = 256;
 
@@ -111,6 +118,7 @@ async function recordPayment(input: {
   uid: string;
   orderId: string;
   rzpPaymentId?: string;
+  provider?: string;
   amount: number;
   currency?: string;
   planId?: string;
@@ -122,8 +130,8 @@ async function recordPayment(input: {
   await getDB()
     .prepare(
       `INSERT INTO payments
-         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at, provider)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          uid = excluded.uid,
          order_id = excluded.order_id,
@@ -133,6 +141,7 @@ async function recordPayment(input: {
          plan_id = excluded.plan_id,
          plan_name = excluded.plan_name,
          status = excluded.status,
+         provider = excluded.provider,
          paid_at = COALESCE(excluded.paid_at, payments.paid_at)`
     )
     .bind(
@@ -146,7 +155,8 @@ async function recordPayment(input: {
       input.planName || input.planId || "",
       input.status,
       now,
-      input.status === "captured" || input.status === "partially_refunded" ? now : null
+      input.status === "captured" || input.status === "partially_refunded" ? now : null,
+      input.provider || "razorpay"
     )
     .run();
 }
@@ -420,6 +430,297 @@ export async function handleVerifyPayment(c: AppContext): Promise<Response> {
     console.error("Verify payment error:", e);
     console.error("payment verification failed:", e instanceof Error ? e.stack || e.message : e);
     return err("Could not verify that payment. Please contact support if you were charged.", 500, origin);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// PayU Hosted Checkout
+// ---------------------------------------------------------------------------
+
+interface PayUOrderRow {
+  txnid: string;
+  uid: string;
+  plan_id: string;
+  amount_paise: number;
+  discount_percent: number;
+  coupon_code: string;
+  locale: string;
+  status: string;
+  mihpayid: string;
+}
+
+interface PayUTransaction {
+  txnid?: string;
+  mihpayid?: string;
+  status?: string;
+  unmappedstatus?: string;
+  amt?: string | number;
+  amount?: string | number;
+  transaction_amount?: string | number;
+}
+
+function isPayUConfigured(): boolean {
+  return Boolean(PAYU_KEY && PAYU_SALT && (PAYU_ENV === "test" || PAYU_ENV === "live"));
+}
+
+function payUPaymentUrl(): string {
+  return PAYU_ENV === "live"
+    ? "https://secure.payu.in/_payment"
+    : "https://test.payu.in/_payment";
+}
+
+function payUVerifyUrl(): string {
+  return PAYU_ENV === "live"
+    ? "https://info.payu.in/merchant/postservice.php?form=2"
+    : "https://test.payu.in/merchant/postservice.php?form=2";
+}
+
+function payUHash(value: string): string {
+  return crypto.createHash("sha512").update(value, "utf8").digest("hex");
+}
+
+function payUSafeEqualHex(expected: string, provided: string): boolean {
+  if (!/^[a-f0-9]{128}$/i.test(expected) || !/^[a-f0-9]{128}$/i.test(provided)) return false;
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(provided, "hex");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function payUSafeField(value: string, max = 100): string {
+  return value.replace(/[|\r\n]/g, " ").trim().slice(0, max);
+}
+
+function payURequestHash(fields: Record<string, string>): string {
+  const ordered = [
+    fields.key, fields.txnid, fields.amount, fields.productinfo, fields.firstname,
+    fields.email, fields.udf1 || "", fields.udf2 || "", fields.udf3 || "",
+    fields.udf4 || "", fields.udf5 || "", "", "", "", "", "", PAYU_SALT,
+  ];
+  return payUHash(ordered.join("|"));
+}
+
+function verifyPayUResponseHash(fields: Record<string, string>): boolean {
+  const received = fields.hash || "";
+  const status = fields.status || "";
+  const udf = [fields.udf5 || "", fields.udf4 || "", fields.udf3 || "", fields.udf2 || "", fields.udf1 || ""];
+  const splitInfo = fields.splitInfo || fields.splitinfo || "";
+  const base = [status, ...(splitInfo ? [splitInfo] : []), "", "", "", "", "", ...udf,
+    fields.email || "", fields.firstname || "", fields.productinfo || "", fields.amount || "",
+    fields.txnid || "", fields.key || ""].join("|");
+  const candidates = [payUHash(`${PAYU_SALT}|${base}`)];
+  const additionalCharges = fields.additionalCharges || fields.additional_charges || "";
+  if (additionalCharges) candidates.push(payUHash(`${additionalCharges}|${PAYU_SALT}|${base}`));
+  return candidates.some((candidate) => payUSafeEqualHex(candidate, received));
+}
+
+function payUReturnUrl(): string {
+  const api = (process.env.PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, "");
+  return `${api}/api/billing/payu/return`;
+}
+
+function payUClientReturnUrl(locale: string, result: "success" | "failed" | "pending" | "unavailable"): string {
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
+  const safeLocale = PAYU_LOCALES.has(locale) ? locale : "en";
+  const url = new URL(`${site}/${safeLocale}/premium`);
+  url.searchParams.set("payu", result);
+  return url.toString();
+}
+
+async function verifyPayUTransaction(txnid: string): Promise<PayUTransaction | null> {
+  const hash = payUHash(`${PAYU_KEY}|verify_payment|${txnid}|${PAYU_SALT}`);
+  const body = new URLSearchParams({ key: PAYU_KEY, command: "verify_payment", var1: txnid, hash });
+  const response = await fetch(payUVerifyUrl(), {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error(`PayU verification returned HTTP ${response.status}`);
+  const result = await response.json() as {
+    status?: number;
+    transaction_details?: Record<string, PayUTransaction>;
+  };
+  if (Number(result.status) !== 1) return null;
+  return result.transaction_details?.[txnid] || null;
+}
+
+function payUTransactionOutcome(transaction: PayUTransaction | null, order: PayUOrderRow): "success" | "failed" | "pending" {
+  if (!transaction || transaction.txnid !== order.txnid) return "pending";
+  const amount = Number(transaction.amt ?? transaction.transaction_amount ?? transaction.amount);
+  if (!Number.isFinite(amount) || Math.round(amount * 100) !== Number(order.amount_paise)) return "pending";
+  const status = (transaction.status || "").toLowerCase();
+  const unmapped = (transaction.unmappedstatus || "").toLowerCase();
+  if (status === "success" && unmapped === "captured") return "success";
+  if (status === "failure" || ["failed", "bounced", "dropped", "usercancelled", "autorefund"].includes(unmapped)) return "failed";
+  return "pending";
+}
+
+async function readPayUForm(c: AppContext): Promise<Record<string, string> | null> {
+  const raw = await c.req.text();
+  if (raw.length > 32_768) return null;
+  const params = new URLSearchParams(raw);
+  const fields: Record<string, string> = {};
+  params.forEach((value, key) => {
+    if (key.length <= 50 && value.length <= 4096) fields[key] = value;
+  });
+  return fields;
+}
+
+export async function handlePayUCreateOrder(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin") || null;
+  if (!isPayUConfigured()) return err("PayU Hosted Checkout is not configured on the server.", 503, origin);
+
+  const user = c.get("user");
+  if (!user) return err("Unauthorized access. Please log in again.", 401, origin);
+  const body = await c.req.json().catch(() => null) as { planId?: unknown; couponCode?: unknown; locale?: unknown } | null;
+  const planId = str(body?.planId);
+  const couponCode = str(body?.couponCode, 64).toUpperCase();
+  const locale = str(body?.locale, 8);
+  const email = payUSafeField(str(user.email || "", 160), 160);
+  if (!isValidPlanId(planId)) return err("Invalid plan.", 400, origin);
+  if (!email || !email.includes("@")) return err("A valid account email is required for checkout.", 400, origin);
+
+  const business = await getSettingsSection<BusinessSettings>(getDB(), "business");
+  if (!business.premiumEnabled) return err("Purchases are paused for a moment. Please try again later.", 503, origin);
+  const rl = await checkRateLimit(getDB(), `payu_create_${user.uid}`, 8, 3_600_000, true);
+  if (!rl.allowed) return err("Too many payment attempts. Try again later.", 429, origin);
+
+  try {
+    const plan = PLANS_BY_ID[planId];
+    let finalAmount = plan.amount;
+    let appliedDiscount = 0;
+    let validCouponCode = "";
+    if (couponCode) {
+      const coupon = await validateCouponFromDb(getDB(), couponCode, plan.type, plan.amount);
+      if (!coupon.valid || !coupon.discountPercent) return err(coupon.error || "This promo code is no longer valid.", 400, origin);
+      appliedDiscount = coupon.discountPercent;
+      validCouponCode = coupon.code || couponCode;
+      finalAmount = calculateDiscountedAmount(plan.amount, appliedDiscount);
+    }
+
+    const txnid = `MZ${Date.now().toString(36)}${crypto.randomBytes(7).toString("hex")}`.slice(0, 25);
+    const localeSafe = PAYU_LOCALES.has(locale) ? locale : "en";
+    const now = nowIso();
+    await getDB().prepare(
+      `INSERT INTO payu_orders (txnid, uid, plan_id, amount_paise, discount_percent, coupon_code, locale, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+    ).bind(txnid, user.uid, planId, finalAmount, appliedDiscount, validCouponCode, localeSafe, now, now).run();
+
+    const name = payUSafeField(email.split("@")[0], 80) || "Meetzo member";
+    const amount = (finalAmount / 100).toFixed(2);
+    const fields: Record<string, string> = {
+      key: PAYU_KEY,
+      txnid,
+      amount,
+      productinfo: payUSafeField(`Meetzo ${plan.id}`, 100),
+      firstname: name,
+      email,
+      surl: payUReturnUrl(),
+      furl: payUReturnUrl(),
+      udf1: payUSafeField(user.uid, 255),
+      udf2: planId,
+      udf3: localeSafe,
+      udf4: "",
+      udf5: "",
+      service_provider: "payu_paisa",
+    };
+    fields.hash = payURequestHash(fields);
+    return json({ action: payUPaymentUrl(), fields, amount: finalAmount, currency: "INR", discountPercent: appliedDiscount }, 200, origin);
+  } catch (e) {
+    console.error("PayU order creation failed:", e instanceof Error ? e.message : "unknown error");
+    return err("PayU checkout could not be started. Please try again shortly.", 500, origin);
+  }
+}
+
+async function processPayUResponse(fields: Record<string, string>): Promise<{ result: "success" | "failed" | "pending"; locale: string }> {
+  const txnid = str(fields.txnid, 25);
+  if (!txnid || fields.key !== PAYU_KEY || !verifyPayUResponseHash(fields)) return { result: "pending", locale: "en" };
+  const order = await getDB().prepare("SELECT * FROM payu_orders WHERE txnid = ?").bind(txnid).first<PayUOrderRow>();
+  if (!order || Math.round(Number(fields.amount) * 100) !== Number(order.amount_paise)) return { result: "pending", locale: order?.locale || "en" };
+  if (order.status === "captured") return { result: "success", locale: order.locale };
+  if (fields.udf1 !== order.uid || fields.udf2 !== order.plan_id || (fields.udf3 && fields.udf3 !== order.locale)) {
+    return { result: "pending", locale: order.locale };
+  }
+
+  const transaction = await verifyPayUTransaction(txnid);
+  const result = payUTransactionOutcome(transaction, order);
+  const now = nowIso();
+  const payUId = str(transaction?.mihpayid || fields.mihpayid || txnid, 100);
+  if (result === "success") {
+    const paymentId = `payu:${payUId}`;
+    const claimed = await claimPayment(paymentId, order.uid, order.plan_id);
+    if (claimed) {
+      try {
+        await applyPlan(order.uid, order.plan_id, paymentId);
+        await recordPayment({
+          uid: order.uid,
+          orderId: `payu_${txnid}`,
+          rzpPaymentId: paymentId,
+          provider: "payu",
+          amount: Number(order.amount_paise),
+          currency: "INR",
+          planId: order.plan_id,
+          planName: order.plan_id,
+          status: "captured",
+        });
+      } catch (e) {
+        await releasePayment(paymentId).catch(() => {});
+        throw e;
+      }
+    }
+    await getDB().prepare(
+      "UPDATE payu_orders SET status = 'captured', mihpayid = ?, updated_at = ? WHERE txnid = ?"
+    ).bind(payUId, now, txnid).run();
+    return { result, locale: order.locale };
+  }
+
+  await getDB().prepare(
+    `UPDATE payu_orders SET status = ?, mihpayid = ?, updated_at = ?
+     WHERE txnid = ? AND status <> 'captured'`
+  ).bind(result, payUId, now, txnid).run();
+  if (result === "failed") {
+    await recordPayment({
+      uid: order.uid,
+      orderId: `payu_${txnid}`,
+      rzpPaymentId: `payu:${payUId}`,
+      provider: "payu",
+      amount: Number(order.amount_paise),
+      currency: "INR",
+      planId: order.plan_id,
+      planName: order.plan_id,
+      status: "failed",
+    });
+  }
+  return { result, locale: order.locale };
+}
+
+export async function handlePayUReturn(c: AppContext): Promise<Response> {
+  let locale = "en";
+  let result: "success" | "failed" | "pending" | "unavailable" = "pending";
+  if (!isPayUConfigured()) return c.redirect(payUClientReturnUrl(locale, "unavailable"), 303);
+  try {
+    const fields = await readPayUForm(c);
+    if (fields) {
+      const processed = await processPayUResponse(fields);
+      locale = processed.locale;
+      result = processed.result;
+    }
+  } catch (e) {
+    console.error("PayU return processing failed:", e instanceof Error ? e.message : "unknown error");
+  }
+  return c.redirect(payUClientReturnUrl(locale, result), 303);
+}
+
+export async function handlePayUWebhook(c: AppContext): Promise<Response> {
+  if (!isPayUConfigured()) return err("PayU webhook is not configured.", 503);
+  const fields = await readPayUForm(c);
+  if (!fields || !fields.txnid) return err("Invalid PayU payment webhook.", 400);
+  try {
+    const result = await processPayUResponse(fields);
+    return json({ ok: true, status: result.result });
+  } catch (e) {
+    console.error("PayU webhook processing failed:", e instanceof Error ? e.message : "unknown error");
+    return err("PayU webhook processing failed.", 500);
   }
 }
 
@@ -776,10 +1077,11 @@ async function rcLedger(
   await getDB()
     .prepare(
       `INSERT INTO payments
-         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at)
-       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)
+         (id, uid, order_id, rzp_payment_id, amount, currency, plan_id, plan_name, status, created_at, paid_at, provider)
+       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'revenuecat')
        ON CONFLICT(id) DO UPDATE SET
          status = excluded.status,
+         provider = excluded.provider,
          plan_id = excluded.plan_id,
          plan_name = excluded.plan_name`
     )
@@ -985,8 +1287,15 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
 }
 
 export function registerBillingRoutes(app: Hono<{ Variables: AppVariables }>): void {
+  app.get("/api/billing/providers", (c) => json({
+    razorpay: isRazorpayConfigured(),
+    payu: isPayUConfigured(),
+  }, 200, c.req.header("origin") || null));
   app.post("/api/billing/create-order", handleCreateOrder);
   app.post("/api/billing/verify-payment", handleVerifyPayment);
+  app.post("/api/billing/payu/create-order", handlePayUCreateOrder);
+  app.post("/api/billing/payu/return", handlePayUReturn);
+  app.post("/api/billing/payu/webhook", handlePayUWebhook);
   app.post("/api/billing/validate-coupon", handleValidateCoupon);
   app.post("/api/billing/webhook", handleBillingWebhook);
   app.post("/api/billing/revenuecat/webhook", handleRevenueCatWebhook);
