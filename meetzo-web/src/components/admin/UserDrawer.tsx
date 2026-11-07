@@ -248,11 +248,20 @@ export function UserDrawer({
                 ))}
               </History>
               <History title="Payments" empty="No payments">
-                {detail.recent.payments.map((row, index) => (
-                  <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
-                    {row.plan_id || row.plan_name || "plan"} · {fmtMoney(row.amount)} <StatusChip status={row.status} /> · {fmtDateTime(row.paid_at || row.created_at)}
-                  </p>
-                ))}
+                {detail.recent.payments.map((row, index) => {
+                  const refunded = Number((row as { refundedAmount?: number | null }).refundedAmount ?? 0);
+                  const revoked = Number((row as { entitlement_revoked?: number | null }).entitlement_revoked) === 1;
+                  return (
+                    <p key={index} className="rounded-lg border border-slate-100 bg-surface-muted/50 px-2.5 py-1.5 text-[13px]">
+                      {row.plan_id || row.plan_name || "plan"} · {fmtMoney(row.amount)} <StatusChip status={row.status} /> · {fmtDateTime(row.paid_at || row.created_at)}
+                      {(refunded > 0 || revoked) && (
+                        <span className="mt-0.5 block text-[11px] leading-snug text-rose-600">
+                          {refunded > 0 ? `−${fmtMoney(refunded)} refunded` : ""}{refunded > 0 && revoked ? " · " : ""}{revoked ? "purchase taken back" : ""}
+                        </span>
+                      )}
+                    </p>
+                  );
+                })}
               </History>
               <History title="Reports against" empty="No reports">
                 {detail.recent.reports.map((row, index) => (
