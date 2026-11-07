@@ -258,8 +258,8 @@ export default function EmailPage() {
             action={<Chip tone={recipientCount > 0 ? "ok" : "neutral"} dot>{recipientCount} recipients</Chip>}
             bodyClassName="space-y-2.5 p-3"
           >
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(200px,1fr)_minmax(105px,auto)_minmax(95px,auto)_minmax(105px,auto)]">
-              <SearchInput value={search} onChange={setSearch} placeholder="Name, email, city, country or UID…" className="min-w-[200px] flex-1" />
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[minmax(180px,1fr)_minmax(90px,auto)_minmax(76px,auto)_minmax(85px,auto)]">
+              <SearchInput value={search} onChange={setSearch} placeholder="Name, email, city, country or UID…" className="min-w-0 flex-1" />
               <select value={audienceStatus} onChange={(e) => setAudienceStatus(e.target.value)} className={`${selectCls} w-full min-w-0`} aria-label="Audience status">
                 <option value="all">All members</option>
                 <option value="active">Active</option>

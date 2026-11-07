@@ -22,47 +22,47 @@ import { useConfirmAction } from "./confirm";
    ──────────────────────────────────────────────────────────────────────────── */
 
 export const TONE_CLASS: Record<Tone, string> = {
-  neutral: "border-slate-200 bg-slate-50 text-slate-600",
-  info: "border-sky-200 bg-sky-50 text-sky-700",
-  ok: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  warn: "border-amber-200 bg-amber-50 text-amber-700",
-  danger: "border-rose-200 bg-rose-50 text-rose-700",
-  gold: "border-amber-300/70 bg-amber-50 text-amber-800",
-  violet: "border-violet-200 bg-violet-50 text-violet-700",
+  neutral: "border-[#cfcfcf] bg-white text-[#4d4d4d]",
+  info: "border-[#ababab] bg-[#f5f5f5] text-[#303030]",
+  ok: "border-[#9b9b9b] bg-[#eeeeee] text-[#222222]",
+  warn: "border-[#777777] bg-[#e3e3e3] text-black",
+  danger: "border-black bg-black text-white",
+  gold: "border-[#8d8d8d] bg-[#f0f0f0] text-[#222222]",
+  violet: "border-[#b5b5b5] bg-[#fafafa] text-[#333333]",
 };
 
 export const TONE_DOT: Record<Tone, string> = {
-  neutral: "bg-slate-400",
-  info: "bg-sky-500",
-  ok: "bg-emerald-500",
-  warn: "bg-amber-500",
-  danger: "bg-rose-500",
-  gold: "bg-amber-500",
-  violet: "bg-violet-500",
+  neutral: "bg-[#888888]",
+  info: "bg-[#666666]",
+  ok: "bg-[#4d4d4d]",
+  warn: "bg-[#222222]",
+  danger: "bg-black",
+  gold: "bg-[#777777]",
+  violet: "bg-[#999999]",
 };
 
 const TONE_ICON: Record<Tone, string> = {
-  neutral: "text-slate-500",
-  info: "text-sky-600",
-  ok: "text-emerald-600",
-  warn: "text-amber-600",
-  danger: "text-rose-600",
-  gold: "text-amber-600",
-  violet: "text-violet-600",
+  neutral: "text-[#555555]",
+  info: "text-[#444444]",
+  ok: "text-[#333333]",
+  warn: "text-[#222222]",
+  danger: "text-black",
+  gold: "text-[#444444]",
+  violet: "text-[#555555]",
 };
 
-export const CARD = "rounded-2xl border border-[#e3e9df] bg-[#fffefa] shadow-[0_8px_24px_-22px_rgba(25,49,38,0.42)]";
+export const CARD = "border-y border-black bg-white";
 export const CARD_HOVER =
-  "transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-[#bdcbb4] hover:shadow-[0_18px_34px_-24px_rgba(25,49,38,0.5)]";
+  "transition-none hover:bg-[#f7f7f7]";
 
 export const inputCls =
-  "h-10 w-full rounded-xl border border-[#dfe6dc] bg-[#fffefa] px-3.5 text-[13px] text-[#19271f] outline-none transition-[border-color,box-shadow] placeholder:text-[#9aa69a] hover:border-[#bdcbb4] focus:border-[#668c65] focus:ring-4 focus:ring-[#739b6b]/10";
+  "h-10 w-full rounded-none border border-[#999999] bg-white px-3 text-[14px] text-black outline-none placeholder:text-[#777777] focus:border-black focus:ring-1 focus:ring-black";
 
 export const textareaCls =
-  "w-full rounded-xl border border-[#dfe6dc] bg-[#fffefa] px-3.5 py-3 text-[13px] leading-relaxed text-[#19271f] outline-none transition-[border-color,box-shadow] placeholder:text-[#9aa69a] hover:border-[#bdcbb4] focus:border-[#668c65] focus:ring-4 focus:ring-[#739b6b]/10";
+  "w-full rounded-none border border-[#999999] bg-white px-3 py-3 text-[14px] leading-relaxed text-black outline-none placeholder:text-[#777777] focus:border-black focus:ring-1 focus:ring-black";
 
 export const selectCls =
-  "admin-select h-10 rounded-xl border border-[#dfe6dc] bg-[#fffefa] pl-3.5 text-[13px] font-medium text-[#19271f] outline-none transition-[border-color,box-shadow] hover:border-[#bdcbb4] focus:border-[#668c65] focus:ring-4 focus:ring-[#739b6b]/10";
+  "admin-select h-10 rounded-none border border-[#999999] bg-white pl-3 text-[14px] font-medium text-black outline-none focus:border-black focus:ring-1 focus:ring-black";
 
 export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string> = {
   compact: "py-2",
@@ -71,7 +71,7 @@ export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string>
 };
 
 /** The console's micro-label: every section heading uses this one class. */
-export const LABEL = "text-[10px] font-bold uppercase tracking-[0.14em] text-[#78877b]";
+export const LABEL = "font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#4d4d4d]";
 
 export function fmtNum(n: number | null | undefined): string {
   if (!n) return "0";
@@ -128,7 +128,7 @@ export function relTime(msOrIso: number | string | null | undefined): string {
    ──────────────────────────────────────────────────────────────────────────── */
 
 export function Panel({
-  title, icon: Icon, hint, action, bodyClassName, tone = "neutral", children,
+  title, icon: Icon, hint, action, bodyClassName, children,
 }: {
   title: string;
   icon?: LucideIcon;
@@ -139,20 +139,22 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className={`${CARD} overflow-hidden`}>
-      <header className="flex items-center gap-3 border-b border-[#edf0e9] px-5 py-4">
-        {Icon && (
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#eef3e7] ${TONE_ICON[tone]}`}>
-            <Icon size={16} strokeWidth={1.9} />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[14px] font-bold leading-tight tracking-[-0.02em] text-[#1b2b21]">{title}</h3>
-          {hint && <p className="mt-1 truncate text-[11px] leading-tight text-[#78877b]">{hint}</p>}
-        </div>
-        {action}
-      </header>
-      <div className={bodyClassName ?? "p-5"}>{children}</div>
+    <section className="admin-panel bg-white">
+      <div className="admin-panel-layout">
+        <header className="admin-panel-heading">
+          {Icon && (
+            <span className="admin-panel-heading-icon">
+              <Icon size={16} strokeWidth={1.5} />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[21px] leading-none tracking-[-0.02em] text-black">{title}</h3>
+            {hint && <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#4d4d4d]">{hint}</p>}
+          </div>
+          {action}
+        </header>
+        <div className={`admin-panel-body ${bodyClassName ?? "p-5"}`}>{children}</div>
+      </div>
     </section>
   );
 }
@@ -173,22 +175,20 @@ export function PageHeader({
   tabs?: ReactNode;
 }) {
   return (
-    <header className="shrink-0 border-b border-[#e5eae1] bg-[#fffefa]">
-      <div className="mx-auto w-full max-w-[1600px] px-4 pb-5 pt-4 sm:px-6 lg:px-8">
-        {breadcrumb && <nav aria-label="Breadcrumb" className="mb-2">{breadcrumb}</nav>}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[25px] font-bold leading-tight tracking-[-0.04em] text-[#18271e]">{title}</h1>
+    <header className="admin-header shrink-0 border-b border-[#3d3d3d] bg-black text-white">
+      <div className="admin-gutter mx-auto w-full max-w-[1600px]">
+        <div className="flex h-16 min-h-16 items-center gap-3">
+          <div className="min-w-0 flex-1">
+            {breadcrumb && <nav aria-label="Breadcrumb" className="mb-0.5 truncate font-mono text-[9px] leading-tight text-white/60">{breadcrumb}</nav>}
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h1 className="shrink-0 text-[22px] leading-none tracking-[-0.02em] text-white">{title}</h1>
+              {description && <p className="max-w-[32ch] truncate text-[11px] leading-tight text-white/70">{description}</p>}
               {meta}
             </div>
-            {description && (
-              <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-[#748277]">{description}</p>
-            )}
           </div>
-          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+          {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">{actions}</div>}
         </div>
-        {tabs && <div className="mt-3">{tabs}</div>}
+        {tabs && <div className="border-t border-white/25">{tabs}</div>}
       </div>
     </header>
   );
@@ -233,7 +233,7 @@ export function Tabs<T extends string>({
 
 /** Filter strip that sits directly above a table inside a panel. */
 export function Toolbar({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`flex flex-wrap items-center gap-2 border-b border-[#edf0e9] bg-[#fbfcf8] px-5 py-3.5 ${className}`}>{children}</div>;
+  return <div className={`flex flex-wrap items-center gap-2 border-y border-[#cfcfcf] bg-white px-4 py-3 ${className}`}>{children}</div>;
 }
 
 export function StatTile({
@@ -251,13 +251,13 @@ export function StatTile({
     <>
       <div className="flex items-start justify-between gap-3">
         <p className={LABEL}>{label}</p>
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#eef3e7] ring-1 ring-[#e1e9da] ${TONE_ICON[tone]}`}>
-          <Icon size={17} strokeWidth={1.9} />
+      <span className={`flex h-7 w-7 shrink-0 items-center justify-center border border-[#cfcfcf] bg-white ${TONE_ICON[tone]}`}>
+          <Icon size={15} strokeWidth={1.5} />
         </span>
       </div>
-      <p className="mt-4 text-[30px] font-bold leading-none tracking-[-0.045em] text-[#19291f] tabular-nums">{value}</p>
+      <p className="admin-stat-value mt-3 text-[32px] leading-none tracking-[-0.03em] text-black">{value}</p>
       <div className="mt-3 flex min-h-[18px] items-center gap-1.5">
-        {hint && <p className="truncate text-[12px] text-[#78877b]">{hint}</p>}
+        {hint && <p className="truncate font-mono text-[10px] text-[#4d4d4d]">{hint}</p>}
         {trend}
         {onClick && (
           <span className="ml-auto hidden shrink-0 items-center gap-0.5 text-[11px] font-semibold text-slate-400 transition-colors group-hover:text-slate-900 sm:flex">
@@ -271,13 +271,13 @@ export function StatTile({
     return (
       <button
         onClick={onClick}
-        className={`group ${CARD} ${CARD_HOVER} w-full p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900`}
+        className={`admin-stat-tile group w-full p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black`}
       >
         {inner}
       </button>
     );
   }
-  return <div className={`group ${CARD} p-4`}>{inner}</div>;
+  return <div className="admin-stat-tile group p-4">{inner}</div>;
 }
 
 export function Chip({
@@ -289,7 +289,7 @@ export function Chip({
   title?: string;
 }) {
   return (
-    <span title={title} className={`inline-flex items-center gap-1 rounded-full border px-2 py-[3px] text-[11px] font-medium tracking-[0.01em] ${TONE_CLASS[tone]}`}>
+    <span title={title} className={`admin-chip inline-flex items-center gap-1 border px-2 py-[3px] font-mono text-[10px] font-medium tracking-[0.04em] ${TONE_CLASS[tone]}`}>
       {dot && <span className={`h-[5px] w-[5px] shrink-0 rounded-full ${TONE_DOT[tone]}`} />}
       {children}
     </span>
@@ -341,19 +341,19 @@ export function Avatar({
 type BtnVariant = "primary" | "secondary" | "ghost" | "success" | "successSoft" | "dangerSoft" | "danger";
 
 const BTN_VARIANTS: Record<BtnVariant, string> = {
-  primary: "bg-[#c8e873] text-[#20351f] shadow-[0_5px_14px_rgba(115,150,65,0.18)] hover:bg-[#b9dc5d]",
-  secondary: "border border-[#dce5d8] bg-[#fffefa] text-[#304538] shadow-[0_1px_2px_rgba(25,49,38,0.04)] hover:border-[#bacab4] hover:bg-[#f4f7ef] hover:text-[#18271e]",
-  ghost: "text-[#68786c] hover:bg-[#eff3ea] hover:text-[#20351f]",
-  success: "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700",
-  successSoft: "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
-  dangerSoft: "border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100",
-  danger: "bg-rose-600 text-white shadow-sm hover:bg-rose-700",
+  primary: "border border-black bg-black text-white hover:bg-white hover:text-black",
+  secondary: "border border-black bg-white text-black hover:bg-black hover:text-white",
+  ghost: "border border-transparent text-black hover:border-black hover:bg-white",
+  success: "border border-black bg-black text-white hover:bg-white hover:text-black",
+  successSoft: "border border-black bg-white text-black hover:bg-black hover:text-white",
+  dangerSoft: "border border-black bg-white text-black hover:bg-black hover:text-white",
+  danger: "border border-black bg-black text-white hover:bg-white hover:text-black",
 };
 
 const BTN_SIZES = {
-  xs: "h-7 gap-1 px-2.5 text-[12px]",
-  sm: "h-8 gap-1.5 px-3 text-[13px]",
-  md: "h-9 gap-2 px-4 text-[13px]",
+  xs: "h-8 gap-1 px-2.5 text-[12px]",
+  sm: "h-11 gap-1.5 px-3.5 text-[13px]",
+  md: "h-[52px] gap-2 px-5 text-[14px]",
 } as const;
 
 export function Btn({
@@ -377,8 +377,8 @@ export function Btn({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`inline-flex shrink-0 items-center justify-center rounded-lg font-semibold transition-[background-color,border-color,color,transform,opacity,box-shadow] active:translate-y-[0.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:translate-y-0 ${
-        confirm ? "border border-amber-300 bg-amber-50 text-amber-700" : BTN_VARIANTS[variant]
+      className={`admin-btn admin-btn-${variant} inline-flex shrink-0 items-center justify-center font-medium transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${
+        confirm ? "border border-black bg-[#eeeeee] text-black" : BTN_VARIANTS[variant]
       } ${BTN_SIZES[size]} ${full ? "w-full" : ""} ${className}`}
     >
       {icon}
@@ -692,13 +692,13 @@ export function DataTable<T>({
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-[13px]">
         <thead>
-          <tr className="border-b border-[#e5eadf] bg-[#f5f7f1]">
+          <tr className="border-b border-[#cfcfcf] bg-white">
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={`whitespace-nowrap px-4 py-3 text-[10px] font-bold uppercase tracking-[0.13em] text-[#778579] ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
+                className={`whitespace-nowrap border-b border-[#cfcfcf] px-4 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#4d4d4d] ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
               >
                 {column.label}
               </th>
@@ -710,7 +710,7 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`border-b border-[#edf0e9] align-middle transition-colors last:border-0 ${onRowClick ? "cursor-pointer hover:bg-[#f7f9f4]" : ""} ${rowClassName?.(row) || ""}`}
+              className={`border-b border-[#cfcfcf] align-middle ${onRowClick ? "cursor-pointer hover:bg-[#f5f5f5]" : ""} ${rowClassName?.(row) || ""}`}
             >
               {columns.map((column) => (
                 <td
@@ -790,8 +790,8 @@ export function Drawer({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[90] flex justify-end bg-slate-900/40 backdrop-blur-[2px]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`admin-fade flex h-full w-full ${width} flex-col border-l border-slate-200 bg-white shadow-2xl sm:rounded-l-2xl`}>
+    <div className="fixed inset-0 z-[90] flex justify-end bg-black/40" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`flex h-full w-full ${width} flex-col border-l border-black bg-white`}>
         <div className="shrink-0 border-b border-slate-100 px-5 py-4">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
@@ -827,8 +827,8 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/45 backdrop-blur-[2px] sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="admin-pop w-full max-w-lg rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
+    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/45 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="w-full max-w-lg border border-black bg-white">
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
           <p className="min-w-0 flex-1 text-[16px] font-semibold text-slate-900">{title}</p>
           <button type="button" onClick={onClose} className="text-slate-400 transition-colors hover:text-slate-700" aria-label="Close">
