@@ -403,7 +403,7 @@ function UsersInner() {
         bodyClassName="p-0"
       >
         <Toolbar>
-          <SearchInput value={search} onChange={setSearch} placeholder="Name, email, city, country or UID…" className="min-w-[220px] flex-1" />
+          <SearchInput value={search} onChange={setSearch} placeholder="Name, email, city, country or UID…" className="min-w-[160px] flex-1" />
           <select value={sort} onChange={(e) => { setSort(e.target.value as SortKey); setOffset(0); }} className={selectCls} aria-label="Sort">
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>

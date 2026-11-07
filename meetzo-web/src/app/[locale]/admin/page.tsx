@@ -190,17 +190,17 @@ export default function AdminOverviewPage() {
           <p className="mt-2 text-[13px] text-black">Live platform snapshot</p>
         </div>
         <div className="admin-spine-content">
-          <h2 className="admin-display max-w-[9em] text-[clamp(42px,6vw,76px)] leading-[0.96] tracking-[-0.045em] text-black">Community overview</h2>
+          <h2 className="admin-display max-w-[11em] text-[clamp(34px,4.2vw,54px)] leading-[0.98] tracking-[-0.035em] text-[#17362d]">Community overview</h2>
           <div className="mt-6 grid gap-6 border-t border-[#cfcfcf] pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(250px,0.8fr)]">
             <p className="max-w-[38em] text-[16px] leading-[1.55] text-[#4d4d4d]">A live view of member growth, platform activity and the decisions waiting for your team.</p>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#4d4d4d]">Active in 24h</p>
-                <p className="admin-display mt-1 text-[32px] leading-none tabular-nums text-black">{fmtNum(stats.active24h)}</p>
+                <p className="admin-display mt-1 text-[25px] leading-none tabular-nums text-[#17362d]">{fmtNum(stats.active24h)}</p>
               </div>
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#4d4d4d]">Needs attention</p>
-                <p className="admin-display mt-1 text-[32px] leading-none tabular-nums text-black">{fmtNum(openTotal)}</p>
+                <p className="admin-display mt-1 text-[25px] leading-none tabular-nums text-[#17362d]">{fmtNum(openTotal)}</p>
               </div>
             </div>
           </div>
@@ -208,8 +208,8 @@ export default function AdminOverviewPage() {
       </section>
 
       {openTotal > 0 ? (
-        <div className="flex flex-wrap items-center gap-3 border-y border-black bg-white px-4 py-3.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-black bg-white text-black">
+        <div className="flex flex-wrap items-center gap-3 border-y border-amber-300 bg-amber-50 px-4 py-3.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-amber-300 bg-amber-100 text-amber-800">
             <ShieldAlert size={15} strokeWidth={2.1} />
           </span>
           <div className="min-w-0 flex-1">
@@ -227,8 +227,8 @@ export default function AdminOverviewPage() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-3 border-y border-black bg-white px-4 py-3.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-black bg-white text-black">
+        <div className="flex flex-wrap items-center gap-3 border-y border-emerald-300 bg-emerald-50 px-4 py-3.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-emerald-300 bg-emerald-100 text-emerald-800">
             <CheckCircle2 size={15} strokeWidth={2.1} />
           </span>
           <div className="min-w-0 flex-1">
@@ -239,7 +239,7 @@ export default function AdminOverviewPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
         {cards.map((card) => (
           <StatTile
             key={card.label}

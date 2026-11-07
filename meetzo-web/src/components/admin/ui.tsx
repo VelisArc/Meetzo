@@ -22,33 +22,33 @@ import { useConfirmAction } from "./confirm";
    ──────────────────────────────────────────────────────────────────────────── */
 
 export const TONE_CLASS: Record<Tone, string> = {
-  neutral: "border-[#cfcfcf] bg-white text-[#4d4d4d]",
-  info: "border-[#ababab] bg-[#f5f5f5] text-[#303030]",
-  ok: "border-[#9b9b9b] bg-[#eeeeee] text-[#222222]",
-  warn: "border-[#777777] bg-[#e3e3e3] text-black",
-  danger: "border-black bg-black text-white",
-  gold: "border-[#8d8d8d] bg-[#f0f0f0] text-[#222222]",
-  violet: "border-[#b5b5b5] bg-[#fafafa] text-[#333333]",
+  neutral: "border-slate-300 bg-slate-50 text-slate-700",
+  info: "border-sky-200 bg-sky-50 text-sky-700",
+  ok: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  warn: "border-amber-200 bg-amber-50 text-amber-700",
+  danger: "border-rose-200 bg-rose-50 text-rose-700",
+  gold: "border-amber-200 bg-amber-50 text-amber-800",
+  violet: "border-violet-200 bg-violet-50 text-violet-700",
 };
 
 export const TONE_DOT: Record<Tone, string> = {
   neutral: "bg-[#888888]",
-  info: "bg-[#666666]",
-  ok: "bg-[#4d4d4d]",
-  warn: "bg-[#222222]",
-  danger: "bg-black",
-  gold: "bg-[#777777]",
-  violet: "bg-[#999999]",
+  info: "bg-sky-600",
+  ok: "bg-emerald-600",
+  warn: "bg-amber-600",
+  danger: "bg-rose-600",
+  gold: "bg-amber-500",
+  violet: "bg-violet-600",
 };
 
 const TONE_ICON: Record<Tone, string> = {
   neutral: "text-[#555555]",
-  info: "text-[#444444]",
-  ok: "text-[#333333]",
-  warn: "text-[#222222]",
-  danger: "text-black",
-  gold: "text-[#444444]",
-  violet: "text-[#555555]",
+  info: "text-sky-700",
+  ok: "text-emerald-700",
+  warn: "text-amber-700",
+  danger: "text-rose-700",
+  gold: "text-amber-700",
+  violet: "text-violet-700",
 };
 
 export const CARD = "border-y border-black bg-white";
@@ -138,8 +138,9 @@ export function Panel({
   tone?: Tone;
   children: ReactNode;
 }) {
+  const denseLayout = bodyClassName?.split(/\s+/).includes("p-0") ? "admin-panel--dense" : "";
   return (
-    <section className="admin-panel bg-white">
+    <section className={`admin-panel bg-white ${denseLayout}`}>
       <div className="admin-panel-layout">
         <header className="admin-panel-heading">
           {Icon && (
@@ -175,7 +176,7 @@ export function PageHeader({
   tabs?: ReactNode;
 }) {
   return (
-    <header className="admin-header shrink-0 border-b border-[#3d3d3d] bg-black text-white">
+    <header className="admin-header shrink-0 border-b border-[#496056] bg-[#17362d] text-white">
       <div className="admin-gutter mx-auto w-full max-w-[1600px]">
         <div className="flex h-16 min-h-16 items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -341,19 +342,19 @@ export function Avatar({
 type BtnVariant = "primary" | "secondary" | "ghost" | "success" | "successSoft" | "dangerSoft" | "danger";
 
 const BTN_VARIANTS: Record<BtnVariant, string> = {
-  primary: "border border-black bg-black text-white hover:bg-white hover:text-black",
-  secondary: "border border-black bg-white text-black hover:bg-black hover:text-white",
-  ghost: "border border-transparent text-black hover:border-black hover:bg-white",
-  success: "border border-black bg-black text-white hover:bg-white hover:text-black",
-  successSoft: "border border-black bg-white text-black hover:bg-black hover:text-white",
-  dangerSoft: "border border-black bg-white text-black hover:bg-black hover:text-white",
-  danger: "border border-black bg-black text-white hover:bg-white hover:text-black",
+  primary: "border border-[#17362d] bg-[#17362d] text-white hover:bg-white hover:text-[#17362d]",
+  secondary: "border border-slate-400 bg-white text-slate-900 hover:border-[#17362d] hover:bg-[#edf5df] hover:text-[#17362d]",
+  ghost: "border border-transparent text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+  success: "border border-emerald-700 bg-emerald-700 text-white hover:bg-white hover:text-emerald-800",
+  successSoft: "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100",
+  dangerSoft: "border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100",
+  danger: "border border-rose-700 bg-rose-700 text-white hover:bg-white hover:text-rose-800",
 };
 
 const BTN_SIZES = {
-  xs: "h-8 gap-1 px-2.5 text-[12px]",
-  sm: "h-11 gap-1.5 px-3.5 text-[13px]",
-  md: "h-[52px] gap-2 px-5 text-[14px]",
+  xs: "h-[24px] gap-1 px-2 text-[11px]",
+  sm: "h-[31px] gap-1 px-2.5 text-[12px]",
+  md: "h-[37px] gap-1.5 px-3.5 text-[13px]",
 } as const;
 
 export function Btn({
@@ -690,7 +691,7 @@ export function DataTable<T>({
   if (rows.length === 0) return <>{empty}</>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-[13px]">
+      <table className="w-full min-w-[560px] text-left text-[12px]">
         <thead>
           <tr className="border-b border-[#cfcfcf] bg-white">
             {columns.map((column) => (
@@ -698,7 +699,7 @@ export function DataTable<T>({
                 key={column.key}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={`whitespace-nowrap border-b border-[#cfcfcf] px-4 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#4d4d4d] ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
+                className={`whitespace-nowrap border-b border-[#cfcfcf] px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#43534b] ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
               >
                 {column.label}
               </th>

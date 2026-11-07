@@ -116,8 +116,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const navContent = (
     <>
-      <div className={`flex h-16 shrink-0 items-center gap-3 border-b border-[#3d3d3d] bg-black ${compact ? "justify-center px-3" : "px-5"}`}>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-white text-[14px] font-medium tracking-tight text-white">
+      <div className={`flex h-16 shrink-0 items-center gap-3 border-b border-[#496056] bg-[#17362d] ${compact ? "justify-center px-3" : "px-5"}`}>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#c8e873] text-[14px] font-medium tracking-tight text-white">
           M
         </span>
         {!compact && (
@@ -164,12 +164,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     title={compact ? item.label : undefined}
                     className={`group relative flex w-full items-center gap-3 border border-transparent px-3 py-2 text-left text-[13px] leading-5 transition-none ${
                       active
-                        ? "border-black bg-black font-medium text-white"
+                        ? "border-[#17362d] bg-[#17362d] font-medium text-white"
                         : "font-medium text-[#333333] hover:border-[#cfcfcf] hover:bg-[#f7f7f7] hover:text-black"
                     } ${compact ? "justify-center" : ""}`}
                   >
                     {active && (
-                      <span aria-hidden className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 bg-white" />
+                      <span aria-hidden className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 bg-[#c8e873]" />
                     )}
                     <item.icon
                       size={16}
@@ -179,7 +179,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     {!compact && <span className="flex-1 truncate">{item.label}</span>}
                     {!compact && count > 0 && (
                       <span className={`min-w-[20px] rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums ${
-                        active ? "bg-white text-black" : "bg-[#eeeeee] text-[#4d4d4d] group-hover:bg-black group-hover:text-white"
+                        active ? "bg-[#c8e873] text-[#17362d]" : "bg-[#edf1ee] text-[#43534b] group-hover:bg-[#17362d] group-hover:text-white"
                       }`}>
                         {count > 99 ? "99+" : count}
                       </span>
@@ -225,7 +225,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="admin-ui flex h-full min-h-0 w-full overflow-hidden bg-surface-muted text-primary">
       <aside
-        className={`hidden h-full shrink-0 flex-col border-r border-black bg-white lg:flex ${collapsed ? "w-[76px]" : "w-[252px]"} transition-none`}
+        className={`hidden h-full shrink-0 flex-col border-r border-[#cbd5d0] bg-white lg:flex ${collapsed ? "w-[64px]" : "w-[220px]"} transition-none`}
       >
         {navContent}
       </aside>
@@ -233,7 +233,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {/* Mobile drawer */}
       {mobileNav && (
         <div className="fixed inset-0 z-[85] flex bg-black/40 lg:hidden" onMouseDown={(e) => { if (e.target === e.currentTarget) setMobileNav(false); }}>
-          <aside className="admin-fade flex h-full w-[292px] flex-col border-r border-black bg-white">
+          <aside className="admin-fade flex h-full w-[260px] flex-col border-r border-[#cbd5d0] bg-white">
             {navContent}
           </aside>
         </div>
@@ -263,7 +263,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           meta={pageMeta}
           actions={
             <>
-              <div className="relative hidden w-[220px] shrink-0 md:block xl:w-[260px]">
+              <div className="relative hidden w-[180px] shrink-0 md:block xl:w-[210px]">
                 <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   ref={searchRef}
