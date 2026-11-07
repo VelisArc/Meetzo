@@ -1,0 +1,17 @@
+[Unit]
+Description=Meetzo backup freshness and integrity check
+# A missed timer or a deleted artefact otherwise stays invisible until a
+# restore fails. This unit runs daily and alerts on any problem it finds.
+OnFailure=meetzo-alert@meetzo-backup-check.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/meetzo/repo/meetzo-server
+Environment=BACKUP_DIR=/opt/meetzo/backups
+Environment=BACKUP_MAX_AGE_HOURS=30
+ExecStart=/usr/bin/node scripts/check-backup.cjs
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true

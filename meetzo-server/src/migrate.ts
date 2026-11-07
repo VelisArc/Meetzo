@@ -60,3 +60,26 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
     db.close();
   }
 }
+
+/**
+ * Names of migration files not yet recorded in `_cf_migrations`.
+ *
+ * `/internal/config` used to answer `migrationsApplied: true` unconditionally,
+ * which is indistinguishable from a deploy that booted with AUTO_MIGRATE off
+ * and never ran the newest SQL. Operators can now see the gap before a query
+ * starts failing.
+ */
+export function listPendingMigrations(dbPath: string = config.dbPath): string[] {
+  const migrationsDir = path.resolve(process.env.MIGRATIONS_DIR || config.migrationsDir);
+  const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+  const db = new Database(dbPath, { readonly: true });
+  try {
+    const applied = new Set(
+      db.prepare("SELECT name FROM _cf_migrations").all()
+        .map((row) => String((row as { name: string }).name)),
+    );
+    return files.filter((file) => !applied.has(file));
+  } finally {
+    db.close();
+  }
+}

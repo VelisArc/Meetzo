@@ -179,6 +179,10 @@ console.log(`\n### Release version`);
     const src = readText(rel);
     if (src) add(rel, (src.match(/APP_VERSION\s*=\s*["']([^"']+)["']/) || [])[1]);
   }
+  // The operator template is copied to new hosts; a stale APP_VERSION there
+  // makes /api/health advertise a version the build is not.
+  const envExample = readText("meetzo-server/.env.example");
+  if (envExample) add("meetzo-server/.env.example APP_VERSION", (envExample.match(/^APP_VERSION=([\d.]+)/m) || [])[1]);
   const gradle = readText("meetzo-mobile/android/app/build.gradle");
   if (gradle) add("meetzo-mobile/android/app/build.gradle", (gradle.match(/versionName\s+"([^"]+)"/) || [])[1]);
   const pbx = readText("meetzo-mobile/ios/App/App.xcodeproj/project.pbxproj");

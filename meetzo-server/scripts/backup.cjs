@@ -22,6 +22,12 @@ const Database = require("better-sqlite3");
 
 const BACKUP_DIR = process.env.BACKUP_DIR || "/opt/meetzo/backups";
 const RETAIN_DAYS = Math.max(3, Number(process.env.BACKUP_RETAIN_DAYS || 14));
+// Optional second disk / mounted volume. A copy on the same filesystem as the
+// live database survives a bad migration but not a lost VM, so operators can
+// point this at an attached volume or a synced directory without changing the
+// script. The manifest always says where each artefact actually landed.
+const OFFSITE_DIR = process.env.BACKUP_OFFSITE_DIR || "";
+const ENV_FILE = path.join(__dirname, "..", ".env");
 
 const SOURCES = [
   {
@@ -154,55 +160,162 @@ function snapshotPhotos(stamp) {
   fs.chmodSync(dest, 0o600);
 
   // Listing the archive proves it is readable and counts the stored files.
+  // Trim/CRLF-normalize: GNU tar on Linux ends directories with "/", but the
+  // Windows build of bsdtar (used for local drills) leaves a trailing "\r" on
+  // every line, which made a healthy archive look short.
   const listing = execFileSync("tar", ["-tzf", dest], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  const entries = listing.split("\n").filter((line) => line && !line.endsWith("/"));
+  const entries = listing.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.endsWith("/"));
   const liveFiles = countFiles(PHOTOS_DIR);
   if (entries.length !== liveFiles) {
     throw new Error(`photo archive holds ${entries.length} files, disk has ${liveFiles}`);
   }
-  return { file: dest, entries: entries.length, bytes: fs.statSync(dest).size };
+  return { file: dest, entries: entries.length, bytes: fs.statSync(dest).size, sha256: sha256(dest) };
 }
+
+/**
+ * The environment file is as much a part of a restorable deployment as the
+ * database: without JWT_SECRET/OTP_SECRET/PAYU_* the API refuses to boot or
+ * silently loses payment and email delivery. It is copied 0600 into the same
+ * protected directory and recorded in the manifest so a rebuild can prove it
+ * has the exact file the backup was taken with.
+ */
+function snapshotEnv(stamp) {
+  if (!fs.existsSync(ENV_FILE)) return null;
+  const dest = path.join(BACKUP_DIR, `env-${stamp}.env`);
+  fs.copyFileSync(ENV_FILE, dest);
+  fs.chmodSync(dest, 0o600);
+  return { file: dest, bytes: fs.statSync(dest).size, sha256: sha256(dest) };
+}
+
 
 function countFiles(dir) {
   let total = 0;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) total += countFiles(path.join(dir, entry.name));
-    else if (entry.isFile()) total += 1;
+    else if (entry.isFile() || entry.isSymbolicLink()) total += 1;
   }
   return total;
 }
 
+const ARTIFACT = /^(meetzo|chat|photos|env)-(\d{8}-\d{6})\.(db|tar\.gz|env)$/;
+
 /**
- * Keeps the newest RETAIN_DAYS days of sets and never leaves the directory
- * with fewer than three, so a run of failures cannot delete every copy.
+ * Keeps the newest RETAIN_DAYS days of sets and never leaves fewer than three
+ * complete sets, so a run of failures (or a clock jump) cannot delete every
+ * copy. A "set" is every artifact that shares one timestamp: the database,
+ * the photo archive and the environment file must be restored together.
+ *
+ * `dir` is also used for the optional offsite copy; only names matching the
+ * backup pattern are touched, so anything else an operator stores there is
+ * left alone.
  */
-function prune() {
+function pruneDir(dir, { sweepWal = false } = {}) {
+  const sets = new Map();
+  for (const file of fs.readdirSync(dir)) {
+    const match = file.match(ARTIFACT);
+    if (!match) continue;
+    const list = sets.get(match[2]) || [];
+    list.push(path.join(dir, file));
+    sets.set(match[2], list);
+  }
+
   const cutoff = Date.now() - RETAIN_DAYS * 86400_000;
-  // "chat-" stays in the pattern even though nothing writes one any more: the
-  // sets from the old two-database layout have to remain matchable or they sit
-  // in the backup directory forever and never count toward retention.
-  const files = fs.readdirSync(BACKUP_DIR).filter((f) => /^(meetzo|chat|photos)-\d{8}-\d{6}\.(db|tar\.gz)$/.test(f));
-  const doomed = [];
-  for (const file of files) {
-    const full = path.join(BACKUP_DIR, file);
-    if (fs.statSync(full).mtimeMs < cutoff) doomed.push(full);
-  }
-  const remaining = files.length - doomed.length;
-  if (remaining < 3) return { removed: 0, note: `retention floor reached (remaining=${remaining})` };
-  for (const full of doomed) fs.unlinkSync(full);
-
-  // Snapshots are single-file now; sweep anything an older run may have left.
-  for (const file of fs.readdirSync(BACKUP_DIR)) {
-    if (/^.*\.(db-wal|db-shm)$/.test(file)) fs.unlinkSync(path.join(BACKUP_DIR, file));
+  const stamps = [...sets.keys()].sort();
+  const floor = new Set(stamps.slice(-3));
+  let removedFiles = 0;
+  let removedSets = 0;
+  for (const stamp of stamps) {
+    if (floor.has(stamp)) continue;
+    const files = sets.get(stamp);
+    const newest = Math.max(...files.map((file) => fs.statSync(file).mtimeMs));
+    if (newest >= cutoff) continue;
+    for (const file of files) fs.unlinkSync(file);
+    removedFiles += files.length;
+    removedSets += 1;
   }
 
-  return { removed: doomed.length, remaining };
+  if (sweepWal) {
+    // Snapshots are single-file now; sweep anything an older run may have left.
+    for (const file of fs.readdirSync(dir)) {
+      if (/\.(db-wal|db-shm)$/.test(file)) fs.unlinkSync(path.join(dir, file));
+    }
+  }
+
+  return {
+    removed: removedFiles,
+    removedSets,
+    remainingSets: sets.size - removedSets,
+    note: removedSets === 0 && stamps.length <= 3 ? "retention floor reached" : undefined,
+  };
 }
+
+function prune() {
+  return pruneDir(BACKUP_DIR, { sweepWal: true });
+}
+
+/**
+ * A failed run can leave a newer snapshot that the manifest does not mention;
+ * the restore drill rightly refuses to trust it, turning one backup failure
+ * into a second, confusing weekly alarm. Remove everything this run managed to
+ * write before reporting the original error.
+ */
+function cleanupStamp(stamp) {
+  if (!stamp) return;
+  for (const dir of [BACKUP_DIR, OFFSITE_DIR].filter(Boolean)) {
+    let files = [];
+    try {
+      files = fs.readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const file of files) {
+      const match = file.match(ARTIFACT);
+      if (match && match[2] === stamp) {
+        for (const target of [file, `${file}-wal`, `${file}-shm`]) {
+          try {
+            fs.unlinkSync(path.join(dir, target));
+          } catch {
+            /* best effort */
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Optional second location (attached volume, synced folder). Copies are read
+ * back and hashed, so a truncated offsite artefact fails the run instead of
+ * looking like a backup.
+ */
+function copyOffsite(artifacts) {
+  if (!OFFSITE_DIR) return null;
+  if (path.resolve(OFFSITE_DIR) === path.resolve(BACKUP_DIR)) {
+    throw new Error("BACKUP_OFFSITE_DIR must differ from BACKUP_DIR");
+  }
+  fs.mkdirSync(OFFSITE_DIR, { recursive: true, mode: 0o700 });
+  const copied = [];
+  for (const artifact of artifacts) {
+    if (!artifact || !artifact.file) continue;
+    const dest = path.join(OFFSITE_DIR, path.basename(artifact.file));
+    fs.copyFileSync(artifact.file, dest);
+    fs.chmodSync(dest, 0o600);
+    const want = artifact.sha256 || sha256(artifact.file);
+    if (sha256(dest) !== want) {
+      throw new Error(`offsite copy mismatch for ${path.basename(dest)}`);
+    }
+    copied.push({ file: dest, sha256: want });
+  }
+  return copied;
+}
+
+let runStamp = null;
 
 async function main() {
   fs.mkdirSync(BACKUP_DIR, { recursive: true, mode: 0o700 });
   const statusPath = path.join(BACKUP_DIR, "last-status.json");
   const stamp = stampNow();
+  runStamp = stamp;
 
   const sets = {};
   for (const source of SOURCES) {
@@ -222,21 +335,35 @@ async function main() {
 
   const photos = snapshotPhotos(stamp);
   if (photos) log(`photos: ${photos.entries} files, ${photos.bytes} bytes`);
+  const env = snapshotEnv(stamp);
+  if (env) log(`env: ${env.bytes} bytes (0600)`);
+
+  const offsite = copyOffsite([...Object.values(sets), photos, env]);
+  if (offsite) log(`offsite: ${offsite.length} file(s) verified -> ${OFFSITE_DIR}`);
 
   const pruning = prune();
+  const offsitePruning = OFFSITE_DIR ? pruneDir(OFFSITE_DIR) : null;
   const record = {
     ok: true,
+    manifestVersion: 2,
     at: new Date().toISOString(),
     stamp,
     databases: sets,
     photos: photos || null,
+    env: env || null,
+    offsite,
     retentionDays: RETAIN_DAYS,
     pruned: pruning,
+    offsitePruned: offsitePruning,
   };
   fs.writeFileSync(statusPath, JSON.stringify(record, null, 2), { mode: 0o600 });
   fs.writeFileSync(path.join(BACKUP_DIR, "latest.json"), JSON.stringify(record, null, 2), { mode: 0o600 });
+  runStamp = null;
 
   log(`done: ${Object.keys(sets).join(", ")}${photos ? ", photos" : ""} -> ${BACKUP_DIR}`);
 }
 
-main().catch((err) => fail(err && err.message ? err.message : String(err), path.join(BACKUP_DIR, "last-status.json")));
+main().catch((err) => {
+  cleanupStamp(runStamp);
+  fail(err && err.message ? err.message : String(err), path.join(BACKUP_DIR, "last-status.json"));
+});

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Meetzo backup integrity check
+
+[Timer]
+OnCalendar=*-*-* 09:10:00 UTC
+RandomizedDelaySec=600
+Persistent=true
+Unit=meetzo-backup-check.service
+
+[Install]
+WantedBy=timers.target

@@ -456,6 +456,45 @@ control only exists on Play's own page — the app must not build its own.
 both need a registered business, extra declarations and the billing-choice API,
 and neither is required to sell subscriptions through Play.
 
+## Backups, restore drill and monitoring
+
+The VM keeps three independent safety nets:
+
+| Job | Schedule (UTC) | What it proves |
+| --- | --- | --- |
+| `meetzo-backup.timer` | daily 01:40 + up to 15 min | DB snapshot (online backup API), photo archive and `.env` copy, each re-opened and hashed by `scripts/backup.cjs` |
+| `meetzo-verify-backup.timer` | Sunday 02:25 | copies the newest set to a temp dir, checks it against the manifest (SHA-256 + row counts + age), extracts photos and boots the real API against the restored DB |
+| `meetzo-backup-check.timer` | daily 09:10 | notices a *missed* run or a deleted/corrupted artefact before retention prunes the last good copy |
+
+All three have `OnFailure=meetzo-alert@…`, so a failure reaches
+`OPS_ALERT_EMAIL` (or the `ADMIN_UIDS` mailboxes) instead of sitting in a
+journal nobody reads. The units are versioned in
+`meetzo-server/deploy/systemd/`; reinstall them on a rebuilt host with:
+
+```bash
+sudo bash tools/install-systemd.sh
+RESTART_SERVICE=1 sudo bash tools/install-systemd.sh   # also restart the API
+```
+
+Manual checks:
+
+```bash
+cd /opt/meetzo/repo/meetzo-server
+node scripts/check-backup.cjs     # freshness + hashes, no restore
+node scripts/verify-backup.cjs    # full restore drill
+node scripts/backup.cjs           # take a verified set now
+```
+
+`scripts/backup.cjs` retains 14 days but always keeps the three newest complete
+sets (DB + photos + env). Set `BACKUP_OFFSITE_DIR=/mnt/…` to write and re-hash a
+second copy on an attached volume; a copy on the same disk survives a bad
+migration but not a lost VM.
+
+To restore by hand, stop the service, copy the newest
+`/opt/meetzo/backups/meetzo-<stamp>.db` to `DB_PATH`, restore the matching
+`photos-<stamp>.tar.gz` and `env-<stamp>.env`, then start the service and run
+`npm run smoke`.
+
 ## Rollback
 
 If realtime issues appear after a deploy:

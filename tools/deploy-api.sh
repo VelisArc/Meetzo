@@ -110,9 +110,9 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 DB_FILE="$(grep -E '^[[:space:]]*DB_PATH=' "$SERVER_DIR/.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)"
 [ -n "$DB_FILE" ] || DB_FILE="$SERVER_DIR/data/meetzo.db"
 case "$DB_FILE" in /*) : ;; *) DB_FILE="$SERVER_DIR/$DB_FILE" ;; esac
+NAME="$(basename "$DB_FILE")"
 
 if [ -f "$DB_FILE" ]; then
-  NAME="$(basename "$DB_FILE")"
   if command -v sqlite3 >/dev/null; then
     # sqlite's own online backup: consistent while the service keeps writing.
     sqlite3 "$DB_FILE" ".backup '$BACKUP_DIR/$NAME.$STAMP'"
@@ -175,6 +175,12 @@ say "applying migrations"
 say "token verifier self-test"
 (cd "$SERVER_DIR" && npm run --silent test:google-token | tail -3)
 
+# PayU checkout is rejected by the gateway when the request hash is off by one
+# field, and a captured payment is never fulfilled when the reverse hash is.
+# Both helpers are pure, so failing here is cheaper than failing at the till.
+say "payment signature self-test"
+(cd "$SERVER_DIR" && npm run --silent test:payu | tail -3)
+
 # ---------------------------------------------------------------- 5. the swap
 say "restarting $SERVICE"
 sudo systemctl restart "$SERVICE"
@@ -215,8 +221,40 @@ say "version agrees everywhere: health, manifest and APP_VERSION=${ENV_VERSION:-
 
 systemctl is-active --quiet "$SERVICE" && say "$SERVICE active"
 say "deployed $NOW to production"
+
+# Every deploy snapshots the database and .env before touching the tree, which
+# is exactly right until the directory has years of snapshots on the same disk
+# as the database. Keep the ten newest of each; the nightly verified backups
+# are the long-term copy. Prune by timestamp, not by file: a cold copy also
+# wrote -wal/-shm sidecars that must disappear with their database, never on
+# their own.
+say "pruning old deploy backups (keep 10)"
+prune_deploy_sets() {
+  local prefix="$1" file stamp
+  local -A stamps=()
+  while IFS= read -r file; do
+    stamp="${file#"$prefix".}"
+    stamp="${stamp%%-wal}"
+    stamp="${stamp%%-shm}"
+    stamps["$stamp"]=1
+  done < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name "$prefix.*" -printf '%f\n')
+  [ "${#stamps[@]}" -ge 1 ] || return 0
+  local sorted=()
+  mapfile -t sorted < <(printf '%s\n' "${!stamps[@]}" | sort -r)
+  if [ "${#sorted[@]}" -gt 10 ]; then
+    for stamp in "${sorted[@]:10}"; do
+      find "$BACKUP_DIR" -maxdepth 1 -type f \
+        \( -name "$prefix.$stamp" -o -name "$prefix.$stamp-wal" -o -name "$prefix.$stamp-shm" \) -delete
+    done
+    echo "   $prefix: kept 10 of ${#sorted[@]} snapshots"
+  fi
+}
+prune_deploy_sets "$NAME"
+prune_deploy_sets "env"
+
 echo
 echo "Optional follow-ups:"
 echo "  smoke test            cd $SERVER_DIR && npm run smoke"
+echo "  check backup health   cd $SERVER_DIR && node scripts/check-backup.cjs"
+echo "  restore drill         cd $SERVER_DIR && node scripts/verify-backup.cjs"
 echo "  verify alerting works sudo -u ubuntu systemctl start meetzo-alert@meetzo-backup.service"
-echo "  prune old copies      ls -1 $BACKUP_DIR | tail -n +8 | xargs -I{} rm -f $BACKUP_DIR/{}"

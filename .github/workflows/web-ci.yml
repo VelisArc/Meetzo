@@ -11,11 +11,17 @@ on:
     paths:
       - "meetzo-web/**"
       - "meetzo-mobile/**"
+      - "meetzo-server/**"
+      - "tools/**"
+      - "package.json"
       - ".github/workflows/web-ci.yml"
   pull_request:
     paths:
       - "meetzo-web/**"
       - "meetzo-mobile/**"
+      - "meetzo-server/**"
+      - "tools/**"
+      - "package.json"
       - ".github/workflows/web-ci.yml"
 
 jobs:
@@ -109,6 +115,16 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      # The Android workflow only runs on tags/manual dispatch, so without this
+      # a broken static export reaches the release build. Fonts are self-hosted
+      # precisely so this build never needs fonts.googleapis.com.
+      - name: Build (static export, as shipped in the APK)
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.meetzo.online
+          NEXT_PUBLIC_SITE_URL: https://www.meetzo.online
+          NEXT_PUBLIC_SOCKET_URL: wss://api.meetzo.online/chat
+
   # The API had no CI at all: its schema, routes and boot behaviour were only
   # ever checked by hand, which is how a lockfile rot went unnoticed for weeks.
   server:
@@ -132,6 +148,18 @@ jobs:
 
       - name: Type check
         run: npm run typecheck
+
+      # Pure-function suites: key-backup validation, discovery ranking,
+      # retention/observability, Google ID tokens and PayU signatures. None of
+      # them need a database or network, and each covers a boundary that has
+      # silently broken production before.
+      - name: Behaviour suites
+        run: |
+          npm run test:e2ee-backup
+          npm run test:match-rank
+          npm run test:observe
+          npm run test:google-token
+          npm run test:payu
 
       - name: Build
         run: npm run build
@@ -176,8 +204,28 @@ jobs:
           echo "schema check ok: AUTO_MIGRATE built the profiles table"
           kill -0 "$api" || { echo "API died on an authenticated-route probe"; tail -30 /tmp/api.log; exit 1; }
 
-      - name: Route and schema parity against the real clients
-        working-directory: .
+      # Backup scripts run against the database the boot step just migrated:
+      # the online snapshot, hashes and manifest are only useful if a restore
+      # drill can boot the same code from them, which is exactly what this
+      # exercises before the timer ever reaches production.
+      - name: Backup, freshness check and restore drill
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/meetzo-backups
+          DB_PATH: ${{ runner.temp }}/meetzo-data/meetzo.db
+          PHOTOS_DIR: ${{ runner.temp }}/meetzo-data/photos
+          # The drill boots the real API in production mode, which refuses the
+          # public development fallbacks.
+          JWT_SECRET: ci-only-access-secret-not-a-real-one
+          REFRESH_SECRET: ci-only-refresh-secret-not-a-real-one
+          INTERNAL_SECRET: ci-only-internal-secret
+          OTP_SECRET: ci-only-otp-secret
         run: |
-          node tools/api-parity.cjs
-          node tools/schema-audit.cjs
+          node scripts/backup.cjs
+          node scripts/check-backup.cjs
+          node scripts/verify-backup.cjs
+
+      # The full repository audit: route/schema parity, profile contracts, env
+      # drift, dependency integrity, event wiring, IDOR guards, locale parity.
+      - name: Repository audit
+        working-directory: .
+        run: npm run audit

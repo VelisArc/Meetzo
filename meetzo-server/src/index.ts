@@ -104,6 +104,19 @@ app.post("/internal/purge", async (c) => {
 app.get("/internal/config", async (c) => {
   if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
   const { configuredFirebaseProjects } = await import("./firebase/firebaseAdmin.js");
+  // Report the real migration gap instead of a hard-coded true, so a deploy
+  // that booted with AUTO_MIGRATE off is visible to operators. `null` means the
+  // check itself could not run; never report that as "everything is applied".
+  let pendingMigrations: string[] | null = null;
+  let migrationCheckError: string | null = null;
+  try {
+    const { listPendingMigrations } = await import("./migrate.js");
+    pendingMigrations = listPendingMigrations();
+  } catch (e) {
+    // A missing/unreadable DB should not take down the config probe.
+    migrationCheckError = e instanceof Error ? e.message : String(e);
+    console.warn("[internal/config] migration check failed:", migrationCheckError);
+  }
   return c.json({
     version: process.env.APP_VERSION || "unknown",
     node: process.version,
@@ -120,7 +133,9 @@ app.get("/internal/config", async (c) => {
       telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN),
       admins: (process.env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean).length,
     },
-    migrationsApplied: true,
+    migrationsApplied: pendingMigrations === null ? null : pendingMigrations.length === 0,
+    pendingMigrations: pendingMigrations ? pendingMigrations.slice(0, 10) : null,
+    migrationCheckError,
   });
 });
 

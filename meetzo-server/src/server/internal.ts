@@ -816,10 +816,14 @@ export async function handlePushSend(c: Context): Promise<Response> {
     return c.json({ ok: true, deliveredWeb: true, deliveredFcm });
   } catch (err: unknown) {
     const statusCode = (err as { statusCode?: number }).statusCode;
-    if (statusCode === 404 || statusCode === 410) {
-      // The browser has revoked the subscription — clear it so the account can
-      // re-register with a fresh one.
+    if (statusCode === 404 || statusCode === 410 || statusCode === 403) {
+      // 404/410: the browser revoked the subscription. 403: VAPID
+      // authentication failed — typically the subscription was created with an
+      // older applicationServerKey, so every retry against this endpoint will
+      // fail forever. Dropping it lets the next visit register a fresh
+      // subscription instead of failing silently on every message.
       await db.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(toUid).run();
+      console.warn("[web_push_cleared]", { uid: toUid, statusCode, reason: statusCode === 403 ? "vapid_auth" : "gone" });
       return c.json({ ok: true, deliveredWeb: false, deliveredFcm, cleared: true });
     }
     console.warn("[web_push_failed]", { uid: toUid, statusCode: statusCode ?? null, err: String(err) });

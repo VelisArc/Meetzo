@@ -3,6 +3,12 @@ import Razorpay from "razorpay";
 import type { Context, Hono } from "hono";
 import { getDB, checkRateLimit, json, err, clientIp, type AppVariables } from "./env.js";
 import { PLANS_BY_ID, isValidPlanId } from "../shared/billingPlans.js";
+import {
+  payUHash,
+  payURequestHash,
+  payUSafeField,
+  verifyPayUResponseHash,
+} from "../shared/payuSignature.js";
 import { calculateDiscountedAmount } from "../shared/coupons.js";
 import { FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, nowIso } from "../shared/common.js";
 import { getSettingsSection, validateCouponFromDb, type BusinessSettings } from "./adminEcosystem.js";
@@ -475,44 +481,6 @@ function payUVerifyUrl(): string {
     : "https://test.payu.in/merchant/postservice.php?form=2";
 }
 
-function payUHash(value: string): string {
-  return crypto.createHash("sha512").update(value, "utf8").digest("hex");
-}
-
-function payUSafeEqualHex(expected: string, provided: string): boolean {
-  if (!/^[a-f0-9]{128}$/i.test(expected) || !/^[a-f0-9]{128}$/i.test(provided)) return false;
-  const a = Buffer.from(expected, "hex");
-  const b = Buffer.from(provided, "hex");
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-function payUSafeField(value: string, max = 100): string {
-  return value.replace(/[|\r\n]/g, " ").trim().slice(0, max);
-}
-
-function payURequestHash(fields: Record<string, string>): string {
-  const ordered = [
-    fields.key, fields.txnid, fields.amount, fields.productinfo, fields.firstname,
-    fields.email, fields.udf1 || "", fields.udf2 || "", fields.udf3 || "",
-    fields.udf4 || "", fields.udf5 || "", "", "", "", "", "", PAYU_SALT,
-  ];
-  return payUHash(ordered.join("|"));
-}
-
-function verifyPayUResponseHash(fields: Record<string, string>): boolean {
-  const received = fields.hash || "";
-  const status = fields.status || "";
-  const udf = [fields.udf5 || "", fields.udf4 || "", fields.udf3 || "", fields.udf2 || "", fields.udf1 || ""];
-  const splitInfo = fields.splitInfo || fields.splitinfo || "";
-  const base = [status, ...(splitInfo ? [splitInfo] : []), "", "", "", "", "", ...udf,
-    fields.email || "", fields.firstname || "", fields.productinfo || "", fields.amount || "",
-    fields.txnid || "", fields.key || ""].join("|");
-  const candidates = [payUHash(`${PAYU_SALT}|${base}`)];
-  const additionalCharges = fields.additionalCharges || fields.additional_charges || "";
-  if (additionalCharges) candidates.push(payUHash(`${additionalCharges}|${PAYU_SALT}|${base}`));
-  return candidates.some((candidate) => payUSafeEqualHex(candidate, received));
-}
-
 function payUReturnUrl(): string {
   const api = (process.env.PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, "");
   return `${api}/api/billing/payu/return`;
@@ -577,6 +545,9 @@ export async function handlePayUCreateOrder(c: AppContext): Promise<Response> {
   const couponCode = str(body?.couponCode, 64).toUpperCase();
   const locale = str(body?.locale, 8);
   const email = payUSafeField(str(user.email || "", 160), 160);
+  // PayU's hosted checkout treats phone as a mandatory parameter and rejects
+  // the request without it. It is not part of the hash, but a missing value
+  // fails at the gateway after the user has already chosen a payment method.
   const phone = payUSafeField(str(body?.phone, 20), 20).replace(/\D/g, "");
   if (!isValidPlanId(planId)) return err("Invalid plan.", 400, origin);
   if (!email || !email.includes("@")) return err("A valid account email is required for checkout.", 400, origin);
@@ -627,7 +598,7 @@ export async function handlePayUCreateOrder(c: AppContext): Promise<Response> {
       udf5: "",
       service_provider: "payu_paisa",
     };
-    fields.hash = payURequestHash(fields);
+    fields.hash = payURequestHash(fields, PAYU_SALT);
     return json({ action: payUPaymentUrl(), fields, amount: finalAmount, currency: "INR", discountPercent: appliedDiscount }, 200, origin);
   } catch (e) {
     console.error("PayU order creation failed:", e instanceof Error ? e.message : "unknown error");
@@ -637,7 +608,7 @@ export async function handlePayUCreateOrder(c: AppContext): Promise<Response> {
 
 async function processPayUResponse(fields: Record<string, string>): Promise<{ result: "success" | "failed" | "pending"; locale: string }> {
   const txnid = str(fields.txnid, 25);
-  if (!txnid || fields.key !== PAYU_KEY || !verifyPayUResponseHash(fields)) return { result: "pending", locale: "en" };
+  if (!txnid || fields.key !== PAYU_KEY || !verifyPayUResponseHash(fields, PAYU_SALT)) return { result: "pending", locale: "en" };
   const order = await getDB().prepare("SELECT * FROM payu_orders WHERE txnid = ?").bind(txnid).first<PayUOrderRow>();
   if (!order || Math.round(Number(fields.amount) * 100) !== Number(order.amount_paise)) return { result: "pending", locale: order?.locale || "en" };
   if (order.status === "captured") return { result: "success", locale: order.locale };
