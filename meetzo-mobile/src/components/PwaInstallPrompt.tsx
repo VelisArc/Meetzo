@@ -47,9 +47,13 @@ export default function PwaInstallPrompt() {
       return;
     }
 
-    if (sessionStorage.getItem(DISMISS_KEY)) {
-      setDismissed(true);
-      return;
+    try {
+      if (sessionStorage.getItem(DISMISS_KEY)) {
+        setDismissed(true);
+        return;
+      }
+    } catch {
+      // Storage blocked (private mode/WebView policy): treat as not dismissed.
     }
 
     const ua = window.navigator.userAgent.toLowerCase();
@@ -65,7 +69,7 @@ export default function PwaInstallPrompt() {
         hideTimer.current = setTimeout(() => {
           hideTimer.current = null;
           setVisible(false);
-          sessionStorage.setItem(DISMISS_KEY, "1");
+          try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* storage blocked */ }
         }, AUTO_HIDE_MS);
       }, PROMPT_DELAY_MS);
     };
@@ -113,7 +117,7 @@ export default function PwaInstallPrompt() {
     cancelHide();
     setVisible(false);
     setDismissed(true);
-    sessionStorage.setItem(DISMISS_KEY, "1");
+    try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* storage blocked */ }
     const evt = deferredPrompt;
     if (!evt) return;
     try {
@@ -129,7 +133,7 @@ export default function PwaInstallPrompt() {
     cancelHide();
     setVisible(false);
     setDismissed(true);
-    sessionStorage.setItem(DISMISS_KEY, "1");
+    try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* storage blocked */ }
   }, [cancelHide]);
 
   const showIos = isIos && !deferredPrompt;
