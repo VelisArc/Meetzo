@@ -45,6 +45,27 @@ prints the last journal lines and the rollback command.
 certificate. Nothing in it ships application code, which is how a branch can be
 many commits ahead of production while `/health` keeps answering 200.
 
+### Repository access on the VM
+
+The checkout fetches over SSH with a **read-only deploy key**, never a personal
+access token embedded in the remote URL:
+
+- private key: `~/.ssh/meetzo_deploy` (`0600`)
+- host alias: `~/.ssh/config` maps `github-meetzo` to `github.com`
+- remote: `git@github-meetzo:VelisArc/Meetzo.git`
+
+A read-only key can fetch but not push, so a compromised VM cannot rewrite a
+branch or a workflow file. To rotate it, add a new read-only deploy key under
+GitHub → Settings → Deploy keys, replace the private key, then confirm:
+
+```bash
+ssh -T git@github-meetzo          # "successfully authenticated" (no shell)
+git -C /opt/meetzo/repo fetch --prune origin
+```
+
+Never put a token back in the remote URL: it is written to `.git/config`, shown
+by `git remote -v`, and inherited by every process that runs git on the host.
+
 The manual equivalent, for a first-time host:
 
 ```powershell
