@@ -40,11 +40,14 @@ function hashCode(code: string): string {
   return crypto.createHmac("sha256", OTP_SECRET).update(code).digest("hex");
 }
 
-/** Validates and consumes a one-time code, incrementing failed attempts. */
+/** Validates and consumes a one-time code, incrementing failed attempts.
+ *  `purpose` binds the code to the flow that requested it: a reset code cannot
+ *  sign you in, and a sign-in code cannot reset a password or overwrite one. */
 async function consumeOtp(
   db: any,
   email: string,
-  code: string
+  code: string,
+  purpose: "login" | "reset"
 ): Promise<{ ok: boolean; status?: number; error?: string }> {
   const otp = (await db
     .prepare("SELECT code_hash, expires_at, attempts, purpose FROM otps WHERE email = ?")
@@ -60,15 +63,28 @@ async function consumeOtp(
   if (otp.purpose === "delete") {
     return { ok: false, status: 400, error: "Request a sign-in code and try again." };
   }
+  if (otp.purpose !== purpose) {
+    return {
+      ok: false,
+      status: 400,
+      error: purpose === "reset" ? "Request a password-reset code and try again." : "Request a sign-in code and try again.",
+    };
+  }
   if (new Date(otp.expires_at).getTime() < Date.now()) {
     await db.prepare("DELETE FROM otps WHERE email = ?").bind(email).run();
     return { ok: false, status: 400, error: "Verification code expired" };
   }
-  if (otp.attempts >= 5) {
+  // Atomically increment and read the counter in one statement: N concurrent
+  // guesses each read attempts=4 without this, sailing past the 5-try lock.
+  const bumped = (await db
+    .prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ? RETURNING attempts")
+    .bind(email)
+    .first()) as { attempts: number } | null;
+  const failedAttempts = Number(bumped?.attempts ?? otp.attempts + 1);
+  if (failedAttempts > 5) {
     return { ok: false, status: 429, error: "Too many failed attempts. Request a new code." };
   }
   if (!safeEqual(hashCode(code), otp.code_hash)) {
-    await db.prepare("UPDATE otps SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
     return { ok: false, status: 400, error: "Incorrect verification code" };
   }
 
@@ -166,7 +182,7 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
       // A password reset bumps token_version; every token minted before it is
       // dead even though its signature and expiry are still valid.
       if (exists && Number(exists.token_version ?? 0) === payload.ver) {
-        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider });
+        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver });
         await next();
         return;
       }
@@ -214,7 +230,15 @@ export const optionalUser: MiddlewareHandler<{ Variables: AppVariables }> = asyn
   if (token && token.length <= 8192) {
     const payload = await verifyAccessToken(token);
     if (payload) {
-      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver });
+      // Same revocation semantics as requireUser: optional auth must not
+      // attribute actions to a token the account already rotated away.
+      const exists = await getDB()
+        .prepare("SELECT token_version FROM profiles WHERE uid = ?")
+        .bind(payload.uid)
+        .first<{ token_version: number | null }>();
+      if (exists && Number(exists.token_version ?? 0) === payload.ver) {
+        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver });
+      }
     }
   }
   await next();
@@ -272,8 +296,9 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
   }
 
   // Public endpoint: throttle both the mailbox and the source IP so it cannot
-  // be used to spam an address or burn Resend quota.
-  const ip = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("cf-connecting-ip") || "unknown";
+  // be used to spam an address or burn Resend quota. cf-connecting-ip wins
+  // over a caller-supplied x-forwarded-for (clientIpOf).
+  const ip = clientIpOf(c);
   const [emailLimit, ipLimit] = await Promise.all([
     checkRateLimit(db, `otp-send:${email}`, 5, 15 * 60_000),
     checkRateLimit(db, `otp-send-ip:${ip}`, 20, 15 * 60_000),
@@ -382,7 +407,7 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
   }
 
   const db = getDB();
-  const otpCheck = await consumeOtp(db, email, code);
+  const otpCheck = await consumeOtp(db, email, code, "login");
   if (!otpCheck.ok) {
     return c.json({ error: otpCheck.error }, (otpCheck.status || 400) as 400 | 429, corsHeaders(origin));
   }
@@ -541,7 +566,7 @@ export async function handlePasswordReset(c: AppContext): Promise<Response> {
     return c.json({ error: "Too many attempts. Try again later." }, 429, corsHeaders(origin));
   }
 
-  const otpCheck = await consumeOtp(db, email, code);
+  const otpCheck = await consumeOtp(db, email, code, "reset");
   if (!otpCheck.ok) {
     return c.json({ error: otpCheck.error }, (otpCheck.status || 400) as 400 | 429, corsHeaders(origin));
   }
@@ -719,11 +744,9 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
     return c.json({ user: null, reason: "account_not_found" }, 401, corsHeaders(origin));
   }
 
-  // `/api/auth/me` runs on `optionalUser`, which (unlike `requireUser`) does not
-  // compare the token version. A password reset or change bumps that version to
-  // revoke every older session; without this check `/api/auth/me` kept answering
-  // 200 for that dead token, so the apps stayed "signed in" while every other
-  // request answered 401.
+  // Kept as a second line of defence: optionalUser already enforces the token
+  // version, but /api/auth/me answers `user: null` + clears cookies rather than
+  // relying solely on the middleware never setting a stale user.
   if (
     typeof user.ver === "number" &&
     Number(profile.token_version ?? 0) !== user.ver

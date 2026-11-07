@@ -1511,7 +1511,9 @@
     "whoYouSee": "آپ کس کو دیکھتے ہیں",
     "planExpires": "{date} تک فعال",
     "pushNotifications": "پش اطلاعات",
-    "pushNotificationsDesc": "تمام الرٹس آن یا آف کریں"
+    "pushNotificationsDesc": "تمام الرٹس آن یا آف کریں",
+    "myPurchases": "میری خریداریاں",
+    "myPurchasesDesc": "پلان، پیک اور ریفنڈ"
   },
   "error": {
     "title": "کچھ غلط ہو گیا",
@@ -1607,5 +1609,33 @@
     "footerSupport": "مدد اور رائے",
     "footerProduct": "پروڈکٹ",
     "footerAccount": "اکاؤنٹ"
+  },
+  "purchases": {
+    "title": "میری خریداریاں",
+    "subtitle": "اس اکاؤنٹ پر ہر پلان، پیک اور ریفنڈ۔",
+    "empty": "ابھی کوئی خریداری نہیں",
+    "emptyHint": "جب آپ پریمیم پلان یا سپر لائک / بوسٹ پیک خریدیں گے تو یہاں نظر آئے گا۔",
+    "loadFailed": "خریداریاں لوڈ نہیں ہو سکیں",
+    "refund": "ریفنڈ کی درخواست کریں",
+    "reasonLabel": "یہ خریداری کیوں واپس ہونی چاہیے؟",
+    "reasonPlaceholder": "مثلاً غلطی سے تجدید، دل بدل گیا…",
+    "sendRequest": "درخواست بھیجیں",
+    "requestSent": "ریفنڈ کی درخواست بھیج دی گئی — جائزے کے بعد ہم ای میل کریں گے۔",
+    "requestFailed": "درخواست نہیں بھیجی جا سکی",
+    "pending": "ریفنڈ درخواست کی گئی",
+    "approved": "ریفنڈ ہو گیا",
+    "declined": "مسترد",
+    "cancelled": "منسوخ",
+    "cancelRequest": "درخواست منسوخ کریں",
+    "cancelConfirm": "منسوخ کرنے کے لیے دوبارہ ٹیپ کریں",
+    "cancelFailed": "درخواست منسوخ نہیں ہوئی",
+    "alreadyRefunded": "پہلے ہی ریفنڈ ہو چکا ہے",
+    "storeNote": "اسٹور سے خریدا؟ ریفنڈ وہیں مانگیں — اسٹور کا پیسہ ہم واپس نہیں کر سکتے۔",
+    "partiallyRefunded": "جزوی ریفنڈ",
+    "statusPaid": "ادائیگی ہوئی",
+    "statusRefunded": "ریفنڈ ہو گیا",
+    "statusFailed": "ناکام",
+    "statusCreated": "شروع کیا گیا",
+    "remainingRefundable": "بقیہ قابلِ ریفنڈ رقم"
   }
 }

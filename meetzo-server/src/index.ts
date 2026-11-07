@@ -265,7 +265,7 @@ app.onError((err, c) => {
 
 const httpServer = createAdaptorServer({ fetch: app.fetch });
 
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
 httpServer.on("upgrade", (req, socket, head) => {
   const url = new URL(req.url || "/", `http://${req.headers.host}`);

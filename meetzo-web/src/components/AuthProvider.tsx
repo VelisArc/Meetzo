@@ -53,6 +53,20 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+/** True when the cached bearer JWT is expired (or within a minute of it), or
+ *  cannot be decoded at all — in which case it must not be trusted. */
+function tokenExpiringSoon(token: string): boolean {
+  try {
+    const part = token.split(".")[1];
+    if (!part) return true;
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    const exp = Number(payload?.exp);
+    return !Number.isFinite(exp) || exp * 1000 < Date.now() + 60_000;
+  } catch {
+    return true;
+  }
+}
+
 function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<boolean>, locale: string, setProfile: (p: UserProfile) => void, setMatches: (m: Match[]) => void, setNeedsOnboarding: (b: boolean) => void, setAuthenticated: (b: boolean) => void): Promise<void> {
   return (async () => {
     try {
@@ -90,7 +104,7 @@ function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<b
         }
       }
       const needsProfileSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || (currentProfile.photos?.length ?? 0) === 0 || !currentProfile.languages || currentProfile.languages.length === 0;
-      setNeedsOnboarding(needsProfileSetup);
+      if (isMountedRef.current) setNeedsOnboarding(needsProfileSetup);
 
       const initialMatches = await getMatches(uid);
       if (!isMountedRef.current) return;
@@ -113,6 +127,14 @@ function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<b
         }
       });
 
+      // Unsubscribe listeners from a previous bootstrap before replacing the
+      // registry, so re-logins don't stack duplicate handlers. (The match
+      // poll above is already replaced by the clearInterval at its own site.)
+      if (typeof window !== "undefined") {
+        const previous = (window as unknown as { __meetzoUnsubscribe?: { unsubscribeMatches?: () => void; unsubscribeProfile?: () => void } }).__meetzoUnsubscribe;
+        try { previous?.unsubscribeMatches?.(); } catch { /* best effort */ }
+        try { previous?.unsubscribeProfile?.(); } catch { /* best effort */ }
+      }
       (window as unknown as { __meetzoUnsubscribe?: unknown }).__meetzoUnsubscribe = { unsubscribeMatches, unsubscribeProfile };
       setAuthenticated(true);
     } catch (err) {
@@ -122,6 +144,25 @@ function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<b
 }
 
 const matchesPollRef = { current: null as ReturnType<typeof setInterval> | null };
+
+/** Stops the match poll and every realtime subscription registered by this
+ *  provider. Called on sign-out and before a re-bootstrap so a signed-out
+ *  session can never keep polling /api/matches with a dead bearer, and so a
+ *  re-login doesn't stack duplicate listeners. */
+function clearMeetzoRealtime(): void {
+  if (matchesPollRef.current) {
+    clearInterval(matchesPollRef.current);
+    matchesPollRef.current = null;
+  }
+  if (typeof window === "undefined") return;
+  const win = window as unknown as { __meetzoUnsubscribe?: { unsubscribeMatches?: () => void; unsubscribeProfile?: () => void } };
+  const unsub = win.__meetzoUnsubscribe;
+  if (unsub) {
+    try { unsub.unsubscribeMatches?.(); } catch { /* best effort */ }
+    try { unsub.unsubscribeProfile?.(); } catch { /* best effort */ }
+    win.__meetzoUnsubscribe = undefined;
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -138,7 +179,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const getIdToken = useCallback(async (forceRefresh = false): Promise<string> => {
     if (!forceRefresh) {
       const cached = useAppStore.getState().idToken;
-      if (cached) return cached;
+      // Refresh when the cached bearer is expired or within a minute of it;
+      // an unparseable token is treated as expired rather than trusted forever.
+      if (cached && !tokenExpiringSoon(cached)) return cached;
     }
     try {
       const res = await fetch(getApiUrl("/api/auth/token"), { credentials: "include" });
@@ -394,6 +437,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       isMountedRef.current = false;
+      clearMeetzoRealtime();
     };
   }, [setAuthenticated, setMatches, setProfile, wrapUser]);
 
@@ -486,6 +530,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOutUser = async () => {
+    clearMeetzoRealtime();
     if (user?.uid) {
       await updateProfileDb(user.uid, { pushSubscription: null, fcmToken: null }).catch(() => {});
       try {
@@ -533,12 +578,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       credentials: "include",
       body: JSON.stringify({ currentPassword, newPassword }),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string; accessToken?: string | null; refreshToken?: string | null };
     if (!res.ok) {
       const err = new Error(data.error || "Couldn't change password") as Error & { code?: string };
       if (data.code === "wrong_password" || res.status === 401) err.code = "auth/wrong-password";
       throw err;
     }
+    // The password change bumped the account's token version and revoked
+    // every session minted before it — including the bearer cached in the
+    // store. This response carries the replacement pair for this device;
+    // keeping the stale token in the store would fail every Bearer call
+    // until the next full page load.
+    if (data.accessToken) useAppStore.getState().setIdToken(data.accessToken);
     // The backup is wrapped with the password, so a change has to re-wrap it
     // before the old blob stops being openable.
     setSessionPassword(newPassword);

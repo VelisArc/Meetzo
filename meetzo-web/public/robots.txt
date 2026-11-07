@@ -7,5 +7,6 @@ Disallow: /*/chat
 Disallow: /*/matches
 Disallow: /*/profile
 Disallow: /*/activity
+Disallow: /*/purchases
 
 Sitemap: https://www.meetzo.online/sitemap.xml

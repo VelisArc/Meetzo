@@ -1600,12 +1600,42 @@
     "whoYouSee": "Chi vedi",
     "planExpires": "Attivo fino al {date}",
     "pushNotifications": "Notifiche push",
-    "pushNotificationsDesc": "Attiva o disattiva tutti gli avvisi"
+    "pushNotificationsDesc": "Attiva o disattiva tutti gli avvisi",
+    "myPurchases": "I miei acquisti",
+    "myPurchasesDesc": "Piani, pack e rimborsi"
   },
   "error": {
     "title": "Qualcosa è andato storto",
     "description": "Si è verificato un errore imprevisto. Riprova o torna alla pagina iniziale.",
     "retry": "Riprova",
     "home": "Vai alla home"
+  },
+  "purchases": {
+    "title": "I miei acquisti",
+    "subtitle": "Ogni piano, pack e rimborso su questo account.",
+    "empty": "Ancora nessun acquisto",
+    "emptyHint": "Quando compri un piano Premium o un pack Super Like / Boost, apparirà qui.",
+    "loadFailed": "Impossibile caricare gli acquisti",
+    "refund": "Chiedi rimborso",
+    "reasonLabel": "Perché questo acquisto deve essere rimborsato?",
+    "reasonPlaceholder": "es. rinnovo accidentale, ho cambiato idea…",
+    "sendRequest": "Invia richiesta",
+    "requestSent": "Richiesta inviata — ti scriveremo dopo la revisione.",
+    "requestFailed": "Impossibile inviare la richiesta",
+    "pending": "Rimborso richiesto",
+    "approved": "Rimborsato",
+    "declined": "Rifiutato",
+    "cancelled": "Annullata",
+    "cancelRequest": "Annulla richiesta",
+    "cancelConfirm": "Tocca di nuovo per annullare",
+    "cancelFailed": "Impossibile annullare la richiesta",
+    "alreadyRefunded": "Già rimborsato",
+    "storeNote": "Acquistato sullo store? Chiedi il rimborso lì — non possiamo spostare i soldi dello store.",
+    "partiallyRefunded": "Rimborso parziale",
+    "statusPaid": "Pagato",
+    "statusRefunded": "Rimborsato",
+    "statusFailed": "Fallito",
+    "statusCreated": "Avviato",
+    "remainingRefundable": "Rimanente rimborsabile"
   }
 }

@@ -47,8 +47,15 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
       }
       const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
       try {
-        db.exec(sql);
-        db.prepare("INSERT INTO _cf_migrations (name) VALUES (?)").run(file);
+        // Atomic per file: a failure halfway through DDL used to leave the
+        // schema skewed while the file stayed unrecorded, so every later boot
+        // re-ran it and died at the same statement. Roll the whole file back
+        // (SQLite DDL is transactional) and record it only on full success.
+        const apply = db.transaction(() => {
+          db.exec(sql);
+          db.prepare("INSERT INTO _cf_migrations (name) VALUES (?)").run(file);
+        });
+        apply();
         applied.push(file);
       } catch (e) {
         throw new Error(`Failed migration ${file}: ${e instanceof Error ? e.message : String(e)}`);

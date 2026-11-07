@@ -1600,12 +1600,42 @@
     "whoYouSee": "Qui vous voyez",
     "planExpires": "Actif jusqu'au {date}",
     "pushNotifications": "Notifications push",
-    "pushNotificationsDesc": "Activez ou désactivez toutes les alertes"
+    "pushNotificationsDesc": "Activez ou désactivez toutes les alertes",
+    "myPurchases": "Mes achats",
+    "myPurchasesDesc": "Plans, packs et remboursements"
   },
   "error": {
     "title": "Une erreur est survenue",
     "description": "Une erreur inattendue s'est produite. Réessayez ou revenez à l'accueil.",
     "retry": "Réessayer",
     "home": "Aller à l'accueil"
+  },
+  "purchases": {
+    "title": "Mes achats",
+    "subtitle": "Tous les plans, packs et remboursements de ce compte.",
+    "empty": "Aucun achat pour l'instant",
+    "emptyHint": "Quand vous achetez un plan Premium ou un pack Super Like / Boost, il apparaîtra ici.",
+    "loadFailed": "Impossible de charger vos achats",
+    "refund": "Demander un remboursement",
+    "reasonLabel": "Pourquoi cet achat doit-il être remboursé ?",
+    "reasonPlaceholder": "ex. renouvellement accidentel, j'ai changé d'avis…",
+    "sendRequest": "Envoyer la demande",
+    "requestSent": "Demande envoyée — nous vous enverrons un e-mail après examen.",
+    "requestFailed": "Impossible d'envoyer la demande",
+    "pending": "Remboursement demandé",
+    "approved": "Remboursé",
+    "declined": "Refusé",
+    "cancelled": "Annulée",
+    "cancelRequest": "Annuler la demande",
+    "cancelConfirm": "Touchez encore pour annuler",
+    "cancelFailed": "Impossible d'annuler la demande",
+    "alreadyRefunded": "Déjà remboursé",
+    "storeNote": "Acheté sur la boutique ? Demandez le remboursement là-bas — nous ne pouvons pas déplacer l'argent de la boutique.",
+    "partiallyRefunded": "Remboursement partiel",
+    "statusPaid": "Payé",
+    "statusRefunded": "Remboursé",
+    "statusFailed": "Échec",
+    "statusCreated": "Initié",
+    "remainingRefundable": "Reste remboursable"
   }
 }

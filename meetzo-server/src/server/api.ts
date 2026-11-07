@@ -45,11 +45,14 @@ import {
   type PermissionKey,
 } from "./adminEcosystem.js";
 import { PLANS_BY_ID } from "../shared/billingPlans.js";
+import { sendTransactionalEmail } from "./mailer.js";
 import {
   createRazorpayRefund,
   fetchLiveRefundedTotal,
   recordPayment,
   revokePlanEntitlements,
+  claimEntitlementRevocation,
+  releaseEntitlementRevocation,
   type RevocationDetails,
 } from "./billing.js";
 
@@ -142,7 +145,7 @@ const MAX_CHAT_UPLOAD_BYTES = 10_000_000;
  * Parsed `?limit=` / `?offset=` for a listing route.
  *
  * `parseInt("abc")` is NaN, `Math.min/Math.max` propagate NaN, and a NaN bound
- * reaches `LIMIT ?` â€” better-sqlite3 then throws "datatype mismatch", so a typo
+ * reaches `LIMIT ?` — better-sqlite3 then throws "datatype mismatch", so a typo
  * in a URL or a crawler probing `?limit=abc` answered a 500 instead of the list.
  */
 function pageParams(url: URL, defaultLimit: number, maxLimit: number): { limit: number; offset: number } {
@@ -159,7 +162,7 @@ function pageParams(url: URL, defaultLimit: number, maxLimit: number): { limit: 
  *
  * Unmatch and block removed `matches`/`match_participants` but left the message
  * rows behind. Match ids are deterministic (`uidA_uidB`), so unmatching,
- * re-matching and reopening the thread brought the old conversation back â€” and
+ * re-matching and reopening the thread brought the old conversation back — and
  * the still-connected sockets kept serving it from their cache.
  */
 async function purgeChatThreads(matchIds: string[]): Promise<void> {
@@ -178,8 +181,8 @@ async function purgeChatThreads(matchIds: string[]): Promise<void> {
 }
 
 /**
- * `profiles` has no country column â€” location is stored as "City, Country" (or
- * a bare country, which is all the validator accepts) â€” yet both clients read
+ * `profiles` has no country column — location is stored as "City, Country" (or
+ * a bare country, which is all the validator accepts) — yet both clients read
  * `profile.country` to seed the FilterSheet "Nearby" mode. Without this the
  * field was always undefined and every user's nearby search silently fell back
  * to the caller's hardcoded default country.
@@ -195,7 +198,7 @@ function countryFromLocation(location: unknown): string {
 /**
  * Maps a raw D1/SQLite profile row to the client's `UserProfile` shape.
  * Sensitive contact/credential columns are only exposed to the owner (or a
- * console admin) â€” other users get the public profile only, so an unauthenticated
+ * console admin) — other users get the public profile only, so an unauthenticated
  * share link can never leak email, push tokens, Telegram link or moderation state.
  */
 function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
@@ -305,11 +308,11 @@ interface QuotaRow {
  * in the paying user's disfavour:
  *   * the free-tier branch refilled Super Likes on EVERY profile read, with no
  *     seven-day window at all, so a free account effectively had unlimited
- *     Super Likes â€” while the deck and the plan copy say Super Likes are paid;
+ *     Super Likes — while the deck and the plan copy say Super Likes are paid;
  *   * every reset required an existing timestamp, so a profile whose
  *     `daily_likes_reset` was still NULL (any account that had never burned a
- *     day of likes) could never refill, and Premium â€” whose top-up lived inside
- *     the `!premium` branch â€” never received the 5 weekly Super Likes it buys.
+ *     day of likes) could never refill, and Premium — whose top-up lived inside
+ *     the `!premium` branch — never received the 5 weekly Super Likes it buys.
  */
 async function ensureQuotaResets(db: ReturnType<typeof getDB>, uid: string): Promise<void> {
   const row = await db.prepare(
@@ -349,7 +352,7 @@ async function ensureQuotaResets(db: ReturnType<typeof getDB>, uid: string): Pro
     // Refill to the free floor without confiscating paid extras: referral
     // bonuses and pack credits sit in the same balance, and the old plain
     // assignment wiped them every morning. The 99999 marker is Premium's
-    // "unlimited" sentinel â€” if Premium has lapsed, reset it to the free
+    // "unlimited" sentinel — if Premium has lapsed, reset it to the free
     // allowance instead of leaving an unlimited free tier behind.
     await db.prepare(
       `UPDATE profiles
@@ -383,7 +386,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     if (!auth) {
       if (!targetUid) return err("Unauthorized", 401, origin);
       // Reachable without a session on purpose: this is what a shared profile
-      // link looks like before anybody signs in. Two things keep it honest â€” the
+      // link looks like before anybody signs in. Two things keep it honest — the
       // query only returns a clear, non-incognito row, and the answer goes
       // through the public shape, so no credential, quota, plan or contact column
       // can leave the process. There is no uid to count against, so the ceiling
@@ -537,7 +540,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
         if (typeof v !== "string") continue;
         const value = v.trim().slice(0, 120);
         // Accept both a bare country and the "City, Country" form the
-        // onboarding/profile pages write â€” the old check only allowed the
+        // onboarding/profile pages write — the old check only allowed the
         // exact country name, so every city-qualified location was dropped.
         const country = value.includes(",")
           ? value.slice(value.lastIndexOf(",") + 1).trim()
@@ -549,7 +552,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       }
 
       // Verification state is admin-owned. The owner may only push their own
-      // account into the review queue after uploading a selfie â€” granting or
+      // account into the review queue after uploading a selfie — granting or
       // clearing the badge has to stay with /api/admin moderation, otherwise
       // anyone could self-verify by POSTing `verified: "verified"`.
       if (sk === "verified") {
@@ -632,7 +635,7 @@ export async function handleProfile(c: AppContext): Promise<Response> {
 
 /**
  * Public origin for stored media. `PUBLIC_API_URL` is the API origin itself,
- * so the origin has to be parsed out of it â€” a previous `replace("/api", "")`
+ * so the origin has to be parsed out of it — a previous `replace("/api", "")`
  * cut the characters out of the *hostname* instead and produced
  * `https:.meetzo.online/photos/...`, a URL browsers treat as relative, so every
  * uploaded photo 404'd against the web app's own origin.
@@ -652,8 +655,8 @@ export function photoUrlFor(key: string): string {
 /**
  * Storage key behind a photo URL (or a bare key).
  *
- * Profiles store absolute URLs (`â€¦/photos/<uid>/<file>`), so stripping the file
- * name alone pointed at `<photosDir>/<file>` â€” a path that never exists. Account
+ * Profiles store absolute URLs (`…/photos/<uid>/<file>`), so stripping the file
+ * name alone pointed at `<photosDir>/<file>` — a path that never exists. Account
  * deletion therefore left every image of a deleted user on disk.
  */
 export function photoKeyFromRef(ref: string): string {
@@ -701,7 +704,7 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
     else if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) { ext = "webp"; mime = "image/webp"; }
     else if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) { ext = "gif"; mime = "image/gif"; }
 
-    const key = `${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const key = `${auth.uid}/${Date.now()}_${crypto.randomBytes(16).toString("hex")}.${ext}`;
     await photos.put(key, buf, { httpMetadata: { contentType: mime }, customMetadata: { uid: auth.uid, uploadedAt: nowIso() } });
 
     return json({ ok: true, url: photoUrlFor(key), key }, 200, origin);
@@ -740,12 +743,12 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// /photos/<key> â€” public read of stored media
+// /photos/<key> — public read of stored media
 // ---------------------------------------------------------------------------
 /**
  * Serves the files whose URLs `photoUrlFor()` hands to clients. The previous
  * `serveStatic({ root: config.photosDir })` resolved `<photosDir>/photos/<key>`
- * â€” one directory too deep â€” so every photo 404'd even though the bytes were on
+ * — one directory too deep — so every photo 404'd even though the bytes were on
  * disk. Keys go through the bucket adapter, which rejects `..` and absolute
  * paths, so nothing outside the photo root can be read.
  */
@@ -800,10 +803,15 @@ export async function handleChatUpload(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
   if (!auth) return err("Unauthorized", 401, origin);
 
+  // Chat media writes 10 MB blobs into the shared photos bucket; without a
+  // quota any signed-in account can fill the disk one request at a time.
+  const rl = await checkRateLimit(getDB(), `chat-upload:${auth.uid}`, 60, 3_600_000);
+  if (!rl.allowed) return err("Too many uploads — try again later.", 429, origin);
+
   const photos = getPhotos();
 
   // `formData()` throws when the body is JSON/base64 rather than multipart, and
-  // the old catch-all turned that into a 500 "Upload failed" â€” the clients had
+  // the old catch-all turned that into a 500 "Upload failed" — the clients had
   // no way to tell a malformed request from a broken bucket.
   const contentType = c.req.header("content-type") || "";
   if (!contentType.includes("multipart/form-data")) {
@@ -843,7 +851,7 @@ export async function handleChatUpload(c: AppContext): Promise<Response> {
     // OGG/Opus is what several Android recorders emit.
     else if (buf.slice(0, 4).toString("latin1") === "OggS") { ext = "ogg"; mime = "audio/ogg"; }
 
-    const key = `chat/${auth.uid}/${Date.now()}_${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const key = `chat/${auth.uid}/${Date.now()}_${crypto.randomBytes(16).toString("hex")}.${ext}`;
     await photos.put(key, buf, { httpMetadata: { contentType: mime } });
 
     return json({ ok: true, url: photoUrlFor(key), key, size: buf.length, contentType: mime }, 200, origin);
@@ -907,7 +915,7 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   const params: unknown[] = [uid];
 
   // A profile is not active until every onboarding step has written its field,
-  // so an incomplete account must never be suggested â€” that is the same test
+  // so an incomplete account must never be suggested — that is the same test
   // the clients apply before they stop showing the onboarding modal
   // (AuthProvider: name, age, gender, location and at least one photo). The
   // photo-less row in particular used to be reachable through a "With photos"
@@ -961,7 +969,7 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   }
 
   // Height is nullable, so both ends are only applied when the caller sent
-  // them â€” the sheet sends them only once the range is narrower than "any".
+  // them — the sheet sends them only once the range is narrower than "any".
   const clampHeight = (value: number): number => Math.min(250, Math.max(100, Math.round(value)));
   const heightMin = num("heightMin");
   const heightMax = num("heightMax");
@@ -976,7 +984,7 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
     params.push(clampHeight(heightMax));
   }
 
-  // Interests are a JSON array of labels ("Travel", "Music", â€¦). Exact
+  // Interests are a JSON array of labels ("Travel", "Music", …). Exact
   // membership is asked of json_each rather than LIKE, so a label containing
   // % or _ cannot widen the match.
   const interestTags = (url.searchParams.get("interests") || "")
@@ -1076,7 +1084,7 @@ function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
 }
 
 // ---------------------------------------------------------------------------
-// Ranking: retrieve â†’ rerank.
+// Ranking: retrieve → rerank.
 //
 // SQL still owns the hard filters (gender, age, country, distance, already
 // swiped, blocked, incognito, moderation) because those are rules. What it no
@@ -1178,7 +1186,7 @@ async function loadPoolSwipeCount(): Promise<number> {
  * Scores the filtered window for one viewer.
  *
  * Returns the ranked list plus the blend factor and pool size, which the
- * handlers publish as `X-Discover-Rank` â€” the only way to see, from outside a
+ * handlers publish as `X-Discover-Rank` — the only way to see, from outside a
  * request, whether the model is actually driving the deck or still being
  * blended down to recency because the pool has no signal.
  */
@@ -1212,8 +1220,8 @@ async function buildRankedPool(
     });
   }
 
-  // Each input is optional in the worst case. A missing profile_stats table â€”
-  // migration not applied yet, or a read that fails â€” must degrade the deck to
+  // Each input is optional in the worst case. A missing profile_stats table —
+  // migration not applied yet, or a read that fails — must degrade the deck to
   // neutral priors, not turn every discovery request into a 500. The old
   // ordering is still recoverable from the data floor, which is exactly what
   // alpha = 0 produces.
@@ -1235,7 +1243,7 @@ async function buildRankedPool(
     );
   }
 
-  // No viewer row means no model input at all â€” the deck is empty anyway, so
+  // No viewer row means no model input at all — the deck is empty anyway, so
   // the neutral shape is only a guard against a profile deleted mid-request.
   const viewerProfile: ViewerProfile = viewer || {
     uid, age: null, latitude: me.latitude, longitude: me.longitude, bio: "",
@@ -1314,7 +1322,7 @@ export async function handleDailyPicks(c: AppContext): Promise<Response> {
   const { ranked, alpha, pool } = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
 
   // Liked-me pinning and the reserved boost slots are the ranker's job now, so
-  // the daily slate is simply the head of the same list â€” the two surfaces
+  // the daily slate is simply the head of the same list — the two surfaces
   // cannot disagree about who a viewer should see first. This also closes a
   // hole the old version had: daily-picks built its SQL from the same filter
   // conditions but never applied the `maxDistanceKm` bound in JS, so a viewer
@@ -1369,20 +1377,36 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
 
   // A pair can only be liked once: the `likes` write below is INSERT OR IGNORE,
   // so a retried request recorded nothing new yet still took another slice off
-  // the daily like balance. Establish whether this pair is already a like before
-  // spending anything on it.
+  // the daily like balance. Claim the like row now — INSERT OR IGNORE is the
+  // atomic arbiter, so a double-tapped or retried swipe can never be charged
+  // twice for the same pair. If the quota check below refuses, the claim is
+  // rolled back so a refused swipe records nothing.
   const existingSwipe = await db.prepare(
     "SELECT action FROM swipes WHERE swiper_uid = ? AND target_uid = ?"
   ).bind(auth.uid, targetUid).first<{ action: string }>();
-  const alreadyLiked = Boolean(existingSwipe) && existingSwipe!.action !== "pass";
   const alreadySuperLiked = existingSwipe?.action === "super_like";
+  const isLikeAction = action === "like" || isSuperLike;
+  let isNewLike = false;
+  if (isLikeAction) {
+    const likeClaim = await db.prepare(
+      `INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at)
+       VALUES (?, ?, ?, ?)`
+    ).bind(auth.uid, targetUid, isSuperLike ? 1 : 0, now).run();
+    isNewLike = Number(likeClaim?.meta?.changes ?? 0) > 0;
+  }
+  const rollbackLikeClaim = async () => {
+    if (isLikeAction && isNewLike) {
+      await db.prepare("DELETE FROM likes WHERE from_uid = ? AND to_uid = ? AND created_at = ?")
+        .bind(auth.uid, targetUid, now).run().catch(() => {});
+    }
+  };
   // A Super Like sent on someone this account already liked is an *upgrade*:
   // it used to ride in for free while rewriting the swipe to `super_like`, so
   // the recipient got the 3.5x pin and the sender paid nothing. Charge it.
-  const spendsQuota = isSuperLike ? !alreadySuperLiked : (action === "like" && !alreadyLiked);
+  const spendsQuota = isSuperLike ? !alreadySuperLiked : (action === "like" && isNewLike);
 
   // Refill allowances for the window that elapsed, then spend atomically.
-  // The old code read the balance, wrote the swipe, then decremented â€” ten
+  // The old code read the balance, wrote the swipe, then decremented — ten
   // parallel requests all saw the same last like and all succeeded. A
   // conditional UPDATE is the only claim that cannot be raced.
   let quota: QuotaRow | undefined;
@@ -1396,7 +1420,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     ).bind(auth.uid).first<QuotaRow>();
 
     const premium = isPremiumActive(quota);
-    // Super Likes are finite on every tier â€” Premium buys five a week, it does
+    // Super Likes are finite on every tier — Premium buys five a week, it does
     // not make them unlimited. Only the daily like balance is unlimited, and
     // that is the `likes_remaining = 99999` marker Premium carries.
     //
@@ -1409,6 +1433,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
           WHERE uid = ? AND COALESCE(super_likes_remaining, 0) > 0`
       ).bind(auth.uid).run();
       if (Number(spend?.meta?.changes ?? 0) === 0) {
+        await rollbackLikeClaim();
         return c.json({
           error: "No super likes remaining",
           code: "no_super_likes",
@@ -1424,6 +1449,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
           WHERE uid = ? AND COALESCE(likes_remaining, 0) > 0`
       ).bind(auth.uid).run();
       if (Number(spend?.meta?.changes ?? 0) === 0) {
+        await rollbackLikeClaim();
         return c.json({
           error: "Daily likes exhausted",
           code: "daily_likes_exhausted",
@@ -1450,18 +1476,9 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
   const spentSuperLike = chargedSuperLike;
 
   if (action === "like" || isSuperLike) {
-    // Record like. INSERT OR IGNORE means a retried swipe reports zero changes,
-    // which is exactly the signal for "do not notify twice".
-    const likeWrite = await db.prepare(`
-      INSERT OR IGNORE INTO likes (from_uid, to_uid, is_super_like, created_at)
-      VALUES (?, ?, ?, ?)
-    `).bind(auth.uid, targetUid, isSuperLike ? 1 : 0, now).run();
-    const isNewLike = Number(likeWrite?.meta?.changes ?? 0) > 0;
-
-    // A paid upgrade of an existing like must also update the Activity card's
-    // `is_super_like`; INSERT OR IGNORE left it 0 while `swipes` said
-    // super_like, so the recipient saw a Super Like in one place and a plain
-    // like in the other.
+    // The like row was already claimed before the quota spend (or before
+    // this point, for free likes). Only a paid super-like upgrade of an
+    // existing plain like still needs the badge flipped.
     if (isSuperLike && !isNewLike) {
       await db.prepare("UPDATE likes SET is_super_like = 1 WHERE from_uid = ? AND to_uid = ?")
         .bind(auth.uid, targetUid).run();
@@ -1572,7 +1589,7 @@ export async function handleCompliment(c: AppContext): Promise<Response> {
     VALUES (?, ?, ?, ?, ?)
   `).bind(id, auth.uid, targetUid, message, nowIso()).run();
 
-  // A compliment is its own quota'd gesture â€” it does not spend a like, so no
+  // A compliment is its own quota'd gesture — it does not spend a like, so no
   // match can result. The clients read these keys unconditionally.
   return c.json({
     ok: true,
@@ -1648,7 +1665,12 @@ export async function handleMessagesRead(c: AppContext): Promise<Response> {
   if (!matchId) return c.json({ error: "Missing matchId" }, 400, corsHeaders(origin));
 
   try {
-    const row = await db.prepare("SELECT unread_by FROM matches WHERE id = ?").bind(matchId).first<{ unread_by: string }>();
+    // Membership check: an arbitrary match id must not let a signed-in user
+    // flip unread_by for a pair they are not part of.
+    const row = await db.prepare(
+      `SELECT m.unread_by FROM matches m
+       WHERE m.id = ? AND EXISTS (SELECT 1 FROM match_participants mp WHERE mp.match_id = m.id AND mp.uid = ?)`
+    ).bind(matchId, auth.uid).first<{ unread_by: string }>();
     if (row?.unread_by) {
       let unreadList: string[] = [];
       try { unreadList = JSON.parse(row.unread_by); } catch {}
@@ -1727,7 +1749,14 @@ export async function handleUnmatch(c: AppContext): Promise<Response> {
   const match = await db.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
   if (!match) return c.json({ error: "Match not found" }, 404, corsHeaders(origin));
 
-  const users = JSON.parse(match.users);
+  let users: string[];
+  try {
+    const parsed: unknown = JSON.parse(match.users);
+    if (!Array.isArray(parsed)) throw new Error("unexpected shape");
+    users = parsed;
+  } catch {
+    return c.json({ error: "Match data is corrupted. Please contact support." }, 500, corsHeaders(origin));
+  }
   if (!users.includes(auth.uid)) return c.json({ error: "Not your match" }, 403, corsHeaders(origin));
 
   await db.batch([
@@ -1849,7 +1878,7 @@ export async function handleLikes(c: AppContext): Promise<Response> {
     // The Activity list is an action queue (Pass / Match buttons), so a like
     // must leave it once it has been answered. It used to never leave: a
     // mutual like created the match, yet the card kept offering "Match"
-    // forever â€” and reappeared after every reload because the server kept
+    // forever — and reappeared after every reload because the server kept
     // returning the row.
     const [swiped, matched] = await Promise.all([
       db.prepare("SELECT target_uid FROM swipes WHERE swiper_uid = ?").bind(auth.uid).all<{ target_uid: string }>(),
@@ -1864,7 +1893,7 @@ export async function handleLikes(c: AppContext): Promise<Response> {
           for (const uid of pair) if (typeof uid === "string" && uid !== auth.uid) answered.add(uid);
         }
       } catch {
-        /* legacy row shape â€” ignore */
+        /* legacy row shape — ignore */
       }
     }
 
@@ -2075,20 +2104,25 @@ export async function handleExport(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const db = getDB();
 
+  // Export is an expensive full read of every table the account touched;
+  // cap the row count and throttle to a handful per hour.
+  const rl = await checkRateLimit(db, `export:${auth.uid}`, 5, 3_600_000);
+  if (!rl.allowed) return c.json({ error: "Too many export requests — try again later." }, 429, corsHeaders(origin));
+
   const profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first();
-  const matches = await db.prepare("SELECT * FROM matches WHERE users LIKE ?").bind(`%"${auth.uid}"%`).all();
-  const likes = await db.prepare("SELECT * FROM likes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all();
-  const swipes = await db.prepare("SELECT * FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid).all();
-  const blocks = await db.prepare("SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(auth.uid, auth.uid).all();
-  const reports = await db.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid).all();
-  const compliments = await db.prepare("SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid).all();
+  const matches = await db.prepare("SELECT * FROM matches WHERE users LIKE ? ORDER BY created_at DESC LIMIT 2000").bind(`%"${auth.uid}"%`).all();
+  const likes = await db.prepare("SELECT * FROM likes WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC LIMIT 10000").bind(auth.uid, auth.uid).all();
+  const swipes = await db.prepare("SELECT * FROM swipes WHERE swiper_uid = ? OR target_uid = ? ORDER BY created_at DESC LIMIT 20000").bind(auth.uid, auth.uid).all();
+  const blocks = await db.prepare("SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
+  const reports = await db.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
+  const compliments = await db.prepare("SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
   // The security history and the behavioural log are about this account, so a
   // portability export that left them out would hand back only part of the data
   // the account generated.
-  const loginLogs = await db.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC").bind(auth.uid).all();
+  const loginLogs = await db.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 1000").bind(auth.uid).all();
   const trackedEvents = await db.prepare("SELECT name, page, locale, data, created_at FROM events WHERE uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid).all();
 
-  // There is no separate `photos` table â€” gallery images live in profiles.photos.
+  // There is no separate `photos` table — gallery images live in profiles.photos.
   const data = {
     profile,
     matches: matches.results,
@@ -2170,7 +2204,7 @@ export async function handleEvents(c: AppContext): Promise<Response> {
  * Refines the device label of the login that was just recorded.
  *
  * The row itself is inserted by `recordLogin` when the session is minted, so a
- * client that knows its own make ("Android 15 Â· Meetzo 2.24.0") can pass it
+ * client that knows its own make ("Android 15 · Meetzo 2.24.0") can pass it
  * here; it no longer creates the history. The endpoint used to be the only
  * writer, called from a Next.js route that cannot run on the Cloudflare Pages
  * export, which is why `login_logs` sat at zero rows while the security tab and
@@ -2205,7 +2239,7 @@ export async function handleFeedback(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
   const origin = c.req.header("origin");
   // Feedback can be anonymous (the `feedback.uid` column is NOT NULL, so use a
-  // sentinel instead of null â€” this previously made every anonymous submit 500).
+  // sentinel instead of null — this previously made every anonymous submit 500).
   const body = await c.req.json().catch(() => ({})) as {
     subject?: string;
     message?: string;
@@ -2237,7 +2271,7 @@ export async function handleFeedback(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// /api/account (DELETE) â€” permanent account + data erasure
+// /api/account (DELETE) — permanent account + data erasure
 // ---------------------------------------------------------------------------
 export async function handleAccountDelete(c: AppContext): Promise<Response> {
   const auth = getAuthUser(c);
@@ -2271,7 +2305,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
   }
 
   // Everything this account ever uploaded lives under its own key prefixes, so
-  // erase the objects (not just the DB pointers) â€” chat media included.
+  // erase the objects (not just the DB pointers) — chat media included.
   const storage = getPhotos();
   const keys = new Set(photos.map(photoKeyFromRef).filter(Boolean));
   for (const prefix of [`${auth.uid}/`, `chat/${auth.uid}/`]) {
@@ -2379,7 +2413,7 @@ async function requireAdmin(c: AppContext): Promise<{ uid: string; role: string 
 /**
  * Moderation rights. Migration 0017 defines `manager` as the moderation role
  * ("manager = moderation"), so a granted manager must be able to act on reports,
- * appeals and user status â€” only viewers are read-only. Team management stays
+ * appeals and user status — only viewers are read-only. Team management stays
  * admin/owner-only via its own check in handleAdminTeam.
  */
 function canManage(role: string): boolean {
@@ -2710,11 +2744,26 @@ export async function handleAdminUserDetail(c: AppContext): Promise<Response> {
   if (!profile) return c.json({ error: "Profile not found" }, 404, corsHeaders(origin));
 
   const matches = await db.prepare("SELECT * FROM matches WHERE users LIKE ?").bind(`%"${uid}"%`).all();
-  const payments = await db.prepare("SELECT * FROM payments WHERE uid = ? ORDER BY created_at DESC").bind(uid).all();
+  // Rows are capped at 50 for the drawer; the stat uses its own COUNT.
+  const [paymentsRows, paymentsCountRow] = await Promise.all([
+    db.prepare("SELECT * FROM payments WHERE uid = ? ORDER BY created_at DESC LIMIT 50").bind(uid).all(),
+    db.prepare("SELECT COUNT(*) AS c FROM payments WHERE uid = ?").bind(uid).first<{ c: number }>(),
+  ]);
+  const refundAgg = await db.prepare(
+    "SELECT refund_of, COALESCE(-SUM(amount), 0) AS s FROM payments WHERE uid = ? AND refund_of IS NOT NULL AND refund_of <> '' GROUP BY refund_of"
+  ).bind(uid).all<{ refund_of: string; s: number }>();
+  const refundedByOriginal = new Map<string, number>();
+  for (const entry of refundAgg.results || []) {
+    refundedByOriginal.set(String(entry.refund_of), Number(entry.s) || 0);
+  }
+  const payments = {
+    results: (paymentsRows.results || []).map((row) => {
+      const record = row as Record<string, unknown>;
+      const originalId = String(record.rzp_payment_id || "");
+      return { ...record, refundedAmount: originalId ? refundedByOriginal.get(originalId) ?? 0 : 0 };
+    }),
+  };
 
-  // The admin console renders counters and recent-activity lists. Computing
-  // them here keeps the dashboard accurate; previously the client hard-coded
-  // every counter to zero because the API returned only profile/matches.
   const [swipesGiven, likesReceived, viewsReceived, complimentsReceived, reportsAgainst, feedbackCount, appealsCount, messagesSent, logins] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS c FROM swipes WHERE swiper_uid = ?").bind(uid).first<{ c: number }>(),
     db.prepare("SELECT COUNT(*) AS c FROM likes WHERE to_uid = ?").bind(uid).first<{ c: number }>(),
@@ -2748,7 +2797,7 @@ export async function handleAdminUserDetail(c: AppContext): Promise<Response> {
       compliments: Number(complimentsReceived?.c ?? 0),
       reportsAgainst: Number(reportsAgainst?.c ?? 0),
       feedbackCount: Number(feedbackCount?.c ?? 0),
-      paymentsCount: (payments.results || []).length,
+      paymentsCount: Number(paymentsCountRow?.c ?? 0),
       appealsCount: Number(appealsCount?.c ?? 0),
       messagesSent: Number(messagesSent?.c ?? 0),
       logins: Number(logins?.c ?? 0),
@@ -2817,7 +2866,7 @@ export async function handleAdminPayments(c: AppContext): Promise<Response> {
     `).bind(...params, limit, offset).all(),
     // How much each original charge has been refunded (sum of negative rows
     // pointing back at it). The console shows it next to every payment so an
-    // admin can see a â‚¹0-remaining refund before issuing another one.
+    // admin can see a ₹0-remaining refund before issuing another one.
     db.prepare(`
       SELECT refund_of, COALESCE(-SUM(amount), 0) AS s
       FROM payments
@@ -2855,6 +2904,19 @@ export async function handleAdminPayments(c: AppContext): Promise<Response> {
   }, 200, corsHeaders(origin));
 }
 
+async function ledgerAndLiveRefunded(
+  db: ReturnType<typeof getDB>,
+  rzpPaymentId: string,
+): Promise<number> {
+  const ledgerRow = await db
+    .prepare("SELECT COALESCE(-SUM(amount), 0) AS s FROM payments WHERE refund_of = ?")
+    .bind(rzpPaymentId)
+    .first<{ s: number }>();
+  const ledgerRefunded = Number(ledgerRow?.s ?? 0);
+  const liveRefunded = await fetchLiveRefundedTotal(rzpPaymentId);
+  return Math.max(ledgerRefunded, liveRefunded ?? 0);
+}
+
 function describeRevocation(details: RevocationDetails): string {
   if (details.skipped) return `clawback skipped (${details.skipped})`;
   const parts: string[] = [];
@@ -2881,7 +2943,209 @@ interface AdminPaymentRow {
   entitlement_revoked?: number | null;
 }
 
-// /api/admin/payments/refund (POST) â€” issue a refund through Razorpay and
+type RefundExecution =
+  | {
+      ok: true;
+      refundId: string;
+      refundStatus: string;
+      refundedAmount: number;
+      refundedTotal: number;
+      remainingRefundable: number;
+      fullyRefunded: boolean;
+      revoked: RevocationDetails | null;
+      revokedSummary: string;
+      entitlementRevoked: boolean;
+    }
+  | { ok: false; status: 400 | 502; error: string };
+
+// The one way a refund moves: Razorpay API → negative ledger row → original
+// charge stops counting as captured → entitlement clawback (subscription on
+// full refund, consumables on any refund). Both the console action and the
+// member-request approval call this; neither re-implements it.
+async function executeRazorpayRefund(
+  db: ReturnType<typeof getDB>,
+  row: AdminPaymentRow,
+  opts: {
+    /** Paise; omit to refund everything that remains. */
+    amount?: number;
+    reason: string;
+    revoke: "auto" | "always" | "never";
+    actorUid: string;
+    actorRole: string | null;
+    source: "console" | "member_request";
+  },
+): Promise<RefundExecution> {
+  const rowAmount = Number(row.amount ?? 0);
+  const orderId = String(row.order_id || "");
+  const rzpPaymentId = String(row.rzp_payment_id || "");
+  const reason = opts.reason;
+  const revokeMode = opts.revoke;
+
+  // How much has already gone back? Prefer Razorpay (the source of truth)
+  // and never let it read below our own ledger rows.
+  const alreadyRefunded = await ledgerAndLiveRefunded(db, rzpPaymentId);
+  const remaining = Math.max(0, rowAmount - alreadyRefunded);
+  if (remaining <= 0) {
+    return { ok: false, status: 400, error: "This payment is already fully refunded." };
+  }
+
+  const requested = typeof opts.amount === "number" && Number.isFinite(opts.amount)
+    ? Math.floor(opts.amount)
+    : remaining;
+  if (requested <= 0 || requested > remaining) {
+    return { ok: false, status: 400, error: `Amount must be between 1 and ${remaining} paise (₹${(remaining / 100).toFixed(2)} remaining).` };
+  }
+
+  // Claim the refund slot before any money moves. A stale claim (older than
+  // 10 minutes — the process died mid-refund) is treated as expired so a
+  // legitimate retry is never blocked forever.
+  const claim = await db
+    .prepare(
+      `UPDATE payments SET refund_claim_at = datetime('now')
+       WHERE id = ? AND (refund_claim_at IS NULL OR refund_claim_at < datetime('now', '-10 minutes'))`
+    )
+    .bind(row.id)
+    .run();
+  if (claim.meta?.changes !== 1) {
+    return { ok: false, status: 400, error: "A refund for this payment is already in progress. Try again in a few minutes." };
+  }
+
+  try {
+    return await executeRazorpayRefundClaimed(db, row, opts, {
+      rowAmount, orderId, rzpPaymentId, reason, revokeMode,
+      alreadyRefunded, requested,
+    });
+  } finally {
+    await db.prepare("UPDATE payments SET refund_claim_at = NULL WHERE id = ?").bind(row.id).run().catch(() => {});
+  }
+}
+
+interface RefundClaimContext {
+  rowAmount: number;
+  orderId: string;
+  rzpPaymentId: string;
+  reason: string;
+  revokeMode: "auto" | "always" | "never";
+  alreadyRefunded: number;
+  requested: number;
+}
+
+async function executeRazorpayRefundClaimed(
+  db: ReturnType<typeof getDB>,
+  row: AdminPaymentRow,
+  opts: {
+    amount?: number;
+    reason: string;
+    revoke: "auto" | "always" | "never";
+    actorUid: string;
+    actorRole: string | null;
+    source: "console" | "member_request";
+  },
+  ctx: RefundClaimContext,
+): Promise<RefundExecution> {
+  const { rowAmount, orderId, rzpPaymentId, reason, revokeMode, alreadyRefunded, requested } = ctx;
+
+  let refund: { id: string; status: string };
+  try {
+    refund = await createRazorpayRefund(rzpPaymentId, requested, {
+      order_id: orderId,
+      plan_id: String(row.plan_id || ""),
+      reason: reason || (opts.source === "member_request" ? "member_request" : "admin_refund"),
+      admin_uid: opts.actorUid,
+    });
+  } catch (e) {
+    const gateway = e as { error?: { description?: string }; message?: string };
+    const detail = gateway?.error?.description || gateway?.message || "unknown gateway error";
+    return { ok: false, status: 502, error: `Razorpay refund failed: ${detail}` };
+  }
+
+  const planId = String(row.plan_id || "");
+  const newTotal = alreadyRefunded + requested;
+  const fullyRefunded = newTotal >= rowAmount;
+  const alreadyRevoked = Number(row.entitlement_revoked) === 1;
+
+  try {
+    await recordPayment({
+      uid: String(row.uid),
+      orderId,
+      rzpPaymentId: refund.id,
+      amount: -requested,
+      currency: String(row.currency || "INR"),
+      planId,
+      planName: String(row.plan_name || planId),
+      status: fullyRefunded ? "refunded" : "partially_refunded",
+      provider: "razorpay",
+      refundOf: rzpPaymentId,
+      refundReason: reason || null,
+    });
+  } catch (e) {
+    console.error("[admin] refund ledger write failed:", e instanceof Error ? e.message : e);
+  }
+  // The charge stops counting as captured once money goes back.
+  await db.prepare("UPDATE payments SET status = ? WHERE id = ?")
+    .bind(fullyRefunded ? "refunded" : "partially_refunded", row.id)
+    .run();
+
+  // Claw back the purchase. Subscriptions only on a FULL refund (or when the
+  // admin forces it); consumable packs for any refund. The entitlement_revoked
+  // flag on the original row keeps this action — and the webhook it triggers —
+  // from ever taking the same credits twice.
+  const plan = planId ? PLANS_BY_ID[planId] : undefined;
+  const isSubscription = plan?.type === "subscription";
+  let revocation: RevocationDetails | null = null;
+  let clawbackError: string | null = null;
+  if (!alreadyRevoked && plan && revokeMode !== "never") {
+    const shouldRevoke = revokeMode === "always" || (isSubscription ? fullyRefunded : true);
+    if (shouldRevoke && (await claimEntitlementRevocation(row.id))) {
+      try {
+        revocation = await revokePlanEntitlements(String(row.uid), planId, {
+          force: revokeMode === "always",
+        });
+        if (revocation.skipped) await releaseEntitlementRevocation(row.id);
+      } catch (e) {
+        // The money is already back with the member; never 500 the response.
+        // Release the claim so a retry (or the refund webhook) can claw back.
+        await releaseEntitlementRevocation(row.id);
+        console.error("[admin] entitlement clawback failed:", e instanceof Error ? e.message : e);
+        clawbackError = e instanceof Error ? e.message : String(e);
+      }
+    }
+  }
+
+  const revokedSummary = clawbackError
+    ? `clawback FAILED (${clawbackError}) — reconcile manually`
+    : revocation ? describeRevocation(revocation) : alreadyRevoked ? "already revoked" : "kept (partial subscription refund)";
+  const entitlementRevoked = alreadyRevoked || (revocation
+    ? revocation.subscriptionRevoked
+      || revocation.superLikesRemoved > 0
+      || revocation.complimentsRemoved > 0
+      || revocation.boostSecondsRemoved > 0
+    : false);
+
+  await recordAudit(db, {
+    actorUid: opts.actorUid,
+    actorRole: opts.actorRole,
+    action: opts.source === "member_request" ? "refund.request.approved" : "payment.refund",
+    targetType: "payment",
+    targetId: row.id,
+    detail: `Refunded ${requested} paise (${fullyRefunded ? "full" : "partial"}, total ${newTotal}/${rowAmount}) for ${planId || "unknown plan"} · uid ${row.uid}${reason ? ` · ${reason}` : ""} · ${revokedSummary}`,
+  });
+
+  return {
+    ok: true,
+    refundId: refund.id,
+    refundStatus: refund.status,
+    refundedAmount: requested,
+    refundedTotal: newTotal,
+    remainingRefundable: Math.max(0, rowAmount - newTotal),
+    fullyRefunded,
+    revoked: revocation,
+    revokedSummary,
+    entitlementRevoked,
+  };
+}
+
+// /api/admin/payments/refund (POST) — issue a refund through Razorpay and
 // take back what the purchase granted. Money out and access back, one action.
 export async function handleAdminPaymentRefund(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
@@ -2916,121 +3180,25 @@ export async function handleAdminPaymentRefund(c: AppContext): Promise<Response>
   const provider = String(row.provider || "razorpay");
   if (provider !== "razorpay") {
     return c.json({
-      error: `This is a ${provider} payment: issue the refund in the ${provider === "payu" ? "PayU" : "store"} dashboard, then use â€œRevoke purchaseâ€ here to take the access back.`,
+      error: `This is a ${provider} payment: issue the refund in the ${provider === "payu" ? "PayU" : "store"} dashboard, then use “Revoke purchase” here to take the access back.`,
     }, 400, corsHeaders(origin));
   }
 
-  // How much has already gone back? Prefer Razorpay (the source of truth)
-  // and never let it read below our own ledger rows.
-  const ledgerRow = await db
-    .prepare("SELECT COALESCE(-SUM(amount), 0) AS s FROM payments WHERE refund_of = ?")
-    .bind(rzpPaymentId)
-    .first<{ s: number }>();
-  const ledgerRefunded = Number(ledgerRow?.s ?? 0);
-  const liveRefunded = await fetchLiveRefundedTotal(rzpPaymentId);
-  const alreadyRefunded = Math.max(ledgerRefunded, liveRefunded ?? 0);
-  const remaining = Math.max(0, rowAmount - alreadyRefunded);
-  if (remaining <= 0) {
-    return c.json({ error: "This payment is already fully refunded." }, 400, corsHeaders(origin));
-  }
-
-  const requested = typeof body.amount === "number" && Number.isFinite(body.amount)
-    ? Math.floor(body.amount)
-    : remaining;
-  if (requested <= 0 || requested > remaining) {
-    return c.json({ error: `Amount must be between 1 and ${remaining} paise (â‚¹${(remaining / 100).toFixed(2)} remaining).` }, 400, corsHeaders(origin));
-  }
-
-  let refund: { id: string; status: string };
-  try {
-    refund = await createRazorpayRefund(rzpPaymentId, requested, {
-      order_id: orderId,
-      plan_id: String(row.plan_id || ""),
-      reason: reason || "admin_refund",
-      admin_uid: result.uid,
-    });
-  } catch (e) {
-    const gateway = e as { error?: { description?: string }; message?: string };
-    const detail = gateway?.error?.description || gateway?.message || "unknown gateway error";
-    return c.json({ error: `Razorpay refund failed: ${detail}` }, 502, corsHeaders(origin));
-  }
-
-  const planId = String(row.plan_id || "");
-  const newTotal = alreadyRefunded + requested;
-  const fullyRefunded = newTotal >= rowAmount;
-  const alreadyRevoked = Number(row.entitlement_revoked) === 1;
-
-  try {
-    await recordPayment({
-      uid: String(row.uid),
-      orderId,
-      rzpPaymentId: refund.id,
-      amount: -requested,
-      currency: String(row.currency || "INR"),
-      planId,
-      planName: String(row.plan_name || planId),
-      status: fullyRefunded ? "refunded" : "partially_refunded",
-      provider: "razorpay",
-      refundOf: rzpPaymentId,
-      refundReason: reason || null,
-    });
-  } catch (e) {
-    console.error("[admin] refund ledger write failed:", e instanceof Error ? e.message : e);
-  }
-  // The charge stops counting as captured once money goes back.
-  await db.prepare("UPDATE payments SET status = ? WHERE id = ?")
-    .bind(fullyRefunded ? "refunded" : "partially_refunded", row.id)
-    .run();
-
-  // Claw back the purchase. Subscriptions only on a FULL refund (or when the
-  // admin forces it); consumable packs for any refund. The entitlement_revoked
-  // flag on the original row keeps this action â€” and the webhook it triggers â€”
-  // from ever taking the same credits twice.
-  const plan = planId ? PLANS_BY_ID[planId] : undefined;
-  const isSubscription = plan?.type === "subscription";
-  let revocation: RevocationDetails | null = null;
-  if (!alreadyRevoked && plan && revokeMode !== "never") {
-    const shouldRevoke = revokeMode === "always" || (isSubscription ? fullyRefunded : true);
-    if (shouldRevoke) {
-      revocation = await revokePlanEntitlements(String(row.uid), planId, {
-        force: revokeMode === "always",
-      });
-      await db.prepare("UPDATE payments SET entitlement_revoked = 1 WHERE id = ?").bind(row.id).run();
-    }
-  }
-
-  const revokedSummary = revocation ? describeRevocation(revocation) : alreadyRevoked ? "already revoked" : "kept (partial subscription refund)";
-  const entitlementRevoked = alreadyRevoked || (revocation
-    ? revocation.subscriptionRevoked
-      || revocation.superLikesRemoved > 0
-      || revocation.complimentsRemoved > 0
-      || revocation.boostSecondsRemoved > 0
-    : false);
-
-  await recordAudit(db, {
+  const execution = await executeRazorpayRefund(db, row, {
+    amount: typeof body.amount === "number" ? body.amount : undefined,
+    reason,
+    revoke: revokeMode,
     actorUid: result.uid,
     actorRole: result.role,
-    action: "payment.refund",
-    targetType: "payment",
-    targetId: row.id,
-    detail: `Refunded ${requested} paise (${fullyRefunded ? "full" : "partial"}, total ${newTotal}/${rowAmount}) for ${planId || "unknown plan"} Â· uid ${row.uid}${reason ? ` Â· ${reason}` : ""} Â· ${revokedSummary}`,
+    source: "console",
   });
-
-  return c.json({
-    ok: true,
-    refundId: refund.id,
-    refundStatus: refund.status,
-    refundedAmount: requested,
-    refundedTotal: newTotal,
-    remainingRefundable: Math.max(0, rowAmount - newTotal),
-    fullyRefunded,
-    revoked: revocation,
-    revokedSummary: revokedSummary,
-    entitlementRevoked,
-  }, 200, corsHeaders(origin));
+  if (execution.ok === false) {
+    return c.json({ error: execution.error }, execution.status, corsHeaders(origin));
+  }
+  return c.json({ ok: true, ...execution }, 200, corsHeaders(origin));
 }
 
-// /api/admin/payments/revoke (POST) â€” take back a purchase without moving
+// /api/admin/payments/revoke (POST) — take back a purchase without moving
 // money (e.g. the refund was issued in the Razorpay/PayU dashboard, by the
 // store, via a chargeback, or the purchase was granted by mistake).
 export async function handleAdminPaymentRevoke(c: AppContext): Promise<Response> {
@@ -3056,15 +3224,27 @@ export async function handleAdminPaymentRevoke(c: AppContext): Promise<Response>
     return c.json({ ok: true, alreadyRevoked: true, revoked: null, revokedSummary: "already revoked", entitlementRevoked: true }, 200, corsHeaders(origin));
   }
 
-  const revocation = await revokePlanEntitlements(String(row.uid), planId, {
-    force: body.force === true,
-  });
-  const didWork = revocation.subscriptionRevoked
+  // Claim first so two concurrent revokes can never double-subtract
+  // consumable credits; release on a no-op so a later retry can proceed.
+  if (!(await claimEntitlementRevocation(row.id))) {
+    return c.json({ ok: true, alreadyRevoked: true, revoked: null, revokedSummary: "already revoked", entitlementRevoked: true }, 200, corsHeaders(origin));
+  }
+  let revocation: RevocationDetails;
+  try {
+    revocation = await revokePlanEntitlements(String(row.uid), planId, {
+      force: body.force === true,
+    });
+  } catch (e) {
+    await releaseEntitlementRevocation(row.id);
+    console.error("[admin] manual revoke failed:", e instanceof Error ? e.message : e);
+    return c.json({ error: "Revoke failed — entitlements were left unchanged. Try again." }, 502, corsHeaders(origin));
+  }
+  const didWork = !revocation.skipped && (revocation.subscriptionRevoked
     || revocation.superLikesRemoved > 0
     || revocation.complimentsRemoved > 0
-    || revocation.boostSecondsRemoved > 0;
-  if (didWork) {
-    await db.prepare("UPDATE payments SET entitlement_revoked = 1 WHERE id = ?").bind(row.id).run();
+    || revocation.boostSecondsRemoved > 0);
+  if (!didWork) {
+    await releaseEntitlementRevocation(row.id);
   }
 
   const revokedSummary = describeRevocation(revocation);
@@ -3074,10 +3254,338 @@ export async function handleAdminPaymentRevoke(c: AppContext): Promise<Response>
     action: "payment.revoke",
     targetType: "payment",
     targetId: row.id,
-    detail: `Revoked purchase ${planId} for uid ${row.uid}${body.force === true ? " (forced)" : ""} Â· ${revokedSummary}`,
+    detail: `Revoked purchase ${planId} for uid ${row.uid}${body.force === true ? " (forced)" : ""} · ${revokedSummary}`,
   });
 
   return c.json({ ok: true, revoked: revocation, revokedSummary, entitlementRevoked: didWork }, 200, corsHeaders(origin));
+}
+
+// ---------------------------------------------------------------------------
+// Member purchase history + refund requests
+// ---------------------------------------------------------------------------
+
+interface RefundRequestRow {
+  id: string;
+  uid: string;
+  payment_id: string;
+  plan_id?: string | null;
+  provider?: string | null;
+  amount: number;
+  currency?: string | null;
+  reason: string;
+  status: string;
+  admin_note?: string | null;
+  decided_by?: string | null;
+  decided_at?: string | null;
+  refund_ledger_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Legacy rows predate the provider column and are Razorpay. */
+function isRazorpayProvider(provider: string | null | undefined): boolean {
+  const p = String(provider || "").trim().toLowerCase();
+  return p === "" || p === "razorpay";
+}
+
+function mapMemberPayment(
+  row: AdminPaymentRow & { refund_of?: string | null; refund_reason?: string | null; created_at: string; paid_at?: string | null },
+  refundedAmount: number,
+  request: RefundRequestRow | null,
+): Record<string, unknown> {
+  const isCharge = Number(row.amount) > 0;
+  const remaining = isCharge ? Math.max(0, row.amount - refundedAmount) : 0;
+  const provider = String(row.provider || "razorpay");
+  return {
+    id: row.id,
+    planId: row.plan_id || null,
+    planName: row.plan_name || row.plan_id || null,
+    amount: row.amount,
+    currency: row.currency || "INR",
+    provider,
+    status: row.status,
+    createdAt: apiTimestamp(row.created_at) ?? row.created_at,
+    paidAt: apiTimestamp(row.paid_at) ?? row.paid_at ?? null,
+    refundOf: row.refund_of || null,
+    refundReason: row.refund_reason || null,
+    refundedAmount,
+    remainingRefundable: remaining,
+    entitlementRevoked: Number(row.entitlement_revoked) === 1,
+    refundRequest: request
+      ? {
+          id: request.id,
+          status: request.status,
+          adminNote: request.admin_note || null,
+          createdAt: apiTimestamp(request.created_at) ?? request.created_at,
+          decidedAt: request.decided_at ? (apiTimestamp(request.decided_at) ?? request.decided_at) : null,
+        }
+      : null,
+    canRequestRefund: isCharge && isRazorpayProvider(provider) && remaining > 0 && request?.status !== "pending",
+    needsStoreRefund: isCharge && !isRazorpayProvider(provider),
+  };
+}
+
+/** GET /api/billing/history — the signed-in member's own purchase + refund ledger. */
+export async function handleBillingHistory(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+
+  const db = getDB();
+  const [rows, refunds, requests] = await Promise.all([
+    db.prepare("SELECT * FROM payments WHERE uid = ? ORDER BY created_at DESC LIMIT 100").bind(auth.uid).all<AdminPaymentRow & { refund_of?: string | null; refund_reason?: string | null; created_at: string; paid_at?: string | null }>(),
+    db.prepare("SELECT refund_of, COALESCE(-SUM(amount), 0) AS s FROM payments WHERE uid = ? AND refund_of IS NOT NULL AND refund_of <> '' GROUP BY refund_of").bind(auth.uid).all<{ refund_of: string; s: number }>(),
+    db.prepare("SELECT * FROM refund_requests WHERE uid = ? ORDER BY created_at DESC").bind(auth.uid).all<RefundRequestRow>(),
+  ]);
+  const refundedByOriginal = new Map<string, number>(
+    (refunds.results || []).map((entry) => [String(entry.refund_of), Number(entry.s) || 0]),
+  );
+  // Newest request per payment wins (rows are ordered DESC).
+  const requestByPayment = new Map<string, RefundRequestRow>();
+  for (const request of requests.results || []) {
+    if (!requestByPayment.has(request.payment_id)) requestByPayment.set(request.payment_id, request);
+  }
+  const purchases = (rows.results || []).map((row) =>
+    mapMemberPayment(
+      row,
+      row.rzp_payment_id ? refundedByOriginal.get(String(row.rzp_payment_id)) ?? 0 : 0,
+      requestByPayment.get(row.id) ?? null,
+    ),
+  );
+  return c.json({ purchases }, 200, corsHeaders(origin));
+}
+
+/** POST /api/billing/refund-request — member files a refund request. */
+export async function handleRefundRequestCreate(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+
+  const body = await c.req.json().catch(() => ({})) as { paymentId?: string; reason?: string };
+  const paymentRowId = typeof body.paymentId === "string" ? body.paymentId.trim() : "";
+  const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+  if (!paymentRowId) return c.json({ error: "paymentId required" }, 400, corsHeaders(origin));
+  if (reason.length < 8) return c.json({ error: "Give us a reason — a few words at least." }, 400, corsHeaders(origin));
+
+  const db = getDB();
+  const rl = await checkRateLimit(db, `refund_request:${auth.uid}`, 5, 86_400_000, true);
+  if (!rl.allowed) return c.json({ error: "Too many refund requests. Please write to support instead." }, 429, corsHeaders(origin));
+
+  const row = await db.prepare("SELECT * FROM payments WHERE id = ? AND uid = ?").bind(paymentRowId, auth.uid).first<AdminPaymentRow>();
+  if (!row) return c.json({ error: "Purchase not found." }, 404, corsHeaders(origin));
+  const rowAmount = Number(row.amount ?? 0);
+  if (!(rowAmount > 0)) return c.json({ error: "Refund entries can't be refunded." }, 400, corsHeaders(origin));
+  if (!isRazorpayProvider(row.provider)) {
+    return c.json({
+      error: row.provider === "payu"
+        ? "This was paid through PayU — write to support with your receipt and we'll refund it manually."
+        : "This was bought on the app store — request the refund there; we cannot move store money.",
+    }, 400, corsHeaders(origin));
+  }
+  const already = await ledgerAndLiveRefunded(db, String(row.rzp_payment_id || ""));
+  if (rowAmount - already <= 0) return c.json({ error: "This purchase is already fully refunded." }, 400, corsHeaders(origin));
+  const openRequest = await db.prepare("SELECT id FROM refund_requests WHERE payment_id = ? AND status = 'pending'").bind(row.id).first<{ id: string }>();
+  if (openRequest) return c.json({ error: "A refund request for this purchase is already pending." }, 409, corsHeaders(origin));
+
+  const id = `rrq_${crypto.randomUUID()}`;
+  const now = nowIso();
+  await db.prepare(
+    `INSERT INTO refund_requests (id, uid, payment_id, plan_id, provider, amount, currency, reason, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+  ).bind(id, auth.uid, row.id, row.plan_id || "", row.provider || "razorpay", rowAmount, row.currency || "INR", reason, now, now).run();
+
+  // Tell the ops team — best effort, never blocks the member.
+  try {
+    const adminRows = await db.prepare("SELECT DISTINCT email FROM admin_roles WHERE email IS NOT NULL AND email <> '' LIMIT 5").all<{ email: string }>();
+    const envUids = (process.env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 5);
+    const envRows = envUids.length
+      ? await db.prepare(`SELECT email FROM profiles WHERE uid IN (${envUids.map(() => "?").join(",")}) AND email IS NOT NULL AND email <> ''`).bind(...envUids).all<{ email: string }>()
+      : { results: [] as Array<{ email: string }> };
+    const recipients = [...new Set([
+      ...(adminRows.results || []).map((r) => r.email),
+      ...(envRows.results || []).map((r) => r.email),
+    ])].slice(0, 5);
+    const planLabel = String(row.plan_name || row.plan_id || "a purchase");
+    for (const to of recipients) {
+      void sendTransactionalEmail({
+        to,
+        subject: "Refund request waiting in Meetzo",
+        heading: "New refund request",
+        paragraphs: [
+          `Member ${auth.uid.slice(0, 10)}… asked for a refund on ${planLabel} (₹${(rowAmount / 100).toFixed(2)}).`,
+          `Reason: ${reason}`,
+          "Review it in the console: Admin → Refund requests.",
+        ],
+      });
+    }
+  } catch (e) {
+    console.warn("[refund] admin notification failed:", e instanceof Error ? e.message : e);
+  }
+
+  return c.json({ ok: true, request: { id, status: "pending", createdAt: now } }, 200, corsHeaders(origin));
+}
+
+/** POST /api/billing/refund-request/cancel — member withdraws a pending request. */
+export async function handleRefundRequestCancel(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+  const body = await c.req.json().catch(() => ({})) as { id?: string };
+  const id = typeof body.id === "string" ? body.id.trim() : "";
+  if (!id) return c.json({ error: "id required" }, 400, corsHeaders(origin));
+  const db = getDB();
+  const r = await db.prepare("UPDATE refund_requests SET status = 'cancelled', updated_at = ? WHERE id = ? AND uid = ? AND status = 'pending'")
+    .bind(nowIso(), id, auth.uid)
+    .run();
+  if (Number(r.meta?.changes ?? 0) === 0) {
+    return c.json({ error: "Only your own pending request can be cancelled." }, 409, corsHeaders(origin));
+  }
+  return c.json({ ok: true }, 200, corsHeaders(origin));
+}
+
+// /api/admin/refund-requests (GET) — member refund requests, oldest queue first.
+export async function handleAdminRefundRequests(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requirePermission(c, "payments.view");
+  if (result instanceof Response) return result;
+
+  const url = new URL(c.req.url);
+  const { limit, offset } = pageParams(url, 25, 100);
+  const status = (url.searchParams.get("status") || "pending").trim();
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (status !== "all") { where.push("r.status = ?"); params.push(status); }
+  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+
+  const db = getDB();
+  const [rows, totalRow, pendingRow] = await Promise.all([
+    db.prepare(`
+      SELECT r.*, p.status AS payment_status, p.rzp_payment_id AS rzp_payment_id, p.plan_name AS payment_plan_name,
+             COALESCE((SELECT -SUM(a.amount) FROM payments a WHERE a.refund_of = p.rzp_payment_id), 0) AS payment_refunded
+      FROM refund_requests r
+      LEFT JOIN payments p ON p.id = r.payment_id
+      ${whereSql}
+      ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at ASC
+      LIMIT ? OFFSET ?
+    `).bind(...params, limit, offset).all<Record<string, unknown>>(),
+    db.prepare(`SELECT COUNT(*) AS c FROM refund_requests r ${whereSql}`).bind(...params).first<{ c: number }>(),
+    db.prepare("SELECT COUNT(*) AS c FROM refund_requests WHERE status = 'pending'").first<{ c: number }>(),
+  ]);
+
+  const items = (rows.results || []).map((row) => ({
+    id: String(row.id),
+    uid: String(row.uid),
+    paymentId: String(row.payment_id),
+    planId: row.plan_id || row.payment_plan_name || null,
+    provider: row.provider || "razorpay",
+    amount: Number(row.amount ?? 0),
+    currency: row.currency || "INR",
+    reason: String(row.reason || ""),
+    status: String(row.status),
+    adminNote: row.admin_note || null,
+    createdAt: apiTimestamp(row.created_at) ?? row.created_at,
+    decidedAt: row.decided_at ? (apiTimestamp(row.decided_at) ?? row.decided_at) : null,
+    decidedBy: row.decided_by || null,
+    refundLedgerId: row.refund_ledger_id || null,
+    paymentStatus: row.payment_status || null,
+    refundedAmount: Number(row.payment_refunded ?? 0),
+  }));
+  return c.json({ items, total: Number(totalRow?.c ?? 0), pendingCount: Number(pendingRow?.c ?? 0) }, 200, corsHeaders(origin));
+}
+
+// /api/admin/refund-requests/:id/decision (POST) — approve (auto-refund +
+// clawback) or decline, with the member emailed either way.
+export async function handleAdminRefundRequestDecision(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const result = await requirePermission(c, "payments.refund");
+  if (result instanceof Response) return result;
+
+  const id = c.req.param("id");
+  const body = await c.req.json().catch(() => ({})) as {
+    decision?: string;
+    note?: string;
+    revoke?: "auto" | "always" | "never";
+  };
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
+  const revokeMode = body.revoke === "always" || body.revoke === "never" ? body.revoke : "auto";
+  const decision = (body.decision || "").trim();
+  if (!id) return c.json({ error: "id required" }, 400, corsHeaders(origin));
+  if (decision !== "approve" && decision !== "decline") {
+    return c.json({ error: "decision must be approve or decline" }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  const request = await db.prepare("SELECT * FROM refund_requests WHERE id = ?").bind(id).first<RefundRequestRow>();
+  if (!request) return c.json({ error: "Refund request not found." }, 404, corsHeaders(origin));
+  if (request.status !== "pending") {
+    return c.json({ error: `Already ${request.status}.` }, 409, corsHeaders(origin));
+  }
+
+  const member = await db.prepare("SELECT email FROM profiles WHERE uid = ?").bind(request.uid).first<{ email?: string | null }>();
+  const memberEmail = String(member?.email || "").trim();
+  const planLabel = String(request.plan_id || "your purchase");
+
+  if (decision === "decline") {
+    await db.prepare("UPDATE refund_requests SET status = 'declined', admin_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?")
+      .bind(note || null, result.uid, nowIso(), nowIso(), id)
+      .run();
+    await recordAudit(db, {
+      actorUid: result.uid,
+      actorRole: result.role,
+      action: "refund.request.declined",
+      targetType: "refund_request",
+      targetId: id,
+      detail: `Declined refund request for ${planLabel} · uid ${request.uid}${note ? ` · ${note}` : ""}`,
+    });
+    if (memberEmail) {
+      void sendTransactionalEmail({
+        to: memberEmail,
+        subject: "About your Meetzo refund request",
+        heading: "Refund request declined",
+        paragraphs: [
+          `We could not approve your refund request for ${planLabel}.`,
+          ...(note ? [`Reason: ${note}`] : []),
+          "If this seems wrong, reply from the app: Settings → Help → Feedback.",
+        ],
+      });
+    }
+    return c.json({ ok: true, status: "declined" }, 200, corsHeaders(origin));
+  }
+
+  const payment = await db.prepare("SELECT * FROM payments WHERE id = ?").bind(request.payment_id).first<AdminPaymentRow>();
+  if (!payment) return c.json({ error: "The original payment row no longer exists." }, 410, corsHeaders(origin));
+  if (!(Number(payment.amount ?? 0) > 0)) return c.json({ error: "The original payment is a refund entry." }, 400, corsHeaders(origin));
+  if (!isRazorpayProvider(payment.provider)) {
+    return c.json({ error: `Paid through ${payment.provider} — refund it in that dashboard, then use “Revoke purchase”.` }, 400, corsHeaders(origin));
+  }
+
+  const execution = await executeRazorpayRefund(db, payment, {
+    reason: `member request: ${String(request.reason).slice(0, 300)}`,
+    revoke: revokeMode,
+    actorUid: result.uid,
+    actorRole: result.role,
+    source: "member_request",
+  });
+  if (execution.ok === false) {
+    return c.json({ error: execution.error }, execution.status, corsHeaders(origin));
+  }
+  await db.prepare("UPDATE refund_requests SET status = 'approved', admin_note = ?, decided_by = ?, decided_at = ?, refund_ledger_id = ?, updated_at = ? WHERE id = ?")
+    .bind(note || null, result.uid, nowIso(), execution.refundId, nowIso(), id)
+    .run();
+  if (memberEmail) {
+    void sendTransactionalEmail({
+      to: memberEmail,
+      subject: "Your Meetzo refund is on the way",
+      heading: "Refund approved",
+      paragraphs: [
+        `Your refund of ₹${(execution.refundedAmount / 100).toFixed(2)} for ${planLabel} has been sent to the original payment method.`,
+        "Banks usually take 5–7 business days to reflect it.",
+        ...(execution.entitlementRevoked ? ["The purchased access has been removed from your account."] : []),
+      ],
+    });
+  }
+  return c.json({ ok: true, status: "approved", ...execution }, 200, corsHeaders(origin));
 }
 
 export async function handleAdminReports(c: AppContext): Promise<Response> {
@@ -3215,7 +3723,7 @@ export async function handleAdminReportUpdate(c: AppContext): Promise<Response> 
     action: "report.status",
     targetType: "report",
     targetId: id,
-    detail: `Report #${id} â†’ ${status}`,
+    detail: `Report #${id} → ${status}`,
   });
 
   return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -3270,7 +3778,7 @@ export async function handleAdminUserUpdate(c: AppContext): Promise<Response> {
     targetId: uid,
     detail: [body.moderationStatus ? `moderation=${body.moderationStatus}` : "", body.verified ? `verified=${body.verified}` : ""]
       .filter(Boolean)
-      .join(" Â· "),
+      .join(" · "),
   });
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
@@ -3321,7 +3829,7 @@ export async function handleAdminTeam(c: AppContext): Promise<Response> {
     `).bind(uid, role, body.email ?? null, result.uid, nowIso(), nowIso()).run();
     await recordAudit(db, {
       actorUid: result.uid, actorRole: result.role, action: "team.grant",
-      targetType: "admin_role", targetId: uid, detail: `role=${role}${body.email ? ` Â· ${body.email}` : ""}`,
+      targetType: "admin_role", targetId: uid, detail: `role=${role}${body.email ? ` · ${body.email}` : ""}`,
     });
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
@@ -3378,7 +3886,7 @@ export async function handleAdminAppealUpdate(c: AppContext): Promise<Response> 
     action: "appeal.update",
     targetType: "appeal",
     targetId: id,
-    detail: `${status}${body.action ? ` Â· ${body.action}` : ""}${body.adminReply ? " Â· reply sent" : ""}`,
+    detail: `${status}${body.action ? ` · ${body.action}` : ""}${body.adminReply ? " · reply sent" : ""}`,
   });
 
   return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -3407,7 +3915,7 @@ export async function handleAdminFeedbackUpdate(c: AppContext): Promise<Response
     action: "feedback.update",
     targetType: "feedback",
     targetId: id,
-    detail: `${status}${body.adminReply ? " Â· reply sent" : ""}`,
+    detail: `${status}${body.adminReply ? " · reply sent" : ""}`,
   });
 
   return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -3457,7 +3965,7 @@ export async function handleAdminIntegrations(c: AppContext): Promise<Response> 
     { id: "revenuecat", name: "RevenueCat webhook", connected: Boolean(process.env.REVENUECAT_WEBHOOK_SECRET), detail: "Play Store / App Store billing" },
     { id: "telegram_webhook", name: "Telegram webhook", connected: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET), detail: "bot updates" },
     { id: "push", name: "Web Push (VAPID)", connected: Boolean(process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY && process.env.WEB_PUSH_PRIVATE_KEY), detail: process.env.VAPID_SUBJECT || "browser notifications" },
-    { id: "chat", name: "Chat WebSocket", connected: Boolean(chat?.ok), detail: chat?.ok ? `${chat.sockets ?? 0} live sockets Â· ${chat.onlineUsers ?? 0} online` : "unreachable" },
+    { id: "chat", name: "Chat WebSocket", connected: Boolean(chat?.ok), detail: chat?.ok ? `${chat.sockets ?? 0} live sockets · ${chat.onlineUsers ?? 0} online` : "unreachable" },
   ];
 
   return c.json({
@@ -3491,9 +3999,13 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
   if (!rl.allowed) return c.json({ error: "Too many broadcasts. Try again later." }, 429, { ...corsHeaders(origin), "Retry-After": "3600" });
 
   const body = await c.req.json().catch(() => ({})) as { uids?: string[]; emails?: string[]; subject?: string; message?: string };
-  const uids = Array.isArray(body.uids) ? body.uids.filter(Boolean).slice(0, 10_000) : [];
+  const uids = Array.isArray(body.uids)
+    ? body.uids.filter((u): u is string => typeof u === "string" && u.length > 0 && u.length <= 128).slice(0, 10_000)
+    : [];
+  // Cap the ad-hoc recipient list too, not just the uid cohort — an
+  // unauthenticated-fan-out class mistake otherwise ends at the Resend bill.
   const customEmails = Array.isArray(body.emails)
-    ? body.emails.map((e) => (e || "").trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+    ? body.emails.map((e) => (e || "").trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)).slice(0, 1_000)
     : [];
   const subject = (body.subject || "").trim().slice(0, 200);
   const message = (body.message || "").trim().slice(0, 10_000);
@@ -3533,7 +4045,7 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
   const logo = branding.logoUrl
     ? `<img src="${escapeHtml(branding.logoUrl)}" alt="${escapeHtml(branding.productName)}" style="max-height:44px;margin:0 0 16px" />`
     : "";
-  const footer = branding.emailFooter || `â€” ${branding.productName} Team`;
+  const footer = branding.emailFooter || `— ${branding.productName} Team`;
   const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 
   // Resolve {{variables}} per recipient. Templates are written once; the name,
@@ -3615,7 +4127,7 @@ export async function handleAdminEmail(c: AppContext): Promise<Response> {
     action: "email.broadcast",
     targetType: "broadcast",
     targetId: null,
-    detail: `â€œ${subject}â€ â†’ ${totalSent}/${emails.length} delivered`,
+    detail: `“${subject}”Â → ${totalSent}/${emails.length} delivered`,
   });
 
   return c.json({
@@ -3659,7 +4171,7 @@ export async function handleAdminEmailLog(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// Admin ecosystem â€” overview, rich member list, settings, permissions,
+// Admin ecosystem — overview, rich member list, settings, permissions,
 // templates, audit and coupons.
 // ---------------------------------------------------------------------------
 
@@ -3696,6 +4208,7 @@ export async function handleAdminOverview(c: AppContext): Promise<Response> {
     // counts next to reports and appeals.
     db.prepare("SELECT COUNT(*) AS c FROM referrals WHERE status = 'review'"),
     db.prepare("SELECT COUNT(*) AS c FROM referrals"),
+    db.prepare("SELECT COUNT(*) AS c FROM refund_requests WHERE status = 'pending'"),
   ]);
   const n = (i: number): number => Number(counts[i].results?.[0]?.c ?? 0);
 
@@ -3740,6 +4253,7 @@ export async function handleAdminOverview(c: AppContext): Promise<Response> {
       openReports: n(12), openAppeals: n(13), openFeedback: n(14), pendingVerifications: n(15),
       totalReports: n(16), totalFeedback: n(17),
       openReferrals: n(18), totalReferrals: n(19),
+      openRefundRequests: n(20),
     },
     queues: {
       verifications: n(15),
@@ -3747,6 +4261,7 @@ export async function handleAdminOverview(c: AppContext): Promise<Response> {
       appeals: n(13),
       feedback: n(14),
       referrals: n(18),
+      refundRequests: n(20),
     },
     channels: { telegramLinked: cn(0), telegramGroups: cn(1), broadcasts: cn(2) },
     storage: { d1Bytes, d1Tables },
@@ -4159,7 +4674,7 @@ export async function handleAdminAudit(c: AppContext): Promise<Response> {
 function sanitizeCouponInput(input: Partial<AdminCoupon>): { ok: boolean; coupon?: AdminCoupon; error?: string } {
   const code = String(input.code || "").trim().toUpperCase();
   if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
-    return { ok: false, error: "Code must be 3â€“32 characters: Aâ€“Z, 0â€“9, _ or -" };
+    return { ok: false, error: "Code must be 3–32 characters: A–Z, 0–9, _ or -" };
   }
   const discountPercent = Math.round(Number(input.discountPercent));
   if (!Number.isFinite(discountPercent) || discountPercent < 1 || discountPercent > 100) {
@@ -4250,7 +4765,7 @@ export async function handleAdminCoupons(c: AppContext): Promise<Response> {
     ).run();
     await recordAudit(db, {
       actorUid: guard.uid, actorRole: guard.role, action: "coupon.update",
-      targetType: "coupon", targetId: coupon.code, detail: `${coupon.discountPercent}% off Â· ${coupon.active ? "active" : "paused"}`,
+      targetType: "coupon", targetId: coupon.code, detail: `${coupon.discountPercent}% off · ${coupon.active ? "active" : "paused"}`,
     });
     return c.json({ ok: true }, 200, corsHeaders(origin));
   }
@@ -4298,8 +4813,8 @@ export async function handlePublicConfig(c: AppContext): Promise<Response> {
 }
 
 /**
- * GET /api/admin/referrals â€” who invited whom, with the signals that decided
- * it. PATCH /api/admin/referrals/:id â€” approve or reject an invite held for
+ * GET /api/admin/referrals — who invited whom, with the signals that decided
+ * it. PATCH /api/admin/referrals/:id — approve or reject an invite held for
  * review. The audit log records every manual decision.
  */
 export async function handleAdminReferrals(c: AppContext): Promise<Response> {
@@ -4428,7 +4943,7 @@ export function registerApiRoutes(app: any): void {
   app.post("/api/match/:id/read", handleMessagesRead);
   app.delete("/api/account", handleAccountDelete);
   // Email-confirmed deletion, used by the app's Settings screen
-  // (/api/otp/send â†’ /api/otp/verify â†’ this route with the returned proof).
+  // (/api/otp/send → /api/otp/verify → this route with the returned proof).
   app.post("/api/account/delete", handleAccountDelete);
   app.post("/api/chat/upload", handleChatUpload);
   app.post("/api/match/:id/unmatch", handleUnmatch);
@@ -4466,6 +4981,11 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/admin/payments", handleAdminPayments);
   app.post("/api/admin/payments/refund", handleAdminPaymentRefund);
   app.post("/api/admin/payments/revoke", handleAdminPaymentRevoke);
+  app.get("/api/admin/refund-requests", handleAdminRefundRequests);
+  app.post("/api/admin/refund-requests/:id/decision", handleAdminRefundRequestDecision);
+  app.get("/api/billing/history", handleBillingHistory);
+  app.post("/api/billing/refund-request", handleRefundRequestCreate);
+  app.post("/api/billing/refund-request/cancel", handleRefundRequestCancel);
   app.get("/api/admin/reports", handleAdminReports);
   app.get("/api/admin/appeals", handleAdminAppeals);
   app.get("/api/admin/feedback", handleAdminFeedback);
@@ -4498,4 +5018,5 @@ export function registerApiRoutes(app: any): void {
   app.put("/api/admin/coupons", handleAdminCoupons);
   app.delete("/api/admin/coupons", handleAdminCoupons);
 }
+
 

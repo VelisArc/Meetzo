@@ -1621,7 +1621,9 @@
     "whoYouSee": "表示する相手",
     "planExpires": "{date} まで有効",
     "pushNotifications": "プッシュ通知",
-    "pushNotificationsDesc": "すべての通知をオン/オフ"
+    "pushNotificationsDesc": "すべての通知をオン/オフ",
+    "myPurchases": "購入履歴",
+    "myPurchasesDesc": "プラン、パック、返金"
   },
   "error": {
     "title": "問題が発生しました",
@@ -1704,5 +1706,33 @@
     "congratsCta": "マッチングを始める",
     "congratsLater": "あとで",
     "pausedFooter": "Playストアの課金は一時停止中です。今Premiumを手に入れる方法は無料の1か月だけです。"
+  },
+  "purchases": {
+    "title": "購入履歴",
+    "subtitle": "このアカウントのすべてのプラン、パック、返金。",
+    "empty": "まだ購入がありません",
+    "emptyHint": "Premium プランやスーパーライク / ブーストパックを購入すると、ここに表示されます。",
+    "loadFailed": "購入履歴を読み込めませんでした",
+    "refund": "返金をリクエスト",
+    "reasonLabel": "なぜこの購入を返金したいですか？",
+    "reasonPlaceholder": "例：誤った更新、気が変わった…",
+    "sendRequest": "リクエストを送信",
+    "requestSent": "返金リクエストを送信しました — 審査後にメールでお知らせします。",
+    "requestFailed": "リクエストを送信できませんでした",
+    "pending": "返金をリクエスト済み",
+    "approved": "返金済み",
+    "declined": "却下",
+    "cancelled": "キャンセル済み",
+    "cancelRequest": "リクエストをキャンセル",
+    "cancelConfirm": "もう一度タップでキャンセル",
+    "cancelFailed": "リクエストをキャンセルできませんでした",
+    "alreadyRefunded": "すでに返金済みです",
+    "storeNote": "ストアで購入？ 返金はストアでお願いします — ストアのお金は動かせません。",
+    "partiallyRefunded": "一部返金",
+    "statusPaid": "支払い済み",
+    "statusRefunded": "返金済み",
+    "statusFailed": "失敗",
+    "statusCreated": "開始",
+    "remainingRefundable": "残り返金可能額"
   }
 }

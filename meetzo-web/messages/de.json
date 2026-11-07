@@ -1600,12 +1600,42 @@
     "whoYouSee": "Wen du siehst",
     "planExpires": "Aktiv bis {date}",
     "pushNotifications": "Push-Benachrichtigungen",
-    "pushNotificationsDesc": "Alle Hinweise ein- oder ausschalten"
+    "pushNotificationsDesc": "Alle Hinweise ein- oder ausschalten",
+    "myPurchases": "Meine Käufe",
+    "myPurchasesDesc": "Pläne, Packs und Rückerstattungen"
   },
   "error": {
     "title": "Etwas ist schiefgelaufen",
     "description": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut oder kehre zur Startseite zurück.",
     "retry": "Erneut versuchen",
     "home": "Zur Startseite"
+  },
+  "purchases": {
+    "title": "Meine Käufe",
+    "subtitle": "Jeder Plan, jedes Pack und jede Rückerstattung auf diesem Konto.",
+    "empty": "Noch keine Käufe",
+    "emptyHint": "Wenn du einen Premium-Plan oder ein Super-Like-/Boost-Pack kaufst, erscheint es hier.",
+    "loadFailed": "Käufe konnten nicht geladen werden",
+    "refund": "Rückerstattung anfordern",
+    "reasonLabel": "Warum soll dieser Kauf erstattet werden?",
+    "reasonPlaceholder": "z. B. versehentliche Verlängerung, Meinung geändert…",
+    "sendRequest": "Anfrage senden",
+    "requestSent": "Anfrage gesendet — du erhältst eine E-Mail nach der Prüfung.",
+    "requestFailed": "Anfrage konnte nicht gesendet werden",
+    "pending": "Rückerstattung angefragt",
+    "approved": "Erstattet",
+    "declined": "Abgelehnt",
+    "cancelled": "Storniert",
+    "cancelRequest": "Anfrage stornieren",
+    "cancelConfirm": "Nochmal tippen zum Stornieren",
+    "cancelFailed": "Anfrage konnte nicht storniert werden",
+    "alreadyRefunded": "Bereits erstattet",
+    "storeNote": "Im Store gekauft? Bitte dort erstatten lassen — wir können Store-Zahlungen nicht zurücknehmen.",
+    "partiallyRefunded": "Teilweise erstattet",
+    "statusPaid": "Bezahlt",
+    "statusRefunded": "Erstattet",
+    "statusFailed": "Fehlgeschlagen",
+    "statusCreated": "Ausgelöst",
+    "remainingRefundable": "Verbleibend erstattbar"
   }
 }

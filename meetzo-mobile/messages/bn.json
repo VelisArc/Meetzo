@@ -1621,7 +1621,9 @@
     "whoYouSee": "আপনি কাকে দেখেন",
     "planExpires": "{date} পর্যন্ত সক্রিয়",
     "pushNotifications": "পুশ বিজ্ঞপ্তি",
-    "pushNotificationsDesc": "সব সতর্কতা চালু বা বন্ধ করুন"
+    "pushNotificationsDesc": "সব সতর্কতা চালু বা বন্ধ করুন",
+    "myPurchases": "আমার কেনাকাটা",
+    "myPurchasesDesc": "প্ল্যান, প্যাক ও রিফান্ড"
   },
   "error": {
     "title": "কিছু একটা ভুল হয়েছে",
@@ -1704,5 +1706,33 @@
     "congratsCta": "ম্যাচ খোঁজা শুরু করুন",
     "congratsLater": "পরে",
     "pausedFooter": "Play Store বিলিং বন্ধ আছে। এখন Premium পাওয়ার একমাত্র উপায় বিনামূল্যের মাস।"
+  },
+  "purchases": {
+    "title": "আমার কেনাকাটা",
+    "subtitle": "এই অ্যাকাউন্টের প্রতিটি প্ল্যান, প্যাক ও রিফান্ড।",
+    "empty": "এখনও কোনো কেনাকাটা নেই",
+    "emptyHint": "আপনি যখন প্রিমিয়াম প্ল্যান বা সুপার লাইক / বুস্ট প্যাক কিনবেন, তা এখানে দেখা যাবে।",
+    "loadFailed": "কেনাকাটা লোড হয়নি",
+    "refund": "রিফান্ড চান",
+    "reasonLabel": "কেন এই কেনাকাটা ফেরত দেওয়া উচিত?",
+    "reasonPlaceholder": "যেমন: ভুলবশত নবায়ন, মন বদলেছে…",
+    "sendRequest": "অনুরোধ পাঠান",
+    "requestSent": "রিফান্ড অনুরোধ পাঠানো হয়েছে — পর্যালোচনার পর আমরা ইমেইল করবো।",
+    "requestFailed": "অনুরোধ পাঠানো যায়নি",
+    "pending": "রিফান্ড অনুরোধ করা হয়েছে",
+    "approved": "রিফান্ড হয়েছে",
+    "declined": "প্রত্যাখ্যান",
+    "cancelled": "বাতিল",
+    "cancelRequest": "অনুরোধ বাতিল করুন",
+    "cancelConfirm": "বাতিলের জন্য আবার চাপুন",
+    "cancelFailed": "অনুরোধ বাতিল হয়নি",
+    "alreadyRefunded": "ইতিমধ্যে রিফান্ড হয়েছে",
+    "storeNote": "স্টোর থেকে কিনেছেন? রিফান্ড সেখানেই চান — স্টোরের টাকা আমরা ফেরাতে পারি না।",
+    "partiallyRefunded": "আংশিক রিফান্ড",
+    "statusPaid": "পরিশোধিত",
+    "statusRefunded": "রিফান্ড হয়েছে",
+    "statusFailed": "ব্যর্থ",
+    "statusCreated": "শুরু হয়েছে",
+    "remainingRefundable": "অবশিষ্ট রিফান্ডযোগ্য পরিমাণ"
   }
 }

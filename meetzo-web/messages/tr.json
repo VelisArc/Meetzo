@@ -1600,12 +1600,42 @@
     "whoYouSee": "Kimleri görürsün",
     "planExpires": "{date} tarihine kadar aktif",
     "pushNotifications": "Anlık bildirimler",
-    "pushNotificationsDesc": "Tüm uyarıları aç veya kapat"
+    "pushNotificationsDesc": "Tüm uyarıları aç veya kapat",
+    "myPurchases": "Satın aldıklarım",
+    "myPurchasesDesc": "Planlar, paketler ve iadeler"
   },
   "error": {
     "title": "Bir şeyler ters gitti",
     "description": "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin veya ana sayfaya dönün.",
     "retry": "Tekrar Dene",
     "home": "Ana Sayfaya Dön"
+  },
+  "purchases": {
+    "title": "Satın aldıklarım",
+    "subtitle": "Bu hesaptaki her plan, paket ve iade.",
+    "empty": "Henüz satın alım yok",
+    "emptyHint": "Premium planı veya Süper Beğeni / Öne Çıkarma paketi aldığında burada görünür.",
+    "loadFailed": "Satın alımlar yüklenemedi",
+    "refund": "İade iste",
+    "reasonLabel": "Neden bu alım iade edilmeli?",
+    "reasonPlaceholder": "ör. yanlışlıkla yenileme, fikrim değişti…",
+    "sendRequest": "İstek gönder",
+    "requestSent": "İade isteği gönderildi — incelendiğinde e-posta ile bilgilendiririz.",
+    "requestFailed": "İstek gönderilemedi",
+    "pending": "İade istendi",
+    "approved": "İade edildi",
+    "declined": "Reddedildi",
+    "cancelled": "İptal edildi",
+    "cancelRequest": "İsteği iptal et",
+    "cancelConfirm": "İptal için tekrar dokun",
+    "cancelFailed": "İstek iptal edilemedi",
+    "alreadyRefunded": "Zaten iade edildi",
+    "storeNote": "Mağazadan mı aldın? İadeyi mağazadan iste — mağaza ödemelerini biz geri alamayız.",
+    "partiallyRefunded": "Kısmen iade edildi",
+    "statusPaid": "Ödendi",
+    "statusRefunded": "İade edildi",
+    "statusFailed": "Başarısız",
+    "statusCreated": "Başlatıldı",
+    "remainingRefundable": "Kalan iade edilebilir tutar"
   }
 }

@@ -241,7 +241,23 @@ export async function ensureIdToken(state: BotState, forceRefresh = false): Prom
   // The bot runs inside the API process, so mint the same HS256 access token
   // the web client receives after login. (The old implementation fetched
   // /api/auth/token with a cookie that a server-to-server call never has.)
-  const token = createAccessToken({ uid: state.uid, email: "", provider: "email" });
+  // The token must carry the account's CURRENT token_version: requireUser
+  // rejects any token whose ver differs, so a ver-less (0) token is dead the
+  // moment the user ever changes their password.
+  let ver = 0;
+  let email = "";
+  try {
+    const res = await internalFetch(`/api/internal/user/by-uid?uid=${encodeURIComponent(state.uid)}`);
+    if (res.ok) {
+      const data = (await res.json()) as { tokenVersion?: number; email?: string };
+      ver = Number(data?.tokenVersion ?? 0);
+      email = typeof data?.email === "string" ? data.email : "";
+    }
+  } catch {
+    // Best effort: requireUser will reject a wrong ver with 401 and the
+    // authedFetch retry lands here again with fresh data.
+  }
+  const token = createAccessToken({ uid: state.uid, email, provider: "email", ver });
   state.idToken = token;
   state.tokenExp = Date.now() + 15 * 60 * 1000;
   return token;

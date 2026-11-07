@@ -28,7 +28,7 @@ import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
   Heart, Star, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye, Send, Globe, Compass, SlidersHorizontal, Database,
+  RotateCcw, Flag, UserX, Eye, Send, Globe, Compass, SlidersHorizontal, Database, Receipt,
 } from "lucide-react";
 
 // Only the kinds the server actually sends. Boosts and promotions had switches
@@ -519,6 +519,13 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                     {isPremium ? t("manage") : t("upgrade")}
                   </span>
                 }
+              />
+              <RowLink
+                icon={Receipt}
+                label={t("myPurchases")}
+                desc={t("myPurchasesDesc")}
+                onClick={() => { onClose(); router.push("/purchases"); }}
+                right={<ChevronRight size={14} className="text-primary/30 shrink-0" />}
               />
             </div>
           </section>

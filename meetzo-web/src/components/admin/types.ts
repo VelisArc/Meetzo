@@ -9,6 +9,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  Undo2,
   UserCog,
   Users,
   Wallet,
@@ -196,8 +197,9 @@ export interface AdminOverview {
     totalFeedback: number;
     openReferrals: number;
     totalReferrals: number;
+    openRefundRequests: number;
   };
-  queues: { verifications: number; reports: number; appeals: number; feedback: number; referrals: number };
+  queues: { verifications: number; reports: number; appeals: number; feedback: number; referrals: number; refundRequests: number };
   channels: { telegramLinked: number; telegramGroups: number; broadcasts: number };
   storage: { d1Bytes: number | null; d1Tables: number | null };
   recent: {
@@ -396,7 +398,7 @@ export interface AdminNavItem {
   blurb: string;
   group: "Overview" | "Moderation" | "Community" | "Operations" | "Configuration";
   /** Count key in the overview payload, when this page owns a queue. */
-  countKey?: "verifications" | "reports" | "appeals" | "feedback" | "referrals";
+  countKey?: "verifications" | "reports" | "appeals" | "feedback" | "referrals" | "refundRequests";
 }
 
 export const ADMIN_NAV: AdminNavItem[] = [
@@ -409,6 +411,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "referrals", label: "Referrals", href: "/admin/referrals", icon: Gift, permission: "users.view", blurb: "Who invited whom, the signals behind each decision, and the trials it earned.", group: "Community", countKey: "referrals" },
   { id: "feedback", label: "Feedback", href: "/admin/feedback", icon: MessageSquare, permission: "feedback.view", blurb: "Direct messages from members about the product.", group: "Community", countKey: "feedback" },
   { id: "payments", label: "Payments", href: "/admin/payments", icon: Wallet, permission: "payments.view", blurb: "Revenue, subscriptions and payment attempts.", group: "Operations" },
+  { id: "refund-requests", label: "Refund requests", href: "/admin/refund-requests", icon: Undo2, permission: "payments.view", blurb: "Members asking for money back — one click refunds and claws back the purchase.", group: "Operations", countKey: "refundRequests" },
   { id: "email", label: "Broadcasts", href: "/admin/email", icon: Mail, permission: "email.send", blurb: "Audience builder, templates and delivery history.", group: "Operations" },
   { id: "audit", label: "Audit log", href: "/admin/audit", icon: ScrollText, permission: "audit.view", blurb: "Every action taken inside this console.", group: "Operations" },
   { id: "settings", label: "Settings", href: "/admin/settings", icon: Settings, permission: "settings.view", blurb: "Business rules, branding, plans and coupons.", group: "Configuration" },

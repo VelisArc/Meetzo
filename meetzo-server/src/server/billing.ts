@@ -120,6 +120,27 @@ async function releasePayment(paymentId: string): Promise<void> {
   await getDB().prepare("DELETE FROM payment_fulfillments WHERE payment_id = ?").bind(paymentId).run();
 }
 
+/** Atomically claim the right to claw back a payment's entitlements.
+ *  Returns true only for the caller that flipped entitlement_revoked 0 → 1,
+ *  so a webhook and an admin refund racing each other can never both subtract
+ *  the same consumable credits. Callers that end up doing no revocation
+ *  (or fail) should call releaseEntitlementRevocation so a retry can proceed. */
+export async function claimEntitlementRevocation(paymentRowId: string): Promise<boolean> {
+  const r = await getDB()
+    .prepare("UPDATE payments SET entitlement_revoked = 1 WHERE id = ? AND entitlement_revoked = 0")
+    .bind(paymentRowId)
+    .run();
+  return (r.meta?.changes ?? 0) === 1;
+}
+
+export async function releaseEntitlementRevocation(paymentRowId: string): Promise<void> {
+  await getDB()
+    .prepare("UPDATE payments SET entitlement_revoked = 0 WHERE id = ?")
+    .bind(paymentRowId)
+    .run()
+    .catch(() => {});
+}
+
 export async function recordPayment(input: {
   uid: string;
   orderId: string;
@@ -581,7 +602,10 @@ export async function handleVerifyPayment(c: AppContext): Promise<Response> {
     }
 
     try {
-      await applyPlan(user.uid, orderPlanId, paymentId);
+      // Ledger first, entitlement second: recordPayment is idempotent, so a
+      // failure that releases the claim lets a retry converge on one row.
+      // applyPlan is not idempotent — running it first would double the term
+      // if the ledger write then failed.
       await recordPayment({
         uid: user.uid,
         orderId,
@@ -592,6 +616,7 @@ export async function handleVerifyPayment(c: AppContext): Promise<Response> {
         planName: orderPlanId,
         status: "captured",
       });
+      await applyPlan(user.uid, orderPlanId, paymentId);
     } catch (e) {
       // Let a webhook retry fulfil after a transient write failure.
       await releasePayment(paymentId).catch(() => {});
@@ -802,7 +827,8 @@ async function processPayUResponse(fields: Record<string, string>): Promise<{ re
     const claimed = await claimPayment(paymentId, order.uid, order.plan_id);
     if (claimed) {
       try {
-        await applyPlan(order.uid, order.plan_id, paymentId);
+        // Ledger first, entitlement second (see handleVerifyPayment): a retry
+        // after a transient failure re-runs both exactly once.
         await recordPayment({
           uid: order.uid,
           orderId: `payu_${txnid}`,
@@ -814,6 +840,7 @@ async function processPayUResponse(fields: Record<string, string>): Promise<{ re
           planName: order.plan_id,
           status: "captured",
         });
+        await applyPlan(order.uid, order.plan_id, paymentId);
       } catch (e) {
         await releasePayment(paymentId).catch(() => {});
         throw e;
@@ -1001,6 +1028,9 @@ export async function handleBillingWebhook(c: AppContext): Promise<Response> {
         }
       } catch (e) {
         console.error("Webhook activation failed:", e);
+        // Release the claim so Razorpay's redelivery can fulfil the purchase
+        // instead of short-circuiting on claimed === false forever.
+        await releasePayment(paymentEntity.id).catch(() => {});
         return err("Activation failed", 500);
       }
       return json({ ok: true });
@@ -1108,14 +1138,14 @@ export async function handleBillingWebhook(c: AppContext): Promise<Response> {
           const isSubscription = plan?.type === "subscription";
           // Subscriptions: only on a full refund. Consumable packs: any refund.
           const shouldRevoke = isSubscription ? fullyRefunded : true;
-          if (shouldRevoke) {
+          if (shouldRevoke && (await claimEntitlementRevocation(original.id))) {
             try {
-              await revokePlanEntitlements(payment.uid, payment.planId);
-              await getDB()
-                .prepare("UPDATE payments SET entitlement_revoked = 1 WHERE id = ?")
-                .bind(original.id)
-                .run();
+              const revocation = await revokePlanEntitlements(payment.uid, payment.planId);
+              // Nothing was actually clawed back (e.g. a different plan is
+              // active now) — hand the claim back so a later refund can retry.
+              if (revocation.skipped) await releaseEntitlementRevocation(original.id);
             } catch (e) {
+              await releaseEntitlementRevocation(original.id);
               console.error("Webhook entitlement clawback failed:", e);
               return err("Entitlement clawback failed", 500);
             }

@@ -212,22 +212,26 @@ export async function recomputeProfileStats(
   }
 
   const stamp = nowIso();
-  await db.prepare("delete from profile_stats").run();
-  for (const s of list) {
-    await db.prepare(`
-      insert into profile_stats (
-        uid, inbound_likes, inbound_passes, outbound_likes, outbound_passes,
-        super_likes_received, matches, replies_sent, profile_views,
-        like_rate, accept_rate, desirability, band, popularity_prior,
-        last_activity_at, updated_at
-      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
+  const deleteStmt = db.prepare("delete from profile_stats");
+  const insertStmt = db.prepare(`
+    insert into profile_stats (
+      uid, inbound_likes, inbound_passes, outbound_likes, outbound_passes,
+      super_likes_received, matches, replies_sent, profile_views,
+      like_rate, accept_rate, desirability, band, popularity_prior,
+      last_activity_at, updated_at
+    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const inserts = list.map((s) =>
+    insertStmt.bind(
       s.uid, s.inboundLikes, s.inboundPasses, s.outboundLikes, s.outboundPasses,
       s.superLikesReceived, s.matches, s.repliesSent, s.profileViews,
       s.likeRate, s.acceptRate, s.desirability, s.band, s.popularityPrior,
       s.lastActivityAt, stamp,
-    ).run();
-  }
+    ),
+  );
+  // One transaction: readers never see an empty/half-filled table, and a crash
+  // can't leave profile_stats silently wiped.
+  await db.batch([deleteStmt, ...inserts]);
 
   const swipes = list.reduce((n, s) => n + s.inboundLikes + s.inboundPasses, 0);
   return { profiles: list.length, swipes, tookMs: Date.now() - startedAt };

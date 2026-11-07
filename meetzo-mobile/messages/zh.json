@@ -1621,7 +1621,9 @@
     "whoYouSee": "你看到的人",
     "planExpires": "有效期至 {date}",
     "pushNotifications": "推送通知",
-    "pushNotificationsDesc": "开启或关闭所有提醒"
+    "pushNotificationsDesc": "开启或关闭所有提醒",
+    "myPurchases": "我的购买",
+    "myPurchasesDesc": "计划、礼包和退款"
   },
   "error": {
     "title": "出了点问题",
@@ -1704,5 +1706,33 @@
     "congratsCta": "开始匹配",
     "congratsLater": "稍后",
     "pausedFooter": "Play 商店支付已暂停。目前获得 Premium 的唯一方式是免费一个月。"
+  },
+  "purchases": {
+    "title": "我的购买",
+    "subtitle": "此账号的每个计划、礼包和退款。",
+    "empty": "还没有购买记录",
+    "emptyHint": "当你购买 Premium 计划或超级赞 / 提升礼包时，会显示在这里。",
+    "loadFailed": "无法加载购买记录",
+    "refund": "申请退款",
+    "reasonLabel": "为什么要退款这笔购买？",
+    "reasonPlaceholder": "例如：误续订、改变了主意…",
+    "sendRequest": "提交申请",
+    "requestSent": "退款申请已提交 — 审核后我们将发邮件通知你。",
+    "requestFailed": "无法提交申请",
+    "pending": "已申请退款",
+    "approved": "已退款",
+    "declined": "已拒绝",
+    "cancelled": "已取消",
+    "cancelRequest": "取消申请",
+    "cancelConfirm": "再点一次取消",
+    "cancelFailed": "无法取消申请",
+    "alreadyRefunded": "已退款",
+    "storeNote": "在商店购买？请在商店申请退款 — 我们无法退回商店的款项。",
+    "partiallyRefunded": "部分退款",
+    "statusPaid": "已支付",
+    "statusRefunded": "已退款",
+    "statusFailed": "失败",
+    "statusCreated": "已发起",
+    "remainingRefundable": "剩余可退金额"
   }
 }

@@ -1600,12 +1600,42 @@
     "whoYouSee": "Quem você vê",
     "planExpires": "Ativo até {date}",
     "pushNotifications": "Notificações push",
-    "pushNotificationsDesc": "Ative ou desative todos os alertas"
+    "pushNotificationsDesc": "Ative ou desative todos os alertas",
+    "myPurchases": "Minhas compras",
+    "myPurchasesDesc": "Planos, packs e reembolsos"
   },
   "error": {
     "title": "Algo deu errado",
     "description": "Ocorreu um erro inesperado. Tente novamente ou volte para a página inicial.",
     "retry": "Tentar novamente",
     "home": "Ir para o início"
+  },
+  "purchases": {
+    "title": "Minhas compras",
+    "subtitle": "Cada plano, pack e reembolso desta conta.",
+    "empty": "Ainda não há compras",
+    "emptyHint": "Quando você comprar um plano Premium ou um pack de Super Like / Boost, ele aparecerá aqui.",
+    "loadFailed": "Não foi possível carregar as compras",
+    "refund": "Pedir reembolso",
+    "reasonLabel": "Por que esta compra deve ser reembolsada?",
+    "reasonPlaceholder": "ex. renovação acidental, mudei de ideia…",
+    "sendRequest": "Enviar pedido",
+    "requestSent": "Pedido enviado — avisaremos por e-mail após a análise.",
+    "requestFailed": "Não foi possível enviar o pedido",
+    "pending": "Reembolso pedido",
+    "approved": "Reembolsado",
+    "declined": "Recusado",
+    "cancelled": "Cancelada",
+    "cancelRequest": "Cancelar pedido",
+    "cancelConfirm": "Toque de novo para cancelar",
+    "cancelFailed": "Não foi possível cancelar o pedido",
+    "alreadyRefunded": "Já reembolsado",
+    "storeNote": "Comprou na loja? Peça o reembolso lá — não podemos devolver dinheiro da loja.",
+    "partiallyRefunded": "Reembolso parcial",
+    "statusPaid": "Pago",
+    "statusRefunded": "Reembolsado",
+    "statusFailed": "Falhou",
+    "statusCreated": "Iniciada",
+    "remainingRefundable": "Restante reembolsável"
   }
 }

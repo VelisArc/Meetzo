@@ -54,7 +54,7 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
       // 2. Attach listeners BEFORE registering
       await PushNotifications.removeAllListeners();
 
-      PushNotifications.addListener("registration", (token) => {
+      void PushNotifications.addListener("registration", (token) => {
         if (token?.value) {
           const storedTokenKey = `meetzo_fcm_${uid}`;
           const currentStored = typeof window !== "undefined" ? localStorage.getItem(storedTokenKey) : null;
@@ -70,37 +70,36 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
             })
             .catch((err) => console.warn("[Push] FCM token sync skipped or throttled:", err?.message || err));
         }
-      });
+      }).catch((err) => console.warn("[Push] registration listener failed:", err?.message || err));
 
-      PushNotifications.addListener("registrationError", (err) => {
+      void PushNotifications.addListener("registrationError", (err) => {
         console.error("[Push] FCM registration error:", err);
-      });
+      }).catch((err) => console.warn("[Push] registrationError listener failed:", err?.message || err));
 
-      PushNotifications.addListener("pushNotificationReceived", (_notification) => {
+      void PushNotifications.addListener("pushNotificationReceived", (_notification) => {
         playSound("message_send");
-      });
+      }).catch((err) => console.warn("[Push] received listener failed:", err?.message || err));
 
-      PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
-        const url = action.notification.data?.url;
-        if (url && typeof window !== "undefined") {
-          // Notification payloads carry app paths without a locale (the same
-          // payload serves the web, whose middleware adds the prefix). Static
-          // export only emits /<locale>/… routes, so add the saved locale and
-          // the trailing slash Capacitor's file server expects.
-          try {
-            const target = new URL(localizePath(url), window.location.origin);
-            const path = target.pathname.endsWith("/")
-              ? target.pathname
-              : `${target.pathname}/`;
-            // Native push deep links must reload the WebView route, not run
-            // the Next router (which does not exist outside the React tree).
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-            window.location.href = `${target.origin}${path}${target.search}${target.hash}`;
-          } catch {
-            window.location.href = localizePath(url);
-          }
+      void PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
+        const raw = typeof action.notification.data?.url === "string" ? action.notification.data.url.trim() : "";
+        if (!raw || typeof window === "undefined") return;
+        // Deeplink payloads come from the backend over the wire; only same-origin
+        // app paths are honoured — an https link to another origin (or any
+        // non-http(s) scheme) never gets navigated.
+        try {
+          const target = new URL(localizePath(raw), window.location.origin);
+          if (target.origin !== window.location.origin) return;
+          const path = target.pathname.endsWith("/")
+            ? target.pathname
+            : `${target.pathname}/`;
+          // Native push deep links must reload the WebView route, not run
+          // the Next router (which does not exist outside the React tree).
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.href = `${target.origin}${path}${target.search}${target.hash}`;
+        } catch {
+          // Unparseable payload: ignore rather than navigate somewhere odd.
         }
-      });
+      }).catch((err) => console.warn("[Push] action listener failed:", err?.message || err));
 
       // 3. Request permissions & register
       let permStatus = await PushNotifications.checkPermissions();

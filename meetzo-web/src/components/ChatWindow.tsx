@@ -42,6 +42,20 @@ const MAX_VOICE_SECONDS = 10 * 60;
 const TYPING_STOP_DELAY_MS = 1800;
 const PARTNER_TYPING_TIMEOUT_MS = 3500;
 
+/**
+ * Partner-controlled payloads end up in <img>, <audio> and <a href>, so the
+ * scheme has to be vetted here: anything other than http(s)/blob/data
+ * (`javascript:`, `vbscript:`, `file:`) is treated as plain text, never media.
+ */
+function isSafeMediaUrl(url: string): boolean {
+  try {
+    const protocol = new URL(url).protocol;
+    return protocol === "https:" || protocol === "http:" || protocol === "blob:" || protocol === "data:";
+  } catch {
+    return false;
+  }
+}
+
 interface ChatImagePayload {
   type: "image";
   url: string;
@@ -51,7 +65,7 @@ interface ChatImagePayload {
 function parseImagePayload(text: string): ChatImagePayload | null {
   try {
     const parsed = JSON.parse(text) as ChatImagePayload;
-    if (parsed?.type === "image" && typeof parsed.url === "string") return parsed;
+    if (parsed?.type === "image" && typeof parsed.url === "string" && isSafeMediaUrl(parsed.url)) return parsed;
   } catch { /* plain text message */ }
   return null;
 }
@@ -65,7 +79,7 @@ interface ChatAudioPayload {
 function parseAudioPayload(text: string): ChatAudioPayload | null {
   try {
     const parsed = JSON.parse(text) as ChatAudioPayload;
-    if (parsed?.type === "audio" && typeof parsed.url === "string") return parsed;
+    if (parsed?.type === "audio" && typeof parsed.url === "string" && isSafeMediaUrl(parsed.url)) return parsed;
   } catch { /* plain text message */ }
   return null;
 }
@@ -1928,16 +1942,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {/^https?:\/\//i.test(fullScreenImage.url) && (
                 <a
                   href={fullScreenImage.url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
                   className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                   title="Open in new tab"
                   aria-label="Open in new tab"
                 >
                   <ExternalLink size={19} />
                 </a>
+                )}
                 <button
                   onClick={() => setFullScreenImage(null)}
                   className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors ml-1 cursor-pointer hidden md:flex"

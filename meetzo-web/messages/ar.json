@@ -1600,12 +1600,42 @@
     "whoYouSee": "من تراه",
     "planExpires": "نشط حتى {date}",
     "pushNotifications": "إشعارات فورية",
-    "pushNotificationsDesc": "تشغيل أو إيقاف كل التنبيهات"
+    "pushNotificationsDesc": "تشغيل أو إيقاف كل التنبيهات",
+    "myPurchases": "مشترياتي",
+    "myPurchasesDesc": "الخطط والباقات والاستردادات"
   },
   "error": {
     "title": "حدث خطأ ما",
     "description": "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى أو العودة إلى الصفحة الرئيسية.",
     "retry": "إعادة المحاولة",
     "home": "العودة إلى الرئيسية"
+  },
+  "purchases": {
+    "title": "مشترياتي",
+    "subtitle": "كل خطة وباقة واسترداد على هذا الحساب.",
+    "empty": "لا توجد مشتريات بعد",
+    "emptyHint": "عندما تشتري خطة Premium أو باقة سوبر لايك / تعزيز، ستظهر هنا.",
+    "loadFailed": "تعذر تحميل مشترياتك",
+    "refund": "طلب استرداد",
+    "reasonLabel": "لماذا يجب استرداد هذا الشراء؟",
+    "reasonPlaceholder": "مثال: تجديد بالخطأ، غيّرت رأيي…",
+    "sendRequest": "إرسال الطلب",
+    "requestSent": "تم إرسال طلب الاسترداد — سنراسله بعد المراجعة.",
+    "requestFailed": "تعذر إرسال الطلب",
+    "pending": "تم طلب الاسترداد",
+    "approved": "تم الاسترداد",
+    "declined": "مرفوض",
+    "cancelled": "ملغى",
+    "cancelRequest": "إلغاء الطلب",
+    "cancelConfirm": "اضغط مرة أخرى للإلغاء",
+    "cancelFailed": "تعذر إلغاء الطلب",
+    "alreadyRefunded": "تم الاسترداد مسبقاً",
+    "storeNote": "اشتريته من المتجر؟ اطلب الاسترداد هناك — لا يمكننا إرجاع أموال المتجر.",
+    "partiallyRefunded": "مسترد جزئياً",
+    "statusPaid": "مدفوع",
+    "statusRefunded": "مسترد",
+    "statusFailed": "فشل",
+    "statusCreated": "بدأ",
+    "remainingRefundable": "المتبقي القابل للاسترداد"
   }
 }

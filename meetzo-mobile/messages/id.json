@@ -1621,7 +1621,9 @@
     "whoYouSee": "Siapa yang kamu lihat",
     "planExpires": "Aktif hingga {date}",
     "pushNotifications": "Notifikasi push",
-    "pushNotificationsDesc": "Nyalakan atau matikan semua notifikasi"
+    "pushNotificationsDesc": "Nyalakan atau matikan semua notifikasi",
+    "myPurchases": "Pembelian saya",
+    "myPurchasesDesc": "Paket, pack, dan pengembalian"
   },
   "error": {
     "title": "Terjadi kesalahan",
@@ -1704,5 +1706,33 @@
     "congratsCta": "Mulai mencari match",
     "congratsLater": "Nanti",
     "pausedFooter": "Pembayaran Play Store dijeda. Bulan gratis adalah satu-satunya cara mendapatkan Premium saat ini."
+  },
+  "purchases": {
+    "title": "Pembelian saya",
+    "subtitle": "Semua paket, pack, dan pengembalian dana di akun ini.",
+    "empty": "Belum ada pembelian",
+    "emptyHint": "Saat kamu membeli paket Premium atau pack Super Like / Boost, akan muncul di sini.",
+    "loadFailed": "Gagal memuat pembelian",
+    "refund": "Ajukan pengembalian",
+    "reasonLabel": "Mengapa pembelian ini dikembalikan?",
+    "reasonPlaceholder": "mis. perpanjangan tidak sengaja, berubah pikiran…",
+    "sendRequest": "Kirim permintaan",
+    "requestSent": "Permintaan dikirim — kami email setelah ditinjau.",
+    "requestFailed": "Gagal mengirim permintaan",
+    "pending": "Pengembalian diajukan",
+    "approved": "Dikembalikan",
+    "declined": "Ditolak",
+    "cancelled": "Dibatalkan",
+    "cancelRequest": "Batalkan permintaan",
+    "cancelConfirm": "Ketuk lagi untuk membatalkan",
+    "cancelFailed": "Gagal membatalkan permintaan",
+    "alreadyRefunded": "Sudah dikembalikan",
+    "storeNote": "Beli di toko? Ajukan pengembalian di sana — kami tidak bisa mengembalikan uang toko.",
+    "partiallyRefunded": "Dikembalikan sebagian",
+    "statusPaid": "Dibayar",
+    "statusRefunded": "Dikembalikan",
+    "statusFailed": "Gagal",
+    "statusCreated": "Dimulai",
+    "remainingRefundable": "Sisa yang bisa dikembalikan"
   }
 }

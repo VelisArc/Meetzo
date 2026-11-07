@@ -91,7 +91,7 @@ export default function AnnouncementBanner() {
     <div className={`relative z-30 flex items-start gap-2 border-b px-3 py-2 text-[11px] font-medium sm:items-center sm:px-5 ${styles}`}>
       <Icon size={13} className="mt-0.5 shrink-0 sm:mt-0" />
       <div className="min-w-0 flex-1">
-        {announcement?.link && !maintenance ? (
+        {announcement?.link && !maintenance && /^https:\/\//i.test(announcement.link) ? (
           <a href={announcement.link} className="underline decoration-current/40 underline-offset-2" target="_blank" rel="noopener noreferrer">
             {text}
           </a>

@@ -98,7 +98,7 @@ export function isAccessTokenFresh(): boolean {
   const token = read(ACCESS_KEY, LEGACY_ACCESS_KEY);
   if (!token) return false;
   const exp = tokenExpiresAt(token);
-  return exp === null || exp - Date.now() > 30_000;
+  return exp !== null && exp - Date.now() > 30_000;
 }
 
 // Concurrent 401s must not fire a refresh each; they share one request.
@@ -155,5 +155,9 @@ export async function getValidAccessToken(): Promise<string> {
   const current = read(ACCESS_KEY, LEGACY_ACCESS_KEY);
   if (current && isAccessTokenFresh()) return current;
   const refreshed = await refreshAccessToken();
-  return refreshed || current || "";
+  if (refreshed) return refreshed;
+  // A 401 refresh clears the dead pair; re-reading storage returns "" instead
+  // of replaying the bearer the server just rejected. (On a network failure
+  // the stored token is still there and is the right best-effort answer.)
+  return read(ACCESS_KEY, LEGACY_ACCESS_KEY) || "";
 }

@@ -1621,7 +1621,9 @@
     "whoYouSee": "Người bạn thấy",
     "planExpires": "Hoạt động đến {date}",
     "pushNotifications": "Thông báo đẩy",
-    "pushNotificationsDesc": "Bật hoặc tắt mọi thông báo"
+    "pushNotificationsDesc": "Bật hoặc tắt mọi thông báo",
+    "myPurchases": "Lượt mua của tôi",
+    "myPurchasesDesc": "Gói, pack và hoàn tiền"
   },
   "error": {
     "title": "Đã xảy ra lỗi",
@@ -1704,5 +1706,33 @@
     "congratsCta": "Bắt đầu ghép đôi",
     "congratsLater": "Để sau",
     "pausedFooter": "Thanh toán Play Store đang tạm dừng. Tháng miễn phí là cách duy nhất để có Premium lúc này."
+  },
+  "purchases": {
+    "title": "Lượt mua của tôi",
+    "subtitle": "Mọi gói, pack và khoản hoàn tiền trên tài khoản này.",
+    "empty": "Chưa có lượt mua nào",
+    "emptyHint": "Khi bạn mua gói Premium hoặc pack Siêu Thích / Boost, nó sẽ xuất hiện ở đây.",
+    "loadFailed": "Không thể tải lượt mua",
+    "refund": "Yêu cầu hoàn tiền",
+    "reasonLabel": "Vì sao lượt mua này cần hoàn tiền?",
+    "reasonPlaceholder": "ví dụ: gia hạn nhầm, đổi ý…",
+    "sendRequest": "Gửi yêu cầu",
+    "requestSent": "Đã gửi yêu cầu — chúng tôi sẽ email khi xem xét xong.",
+    "requestFailed": "Không thể gửi yêu cầu",
+    "pending": "Đã yêu cầu hoàn tiền",
+    "approved": "Đã hoàn tiền",
+    "declined": "Bị từ chối",
+    "cancelled": "Đã hủy",
+    "cancelRequest": "Hủy yêu cầu",
+    "cancelConfirm": "Chạm lần nữa để hủy",
+    "cancelFailed": "Không thể hủy yêu cầu",
+    "alreadyRefunded": "Đã hoàn tiền trước đó",
+    "storeNote": "Mua trên store? Hãy yêu cầu hoàn tiền ở đó — chúng tôi không thể hoàn tiền của store.",
+    "partiallyRefunded": "Hoàn tiền một phần",
+    "statusPaid": "Đã thanh toán",
+    "statusRefunded": "Đã hoàn tiền",
+    "statusFailed": "Thất bại",
+    "statusCreated": "Đã khởi tạo",
+    "remainingRefundable": "Số tiền còn lại có thể hoàn"
   }
 }

@@ -1621,7 +1621,9 @@
     "whoYouSee": "표시할 대상",
     "planExpires": "{date}까지 활성",
     "pushNotifications": "푸시 알림",
-    "pushNotificationsDesc": "모든 알림 켜기 또는 끄기"
+    "pushNotificationsDesc": "모든 알림 켜기 또는 끄기",
+    "myPurchases": "내 구매 내역",
+    "myPurchasesDesc": "플랜, 팩, 환불"
   },
   "error": {
     "title": "문제가 발생했습니다",
@@ -1704,5 +1706,33 @@
     "congratsCta": "매칭 시작하기",
     "congratsLater": "나중에",
     "pausedFooter": "Play 스토어 결제가 일시 중지되었습니다. 지금 Premium을 받는 유일한 방법은 무료 한 달입니다."
+  },
+  "purchases": {
+    "title": "내 구매 내역",
+    "subtitle": "이 계정의 모든 플랜, 팩, 환불 내역.",
+    "empty": "아직 구매 내역이 없습니다",
+    "emptyHint": "Premium 플랜이나 슈퍼 라이크 / 부스트 팩을 구매하면 여기에 표시됩니다.",
+    "loadFailed": "구매 내역을 불러올 수 없습니다",
+    "refund": "환불 요청",
+    "reasonLabel": "왜 이 구매를 환불해야 하나요?",
+    "reasonPlaceholder": "예: 실수로 갱신, 마음이 바뀜…",
+    "sendRequest": "요청 보내기",
+    "requestSent": "환불 요청을 보냈습니다 — 검토 후 이메일로 알려드립니다.",
+    "requestFailed": "요청을 보낼 수 없습니다",
+    "pending": "환불 요청됨",
+    "approved": "환불됨",
+    "declined": "거절됨",
+    "cancelled": "취소됨",
+    "cancelRequest": "요청 취소",
+    "cancelConfirm": "취소하려면 다시 탭하세요",
+    "cancelFailed": "요청을 취소할 수 없습니다",
+    "alreadyRefunded": "이미 환불되었습니다",
+    "storeNote": "스토어에서 구매했나요? 스토어에서 환불을 요청하세요 — 스토어 결제는 저희가 움직일 수 없습니다.",
+    "partiallyRefunded": "부분 환불",
+    "statusPaid": "결제 완료",
+    "statusRefunded": "환불됨",
+    "statusFailed": "실패",
+    "statusCreated": "시작됨",
+    "remainingRefundable": "남은 환불 가능 금액"
   }
 }

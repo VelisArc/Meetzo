@@ -324,6 +324,51 @@ export function revokeAdminPayment(body: {
   });
 }
 
+/* ── Refund requests (member-initiated) ─────────────────────────────────── */
+
+export interface AdminRefundRequestRow {
+  id: string;
+  uid: string;
+  paymentId: string;
+  planId: string | null;
+  provider: string;
+  amount: number;
+  currency: string | null;
+  reason: string;
+  status: "pending" | "approved" | "declined" | "cancelled";
+  adminNote: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  refundLedgerId: string | null;
+  paymentStatus: string | null;
+  refundedAmount: number;
+}
+
+export interface AdminRefundRequestsPayload {
+  items: AdminRefundRequestRow[];
+  total: number;
+  pendingCount: number;
+}
+
+export function getAdminRefundRequests(query: { status?: string; limit?: number; offset?: number } = {}): Promise<AdminRefundRequestsPayload> {
+  return request<AdminRefundRequestsPayload>(`/api/admin/refund-requests${qs({
+    status: query.status,
+    limit: query.limit,
+    offset: query.offset,
+  })}`);
+}
+
+export function decideAdminRefundRequest(
+  id: string,
+  body: { decision: "approve" | "decline"; note?: string; revoke?: "auto" | "always" | "never" },
+): Promise<AdminRefundResult & { status: "approved" | "declined" }> {
+  return request(`/api/admin/refund-requests/${encodeURIComponent(id)}/decision`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 /* ── Settings, permissions, templates, audit, coupons ────────────────────── */
 
 export function getAdminSettings(): Promise<AdminSettingsPayload> {

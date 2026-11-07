@@ -9,6 +9,7 @@ import { recordSwipe, getProfile } from "@/lib/database";
 import { isPremiumActive } from "@/lib/plans";
 import { playSound } from "@/lib/sound";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
+import { getSavedLocale } from "@/lib/localePref";
 import { Loading } from "@/components/Loading";
 import type { UserProfile } from "@/types/profile";
 import {
@@ -101,7 +102,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
     if (!user) {
       // Not signed in yet: resume on the discover deck after sign-in, where
       // the shared profile opens as a popup.
-      const locale = typeof window !== "undefined" ? (window.location.pathname.split("/")[1] || "en") : "en";
+      const locale = getSavedLocale();
       const returnUrl = `/${locale}?profile=${encodeURIComponent(targetUid)}`;
       router.push(`/auth?returnUrl=${encodeURIComponent(returnUrl)}`);
       return;

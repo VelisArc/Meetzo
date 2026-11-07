@@ -1621,7 +1621,9 @@
     "whoYouSee": "คนที่คุณเห็น",
     "planExpires": "ใช้งานถึง {date}",
     "pushNotifications": "การแจ้งเตือนแบบพุช",
-    "pushNotificationsDesc": "เปิดหรือปิดการแจ้งเตือนทั้งหมด"
+    "pushNotificationsDesc": "เปิดหรือปิดการแจ้งเตือนทั้งหมด",
+    "myPurchases": "การซื้อของฉัน",
+    "myPurchasesDesc": "แผน แพ็ก และการคืนเงิน"
   },
   "error": {
     "title": "เกิดข้อผิดพลาด",
@@ -1704,5 +1706,33 @@
     "congratsCta": "เริ่มจับคู่",
     "congratsLater": "ภายหลัง",
     "pausedFooter": "การชำระเงินผ่าน Play Store ถูกพักไว้ ตอนนี้เดือนฟรีคือทางเดียวที่จะได้ Premium"
+  },
+  "purchases": {
+    "title": "การซื้อของฉัน",
+    "subtitle": "ทุกแผน แพ็ก และการคืนเงินในบัญชีนี้",
+    "empty": "ยังไม่มีการซื้อ",
+    "emptyHint": "เมื่อคุณซื้อแผน Premium หรือแพ็ก Super Like / Boost จะปรากฏที่นี่",
+    "loadFailed": "ไม่สามารถโหลดการซื้อได้",
+    "refund": "ขอคืนเงิน",
+    "reasonLabel": "ทำไมการซื้อนี้ควรคืนเงิน?",
+    "reasonPlaceholder": "เช่น ต่ออายุผิดพลาด เปลี่ยนใจ…",
+    "sendRequest": "ส่งคำขอ",
+    "requestSent": "ส่งคำขอแล้ว — เราจะอีเมลหลังตรวจสอบ",
+    "requestFailed": "ไม่สามารถส่งคำขอได้",
+    "pending": "ร้องขอคืนเงินแล้ว",
+    "approved": "คืนเงินแล้ว",
+    "declined": "ปฏิเสธ",
+    "cancelled": "ยกเลิกแล้ว",
+    "cancelRequest": "ยกเลิกคำขอ",
+    "cancelConfirm": "แตะอีกครั้งเพื่อยกเลิก",
+    "cancelFailed": "ไม่สามารถยกเลิกคำขอได้",
+    "alreadyRefunded": "คืนเงินแล้ว",
+    "storeNote": "ซื้อบนสโตร์? ขอคืนเงินที่นั่น — เราไม่สามารถคืนเงินของสโตร์ได้",
+    "partiallyRefunded": "คืนเงินบางส่วน",
+    "statusPaid": "ชำระแล้ว",
+    "statusRefunded": "คืนเงินแล้ว",
+    "statusFailed": "ล้มเหลว",
+    "statusCreated": "เริ่มแล้ว",
+    "remainingRefundable": "จำนวนเงินคืนได้ที่เหลือ"
   }
 }

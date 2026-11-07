@@ -1603,7 +1603,9 @@
     "whoYouSee": "Who you see",
     "planExpires": "Active until {date}",
     "pushNotifications": "Push notifications",
-    "pushNotificationsDesc": "Turn every alert on or off"
+    "pushNotificationsDesc": "Turn every alert on or off",
+    "myPurchases": "My purchases",
+    "myPurchasesDesc": "Plans, packs and refunds"
   },
   "appeal": {
     "back": "Back",
@@ -1704,5 +1706,33 @@
     "congratsCta": "Start matching",
     "congratsLater": "Later",
     "pausedFooter": "Play Store billing is paused. The free month is the only way to Premium right now."
+  },
+  "purchases": {
+    "title": "My purchases",
+    "subtitle": "Every plan, pack and refund on this account.",
+    "empty": "No purchases yet",
+    "emptyHint": "When you buy a Premium plan or a Super Like / Boost pack, it appears here.",
+    "loadFailed": "Could not load your purchases",
+    "refund": "Request refund",
+    "reasonLabel": "Why should this be refunded?",
+    "reasonPlaceholder": "e.g. accidental renewal, changed my mind…",
+    "sendRequest": "Send request",
+    "requestSent": "Refund request sent — we'll email you once it's reviewed.",
+    "requestFailed": "Could not send the request",
+    "pending": "Refund requested",
+    "approved": "Refunded",
+    "declined": "Declined",
+    "cancelled": "Cancelled",
+    "cancelRequest": "Cancel request",
+    "cancelConfirm": "Tap again to cancel",
+    "cancelFailed": "Could not cancel the request",
+    "alreadyRefunded": "Already refunded",
+    "storeNote": "Bought on the app store? Request the refund there — we cannot move store money.",
+    "partiallyRefunded": "Partially refunded",
+    "statusPaid": "Paid",
+    "statusRefunded": "Refunded",
+    "statusFailed": "Failed",
+    "statusCreated": "Initiated",
+    "remainingRefundable": "Remaining refundable"
   }
 }

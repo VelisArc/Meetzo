@@ -97,14 +97,14 @@ export default function CallWindow({
   const toggleMute = () => {
     if (localStream.current) {
       localStream.current.getAudioTracks().forEach((t) => (t.enabled = !t.enabled));
-      setIsMuted(!isMuted);
+      setIsMuted((v) => !v);
     }
   };
 
   const toggleVideo = () => {
     if (localStream.current) {
       localStream.current.getVideoTracks().forEach((t) => (t.enabled = !t.enabled));
-      setIsVideoOff(!isVideoOff);
+      setIsVideoOff((v) => !v);
     }
   };
 
@@ -123,7 +123,16 @@ export default function CallWindow({
       localStream.current = stream;
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
 
-      const pc = new RTCPeerConnection(ICE_SERVERS);
+      let pc: RTCPeerConnection;
+      try {
+        pc = new RTCPeerConnection(ICE_SERVERS);
+      } catch (pcError) {
+        // Don't leak the mic/camera stream if the connection itself fails.
+        stream.getTracks().forEach((track) => track.stop());
+        localStream.current = null;
+        if (localVideoRef.current) localVideoRef.current.srcObject = null;
+        throw pcError;
+      }
       peerConnection.current = pc;
 
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
@@ -251,7 +260,7 @@ export default function CallWindow({
       if (data.type === "ice_candidate") {
         if (pc && pc.remoteDescription) {
           await pc.addIceCandidate(new RTCIceCandidate(data.data as RTCIceCandidateInit));
-        } else {
+        } else if (pendingCandidates.current.length < 100) {
           pendingCandidates.current.push(data.data as RTCIceCandidateInit);
         }
       }

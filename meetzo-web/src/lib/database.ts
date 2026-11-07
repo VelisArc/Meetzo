@@ -18,20 +18,23 @@ import type { Match, Like, SwipeAction } from "@/types";
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, "");
 
 async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
-  const token = typeof window !== "undefined" ? useAppStore.getState().idToken : null;
-  const headers: Record<string, string> = {
-    ...(init.headers as Record<string, string> || {}),
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  if (typeof init.body === "string" && !headers["Content-Type"]) {
-    headers["Content-Type"] = "application/json";
-  }
-
   const method = (init.method || "GET").toUpperCase();
   const maxNetworkRetries = ["GET", "HEAD", "PUT", "DELETE"].includes(method) ? retries : 0;
 
+  let authRetried = false;
+
   for (let attempt = 0; ; attempt++) {
     if (init.signal?.aborted) break;
+
+    const token = typeof window !== "undefined" ? useAppStore.getState().idToken : null;
+    const headers: Record<string, string> = {
+      ...(init.headers as Record<string, string> || {}),
+    };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    if (typeof init.body === "string" && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+
     try {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timeoutId = controller ? setTimeout(() => controller.abort(), 25000) : null;
@@ -46,6 +49,25 @@ async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Prom
         });
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
+      }
+
+      // A token cached in the store can expire mid-session (15 min) while the
+      // httpOnly refresh cookie is still valid. Ask the API for a fresh
+      // access token (which also re-sets the cookies) and replay once.
+      if (res.status === 401 && !authRetried) {
+        authRetried = true;
+        try {
+          const r = await fetch(`${API_URL}/api/auth/token`, { credentials: "include" });
+          if (r.ok) {
+            const data = (await r.json().catch(() => null)) as { accessToken?: string | null } | null;
+            if (data?.accessToken) {
+              useAppStore.getState().setIdToken(data.accessToken);
+              continue;
+            }
+          }
+        } catch {
+          // Network hiccup during re-auth; fall through to the original 401.
+        }
       }
 
       return res;

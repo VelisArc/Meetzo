@@ -165,6 +165,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const matchesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  /** Stops the match poll and every realtime subscription registered by this
+   *  provider — used on sign-out and on unmount so a signed-out session never
+   *  keeps polling /api/matches with a dead bearer. */
+  const clearMeetzoRealtime = useCallback(() => {
+    if (matchesPollRef.current) {
+      clearInterval(matchesPollRef.current);
+      matchesPollRef.current = null;
+    }
+    if (typeof window === "undefined") return;
+    const win = window as unknown as { __meetzoUnsubscribe?: { unsubscribeMatches?: () => void; unsubscribeProfile?: () => void } };
+    const previous = win.__meetzoUnsubscribe;
+    try { previous?.unsubscribeMatches?.(); } catch { /* best effort */ }
+    try { previous?.unsubscribeProfile?.(); } catch { /* best effort */ }
+    win.__meetzoUnsubscribe = undefined;
+  }, []);
   const isMountedRef = useRef(true);
   const senderNamesRef = useRef(new Map<string, string>());
   const { profile: storeProfile, setProfile, updateProfile: updateStoreProfile, setAuthenticated, setMatches, reset } = useAppStore();
@@ -191,6 +207,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [storeProfile, updateStoreProfile]);
 
+  // next-intl's useRouter() changes identity on every navigation; keeping it
+  // in the socket effect's dependencies would tear down and re-add the native
+  // listeners (and DOM suspend/resume handlers) on every route change.
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
   // Global chat socket
   useEffect(() => {
     if (!user) {
@@ -205,6 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     connectSocket(userUid, getIdToken);
 
+    let disposed = false;
     let cleanupAppListener: (() => void) | null = null;
     if (Capacitor.isNativePlatform()) {
       App.addListener("appStateChange", ({ isActive }) => {
@@ -213,7 +238,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           suspendSocket();
         }
-      }).then((handle) => { cleanupAppListener = () => handle.remove(); });
+      }).then((handle) => {
+        // The effect may have been cleaned up while the bridge was answering;
+        // remove the listener immediately instead of stacking a second one.
+        if (disposed) { void handle.remove(); return; }
+        cleanupAppListener = () => { void handle.remove(); };
+      }).catch(() => { /* listener not attached; nothing to clean up */ });
     }
 
     // App Links: a shared profile URL arrives here, not as a fresh page load.
@@ -226,15 +256,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const parsed = new URL(url);
           const profile = parsed.searchParams.get("profile");
           if (profile) {
-            router.push(`/?profile=${encodeURIComponent(profile)}`);
+            routerRef.current.push(`/?profile=${encodeURIComponent(profile)}`);
             return;
           }
           const path = `${parsed.pathname}${parsed.search}`;
-          if (path && path !== "/") router.push(path as never);
+          if (path && path !== "/") routerRef.current.push(path as never);
         } catch {
           /* not a link this app can route */
         }
-      }).then((handle) => { cleanupUrlOpen = () => handle.remove(); });
+      }).then((handle) => {
+        if (disposed) { void handle.remove(); return; }
+        cleanupUrlOpen = () => { void handle.remove(); };
+      }).catch(() => { /* listener not attached; nothing to clean up */ });
     }
 
     // Hardware back: let the top overlay close first (cancellable event), then
@@ -247,7 +280,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event.defaultPrevented) return;
         if (canGoBack) window.history.back();
         else void App.exitApp();
-      }).then((handle) => { cleanupBack = () => handle.remove(); });
+      }).then((handle) => {
+        if (disposed) { void handle.remove(); return; }
+        cleanupBack = () => { void handle.remove(); };
+      }).catch(() => { /* listener not attached; nothing to clean up */ });
     }
 
     const suspend = () => suspendSocket();
@@ -259,6 +295,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.addEventListener("resume", resume);
 
     return () => {
+      disposed = true;
       cleanupUrlOpen?.();
       cleanupBack?.();
       window.removeEventListener("pagehide", suspend);
@@ -268,7 +305,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("resume", resume);
       if (cleanupAppListener) cleanupAppListener();
     };
-  }, [user, router]);
+  }, [user]);
 
   // Global real-time message listener
   useEffect(() => {
@@ -449,7 +486,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         const needsProfileSetup = !currentProfile.fullName || !currentProfile.age || !currentProfile.gender || !currentProfile.location || (currentProfile.photos?.length ?? 0) === 0 || !currentProfile.languages || currentProfile.languages.length === 0;
-        setNeedsOnboarding(needsProfileSetup);
+        if (isMountedRef.current) setNeedsOnboarding(needsProfileSetup);
 
         // Load matches
         const initialMatches = await getMatches(uid);
@@ -475,6 +512,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         });
 
+        // Unsubscribe listeners from a previous bootstrap before replacing the registry.
+        if (typeof window !== "undefined") {
+          const previous = (window as unknown as { __meetzoUnsubscribe?: { unsubscribeMatches?: () => void; unsubscribeProfile?: () => void } }).__meetzoUnsubscribe;
+          try { previous?.unsubscribeMatches?.(); } catch { /* best effort */ }
+          try { previous?.unsubscribeProfile?.(); } catch { /* best effort */ }
+        }
         // Store cleanup functions
         (window as unknown as { __meetzoUnsubscribe?: unknown }).__meetzoUnsubscribe = { unsubscribeMatches, unsubscribeProfile };
       }
@@ -554,6 +597,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // or the deck keeps polling as a ghost and every screen answers 401.
     const onAuthExpired = () => {
       clearSession();
+      clearMeetzoRealtime();
       reset();
       setUser(null);
       setAuthenticated(false);
@@ -564,9 +608,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       isMountedRef.current = false;
+      clearMeetzoRealtime();
       window.removeEventListener("meetzo:auth-expired", onAuthExpired);
     };
-  }, [setAuthenticated, setMatches, setProfile, loadUserProfileRef, reset, router]);
+  }, [setAuthenticated, setMatches, setProfile, loadUserProfileRef, reset, router, clearMeetzoRealtime]);
 
   // Auth methods
   const signInWithEmail = async (email: string, signup = false) => {
@@ -747,6 +792,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOutUser = async () => {
+    clearMeetzoRealtime();
     if (user?.uid) {
       await updateProfileDb(user.uid, { pushSubscription: null, fcmToken: null }).catch(() => {});
       try {

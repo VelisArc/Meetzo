@@ -114,10 +114,15 @@ export async function purchaseNativePlan(planId: string): Promise<NativeIapResul
     const offerings = await Purchases.getOfferings();
     // Packs may live in a different offering than the subscription page, so
     // search every offering instead of only the current one.
-    const packages = Object.values(offerings.all ?? {}).flatMap(
-      (offering) => offering?.availablePackages ?? []
-    );
-    if (offerings.current) packages.push(...offerings.current.availablePackages);
+    const seen = new Set<string>();
+    const packages = [
+      ...Object.values(offerings.all ?? {}).flatMap((offering) => offering?.availablePackages ?? []),
+      ...(offerings.current?.availablePackages ?? []),
+    ].filter((pkg) => {
+      if (seen.has(pkg.identifier)) return false;
+      seen.add(pkg.identifier);
+      return true;
+    });
     const match = packages.find((pkg) => pkg.product.identifier === planId);
     if (!match) {
       // No English string here on purpose: "not in the store yet" is the
@@ -147,8 +152,19 @@ export async function purchaseNativePlan(planId: string): Promise<NativeIapResul
 export async function restoreNativePurchases(): Promise<NativeIapResult> {
   if (!isNativeIapConfigured()) return { status: "unavailable" };
   try {
-    await Purchases.restorePurchases();
-    return { status: "purchased" };
+    const result = await Purchases.restorePurchases();
+    // restorePurchases() resolves even when the account owns nothing, so the
+    // caller cannot treat settlement as success — inspect what actually came
+    // back and report "nothing found" honestly.
+    const info = result?.customerInfo;
+    const activeCount = info?.entitlements?.active
+      ? Object.keys(info.entitlements.active).length
+      : 0;
+    const purchasedCount = Array.isArray(info?.allPurchasedProductIdentifiers)
+      ? info.allPurchasedProductIdentifiers.length
+      : 0;
+    if (activeCount > 0 || purchasedCount > 0) return { status: "purchased" };
+    return { status: "unavailable", message: "No previous purchases were found on this account." };
   } catch (err) {
     return {
       status: "error",

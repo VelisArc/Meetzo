@@ -1621,7 +1621,9 @@
     "whoYouSee": "आप किसे देखते हैं",
     "planExpires": "{date} तक सक्रिय",
     "pushNotifications": "पुश सूचनाएँ",
-    "pushNotificationsDesc": "सभी अलर्ट चालू या बंद करें"
+    "pushNotificationsDesc": "सभी अलर्ट चालू या बंद करें",
+    "myPurchases": "मेरी खरीदारी",
+    "myPurchasesDesc": "प्लान, पैक और रिफंड"
   },
   "error": {
     "title": "कुछ गलत हो गया",
@@ -1704,5 +1706,33 @@
     "congratsCta": "मैच ढूँढना शुरू करें",
     "congratsLater": "बाद में",
     "pausedFooter": "Play Store बिलिंग रोकी हुई है। अभी Premium पाने का एकमात्र तरीका मुफ़्त महीना है।"
+  },
+  "purchases": {
+    "title": "मेरी खरीदारी",
+    "subtitle": "इस खाते पर हर प्लान, पैक और रिफंड।",
+    "empty": "अभी तक कोई खरीदारी नहीं",
+    "emptyHint": "जब आप प्रीमियम या सुपर लाइक / बूस्ट पैक खरीदेंगे, वह यहाँ दिखेगा।",
+    "loadFailed": "खरीदारी लोड नहीं हो सकी",
+    "refund": "रिफंड माँगें",
+    "reasonLabel": "इसका रिफंड क्यों मिलना चाहिए?",
+    "reasonPlaceholder": "जैसे अनजाने में रिन्यूअल, मन बदल गया…",
+    "sendRequest": "अनुरोध भेजें",
+    "requestSent": "रिफंड अनुरोध भेजा गया — समीक्षा के बाद हम ईमेल करेंगे।",
+    "requestFailed": "अनुरोध नहीं भेजा जा सका",
+    "pending": "रिफंड अनुरोधित",
+    "approved": "रिफंड हुआ",
+    "declined": "अस्वीकृत",
+    "cancelled": "रद्द किया गया",
+    "cancelRequest": "अनुरोध रद्द करें",
+    "cancelConfirm": "रद्द करने के लिए फिर टैप करें",
+    "cancelFailed": "अनुरोध रद्द नहीं हुआ",
+    "alreadyRefunded": "पहले ही रिफंड हो चुका है",
+    "storeNote": "स्टोर से खरीदा? रिफंड वहीं माँगें — हम स्टोर का पैसा नहीं लौटा सकते।",
+    "partiallyRefunded": "आंशिक रिफंड",
+    "statusPaid": "भुगतान हुआ",
+    "statusRefunded": "रिफंड हुआ",
+    "statusFailed": "विफल",
+    "statusCreated": "शुरू किया गया",
+    "remainingRefundable": "शेष रिफंडेबल राशि"
   }
 }

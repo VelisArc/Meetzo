@@ -12,7 +12,7 @@
 // - Bot chat itself is NOT end-to-end encrypted. Matches connect directly on
 //   Telegram (t.me link). See /privacy.
 
-import { randomInt, createHmac, createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { randomInt, createHmac, createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "../shared/billingPlans.js";
 import { languageOptions } from "./profileOptions.js";
 import { isKnownCountry, matchCountryName, reverseGeocodeCountry } from "./telegramAccount.js";
@@ -80,6 +80,15 @@ function otpSecret(): string {
 
 function hashCode(code: string): string {
   return createHmac("sha256", otpSecret()).update(code).digest("hex");
+}
+
+/** Constant-time comparison for HMAC hex digests (the web path uses the same
+ *  approach via safeEqual; a plain !== leaks matching prefixes). */
+function safeEqualHash(a: string, b: string): boolean {
+  const bufA = Buffer.from(String(a), "utf8");
+  const bufB = Buffer.from(String(b), "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
 }
 
 // Sign-up passwords are held only until the email OTP is verified; encrypt
@@ -1590,7 +1599,7 @@ async function loginCode(chatId: number, from: TelegramUser, state: BotState, te
     await setBotState(telegramId, state);
     return;
   }
-  if (hashCode(code) !== otp.code_hash) {
+  if (!safeEqualHash(hashCode(code), otp.code_hash)) {
     await incrementOtpAttempts(email).catch(() => {});
     await sendMessage(chatId, " Wrong code — try again.");
     return;
@@ -1706,7 +1715,7 @@ async function regEmailStep(chatId: number, state: BotState, text: string): Prom
     state.regEmail = email;
     state.step = "reg_password";
     await setBotState(telegramId, state);
-    await sendMessage(chatId, "🔒 Now choose a *password* (minimum 6 characters). You'll use this email + password to log in on web/app too.", removeKeyboard());
+    await sendMessage(chatId, "🔒 Now choose a *password* (min 8 characters, at least one letter and one number). You'll use this email + password to log in on web/app too.", removeKeyboard());
   } catch (err) {
     await sendMessage(chatId, `Couldn't check that email: ${err instanceof Error ? err.message : "try again"}.`);
   }
@@ -1721,8 +1730,10 @@ async function regPasswordStep(chatId: number, state: BotState, text: string): P
     await sendMessage(chatId, "Let's start over — send your Gmail address.");
     return;
   }
-  if (text.length < 6 || text.length > 128) {
-    await sendMessage(chatId, "Password must be 6–128 characters. Try again, or /cancel.");
+  // Mirror the server's validatePasswordStrength (min 8, letter + digit) so a
+  // password the bot accepts is also accepted by /api/auth/email/verify.
+  if (text.length < 8 || text.length > 128 || !/[A-Za-z]/.test(text) || !/[0-9]/.test(text)) {
+    await sendMessage(chatId, "Password must be 8–128 characters with at least one letter and one number. Try again, or /cancel.");
     return;
   }
   try {
@@ -1769,12 +1780,14 @@ async function regCodeStep(chatId: number, from: TelegramUser, state: BotState, 
     await setBotState(telegramId, state);
     return;
   }
-  if (hashCode(code) !== otp.code_hash) {
+  if (!safeEqualHash(hashCode(code), otp.code_hash)) {
     await incrementOtpAttempts(email).catch(() => {});
     await sendMessage(chatId, " Wrong code — try again.");
     return;
   }
-  await deleteOtp(email).catch(() => {});
+  // Do NOT delete the OTP here: /api/auth/email/verify consumes it itself
+  // (single-use via consumeOtp). Deleting first made the final step of every
+  // Telegram sign-up fail with "No verification code requested".
   try {
     // Create user via backend API (email/password)
     const createRes = await fetch(`${API_URL()}/api/auth/email/verify`, {
@@ -1784,7 +1797,7 @@ async function regCodeStep(chatId: number, from: TelegramUser, state: BotState, 
         email, 
         code,
         password: decryptStateSecret(state.regPasswordEnc || ""),
-        fullName: telegramDisplayName(from) || "New User"
+        fullName: telegramDisplayName(from) || ""
       }),
     });
     if (!createRes.ok) {

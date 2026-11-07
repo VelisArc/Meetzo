@@ -8,6 +8,18 @@ interface OtpRecord {
   attempts: number;
 }
 
+/** JSON.parse that never throws — a corrupt-but-valid row degrades to `null`
+ *  instead of a 500 that would lock one user out of the path forever. */
+function safeJsonParse<T = unknown>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch (err) {
+    console.warn("internal: dropping unparseable JSON column:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 // Structured JSON logs so Workers/VM platform logs stay queryable.
 function logJson(level: string, event: string, fields: Record<string, unknown> = {}): void {
   try {
@@ -199,7 +211,7 @@ export async function handlePushSubscription(c: Context): Promise<Response> {
     return c.json({
       pushSubscription: row?.push_subscription || null,
       fcmToken: row?.fcm_token || null,
-      notificationPrefs: row?.notification_prefs ? JSON.parse(row.notification_prefs) : null,
+      notificationPrefs: safeJsonParse(row?.notification_prefs),
       locale: row?.locale || null,
     });
   }
@@ -248,7 +260,8 @@ export async function handleMatchAccess(c: Context): Promise<Response> {
   const match = await db.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
   if (!match) return c.json({ allowed: false });
 
-  const users = JSON.parse(match.users);
+  const users = safeJsonParse<string[]>(match.users);
+  if (!Array.isArray(users)) return c.json({ allowed: false });
   const allowed = users.includes(uid) && (!targetUid || users.includes(targetUid));
   return c.json({ allowed, users: allowed ? users : [] });
 }
@@ -1107,6 +1120,9 @@ export async function handleUserByUID(c: Context): Promise<Response> {
     emailVerified: true,
     provider: row.provider || "email",
     createdAt: row.created_at,
+    // The Telegram bot mints its own access tokens for this uid; it needs the
+    // current token_version to mint one the server will accept (see requireUser).
+    tokenVersion: Number(row.token_version ?? 0),
   });
 }
 

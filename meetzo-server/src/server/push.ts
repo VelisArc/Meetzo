@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import { config } from "../config.js";
-import { getDB, json, err, type AppVariables } from "./env.js";
+import { getDB, json, err, checkRateLimit, type AppVariables } from "./env.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -16,6 +16,11 @@ export async function handlePush(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin") || null;
   const user = c.get("user");
   if (!user) return err("Unauthorized", 401, origin);
+
+  // A push nudge costs real money (FCM/Web Push delivery). Throttle per
+  // caller so a script can't spam a partner or burn the push quota.
+  const rl = await checkRateLimit(getDB(), `push-nudge:${user.uid}`, 30, 60_000);
+  if (!rl.allowed) return err("Too many notifications. Slow down.", 429, origin);
 
   const body = (await c.req.json().catch(() => ({}))) as {
     toUid?: unknown;

@@ -56,6 +56,10 @@ const planCache = new Map<string, { tier: string; at: number; stale: boolean }>(
 const partnerCache = new Map<string, { partners: Set<string>; at: number }>();
 const sendLimits = new Map<string, number[]>();
 const authAttempts = new Map<string, { count: number; firstAttempt: number }>();
+/** Lifetime counter per socket: an authenticated socket re-authing forever is a
+ *  JWKS-fetch oracle, so only a handful of verifications are allowed per connection. */
+const authLifetimeCounts = new Map<string, number>();
+const MAX_AUTH_LIFETIME = 10;
 const notifyLog = new Map<string, number>();
 const notifyDaily = new Map<string, { day: string; count: number }>();
 const matchAccessCache = new Map<string, { users: string[]; at: number }>();
@@ -134,8 +138,11 @@ async function isBannedUid(uid: string): Promise<boolean> {
     if (banCache.size > 5000) banCache.clear();
     banCache.set(uid, { banned, at: Date.now() });
     return banned;
-  } catch {
-    return false;
+  } catch (err) {
+    // Safety-critical: answering "not banned" on a DB error silently un-bans
+    // everyone on the WS path. Fail closed at the (rare) handshake instead.
+    console.error("ban check failed; refusing WS auth until the database recovers:", err);
+    return true;
   }
 }
 
@@ -500,7 +507,18 @@ async function verifyChatToken(idToken: string): Promise<string | null> {
   // never a Firebase one.
   try {
     const payload = await verifyAccessToken(idToken);
-    if (payload?.uid) return payload.uid;
+    if (payload?.uid) {
+      // Same revocation rule as requireUser: a token minted before the last
+      // password change/reset must not open a fresh socket either, and a
+      // deleted account holds no valid credentials at all.
+      const row = await getDB()
+        .prepare("SELECT token_version FROM profiles WHERE uid = ?")
+        .bind(payload.uid)
+        .first<{ token_version: number | null }>();
+      if (!row) return null;
+      if (Number(row.token_version ?? 0) !== Number(payload.ver ?? 0)) return null;
+      return payload.uid;
+    }
   } catch {
     // Not a Meetzo access token — fall through to Firebase.
   }
@@ -543,7 +561,21 @@ function closeWs(ws: WebSocket, code: number, reason: string): void {
     } catch {
       /* socket already gone */
     }
+    return;
   }
+  // `close()` only sends the close frame; a peer that never answers the
+  // handshake would sit in `sockets` forever while the heartbeats timed out.
+  // Give it a grace period, then force-terminate the TCP connection.
+  const pending = ws as unknown as { readyState: number; terminate(): void };
+  const killTimer = setTimeout(() => {
+    try {
+      if (pending.readyState !== 3 /* CLOSED */) pending.terminate();
+    } catch {
+      /* already gone */
+    }
+  }, 5_000);
+  // Don't keep the process alive just for a pending terminate.
+  killTimer.unref?.();
 }
 
 function countSocketsForUid(uid: string, exclude: ChatSocket | null = null): number {
@@ -582,6 +614,11 @@ function sweepCaches(now: number): void {
   for (const [uid, entry] of planCache) if (now - entry.at > PLAN_CACHE_TTL_MS) planCache.delete(uid);
   for (const [uid, entry] of partnerCache) if (now - entry.at > PLAN_CACHE_TTL_MS) partnerCache.delete(uid);
   for (const [key, entry] of matchAccessCache) if (now - entry.at > MATCH_ACCESS_CACHE_MS) matchAccessCache.delete(key);
+  // notifyDaily had no eviction at all: one permanent entry per uid that ever
+  // received a notification. Stale days are dropped and the map is capped.
+  const today = new Date().toISOString().slice(0, 10);
+  for (const [uid, entry] of notifyDaily) if (entry.day !== today) notifyDaily.delete(uid);
+  capMap(notifyDaily, 5000);
   capMap(planCache, CACHE_LIMITS.plan);
   capMap(partnerCache, CACHE_LIMITS.partners);
   capMap(matchAccessCache, CACHE_LIMITS.matchAccess);
@@ -648,6 +685,13 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         ? { count: 1, firstAttempt: now }
         : { count: previousAttempts.count + 1, firstAttempt: previousAttempts.firstAttempt };
       authAttempts.set(socketId, attempts);
+      const lifetime = (authLifetimeCounts.get(socketId) ?? 0) + 1;
+      authLifetimeCounts.set(socketId, lifetime);
+      if (lifetime > MAX_AUTH_LIFETIME) {
+        send(socketId, "auth_error", { message: "too many authentication attempts" });
+        closeWs(ws, 4003, "Too many authentication attempts");
+        return;
+      }
       if (attempts.count > MAX_AUTH_ATTEMPTS) {
         send(socketId, "auth_error", { message: "too many authentication attempts" });
         closeWs(ws, 4003, "Too many authentication attempts");
@@ -687,7 +731,8 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
 
     if (event === "send_message") {
       const { matchId, targetUid, content, messageId, replyTo } = payload || {};
-      if (!matchId || !targetUid || !content || !uid || content.length > MAX_MESSAGE_CONTENT) {
+      if (!matchId || !targetUid || typeof content !== "string" || !content || !uid || content.length > MAX_MESSAGE_CONTENT
+          || (replyTo !== undefined && replyTo !== null && typeof replyTo !== "string")) {
         if (messageId) send(socketId, "message_error", { messageId, matchId, error: "invalid_content" });
         return;
       }
@@ -892,14 +937,15 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     if (event === "edit_message") {
       if (!checkLimit(uid, "edit", 30, 60_000)) return;
       const { matchId, targetUid, messageId, content } = payload || {};
-      if (!matchId || !targetUid || !messageId || !MESSAGE_ID_RE.test(messageId) || !content || content.length > MAX_MESSAGE_CONTENT || !(await hasMatchAccess(matchId, uid, targetUid))) return;
+      const editContent = typeof content === "string" ? content : "";
+      if (!matchId || !targetUid || !messageId || !MESSAGE_ID_RE.test(messageId) || !editContent || editContent.length > MAX_MESSAGE_CONTENT || !(await hasMatchAccess(matchId, uid, targetUid))) return;
       const messages = await loadConversation(matchId);
       const msg = messages.find((m) => m.id === messageId && m.senderUid === uid);
       if (!msg) return;
-      msg.content = content;
+      msg.content = editContent;
       msg.edited = true;
       await persistMessage(matchId, msg);
-      const updated = { matchId, byUid: uid, messageId, content };
+      const updated = { matchId, byUid: uid, messageId, content: editContent };
       sendToUid(targetUid, "message_updated", updated);
       sendToUid(uid, "message_updated", updated, socketId);
       return;
@@ -979,14 +1025,20 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
 
 function handleWebSocketClose(ws: ChatSocket): void {
   const attachment = ws.attachment;
+  // `error` and `close` both fire for the same socket; run the teardown once.
+  if (attachment) {
+    if ((attachment as { closed?: boolean }).closed) return;
+    (attachment as { closed?: boolean }).closed = true;
+  }
   const socketId = attachment?.socketId;
   if (socketId) {
     wsById.delete(socketId);
     authAttempts.delete(socketId);
+    authLifetimeCounts.delete(socketId);
   }
   const uid = attachment?.uid;
   if (uid && countSocketsForUid(uid, ws) === 0) {
-    sendPresenceToPartners(uid, false);
+    sendPresenceToPartners(uid, false).catch((err) => console.warn("presence offline broadcast failed:", err));
   }
   sockets.delete(socketId!);
   if (liveSockets().length === 0 && heartbeatTimer) {
@@ -1128,10 +1180,24 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
   ensureHeartbeat();
 
   // Listeners are attached synchronously, before any further await.
+  const onMessageError = (err: unknown) => {
+    console.error("chat message handling failed:", err);
+    try { ws.close(1011, "internal_error"); } catch { /* already closing */ }
+  };
   ws.removeListener("message", bufferEarly);
-  ws.on("message", (data: string | Buffer) => handleWebSocketMessage(ws, data.toString()));
-  ws.on("close", () => handleWebSocketClose(ws));
-  ws.on("error", () => handleWebSocketClose(ws));
+  ws.on("message", (data: string | Buffer) => {
+    void handleWebSocketMessage(ws, data.toString()).catch(onMessageError);
+  });
+  const handleCloseOnce = (() => {
+    let handled = false;
+    return () => {
+      if (handled) return;
+      handled = true;
+      handleWebSocketClose(ws);
+    };
+  })();
+  ws.on("close", handleCloseOnce);
+  ws.on("error", handleCloseOnce);
 
   if (uid) {
     send(socketId, "authenticated", { uid });
@@ -1140,7 +1206,11 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
 
   // Replay what arrived during authentication, in arrival order, after the
   // handshake reply so a client never sees a response out of order.
-  for (const text of early) handleWebSocketMessage(ws, text);
+  for (const text of early) {
+    void handleWebSocketMessage(ws, text).catch((err) => {
+      console.error("chat early replay failed:", err);
+    });
+  }
 }
 
 import crypto from "node:crypto";
