@@ -116,20 +116,20 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const navContent = (
     <>
-      <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200/70 ${compact ? "justify-center px-3" : "px-4"}`}>
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[12px] font-bold tracking-tight text-white shadow-sm">
+      <div className={`flex h-[76px] shrink-0 items-center gap-3 border-b border-white/10 ${compact ? "justify-center px-3" : "px-5"}`}>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#d7f27b] text-[14px] font-black tracking-tight text-[#183126] shadow-[0_0_24px_rgba(215,242,123,0.18)]">
           M
         </span>
         {!compact && (
           <div className="min-w-0">
-            <p className="truncate text-[14px] font-semibold leading-none tracking-[-0.01em] text-slate-900">Meetzo</p>
-            <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">Admin console</p>
+            <p className="truncate text-[15px] font-semibold leading-none tracking-[-0.02em] text-white">Meetzo</p>
+            <p className="mt-1.5 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#9fb2a4]">Operations studio</p>
           </div>
         )}
         <button
           type="button"
           onClick={() => updatePrefs({ sidebarCollapsed: !collapsed })}
-          className="ml-auto hidden h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 lg:flex"
+          className="ml-auto hidden h-7 w-7 items-center justify-center rounded-lg text-[#8fa497] transition-colors hover:bg-white/10 hover:text-white lg:flex"
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label="Toggle sidebar"
         >
@@ -138,18 +138,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setMobileNav(false)}
-          className="ml-auto flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 lg:hidden"
+          className="ml-auto flex h-7 w-7 items-center justify-center rounded-lg text-[#8fa497] transition-colors hover:bg-white/10 hover:text-white lg:hidden"
           aria-label="Close menu"
         >
           <X size={15} />
         </button>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
         {groups.map(({ group, items }) => (
           <div key={group} className="mb-4 last:mb-0">
             {!compact && (
-              <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">{group}</p>
+              <p className="px-3 pb-2.5 text-[9px] font-bold uppercase tracking-[0.2em] text-[#789083]">{group}</p>
             )}
             <div className="space-y-0.5">
               {items.map((item) => {
@@ -162,30 +162,30 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     onClick={() => router.push(item.href)}
                     aria-current={active ? "page" : undefined}
                     title={compact ? item.label : undefined}
-                    className={`group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-5 transition-colors ${
+                    className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[12px] leading-5 transition-all ${
                       active
-                        ? "bg-slate-100 font-semibold text-slate-900"
-                        : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        ? "bg-[#d7f27b] font-bold text-[#183126] shadow-[0_8px_22px_rgba(0,0,0,0.14)]"
+                        : "font-medium text-[#bdcbbf] hover:bg-white/[0.07] hover:text-white"
                     } ${compact ? "justify-center" : ""}`}
                   >
                     {active && (
-                      <span aria-hidden className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-slate-900" />
+                      <span aria-hidden className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#d7f27b]" />
                     )}
                     <item.icon
                       size={16}
                       strokeWidth={active ? 2.1 : 1.8}
-                      className={`shrink-0 ${active ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"}`}
+                      className={`shrink-0 ${active ? "text-[#183126]" : "text-[#88a092] group-hover:text-[#d7f27b]"}`}
                     />
                     {!compact && <span className="flex-1 truncate">{item.label}</span>}
                     {!compact && count > 0 && (
                       <span className={`min-w-[20px] rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums ${
-                        active ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500 group-hover:bg-slate-200/70 group-hover:text-slate-700"
+                        active ? "bg-[#183126]/10 text-[#183126]" : "bg-white/10 text-[#b9c8bd] group-hover:bg-white/15 group-hover:text-white"
                       }`}>
                         {count > 99 ? "99+" : count}
                       </span>
                     )}
                     {compact && count > 0 && (
-                      <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-slate-900" />
+                        <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#d7f27b]" />
                     )}
                   </button>
                 );
@@ -195,12 +195,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-slate-200/70 p-2.5">
+      <div className="shrink-0 border-t border-white/10 p-3">
         <button
           type="button"
           onClick={() => router.push("/")}
           title="Exit console"
-          className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-[13px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 ${compact ? "justify-center" : ""}`}
+          className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[12px] font-medium text-[#9eb0a3] transition-colors hover:bg-white/[0.07] hover:text-white ${compact ? "justify-center" : ""}`}
         >
           <LogOut size={15} className="shrink-0" />
           {!compact && <span className="min-w-0 flex-1 truncate">Exit console</span>}
@@ -209,12 +209,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className={`mt-1 flex items-center gap-2.5 rounded-lg px-2 py-2 ${compact ? "justify-center" : ""}`}>
           <span className="relative shrink-0">
             <Avatar size="sm" name={user.displayName} ring />
-            <span className="absolute -bottom-[1px] -right-[1px] h-2 w-2 rounded-full border-2 border-white bg-emerald-500" />
+            <span className="absolute -bottom-[1px] -right-[1px] h-2 w-2 rounded-full border-2 border-[#14251d] bg-[#d7f27b]" />
           </span>
           {!compact && (
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[12px] font-semibold text-slate-800">{user.displayName || user.email}</p>
-              <p className="truncate font-mono text-[10px] text-slate-400">{user.uid.slice(0, 14)}…</p>
+              <p className="truncate text-[12px] font-semibold text-white">{user.displayName || user.email}</p>
+              <p className="truncate font-mono text-[10px] text-[#8fa497]">{user.uid.slice(0, 14)}…</p>
             </div>
           )}
         </div>
@@ -225,7 +225,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="admin-ui flex h-full min-h-0 w-full overflow-hidden bg-surface-muted text-primary">
       <aside
-        className={`hidden h-full shrink-0 flex-col border-r border-slate-200/80 bg-white lg:flex ${collapsed ? "w-[68px]" : "w-[232px]"} transition-[width] duration-200`}
+        className={`hidden h-full shrink-0 flex-col border-r border-[#26392f] bg-[#14251d] lg:flex ${collapsed ? "w-[76px]" : "w-[252px]"} transition-[width] duration-200`}
       >
         {navContent}
       </aside>
@@ -233,7 +233,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       {/* Mobile drawer */}
       {mobileNav && (
         <div className="fixed inset-0 z-[85] flex bg-slate-900/40 backdrop-blur-[2px] lg:hidden" onMouseDown={(e) => { if (e.target === e.currentTarget) setMobileNav(false); }}>
-          <aside className="admin-fade flex h-full w-[272px] flex-col border-r border-slate-200/80 bg-white shadow-2xl">
+          <aside className="admin-fade flex h-full w-[292px] flex-col border-r border-[#26392f] bg-[#14251d] shadow-2xl">
             {navContent}
           </aside>
         </div>
@@ -272,9 +272,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
                   placeholder="Search members"
                   aria-label="Search members"
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-10 text-[13px] text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus:ring-4 focus:ring-slate-900/[0.05]"
+                  className="h-10 w-full rounded-xl border border-[#dfe6dc] bg-[#fbfcf8] pl-9 pr-10 text-[13px] text-[#19271f] outline-none transition-[border-color,box-shadow] placeholder:text-[#9aa69a] hover:border-[#bdcbb4] focus:border-[#668c65] focus:ring-4 focus:ring-[#739b6b]/10"
                 />
-                <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-400">
+                <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-[#dfe6dc] bg-[#f3f6ef] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#8a978c]">
                   /
                 </kbd>
               </div>
@@ -288,7 +288,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 <Search size={15} />
               </button>
 
-              <span className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[12px] font-medium text-slate-500 lg:flex">
+              <span className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-[#dfe6dc] bg-[#fbfcf8] px-3 py-2 text-[11px] font-semibold text-[#718075] lg:flex">
                 {overviewLoading ? (
                   <>
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
@@ -324,7 +324,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           }
         />
 
-        <nav className="flex gap-1 overflow-x-auto border-b border-slate-200/70 bg-white px-3 py-2 [-ms-overflow-style:none] [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+        <nav className="flex gap-1.5 overflow-x-auto border-b border-[#e2e8de] bg-[#fffefa] px-3 py-2.5 [-ms-overflow-style:none] [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
           {visible.map((item) => {
             const active = current?.id === item.id;
             const count = queueCount(item);
@@ -336,8 +336,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors ${
                   active
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-[#183126] text-[#d7f27b]"
+                    : "text-[#68756c] hover:bg-[#edf2e9] hover:text-[#183126]"
                 }`}
               >
                 <item.icon size={13} />
@@ -358,7 +358,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               View-only access — moderation and configuration actions are disabled for this role.
             </div>
           )}
-          <div key={pathname} className="admin-rise mx-auto w-full max-w-[1480px] space-y-3 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 lg:px-6 lg:pb-8">
+          <div key={pathname} className="admin-rise mx-auto w-full max-w-[1600px] space-y-4 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-10">
             {current && !can(current.permission) ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 text-slate-400">

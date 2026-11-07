@@ -51,18 +51,18 @@ const TONE_ICON: Record<Tone, string> = {
   violet: "text-violet-600",
 };
 
-export const CARD = "rounded-xl border border-slate-200/80 bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
+export const CARD = "rounded-2xl border border-[#e3e9df] bg-[#fffefa] shadow-[0_8px_24px_-22px_rgba(25,49,38,0.42)]";
 export const CARD_HOVER =
-  "transition-[border-color,box-shadow,transform] hover:-translate-y-px hover:border-slate-300 hover:shadow-[0_12px_28px_-20px_rgba(15,23,42,0.35)]";
+  "transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-[#bdcbb4] hover:shadow-[0_18px_34px_-24px_rgba(25,49,38,0.5)]";
 
 export const inputCls =
-  "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus:ring-4 focus:ring-slate-900/[0.05]";
+  "h-10 w-full rounded-xl border border-[#dfe6dc] bg-[#fffefa] px-3.5 text-[13px] text-[#19271f] outline-none transition-[border-color,box-shadow] placeholder:text-[#9aa69a] hover:border-[#bdcbb4] focus:border-[#668c65] focus:ring-4 focus:ring-[#739b6b]/10";
 
 export const textareaCls =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[13px] leading-relaxed text-slate-900 outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus:ring-4 focus:ring-slate-900/[0.05]";
+  "w-full rounded-xl border border-[#dfe6dc] bg-[#fffefa] px-3.5 py-3 text-[13px] leading-relaxed text-[#19271f] outline-none transition-[border-color,box-shadow] placeholder:text-[#9aa69a] hover:border-[#bdcbb4] focus:border-[#668c65] focus:ring-4 focus:ring-[#739b6b]/10";
 
 export const selectCls =
-  "admin-select h-9 rounded-lg border border-slate-200 bg-white pl-3 text-[13px] font-medium text-slate-900 outline-none transition-[border-color,box-shadow] hover:border-slate-300 focus:border-slate-400 focus:ring-4 focus:ring-slate-900/[0.05]";
+  "admin-select h-10 rounded-xl border border-[#dfe6dc] bg-[#fffefa] pl-3.5 text-[13px] font-medium text-[#19271f] outline-none transition-[border-color,box-shadow] hover:border-[#bdcbb4] focus:border-[#668c65] focus:ring-4 focus:ring-[#739b6b]/10";
 
 export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string> = {
   compact: "py-2",
@@ -71,7 +71,7 @@ export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string>
 };
 
 /** The console's micro-label: every section heading uses this one class. */
-export const LABEL = "text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500";
+export const LABEL = "text-[10px] font-bold uppercase tracking-[0.14em] text-[#78877b]";
 
 export function fmtNum(n: number | null | undefined): string {
   if (!n) return "0";
@@ -140,15 +140,15 @@ export function Panel({
 }) {
   return (
     <section className={`${CARD} overflow-hidden`}>
-      <header className="flex items-center gap-2.5 border-b border-slate-100 px-4 py-2.5">
+      <header className="flex items-center gap-3 border-b border-[#edf0e9] px-5 py-4">
         {Icon && (
-          <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 ${TONE_ICON[tone]}`}>
-            <Icon size={14} strokeWidth={1.9} />
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#eef3e7] ${TONE_ICON[tone]}`}>
+            <Icon size={16} strokeWidth={1.9} />
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[13px] font-semibold leading-tight tracking-[-0.01em] text-slate-900">{title}</h3>
-          {hint && <p className="mt-0.5 truncate text-[11px] leading-tight text-slate-500">{hint}</p>}
+          <h3 className="truncate text-[14px] font-bold leading-tight tracking-[-0.02em] text-[#1b2b21]">{title}</h3>
+          {hint && <p className="mt-1 truncate text-[11px] leading-tight text-[#78877b]">{hint}</p>}
         </div>
         {action}
       </header>
@@ -173,17 +173,17 @@ export function PageHeader({
   tabs?: ReactNode;
 }) {
   return (
-    <header className="shrink-0 border-b border-slate-200/70 bg-white">
-      <div className="mx-auto w-full max-w-[1480px] px-4 pb-3 pt-3 sm:px-5 lg:px-6">
-        {breadcrumb && <nav aria-label="Breadcrumb" className="mb-1.5">{breadcrumb}</nav>}
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+    <header className="shrink-0 border-b border-[#e5eae1] bg-[#fffefa]">
+      <div className="mx-auto w-full max-w-[1600px] px-4 pb-5 pt-4 sm:px-6 lg:px-8">
+        {breadcrumb && <nav aria-label="Breadcrumb" className="mb-2">{breadcrumb}</nav>}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.025em] text-slate-900">{title}</h1>
+              <h1 className="text-[25px] font-bold leading-tight tracking-[-0.04em] text-[#18271e]">{title}</h1>
               {meta}
             </div>
             {description && (
-              <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-slate-500">{description}</p>
+              <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-[#748277]">{description}</p>
             )}
           </div>
           {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
@@ -233,7 +233,7 @@ export function Tabs<T extends string>({
 
 /** Filter strip that sits directly above a table inside a panel. */
 export function Toolbar({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`flex flex-wrap items-center gap-2 border-b border-slate-100 bg-white px-4 py-3 ${className}`}>{children}</div>;
+  return <div className={`flex flex-wrap items-center gap-2 border-b border-[#edf0e9] bg-[#fbfcf8] px-5 py-3.5 ${className}`}>{children}</div>;
 }
 
 export function StatTile({
@@ -251,13 +251,13 @@ export function StatTile({
     <>
       <div className="flex items-start justify-between gap-3">
         <p className={LABEL}>{label}</p>
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-50 ring-1 ring-slate-200/70 ${TONE_ICON[tone]}`}>
-          <Icon size={15} strokeWidth={1.9} />
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#eef3e7] ring-1 ring-[#e1e9da] ${TONE_ICON[tone]}`}>
+          <Icon size={17} strokeWidth={1.9} />
         </span>
       </div>
-      <p className="mt-3.5 text-[26px] font-semibold leading-none tracking-[-0.03em] text-slate-900 tabular-nums">{value}</p>
-      <div className="mt-2.5 flex min-h-[16px] items-center gap-1.5">
-        {hint && <p className="truncate text-[12px] text-slate-500">{hint}</p>}
+      <p className="mt-4 text-[30px] font-bold leading-none tracking-[-0.045em] text-[#19291f] tabular-nums">{value}</p>
+      <div className="mt-3 flex min-h-[18px] items-center gap-1.5">
+        {hint && <p className="truncate text-[12px] text-[#78877b]">{hint}</p>}
         {trend}
         {onClick && (
           <span className="ml-auto hidden shrink-0 items-center gap-0.5 text-[11px] font-semibold text-slate-400 transition-colors group-hover:text-slate-900 sm:flex">
@@ -341,9 +341,9 @@ export function Avatar({
 type BtnVariant = "primary" | "secondary" | "ghost" | "success" | "successSoft" | "dangerSoft" | "danger";
 
 const BTN_VARIANTS: Record<BtnVariant, string> = {
-  primary: "bg-slate-900 text-white shadow-sm hover:bg-slate-800",
-  secondary: "border border-slate-200 bg-white text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
-  ghost: "text-slate-500 hover:bg-slate-100 hover:text-slate-900",
+  primary: "bg-[#c8e873] text-[#20351f] shadow-[0_5px_14px_rgba(115,150,65,0.18)] hover:bg-[#b9dc5d]",
+  secondary: "border border-[#dce5d8] bg-[#fffefa] text-[#304538] shadow-[0_1px_2px_rgba(25,49,38,0.04)] hover:border-[#bacab4] hover:bg-[#f4f7ef] hover:text-[#18271e]",
+  ghost: "text-[#68786c] hover:bg-[#eff3ea] hover:text-[#20351f]",
   success: "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700",
   successSoft: "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
   dangerSoft: "border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100",
@@ -692,13 +692,13 @@ export function DataTable<T>({
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-[13px]">
         <thead>
-          <tr className="border-b border-slate-200/80 bg-slate-50/80">
+          <tr className="border-b border-[#e5eadf] bg-[#f5f7f1]">
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={`whitespace-nowrap px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
+                className={`whitespace-nowrap px-4 py-3 text-[10px] font-bold uppercase tracking-[0.13em] text-[#778579] ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
               >
                 {column.label}
               </th>
@@ -710,7 +710,7 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`border-b border-slate-100 align-middle transition-colors last:border-0 ${onRowClick ? "cursor-pointer hover:bg-slate-50" : ""} ${rowClassName?.(row) || ""}`}
+              className={`border-b border-[#edf0e9] align-middle transition-colors last:border-0 ${onRowClick ? "cursor-pointer hover:bg-[#f7f9f4]" : ""} ${rowClassName?.(row) || ""}`}
             >
               {columns.map((column) => (
                 <td

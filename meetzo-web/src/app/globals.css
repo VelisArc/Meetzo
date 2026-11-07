@@ -229,32 +229,36 @@
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
-   ADMIN CONSOLE THEME
-   A clean, white, product-grade surface set for /admin. It is scoped to the
-   console wrapper so the editorial marketing site keeps its square corners,
-   warm canvas and gold accent. Tokens live here (not in @theme) so utilities
-   such as `rounded-xl` / `bg-surface` resolve differently inside the console.
+   MEETZO OPERATIONS STUDIO
+   Warm paper workspace, evergreen navigation, and citron actions. This theme
+   is scoped to /admin so the editorial site keeps its own visual language.
+   Tokens stay here so shared utility classes can adapt inside the console.
    ──────────────────────────────────────────────────────────────────────────── */
 
 html .admin-ui {
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
-  --radius-3xl: 20px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 13px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 26px;
 
-  --color-surface: #ffffff;
-  --color-surface-muted: #f8fafc;
-  --color-primary: #0f172a;
-  --color-primary-muted: #64748b;
-  --color-accent: #d4af37;
-  --color-accent-foreground: #ffffff;
+  --color-surface: #fffefa;
+  --color-surface-muted: #f2f5ef;
+  --color-primary: #19291f;
+  --color-primary-muted: #718075;
+  --color-accent: #c8e873;
+  --color-accent-foreground: #20351f;
 }
 
 .admin-ui {
   color: var(--color-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-image: radial-gradient(ellipse at 85% 0%, rgba(215, 232, 193, 0.16), transparent 36%);
+}
+
+.admin-ui main {
+  background-image: radial-gradient(ellipse at 100% 0%, rgba(211, 226, 196, 0.24), transparent 42%);
 }
 
 /* Quiet scrollbars — the console is read for hours. */
@@ -268,13 +272,13 @@ html .admin-ui {
 }
 
 .admin-ui ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #b9c8b5;
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
 }
 
 .admin-ui ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #819681;
   background-clip: content-box;
 }
