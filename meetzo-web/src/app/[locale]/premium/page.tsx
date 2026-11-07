@@ -102,6 +102,8 @@ export default function PremiumPage() {
   const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
   const [purchaseSuccessMsg, setPurchaseSuccessMsg] = useState<string | null>(null);
   const [payuEnabled, setPayuEnabled] = useState(false);
+  const [checkoutChoice, setCheckoutChoice] = useState<{ planId: string; isPack: boolean } | null>(null);
+  const [paymentProvider, setPaymentProvider] = useState<"razorpay" | "payu">("razorpay");
 
   useEffect(() => {
     let active = true;
@@ -396,6 +398,25 @@ export default function PremiumPage() {
     }
   };
 
+  const openPaymentChoice = (planId: string, isPack = false) => {
+    setCheckoutError(null);
+    setPaymentProvider("razorpay");
+    setCheckoutChoice({ planId, isPack });
+  };
+
+  const continueWithPaymentProvider = () => {
+    if (!checkoutChoice) return;
+    const { planId, isPack } = checkoutChoice;
+    setCheckoutChoice(null);
+    if (paymentProvider === "payu") {
+      void handlePayUCheckout(planId, isPack);
+    } else if (isPack) {
+      void handleBuyPack(planId);
+    } else {
+      void handleSubscribe();
+    }
+  };
+
   if (authLoading) return null;
   if (!user) return null;
 
@@ -574,21 +595,13 @@ export default function PremiumPage() {
                   <p className="text-[10px] text-primary-muted mt-0.5">{pack.price} {t(pack.periodKey)}</p>
                 </div>
                 <button
-                  onClick={() => void handleBuyPack(pack.id)}
+                  onClick={() => openPaymentChoice(pack.id, true)}
                   disabled={purchasingPackId === pack.id}
                   className="px-3.5 py-1.5 text-xs font-bold text-primary bg-primary/5 hover:bg-primary/10 rounded-xl transition-all disabled:opacity-50 shrink-0 flex items-center gap-1 cursor-pointer"
                 >
                   {purchasingPackId === pack.id && <Loader2 size={12} className="animate-spin" />}
                   <span>{t("plans.buy")}</span>
                 </button>
-                {payuEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => void handlePayUCheckout(pack.id, true)}
-                    disabled={purchasingPackId === pack.id}
-                    className="px-2.5 py-1.5 text-[11px] font-semibold text-primary border border-primary/15 hover:bg-primary/5 rounded-xl transition-all disabled:opacity-50 shrink-0"
-                  >PayU</button>
-                )}
               </div>
             ))}
           </div>
@@ -622,7 +635,7 @@ export default function PremiumPage() {
 
         {/* CTA Button */}
         <button
-          onClick={() => void handleSubscribe()}
+          onClick={() => openPaymentChoice(selectedPlan)}
           disabled={processing}
           className="w-full py-4 text-sm font-semibold text-white uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2 rounded-xl shadow-lg shadow-amber-500/25 cursor-pointer"
         >
@@ -641,20 +654,8 @@ export default function PremiumPage() {
           )}
         </button>
 
-        {payuEnabled && (
-          <button
-            type="button"
-            onClick={() => void handlePayUCheckout(selectedPlan)}
-            disabled={processing}
-            className="mt-2 w-full py-3 text-sm font-semibold text-primary border border-primary/20 hover:bg-primary/5 transition-all disabled:opacity-50 flex items-center justify-center gap-2 rounded-xl cursor-pointer"
-          >
-            {processing ? <Loader2 size={15} className="animate-spin" /> : <CreditCard size={15} />}
-            Continue with PayU
-          </button>
-        )}
-
         <p className="mt-3 text-center text-xs text-primary-muted">
-          {t("securePayment")}
+          {t("securePayment")} {payuEnabled ? "Choose Razorpay or PayU at checkout." : "Razorpay secure checkout."}
         </p>
 
         {/* Feature Comparison Matrix */}
@@ -750,6 +751,59 @@ export default function PremiumPage() {
           </div>
         </div>
       </div>
+
+      {checkoutChoice && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setCheckoutChoice(null); }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="payment-choice-title"
+            className="w-full max-w-md rounded-2xl border border-primary/10 bg-white p-5 shadow-2xl"
+          >
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="payment-choice-title" className="text-lg font-bold text-primary">Choose payment method</h2>
+                <p className="mt-1 text-sm text-primary-muted">Select how you want to pay securely.</p>
+              </div>
+              <button type="button" onClick={() => setCheckoutChoice(null)} aria-label="Close payment selection" className="rounded-lg px-2 py-1 text-primary-muted hover:bg-primary/5">✕</button>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={paymentProvider === "razorpay"}
+                onClick={() => setPaymentProvider("razorpay")}
+                className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition-colors ${paymentProvider === "razorpay" ? "border-primary bg-primary/5" : "border-slate-200 hover:border-primary/30"}`}
+              >
+                <span><span className="block text-sm font-semibold text-primary">Razorpay</span><span className="mt-0.5 block text-xs text-primary-muted">Cards, UPI, net banking and wallets</span></span>
+                <span className={`grid h-5 w-5 place-items-center rounded-full border ${paymentProvider === "razorpay" ? "border-primary" : "border-slate-300"}`}>{paymentProvider === "razorpay" && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}</span>
+              </button>
+              {payuEnabled && (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={paymentProvider === "payu"}
+                  onClick={() => setPaymentProvider("payu")}
+                  className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition-colors ${paymentProvider === "payu" ? "border-primary bg-primary/5" : "border-slate-200 hover:border-primary/30"}`}
+                >
+                  <span><span className="block text-sm font-semibold text-primary">PayU</span><span className="mt-0.5 block text-xs text-primary-muted">Cards, UPI, net banking and more</span></span>
+                  <span className={`grid h-5 w-5 place-items-center rounded-full border ${paymentProvider === "payu" ? "border-primary" : "border-slate-300"}`}>{paymentProvider === "payu" && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}</span>
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={continueWithPaymentProvider}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
+            >
+              <CreditCard size={16} /> Continue to payment
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
