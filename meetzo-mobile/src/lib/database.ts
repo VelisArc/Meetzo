@@ -1454,10 +1454,6 @@ export async function updateFeedbackStatus(id: string, status: FeedbackRow["stat
 // Referrals
 // ---------------------------------------------------------------------------
 
-export function generateReferralCode(uid: string): string {
-  return uid.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase() || "MEETZO";
-}
-
 export type ReferralInviteStatus = "pending" | "qualified" | "review" | "rejected" | "legacy";
 
 export interface ReferralInvite {
@@ -1541,16 +1537,6 @@ export async function acknowledgeReferralTrial(): Promise<void> {
   } catch (e) {
     console.error("acknowledgeReferralTrial API failed:", e);
   }
-}
-
-export async function ensureReferralCode(uid: string): Promise<string> {
-  const cached = profileCache.get(uid);
-  if (cached?.referralCode) return cached.referralCode;
-  const profile = await getProfile(uid);
-  if (profile?.referralCode) return profile.referralCode;
-  const code = generateReferralCode(uid);
-  await updateProfile(uid, { referralCode: code });
-  return code;
 }
 
 export interface ReferralStats {

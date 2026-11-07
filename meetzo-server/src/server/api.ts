@@ -61,6 +61,12 @@ function getAuthUser(c: AppContext): { uid: string; email?: string } | null {
   return c.get("user") || null;
 }
 
+function apiTimestamp(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  const parsed = parseDbTimestamp(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
 /**
  * Shared abuse guard for write endpoints that had no limit at all. Returns a
  * ready-to-send 429 when the bucket is full, or null to continue. Limits are
@@ -239,9 +245,9 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     verifiedPhoto: Boolean(row.verified_photo),
     planTier: row.plan_tier ?? "free",
     premiumStatus: row.premium_status ?? "inactive",
-    premiumExpiresAt: isOwnerOrAdmin ? row.premium_expires_at ?? null : null,
+    premiumExpiresAt: isOwnerOrAdmin ? apiTimestamp(row.premium_expires_at) : null,
     boostActive: isOwnerOrAdmin ? boostIsActive(row) : false,
-    boostExpiresAt: isOwnerOrAdmin ? row.boost_expires_at ?? null : null,
+    boostExpiresAt: isOwnerOrAdmin ? apiTimestamp(row.boost_expires_at) : null,
     moderationStatus: isOwnerOrAdmin ? (row.moderation_status ?? "clear") : "clear",
     likesRemaining: isOwnerOrAdmin ? (row.likes_remaining ?? FREE_DAILY_LIKES) : null,
     dailyLikesReset: isOwnerOrAdmin ? row.daily_likes_reset ?? null : null,
@@ -327,7 +333,11 @@ async function ensureQuotaResets(db: ReturnType<typeof getDB>, uid: string): Pro
     return;
   }
 
-  if (due(row.daily_likes_reset, DAILY_RESET_MS)) {
+  // Revoke Premium's unlimited-like sentinel as soon as its entitlement ends.
+  // Waiting for the next daily reset left an expired trial with free unlimited
+  // likes for the remainder of the current quota window.
+  const expiredUnlimitedLikes = Number(row.likes_remaining ?? 0) >= 99999;
+  if (due(row.daily_likes_reset, DAILY_RESET_MS) || expiredUnlimitedLikes) {
     // Refill to the free floor without confiscating paid extras: referral
     // bonuses and pack credits sit in the same balance, and the old plain
     // assignment wiped them every morning. The 99999 marker is Premium's
@@ -4041,7 +4051,11 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
     // column hold prose that no client could map to a label.
     const note = (body.reason || "").trim().slice(0, 200);
     const result = await decideReferral(db, id, decision, "manual_rejection");
-    if (!result.ok) return err("Referral not found", 404, origin);
+    if (!result.ok) {
+      return result.status === "already_attributed"
+        ? err("This member already has another accepted referral", 409, origin)
+        : err("Referral not found", 404, origin);
+    }
     await recordAudit(db, {
       actorUid: guard.uid,
       actorRole: guard.role,
@@ -4108,6 +4122,10 @@ export async function handleAdminReferrals(c: AppContext): Promise<Response> {
     rewards: { granted: Number(rewards?.c ?? 0), active: Number(rewards?.active ?? 0) },
     items: (rows.results || []).map((row: Record<string, unknown>) => ({
       ...row,
+      created_at: apiTimestamp(row.created_at),
+      qualified_at: apiTimestamp(row.qualified_at),
+      rejected_at: apiTimestamp(row.rejected_at),
+      reward_expires_at: apiTimestamp(row.reward_expires_at),
       risk_flags: (() => {
         try { return JSON.parse(String(row.risk_flags || "[]")); } catch { return []; }
       })(),

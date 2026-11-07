@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
@@ -11,7 +11,6 @@ import {
 import { Loading } from "@/components/Loading";
 import {
   applyReferral,
-  ensureReferralCode,
   getReferralProgram,
   type ReferralInvite,
   type ReferralProgram,
@@ -67,6 +66,7 @@ function formatDay(value: string | null): string {
 
 export default function ReferralPage() {
   const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations("trial");
   const tc = useTranslations("common");
   const { user, loading: authLoading } = useAuth();
@@ -80,8 +80,20 @@ export default function ReferralPage() {
   const [applyMsg, setApplyMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    if (!authLoading && !user) router.push("/auth");
-  }, [authLoading, user, router]);
+    const queryCode = typeof window === "undefined"
+      ? ""
+      : new URLSearchParams(window.location.search).get("code")?.trim().toUpperCase() || "";
+    if (/^[A-Z0-9]{4,20}$/.test(queryCode)) {
+      setApplyInput(queryCode);
+      try { localStorage.setItem("meetzo.pending-referral-code", queryCode); } catch { /* best effort */ }
+    }
+    if (!authLoading && !user) {
+      const returnUrl = queryCode
+        ? `/${locale}/referral?code=${encodeURIComponent(queryCode)}`
+        : `/${locale}/referral`;
+      router.push(`/auth?returnUrl=${encodeURIComponent(returnUrl)}`);
+    }
+  }, [authLoading, user, router, locale]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -92,17 +104,8 @@ export default function ReferralPage() {
       setLoading(false);
       return;
     }
-    let next = data;
-    if (!data.code) {
-      try {
-        const minted = await ensureReferralCode(user.uid);
-        next = { ...data, code: minted };
-      } catch {
-        // Keep the page usable; the share button explains the missing code.
-      }
-    }
-    setCode(next.code || "");
-    setProgram(next);
+    setCode(data.code || "");
+    setProgram(data);
     setLoading(false);
   }, [user]);
 
@@ -120,10 +123,14 @@ export default function ReferralPage() {
 
   const share = async () => {
     if (!code) return;
-    const text = t("shareText", { code });
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
+    const inviteUrl = new URL(`${siteUrl}/referral`);
+    inviteUrl.searchParams.set("code", code);
+    inviteUrl.searchParams.set("lang", locale);
+    const text = `${t("shareText", { code })}\n${inviteUrl.toString()}`;
     try {
       if (typeof navigator.share === "function") {
-        await navigator.share({ title: t("shareTitle"), text });
+        await navigator.share({ title: t("shareTitle"), text, url: inviteUrl.toString() });
         return;
       }
       await navigator.clipboard.writeText(text);
@@ -165,6 +172,7 @@ export default function ReferralPage() {
         : "appliedQualified";
       setApplyMsg({ ok: result.status !== "rejected", text: t(key) });
       setApplyInput("");
+      try { localStorage.removeItem("meetzo.pending-referral-code"); } catch { /* best effort */ }
       await load();
     } catch (error) {
       const message = error instanceof Error ? error.message : "";

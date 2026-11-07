@@ -48,6 +48,13 @@ const DEVICE_FLAG_DAYS = 365;
 const APP_PLATFORMS = new Set(["android", "ios"]);
 const MAX_DEVICE_ID = 128;
 
+/** Send SQLite timestamps to clients with an explicit UTC offset. */
+function apiTimestamp(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const parsed = parseDbTimestamp(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
 // Small, maintained-by-hand list. Google sign-in cannot use these domains, so
 // this mostly catches email+password accounts created with throwaway mail.
 const DISPOSABLE_DOMAINS = new Set([
@@ -659,11 +666,17 @@ function inviteStatus(row: ReferralRow): string {
 
 async function programPayload(db: D1DatabaseAdapter, uid: string): Promise<Record<string, unknown>> {
   const reward = await rewardRow(db, uid);
-  const rows = await db.prepare(
-    `SELECT r.*, p.full_name
-     FROM referrals r LEFT JOIN profiles p ON p.uid = r.referred_uid
-     WHERE r.referrer_uid = ? ORDER BY r.created_at DESC LIMIT 50`
-  ).bind(uid).all<ReferralRow & { full_name: string | null }>();
+  const [rows, aggregate] = await Promise.all([
+    db.prepare(
+      `SELECT r.*, p.full_name
+       FROM referrals r LEFT JOIN profiles p ON p.uid = r.referred_uid
+       WHERE r.referrer_uid = ? ORDER BY r.created_at DESC LIMIT 50`
+    ).bind(uid).all<ReferralRow & { full_name: string | null }>(),
+    db.prepare(
+      "SELECT status, COUNT(*) AS c FROM referrals WHERE referrer_uid = ? GROUP BY status"
+    ).bind(uid).all<{ status: string; c: number }>(),
+  ]);
+  const counts = new Map((aggregate.results || []).map((row) => [row.status, Number(row.c)]));
 
   const invites = (rows.results || []).map((row) => ({
     id: row.id,
@@ -673,13 +686,13 @@ async function programPayload(db: D1DatabaseAdapter, uid: string): Promise<Recor
     risk: row.risk_score > 0 ? row.risk_score : 0,
     flags: parseFlags(row.risk_flags),
     platform: row.platform,
-    invitedAt: row.created_at,
-    qualifiedAt: row.qualified_at,
+    invitedAt: apiTimestamp(row.created_at),
+    qualifiedAt: apiTimestamp(row.qualified_at),
   }));
 
-  const qualified = (rows.results || []).filter((r) => r.status === "qualified").length;
-  const pending = (rows.results || []).filter((r) => r.status === "pending").length;
-  const review = (rows.results || []).filter((r) => r.status === "review").length;
+  const qualified = counts.get("qualified") || 0;
+  const pending = counts.get("pending") || 0;
+  const review = counts.get("review") || 0;
   const rewardExpiry = reward ? parseDbTimestamp(reward.expires_at) : NaN;
 
   return {
@@ -694,8 +707,8 @@ async function programPayload(db: D1DatabaseAdapter, uid: string): Promise<Recor
     reward: reward
       ? {
           granted: true,
-          grantedAt: reward.granted_at,
-          expiresAt: reward.expires_at,
+          grantedAt: apiTimestamp(reward.granted_at),
+          expiresAt: apiTimestamp(reward.expires_at),
           seen: Boolean(reward.seen_at),
           active: Number.isFinite(rewardExpiry) && rewardExpiry > Date.now(),
           days: TRIAL_DAYS,
@@ -776,7 +789,7 @@ export async function handleReferralProgram(c: AppContext): Promise<Response> {
   payload.membership = {
     planTier: profile.plan_tier || "free",
     status: profile.premium_status || "inactive",
-    expiresAt: profile.premium_expires_at || null,
+    expiresAt: apiTimestamp(profile.premium_expires_at),
   };
   return json(payload, 200, origin);
 }
@@ -813,19 +826,31 @@ async function applyLegacyReferral(c: AppContext, code: string): Promise<Respons
   ).bind(code, uid).first<{ uid: string }>();
   if (!referrer) return err("Invalid referral code", 404, origin);
 
-  await db.prepare("UPDATE profiles SET referred_by = ? WHERE uid = ?").bind(code, uid).run();
-  await db.prepare("UPDATE profiles SET likes_remaining = likes_remaining + 3 WHERE uid = ?").bind(uid).run();
-  await db.prepare("UPDATE profiles SET likes_remaining = likes_remaining + 3 WHERE uid = ?").bind(referrer.uid).run();
-
   const now = nowIso();
-  try {
-    await db.prepare(
+  const referralId = crypto.randomUUID();
+  await db.batch([
+    db.prepare(
       `INSERT OR IGNORE INTO referrals
        (id, referrer_uid, referred_uid, code, status, reason, risk_flags, platform, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'legacy', 'web_apply', '[]', 'web', ?, ?)`
-    ).bind(crypto.randomUUID(), referrer.uid, uid, code, now, now).run();
-  } catch {
-    // History is optional for the legacy path.
+       SELECT ?, ?, ?, ?, 'legacy', 'web_apply', '[]', 'web', ?, ?
+       WHERE EXISTS (SELECT 1 FROM profiles WHERE uid = ? AND (referred_by IS NULL OR trim(referred_by) = ''))`
+    ).bind(referralId, referrer.uid, uid, code, now, now, uid),
+    db.prepare(
+      `UPDATE profiles
+       SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 0) + 3, updated_at = ?
+       WHERE uid = ? AND (referred_by IS NULL OR trim(referred_by) = '')
+         AND EXISTS (SELECT 1 FROM referrals WHERE id = ? AND referred_uid = ? AND status = 'legacy')`
+    ).bind(code, now, uid, referralId, uid),
+    db.prepare(
+      `UPDATE profiles
+       SET likes_remaining = COALESCE(likes_remaining, 0) + 3, updated_at = ?
+       WHERE uid = ? AND EXISTS (SELECT 1 FROM referrals WHERE id = ? AND status = 'legacy')`
+    ).bind(now, referrer.uid, referralId),
+  ]);
+
+  const applied = await db.prepare("SELECT referred_by FROM profiles WHERE uid = ?").bind(uid).first<{ referred_by: string | null }>();
+  if (String(applied?.referred_by || "").toUpperCase() !== code) {
+    return err("Already applied a referral code", 400, origin);
   }
 
   return json({ ok: true, bonus: 3, legacy: true }, 200, origin);
@@ -858,7 +883,9 @@ export async function handleReferralApply(c: AppContext): Promise<Response> {
 
   if (self.referred_by) {
     if (String(self.referred_by).toUpperCase() === code) {
-      const existingRow = await db.prepare("SELECT * FROM referrals WHERE referred_uid = ?").bind(uid).first<ReferralRow>();
+      const existingRow = await db.prepare(
+        "SELECT * FROM referrals WHERE referred_uid = ? AND status <> 'rejected' ORDER BY created_at DESC LIMIT 1"
+      ).bind(uid).first<ReferralRow>();
       return json({
         ok: true,
         already: true,
@@ -911,36 +938,53 @@ export async function handleReferralApply(c: AppContext): Promise<Response> {
   row.rejected_at = evaluation.status === "rejected" ? now : null;
 
   try {
-    await db.prepare(
+    const statements = [db.prepare(
       `INSERT INTO referrals
        (id, referrer_uid, referred_uid, code, status, reason, risk_score, risk_flags,
         invitee_email_hash, invitee_device_id, invitee_ip_hash, referrer_device_id,
         referrer_ip_hash, platform, created_at, updated_at, qualified_at, rejected_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+       WHERE EXISTS (
+         SELECT 1 FROM profiles WHERE uid = ? AND (referred_by IS NULL OR trim(referred_by) = '')
+       )`
     ).bind(
       row.id, row.referrer_uid, row.referred_uid, row.code, row.status, row.reason,
       row.risk_score, row.risk_flags, row.invitee_email_hash, row.invitee_device_id,
       row.invitee_ip_hash, row.referrer_device_id, row.referrer_ip_hash, row.platform,
-      row.created_at, row.updated_at, row.qualified_at, row.rejected_at,
-    ).run();
+      row.created_at, row.updated_at, row.qualified_at, row.rejected_at, uid,
+    )];
+    if (evaluation.status !== "rejected") {
+      statements.push(db.prepare(
+        `UPDATE profiles
+         SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 0) + 3, updated_at = ?
+         WHERE uid = ? AND (referred_by IS NULL OR trim(referred_by) = '')
+           AND EXISTS (SELECT 1 FROM referrals WHERE id = ? AND referred_uid = ?)`
+      ).bind(code, now, uid, row.id, uid));
+    }
+    const results = await db.batch(statements);
+    if (Number(results[0]?.meta?.changes || 0) === 0) {
+      const existing = await db.prepare(
+        "SELECT * FROM referrals WHERE referred_uid = ? AND status <> 'rejected' ORDER BY created_at DESC LIMIT 1"
+      ).bind(uid).first<ReferralRow>();
+      if (existing) {
+        return json({ ok: true, already: true, status: existing.status, reason: publicReason(existing.reason) }, 200, origin);
+      }
+      return err("Already applied a referral code", 400, origin);
+    }
   } catch (error) {
-    // The unique index on referred_uid is the last line of defence against a
-    // double submit. Report the stored outcome instead of a 500.
-    const raced = await db.prepare("SELECT * FROM referrals WHERE referred_uid = ?").bind(uid).first<ReferralRow>();
+    // Only one non-rejected attribution can win. Rejected attempts remain in
+    // the ledger and may retry with a different valid invite code.
+    const raced = await db.prepare(
+      "SELECT * FROM referrals WHERE referred_uid = ? AND status <> 'rejected' ORDER BY created_at DESC LIMIT 1"
+    ).bind(uid).first<ReferralRow>();
     if (raced) {
       return json({ ok: true, already: true, status: raced.status, reason: publicReason(raced.reason) }, 200, origin);
     }
     throw error;
   }
 
-  // The invitee keeps the small welcome bonus even while the invite is pending;
+  // Attribution and three welcome likes were committed with the ledger row;
   // the referrer's reward is the month, not likes.
-  if (evaluation.status !== "rejected") {
-    await db.prepare("UPDATE profiles SET referred_by = ? WHERE uid = ?").bind(code, uid).run();
-    await db.prepare(
-      "UPDATE profiles SET likes_remaining = likes_remaining + 3, updated_at = ? WHERE uid = ?"
-    ).bind(now, uid).run();
-  }
 
   // `granted` is false when this invite did not unlock anything — the account
   // already had its trial, or the threshold is not reached yet.
@@ -989,7 +1033,7 @@ export async function handleReferralStats(c: AppContext): Promise<Response> {
     qualifiedCount: Number(qualifiedRow?.c ?? 0),
     threshold: REFERRAL_THRESHOLD,
     trialActive: Boolean(reward && parseDbTimestamp(reward.expires_at) > Date.now()),
-    trialExpiresAt: reward?.expires_at ?? null,
+    trialExpiresAt: apiTimestamp(reward?.expires_at),
   }, 200, origin);
 }
 
@@ -1007,6 +1051,10 @@ export async function decideReferral(
   if (!row) return { ok: false };
   const now = nowIso();
   if (decision === "qualified") {
+    const otherAttribution = await db.prepare(
+      "SELECT id FROM referrals WHERE referred_uid = ? AND id != ? AND status <> 'rejected' LIMIT 1"
+    ).bind(row.referred_uid, id).first<{ id: string }>();
+    if (otherAttribution) return { ok: false, status: "already_attributed" };
     await db.prepare(
       `UPDATE referrals SET status = 'qualified', reason = NULL, qualified_at = ?, rejected_at = NULL, updated_at = ?
        WHERE id = ?`

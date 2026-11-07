@@ -200,7 +200,9 @@ export function isPremiumActive(profile: PremiumLike): boolean {
   if (!profile || !profile.planTier || profile.planTier === "free") return false;
   if (profile.premiumStatus !== "active") return false;
   if (profile.premiumExpiresAt) {
-    const expires = new Date(profile.premiumExpiresAt).getTime();
+    const raw = profile.premiumExpiresAt.trim();
+    const sqlTimestamp = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(raw);
+    const expires = new Date(sqlTimestamp ? `${raw.replace(" ", "T")}Z` : raw).getTime();
     // Match the worker: an unparseable expiry is not a valid entitlement.
     if (!Number.isFinite(expires) || expires <= Date.now()) return false;
   }

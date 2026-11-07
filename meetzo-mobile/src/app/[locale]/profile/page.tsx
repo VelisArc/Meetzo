@@ -8,7 +8,7 @@ import { useRouter } from "@/i18n/navigation";
 import { labelKey } from "@/lib/labelKeys";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { getProfile, updateProfile, uploadPhoto, ensureDailyLikesReset, ensureReferralCode, getReferralProgram, type ReferralProgram } from "@/lib/database";
+import { getProfile, updateProfile, uploadPhoto, ensureDailyLikesReset, getReferralProgram, type ReferralProgram } from "@/lib/database";
 import {
   Camera, MapPin, Briefcase, GraduationCap, Ruler, Wine, Cigarette,
   Heart, CheckCircle, Crown, Edit3, X, Check, Dumbbell,
@@ -109,10 +109,6 @@ function ProfileContent() {
   useEffect(() => {
     if (!user) return;
     void ensureDailyLikesReset(user.uid);
-    void ensureReferralCode(user.uid).then((code) => {
-      setReferralCode(code);
-      if (profile && !profile.referralCode) updateStore({ referralCode: code });
-    }).catch(() => {});
     void getReferralProgram().then((data) => {
       if (!data) return;
       setReferralProgram(data);
@@ -189,6 +185,10 @@ function ProfileContent() {
       await updateProfile(user.uid, updates);
       updateStore(updates);
       setEditing(false);
+      const pendingReferral = localStorage.getItem("meetzo.pending-referral-code");
+      if (pendingReferral) {
+        router.push(`/referral?code=${encodeURIComponent(pendingReferral)}`);
+      }
     } catch (err) {
       console.error(err);
       setSaveError(err instanceof Error ? err.message : String(err));

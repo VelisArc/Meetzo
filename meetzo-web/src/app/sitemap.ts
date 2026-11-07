@@ -12,6 +12,7 @@ const PUBLIC_ROUTES = [
   { path: "/welcome", changeFrequency: "weekly" as const, priority: 0.9 },
   { path: "/auth", changeFrequency: "monthly" as const, priority: 0.6 },
   { path: "/premium", changeFrequency: "monthly" as const, priority: 0.7 },
+  { path: "/referral", changeFrequency: "monthly" as const, priority: 0.5 },
   { path: "/privacy", changeFrequency: "yearly" as const, priority: 0.3 },
   { path: "/terms", changeFrequency: "yearly" as const, priority: 0.3 },
   { path: "/safety", changeFrequency: "yearly" as const, priority: 0.3 },
