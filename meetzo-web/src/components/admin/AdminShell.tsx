@@ -116,8 +116,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const navContent = (
     <>
-      <div className={`flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-200/70 ${compact ? "justify-center px-3" : "px-4"}`}>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[13px] font-bold tracking-tight text-white shadow-sm">
+      <div className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200/70 ${compact ? "justify-center px-3" : "px-4"}`}>
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[12px] font-bold tracking-tight text-white shadow-sm">
           M
         </span>
         {!compact && (
@@ -145,9 +145,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </button>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+      <nav className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3">
         {groups.map(({ group, items }) => (
-          <div key={group} className="mb-6 last:mb-0">
+          <div key={group} className="mb-4 last:mb-0">
             {!compact && (
               <p className="px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">{group}</p>
             )}
@@ -162,7 +162,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     onClick={() => router.push(item.href)}
                     aria-current={active ? "page" : undefined}
                     title={compact ? item.label : undefined}
-                    className={`group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] leading-5 transition-colors ${
+                    className={`group relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-5 transition-colors ${
                       active
                         ? "bg-slate-100 font-semibold text-slate-900"
                         : "font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
@@ -195,7 +195,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-slate-200/70 p-3">
+      <div className="shrink-0 border-t border-slate-200/70 p-2.5">
         <button
           type="button"
           onClick={() => router.push("/")}
@@ -225,7 +225,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="admin-ui flex h-full min-h-0 w-full overflow-hidden bg-surface-muted text-primary">
       <aside
-        className={`hidden h-full shrink-0 flex-col border-r border-slate-200/80 bg-white lg:flex ${collapsed ? "w-[76px]" : "w-[256px]"} transition-[width] duration-200`}
+        className={`hidden h-full shrink-0 flex-col border-r border-slate-200/80 bg-white lg:flex ${collapsed ? "w-[68px]" : "w-[232px]"} transition-[width] duration-200`}
       >
         {navContent}
       </aside>
@@ -358,7 +358,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               View-only access — moderation and configuration actions are disabled for this role.
             </div>
           )}
-          <div key={pathname} className="admin-rise mx-auto w-full max-w-[1400px] space-y-5 px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 lg:px-8 lg:pb-12">
+          <div key={pathname} className="admin-rise mx-auto w-full max-w-[1480px] space-y-3 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4 sm:px-5 lg:px-6 lg:pb-8">
             {current && !can(current.permission) ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 text-slate-400">

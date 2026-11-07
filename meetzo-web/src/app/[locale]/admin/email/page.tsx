@@ -246,21 +246,21 @@ export default function EmailPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {error && <Notice tone="danger" title="Something went wrong">{error}</Notice>}
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-12">
         <div className="xl:col-span-7">
           <Panel
             title="Audience"
             icon={Users}
             hint={loadingAudience ? "Loading…" : `${users.length} shown · ${total} matching`}
             action={<Chip tone={recipientCount > 0 ? "ok" : "neutral"} dot>{recipientCount} recipients</Chip>}
-            bodyClassName="space-y-3 p-3.5"
+            bodyClassName="space-y-2.5 p-3"
           >
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(200px,1fr)_minmax(105px,auto)_minmax(95px,auto)_minmax(105px,auto)]">
               <SearchInput value={search} onChange={setSearch} placeholder="Name, email, city, country or UID…" className="min-w-[200px] flex-1" />
-              <select value={audienceStatus} onChange={(e) => setAudienceStatus(e.target.value)} className={selectCls} aria-label="Audience status">
+              <select value={audienceStatus} onChange={(e) => setAudienceStatus(e.target.value)} className={`${selectCls} w-full min-w-0`} aria-label="Audience status">
                 <option value="all">All members</option>
                 <option value="active">Active</option>
                 <option value="dead">Dormant</option>
@@ -269,7 +269,7 @@ export default function EmailPage() {
                 <option value="unverified">Unverified</option>
                 <option value="banned">Banned</option>
               </select>
-              <select value={audiencePlan} onChange={(e) => setAudiencePlan(e.target.value)} className={selectCls} aria-label="Audience plan">
+              <select value={audiencePlan} onChange={(e) => setAudiencePlan(e.target.value)} className={`${selectCls} w-full min-w-0`} aria-label="Audience plan">
                 <option value="all">All plans</option>
                 <option value="free">Free</option>
                 <option value="premium">Any premium</option>
@@ -277,7 +277,7 @@ export default function EmailPage() {
                 <option value="premium_monthly">Monthly</option>
                 <option value="premium_yearly">Yearly</option>
               </select>
-              <select value={audienceGender} onChange={(e) => setAudienceGender(e.target.value)} className={selectCls} aria-label="Audience gender">
+              <select value={audienceGender} onChange={(e) => setAudienceGender(e.target.value)} className={`${selectCls} w-full min-w-0`} aria-label="Audience gender">
                 <option value="all">All genders</option>
                 <option value="woman">Women</option>
                 <option value="man">Men</option>
@@ -291,7 +291,7 @@ export default function EmailPage() {
               <span className="ml-auto text-[12px] text-primary-muted">{selected.size} selected · {selectedWithEmail} with email</span>
             </div>
 
-            <div className="max-h-[26rem] space-y-1.5 overflow-y-auto pr-0.5">
+            <div className="max-h-[20rem] space-y-1 overflow-y-auto pr-0.5">
               {loadingAudience && users.length === 0 ? (
                 <SkeletonList rows={5} />
               ) : users.length === 0 ? (
@@ -301,7 +301,7 @@ export default function EmailPage() {
                 return (
                   <label
                     key={row.uid}
-                    className={`flex cursor-pointer items-center gap-2.5 border p-2 transition-colors ${checked ? "border-slate-400 bg-slate-50" : "border-slate-200/70 bg-surface hover:border-slate-300"}`}
+                    className={`flex cursor-pointer items-center gap-2.5 border px-2 py-1.5 transition-colors ${checked ? "border-slate-400 bg-slate-50" : "border-slate-200/70 bg-surface hover:border-slate-300"}`}
                   >
                     <input
                       type="checkbox"
@@ -347,14 +347,14 @@ export default function EmailPage() {
           <Panel
             title="Compose"
             icon={Mail}
-            hint={`Delivered privately via Resend · ${branding?.productName || "Meetzo"}`}
+            hint={`Private delivery · ${branding?.productName || "Meetzo"}`}
             action={
               <div className="flex gap-1.5">
                 <Btn size="xs" variant="ghost" icon={<Eye size={11} />} onClick={() => setPreviewOpen(true)}>Preview</Btn>
                 {can("email.templates") && <Btn size="xs" variant="ghost" icon={<Save size={11} />} onClick={() => setSaveOpen(true)}>Template</Btn>}
               </div>
             }
-            bodyClassName="space-y-3 p-3.5"
+            bodyClassName="space-y-2.5 p-3"
           >
             <div>
               <label className={`mb-1 block ${LABEL}`}>Start from a template</label>
@@ -373,7 +373,7 @@ export default function EmailPage() {
 
             <div>
               <label className={`mb-1 block ${LABEL}`}>Message</label>
-              <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={9} placeholder="Write the message. Use {{name}} to greet each recipient personally." className={textareaCls} />
+              <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={6} placeholder="Write the message. Use {{name}} to greet each recipient personally." className={textareaCls} />
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
@@ -385,7 +385,7 @@ export default function EmailPage() {
               ))}
             </div>
 
-            <div className="rounded-lg space-y-1 border border-slate-200 bg-surface-muted/60 p-3 text-[13px]">
+            <div className="space-y-1 rounded-lg border border-slate-200 bg-surface-muted/60 p-2.5 text-[12px]">
               <div className="flex justify-between text-primary-muted"><span>Members with email</span><strong className="tabular-nums text-primary">{selectedWithEmail}</strong></div>
               {parsedCustom.length > 0 && <div className="flex justify-between text-primary-muted"><span>Custom addresses</span><strong className="tabular-nums text-primary">{parsedCustom.length}</strong></div>}
               <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-primary"><span>Total private deliveries</span><span className="tabular-nums">{recipientCount}</span></div>
@@ -404,7 +404,7 @@ export default function EmailPage() {
 
             {result && <Notice tone={result.ok ? "ok" : "danger"} title={result.ok ? "Delivered" : "Not delivered"}>{result.text}</Notice>}
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 border-t border-slate-100 pt-2.5">
               <p className={LABEL}>Recent broadcasts</p>
               {history.length === 0 ? (
                 <p className="border border-dashed border-slate-300 p-2.5 text-[12px] text-primary-muted">Nothing has been sent from this console yet.</p>
