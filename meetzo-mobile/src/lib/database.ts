@@ -1525,9 +1525,46 @@ export async function applyReferral(_uid: string, code: string): Promise<Referra
   });
   const data = (await res.json().catch(() => ({}))) as ReferralApplyResult & { error?: string };
   if (!res.ok) {
-    throw new Error(data.error || "Failed to apply referral code");
+    // Tag the failure so the pending-code consumer can tell a definitive
+    // server answer apart from a transport failure.
+    const message = data.error || "Failed to apply referral code";
+    throw Object.assign(new Error(message), { status: res.status });
   }
   return data;
+}
+
+const PENDING_REFERRAL_KEY = "meetzo.pending-referral-code";
+
+/**
+ * The invite link (`/referral?code=…`) drops the code into localStorage. It
+ * had to wait for the member to open the app, find the card and tap Apply —
+ * which nobody does. Apply it once, after the first successful sign-in, and
+ * let the server judge it: a definitive answer (accepted, rejected, already
+ * applied) consumes the code; a transport failure keeps it for the next
+ * sign-in. Never blocks or breaks the auth flow.
+ */
+export async function consumePendingReferral(uid: string): Promise<void> {
+  try {
+    if (typeof window === "undefined") return;
+    const code = window.localStorage.getItem(PENDING_REFERRAL_KEY)?.trim().toUpperCase() || "";
+    if (!code) return;
+    if (!/^[A-Z0-9]{4,20}$/.test(code)) {
+      window.localStorage.removeItem(PENDING_REFERRAL_KEY);
+      return;
+    }
+    try {
+      await applyReferral(uid, code);
+      window.localStorage.removeItem(PENDING_REFERRAL_KEY);
+    } catch (error) {
+      const status = (error as { status?: number } | null)?.status;
+      const message = error instanceof Error ? error.message : String(error);
+      if (status !== 503 && !/network_unavailable/i.test(message)) {
+        window.localStorage.removeItem(PENDING_REFERRAL_KEY);
+      }
+    }
+  } catch {
+    /* never block sign-in */
+  }
 }
 
 /** Marks the congratulations card as seen so it appears exactly once. */

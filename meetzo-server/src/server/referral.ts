@@ -39,6 +39,9 @@ import {
  */
 
 export const REFERRAL_THRESHOLD = 2;
+/** Welcome likes granted to BOTH sides when an invite sticks (the copy across
+ *  the apps has always promised +5). Was a literal 3 — a real under-delivery. */
+export const WELCOME_BONUS_LIKES = 5;
 export const TRIAL_DAYS = 30;
 const REWARD_KIND = "trial_2_invites";
 const NEW_ACCOUNT_DAYS = 7;
@@ -837,15 +840,15 @@ async function applyLegacyReferral(c: AppContext, code: string): Promise<Respons
     ).bind(referralId, referrer.uid, uid, code, now, now, uid),
     db.prepare(
       `UPDATE profiles
-       SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 0) + 3, updated_at = ?
+       SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 0) + ?, updated_at = ?
        WHERE uid = ? AND (referred_by IS NULL OR trim(referred_by) = '')
          AND EXISTS (SELECT 1 FROM referrals WHERE id = ? AND referred_uid = ? AND status = 'legacy')`
-    ).bind(code, now, uid, referralId, uid),
+    ).bind(code, WELCOME_BONUS_LIKES, now, uid, referralId, uid),
     db.prepare(
       `UPDATE profiles
-       SET likes_remaining = COALESCE(likes_remaining, 0) + 3, updated_at = ?
+       SET likes_remaining = COALESCE(likes_remaining, 0) + ?, updated_at = ?
        WHERE uid = ? AND EXISTS (SELECT 1 FROM referrals WHERE id = ? AND status = 'legacy')`
-    ).bind(now, referrer.uid, referralId),
+    ).bind(WELCOME_BONUS_LIKES, now, referrer.uid, referralId),
   ]);
 
   const applied = await db.prepare("SELECT referred_by FROM profiles WHERE uid = ?").bind(uid).first<{ referred_by: string | null }>();
@@ -853,7 +856,7 @@ async function applyLegacyReferral(c: AppContext, code: string): Promise<Respons
     return err("Already applied a referral code", 400, origin);
   }
 
-  return json({ ok: true, bonus: 3, legacy: true }, 200, origin);
+  return json({ ok: true, bonus: WELCOME_BONUS_LIKES, legacy: true }, 200, origin);
 }
 
 /**
@@ -956,10 +959,10 @@ export async function handleReferralApply(c: AppContext): Promise<Response> {
     if (evaluation.status !== "rejected") {
       statements.push(db.prepare(
         `UPDATE profiles
-         SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 0) + 3, updated_at = ?
+         SET referred_by = ?, likes_remaining = COALESCE(likes_remaining, 0) + ?, updated_at = ?
          WHERE uid = ? AND (referred_by IS NULL OR trim(referred_by) = '')
            AND EXISTS (SELECT 1 FROM referrals WHERE id = ? AND referred_uid = ?)`
-      ).bind(code, now, uid, row.id, uid));
+      ).bind(code, WELCOME_BONUS_LIKES, now, uid, row.id, uid));
     }
     const results = await db.batch(statements);
     if (Number(results[0]?.meta?.changes || 0) === 0) {
@@ -999,7 +1002,7 @@ export async function handleReferralApply(c: AppContext): Promise<Response> {
     qualified: evaluation.status === "qualified",
     threshold: REFERRAL_THRESHOLD,
     rewardGranted: grant.granted,
-    bonus: evaluation.status === "rejected" ? 0 : 3,
+    bonus: evaluation.status === "rejected" ? 0 : WELCOME_BONUS_LIKES,
   }, 200, origin);
 }
 
@@ -1026,7 +1029,7 @@ export async function handleReferralStats(c: AppContext): Promise<Response> {
   return json({
     code: row?.referral_code ?? null,
     referralsCount,
-    likesEarned: referralsCount * 3,
+    likesEarned: referralsCount * WELCOME_BONUS_LIKES,
     referrals: referralsCount,
     bonusLikes: row?.likes_remaining || 0,
     // New fields; old clients ignore them.

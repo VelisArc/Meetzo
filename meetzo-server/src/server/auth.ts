@@ -32,6 +32,16 @@ async function registrationsOpen(): Promise<boolean> {
 
 const OTP_SECRET = process.env.OTP_SECRET || process.env.RAZORPAY_KEY_SECRET || "dev-otp-secret";
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
+// Extra accepted audiences for native Google ID tokens — comma-separated.
+// The native Credential Manager token is minted for the web client ID that
+// lives inside the app's Firebase/Google project (google-services.json,
+// client_type 3), which is usually a different project than the website's
+// GOOGLE_CLIENT_ID. List it here so native sign-in verifies against
+// Google's certificates instead of needing a Firebase session.
+const GOOGLE_ADDITIONAL_CLIENT_IDS = (process.env.GOOGLE_ADDITIONAL_CLIENT_IDS || "")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 const GOOGLE_REDIRECT_URI =
   process.env.GOOGLE_REDIRECT_URI || "https://api.meetzo.online/api/auth/google/callback";
@@ -936,7 +946,7 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     // "Firebase ID token has no 'kid' claim".
     if (looksLikeGoogleIdToken(idToken)) {
       try {
-        const claims = await verifyGoogleIssuedIdToken(idToken, { clientId: GOOGLE_CLIENT_ID });
+        const claims = await verifyGoogleIssuedIdToken(idToken, { clientId: GOOGLE_CLIENT_ID, clientIds: GOOGLE_ADDITIONAL_CLIENT_IDS });
         decoded = {
           sub: claims.sub,
           email: claims.email,

@@ -1683,7 +1683,7 @@
     "reasonRestricted": "Ce compte ne peut pas participer au programme.",
     "reasonGeneric": "Cette invitation n'a pas pu être vérifiée.",
     "enterCodeTitle": "On vous a invité ?",
-    "enterCodeBody": "Saisissez le code partagé par un ami. Vous recevrez aussi 3 likes bonus.",
+    "enterCodeBody": "Saisissez le code partagé par un ami. Vous recevrez aussi 5 likes bonus.",
     "codePlaceholder": "CODE D'AMI",
     "applyCode": "Appliquer",
     "appliedQualified": "Code appliqué. L'invitation de votre ami est vérifiée.",

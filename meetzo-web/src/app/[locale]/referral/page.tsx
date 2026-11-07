@@ -9,7 +9,12 @@ export default function ReferralInvitePage() {
 
   useEffect(() => {
     const value = new URLSearchParams(window.location.search).get("code")?.trim().toUpperCase() || "";
-    if (/^[A-Z0-9]{4,20}$/.test(value)) setCode(value);
+    if (/^[A-Z0-9]{4,20}$/.test(value)) {
+      setCode(value);
+      // The invited member signs up later (on the web or in the app); keep
+      // the code so sign-in can attribute the invite automatically.
+      try { window.localStorage.setItem("meetzo.pending-referral-code", value); } catch { /* storage unavailable */ }
+    }
   }, []);
 
   const copyCode = async () => {

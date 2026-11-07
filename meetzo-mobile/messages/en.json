@@ -1683,7 +1683,7 @@
     "reasonRestricted": "This account can't take part in the program.",
     "reasonGeneric": "This invite couldn't be verified.",
     "enterCodeTitle": "Were you invited?",
-    "enterCodeBody": "Enter the code a friend shared with you. You'll also get 3 bonus likes.",
+    "enterCodeBody": "Enter the code a friend shared with you. You'll also get 5 bonus likes.",
     "codePlaceholder": "FRIEND CODE",
     "applyCode": "Apply",
     "appliedQualified": "Code applied. Your friend's invite is verified.",

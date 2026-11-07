@@ -8,7 +8,7 @@ import { useAppStore } from "@/lib/store";
 import { type UserProfile } from "@/types/profile";
 import type { Match } from "@/types";
 
-import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent } from "@/lib/database";
+import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent, consumePendingReferral } from "@/lib/database";
 import { setSessionPassword, syncChatKeyBackup } from "@/lib/keyBackup";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
 import { registerForPushNotifications } from "@/lib/push";
@@ -74,6 +74,9 @@ function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<b
       if (!existing) return;
       setProfile(existing);
       if (!isMountedRef.current) return;
+      // An invite link drops a code into storage; apply it now that the
+      // account exists instead of waiting for a manual tap nobody makes.
+      void consumePendingReferral(uid);
 
       // Publish E2EE public key, then reconcile the backed-up private key.
       void ensureE2EEKeys(uid, existing.publicKey)

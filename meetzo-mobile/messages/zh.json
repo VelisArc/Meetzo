@@ -1683,7 +1683,7 @@
     "reasonRestricted": "该账号无法参与此活动。",
     "reasonGeneric": "无法验证这条邀请。",
     "enterCodeTitle": "你被邀请了吗？",
-    "enterCodeBody": "输入好友分享的邀请码，你还会获得 3 个额外喜欢。",
+    "enterCodeBody": "输入好友分享的邀请码，你还会获得 5 个额外喜欢。",
     "codePlaceholder": "好友邀请码",
     "applyCode": "应用",
     "appliedQualified": "邀请码已应用，好友的邀请已通过认证。",

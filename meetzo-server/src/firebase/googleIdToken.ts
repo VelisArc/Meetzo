@@ -94,6 +94,11 @@ export type VerifyOptions = {
   /** The token's `aud` must be this. Required: without it any Google-issued
    *  token from any OAuth client would be accepted for a Meetzo account. */
   clientId: string;
+  /** Extra audiences that are also accepted — e.g. the web client ID that
+   *  lives in the same Google Cloud project as the app's google-services.json,
+   *  so a native Credential Manager token (whose aud differs from the website's
+   *  client ID) verifies through the same Google certificates. */
+  clientIds?: string[];
   fetcher?: typeof fetch;
   now?: number;
 };
@@ -151,9 +156,16 @@ export async function verifyGoogleIssuedIdToken(
   }
   if (!signatureOk) throw new InvalidGoogleIssuedToken("signature does not match Google's certificate");
 
-  if (!options.clientId) throw new InvalidGoogleIssuedToken("GOOGLE_CLIENT_ID is not configured on this server");
+  if (!options.clientId && !(options.clientIds?.length)) {
+    throw new InvalidGoogleIssuedToken("GOOGLE_CLIENT_ID is not configured on this server");
+  }
+  const accepted = new Set(
+    [options.clientId, ...(options.clientIds ?? [])]
+      .map((value) => String(value || "").trim())
+      .filter(Boolean),
+  );
   const aud = typeof payload.aud === "string" ? payload.aud : "";
-  if (aud !== options.clientId) {
+  if (!accepted.has(aud)) {
     throw new InvalidGoogleIssuedToken(`audience is ${aud || "missing"}, not this application`);
   }
 

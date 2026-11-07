@@ -1683,7 +1683,7 @@
     "reasonRestricted": "Esta cuenta no puede participar en el programa.",
     "reasonGeneric": "No se pudo verificar esta invitación.",
     "enterCodeTitle": "¿Te invitaron?",
-    "enterCodeBody": "Introduce el código que te compartió un amigo. También recibirás 3 likes extra.",
+    "enterCodeBody": "Introduce el código que te compartió un amigo. También recibirás 5 likes extra.",
     "codePlaceholder": "CÓDIGO DE AMIGO",
     "applyCode": "Aplicar",
     "appliedQualified": "Código aplicado. La invitación de tu amigo está verificada.",
