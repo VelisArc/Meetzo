@@ -114,7 +114,6 @@ function ProfileContent() {
       setReferralProgram(data);
       if (data.code) setReferralCode(data.code);
     }).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, profile?.referralCode]);
 
   useEffect(() => {

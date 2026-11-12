@@ -117,6 +117,53 @@ Daily picks also gained the distance bound it never applied: it built its SQL
 from the same filters but skipped the `maxDistanceKm` check in JS, so a viewer
 with a distance limit got picks from anywhere on the planet.
 
+## Diversity re-ranking (MMR)
+
+The score answers "how likely is this to work out". It says nothing about
+whether the *next* card is a different person: a pool of thirty profiles with
+the same city, the same age and the same three interests scores thirty
+near-identical cards, and the user reads that as one profile shown thirty
+times — the fastest way to make a deck feel broken.
+
+So the ranked list goes through a Maximal Marginal Relevance pass before the
+boost slots are handed out. Each pick maximises
+
+```
+MMR(c) = λ · relevance(c) − (1 − λ) · max similarity(c, already picked)
+```
+
+`λ = 0.75` (`MMR_LAMBDA`), so relevance still wins: the diversity term can only
+overturn a relevance gap of about a third of the pool's own spread. A clearly
+better profile is never displaced by a clone of the card above it.
+
+| Similarity component | Weight | Notes |
+|---|---|---|
+| Interest overlap (Jaccard) | 0.45 | the strongest "same kind of person" signal |
+| Age closeness | 0.20 | `1 − min(Δage,20)/20` |
+| Same city / location | 0.20 | |
+| Lifestyle agreement | 0.15 | only fields where **both** answered; `any`/`none` skipped, as everywhere else |
+
+The similarity term is the **worst** match against the set already on screen,
+not the average: one card that is a near-copy of something above it is enough
+to make the next one feel repetitive.
+
+Three properties the pass keeps:
+
+- **It never runs without evidence.** With `α = 0` the pool has no signal and
+  the deck is the old ordering, exactly; re-ranking that would be an opinion
+  nobody has expressed. The pass is skipped entirely at `α = 0`.
+- **It never moves a pinned like.** The pinned block is product, not
+  preference, and is taken out before the pass runs.
+- **It is deterministic and bounded.** Ties keep their score order, so two
+  identical calls produce the same list and pagination stays consistent. The
+  pass only considers the first `MMR_WINDOW` (60) rows and is quadratic in
+  that, because the deck is rebuilt on every load; the tail keeps its score
+  order.
+
+`npm run test:match-rank` covers it: a pool of near clones does not open with
+two of the same type, the strongest card stays on top, nobody is dropped from
+the deck, a cold pool is not diversified, and a pinned like is never displaced.
+
 ## profile_stats
 
 Derived, disposable, rebuildable: `npm run stats:recompute`, and the API also runs
@@ -171,8 +218,7 @@ silently reorder the whole deck, which is why `test:match-rank` asserts it.
   with the query that starved the deck, checkout steps — from both clients, so the
   table now fills; nothing scores on it yet. Dwell time and unmatch rate are
   stronger labels than likes alone.
-- **Diversity re-ranking (MMR).** Without it the deck can show fifteen near
-  clones of one type; the band correction mitigates the worst of it.
+- **Diversity re-ranking (MMR).** Built — see "Diversity re-ranking" above.
 - **Stable matching for the daily slate.** Gale–Shapley over the same scores
   would make the slate mutually consistent instead of independently ranked.
 

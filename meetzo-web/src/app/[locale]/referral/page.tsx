@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Gift, ShieldCheck } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 
 export default function ReferralInvitePage() {
   const [code, setCode] = useState("");
@@ -70,9 +71,9 @@ export default function ReferralInvitePage() {
             <p>The Premium trial is redeemed in the Meetzo mobile app. Sign up there, finish your profile, then apply this code from Invite friends.</p>
           </div>
 
-          <a href="/" className="mt-6 inline-flex text-sm font-semibold text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-slate-950">
+          <Link href="/welcome" className="mt-6 inline-flex text-sm font-semibold text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-slate-950">
             Visit Meetzo
-          </a>
+          </Link>
         </div>
       </section>
     </main>

@@ -13,7 +13,7 @@
  * kind of thing that is quietly wrong until a deck is built on it.
  */
 import { D1DatabaseAdapter } from "../src/db/d1.js";
-import { rankCandidates, dataFloorAlpha, type RankCandidate, type ViewerProfile } from "../src/server/matchRank.js";
+import { rankCandidates, dataFloorAlpha, diversifyRanked, type RankCandidate, type RankedCandidate, type ViewerProfile } from "../src/server/matchRank.js";
 import { recomputeProfileStats, loadProfileStats } from "../src/server/stats.js";
 import type { ProfileStats } from "../src/server/stats.js";
 
@@ -337,6 +337,107 @@ const manySwipes = 30 * 40; // enough signal that alpha = 1 for a 40-profile poo
   check("recomputing twice changes nothing", again.get("b")?.desirability === stats.get("b")?.desirability);
 
   db.close();
+}
+
+// -------------------------------------------------------------------------
+// 9. Diversity re-ranking (MMR).
+// -------------------------------------------------------------------------
+{
+  const mk = (uid: string, score: number, over: Record<string, unknown> = {}): RankedCandidate => ({
+    uid,
+    row: makeRow({ uid, ...over }),
+    score,
+    mutual: score,
+    pinned: null,
+    boosted: false,
+  });
+
+  // "clone" and "other" are two readable types: same interests and city
+  // inside a group, different between groups.
+  const clone = (uid: string, score: number) =>
+    mk(uid, score, { interests: '["music","travel","art"]', city: "Pune" });
+  const other = (uid: string, score: number) =>
+    mk(uid, score, { interests: '["sports","cooking"]', city: "Delhi" });
+
+  const clones = ["c0", "c1", "c2", "c3"].map((uid) => clone(uid, 0.9));
+  const others = ["o0", "o1", "o2", "o3"].map((uid) => other(uid, 0.89));
+
+  const diversified = diversifyRanked([...clones, ...others]);
+  const uids = diversified.map((r) => r.uid);
+  const isOther = (uid: string) => uid.startsWith("o");
+
+  check(
+    "a deck of near clones does not open with two of the same type",
+    !isOther(uids[0]) && isOther(uids[1]),
+    uids.join(","),
+  );
+  check(
+    "diversity keeps the strongest card first",
+    diversified[0].uid === "c0",
+    uids.join(","),
+  );
+  check(
+    "diversity does not drop anyone from the deck",
+    uids.length === clones.length + others.length &&
+      clones.concat(others).every((c) => uids.includes(c.uid)),
+    uids.join(","),
+  );
+  check(
+    "diversity re-ranking is deterministic",
+    diversifyRanked([...clones, ...others]).map((r) => r.uid).join(",") === uids.join(","),
+  );
+
+  // A clearly better profile must not be displaced by a clone of the card
+  // above it: relevance wins whenever the gap is real.
+  const strong = mk("strong", 1.0, { interests: '["music","travel","art"]', city: "Pune" });
+  const strongDiversified = diversifyRanked([strong, ...clones.map((c) => clone(c.uid, 0.85))]);
+  check(
+    "a clearly better profile stays at the top of the deck",
+    strongDiversified[0].uid === "strong",
+    strongDiversified.map((r) => r.uid).join(","),
+  );
+
+  // With no evidence at all the deck is the old ordering, exactly: the
+  // diversity pass must not invent preferences nobody has expressed.
+  const coldRows = [
+    makeRow({ uid: "cold-clone", interests: '["music","travel","art"]', city: "Pune" }),
+    makeRow({ uid: "cold-other", interests: '["sports","cooking"]', city: "Delhi" }),
+    makeRow({ uid: "cold-clone-2", interests: '["music","travel","art"]', city: "Pune" }),
+  ];
+  const cold = rankCandidates({
+    viewer,
+    viewerStats: neutralStats("viewer"),
+    candidates: coldRows.map((r) => cand(r)),
+    likedMe: new Set(), superLikedMe: new Set(),
+    poolSwipes: 0,
+    nowMs: NOW,
+  });
+  check(
+    "a cold pool is not diversified",
+    cold.map((r) => r.uid).join(",") === "cold-clone,cold-other,cold-clone-2",
+    cold.map((r) => r.uid).join(","),
+  );
+
+  // A like that is already on the record is a product promise, not a
+  // preference: diversity must never move it.
+  const pinnedRows: Record<string, unknown>[] = [
+    makeRow({ uid: "pinned-clone", interests: '["music","travel","art"]', city: "Pune" }),
+    ...clones.map((c) => c.row),
+    ...others.map((o) => o.row),
+  ];
+  const withPin = rankCandidates({
+    viewer,
+    viewerStats: neutralStats("viewer"),
+    candidates: pinnedRows.map((r) => cand(r, neutralStats(String(r.uid)))),
+    likedMe: new Set(["pinned-clone"]), superLikedMe: new Set(),
+    poolSwipes: manySwipes,
+    nowMs: NOW,
+  });
+  check(
+    "a pinned like is never displaced by diversity",
+    withPin[0].uid === "pinned-clone",
+    withPin.map((r) => r.uid).join(","),
+  );
 }
 
 console.log(`\nmatch-rank: ${passed} passed, ${failed} failed`);

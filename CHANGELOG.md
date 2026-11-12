@@ -4,6 +4,26 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### The web lint toolchain works again, and the lint rules are now clean
+
+`meetzo-web` forced `minimatch` onto the whole dependency tree (`^11.0.5`),
+including `@eslint/eslintrc`'s own internal copy, which imports the CommonJS
+API and has no ESM default export. `npm run lint` died before it reported a
+single problem with `SyntaxError: The requested module 'minimatch' does not
+provide an export named 'default'`. The override is now scoped to the one
+package affected by the advisory it was meant to fix
+(`@typescript-eslint/typescript-estree`). `meetzo-mobile` had the same hoist,
+and it was scoped the same way.
+
+With the pipeline running, four real defects surfaced and were fixed: the
+admin refund-requests screen kept an unused `activePlanIsSubscription`, an
+unescaped apostrophe in its "Member's reason" label, a raw `<a href="/">`
+navigation on the public referral invite page (now the `@/i18n/navigation`
+`Link` to `/welcome`), and a `react-hooks/exhaustive-deps` violation in the
+payments admin where the refund form effect closed over the row object.
+`meetzo-mobile` dropped an unused `eslint-disable` directive. `npm audit`
+reports 0 vulnerabilities in all three projects.
+
 ### 🧭 The console is now one product, not twelve screens with different habits
 
 Every admin screen had grown its own chrome: some pages wrote their own heading,

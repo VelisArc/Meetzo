@@ -225,7 +225,7 @@ export default function RefundRequestsPage() {
           <div className="space-y-5">
             <Panel title="Request" bodyClassName="px-3.5 py-1">
               <Field label="Member" value={<span className="font-mono text-[12px]">{active.uid}</span>} />
-              <Field label="Plan" value={activePlan?.label ? `${activePlan.label} · ${active.planId}` : active.planId || "—"} />
+              <Field label="Plan" value={activePlan?.label ? `${activePlan.label} · ${activePlanIsSubscription ? "subscription" : "pack"} · ${active.planId}` : active.planId || "—"} />
               <Field label="Provider" value={active.provider === "revenuecat" ? "Google Play / App Store" : active.provider === "payu" ? "PayU" : "Razorpay"} />
               <Field label="Amount" value={fmtMoney(active.amount)} />
               <Field label="Already refunded" value={active.refundedAmount > 0 ? fmtMoney(active.refundedAmount) : "—"} />
@@ -235,7 +235,7 @@ export default function RefundRequestsPage() {
             </Panel>
 
             <div className="rounded-lg border border-slate-200/70 bg-surface p-3.5">
-              <p className={LABEL}>Member's reason</p>
+              <p className={LABEL}>Member&apos;s reason</p>
               <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-primary">{active.reason}</p>
             </div>
 

@@ -65,6 +65,21 @@ const LIKED_ME_MULTIPLIER = 2.5;
 const SUPER_LIKED_ME_MULTIPLIER = 3.5;
 /** Neutral value for a feature that cannot be computed (missing data). */
 const NEUTRAL = 0.35;
+/**
+ * Diversity weight for the MMR pass: 1 keeps the pure score order, 0 would
+ * ignore relevance entirely and just spread the pool out.
+ */
+const MMR_LAMBDA = 0.75;
+/**
+ * How many rows at the head of the list are re-ranked.
+ *
+ * MMR is quadratic in the number of rows it considers, and the deck is built on
+ * every swipe-free page load, so it runs on the head of the pool only. The
+ * tail keeps its score order, which also keeps pagination stable: a profile
+ * that is merely far down the list is not pushed around by a row the user
+ * will not reach yet.
+ */
+const MMR_WINDOW = 60;
 
 export interface ViewerProfile {
   uid: string;
@@ -361,6 +376,147 @@ function probabilityTargetLikesViewer(
 }
 
 // -------------------------------------------------------------------------
+// Diversity re-ranking (MMR).
+//
+// The score answers "how likely is this to work out". It says nothing about
+// whether the next card is a different person: a pool of thirty profiles with
+// the same city, the same age and the same three interests scores thirty
+// near-identical cards, and the user reads that as one profile shown thirty
+// times — the fastest way to make a deck feel broken.
+//
+// Maximal Marginal Relevance fixes it by trading a little relevance for
+// variety: each pick maximises
+//
+//     MMR(c) = λ · relevance(c) − (1 − λ) · max similarity(c, already picked)
+//
+// The similarity term is the *worst* match against the set already on screen,
+// not the average: one card that is a near-copy of something shown above is
+// enough to make the next one feel repetitive.
+//
+// Two properties matter more than the formula:
+//!
+//  * **Relevance still wins.** λ = 0.75 means the diversity term can only
+//    overturn a relevance gap of about a third of the pool's spread, so a
+//    genuinely better profile is never displaced by a clone.
+//  * **Nothing is invented on a cold pool.** With α = 0 the model has no
+//    evidence and the deck is the old ordering, exactly. Re-ranking that
+//    would be an opinion the data does not support, so the pass is skipped
+//    entirely.
+// -------------------------------------------------------------------------
+
+/** The attributes that make two profiles read as "the same kind of person". */
+interface DiversitySignature {
+  interests: string[];
+  age: number | null;
+  city: string;
+  lifestyle: Map<string, string>;
+}
+
+const signatureOf = (row: Record<string, unknown>): DiversitySignature => ({
+  interests: parseArray(row.interests).map((x) => x.toLowerCase()),
+  age: num(row.age),
+  city: str(row.city || row.location).toLowerCase(),
+  lifestyle: new Map(LIFESTYLE_FIELDS.map((field) => [field, str(row[field]).toLowerCase()])),
+});
+
+/**
+ * Agreement on stated lifestyle answers, in [0,1].
+ *
+ * Only fields where both people answered something count, and "any"/"none" is
+ * skipped — the same rule the viewer's own lifestyle fit uses, for the same
+ * reason: two empty profiles are not proof of compatibility.
+ */
+const lifestyleAgreement = (a: Map<string, string>, b: Map<string, string>): number => {
+  let compared = 0;
+  let agreed = 0;
+  for (const field of LIFESTYLE_FIELDS) {
+    const av = a.get(field) ?? "";
+    const bv = b.get(field) ?? "";
+    if (!av || !bv) continue;
+    if (av === "any" || av === "none" || bv === "any" || bv === "none") continue;
+    compared++;
+    if (av === bv) agreed++;
+  }
+  return compared ? agreed / compared : 0;
+};
+
+/** How alike two candidates are, in [0,1]. */
+export function candidateSimilarity(a: DiversitySignature, b: DiversitySignature): number {
+  const interestSim = jaccard(a.interests, b.interests);
+  const ageSim =
+    a.age !== null && b.age !== null ? clamp01(1 - Math.min(Math.abs(a.age - b.age), 20) / 20) : 0;
+  const citySim = a.city && b.city && a.city === b.city ? 1 : 0;
+  const lifestyleSim = lifestyleAgreement(a.lifestyle, b.lifestyle);
+  return clamp01(0.45 * interestSim + 0.2 * ageSim + 0.2 * citySim + 0.15 * lifestyleSim);
+}
+
+/**
+ * Re-ranks the head of a scored list so the deck does not show one type of
+ * person over and over.
+ *
+ * Deterministic: ties keep their score order, so two identical calls produce
+ * the same list and pagination stays consistent.
+ */
+export function diversifyRanked(
+  list: RankedCandidate[],
+  lambda = MMR_LAMBDA,
+  window = MMR_WINDOW,
+): RankedCandidate[] {
+  // Fewer than three cards cannot be a pattern, and a pure-relevance lambda
+  // means "do not re-rank at all".
+  if (list.length < 3 || lambda >= 1) return list;
+
+  const head = list.slice(0, window);
+  const tail = list.slice(window);
+
+  // Relevance is normalised against the best row in the window, so the
+  // diversity penalty is always measured against the pool's own spread: a
+  // tight pool can be diversified aggressively, a pool with one clear winner
+  // cannot.
+  const maxScore = head.reduce((best, item) => Math.max(best, item.score), 0);
+  if (!(maxScore > 0)) return list;
+  const relevance = new Map(head.map((item) => [item.uid, item.score / maxScore]));
+
+  const signatures = new Map(head.map((item) => [item.uid, signatureOf(item.row)]));
+
+  const selected: RankedCandidate[] = [];
+  const remaining = [...head];
+  // Worst similarity against the rows already on screen.
+  const worstSimilarity = new Map<string, number>();
+
+  while (remaining.length) {
+    let bestIndex = 0;
+    let bestValue = -Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const candidate = remaining[i];
+      const value =
+        lambda * (relevance.get(candidate.uid) ?? 0) -
+        (1 - lambda) * (worstSimilarity.get(candidate.uid) ?? 0);
+      // Strictly greater: a tie keeps the earlier (higher-scoring) row.
+      if (value > bestValue) {
+        bestValue = value;
+        bestIndex = i;
+      }
+    }
+
+    const chosen = remaining.splice(bestIndex, 1)[0];
+    selected.push(chosen);
+
+    const chosenSignature = signatures.get(chosen.uid);
+    if (!chosenSignature) continue;
+    for (const candidate of remaining) {
+      const signature = signatures.get(candidate.uid);
+      if (!signature) continue;
+      const similarity = candidateSimilarity(chosenSignature, signature);
+      const current = worstSimilarity.get(candidate.uid) ?? 0;
+      if (similarity > current) worstSimilarity.set(candidate.uid, similarity);
+    }
+  }
+
+  return [...selected, ...tail];
+}
+
+// -------------------------------------------------------------------------
 // Public entry point.
 // -------------------------------------------------------------------------
 
@@ -419,11 +575,16 @@ export function rankCandidates(input: RankInput): RankedCandidate[] {
   const pinnedList = byScore.filter((c) => c.pinned !== null);
   const rest = byScore.filter((c) => c.pinned === null);
 
+  // Diversity re-ranking, but only once the model actually has evidence. With
+  // α = 0 the deck is the old ordering, exactly, and rearranging it would be
+  // an opinion no swipe has ever supported.
+  const diversified = alpha > 0 ? diversifyRanked(rest) : rest;
+
   // Boosted profiles then get reserved slots inside the first six, taken in
   // rank order so the multiplier still decides which boost wins.
-  const boostedPool = rest.filter((c) => c.boosted).slice(0, BOOST_MAX_SLOTS);
+  const boostedPool = diversified.filter((c) => c.boosted).slice(0, BOOST_MAX_SLOTS);
   const boostedUids = new Set(boostedPool.map((c) => c.uid));
-  const ordinary = rest.filter((c) => !boostedUids.has(c.uid));
+  const ordinary = diversified.filter((c) => !boostedUids.has(c.uid));
 
   const out: RankedCandidate[] = [...pinnedList];
   let boostIndex = 0;

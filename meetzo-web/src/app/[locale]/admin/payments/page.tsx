@@ -57,13 +57,20 @@ export default function PaymentsPage() {
   const activeIsSubscription = activePlan?.type === "subscription";
 
   // Reset the refund form whenever another row is opened and prefill the
-  // amount with everything that is still refundable.
+  // amount with everything that is still refundable. The effect reads these
+  // three primitives rather than the `active` object, so it never closes over
+  // a stale row and it does not fire when an unrelated field of the row
+  // changes identity.
+  const activeId = active?.id;
+  const activeAmount = active?.amount ?? 0;
+  const activeRefundedAmount = active?.refundedAmount ?? 0;
+
   useEffect(() => {
     setRefundReason("");
     setRevokeMode("auto");
     setRevokeForce(false);
-    setRefundAmount(active && active.amount > 0 ? ((Math.max(0, active.amount - (active.refundedAmount ?? 0))) / 100).toFixed(2) : "");
-  }, [active?.id, active?.amount, active?.refundedAmount]);
+    setRefundAmount(activeAmount > 0 ? (Math.max(0, activeAmount - activeRefundedAmount) / 100).toFixed(2) : "");
+  }, [activeId, activeAmount, activeRefundedAmount]);
 
   useEffect(() => {
     const timer = setTimeout(() => { setApplied(search.trim()); setOffset(0); }, 350);
