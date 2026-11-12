@@ -27,7 +27,7 @@
     "audit:jsx": "node tools/jsx-literals.cjs",
     "audit:env": "node tools/env-drift.cjs",
     "lint": "npm run web:lint && npm run mobile:lint",
-    "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/locale-parity.cjs && node tools/check-urls.cjs",
+    "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/untranslated-copy.cjs --strict",
     "test:quota": "npm run server:build && node tools/quota-harness.mjs",
     "ops:scan-bots": "cd meetzo-web && node scripts/scan-bots.mjs",
     "ops:cleanup-bots": "cd meetzo-web && node scripts/cleanup-bots.mjs",
@@ -36,7 +36,7 @@
     "ops:vapid": "node meetzo-web/scripts/generate-vapid.mjs",
     "build:pages": "npm --prefix meetzo-web install && npm --prefix meetzo-web run build:static",
     "audit:deps": "node tools/deps-check.cjs",
-    "audit:copy": "node tools/untranslated-copy.cjs"
+    "audit:copy": "node tools/untranslated-copy.cjs --strict"
   },
   "optionalDependencies": {
     "@tailwindcss/oxide-linux-x64-gnu": "4.3.0",
