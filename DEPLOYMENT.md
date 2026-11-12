@@ -120,9 +120,37 @@ For the complete list (OTP email, web push, admin UIDs, Telegram bot), copy [`me
 deploy the export, not the SSR bundle:
 
 ```bash
-npm run web:build:static      # cross-env STATIC_EXPORT=true next build -> meetzo-web/out
-npx wrangler pages deploy meetzo-web/out --project-name <pages-project>
+bash tools/deploy-web.sh        # build + upload + deploy
 ```
+
+**The GitHub integration is not a deploy.** The Pages project is connected to
+`VelisArc/Meetzo` on `main`, and while that connection works it builds the
+site on every push. It is also the quietest failure in this runbook: when the
+Pages GitHub App is uninstalled, the repository is transferred, or a webhook
+expires, **nothing fails**. `git push` succeeds, the CI badges go green, and
+`meetzo.online` keeps serving the build from weeks ago. There is no error
+anywhere, because the deploy never started.
+
+So the deploy does not depend on that integration. `tools/deploy-web.sh`:
+
+1. builds the export that actually ships (`npm run build:static`, which runs
+   `eslint` first — a tree with a lint error never reaches the deploy),
+2. checks that the export still holds 200+ pages across the locale roots,
+3. uploads it to the deploy host,
+4. runs `wrangler pages deploy` there, and
+5. prints the deployment it made.
+
+The build and the upload are deliberately on different hosts. A Pages static
+export needs about 2 GB of RAM to build, which the API VM does not have; and
+a single large upload from a workstation can stall on a filtered network and
+time out the Pages API — which is what happened here, 1,500 files in and then
+nothing. Building on the workstation and uploading from the VM keeps both
+steps on a host that can do them.
+
+The Cloudflare token is copied to the host once, mode 600, at
+`/opt/meetzo/webdeploy/.cf-token`, and reused from there. The script also
+accepts `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment,
+and `SSH_KEY` / `SSH_TARGET` for the host.
 
 Pages project settings, if you use the Git integration instead of deploying from
 a terminal:
@@ -143,7 +171,10 @@ happened" while production quietly stays weeks behind. Two cases found here:
 `output: "export"` forbids, and the old CI ran the SSR build — green pipeline,
 dead deploy. `.github/workflows/web-ci.yml` now runs `build:static` and asserts
 that `out/` holds 200+ HTML pages plus the expected locale roots, so a
-prerender error fails the pipeline instead of the deploy.
+prerender error fails the pipeline instead of the deploy. The same build is
+also the production build, and `npm run build:static` runs `eslint
+--max-warnings=0` before it, so a broken lint fails the pipeline *and* the
+deploy.
 
 ## Step 4: Verification checklist
 
