@@ -4,6 +4,100 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### Every product string is finally translated, and cannot drift back
+
+Nineteen of the twenty locales were showing the **English** sentence for 81
+product strings — the password screen, the account-deletion flow, the appeal
+form, the "report this message" prompt, the export and location errors, the
+referral and verification settings. A Hindi or a Tamil member who mistyped
+their new password was told *"New passwords do not match."* in English.
+
+The tooling never said a word about it, and that is the point. A **missing**
+key breaks the build, so `check-t-keys.cjs` catches it. A key that *exists*
+but holds the English text renders perfectly, ships every green audit, and
+shows an English document. `untranslated-copy.cjs` was written to find exactly
+that, and it had been reporting 4,730 hits for a long time.
+
+`tools/localize-product-strings.cjs` holds the translations and applies them
+to both clients. Two rules keep it honest:
+
+- it refuses to overwrite a translation that already exists, so a locale that
+  was already translated is never flattened back to English;
+- it checks that every ICU placeholder survives the translation, because
+  next-intl throws when a translated message names a placeholder the caller
+  does not supply, and renders `{count}` in the UI when one goes missing.
+
+**4,730 → 0** untranslated product strings, across 19 locales and both
+clients. The legal pages (guidelines, cookies, data deletion, refund policy)
+are deliberately *not* in that list: they are documents somebody has to stand
+behind in that language, so they are now reported separately rather than
+counted as a bug — a machine translation of a refund policy is worse than an
+honest English one.
+
+`untranslated-copy.cjs --strict` now runs inside `npm run audit`, which the
+pipeline already runs, so a product string that falls back to English fails
+CI instead of shipping.
+
+### The deck stops showing one person thirty times
+
+A pool of thirty profiles with the same city, the same age and the same three
+interests scores thirty near-identical cards. The user reads that as *one
+profile shown thirty times*, which is the fastest way to make a deck feel
+broken — and the ranker, which answers "how likely is this to work out", said
+nothing at all about whether the **next** card is a different person.
+
+The ranked list now goes through a Maximal Marginal Relevance pass before the
+boost slots are handed out. Each pick maximises
+
+```
+MMR(c) = λ · relevance(c) − (1 − λ) · max similarity(c, already picked)
+```
+
+`λ = 0.75`, so relevance still wins: the diversity term can only overturn a
+relevance gap of about a third of the pool's own spread, and a clearly better
+profile is never displaced by a clone of the card above it. The similarity
+term is the **worst** match against the cards already on screen, not the
+average — one card that is a near-copy of something above it is enough to make
+the next one feel repetitive. Interest overlap carries it (0.45), then age
+(0.20), city (0.20) and lifestyle agreement (0.15).
+
+Three properties it keeps, each of them pinned by a test:
+
+- **It never runs without evidence.** At `α = 0` the pool has no signal and the
+  deck is the old ordering, exactly; re-ranking that would be an opinion
+  nobody has expressed.
+- **It never moves a pinned like.** A like that is already on the record is a
+  product promise, not a preference.
+- **It is deterministic and bounded.** Ties keep their score order, so two
+  identical calls produce the same list and pagination stays consistent. Only
+  the first 60 rows are re-ranked, and the tail keeps its score order — the
+  deck is rebuilt on every load, so the pass cannot be quadratic over the
+  whole pool.
+
+`npm run test:match-rank` grew from 29 checks to 36.
+
+### The web deploy no longer depends on the Pages GitHub App
+
+`meetzo.online` is served by Cloudflare Pages, and the Pages project is
+connected to this repository on `main` — while that connection works, a push
+builds the site. It is also the quietest failure in the runbook: when the
+Pages GitHub App is uninstalled, the repository is transferred, or a webhook
+expires, **nothing fails**. The push succeeds, the CI badges go green, and
+`meetzo.online` keeps serving the build from weeks ago. There is no error
+anywhere, because the deploy never started.
+
+`tools/deploy-web.sh` does not depend on that integration. It builds the
+export that actually ships, checks it still holds 200+ pages across the
+locale roots, uploads it, runs `wrangler pages deploy` and prints the
+deployment it made. The build and the upload are deliberately on different
+hosts: a Pages static export needs about 2 GB of RAM to build, which the API
+VM does not have, and one large upload from a workstation stalled on a
+filtered network and timed out the Pages API 1,500 files in.
+
+The same build is the CI build, and `npm run build:static` now runs
+`eslint --max-warnings=0` before it — so a broken lint fails the pipeline
+*and* the production deploy.
+
 ### The web lint toolchain works again, and the lint rules are now clean
 
 `meetzo-web` forced `minimatch` onto the whole dependency tree (`^11.0.5`),
