@@ -1412,7 +1412,7 @@
     "filterUnverified": "Unverified",
     "filterPremium": "Premium",
     "confirmTap": "Tap again to confirm",
-    "customEmailsPlaceholder": "Send to a new email (jo list me nahi hai) — comma separated, e.g. new@example.com",
+    "customEmailsPlaceholder": "Send to a new email (not on the list) — comma separated, e.g. new@example.com",
     "userDetail": "User report card",
     "profileDetails": "Profile details",
     "activityHistory": "Activity history",
