@@ -4,6 +4,16 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### PayU hosted checkout removed — Razorpay is the only web gateway
+
+The PayU integration (`POST /api/billing/payu/create-order`, `/payu/return`,
+`/payu/webhook`, the sandbox-vs-live warning at boot, the `payu_orders` write
+path, `payuSignature` helpers, the phone-number capture step on the premium
+page and the provider-selection modal) is gone. Razorpay (web + webhook) and
+RevenueCat (Play Store / App Store) remain and are unchanged. The `payu_orders`
+table and the `provider='payu'` ledger rows are kept, so historical PayU
+purchases still audit and refund correctly — the admin screens label them as
+PayU as before.
 ### Every product string is finally translated, and cannot drift back
 
 Nineteen of the twenty locales were showing the **English** sentence for 81

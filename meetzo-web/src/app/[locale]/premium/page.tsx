@@ -1,16 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2, Sparkles, MessageSquareHeart, Globe, CreditCard } from "lucide-react";
+import { Crown, Check, Heart, Eye, Shield, Zap, Flame, Star, ArrowRight, Loader2, Sparkles, MessageSquareHeart, Globe } from "lucide-react";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS, PLANS_BY_ID, isPremiumActive } from "@/lib/plans";
 import { getProfile } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
-import CountryPhoneInput from "@/components/CountryPhoneInput";
-import { DEFAULT_DIAL_COUNTRY, type CountryDial } from "@/lib/countryDialCodes";
 // Checkout funnel events → POST /api/events (the admin funnels group by `kind`).
 import { track } from "@/lib/track";
 
@@ -84,7 +82,6 @@ function loadRazorpayScript(): Promise<boolean> {
 
 export default function PremiumPage() {
   const router = useRouter();
-  const locale = useLocale();
   const t = useTranslations("premium");
   const tc = useTranslations("common");
   const { user, loading: authLoading } = useAuth();
@@ -103,38 +100,6 @@ export default function PremiumPage() {
   const [couponValidating, setCouponValidating] = useState(false);
   const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
   const [purchaseSuccessMsg, setPurchaseSuccessMsg] = useState<string | null>(null);
-  const [payuEnabled, setPayuEnabled] = useState(false);
-  const [checkoutChoice, setCheckoutChoice] = useState<{ planId: string; isPack: boolean } | null>(null);
-  const [paymentProvider, setPaymentProvider] = useState<"razorpay" | "payu">("razorpay");
-  const [payuPhone, setPayuPhone] = useState("");
-  const [payuCountry, setPayuCountry] = useState<CountryDial>(DEFAULT_DIAL_COUNTRY);
-  const [payuPhoneError, setPayuPhoneError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch(getApiUrl("/api/billing/providers"), { credentials: "include" })
-      .then((response) => response.ok ? response.json() : null)
-      .then((providers) => { if (active) setPayuEnabled(providers?.payu === true); })
-      .catch(() => { if (active) setPayuEnabled(false); });
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!user || typeof window === "undefined") return;
-    const result = new URLSearchParams(window.location.search).get("payu");
-    if (!result) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("payu");
-    window.history.replaceState({}, "", url.toString());
-    if (result === "success") {
-      setPurchaseSuccessMsg("Payment confirmed. Your Meetzo purchase is active.");
-      void getProfile(user.uid, true).then((fresh) => { if (fresh) setProfile(fresh); }).catch(() => {});
-    } else if (result === "failed") {
-      setCheckoutError("PayU could not complete the payment. You can safely try again.");
-    } else {
-      setCheckoutError("Payment status is still being confirmed. Refresh your profile shortly before retrying.");
-    }
-  }, [user, setProfile]);
 
   useEffect(() => {
     setIsBoostActive(!!(
@@ -235,54 +200,6 @@ export default function PremiumPage() {
       console.error(err);
       setCheckoutError(err instanceof Error ? err.message : t("paymentFailed"));
       setProcessing(false);
-    }
-  };
-
-  const handlePayUCheckout = async (planId: string, isPack = false, phone: string) => {
-    if (!user) return;
-    if (isPack) setPurchasingPackId(planId);
-    else setProcessing(true);
-    setCheckoutError(null);
-    setPurchaseSuccessMsg(null);
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch(getApiUrl("/api/billing/payu/create-order"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        credentials: "include",
-        body: JSON.stringify({
-          planId,
-          locale,
-          phone,
-          couponCode: !isPack && discountPercent ? couponCode.trim() : undefined,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.action || !data.fields || typeof data.fields !== "object") {
-        throw new Error(data.error || "PayU checkout could not be started.");
-      }
-      const action = new URL(data.action);
-      if (action.protocol !== "https:" || !["test.payu.in", "secure.payu.in"].includes(action.hostname) || action.pathname !== "/_payment") {
-        throw new Error("PayU returned an unexpected checkout address.");
-      }
-      track("checkout_started", { kind: isPack ? "pack" : "plan", planId, provider: "payu" });
-      const form = document.createElement("form");
-      form.method = "POST";
-      form.action = action.toString();
-      form.style.display = "none";
-      for (const [name, value] of Object.entries(data.fields as Record<string, unknown>)) {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = name;
-        input.value = String(value ?? "");
-        form.appendChild(input);
-      }
-      document.body.appendChild(form);
-      form.submit();
-    } catch (error) {
-      setCheckoutError(error instanceof Error ? error.message : "PayU checkout could not be started.");
-      if (isPack) setPurchasingPackId(null);
-      else setProcessing(false);
     }
   };
 
@@ -401,35 +318,6 @@ export default function PremiumPage() {
       console.error(err);
       setCheckoutError(err instanceof Error ? err.message : t("paymentFailed"));
       setPurchasingPackId(null);
-    }
-  };
-
-  const openPaymentChoice = (planId: string, isPack = false) => {
-    setCheckoutError(null);
-    setPayuPhoneError(null);
-    setPaymentProvider("razorpay");
-    setCheckoutChoice({ planId, isPack });
-  };
-
-  const continueWithPaymentProvider = () => {
-    if (!checkoutChoice) return;
-    const national = payuPhone.replace(/\D/g, "");
-    // PayU wants one phone string: dial code + national number. The backend
-    // accepts 7–15 digits (E.164's upper bound), so short national numbers
-    // from smaller countries are not rejected as "invalid Indian mobile".
-    const phone = `${payuCountry.dialCode}${national}`;
-    if (paymentProvider === "payu" && (national.length < 4 || phone.length < 7 || phone.length > 15)) {
-      setPayuPhoneError(`Enter a valid mobile number for ${payuCountry.name} (+${payuCountry.dialCode}).`);
-      return;
-    }
-    const { planId, isPack } = checkoutChoice;
-    setCheckoutChoice(null);
-    if (paymentProvider === "payu") {
-      void handlePayUCheckout(planId, isPack, phone);
-    } else if (isPack) {
-      void handleBuyPack(planId);
-    } else {
-      void handleSubscribe();
     }
   };
 
@@ -611,7 +499,7 @@ export default function PremiumPage() {
                   <p className="text-[10px] text-primary-muted mt-0.5">{pack.price} {t(pack.periodKey)}</p>
                 </div>
                 <button
-                  onClick={() => openPaymentChoice(pack.id, true)}
+                  onClick={() => void handleBuyPack(pack.id)}
                   disabled={purchasingPackId === pack.id}
                   className="px-3.5 py-1.5 text-xs font-bold text-primary bg-primary/5 hover:bg-primary/10 rounded-xl transition-all disabled:opacity-50 shrink-0 flex items-center gap-1 cursor-pointer"
                 >
@@ -651,7 +539,7 @@ export default function PremiumPage() {
 
         {/* CTA Button */}
         <button
-          onClick={() => openPaymentChoice(selectedPlan)}
+          onClick={() => void handleSubscribe()}
           disabled={processing}
           className="w-full py-4 text-sm font-semibold text-white uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2 rounded-xl shadow-lg shadow-amber-500/25 cursor-pointer"
         >
@@ -671,7 +559,7 @@ export default function PremiumPage() {
         </button>
 
         <p className="mt-3 text-center text-xs text-primary-muted">
-          {t("securePayment")} {payuEnabled ? "Choose Razorpay or PayU at checkout." : "Razorpay secure checkout."}
+          {t("securePayment")} Razorpay secure checkout.
         </p>
 
         {/* Feature Comparison Matrix */}
@@ -768,74 +656,6 @@ export default function PremiumPage() {
         </div>
       </div>
 
-      {checkoutChoice && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4"
-          onMouseDown={(event) => { if (event.target === event.currentTarget) setCheckoutChoice(null); }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="payment-choice-title"
-            className="w-full max-w-md rounded-2xl border border-primary/10 bg-white p-5 shadow-2xl"
-          >
-            <div className="mb-5 flex items-start justify-between gap-4">
-              <div>
-                <h2 id="payment-choice-title" className="text-lg font-bold text-primary">Choose payment method</h2>
-                <p className="mt-1 text-sm text-primary-muted">Select how you want to pay securely.</p>
-              </div>
-              <button type="button" onClick={() => setCheckoutChoice(null)} aria-label="Close payment selection" className="rounded-lg px-2 py-1 text-primary-muted hover:bg-primary/5">✕</button>
-            </div>
-            <div className="space-y-2">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={paymentProvider === "razorpay"}
-                onClick={() => setPaymentProvider("razorpay")}
-                className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition-colors ${paymentProvider === "razorpay" ? "border-primary bg-primary/5" : "border-slate-200 hover:border-primary/30"}`}
-              >
-                <span><span className="block text-sm font-semibold text-primary">Razorpay</span><span className="mt-0.5 block text-xs text-primary-muted">Cards, UPI, net banking and wallets</span></span>
-                <span className={`grid h-5 w-5 place-items-center rounded-full border ${paymentProvider === "razorpay" ? "border-primary" : "border-slate-300"}`}>{paymentProvider === "razorpay" && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}</span>
-              </button>
-              {payuEnabled && (
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={paymentProvider === "payu"}
-                  onClick={() => setPaymentProvider("payu")}
-                  className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition-colors ${paymentProvider === "payu" ? "border-primary bg-primary/5" : "border-slate-200 hover:border-primary/30"}`}
-                >
-                  <span><span className="block text-sm font-semibold text-primary">PayU</span><span className="mt-0.5 block text-xs text-primary-muted">Cards, UPI, net banking and more</span></span>
-                  <span className={`grid h-5 w-5 place-items-center rounded-full border ${paymentProvider === "payu" ? "border-primary" : "border-slate-300"}`}>{paymentProvider === "payu" && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}</span>
-                </button>
-              )}
-            </div>
-            {payuEnabled && paymentProvider === "payu" && (
-              <div className="mt-4">
-                <label htmlFor="payu-phone" className="mb-1.5 block text-sm font-semibold text-primary">Mobile number <span className="font-normal text-primary-muted">(required by PayU)</span></label>
-                <CountryPhoneInput
-                  id="payu-phone"
-                  country={payuCountry}
-                  nationalNumber={payuPhone}
-                  onCountryChange={(next) => { setPayuCountry(next); setPayuPhoneError(null); }}
-                  onNationalNumberChange={(digits) => { setPayuPhone(digits); setPayuPhoneError(null); }}
-                  error={payuPhoneError}
-                />
-                <p id={payuPhoneError ? "payu-phone-error" : "payu-phone-help"} className={`mt-1.5 text-xs ${payuPhoneError ? "text-rose-600" : "text-primary-muted"}`}>
-                  {payuPhoneError || "Select your country and enter the number registered with your bank. Sent securely to PayU for this payment only."}
-                </p>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={continueWithPaymentProvider}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary/90"
-            >
-              <CreditCard size={16} /> Continue to payment
-            </button>
-          </section>
-        </div>
-      )}
     </div>
   );
 }

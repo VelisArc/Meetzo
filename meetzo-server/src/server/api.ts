@@ -2699,7 +2699,6 @@ export async function handleAdminAnalytics(c: AppContext): Promise<Response> {
       { id: "chat", name: "Chat WebSocket", detail: "ws server", connected: true },
       { id: "resend", name: "Resend email", detail: process.env.RESEND_FROM || "not configured", connected: Boolean(process.env.RESEND_API_KEY) },
       { id: "razorpay", name: "Razorpay", detail: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "not configured", connected: Boolean(process.env.RAZORPAY_KEY_SECRET) },
-      { id: "payu", name: "PayU Hosted Checkout", detail: process.env.PAYU_MERCHANT_KEY ? `${process.env.PAYU_ENV || "test"} mode` : "not configured", connected: Boolean(process.env.PAYU_MERCHANT_KEY && process.env.PAYU_MERCHANT_SALT) },
       { id: "push", name: "Web Push", detail: process.env.VAPID_SUBJECT || "browser notifications", connected: Boolean(process.env.WEB_PUSH_PRIVATE_KEY) },
     ],
   }, 200, corsHeaders(origin));
@@ -3960,8 +3959,6 @@ export async function handleAdminIntegrations(c: AppContext): Promise<Response> 
     { id: "resend", name: "Resend (email / OTP)", connected: Boolean(process.env.RESEND_API_KEY), detail: process.env.RESEND_FROM || "not configured" },
     { id: "razorpay", name: "Razorpay payments", connected: Boolean(process.env.RAZORPAY_KEY_SECRET && process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID), detail: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "not configured" },
     { id: "razorpay_webhook", name: "Razorpay webhook", connected: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET), detail: "server-side payment verification" },
-    { id: "payu", name: "PayU Hosted Checkout", connected: Boolean(process.env.PAYU_MERCHANT_KEY && process.env.PAYU_MERCHANT_SALT), detail: `${(process.env.PAYU_ENV || "test").toLowerCase()} mode` },
-    { id: "payu_webhook", name: "PayU payment notifications", connected: Boolean(process.env.PAYU_MERCHANT_KEY && process.env.PAYU_MERCHANT_SALT), detail: "signed callbacks + server-side verification" },
     { id: "revenuecat", name: "RevenueCat webhook", connected: Boolean(process.env.REVENUECAT_WEBHOOK_SECRET), detail: "Play Store / App Store billing" },
     { id: "telegram_webhook", name: "Telegram webhook", connected: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET), detail: "bot updates" },
     { id: "push", name: "Web Push (VAPID)", connected: Boolean(process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY && process.env.WEB_PUSH_PRIVATE_KEY), detail: process.env.VAPID_SUBJECT || "browser notifications" },

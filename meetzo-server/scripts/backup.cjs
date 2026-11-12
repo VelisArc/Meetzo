@@ -174,7 +174,7 @@ function snapshotPhotos(stamp) {
 
 /**
  * The environment file is as much a part of a restorable deployment as the
- * database: without JWT_SECRET/OTP_SECRET/PAYU_* the API refuses to boot or
+ * database: without JWT_SECRET/OTP_SECRET/RAZORPAY_* the API refuses to boot or
  * silently loses payment and email delivery. It is copied 0600 into the same
  * protected directory and recorded in the manifest so a rebuild can prove it
  * has the exact file the backup was taken with.

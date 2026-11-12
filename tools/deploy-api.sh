@@ -175,12 +175,6 @@ say "applying migrations"
 say "token verifier self-test"
 (cd "$SERVER_DIR" && npm run --silent test:google-token | tail -3)
 
-# PayU checkout is rejected by the gateway when the request hash is off by one
-# field, and a captured payment is never fulfilled when the reverse hash is.
-# Both helpers are pure, so failing here is cheaper than failing at the till.
-say "payment signature self-test"
-(cd "$SERVER_DIR" && npm run --silent test:payu | tail -3)
-
 # ---------------------------------------------------------------- 5. the swap
 say "restarting $SERVICE"
 sudo systemctl restart "$SERVICE"

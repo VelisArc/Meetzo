@@ -23,7 +23,6 @@
     "check:backup": "node scripts/check-backup.cjs",
     "stats:recompute": "tsx scripts/recompute-stats.ts",
     "test:match-rank": "tsx scripts/test-match-rank.ts",
-    "test:payu": "tsx scripts/test-payu-signature.ts",
     "test:observe": "tsx scripts/test-observe.ts"
   },
   "dependencies": {

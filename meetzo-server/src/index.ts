@@ -129,15 +129,10 @@ app.get("/internal/config", async (c) => {
     channels: {
       resendEmail: Boolean(process.env.RESEND_API_KEY),
       razorpay: Boolean(process.env.RAZORPAY_KEY_SECRET),
-      payu: Boolean(process.env.PAYU_MERCHANT_KEY && process.env.PAYU_MERCHANT_SALT),
       webPush: Boolean(process.env.WEB_PUSH_PRIVATE_KEY && process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY),
       telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN),
       admins: (process.env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean).length,
     },
-    // "test" is the default, so an unset value is not "live". Expose it next
-    // to the channel flags: a healthy /api/health says nothing about whether
-    // the gateway can actually take money.
-    payuMode: (process.env.PAYU_ENV || "test").trim().toLowerCase(),
     migrationsApplied: pendingMigrations === null ? null : pendingMigrations.length === 0,
     pendingMigrations: pendingMigrations ? pendingMigrations.slice(0, 10) : null,
     migrationCheckError,
@@ -167,9 +162,6 @@ const PUBLIC_API_PATHS = new Set([
   // Razorpay calls the webhook server-to-server (verified by signature only)
   // and coupon validation is safe to expose without a session.
   "/api/billing/webhook",
-  // PayU posts signed transaction results to these server-side endpoints.
-  "/api/billing/payu/return",
-  "/api/billing/payu/webhook",
   // RevenueCat posts store events server-to-server, authenticated by the
   // HMAC in X-RevenueCat-Webhook-Signature — there is no user session here.
   "/api/billing/revenuecat/webhook",
@@ -309,18 +301,6 @@ async function start(): Promise<void> {
     } else {
       console.error("[config] RESEND_API_KEY missing — email OTP sign-in will be unavailable.");
     }
-  }
-
-  // A sandbox checkout in production looks healthy until a customer tries to
-  // pay. PayU's test mode accepts its test cards, but the test UPI QR is a
-  // sandbox artefact that real UPI apps reject ("couldn't verify UPI ID"), so
-  // no real money can be collected. Say so at boot instead of learning it from
-  // a support screenshot.
-  const payuEnv = (process.env.PAYU_ENV || "test").trim().toLowerCase();
-  if (isProduction && payuEnv !== "live" && process.env.PAYU_MERCHANT_KEY) {
-    console.warn(
-      `[config] PAYU_ENV=${payuEnv}: PayU checkout is SANDBOXED — real UPI/card payments will not be collected. Install the live key/salt and set PAYU_ENV=live to go live.`,
-    );
   }
 
   // Ensure data directories

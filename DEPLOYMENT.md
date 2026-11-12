@@ -508,46 +508,21 @@ control only exists on Play's own page — the app must not build its own.
 both need a registered business, extra declarations and the billing-choice API,
 and neither is required to sell subscriptions through Play.
 
-## Step 8: PayU Hosted Checkout (web UPI/cards)
+## Step 8: Payments — Razorpay, done (PayU removed)
 
-`meetzo-server` starts a PayU hosted checkout from
-`POST /api/billing/payu/create-order` and fulfils it from
-`POST /api/billing/payu/return` and `POST /api/billing/payu/webhook`. The mode
-is controlled by three variables in `meetzo-server/.env`:
+PayU hosted checkout was removed on 2026-11-12. The web and mobile clients
+checkout through **Razorpay** (web + webhook at `POST /api/billing/webhook`)
+and **RevenueCat** (Play Store / App Store billing). There is no other
+web gateway.
 
-```env
-PAYU_MERCHANT_KEY=...      # from PayU Dashboard → the same mode as PAYU_ENV
-PAYU_MERCHANT_SALT=...
-PAYU_ENV=test              # test | live
-```
+Historical purchases made over PayU are preserved: `payu_orders` and the
+`provider='payu'` rows in `payments` remain in the ledger so refunds and
+auditing of old transactions still work, and the admin screens still label
+them as PayU.
 
-**Test mode cannot collect real money.** PayU's sandbox accepts its own test
-cards (`5123456789012346`, `05/30`, CVV `123`, OTP `123456`), but the UPI QR it
-renders is a sandbox artifact (`Payutest@hdfcbank`) that a real UPI app rejects
-with *"Couldn't verify UPI ID"*. Test UPI is only meant to work with the VPA
-`anything@payu` or `9999999999@payu.in`. A green `/api/health` and a valid
-request hash therefore prove nothing about whether customers can pay: check
-`payuMode` in `/internal/config` (or the boot log, which warns while production
-is sandboxed) before announcing that payments are live.
-
-To go live:
-
-1. Finish PayU KYC and switch the dashboard from **Test Mode** to **Live**.
-2. Copy the **live** Merchant Key and Salt (test keys are a different pair).
-3. Set both in `meetzo-server/.env` and change `PAYU_ENV=live`.
-4. In the PayU dashboard, set the webhook URL to
-   `https://api.meetzo.online/api/billing/payu/webhook`. The browser return can
-   be lost (closed tab, gateway redirect error); the webhook is what guarantees
-   fulfilment, and `payment_fulfillments` makes it idempotent.
-5. `sudo systemctl restart meetzo.service`, then confirm
-   `/internal/config` reports `"payuMode":"live"` and checkout opens
-   `secure.payu.in` instead of `apitest.payu.in`.
-6. Make one small real payment (and refund it) before inviting customers.
-
-The `payu_orders` table keeps one row per attempt. `status='pending'` means the
-callback never arrived; `POST /api/billing/payu/webhook` with the same fields
-retries fulfilment. PayU's merchant API (`verify_payment`) is the source of
-truth — the return handler always re-verifies instead of trusting the form.
+The Razorpay flow is unchanged: create-order → checkout.js → verify-payment
++ the signature-verified webhook; fulfilment is idempotent per payment and
+recorded in `payment_fulfillments`.
 
 ## Backups, restore drill and monitoring
 
