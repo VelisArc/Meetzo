@@ -64,6 +64,16 @@ jobs:
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
 
+      # Lint was never part of this pipeline, so a broken ESLint install went
+      # unnoticed: the `minimatch` override that patched a DoS advisory also
+      # removed the default export that @eslint/eslintrc imports, and
+      # `eslint` refused to start at all. Nothing failed, because nothing ran
+      # it. It runs here now, with the same zero-warning bar the repo uses
+      # locally, so a dead or noisy linter fails the build instead of the
+      # next person.
+      - name: Lint
+        run: npm run lint -- --max-warnings=0
+
       - name: Type check
         run: npm run typecheck
 
@@ -111,6 +121,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
+
+      - name: Lint
+        run: npm run lint -- --max-warnings=0
 
       - name: Type check
         run: npm run typecheck
