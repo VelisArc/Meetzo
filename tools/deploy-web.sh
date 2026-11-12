@@ -96,8 +96,29 @@ remote 'command -v node >/dev/null && command -v npm >/dev/null' \
 say "packaging the export"
 ARCHIVE="$(mktemp -t meetzo-web-XXXXXX.tar.gz)"
 tar -czf "$ARCHIVE" -C "$(dirname "$OUT_DIR")" "$(basename "$OUT_DIR")"
+ARCHIVE_SHA="$(sha256sum "$ARCHIVE" | cut -d' ' -f1)"
+
 say "uploading to $SSH_TARGET:$REMOTE_DIR"
-scp "${SSH_OPTS[@]}" "$ARCHIVE" "$SSH_TARGET:$REMOTE_DIR/web-out.tar.gz" || die "upload failed"
+# The archive is 40-50 MB and a single scp of it can come back truncated
+# without an error: the remote then fails to untar it with "invalid
+# compressed data", long after the upload looked fine. So the checksum is
+# compared on both sides and the upload is retried until it matches.
+uploaded=0
+for attempt in 1 2 3; do
+  if scp "${SSH_OPTS[@]}" "$ARCHIVE" "$SSH_TARGET:$REMOTE_DIR/web-out.tar.gz"; then
+    REMOTE_SHA="$(remote "sha256sum '$REMOTE_DIR/web-out.tar.gz' 2>/dev/null | cut -d' ' -f1" || true)"
+    if [ "$REMOTE_SHA" = "$ARCHIVE_SHA" ]; then
+      say "upload verified (sha256 ${ARCHIVE_SHA:0:12}…)"
+      uploaded=1
+      break
+    fi
+    say "upload checksum mismatch (got ${REMOTE_SHA:-none}), retrying"
+  else
+    say "upload failed, retrying"
+  fi
+  [ "$attempt" -lt 3 ] || die "the upload did not survive three attempts"
+done
+[ "$uploaded" = "1" ] || die "the upload could not be verified"
 rm -f "$ARCHIVE"
 
 # --------------------------------------------------- 4. the token, once
@@ -126,6 +147,9 @@ cat > "$REMOTE_SCRIPT" <<REMOTE
 #!/usr/bin/env bash
 set -euo pipefail
 cd '$REMOTE_DIR'
+echo '$ARCHIVE_SHA  web-out.tar.gz' | sha256sum -c - >/dev/null || {
+  echo 'the uploaded archive is corrupt' >&2; exit 1;
+}
 rm -rf out
 tar -xzf web-out.tar.gz
 if [ ! -x node_modules/.bin/wrangler ]; then
