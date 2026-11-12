@@ -18,6 +18,8 @@
     "dev": "next dev",
     "build": "cross-env NODE_OPTIONS=--max-old-space-size=4096 next build",
     "build:static": "node scripts/gen-seo-files.mjs && cross-env STATIC_EXPORT=true NODE_OPTIONS=--max-old-space-size=4096 next build",
+    "prebuild": "eslint --max-warnings=0",
+    "prebuild:static": "eslint --max-warnings=0",
     "typecheck": "node --max-old-space-size=2048 ./node_modules/typescript/bin/tsc --noEmit",
     "start": "next start",
     "lint": "eslint"
