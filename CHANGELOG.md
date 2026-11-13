@@ -4,6 +4,44 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### The unmatch label stops being thrown away with the match
+
+Unmatching deleted the match row, its participants and its messages — and with
+them the only signal that said *"this pair did not work out"*. The `likes` row
+survived on both sides, so a pair that ended in an unmatch was scored exactly
+like a pair whose conversation is still running, and `desirability` kept
+counting that like as evidence.
+
+MATCHING.md has been saying for a while that the unmatch rate is *"a stronger
+label than likes alone"*. The label did not exist.
+
+`unmatch_events` now keeps it — the pair and the timestamp, no message content,
+no reason, no profile data, so it folds into counters and can be dropped like
+the rest of `profile_stats`. `profile_stats` gains `inbound_unmatches`,
+`outbound_unmatches` and `retention_rate` (P(a match this person was part of
+survived), smoothed toward 0.5 like every other rate there.
+
+The ranker reads it with weight 0.8 in P(the candidate likes the viewer): a
+person who likes you and then unmatches you is a worse bet than a person who
+likes you. With no evidence the feature is silent, so a new profile is never
+treated as a bad bet. `test:match-rank` grows from 36 checks to 44.
+
+### The payment signature has a test again
+
+Removing the PayU hosted checkout took the only payment-signature test with
+it, and that left the Razorpay signature — the gate that decides whether a
+client's "I paid" claim is allowed to grant a plan — with **no coverage at
+all**. A regression there would take money without access, silently.
+
+`test:payment-signature` covers it: a genuine signature is accepted, and one
+made with the wrong secret, for another order, for another payment, or with
+the order and the payment swapped is rejected. The same for the webhook
+signature and a tampered body. It also asserts that the PayU routes do not
+come back, and that the routes that remain are exactly the six we expect.
+
+The deploy now runs the payment-signature and discovery-ranker self-tests
+before it restarts the API, next to the token verifier.
+
 ### PayU hosted checkout removed — Razorpay is the only web gateway
 
 The PayU integration (`POST /api/billing/payu/create-order`, `/payu/return`,
