@@ -94,16 +94,21 @@ remote 'command -v node >/dev/null && command -v npm >/dev/null' \
 
 # ------------------------------------------------------- 3. upload the export
 say "packaging the export"
+# The export is copied into a private staging directory first. A build that
+# runs while this one packs rewrites `out/` underneath the tar, and tar then
+# reports "file changed as we read it" for every page — which either ships a
+# half-written site or aborts the deploy. A snapshot cannot change under us.
+STAGE="$(mktemp -d -t meetzo-web-stage-XXXXXX)"
+cp -R "$OUT_DIR/." "$STAGE/"
 ARCHIVE="$(mktemp -t meetzo-web-XXXXXX.tar.gz)"
-tar -czf "$ARCHIVE" -C "$(dirname "$OUT_DIR")" "$(basename "$OUT_DIR")"
+tar -czf "$ARCHIVE" -C "$STAGE" "$(basename "$OUT_DIR")"
+rm -rf "$STAGE"
 
-# The archive is read at the same time as the export can be rewritten (another
-# build, or the export being regenerated underneath it), and tar reports that
-# as "file changed as we read it" while still exiting 0. So the archive is
-# listed and counted before it is trusted: a listing that fails, or a file
-# count that does not match the export, means the archive is not the export.
+# The archive is listed and counted before it is trusted: a listing that
+# fails, or a file count that does not match the export, means the archive is
+# not the export.
 if ! tar -tzf "$ARCHIVE" >/dev/null 2>&1; then
-  die "the archive did not read back cleanly — something rewrote the export while it was being packed"
+  die "the archive did not read back cleanly — the export changed while it was being packed"
 fi
 ARCHIVE_COUNT="$(tar -tzf "$ARCHIVE" 2>/dev/null | grep -c '/$' || true)"
 EXPORT_COUNT="$(find "$OUT_DIR" -type d | wc -l | tr -d ' ')"
