@@ -99,7 +99,7 @@ say "packaging the export"
 # reports "file changed as we read it" for every page — which either ships a
 # half-written site or aborts the deploy. A snapshot cannot change under us.
 STAGE="$(mktemp -d -t meetzo-web-stage-XXXXXX)"
-cp -R "$OUT_DIR/." "$STAGE/"
+cp -R "$OUT_DIR" "$STAGE/"
 ARCHIVE="$(mktemp -t meetzo-web-XXXXXX.tar.gz)"
 tar -czf "$ARCHIVE" -C "$STAGE" "$(basename "$OUT_DIR")"
 rm -rf "$STAGE"
