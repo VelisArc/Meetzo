@@ -38,10 +38,16 @@ export interface ProfileStats {
   matches: number;
   repliesSent: number;
   profileViews: number;
+  /** Times this person was unmatched by the other side. */
+  unmatchesReceived: number;
+  /** Times this person ended a match themselves. */
+  unmatchesSent: number;
   /** P(this person likes whoever they see) — generosity, not attractiveness. */
   likeRate: number;
   /** P(their like became a match) — how selective their picks turn out. */
   acceptRate: number;
+  /** P(a match they were part of survived) — do conversations stick. */
+  retentionRate: number;
   /** P(others like this person) — desirability, smoothed. */
   desirability: number;
   /** 0..4 quintile of desirability across the pool; 2 = no evidence yet. */

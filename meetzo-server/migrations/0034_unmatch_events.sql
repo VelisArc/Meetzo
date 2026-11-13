@@ -29,3 +29,6 @@ CREATE INDEX IF NOT EXISTS idx_unmatch_inbound ON unmatch_events (to_uid);
 -- Counters, not rates: the rates are smoothed in memory like every other one.
 ALTER TABLE profile_stats ADD COLUMN inbound_unmatches  INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE profile_stats ADD COLUMN outbound_unmatches INTEGER NOT NULL DEFAULT 0;
+-- P(a match they were part of survived). Stored so the ranker can read the
+-- table without recomputing it, like every other rate here.
+ALTER TABLE profile_stats ADD COLUMN retention_rate REAL NOT NULL DEFAULT 0.5;
