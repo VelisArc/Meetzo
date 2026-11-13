@@ -200,10 +200,78 @@ function parseFlags(value: string | null): string[] {
   }
 }
 
-function requestPlatform(c: AppContext): Platform {
+/**
+ * The origins a native app request can come from.
+ *
+ * iOS loads from `capacitor://localhost`, Android from `https://localhost`.
+ * The localhost development origins are here too, because the Capacitor app
+ * in development loads the dev server directly and the referral offer has to
+ * work there as well.
+ */
+const NATIVE_ORIGINS = new Set([
+  "capacitor://localhost",
+  "ionic://localhost",
+  "https://localhost",
+  "http://localhost",
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:3001",
+]);
+
+/**
+ * The native app origin of a request, or null when it did not come from one.
+ *
+ * A browser cannot choose its own Origin: the header is set by the browser
+ * to the page's real origin. That is what makes it worth trusting where a
+ * custom header is not.
+ */
+function nativeOriginOf(c: AppContext): string | null {
+  const origin = (c.req.header("origin") || "").trim().toLowerCase();
+  if (origin && NATIVE_ORIGINS.has(origin)) return origin;
+
+  // Some WebViews omit Origin on a request they consider same-site. The
+  // referer is the page they came from, and a page cannot forge its own
+  // referer either.
+  const referer = (c.req.header("referer") || "").trim().toLowerCase();
+  if (referer) {
+    try {
+      const parsed = new URL(referer);
+      const refererOrigin = parsed.origin.toLowerCase();
+      if (NATIVE_ORIGINS.has(refererOrigin)) return refererOrigin;
+    } catch {
+      /* not a URL */
+    }
+  }
+  return null;
+}
+
+/**
+ * Which platform a request came from.
+ *
+ * The platform used to be the `x-meetzo-platform` header and nothing else.
+ * That header is a *claim*: any browser can set it, the server's CORS
+ * allows it, and it decided two things — whether the referral programme
+ * answers at all, and whether an applied invite mints the Premium month the
+ * offer reserves for the app. A member could set the header from the website
+ * and take the reward the app-only rule exists to withhold, and the fraud
+ * ledger recorded "android" for it, so the evidence was corrupted too.
+ *
+ * The header still says which native platform it is; the origin is what
+ * corroborates that the request came from an app at all.
+ */
+export function requestPlatform(c: AppContext): Platform {
   const raw = (c.req.header("x-meetzo-platform") || "").trim().toLowerCase();
-  if (raw === "android" || raw === "ios") return raw;
-  return "web";
+  if (raw !== "android" && raw !== "ios") return "web";
+  if (!nativeOriginOf(c)) {
+    console.warn(
+      "[referral] a platform claim with no native origin - treating it as web:",
+      raw,
+      c.req.header("origin") || "(no origin)",
+    );
+    return "web";
+  }
+  return raw;
 }
 
 function requestDeviceId(c: AppContext): string | null {

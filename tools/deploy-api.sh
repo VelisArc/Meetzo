@@ -188,6 +188,13 @@ say "payment surface self-test"
 say "discovery ranker self-test"
 (cd "$SERVER_DIR" && npm run --silent test:match-rank | tail -3)
 
+# The referral offer is app-only: only an invite applied from the app mints
+# the Premium month. That decision is a request header, and a browser can set
+# a header - so the gate also checks the request's origin, which it cannot.
+# A wrong gate here gives away the product for free.
+say "referral platform self-test"
+(cd "$SERVER_DIR" && npm run --silent test:referral | tail -3)
+
 # ---------------------------------------------------------------- 5. the swap
 say "restarting $SERVICE"
 sudo systemctl restart "$SERVICE"

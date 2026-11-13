@@ -25,6 +25,7 @@
     "test:match-rank": "tsx scripts/test-match-rank.ts",
     "test:observe": "tsx scripts/test-observe.ts",
     "test:payment-surface": "tsx scripts/test-payment-surface.ts",
+    "test:referral": "tsx scripts/test-referral-platform.ts",
     "test:payu": "npm run test:payment-surface"
   },
   "dependencies": {
