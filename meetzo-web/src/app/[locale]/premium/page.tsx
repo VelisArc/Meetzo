@@ -601,49 +601,49 @@ export default function PremiumPage() {
         {/* Feature Comparison Matrix */}
         <div className="mt-12 p-6 bg-white border border-primary/10 rounded-3xl shadow-xs">
           <div className="text-center mb-6">
-            <h3 className="text-lg font-bold text-primary">Compare All Membership Tiers</h3>
-            <p className="text-xs text-primary-muted mt-1">Choose the exact level of power that suits your dating journey</p>
+            <h3 className="text-lg font-bold text-primary">{t("compareTiers")}</h3>
+            <p className="text-xs text-primary-muted mt-1">{t("compareTiersSub")}</p>
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
                 <tr className="border-b border-gray-100">
-                  <th className="py-3 px-3 font-semibold text-primary">Feature</th>
-                  <th className="py-3 px-2 text-center text-gray-500">Free</th>
+                  <th className="py-3 px-3 font-semibold text-primary">{t("colFeature")}</th>
+                  <th className="py-3 px-2 text-center text-gray-500">{t("colFree")}</th>
                   <th className="py-3 px-2 text-center text-primary font-bold bg-amber-50/50 rounded-t-xl">Premium ⭐</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 <tr>
-                  <td className="py-3 px-3 font-medium text-primary">Daily Swipe Likes</td>
+                  <td className="py-3 px-3 font-medium text-primary">{t("dailyLikes")}</td>
                   <td className="py-3 px-2 text-center text-gray-500">10 / day</td>
-                  <td className="py-3 px-2 text-center text-amber-600 font-bold bg-amber-50/50">Unlimited 🔥</td>
+                  <td className="py-3 px-2 text-center text-amber-600 font-bold bg-amber-50/50">{t("unlimited")}</td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-medium text-primary">See Who Likes You</td>
-                  <td className="py-3 px-2 text-center text-gray-400">Blurred</td>
-                  <td className="py-3 px-2 text-center text-emerald-600 font-bold bg-amber-50/50">✓ Full Access HD</td>
+                  <td className="py-3 px-3 font-medium text-primary">{t("seeWhoLikesRow")}</td>
+                  <td className="py-3 px-2 text-center text-gray-400">{t("blurred")}</td>
+                  <td className="py-3 px-2 text-center text-emerald-600 font-bold bg-amber-50/50">{t("fullAccess")}</td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-medium text-primary">Super Likes (Premium)</td>
-                  <td className="py-3 px-2 text-center text-gray-400">✕ Not included</td>
+                  <td className="py-3 px-3 font-medium text-primary">{t("superLikesPremium")}</td>
+                  <td className="py-3 px-2 text-center text-gray-400">{t("notIncluded")}</td>
                   <td className="py-3 px-2 text-center text-amber-600 font-bold bg-amber-50/50">5 / Week ⭐</td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-medium text-primary">Global Passport (Worldwide Match)</td>
-                  <td className="py-3 px-2 text-center text-gray-400">Local Only</td>
-                  <td className="py-3 px-2 text-center text-emerald-600 font-bold bg-amber-50/50">✓ Any Country 🌍</td>
+                  <td className="py-3 px-3 font-medium text-primary">{t("passport")}</td>
+                  <td className="py-3 px-2 text-center text-gray-400">{t("localOnly")}</td>
+                  <td className="py-3 px-2 text-center text-emerald-600 font-bold bg-amber-50/50">{t("anyCountry")}</td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-medium text-primary">Priority Profile Boosts</td>
+                  <td className="py-3 px-3 font-medium text-primary">{t("boostsRow")}</td>
                   <td className="py-3 px-2 text-center text-gray-400">✕</td>
-                  <td className="py-3 px-2 text-center text-amber-600 font-bold bg-amber-50/50">✓ Included 🚀</td>
+                  <td className="py-3 px-2 text-center text-amber-600 font-bold bg-amber-50/50">{t("included")} 🚀</td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-medium text-primary">Incognito & Read Receipts</td>
+                  <td className="py-3 px-3 font-medium text-primary">{t("incognitoRow")}</td>
                   <td className="py-3 px-2 text-center text-gray-400">✕</td>
-                  <td className="py-3 px-2 text-center text-emerald-600 font-bold bg-amber-50/50 rounded-b-xl">✓ Included 🕶️</td>
+                  <td className="py-3 px-2 text-center text-emerald-600 font-bold bg-amber-50/50 rounded-b-xl">{t("included")} 🕶️</td>
                 </tr>
               </tbody>
             </table>
@@ -652,25 +652,25 @@ export default function PremiumPage() {
 
         {/* FAQ Accordion */}
         <div className="mt-8 space-y-3">
-          <h3 className="text-base font-bold text-primary mb-4 text-center">Frequently Asked Questions</h3>
+          <h3 className="text-base font-bold text-primary mb-4 text-center">{t("faqTitle")}</h3>
 
           <details className="p-4 bg-white border border-primary/10 rounded-2xl group cursor-pointer">
             <summary className="text-xs font-bold text-primary list-none flex items-center justify-between">
-              <span>Can I cancel my subscription anytime?</span>
+              <span>{t("faqCancelQ")}</span>
               <span className="text-primary-muted group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <p className="text-xs text-primary-muted mt-2.5 leading-relaxed">
-              Manage your Premium access from your profile. If a recurring mandate is active, cancel it with the payment provider that created it.
+              {t("faqCancelA")}
             </p>
           </details>
 
           <details className="p-4 bg-white border border-primary/10 rounded-2xl group cursor-pointer">
             <summary className="text-xs font-bold text-primary list-none flex items-center justify-between">
-              <span>Is my billing statement confidential?</span>
+              <span>{t("faqBillingQ")}</span>
               <span className="text-primary-muted group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <p className="text-xs text-primary-muted mt-2.5 leading-relaxed">
-              Yes, transactions are billed discreetly under our secure merchant name with end-to-end 256-bit encryption.
+              {t("faqBillingA")}
             </p>
           </details>
         </div>
@@ -679,15 +679,15 @@ export default function PremiumPage() {
         <div className="mt-10 py-6 border-t border-gray-100 flex items-center justify-center gap-6 text-center text-primary-muted flex-wrap">
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Shield size={16} className="text-emerald-500" />
-            <span>256-Bit SSL Encrypted</span>
+            <span>{t("ssl256")}</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Check size={16} className="text-blue-500" />
-            <span>Secure payment processing</span>
+            <span>{t("securePaymentA")}</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-medium">
             <Star size={16} className="text-amber-500" />
-            <span>100% Satisfaction Guaranteed</span>
+            <span>{t("satisfaction")}</span>
           </div>
         </div>
       </div>

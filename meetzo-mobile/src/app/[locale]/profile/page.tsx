@@ -358,9 +358,9 @@ function ProfileContent() {
           <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4">
             <Camera size={32} />
           </div>
-          <h2 className="text-[16px] font-bold text-primary mb-2">Profile Loading</h2>
+          <h2 className="text-[16px] font-bold text-primary mb-2">{t("profileLoading")}</h2>
           <p className="text-[12.5px] text-primary-muted max-w-sm mb-6 leading-relaxed">
-            Fetching your complete account details from the server. If this takes longer than expected, tap below to reload.
+            {t("profileFetching")}
           </p>
           <button
             onClick={() => {
@@ -373,7 +373,7 @@ function ProfileContent() {
             }}
             className="px-6 py-2.5 bg-primary text-white text-[12.5px] font-bold rounded-xl shadow-sm hover:bg-primary/90 transition-all flex items-center gap-2 cursor-pointer"
           >
-            <Loader2 size={14} className="animate-spin" /> Reload Profile Data
+            <Loader2 size={14} className="animate-spin" /> {t("reloadProfile")}
           </button>
         </div>
       );
@@ -440,7 +440,7 @@ function ProfileContent() {
           <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-4 py-3 text-[12.5px] text-amber-800">
             <Moon size={15} className="mt-0.5 shrink-0 text-amber-600" />
             <p className="min-w-0 flex-1 leading-relaxed">
-              <strong className="font-semibold">Discovery is paused.</strong> Your profile is hidden from new swipes. Existing matches can still chat with you.
+              <strong className="font-semibold">{t("discoveryPaused")}</strong> {t("discoveryPausedBody")}
             </p>
             <button onClick={() => void setSnoozed(false)} className="shrink-0 font-semibold underline underline-offset-2">Resume</button>
           </div>
@@ -454,8 +454,8 @@ function ProfileContent() {
                 <Sparkles size={15} />
               </span>
               <div>
-                <p className="text-[13px] font-semibold text-primary">Profile completeness</p>
-                <p className="text-[11.5px] text-primary-muted">Profiles with 100% completeness receive 3x more matches</p>
+                <p className="text-[13px] font-semibold text-primary">{t("completenessTitle")}</p>
+                <p className="text-[11.5px] text-primary-muted">{t("completenessDesc")}</p>
               </div>
             </div>
             <span className="text-[18px] font-semibold tabular-nums text-primary">{profileScore}%</span>
@@ -535,7 +535,8 @@ function ProfileContent() {
                         <button
                           onClick={() => handleRemovePhoto(idx + 1)}
                           className="self-end w-5 h-5 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-rose-600 transition-colors"
-                          title="Delete photo"
+                          title={t("deletePhoto")}
+                          aria-label={t("deletePhoto")}
                         >
                           <Trash2 size={10} />
                         </button>
@@ -639,7 +640,7 @@ function ProfileContent() {
                   }
                 }}
                 className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${profile.incognito ? "bg-primary" : "bg-black/10"}`}
-                                aria-label="Toggle incognito mode"
+                aria-label={t("toggleIncognito")}
               >
                 <span
                   className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${profile.incognito ? "left-[22px]" : "left-0.5"}`}
@@ -1173,7 +1174,7 @@ function ProfileContent() {
 
             {/* Dating Prompts Section */}
             <div>
-              <h3 className="mb-3 text-[15px] font-semibold text-primary">Dating Prompts & Conversation Starters</h3>
+              <h3 className="mb-3 text-[15px] font-semibold text-primary">{t("datingPrompts")}</h3>
               <div className="space-y-2">
                 {prompts.map((p, idx) => (
                   <div key={idx} className="rounded-2xl border border-black/[0.07] bg-surface p-4">

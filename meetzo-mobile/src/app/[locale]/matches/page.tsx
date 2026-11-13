@@ -231,9 +231,9 @@ export default function MatchesPage() {
                 onChange={(e) => setSortBy(e.target.value as "recent" | "newest" | "alpha")}
                 className="text-xs font-semibold bg-white border border-primary/10 rounded-xl px-2.5 sm:px-3 py-2 text-primary focus:outline-none cursor-pointer appearance-none pr-7 sm:pr-8 shadow-xs hover:border-primary/20 transition-colors max-w-[125px] sm:max-w-none truncate"
               >
-                <option value="recent">Recent Active</option>
-                <option value="newest">Newest First</option>
-                <option value="alpha">Name (A-Z)</option>
+                <option value="recent">{t("sortRecent")}</option>
+                <option value="newest">{t("sortNewest")}</option>
+                <option value="alpha">{t("sortName")}</option>
               </select>
               <ArrowUpDown size={12} className="absolute right-2 sm:right-2.5 top-1/2 -translate-y-1/2 text-primary-muted pointer-events-none" />
             </div>
@@ -265,7 +265,7 @@ export default function MatchesPage() {
               onClick={() => router.push("/premium")}
               className="px-3 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-all shrink-0 active:scale-95"
             >
-              Upgrade
+              {t("upgrade")}
             </button>
           </div>
         )}
@@ -280,7 +280,7 @@ export default function MatchesPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search matches by name, bio, or city..."
+                placeholder={t("searchMatches")}
                 className="w-full pl-9 pr-9 py-2.5 bg-white border border-primary/10 rounded-xl text-xs text-primary shadow-xs focus:outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all"
               />
               {searchQuery && (
@@ -303,7 +303,7 @@ export default function MatchesPage() {
                     : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"
                 }`}
               >
-                All Matches ({matches.length})
+                {t("allMatches", { count: matches.length })}
               </button>
               <button
                 onClick={() => setCategory("unread")}
@@ -313,7 +313,7 @@ export default function MatchesPage() {
                     : "bg-rose-50 text-rose-600 hover:bg-rose-100"
                 }`}
               >
-                <span>Unread</span>
+                <span>{t("unread")}</span>
                 {unreadMatchesTotal > 0 && (
                   <span className={`px-1.5 py-0.2 text-[10px] font-extrabold rounded-full ${category === "unread" ? "bg-white text-rose-600" : "bg-rose-500 text-white"}`}>
                     {unreadMatchesTotal}
@@ -329,7 +329,7 @@ export default function MatchesPage() {
                 }`}
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Online Now</span>
+                <span>{t("onlineNow")}</span>
                 {onlineMatchesTotal > 0 && (
                   <span className={`px-1.5 py-0.2 text-[10px] font-extrabold rounded-full ${category === "online" ? "bg-white text-emerald-700" : "bg-emerald-600 text-white"}`}>
                     {onlineMatchesTotal}
@@ -345,7 +345,7 @@ export default function MatchesPage() {
                 }`}
               >
                 <Sparkles size={11} className={category === "new" ? "text-amber-300" : "text-amber-500"} />
-                <span>New Matches ({recentMatches.length})</span>
+                <span>{t("newMatchesCount", { count: recentMatches.length })}</span>
               </button>
             </div>
           </div>
@@ -386,7 +386,7 @@ export default function MatchesPage() {
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                   </div>
                   <span className="text-[11px] text-amber-600 font-bold flex items-center gap-1">
-                    <Sparkles size={11} /> Instant Sparks
+                    <Sparkles size={11} aria-hidden="true" /> {t("instantSparks")}
                   </span>
                 </div>
 
@@ -424,7 +424,7 @@ export default function MatchesPage() {
 
                             {/* Active Online Pulse */}
                             {online && (
-                              <span className="absolute bottom-0 right-0 w-4 h-4 bg-emerald-500 rounded-full border-2 border-white shadow-sm ring-1 ring-black/5" title="Active now" />
+                              <span className="absolute bottom-0 right-0 w-4 h-4 bg-emerald-500 rounded-full border-2 border-white shadow-sm ring-1 ring-black/5" title={t("activeNow")} />
                             )}
                             {partner?.verified === "verified" && !online && (
                               <div className="absolute bottom-0 right-0 w-4.5 h-4.5 flex items-center justify-center bg-blue-500 rounded-full border-2 border-white shadow-sm">
@@ -452,7 +452,7 @@ export default function MatchesPage() {
                     {t("messages") || "Conversations"}
                   </h2>
                   <span className="text-[11px] text-primary-muted font-medium">
-                    {conversations.length} {conversations.length === 1 ? "chat" : "chats"}
+                    {t("chatsCount", { count: conversations.length })}
                   </span>
                 </div>
 
@@ -502,7 +502,7 @@ export default function MatchesPage() {
                               )}
                             </div>
                             {online && (
-                              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white shadow-sm" title="Active now" />
+                              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white shadow-sm" title={t("activeNow")} />
                             )}
                             {partner?.verified === "verified" && !online && (
                               <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 flex items-center justify-center bg-blue-500 rounded-full border-2 border-white shadow-sm">
@@ -528,7 +528,7 @@ export default function MatchesPage() {
                                 {match.viaSuperLike && (
                                   <span
                                     className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[9px] font-extrabold uppercase tracking-wide shrink-0"
-                                    title="Matched via Super Like"
+                                    title={t("matchedViaSuperLike")}
                                   >
                                     <Zap size={8} className="fill-violet-700" /> Super
                                   </span>
@@ -548,7 +548,7 @@ export default function MatchesPage() {
                                 </p>
                               ) : hasUnread ? (
                                 <p className="truncate text-xs text-rose-600 font-semibold flex items-center gap-1 min-w-0 flex-1">
-                                  New message received
+                                  {t("newMessageReceived")}
                                 </p>
                               ) : (
                                 <p className="truncate text-xs text-primary-muted/70 min-w-0 flex-1">
@@ -581,7 +581,7 @@ export default function MatchesPage() {
                                   setActiveDropdownMatchId(activeDropdownMatchId === match.id ? null : match.id);
                                 }}
                                 className="p-1.5 sm:p-2 text-primary-muted hover:text-primary rounded-full hover:bg-black/5 transition-colors"
-                                aria-label="Options"
+                                aria-label={t("options")}
                               >
                                 <MoreVertical size={16} />
                               </button>
@@ -599,7 +599,7 @@ export default function MatchesPage() {
                                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-primary hover:bg-primary/5 transition-colors"
                                   >
                                     <Pin size={14} className={isPinned ? "text-amber-500 fill-amber-500" : "text-gray-400"} />
-                                    <span>{isPinned ? "Unpin Conversation" : "Pin to Top"}</span>
+                                    <span>{isPinned ? t("unpin") : t("pinToTop")}</span>
                                   </button>
 
                                   <button
@@ -610,7 +610,7 @@ export default function MatchesPage() {
                                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-primary hover:bg-primary/5 transition-colors"
                                   >
                                     <User size={14} className="text-gray-400" />
-                                    <span>View Profile</span>
+                                    <span>{t("viewProfile")}</span>
                                   </button>
 
                                   <button
@@ -621,7 +621,7 @@ export default function MatchesPage() {
                                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-amber-600 hover:bg-amber-50 transition-colors"
                                   >
                                     <UserX size={14} />
-                                    <span>Unmatch</span>
+                                    <span>{t("unmatch")}</span>
                                   </button>
 
                                   <button
@@ -632,7 +632,7 @@ export default function MatchesPage() {
                                     className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors"
                                   >
                                     <ShieldAlert size={14} />
-                                    <span>Report & Block</span>
+                                    <span>{t("reportBlock")}</span>
                                   </button>
                                 </div>
                               )}
@@ -662,17 +662,17 @@ export default function MatchesPage() {
                 <UserX size={24} />
               </div>
               <h3 className="text-base font-bold text-gray-900 mb-1.5">
-                Unmatch with {unmatchTarget.profile.fullName}?
+                {t("unmatchTitle", { name: unmatchTarget.profile.fullName })}
               </h3>
               <p className="text-xs text-gray-500 mb-6 leading-relaxed">
-                This will permanently remove this match and chat history from your conversations.
+                {t("unmatchBody")}
               </p>
               <div className="flex gap-2">
                 <button
                   onClick={() => setUnmatchTarget(null)}
                   className="flex-1 py-2.5 rounded-full text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
                 >
-                  Cancel
+                  {tc("cancel")}
                 </button>
                 <button
                   onClick={async () => {
@@ -687,7 +687,7 @@ export default function MatchesPage() {
                   }}
                   className="flex-1 py-2.5 rounded-full text-xs font-semibold text-white bg-amber-500 hover:bg-amber-600 transition-colors"
                 >
-                  Yes, Unmatch
+                  {t("confirmUnmatch")}
                 </button>
               </div>
             </div>

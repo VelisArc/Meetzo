@@ -976,14 +976,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               <button
                 onClick={() => { setActiveCallType("audio"); setIsIncomingCall(false); }}
                 className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
-                title="Voice Call"
+                title={t("voiceCall")}
+                aria-label={t("voiceCall")}
               >
                 <Phone size={18} />
               </button>
               <button
                 onClick={() => { setActiveCallType("video"); setIsIncomingCall(false); }}
                 className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
-                title="Video Call"
+                title={t("videoCall")}
+                aria-label={t("videoCall")}
               >
                 <Video size={18} />
               </button>
@@ -995,8 +997,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             className={`p-2 rounded-full transition-colors ${
               searchOpen ? "bg-primary text-white" : "text-gray-400 hover:text-gray-700 hover:bg-gray-100"
             }`}
-            aria-label="Search Messages"
-            title="Search Messages"
+            aria-label={t("searchMessages")}
+            title={t("searchMessages")}
           >
             <Search size={17} />
           </button>
@@ -1004,7 +1006,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           <button
             onClick={() => setMediaDrawerOpen(true)}
             className="p-2 text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors"
-            title="Shared Media Gallery"
+            title={t("sharedMedia")}
+            aria-label={t("sharedMedia")}
           >
             <Images size={18} />
           </button>
@@ -1067,7 +1070,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search conversation..."
+            placeholder={t("searchConversation")}
             className="flex-1 bg-transparent text-xs text-primary focus:outline-none"
             autoFocus
           />
@@ -1236,7 +1239,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                             });
                           }}
                           className="overflow-hidden rounded-[18px] cursor-pointer group/img relative"
-                          title="Click to view full screen"
+                          title={t("clickToView")}
                         >
                           <ProfileImage src={image.url} alt="" width={480} height={360} className="w-full max-h-72 object-cover" unoptimized />
                           <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
@@ -1272,7 +1275,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                                   try {
                                     return callRecord.callType === "video" ? t("videoCall" as never) : t("voiceCall" as never);
                                   } catch {
-                                    return callRecord.callType === "video" ? "Video Call" : "Voice Call";
+                                    return callRecord.callType === "video" ? t("videoCall") : t("voiceCall");
                                   }
                                 })()}
                               </span>
@@ -1435,16 +1438,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 className="sr-only"
                 disabled={uploadingImage}
               />
-              <label
-                htmlFor="chat-image-file-input"
-                className={`shrink-0 w-9 h-9 flex items-center justify-center text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors cursor-pointer ${
-                  uploadingImage ? "pointer-events-none opacity-40" : ""
-                }`}
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={uploadingImage}
+                className="shrink-0 w-9 h-9 flex items-center justify-center text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors disabled:pointer-events-none disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label={t("sendImage")}
-                title="Send Photo"
+                title={t("sendPhoto")}
               >
-                {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
-              </label>
+                {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} aria-hidden="true" />}
+              </button>
 
               <div className="flex-1 flex items-center bg-gray-100 rounded-[22px] px-4 py-2">
                 <input
@@ -1454,9 +1457,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                   placeholder={
                     isRecordingAudio
-                      ? `Recording voice note... (${formatDuration(recordingSeconds)} / ${formatDuration(MAX_VOICE_SECONDS)})`
+                      ? `${t("recordingVoiceNote")} (${formatDuration(recordingSeconds)} / ${formatDuration(MAX_VOICE_SECONDS)})`
                       : uploadingAudio
-                        ? "Uploading voice note..."
+                        ? t("uploadingVoiceNote")
                         : recordingError
                           ? recordingError
                           : t("typeMessage")
@@ -1473,8 +1476,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   <button
                     onClick={() => stopRecording(false)}
                     className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full bg-gray-200 text-gray-500 hover:bg-gray-300 transition-all"
-                    title="Cancel Recording"
-                    aria-label="Cancel Recording"
+                    title={t("cancelRecording")}
+                    aria-label={t("cancelRecording")}
                   >
                     <X size={16} />
                   </button>
@@ -1482,8 +1485,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     onClick={() => stopRecording(true)}
                     disabled={uploadingAudio}
                     className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full bg-rose-500 text-white hover:bg-rose-600 transition-all animate-bounce shadow-md disabled:opacity-50 disabled:animate-none"
-                    title="Send Voice Note"
-                    aria-label="Send Voice Note"
+                    title={t("sendVoiceNote")}
+                    aria-label={t("sendVoiceNote")}
                   >
                     {uploadingAudio ? <Loader2 size={16} className="animate-spin" /> : <MicOff size={16} />}
                   </button>
@@ -1493,8 +1496,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   onClick={() => void handleMicClick()}
                   disabled={uploadingAudio}
                   className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-primary hover:bg-gray-100 transition-all disabled:opacity-30 cursor-pointer"
-                  title="Record Voice Note (max 10 minutes)"
-                  aria-label="Record Voice Note"
+                  title={t("recordVoiceNote")}
+                  aria-label={t("recordVoiceNote")}
                 >
                   {uploadingAudio ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
                 </button>

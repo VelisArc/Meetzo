@@ -63,6 +63,10 @@ function collectUsedKeys(files) {
     const calls = /\b([a-zA-Z_$][\w$]*)\s*\(\s*(?:"|'|`)([a-zA-Z][a-zA-Z0-9_.]*)\1/g;
     for (const m of source.matchAll(/\b([a-zA-Z_$][\w$]*)\s*\(\s*(["'`])([a-zA-Z][a-zA-Z0-9_.]*)\2/g)) {
       const helper = m[1];
+      // Exclude known translation function names from being treated as helpers
+      if (["useTranslations", "getTranslations", "createTranslations", "tCommon", "tx", "tm"].includes(helper)) {
+        continue;
+      }
       const key = m[3].replace(/\.(raw|rich|markup|html|elements)$/, "");
       const namespace = helpers.get(helper);
       if (!namespace) {

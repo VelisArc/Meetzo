@@ -22,6 +22,8 @@ export default function DiscoverPage() {
   const t = useTranslations("discover");
   const te = useTranslations("error");
   const tn = useTranslations("nav");
+  const tc = useTranslations("common");
+  const tchat = useTranslations("chat");
   const searchParams = useSearchParams();
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const { filters, adoptSession } = useFiltersStore();
@@ -487,7 +489,7 @@ export default function DiscoverPage() {
     if (!user || !complimentTarget) return;
     const text = complimentText.trim();
     if (!text) {
-      setComplimentError("Please write a short compliment before sending.");
+      setComplimentError(t("composeEmpty"));
       return;
     }
     setComplimentSending(true);
@@ -501,7 +503,7 @@ export default function DiscoverPage() {
       setComplimentText("");
     } catch (err) {
       console.error("Compliment failed:", err);
-      setComplimentError(err instanceof Error ? err.message : "Could not send compliment. Try again.");
+      setComplimentError(err instanceof Error ? err.message : t("complimentSendFailed"));
     } finally {
       setComplimentSending(false);
     }
@@ -551,15 +553,15 @@ export default function DiscoverPage() {
         <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-rose-500/10">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-rose-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         </div>
-        <h3 className="mb-2 text-lg font-bold text-gray-900">Connection Error</h3>
+        <h3 className="mb-2 text-lg font-bold text-gray-900">{t("connectionError")}</h3>
         <p className="mb-6 max-w-xs text-sm text-gray-500">
-          We couldn&apos;t load your profile. Please check your internet connection and try again.
+          {t("connectionErrorDesc")}
         </p>
         <button
           onClick={() => window.location.reload()}
           className="rounded-full bg-primary px-6 py-2.5 text-xs font-semibold text-white transition-all hover:opacity-90"
         >
-          Retry
+          {tc("retry")}
         </button>
       </div>
     );
@@ -656,7 +658,7 @@ export default function DiscoverPage() {
           {/* Compliment / Direct Message */}
           <ActionButton
             icon={<MessageSquareHeart size={18} strokeWidth={2.2} />}
-            label="Compliment"
+            label={t("compliment")}
             onClick={() => profiles[profiles.length - 1] && handleOpenCompliment(profiles[profiles.length - 1])}
             className="bg-white text-purple-600 shadow-md shadow-purple-500/10 hover:bg-purple-50 hover:border-purple-300 border border-gray-100"
           />
@@ -698,34 +700,35 @@ export default function DiscoverPage() {
                   <MessageSquareHeart size={18} />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-primary">Send a Compliment</h3>
-                  <p className="text-[10px] text-primary-muted">To {complimentTarget.fullName}</p>
+                  <h3 className="text-sm font-bold text-primary">{t("sendCompliment")}</h3>
+                  <p className="text-[10px] text-primary-muted">{t("complimentTo", { name: complimentTarget.fullName })}</p>
                 </div>
               </div>
               <button
                 onClick={() => setComplimentOpen(false)}
+                aria-label={tc("close")}
                 className="p-1.5 text-primary-muted hover:text-primary rounded-full"
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
 
             <p className="text-xs text-primary/70 mb-3">
-              Add a friendly note to stand out! They will see this along with your Super Like.
+              {t("complimentLead")}
             </p>
 
             <textarea
               value={complimentText}
               onChange={(e) => setComplimentText(e.target.value)}
-              placeholder="e.g. Loved your vibe and photos! 😊"
+              placeholder={t("complimentPlaceholder")}
               maxLength={160}
               rows={3}
               className="w-full text-xs p-3 rounded-xl border border-primary/20 focus:border-purple-500 focus:outline-none resize-none mb-2"
             />
 
             <div className="flex items-center justify-between text-[10px] text-primary-muted mb-4">
-              <span>{160 - complimentText.length} characters left</span>
-              <span>⭐ Sends as Super Like</span>
+              <span>{t("charsLeft", { count: 160 - complimentText.length })}</span>
+              <span>{t("sendsAsSuperLike")}</span>
             </div>
 
             {complimentError && (
@@ -738,7 +741,7 @@ export default function DiscoverPage() {
                 disabled={complimentSending}
                 className="flex-1 py-2.5 text-xs font-semibold text-primary/60 hover:bg-primary/5 rounded-xl transition-all disabled:opacity-50"
               >
-                Cancel
+                {tc("cancel")}
               </button>
               <button
                 onClick={() => void handleSendCompliment()}
@@ -746,7 +749,7 @@ export default function DiscoverPage() {
                 className="flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 rounded-xl shadow-md transition-all disabled:opacity-50"
               >
                 {complimentSending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                <span>{complimentSending ? "Sending…" : "Send"}</span>
+                <span>{complimentSending ? t("sending") : tc("send")}</span>
               </button>
             </div>
           </div>
@@ -800,7 +803,7 @@ export default function DiscoverPage() {
       {/* Shared link couldn't be resolved */}
       {sharedLookupFailed && !sharedProfile && (
         <div className="fixed left-1/2 top-4 z-[60] w-max max-w-[90vw] -translate-x-1/2 border border-rose-500/20 bg-white px-4 py-2.5 text-[11px] font-medium text-rose-700 shadow-xl">
-          This shared profile isn&apos;t available right now.
+          {t("sharedProfileUnavailable")}
         </div>
       )}
 
@@ -817,17 +820,19 @@ export default function DiscoverPage() {
             {/* Free Tier Monthly Matches Info */}
             {!isPremiumActive(storeProfile) && (
               <div className="mb-4 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 font-medium flex items-center justify-between">
-                <span>Free Monthly Matches:</span>
+                <span>{t("freeMonthlyMatchesLabel")}</span>
                 <span className="font-bold">
-                  {Math.min(
-                    storeMatches.filter((m) => {
-                      if (!m.createdAt) return false;
-                      const d = new Date(m.createdAt);
-                      const now = new Date();
-                      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-                    }).length + 1,
-                    3
-                  )} / 3 Used
+                  {t("monthlyUsed", {
+                    count: Math.min(
+                      storeMatches.filter((m) => {
+                        if (!m.createdAt) return false;
+                        const d = new Date(m.createdAt);
+                        const now = new Date();
+                        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+                      }).length + 1,
+                      3
+                    ),
+                  })}
                 </span>
               </div>
             )}
@@ -842,7 +847,7 @@ export default function DiscoverPage() {
                 }}
                 className="w-full py-3 text-xs font-bold uppercase tracking-wider text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:opacity-95 transition-all rounded-xl shadow-md"
               >
-                Send Message
+                {tchat("sendMessage")}
               </button>
               <button
                 onClick={() => setMatchAnimation(false)}

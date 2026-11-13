@@ -25,6 +25,7 @@ export default function ActivityPage() {
   const router = useRouter();
   const t = useTranslations("activity");
   const tc = useTranslations("common");
+  const chat = useTranslations("chat");
   const { user, loading: authLoading } = useAuth();
   const { profile: myProfile, setMatches, matches: storeMatches, updateProfile: updateStoreProfile } = useAppStore();
   const [activeTab, setActiveTab] = useState<ActivityTab>("likes");
@@ -301,7 +302,7 @@ export default function ActivityPage() {
             }`}
           >
             <CheckCircle size={13} className={filterVerifiedOnly ? "text-blue-500" : "text-gray-400"} />
-            <span>Verified only</span>
+            <span>{t("verifiedOnly")}</span>
           </button>
         </div>
 
@@ -344,7 +345,7 @@ export default function ActivityPage() {
                 timeFilter === "all" ? "bg-white text-primary shadow-xs" : "text-primary-muted hover:text-primary"
               }`}
             >
-              All Time
+              {t("allTime")}
             </button>
             <button
               onClick={() => setTimeFilter("today")}
@@ -352,7 +353,7 @@ export default function ActivityPage() {
                 timeFilter === "today" ? "bg-white text-primary shadow-xs" : "text-primary-muted hover:text-primary"
               }`}
             >
-              Today
+              {t("today")}
             </button>
             <button
               onClick={() => setTimeFilter("week")}
@@ -360,7 +361,7 @@ export default function ActivityPage() {
                 timeFilter === "week" ? "bg-white text-primary shadow-xs" : "text-primary-muted hover:text-primary"
               }`}
             >
-              This Week
+              {t("thisWeek")}
             </button>
           </div>
 
@@ -373,7 +374,7 @@ export default function ActivityPage() {
               }`}
             >
               {clearingViews ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-              <span>{clearingViews ? "Clearing…" : clearConfirming ? t("confirmClear") || "Confirm Clear?" : "Clear History"}</span>
+              <span>{clearingViews ? t("clearing") : clearConfirming ? t("confirmClear") : t("clearHistory")}</span>
             </button>
           )}
           {clearMsg && <p className="w-full text-right text-[11px] font-medium text-emerald-600">{clearMsg}</p>}
@@ -387,15 +388,15 @@ export default function ActivityPage() {
                 <Crown size={20} />
               </div>
               <div className="min-w-0">
-                <h4 className="text-xs font-bold text-primary">Unlock Who Liked You</h4>
-                <p className="text-[11px] text-primary-muted mt-0.5 truncate">Upgrade to Premium to unblur photos and match instantly with zero limits.</p>
+                <h4 className="text-xs font-bold text-primary">{t("unlockWhoLikedYou")}</h4>
+                <p className="text-[11px] text-primary-muted mt-0.5 truncate">{t("unlockDesc")}</p>
               </div>
             </div>
             <button
               onClick={() => router.push("/premium")}
               className="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-xs transition-all shrink-0 active:scale-95"
             >
-              Upgrade
+              {t("upgrade")}
             </button>
           </div>
         )}
@@ -430,7 +431,7 @@ export default function ActivityPage() {
               className="px-6 py-2.5 text-xs font-bold text-white uppercase tracking-wider bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 transition-all rounded-xl shadow-md active:scale-95 flex items-center gap-2"
             >
               <Flame size={14} />
-              <span>Start Swiping</span>
+              <span>{t("startSwiping")}</span>
             </button>
           </div>
         ) : (
@@ -766,16 +767,16 @@ export default function ActivityPage() {
               <div className="w-14 h-14 mx-auto rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mb-3">
                 <Crown size={24} />
               </div>
-              <h3 className="text-base font-bold text-gray-900 mb-1.5">Free Matches Limit</h3>
+              <h3 className="text-base font-bold text-gray-900 mb-1.5">{t("freeMatchesLimit")}</h3>
               <p className="text-xs text-gray-500 mb-6 leading-relaxed">
-                You have reached your 3 free monthly matches. Upgrade to Premium for unlimited matches and instant messaging!
+                {t("freeMatchesLimitDesc")}
               </p>
               <div className="flex gap-2">
                 <button
                   onClick={() => setLimitOpen(false)}
                   className="flex-1 py-2.5 rounded-full text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
                 >
-                  Later
+                  {t("later")}
                 </button>
                 <button
                   onClick={() => {
@@ -784,7 +785,7 @@ export default function ActivityPage() {
                   }}
                   className="flex-1 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 transition-all shadow-sm"
                 >
-                  Upgrade Now
+                  {t("upgradeNow")}
                 </button>
               </div>
             </div>
@@ -820,8 +821,8 @@ export default function ActivityPage() {
               <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center bg-gradient-to-br from-rose-400 to-pink-500 rounded-full shadow-lg shadow-rose-500/30">
                 <Heart size={38} className="text-white animate-pulse" fill="currentColor" />
               </div>
-              <h2 className="text-2xl font-bold mb-1 text-primary">It&apos;s a Match!</h2>
-              <p className="text-xs text-primary-muted mb-6">You and {matchedProfile.fullName} liked each other.</p>
+              <h2 className="text-2xl font-bold mb-1 text-primary">{t("itsAMatch")}</h2>
+              <p className="text-xs text-primary-muted mb-6">{t("youBothLiked", { name: matchedProfile.fullName })}</p>
               <div className="flex gap-2">
                 <button
                   onClick={() => {
@@ -830,7 +831,7 @@ export default function ActivityPage() {
                   }}
                   className="flex-1 py-2.5 rounded-full text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
                 >
-                  Keep Browsing
+                  {t("keepBrowsing")}
                 </button>
                 <button
                   onClick={() => {
@@ -843,7 +844,7 @@ export default function ActivityPage() {
                   }}
                   className="flex-1 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 transition-colors shadow-md"
                 >
-                  Send Message
+                  {chat("sendMessage")}
                 </button>
               </div>
             </div>
