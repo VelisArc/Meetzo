@@ -93,6 +93,57 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
+  // Static deployments receive response headers from public/_headers. Omitting
+  // Next's `headers()` hook in export mode keeps the deploy build warning-free
+  // and makes it explicit that the exported site cannot apply route headers.
+  ...(!isStaticExport ? {
+    async headers() {
+      return [
+        {
+          source: "/api/:path*",
+          headers: [
+            { key: "Access-Control-Allow-Origin", value: "*" },
+            { key: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
+            { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, x-forwarded-for, X-Internal-Secret, x-internal-secret" },
+          ],
+        },
+        {
+          // Auth-gated app routes must never be indexed, including their
+          // locale-prefixed variants (/en/admin, /hi/chat, …).
+          source: "/(.*)/(admin|chat|matches|profile|activity)(/.*)?",
+          headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+        },
+        {
+          source: "/(.*)",
+          headers: securityHeaders,
+        },
+        // Cache static assets aggressively
+        {
+          source: "/(.*)\\.(ico|png|jpg|jpeg|gif|svg|webp|avif|woff|woff2|ttf|otf)",
+          headers: [
+            {
+              key: "Cache-Control",
+              value: "public, max-age=31536000, immutable",
+            },
+          ],
+        },
+        // Service worker must not be cached
+        {
+          source: "/sw.js",
+          headers: [
+            {
+              key: "Cache-Control",
+              value: "no-cache, no-store, must-revalidate",
+            },
+            {
+              key: "Service-Worker-Allowed",
+              value: "/",
+            },
+          ],
+        },
+      ];
+    },
+  } : {}),
   images: {
     unoptimized: isStaticExport,
     formats: ['image/webp', 'image/avif'],
@@ -111,59 +162,6 @@ const nextConfig: NextConfig = {
         hostname: "api.meetzo.online",
       },
     ],
-  },
-  async headers() {
-    // DEVELOPMENT ONLY. `output: "export"` cannot produce headers(), so the
-    // static build prints a warning and drops this whole block — meetzo.online
-    // gets its response headers from public/_headers instead, which mirrors
-    // everything here except CSP (never enforced on this origin; rollout notes
-    // live at the top of that file) and the /api/:path* CORS rules (a static
-    // export has no /api routes — see pageExtensions above).
-    // Keep the two in sync when you change this one.
-    return [
-      {
-        source: "/api/:path*",
-        headers: [
-          { key: "Access-Control-Allow-Origin", value: "*" },
-          { key: "Access-Control-Allow-Methods", value: "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
-          { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization, x-forwarded-for, X-Internal-Secret, x-internal-secret" },
-        ],
-      },
-      {
-        // Auth-gated app routes must never be indexed, including their
-        // locale-prefixed variants (/en/admin, /hi/chat, …).
-        source: "/(.*)/(admin|chat|matches|profile|activity)(/.*)?",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
-      {
-        source: "/(.*)",
-        headers: securityHeaders,
-      },
-      // Cache static assets aggressively
-      {
-        source: "/(.*)\\.(ico|png|jpg|jpeg|gif|svg|webp|avif|woff|woff2|ttf|otf)",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
-          },
-        ],
-      },
-      // Service worker must not be cached
-      {
-        source: "/sw.js",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-cache, no-store, must-revalidate",
-          },
-          {
-            key: "Service-Worker-Allowed",
-            value: "/",
-          },
-        ],
-      },
-    ];
   },
 };
 

@@ -38,6 +38,12 @@ export const config = {
   ),
   publicSocketUrl: (process.env.PUBLIC_SOCKET_URL || "wss://api.meetzo.online/chat").replace(/\/+$/, ""),
 
+  // coturn REST authentication. The API derives short-lived caller credentials
+  // from this private secret; it is never included in a response.
+  turnServerUrls: process.env.TURN_SERVER_URLS || "",
+  turnSharedSecret: (process.env.TURN_SHARED_SECRET || "").trim(),
+  turnCredentialTtlSeconds: intEnv("TURN_CREDENTIAL_TTL_SECONDS", 10 * 60),
+
   internalSecret: process.env.INTERNAL_SECRET || "",
 
   autoMigrate: process.env.AUTO_MIGRATE !== "false",

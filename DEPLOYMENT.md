@@ -85,6 +85,27 @@ https://api.meetzo.online/health
 this API. In a production environment it refuses to boot rather than fall back to
 the development secrets, which are published in this repository.
 
+### Reliable audio/video calling (TURN)
+
+Calls use public STUN by default. For reliable connections through restrictive
+NATs and firewalls, run a TURN service such as coturn and configure its REST
+authentication shared secret on the API:
+
+```env
+TURN_SERVER_URLS=turn:turn.meetzo.online:3478?transport=udp,turn:turn.meetzo.online:3478?transport=tcp,turns:turn.meetzo.online:5349?transport=tcp
+TURN_SHARED_SECRET=<same secret configured on coturn>
+TURN_CREDENTIAL_TTL_SECONDS=600
+```
+
+For coturn, enable REST authentication (`use-auth-secret`) and set
+`static-auth-secret` to the same private value. Open the configured listener
+ports and the coturn relay port range in the host firewall. The API returns
+user-bound HMAC credentials that expire after the configured interval; the
+secret itself never leaves the server. Both clients request credentials when a
+call starts and fall back to STUN if TURN is not configured or temporarily
+unavailable. `/internal/config` reports whether TURN is configured without
+exposing the secret.
+
 The same four names also appear in `meetzo-web/.env.example`, because the web app
 used to issue its own sessions through Next.js route handlers. On Cloudflare
 Pages those handlers have no runtime: `meetzo-web/src/app/api/**` is dead in

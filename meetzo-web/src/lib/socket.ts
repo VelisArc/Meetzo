@@ -132,24 +132,11 @@ class ChatSocket {
   private async openSocketInner() {
     if (!this.url || typeof window === "undefined") return;
     this.closeSocket(false);
-    // Preferred handshake: a verified ID token in ?token= lets the server
-    // verify identity BEFORE the upgrade (the origin and capacity checks run
-    // first). The authenticate-event flow below remains as a fallback, so
-    // older server versions keep working unchanged.
-    let url = this.url;
+    // Keep credentials out of the URL: reverse proxies and access logs often
+    // record request targets. The server authenticates the connection from the
+    // first message, with an early-message buffer while verification runs.
     try {
-      const idToken = await this.getIdToken?.();
-      if (idToken) {
-        const u = new URL(url.replace(/^wss:/, "https:").replace(/^ws:/, "http:"));
-        u.searchParams.set("token", idToken);
-        url = u.toString().replace(/^https:/, "wss:").replace(/^http:/, "ws:");
-      }
-    } catch {
-      // Token unavailable — fall through; the server asks for auth via the
-      // authenticate event.
-    }
-    try {
-      this.ws = new WebSocket(url);
+      this.ws = new WebSocket(this.url);
     } catch {
       this.scheduleReconnect();
       return;

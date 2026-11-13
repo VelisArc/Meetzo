@@ -14,6 +14,7 @@ import { registerApiRoutes, handlePhotoServe } from "./server/api.js";
 import { registerBillingRoutes } from "./server/billing.js";
 import { registerPushRoutes } from "./server/push.js";
 import { registerTelegramRoutes } from "./server/telegram.js";
+import { isTurnRelayConfigured, registerCallRoutes } from "./server/calls.js";
 import { createChatServer, handleChatInternalStats, handleChatInternalPurge } from "./server/chat.js";
 import {
   requireUser,
@@ -131,6 +132,7 @@ app.get("/internal/config", async (c) => {
       razorpay: Boolean(process.env.RAZORPAY_KEY_SECRET),
       webPush: Boolean(process.env.WEB_PUSH_PRIVATE_KEY && process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY),
       telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN),
+      turn: isTurnRelayConfigured(),
       admins: (process.env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean).length,
     },
     migrationsApplied: pendingMigrations === null ? null : pendingMigrations.length === 0,
@@ -238,6 +240,7 @@ app.post("/api/auth/google/native", handleGoogleNative);
 registerBillingRoutes(app);
 registerPushRoutes(app);
 registerTelegramRoutes(app);
+registerCallRoutes(app);
 registerApiRoutes(app);
 
 // ---------------------------------------------------------------------------

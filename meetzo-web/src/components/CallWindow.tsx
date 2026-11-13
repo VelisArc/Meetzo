@@ -5,18 +5,7 @@ import { Mic, MicOff, Video, VideoOff, PhoneOff, PhoneIncoming } from "lucide-re
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslations } from "next-intl";
 import ProfileImage from "@/components/ProfileImage";
-
-
-
-const ICE_SERVERS: RTCConfiguration = {
-  iceServers: [
-    { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" },
-    { urls: "stun:stun2.l.google.com:19302" },
-    { urls: "stun:stun.cloudflare.com:3478" },
-  ],
-  iceCandidatePoolSize: 10,
-};
+import { getCallIceServers } from "@/lib/database";
 
 interface CallWindowProps {
   socket: ReturnType<typeof import("@/lib/socket").getChatSocket>;
@@ -118,6 +107,7 @@ export default function CallWindow({
   // Initialize WebRTC
   const initWebRTC = useCallback(async (withVideo: boolean) => {
     try {
+      const iceServers = await getCallIceServers();
       const stream = await navigator.mediaDevices.getUserMedia({
         video: withVideo,
         audio: true,
@@ -127,7 +117,7 @@ export default function CallWindow({
 
       let pc: RTCPeerConnection;
       try {
-        pc = new RTCPeerConnection(ICE_SERVERS);
+        pc = new RTCPeerConnection({ iceServers, iceCandidatePoolSize: 10 });
       } catch (pcError) {
         // Don't leak the mic/camera stream if the connection itself fails.
         stream.getTracks().forEach((track) => track.stop());

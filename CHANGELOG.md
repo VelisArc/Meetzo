@@ -4,6 +4,21 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## [Unreleased]
 
+### Calls can use short-lived TURN relay credentials
+
+Audio and video calls now request ICE server configuration from the authenticated
+API. When coturn REST credentials are configured, the server returns a short-lived
+HMAC credential with an opaque username; otherwise both clients retain their
+public STUN fallback. The shared TURN secret stays on the API host, and the
+deployment runbook documents coturn setup.
+
+### Chat credentials no longer travel in WebSocket URLs
+
+Web and mobile authenticate chat through the existing first-message flow rather
+than adding Firebase tokens to request URLs, where reverse proxies commonly log
+them. Static web builds also omit Next's unsupported headers hook and use the
+Cloudflare Pages `_headers` file as their response-header source.
+
 ### The unmatch label stops being thrown away with the match
 
 Unmatching deleted the match row, its participants and its messages — and with

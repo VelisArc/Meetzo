@@ -1131,10 +1131,10 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
   };
   ws.on("message", bufferEarly);
 
-  let token: string | null = null;
   try {
-    const url = new URL(req.url || "/", `http://${req.headers?.host || "localhost"}`);
-    token = url.searchParams.get("token");
+    // Parse the URL for malformed requests, but never accept credentials from
+    // it: request targets are commonly captured by reverse-proxy access logs.
+    new URL(req.url || "/", `http://${req.headers?.host || "localhost"}`);
   } catch {
     ws.removeListener("message", bufferEarly);
     closeWs(ws, 1008, "malformed_request");
@@ -1156,21 +1156,10 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
     return;
   }
 
-  // Token verification ?token=<Firebase idToken>
-  let uid = "";
-  if (token) {
-    uid = await verifyChatToken(token) || "";
-    if (!uid) {
-      ws.removeListener("message", bufferEarly);
-      closeWs(ws, 4001, "invalid_token");
-      return;
-    }
-    if (await isBannedUid(uid)) {
-      ws.removeListener("message", bufferEarly);
-      closeWs(ws, 4003, "account_suspended");
-      return;
-    }
-  }
+  // Authentication happens through the authenticated WebSocket message. The
+  // short auth deadline below limits anonymous upgraded connections while
+  // keeping session credentials out of URLs and proxy logs.
+  const uid = "";
 
   const socketId = crypto.randomUUID();
 

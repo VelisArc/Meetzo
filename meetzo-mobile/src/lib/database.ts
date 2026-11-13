@@ -83,6 +83,35 @@ export async function apiFetch(path: string, init: RequestInit = {}, retries = 5
 
   return new Response(JSON.stringify({ error: "network_unavailable" }), { status: 503 });
 }
+
+const FALLBACK_CALL_ICE_SERVERS: RTCIceServer[] = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun2.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+];
+
+/** Fetches ephemeral TURN credentials; public STUN keeps calls usable on API failure. */
+export async function getCallIceServers(): Promise<RTCIceServer[]> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5_000);
+  try {
+    const response = await apiFetch("/api/calls/ice-servers", { signal: controller.signal }, 0);
+    if (!response.ok) return FALLBACK_CALL_ICE_SERVERS;
+    const data = (await response.json()) as { iceServers?: unknown };
+    if (!Array.isArray(data.iceServers)) return FALLBACK_CALL_ICE_SERVERS;
+    const servers = data.iceServers.filter((server): server is RTCIceServer => {
+      if (!server || typeof server !== "object") return false;
+      const urls = (server as RTCIceServer).urls;
+      return typeof urls === "string" || (Array.isArray(urls) && urls.every((url) => typeof url === "string"));
+    });
+    return servers.length > 0 ? servers : FALLBACK_CALL_ICE_SERVERS;
+  } catch {
+    return FALLBACK_CALL_ICE_SERVERS;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 // ---------------------------------------------------------------------------
 // Profile CRUD — via Cloudflare Worker API
 // ---------------------------------------------------------------------------
