@@ -23,7 +23,9 @@
     "check:backup": "node scripts/check-backup.cjs",
     "stats:recompute": "tsx scripts/recompute-stats.ts",
     "test:match-rank": "tsx scripts/test-match-rank.ts",
-    "test:observe": "tsx scripts/test-observe.ts"
+    "test:observe": "tsx scripts/test-observe.ts",
+    "test:payment-signature": "tsx scripts/test-payment-signature.ts",
+    "test:payu": "npm run test:payment-signature"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.6",

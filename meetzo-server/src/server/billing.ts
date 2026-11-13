@@ -71,13 +71,21 @@ function safeEqualHex(a: string, b: string): boolean {
   return crypto.timingSafeEqual(aBuf, bBuf);
 }
 
-function verifyPaymentSignature(orderId: string, paymentId: string, signature: string): boolean {
+/**
+ * The Razorpay payment signature: HMAC-SHA256 over `orderId|paymentId`.
+ *
+ * Exported so it can be tested: this is the gate that decides whether a
+ * client's "I paid" claim grants a plan, and after the PayU hosted checkout
+ * was removed it was the only payment path left with no coverage at all.
+ */
+export function verifyPaymentSignature(orderId: string, paymentId: string, signature: string): boolean {
   if (!KEY_SECRET) return false;
   const expected = crypto.createHmac("sha256", KEY_SECRET).update(`${orderId}|${paymentId}`).digest("hex");
   return safeEqualHex(expected, signature);
 }
 
-function verifyWebhookSignature(rawBody: string, signature: string): boolean {
+/** The Razorpay webhook signature: HMAC-SHA256 over the raw request body. */
+export function verifyWebhookSignature(rawBody: string, signature: string): boolean {
   if (!WEBHOOK_SECRET) return false;
   const expected = crypto.createHmac("sha256", WEBHOOK_SECRET).update(rawBody).digest("hex");
   return safeEqualHex(expected, signature);
