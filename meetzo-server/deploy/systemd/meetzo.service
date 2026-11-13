@@ -23,6 +23,29 @@ ExecStart=/usr/bin/node dist/index.mjs
 Restart=always
 RestartSec=5
 LimitNOFILE=65535
+# --- sandbox ---------------------------------------------------------------
+# The API only needs: the code tree (read-only), the data directory (read-write:
+# SQLite + photo uploads), the network (loopback self-calls, the API and the
+# WebSocket), and /tmp. Everything outside that is denied. If you add a feature
+# that writes elsewhere, put the path in ReadWritePaths — nothing else changes.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/meetzo/repo/meetzo-server/data
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictNamespaces=true
+RemoveIPC=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+LimitCORE=0
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target
