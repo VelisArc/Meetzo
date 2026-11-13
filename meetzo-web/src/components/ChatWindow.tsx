@@ -925,8 +925,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       {/* Header */}
       <div className="relative z-30 flex items-center justify-between gap-3 px-4 py-2.5 shrink-0 bg-white/90 backdrop-blur-xl border-b border-gray-100/80 shadow-xs">
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <button onClick={onBack} className="md:hidden text-gray-400 hover:text-gray-600 shrink-0" aria-label="Back">
-            <ArrowLeft size={20} />
+          <button onClick={onBack} className="md:hidden text-gray-400 hover:text-gray-600 shrink-0" aria-label={tc("back")}>
+            <ArrowLeft size={20} aria-hidden="true" />
           </button>
           <button
             onClick={() => !isUnavailable && setShowProfile(true)}
@@ -1282,7 +1282,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                               <span className={`text-[11px] ${isMine ? "text-white/80" : "text-gray-500"}`}>
                                 {callRecord.status === "completed" 
                                   ? formatDuration(callRecord.duration)
-                                  : callRecord.status === "missed" ? "Missed" : "Declined"}
+                                  : callRecord.status === "missed" ? t("missed") : t("declined")}
                               </span>
                             </div>
                           </div>
@@ -1540,10 +1540,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               {!micPermissionBlocked ? (
                 <>
                   <h3 className="text-base font-bold text-gray-900 mb-1.5">
-                    Allow Microphone Access
+                    {t("micPermissionTitle")}
                   </h3>
                   <p className="text-xs text-gray-500 mb-6 leading-relaxed">
-                    To record and send encrypted voice notes to <strong className="text-gray-700">{partner.fullName}</strong>, please grant microphone permission.
+                    {t("micPermissionBody", { name: partner.fullName })}
                   </p>
                   <div className="flex flex-col gap-2">
                     <button
@@ -1552,26 +1552,26 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       className="w-full py-3 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition-all shadow-md shadow-rose-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       {isRequestingMic ? <Loader2 size={15} className="animate-spin" /> : <Mic size={15} />}
-                      <span>Allow Microphone</span>
+                      <span>{t("allowMic")}</span>
                     </button>
                     <button
                       onClick={() => setShowMicPermissionModal(false)}
                       className="w-full py-2.5 text-xs font-semibold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
                     >
-                      Not Now
+                      {t("notNow")}
                     </button>
                   </div>
                 </>
               ) : (
                 <>
                   <h3 className="text-base font-bold text-gray-900 mb-1.5">
-                    Microphone is Blocked
+                    {t("micBlockedTitle")}
                   </h3>
                   <div className="text-left bg-gray-50 rounded-2xl p-3.5 mb-5 border border-gray-100 text-[11px] text-gray-600 space-y-1.5">
-                    <p className="font-semibold text-gray-800">To enable microphone:</p>
-                    <p>1. Tap the 🔒 lock or settings icon in your browser address bar.</p>
-                    <p>2. Set <strong>Microphone</strong> to <strong>Allow</strong>.</p>
-                    <p>3. Tap &apos;Try Again&apos; below.</p>
+                    <p className="font-semibold text-gray-800">{t("micInstructions")}</p>
+                    <p>1. {t("micStep1")}</p>
+                    <p>2. {t("micStep2")}</p>
+                    <p>3. {t("micStep3")}</p>
                   </div>
                   <div className="flex flex-col gap-2">
                     <button
@@ -1580,13 +1580,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       className="w-full py-3 text-xs font-bold text-white bg-primary hover:bg-primary/90 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       {isRequestingMic ? <Loader2 size={15} className="animate-spin" /> : <Mic size={15} />}
-                      <span>Try Again</span>
+                      <span>{tc("retry")}</span>
                     </button>
                     <button
                       onClick={() => setShowMicPermissionModal(false)}
                       className="w-full py-2.5 text-xs font-semibold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
                     >
-                      Close
+                      {tc("close")}
                     </button>
                   </div>
                 </>
@@ -1603,16 +1603,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mx-auto mb-3">
               <Eraser size={24} />
             </div>
-            <h3 className="text-sm font-bold text-primary mb-1">Clear Chat History?</h3>
+            <h3 className="text-sm font-bold text-primary mb-1">{t("clearChatHistory")}</h3>
             <p className="text-xs text-primary-muted mb-5 leading-relaxed">
-              This will remove all messages from your device. You will stay matched with {partner.fullName}.
+              {t("clearChatBody", { name: partner.fullName })}
             </p>
             <div className="flex gap-2">
               <button onClick={() => setConfirmAction(null)} className="flex-1 py-2.5 text-xs font-semibold text-primary bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors">
-                Cancel
+                {tc("cancel")}
               </button>
               <button onClick={handleClearHistory} className="flex-1 py-2.5 text-xs font-semibold text-white bg-rose-500 rounded-xl hover:bg-rose-600 transition-colors">
-                Clear
+                {t("clear")}
               </button>
             </div>
           </div>
@@ -1765,10 +1765,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
                 <div className="flex items-center gap-2">
                   <Images size={18} className="text-primary" />
-                  <h3 className="text-sm font-bold text-gray-900">Shared Photos ({sharedMedia.length})</h3>
+                  <h3 className="text-sm font-bold text-gray-900">{t("sharedPhotos")} ({sharedMedia.length})</h3>
                 </div>
-                <button onClick={() => setMediaDrawerOpen(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded-full">
-                  <X size={18} />
+                <button onClick={() => setMediaDrawerOpen(false)} aria-label={tc("close")} className="p-1 text-gray-400 hover:text-gray-600 rounded-full">
+                  <X size={18} aria-hidden="true" />
                 </button>
               </div>
 
@@ -1776,7 +1776,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 {sharedMedia.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-20 text-center text-gray-400">
                     <Images size={32} className="opacity-40 mb-2" />
-                    <p className="text-xs">No photos shared in this chat yet</p>
+                    <p className="text-xs">{t("noPhotosShared")}</p>
+                    <p className="text-[10px] text-gray-400 mt-1">{t("noPhotosSharedDesc")}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1797,7 +1798,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           });
                         }}
                         className="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary"
-                        title="View photo"
+                        title={t("viewPhoto")}
                       >
                         <ProfileImage src={m.url} alt="" width={200} height={200} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
@@ -1926,7 +1927,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 <button
                   onClick={() => setFullScreenImage(null)}
                   className="p-2 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors md:hidden shrink-0"
-                  aria-label="Back"
+                  aria-label={tc("back")}
                 >
                   <ArrowLeft size={20} />
                 </button>
@@ -1951,8 +1952,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   target="_blank"
                   rel="noreferrer noopener"
                   className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                  title="Open in new tab"
-                  aria-label="Open in new tab"
+                  title={t("openInNewTab")}
+                  aria-label={t("openInNewTab")}
                 >
                   <ExternalLink size={19} />
                 </a>
@@ -1960,8 +1961,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 <button
                   onClick={() => setFullScreenImage(null)}
                   className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors ml-1 cursor-pointer hidden md:flex"
-                  title="Close (Esc)"
-                  aria-label="Close"
+                  title={t("closeEsc")}
+                  aria-label={tc("close")}
                 >
                   <X size={22} />
                 </button>

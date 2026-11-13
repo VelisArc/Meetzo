@@ -944,8 +944,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       {/* Native Top App Bar */}
       <div className="relative z-30 flex items-center justify-between gap-3 px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 shrink-0 bg-surface border-b border-black/5 shadow-xs">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <button onClick={onBack} className="p-2 -ml-1 text-primary hover:bg-primary/5 rounded-full shrink-0" aria-label="Back">
-            <ArrowLeft size={22} />
+          <button onClick={onBack} className="p-2 -ml-1 text-primary hover:bg-primary/5 rounded-full shrink-0" aria-label={tc("back")}>
+            <ArrowLeft size={22} aria-hidden="true" />
           </button>
           <button
             onClick={() => !isUnavailable && setShowProfile(true)}
@@ -995,14 +995,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               <button
                 onClick={() => { setActiveCallType("audio"); setIsIncomingCall(false); }}
                 className="p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
-                title="Voice Call"
+                title={t("voiceCall")}
+                aria-label={t("voiceCall")}
               >
                 <Phone size={18} />
               </button>
               <button
                 onClick={() => { setActiveCallType("video"); setIsIncomingCall(false); }}
                 className="p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
-                title="Video Call"
+                title={t("videoCall")}
+                aria-label={t("videoCall")}
               >
                 <Video size={18} />
               </button>
@@ -1014,8 +1016,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             className={`hidden md:flex p-2 rounded-full transition-colors ${
               searchOpen ? "bg-primary text-white" : "text-gray-500 hover:text-gray-700 hover:bg-black/5"
             }`}
-            aria-label="Search Messages"
-            title="Search Messages"
+            aria-label={t("searchMessages")}
+            title={t("searchMessages")}
           >
             <Search size={18} />
           </button>
@@ -1023,7 +1025,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           <button
             onClick={() => setMediaDrawerOpen(true)}
             className="hidden md:flex p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
-            title="Shared Media Gallery"
+            title={t("sharedMedia")}
+            aria-label={t("sharedMedia")}
           >
             <Images size={18} />
           </button>
@@ -1098,7 +1101,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search conversation..."
+            placeholder={t("searchConversation")}
             className="flex-1 bg-transparent text-xs text-primary focus:outline-none"
             autoFocus
           />
@@ -1253,7 +1256,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           });
                         }}
                         className="relative cursor-pointer group/img block overflow-hidden bg-black/5"
-                        title="Click to view full screen"
+                        title={t("clickToView")}
                       >
                         <ProfileImage
                           src={image.url}
@@ -1353,12 +1356,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           </div>
                           <div className="flex flex-col">
                             <span className="text-[13px] font-semibold">
-                              {callRecord.callType === "video" ? "Video Call" : "Voice Call"}
+                              {callRecord.callType === "video" ? t("videoCall") : t("voiceCall")}
                             </span>
                             <span className={`text-[10.5px] ${isMine ? "text-white/80" : "text-gray-500"}`}>
-                              {callRecord.status === "completed" 
+                              {callRecord.status === "completed"
                                 ? formatDuration(callRecord.duration)
-                                : callRecord.status === "missed" ? "Missed" : "Declined"}
+                                : callRecord.status === "missed" ? t("missed") : t("declined")}
                             </span>
                           </div>
                         </div>
@@ -1532,16 +1535,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 className="sr-only"
                 disabled={uploadingImage}
               />
-              <label
-                htmlFor="chat-image-file-input"
-                className={`shrink-0 w-9 h-9 flex items-center justify-center text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors cursor-pointer ${
-                  uploadingImage ? "pointer-events-none opacity-40" : ""
-                }`}
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={uploadingImage}
+                className="shrink-0 w-9 h-9 flex items-center justify-center text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors disabled:pointer-events-none disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 aria-label={t("sendImage")}
-                title="Send Photo"
+                title={t("sendPhoto")}
               >
-                {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
-              </label>
+                {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} aria-hidden="true" />}
+              </button>
 
               <div className="flex-1 flex items-center bg-[#F4F4F6] focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/20 rounded-full px-4 py-2 border border-black/[0.04] transition-all">
                 <input
@@ -1556,9 +1559,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                   placeholder={
                     isRecordingAudio
-                      ? `Recording voice note... (${formatDuration(recordingSeconds)} / ${formatDuration(MAX_VOICE_SECONDS)})`
+                      ? `${t("recordingVoiceNote")} (${formatDuration(recordingSeconds)} / ${formatDuration(MAX_VOICE_SECONDS)})`
                       : uploadingAudio
-                        ? "Uploading voice note..."
+                        ? t("uploadingVoiceNote")
                         : recordingError
                           ? recordingError
                           : t("typeMessage")
@@ -1575,8 +1578,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   <button
                     onClick={() => stopRecording(false)}
                     className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full bg-gray-200 text-gray-500 hover:bg-gray-300 transition-all"
-                    title="Cancel Recording"
-                    aria-label="Cancel Recording"
+                    title={t("cancelRecording")}
+                    aria-label={t("cancelRecording")}
                   >
                     <X size={16} />
                   </button>
@@ -1584,8 +1587,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     onClick={() => stopRecording(true)}
                     disabled={uploadingAudio}
                     className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full bg-rose-500 text-white hover:bg-rose-600 transition-all animate-bounce shadow-md disabled:opacity-50 disabled:animate-none"
-                    title="Send Voice Note"
-                    aria-label="Send Voice Note"
+                    title={t("sendVoiceNote")}
+                    aria-label={t("sendVoiceNote")}
                   >
                     {uploadingAudio ? <Loader2 size={16} className="animate-spin" /> : <MicOff size={16} />}
                   </button>
@@ -1595,8 +1598,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   onClick={() => void handleMicClick()}
                   disabled={uploadingAudio}
                   className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full text-gray-400 hover:text-primary hover:bg-gray-100 transition-all disabled:opacity-30 cursor-pointer"
-                  title="Record Voice Note (max 10 minutes)"
-                  aria-label="Record Voice Note"
+                  title={t("recordVoiceNote")}
+                  aria-label={t("recordVoiceNote")}
                 >
                   {uploadingAudio ? <Loader2 size={18} className="animate-spin" /> : <Mic size={18} />}
                 </button>
@@ -1639,10 +1642,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               {!micPermissionBlocked ? (
                 <>
                   <h3 className="text-base font-bold text-gray-900 mb-1.5">
-                    Allow Microphone Access
+                    {t("micPermissionTitle")}
                   </h3>
                   <p className="text-xs text-gray-500 mb-6 leading-relaxed">
-                    To record and send encrypted voice notes to <strong className="text-gray-700">{partner.fullName}</strong>, please grant microphone permission.
+                    {t("micPermissionBody", { name: partner.fullName })}
                   </p>
                   <div className="flex flex-col gap-2">
                     <button
@@ -1651,26 +1654,26 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       className="w-full py-3 text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 rounded-xl transition-all shadow-md shadow-rose-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       {isRequestingMic ? <Loader2 size={15} className="animate-spin" /> : <Mic size={15} />}
-                      <span>Allow Microphone</span>
+                      <span>{t("allowMic")}</span>
                     </button>
                     <button
                       onClick={() => setShowMicPermissionModal(false)}
                       className="w-full py-2.5 text-xs font-semibold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
                     >
-                      Not Now
+                      {t("notNow")}
                     </button>
                   </div>
                 </>
               ) : (
                 <>
                   <h3 className="text-base font-bold text-gray-900 mb-1.5">
-                    Microphone is Blocked
+                    {t("micBlockedTitle")}
                   </h3>
                   <div className="text-left bg-gray-50 rounded-2xl p-3.5 mb-5 border border-gray-100 text-[11px] text-gray-600 space-y-1.5">
-                    <p className="font-semibold text-gray-800">To enable microphone:</p>
-                    <p>1. Tap the 🔒 lock or settings icon in your browser address bar.</p>
-                    <p>2. Set <strong>Microphone</strong> to <strong>Allow</strong>.</p>
-                    <p>3. Tap &apos;Try Again&apos; below.</p>
+                    <p className="font-semibold text-gray-800">{t("micInstructions")}</p>
+                    <p>1. {t("micStep1")}</p>
+                    <p>2. {t("micStep2")}</p>
+                    <p>3. {t("micStep3")}</p>
                   </div>
                   <div className="flex flex-col gap-2">
                     <button
@@ -1679,13 +1682,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       className="w-full py-3 text-xs font-bold text-white bg-primary hover:bg-primary/90 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       {isRequestingMic ? <Loader2 size={15} className="animate-spin" /> : <Mic size={15} />}
-                      <span>Try Again</span>
+                      <span>{tc("retry")}</span>
                     </button>
                     <button
                       onClick={() => setShowMicPermissionModal(false)}
                       className="w-full py-2.5 text-xs font-semibold text-gray-500 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors cursor-pointer"
                     >
-                      Close
+                      {tc("close")}
                     </button>
                   </div>
                 </>
@@ -1702,16 +1705,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mx-auto mb-3">
               <Eraser size={24} />
             </div>
-            <h3 className="text-sm font-bold text-primary mb-1">Clear Chat History?</h3>
+            <h3 className="text-sm font-bold text-primary mb-1">{t("clearChatHistory")}</h3>
             <p className="text-xs text-primary-muted mb-5 leading-relaxed">
-              This will remove all messages from your device. You will stay matched with {partner.fullName}.
+              {t("clearChatBody", { name: partner.fullName })}
             </p>
             <div className="flex gap-2">
               <button onClick={() => setConfirmAction(null)} className="flex-1 py-2.5 text-xs font-semibold text-primary bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors">
-                Cancel
+                {tc("cancel")}
               </button>
               <button onClick={handleClearHistory} className="flex-1 py-2.5 text-xs font-semibold text-white bg-rose-500 rounded-xl hover:bg-rose-600 transition-colors">
-                Clear
+                {t("clear")}
               </button>
             </div>
           </div>
@@ -1869,21 +1872,21 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   <button
                     onClick={() => setMediaDrawerOpen(false)}
                     className="p-1.5 -ml-1 text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
-                    aria-label="Back"
+                    aria-label={tc("back")}
                   >
                     <ArrowLeft size={20} />
                   </button>
                   <div>
-                    <h3 className="text-base font-bold text-gray-900 leading-tight">Shared Photos</h3>
+                    <h3 className="text-base font-bold text-gray-900 leading-tight">{t("sharedPhotos")}</h3>
                     <p className="text-[11px] text-gray-500 font-medium">
-                      {sharedMedia.length} {sharedMedia.length === 1 ? "photo" : "photos"}
+                      {t("photosCount", { count: sharedMedia.length })}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setMediaDrawerOpen(false)}
                   className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
-                  aria-label="Close"
+                  aria-label={tc("close")}
                 >
                   <X size={18} />
                 </button>
@@ -1896,8 +1899,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
                       <Images size={26} className="text-gray-400" />
                     </div>
-                    <p className="text-sm font-semibold text-gray-700">No photos shared yet</p>
-                    <p className="text-xs text-gray-400 mt-1 max-w-xs">Photos sent in this chat will automatically show up here.</p>
+                    <p className="text-sm font-semibold text-gray-700">{t("noPhotosShared")}</p>
+                    <p className="text-xs text-gray-400 mt-1 max-w-xs">{t("noPhotosSharedDesc")}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
@@ -1918,7 +1921,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           });
                         }}
                         className="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary shadow-xs"
-                        title="View photo"
+                        title={t("viewPhoto")}
                       >
                         <ProfileImage src={m.url} alt="" width={200} height={200} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center pointer-events-none">
@@ -2047,7 +2050,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 <button
                   onClick={() => setFullScreenImage(null)}
                   className="p-2 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors md:hidden shrink-0"
-                  aria-label="Back"
+                  aria-label={tc("back")}
                 >
                   <ArrowLeft size={20} />
                 </button>
@@ -2072,8 +2075,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   target="_blank"
                   rel="noreferrer noopener"
                   className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                  title="Open in new tab"
-                  aria-label="Open in new tab"
+                  title={t("openInNewTab")}
+                  aria-label={t("openInNewTab")}
                 >
                   <ExternalLink size={19} />
                 </a>
@@ -2081,8 +2084,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 <button
                   onClick={() => setFullScreenImage(null)}
                   className="p-2.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors ml-1 cursor-pointer hidden md:flex"
-                  title="Close (Esc)"
-                  aria-label="Close"
+                  title={t("closeEsc")}
+                  aria-label={tc("close")}
                 >
                   <X size={22} />
                 </button>

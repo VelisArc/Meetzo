@@ -356,7 +356,19 @@
     "clearChatHistory": "Clear Chat History?",
     "uploadingVoiceNote": "Uploading voice note...",
     "recordingVoiceNote": "Recording voice note...",
-    "sendPhoto": "Send Photo"
+    "sendPhoto": "Send Photo",
+    "micPermissionTitle": "Allow Microphone Access",
+    "micPermissionBody": "To record and send encrypted voice notes to {name}, please grant microphone permission.",
+    "notNow": "Not Now",
+    "micBlockedTitle": "Microphone is Blocked",
+    "micStep1": "Tap the 🔒 lock or settings icon in your browser address bar.",
+    "micStep2": "Set Microphone to Allow.",
+    "micStep3": "Tap 'Try Again' below.",
+    "clear": "Clear",
+    "clearChatBody": "This will remove all messages from your device. You will stay matched with {name}.",
+    "missed": "Missed",
+    "declined": "Declined",
+    "photosCount": "{count, plural, one {# photo} other {# photos}}"
   },
   "activity": {
     "title": "Activity",

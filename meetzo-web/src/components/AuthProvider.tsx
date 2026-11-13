@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 import Image from "next/image";
 import { useRouter } from "@/i18n/navigation";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useAppStore } from "@/lib/store";
 import { type UserProfile } from "@/types/profile";
 import type { Match } from "@/types";
@@ -170,6 +170,7 @@ function clearMeetzoRealtime(): void {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const locale = useLocale();
+  const tc = useTranslations("common");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
@@ -655,7 +656,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-[#F3E0A8] tracking-wide">Meetzo • {inAppToast.senderName}</p>
-              <span className="text-[10px] text-white/50">Just now</span>
+              <span className="text-[10px] text-white/50">{tc("justNow")}</span>
             </div>
             <p className="text-sm text-white/90 truncate font-medium mt-0.5">{inAppToast.preview}</p>
           </div>

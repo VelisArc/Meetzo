@@ -36,3 +36,7 @@ keep-users.txt
 # build and deployed from the pipeline. Never a source file.
 meetzo-web/out/
 meetzo-mobile/out/
+
+# Audit scratch database
+.tmp-audit.db
+.tmp-audit.db-journal
