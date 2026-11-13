@@ -176,11 +176,12 @@ say "token verifier self-test"
 (cd "$SERVER_DIR" && npm run --silent test:google-token | tail -3)
 
 # The payment signature is the gate that decides whether a client's "I paid"
-# claim grants a plan. It is pure computation too, and after the PayU checkout
-# was removed it was the only payment path with no coverage at all — so a
-# regression in it would take money without access, silently.
-say "payment signature self-test"
-(cd "$SERVER_DIR" && npm run --silent test:payment-signature | tail -3)
+# claim grants a plan, and the coupon catalogue decides how much is charged.
+# Both are pure computation, and after the PayU checkout was removed the
+# payment path was left with no coverage at all - so a regression in it would
+# take money without access, silently.
+say "payment surface self-test"
+(cd "$SERVER_DIR" && npm run --silent test:payment-surface | tail -3)
 
 # The discovery ranker decides who the deck shows. It is pure computation with
 # an in-memory database, and a wrong deck is the failure nobody reports.

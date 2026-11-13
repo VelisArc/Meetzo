@@ -486,9 +486,18 @@ export async function listCoupons(db: D1DatabaseAdapter): Promise<AdminCoupon[]>
 }
 
 /**
- * Coupon check used by billing. The database catalogue wins so a coupon
- * created or disabled in the console takes effect immediately; if the table or
- * code is missing, the original static catalogue still applies.
+ * Coupon check used by billing.
+ *
+ * The database catalogue is the only source of truth whenever the table can be
+ * read, so a coupon created, changed, paused or **deleted** in the console
+ * takes effect immediately.
+ *
+ * The static catalogue is a fallback for the one case the database cannot
+ * answer: the table itself is missing, because the migration has not run yet.
+ * It used to be a fallback for a *missing code* as well, and that made the
+ * console's delete button a no-op — deleting WELCOME2026 removed the row, the
+ * lookup found nothing, and the static copy handed the discount straight
+ * back. A code that is not in the table is a code that does not exist.
  */
 export async function validateCouponFromDb(
   db: D1DatabaseAdapter,
@@ -499,34 +508,36 @@ export async function validateCouponFromDb(
   const normalized = (code || "").trim().toUpperCase();
   if (!normalized) return { valid: false, error: "Please enter a promo code." };
 
+  let row: CouponRow | undefined;
   try {
-    const row = await db.prepare("SELECT * FROM admin_coupons WHERE code = ?").bind(normalized).first<CouponRow>();
-    if (row) {
-      const coupon = mapCouponRow(row);
-      if (!coupon.active) return { valid: false, error: "Invalid or expired promo code." };
-      if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now()) {
-        return { valid: false, error: "This promo code has expired." };
-      }
-      if (planType && coupon.planTypes && !coupon.planTypes.includes(planType)) {
-        return { valid: false, error: "This promo code is only valid for subscriptions." };
-      }
-      if (amountPaise != null && coupon.minAmountPaise != null && amountPaise < coupon.minAmountPaise) {
-        return {
-          valid: false,
-          error: `This promo code requires a minimum purchase of ₹${Math.ceil(coupon.minAmountPaise / 100)}.`,
-        };
-      }
-      return {
-        valid: true,
-        code: coupon.code,
-        discountPercent: coupon.discountPercent,
-        description: coupon.description,
-      };
-    }
+    row = await db.prepare("SELECT * FROM admin_coupons WHERE code = ?").bind(normalized).first<CouponRow>();
   } catch {
-    // table absent — fall through
+    // The table is absent — the migration has not run. Fall back to the static
+    // catalogue, which is the only answer available.
+    const { validateCoupon } = await import("../shared/coupons.js");
+    return validateCoupon(normalized, planType, amountPaise);
   }
 
-  const { validateCoupon } = await import("../shared/coupons.js");
-  return validateCoupon(normalized, planType, amountPaise);
+  if (!row) return { valid: false, error: "Invalid or expired promo code." };
+
+  const coupon = mapCouponRow(row);
+  if (!coupon.active) return { valid: false, error: "Invalid or expired promo code." };
+  if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now()) {
+    return { valid: false, error: "This promo code has expired." };
+  }
+  if (planType && coupon.planTypes && !coupon.planTypes.includes(planType)) {
+    return { valid: false, error: "This promo code is only valid for subscriptions." };
+  }
+  if (amountPaise != null && coupon.minAmountPaise != null && amountPaise < coupon.minAmountPaise) {
+    return {
+      valid: false,
+      error: `This promo code requires a minimum purchase of ₹${Math.ceil(coupon.minAmountPaise / 100)}.`,
+    };
+  }
+  return {
+    valid: true,
+    code: coupon.code,
+    discountPercent: coupon.discountPercent,
+    description: coupon.description,
+  };
 }
