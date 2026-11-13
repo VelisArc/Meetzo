@@ -16,7 +16,7 @@ import { Loading } from "@/components/Loading";
 import { MessageCircle, Search, Crown, Sparkles, ShieldCheck } from "lucide-react";
 import type { UserProfile } from "@/types";
 
-function formatMessageTime(isoString?: string | null): string {
+function formatMessageTime(isoString: string | null | undefined, labels: { justNow: string; yesterday: string }): string {
   if (!isoString) return "";
   try {
     const d = new Date(isoString);
@@ -26,7 +26,7 @@ function formatMessageTime(isoString?: string | null): string {
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
     if (diffMs < 60 * 1000) {
-      return "Just now";
+      return labels.justNow;
     }
     if (d.toDateString() === now.toDateString()) {
       return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -34,7 +34,7 @@ function formatMessageTime(isoString?: string | null): string {
     const yesterday = new Date(now);
     yesterday.setDate(now.getDate() - 1);
     if (d.toDateString() === yesterday.toDateString()) {
-      return "Yesterday";
+      return labels.yesterday;
     }
     if (diffDays < 7) {
       return d.toLocaleDateString([], { weekday: "short" });
@@ -47,6 +47,7 @@ function formatMessageTime(isoString?: string | null): string {
 
 function ChatContent() {
   const t = useTranslations("chat");
+  const tc = useTranslations("common");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
@@ -299,7 +300,7 @@ function ChatContent() {
                       </div>
                       {match.lastMessageAt && (
                         <span className={`text-[11px] font-medium shrink-0 tracking-tight ${hasUnread ? "text-rose-500 font-semibold" : "text-gray-400"}`}>
-                          {formatMessageTime(match.lastMessageAt)}
+                          {formatMessageTime(match.lastMessageAt, { justNow: tc("justNow"), yesterday: tc("yesterday") })}
                         </span>
                       )}
                     </div>

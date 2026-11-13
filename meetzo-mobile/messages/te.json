@@ -180,7 +180,9 @@
     "pwaInstall": "ఇన్‌స్టాల్",
     "pwaLater": "ఇప్పుడు కాదు",
     "pwaIosTitle": "Meetzo ని హోమ్ స్క్రీన్‌కు జోడించండి",
-    "pwaIosDesc": "షేర్ నొక్కండి, ఆపై హోమ్ స్క్రీన్‌కు జోడించు నొక్కండి."
+    "pwaIosDesc": "షేర్ నొక్కండి, ఆపై హోమ్ స్క్రీన్‌కు జోడించు నొక్కండి.",
+    "justNow": "ఇప్పుడు",
+    "yesterday": "నిన్న"
   },
   "discover": {
     "finding": "మీ దగ్గర ఉన్న వ్యక్తులను కనుగొంటోంది...",
@@ -539,7 +541,8 @@
     "storePending": "కొనుగోలు అందింది. సక్రియం కావడానికి కొంత సమయం పట్టవచ్చు.",
     "storeNotReady": "Meetzo కోసం Google Play బిల్లింగ్ ఆన్ అవగానే కొనడం మొదలవుతుంది.",
     "billedByRazorpay": "Razorpay ధృవీకరించబడింది",
-    "billedByGooglePlay": "Google Play బిల్లింగ్"
+    "billedByGooglePlay": "Google Play బిల్లింగ్",
+    "gatewayUnavailable": "కార్డు చెల్లింపులు తాత్కాలికంగా అందుబాటులో లేవు. దయచేసి కొంత సమయం తర్వాత మళ్లీ ప్రయత్నించండి."
   },
   "auth": {
     "meetSomeone": "ఒకరిని కలవండి",
@@ -615,7 +618,12 @@
     "updatePassword": "పాస్‌వర్డ్‌ను అప్‌డేట్ చేయండి",
     "useDifferentEmail": "వేరొక ఇమెయిల్ ‌ ను ఉపయోగించండి",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "6 అంకెల ధృవీకరణ కోడ్",
+    "digitLabel": "అంకె {index}",
+    "resetCodeGroupLabel": "6 అంకెల రీసెట్ కోడ్",
+    "codeIncomplete": "పూర్తి 6 అంకెల ధృవీకరణ కోడ్‌ను నమోదు చేయండి.",
+    "resetCodeIncomplete": "పూర్తి 6 అంకెల కోడ్‌ను నమోదు చేయండి."
   },
   "filters": {
     "preferences": "ప్రాధాన్యతలు",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "Meetzoలో {name}",
+    "shareText": "Meetzoలో {name} ప్రొఫైల్‌ను చూడండి! ✨",
+    "prevPhoto": "మునుపటి ఫోటో",
+    "nextPhoto": "తదుపరి ఫోటో"
   },
   "labels": {
     "woman": "స్త్రీ",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "మిగిలిన రిఫండ్ చేయదగిన మొత్తం"
   },
   "termsOfService": "సేవా నిబంధనలు",
-  "agreeTermsPart2": " మరియు "
+  "agreeTermsPart2": " మరియు ",
+  "referralInvite": {
+    "badge": "Meetzo ఆహ్వానం",
+    "title": "ఒక స్నేహితుడు మిమ్మల్ని ఆహ్వానించారు.",
+    "lead": "మీ ఫోన్‌లో Meetzo తెరిచి ఈ కోడ్‌ను నమోదు చేయండి. ప్రొఫైల్‌ను పూర్తి చేసే కొత్త సభ్యులు తమ స్నేహితుడికి ఒక నెల Premium ఉచితంగా తెరవడంలో సహాయపడతారు.",
+    "codeLabel": "మీ ఆహ్వాన కోడ్",
+    "codeUnavailable": "ఆహ్వాన కోడ్ అందుబాటులో లేదు",
+    "copy": "కాపీ",
+    "copied": "కాపీ చేయబడింది",
+    "notice": "Premium ట్రయల్ Meetzo మొబైల్ యాప్‌లో రీడీమ్ చేయబడుతుంది. అక్కడ సైన్ అప్ చేయండి, ప్రొఫైల్ పూర్తి చేయండి, ఆపై స్నేహితులను ఆహ్వానించండి నుండి ఈ కోడ్‌ను వర్తించండి.",
+    "visit": "Meetzo చూడండి"
+  },
+  "call": {
+    "accept": "కాల్ స్వీకరించండి",
+    "decline": "కాల్ తిరస్కరించండి",
+    "mute": "మైక్ మ్యూట్ చేయండి",
+    "unmute": "మైక్ అన్‌మ్యూట్ చేయండి",
+    "videoOn": "కెమెరా ఆన్ చేయండి",
+    "videoOff": "కెమెరా ఆఫ్ చేయండి",
+    "end": "కాల్ ముగించండి"
+  }
 }

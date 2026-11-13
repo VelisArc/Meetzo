@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import ProfileImage from "@/components/ProfileImage";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { labelKey } from "@/lib/labelKeys";
 import { useAuth } from "@/components/AuthProvider";
@@ -53,6 +53,8 @@ function ProfileContent() {
   const tp = useTranslations("premium");
   const tl = useTranslations("labels");
   const tc = useTranslations("common");
+  const td = useTranslations("profileDetail");
+  const locale = useLocale();
   const tt = useTranslations("trial");
   const { user, loading: authLoading } = useAuth();
   const { profile, updateProfile: updateStore } = useAppStore();
@@ -316,10 +318,11 @@ function ProfileContent() {
   const handleShareProfile = async () => {
     if (!user) return;
     const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/$/, "");
-    const shareUrl = `${shareOrigin}/en?profile=${encodeURIComponent(user.uid)}`;
+    const shareUrl = `${shareOrigin}/${locale}?profile=${encodeURIComponent(user.uid)}`;
+    const displayName = profile?.fullName?.trim() || user.email?.split("@")[0] || t("title");
     const shareData = {
-      title: `${profile?.fullName || "My Profile"} on Meetzo`,
-      text: `Check out my profile on Meetzo! ✨`,
+      title: td("shareTitle", { name: displayName }),
+      text: td("shareText", { name: displayName }),
       url: shareUrl,
     };
     try {
@@ -412,7 +415,7 @@ function ProfileContent() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.09] bg-surface px-3.5 py-2 text-[12px] font-medium text-primary transition-colors hover:border-black/20"
               >
                 {shareCopied ? <Check size={14} className="text-emerald-600" /> : <Share2 size={14} />}
-                <span>{shareCopied ? "Link copied" : "Share"}</span>
+                <span>{shareCopied ? tc("copied") : t("shareInvite")}</span>
               </button>
             )}
 

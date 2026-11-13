@@ -100,6 +100,29 @@ export default function PremiumPage() {
   const [couponValidating, setCouponValidating] = useState(false);
   const [purchasingPackId, setPurchasingPackId] = useState<string | null>(null);
   const [purchaseSuccessMsg, setPurchaseSuccessMsg] = useState<string | null>(null);
+  // null = still checking / unknown. Only a definite `false` blocks checkout;
+  // a failed probe must never make the page look broken.
+  const [gatewayAvailable, setGatewayAvailable] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(getApiUrl("/api/billing/providers"), { credentials: "include" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { razorpay?: unknown };
+        if (!cancelled && typeof data.razorpay === "boolean") {
+          setGatewayAvailable(data.razorpay);
+        }
+      } catch {
+        // Network failure: leave the buttons enabled and let create-order
+        // report the real error instead of hiding checkout entirely.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setIsBoostActive(!!(
@@ -111,6 +134,10 @@ export default function PremiumPage() {
 
   const handleSubscribe = async () => {
     if (!user) return;
+    if (gatewayAvailable === false) {
+      setCheckoutError(t("gatewayUnavailable"));
+      return;
+    }
     setProcessing(true);
     setCheckoutError(null);
     setPurchaseSuccessMsg(null);
@@ -238,6 +265,10 @@ export default function PremiumPage() {
 
   const handleBuyPack = async (packId: string) => {
     if (!user) return;
+    if (gatewayAvailable === false) {
+      setCheckoutError(t("gatewayUnavailable"));
+      return;
+    }
     setPurchasingPackId(packId);
     setCheckoutError(null);
     setPurchaseSuccessMsg(null);
@@ -465,6 +496,11 @@ export default function PremiumPage() {
         )}
 
         {/* Success / Error Notification */}
+        {gatewayAvailable === false && (
+          <div className="mb-6 p-4 bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold text-center rounded-2xl shadow-xs">
+            {t("gatewayUnavailable")}
+          </div>
+        )}
         {purchaseSuccessMsg && (
           <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold text-center rounded-2xl shadow-xs animate-in fade-in">
             {purchaseSuccessMsg}
@@ -500,8 +536,8 @@ export default function PremiumPage() {
                 </div>
                 <button
                   onClick={() => void handleBuyPack(pack.id)}
-                  disabled={purchasingPackId === pack.id}
-                  className="px-3.5 py-1.5 text-xs font-bold text-primary bg-primary/5 hover:bg-primary/10 rounded-xl transition-all disabled:opacity-50 shrink-0 flex items-center gap-1 cursor-pointer"
+                  disabled={purchasingPackId === pack.id || gatewayAvailable === false}
+                  className="px-3.5 py-1.5 text-xs font-bold text-primary bg-primary/5 hover:bg-primary/10 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shrink-0 flex items-center gap-1 cursor-pointer"
                 >
                   {purchasingPackId === pack.id && <Loader2 size={12} className="animate-spin" />}
                   <span>{t("plans.buy")}</span>
@@ -540,8 +576,8 @@ export default function PremiumPage() {
         {/* CTA Button */}
         <button
           onClick={() => void handleSubscribe()}
-          disabled={processing}
-          className="w-full py-4 text-sm font-semibold text-white uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2 rounded-xl shadow-lg shadow-amber-500/25 cursor-pointer"
+          disabled={processing || gatewayAvailable === false}
+          className="w-full py-4 text-sm font-semibold text-white uppercase tracking-wider bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 rounded-xl shadow-lg shadow-amber-500/25 cursor-pointer"
         >
           {processing ? (
             tc("processing")

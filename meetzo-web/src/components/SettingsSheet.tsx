@@ -37,11 +37,12 @@ const DEFAULT_NOTIFICATION_PREFS: Record<string, boolean> = {
   superLikes: true,
 };
 
-function Toggle({ on, onChange, accent = "primary" }: { on: boolean; onChange: () => void; accent?: "primary" | "emerald" }) {
+function Toggle({ on, onChange, accent = "primary", label }: { on: boolean; onChange: () => void; accent?: "primary" | "emerald"; label: string }) {
   return (
     <button
       onClick={onChange}
       aria-pressed={on}
+      aria-label={label}
       className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors shrink-0 ${
         on ? (accent === "emerald" ? "bg-emerald-500" : "bg-primary") : "bg-gray-200"
       }`}
@@ -463,8 +464,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-primary/10 shrink-0">
           <h2 className="text-lg font-bold text-primary">{t("title")}</h2>
-          <button onClick={onClose} className="p-2 text-primary-muted hover:text-primary rounded-full hover:bg-primary/5">
-            <X size={20} />
+          <button onClick={onClose} aria-label={tc("close")} className="p-2 text-primary-muted hover:text-primary rounded-full hover:bg-primary/5">
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
@@ -602,7 +603,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <h4 className="text-xs font-semibold text-primary">{t("ghostMode")}</h4>
                   <p className="text-[10px] text-primary-muted">{t("ghostModeDesc")}</p>
                 </div>
-                <Toggle on={isIncognito} onChange={handleIncognito} />
+                <Toggle on={isIncognito} onChange={handleIncognito} label={t("ghostMode")} />
               </div>
             </div>
           </section>
@@ -650,14 +651,14 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <h4 className="text-xs font-semibold text-primary">{t("onlineStatus")}</h4>
                   <p className="text-[10px] text-primary-muted">{t("onlineStatusDesc")}</p>
                 </div>
-                <Toggle on={onlineStatus} onChange={toggleOnlineStatus} accent="emerald" />
+                <Toggle on={onlineStatus} onChange={toggleOnlineStatus} accent="emerald" label={t("onlineStatus")} />
               </div>
               <div className="flex items-center justify-between py-3 border-b border-primary/5">
                 <div className="min-w-0 pr-3">
                   <h4 className="text-xs font-semibold text-primary">{t("readReceipts")}</h4>
                   <p className="text-[10px] text-primary-muted">{t("readReceiptsDesc")}</p>
                 </div>
-                <Toggle on={readReceipts} onChange={toggleReadReceipts} />
+                <Toggle on={readReceipts} onChange={toggleReadReceipts} label={t("readReceipts")} />
               </div>
             </div>
 
@@ -718,7 +719,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                     <p className="text-[10px] text-primary-muted">{t("pushNotificationsDesc")}</p>
                   </div>
                 </div>
-                <Toggle on={allNotificationsOn} onChange={() => void toggleAllNotifications()} />
+                <Toggle on={allNotificationsOn} onChange={() => void toggleAllNotifications()} label={t("pushNotifications")} />
               </div>
               {notificationRows.map((row, i) => (
                 <div key={row.key} className={`flex items-center justify-between py-3 ${i < notificationRows.length - 1 ? "border-b border-primary/5" : ""}`}>
@@ -728,7 +729,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                     </span>
                     <span className="text-xs font-semibold text-primary">{row.label}</span>
                   </div>
-                  <Toggle on={notifPrefs[row.key] !== false} onChange={() => toggleNotif(row.key)} />
+                  <Toggle on={notifPrefs[row.key] !== false} onChange={() => toggleNotif(row.key)} label={row.label} />
                 </div>
               ))}
               {notifSaving && (

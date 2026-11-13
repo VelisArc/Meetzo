@@ -10,6 +10,7 @@ import { Mail, Lock, User, Loader2, Languages, Check, X, Eye, EyeOff } from "luc
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
 import { openPolicy } from "@/lib/external";
+import { safeReturnUrl } from "@/lib/safeReturnUrl";
 
 /** Mirrors validatePasswordStrength() in meetzo-server, so a code is never
  *  burned on a password the API is going to reject anyway. */
@@ -36,11 +37,11 @@ export default function AuthPage() {
   const langRef = useRef<HTMLDivElement>(null);
 
   // Post-auth destination: honor ?returnUrl= (e.g. a shared profile deep
-  // link) so signing in resumes exactly where the visitor was headed. Only
-  // same-site absolute paths are accepted — never open redirects.
+  // link) so signing in resumes exactly where the visitor was headed. Only a
+  // same-site absolute path is accepted — never an open redirect. See
+  // `safeReturnUrl` for why a prefix check alone is not enough.
   const goAfterAuth = () => {
-    const rv = searchParams.get("returnUrl");
-    const safe = rv && rv.startsWith("/") && !rv.startsWith("//") ? rv : null;
+    const safe = safeReturnUrl(searchParams.get("returnUrl"));
     if (safe) {
       window.location.assign(safe);
       return;
@@ -256,7 +257,7 @@ export default function AuthPage() {
     setError("");
     const code = otpCode.join("").trim();
     if (code.length !== 6 || !/^\d{6}$/.test(code)) {
-      setError("Please enter the complete 6-digit verification code.");
+      setError(t("codeIncomplete"));
       return;
     }
 
@@ -430,7 +431,7 @@ export default function AuthPage() {
     e.preventDefault();
     const code = resetCode.join("").trim();
     if (!/^\d{6}$/.test(code)) {
-      setResetError("Enter the complete 6-digit code.");
+      setResetError(t("resetCodeIncomplete"));
       return;
     }
     const policyError = passwordPolicyError(resetNewPassword);
@@ -806,7 +807,7 @@ export default function AuthPage() {
                 {`${t("codeSentTo")} ${email}`}
               </p>
 
-              <div className="flex gap-2 justify-center" role="group" aria-label="6-digit verification code">
+              <div className="flex gap-2 justify-center" role="group" aria-label={t("otpGroupLabel")}>
                 {Array.from({ length: 6 }, (_, i) => (
                   <input
                     key={i}
@@ -821,7 +822,7 @@ export default function AuthPage() {
                     onPaste={handleOtpPaste}
                     autoComplete="one-time-code"
                     className="h-12 w-12 text-center text-xl font-bold border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
-                    aria-label={`Digit ${i + 1}`}
+                    aria-label={t("digitLabel", { index: i + 1 })}
                   />
                 ))}
               </div>
@@ -918,7 +919,7 @@ export default function AuthPage() {
                       <span className="font-medium text-gray-800">{resetEmail}</span>
                     </p>
 
-                    <div className="flex gap-2 justify-center" role="group" aria-label="6-digit reset code">
+                    <div className="flex gap-2 justify-center" role="group" aria-label={t("resetCodeGroupLabel")}>
                       {Array.from({ length: 6 }, (_, i) => (
                         <input
                           key={i}
@@ -933,7 +934,7 @@ export default function AuthPage() {
                           onPaste={handleResetOtpPaste}
                           autoComplete="one-time-code"
                           className="h-12 w-12 text-center text-xl font-bold border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
-                          aria-label={`Digit ${i + 1}`}
+                          aria-label={t("digitLabel", { index: i + 1 })}
                           disabled={resetLoading}
                         />
                       ))}

@@ -180,7 +180,9 @@
     "pwaInstall": "Instal",
     "pwaLater": "Nanti saja",
     "pwaIosTitle": "Tambahkan Meetzo ke layar utama",
-    "pwaIosDesc": "Ketuk Bagikan, lalu Tambahkan ke layar utama."
+    "pwaIosDesc": "Ketuk Bagikan, lalu Tambahkan ke layar utama.",
+    "justNow": "Baru saja",
+    "yesterday": "Kemarin"
   },
   "discover": {
     "finding": "Menemukan orang di sekitar Anda...",
@@ -539,7 +541,8 @@
     "storePending": "Pembelian diterima. Aktivasi mungkin butuh beberapa saat.",
     "storeNotReady": "Pembelian terbuka segera setelah penagihan Google Play aktif untuk Meetzo.",
     "billedByRazorpay": "Diverifikasi Razorpay",
-    "billedByGooglePlay": "Ditagih oleh Google Play"
+    "billedByGooglePlay": "Ditagih oleh Google Play",
+    "gatewayUnavailable": "Pembayaran kartu sementara tidak tersedia. Silakan coba lagi nanti."
   },
   "auth": {
     "meetSomeone": "Temui seseorang",
@@ -615,7 +618,12 @@
     "updatePassword": "Perbarui Kata Sandi",
     "useDifferentEmail": "Gunakan email lain",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "Kode verifikasi 6 digit",
+    "digitLabel": "Digit {index}",
+    "resetCodeGroupLabel": "Kode reset 6 digit",
+    "codeIncomplete": "Masukkan kode verifikasi 6 digit secara lengkap.",
+    "resetCodeIncomplete": "Masukkan kode 6 digit secara lengkap."
   },
   "filters": {
     "preferences": "Preferensi",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "{name} di Meetzo",
+    "shareText": "Lihat profil {name} di Meetzo! ✨",
+    "prevPhoto": "Foto sebelumnya",
+    "nextPhoto": "Foto berikutnya"
   },
   "labels": {
     "woman": "Wanita",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "Sisa yang bisa dikembalikan"
   },
   "termsOfService": "Ketentuan Layanan",
-  "agreeTermsPart2": " dan "
+  "agreeTermsPart2": " dan ",
+  "referralInvite": {
+    "badge": "Undangan Meetzo",
+    "title": "Seorang teman mengundang Anda.",
+    "lead": "Buka Meetzo di ponsel Anda dan masukkan kode ini. Anggota baru yang melengkapi profil membantu temannya membuka satu bulan Premium gratis.",
+    "codeLabel": "Kode undangan Anda",
+    "codeUnavailable": "Kode undangan tidak tersedia",
+    "copy": "Salin",
+    "copied": "Tersalin",
+    "notice": "Uji coba Premium ditukarkan di aplikasi seluler Meetzo. Daftar di sana, lengkapi profil Anda, lalu terapkan kode ini dari Undang teman.",
+    "visit": "Kunjungi Meetzo"
+  },
+  "call": {
+    "accept": "Terima panggilan",
+    "decline": "Tolak panggilan",
+    "mute": "Bisukan mikrofon",
+    "unmute": "Nyalakan mikrofon",
+    "videoOn": "Nyalakan kamera",
+    "videoOff": "Matikan kamera",
+    "end": "Akhiri panggilan"
+  }
 }

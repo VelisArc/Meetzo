@@ -180,7 +180,9 @@
     "pwaInstall": "ติดตั้ง",
     "pwaLater": "ไม่ใช่ตอนนี้",
     "pwaIosTitle": "เพิ่ม Meetzo ที่หน้าจอหลัก",
-    "pwaIosDesc": "แตะแชร์ จากนั้นเพิ่มไปที่หน้าจอหลัก"
+    "pwaIosDesc": "แตะแชร์ จากนั้นเพิ่มไปที่หน้าจอหลัก",
+    "justNow": "เมื่อสักครู่",
+    "yesterday": "เมื่อวาน"
   },
   "discover": {
     "finding": "กำลังค้นหาคนใกล้ตัวคุณ...",
@@ -539,7 +541,8 @@
     "storePending": "ได้รับการซื้อแล้ว อาจใช้เวลาสักครู่ในการเปิดใช้งาน",
     "storeNotReady": "การซื้อจะเปิดทันทีที่ระบบเรียกเก็บเงินของ Google Play ใช้งานได้ใน Meetzo",
     "billedByRazorpay": "Razorpay ตรวจสอบแล้ว",
-    "billedByGooglePlay": "เรียกเก็บโดย Google Play"
+    "billedByGooglePlay": "เรียกเก็บโดย Google Play",
+    "gatewayUnavailable": "การชำระเงินด้วยบัตรไม่พร้อมใช้งานชั่วคราว โปรดลองอีกครั้งภายหลัง"
   },
   "auth": {
     "meetSomeone": "พบกับใครสักคน",
@@ -615,7 +618,12 @@
     "updatePassword": "ปรับปรุงรหัสผ่าน",
     "useDifferentEmail": "ใช้อีเมลอื่น",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "รหัสยืนยัน 6 หลัก",
+    "digitLabel": "หลักที่ {index}",
+    "resetCodeGroupLabel": "รหัสรีเซ็ต 6 หลัก",
+    "codeIncomplete": "โปรดกรอกรหัสยืนยัน 6 หลักให้ครบถ้วน",
+    "resetCodeIncomplete": "กรอกรหัส 6 หลักให้ครบถ้วน"
   },
   "filters": {
     "preferences": "ความต้องการ",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "{name} บน Meetzo",
+    "shareText": "ดูโปรไฟล์ของ {name} บน Meetzo! ✨",
+    "prevPhoto": "รูปก่อนหน้า",
+    "nextPhoto": "รูปถัดไป"
   },
   "labels": {
     "woman": "หญิง",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "จำนวนเงินคืนได้ที่เหลือ"
   },
   "termsOfService": "ข้อกำหนดการให้บริการ",
-  "agreeTermsPart2": " และ "
+  "agreeTermsPart2": " และ ",
+  "referralInvite": {
+    "badge": "คำเชิญ Meetzo",
+    "title": "เพื่อนของคุณเชิญคุณ",
+    "lead": "เปิด Meetzo บนโทรศัพท์ของคุณแล้วป้อนรหัสนี้ สมาชิกใหม่ที่กรอกโปรไฟล์ครบจะช่วยให้เพื่อนปลดล็อก Premium ฟรีหนึ่งเดือน",
+    "codeLabel": "รหัสเชิญของคุณ",
+    "codeUnavailable": "รหัสเชิญไม่พร้อมใช้งาน",
+    "copy": "คัดลอก",
+    "copied": "คัดลอกแล้ว",
+    "notice": "ทดลองใช้ Premium ได้ในแอป Meetzo บนมือถือ สมัครที่นั่น กรอกโปรไฟล์ให้ครบ แล้วใช้รหัสนี้จากเมนูเชิญเพื่อน",
+    "visit": "เยี่ยมชม Meetzo"
+  },
+  "call": {
+    "accept": "รับสาย",
+    "decline": "ปฏิเสธ",
+    "mute": "ปิดไมโครโฟน",
+    "unmute": "เปิดไมโครโฟน",
+    "videoOn": "เปิดกล้อง",
+    "videoOff": "ปิดกล้อง",
+    "end": "วางสาย"
+  }
 }

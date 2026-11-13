@@ -9,6 +9,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { Mail, Lock, User, Eye, EyeOff, Shield, Users, MessageCircle, Loader2, Languages, Check, X, ArrowLeft } from "lucide-react";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
+import { safeReturnUrl } from "@/lib/safeReturnUrl";
 
 function passwordPolicyError(value: string): string | null {
   if (value.length < 8) return "Password must be at least 8 characters.";
@@ -112,12 +113,14 @@ export default function AuthPage() {
   // Post-auth destination: honor ?returnUrl= (set by the discover page and the
   // public profile card for a shared-profile deep link) so signing in resumes
   // exactly where the visitor was headed instead of dropping them on the deck.
-  // Only a same-site absolute path is accepted — never an open redirect. The
-  // href stays locale-free because the next-intl router prepends the locale.
+  // Only a same-site absolute path is accepted — never an open redirect. A
+  // plain `startsWith("/")` check is not enough: browsers normalise `/\evil.com`
+  // (and tab/newline variants) into `//evil.com`, so the value is resolved
+  // against the current origin and the resulting origin must match exactly.
+  // The href stays locale-free because the next-intl router prepends the locale.
   const goAfterAuth = () => {
     const rv = searchParams.get("returnUrl");
-    const safe = rv && rv.startsWith("/") && !rv.startsWith("//") ? rv : null;
-    router.push(safe ?? "/");
+    router.push(safeReturnUrl(rv) ?? "/");
   };
 
   const sendOtpCode = async (targetEmail: string, signup = false): Promise<boolean> => {
@@ -229,7 +232,7 @@ export default function AuthPage() {
     setError("");
     const code = otpCode.join("").trim();
     if (code.length !== 6 || !/^\d{6}$/.test(code)) {
-      setError("Please enter the complete 6-digit verification code.");
+      setError(t("codeIncomplete"));
       return;
     }
 
@@ -395,7 +398,7 @@ export default function AuthPage() {
     e.preventDefault();
     const code = resetCode.join("").trim();
     if (!/^\d{6}$/.test(code)) {
-      setResetError("Enter the complete 6-digit code.");
+      setResetError(t("resetCodeIncomplete"));
       return;
     }
     const policyError = passwordPolicyError(resetNewPassword);
@@ -794,7 +797,7 @@ export default function AuthPage() {
                 {`${t("codeSentTo")} ${email}`}
               </p>
 
-              <div className="flex gap-2 justify-center" role="group" aria-label="6-digit verification code">
+              <div className="flex gap-2 justify-center" role="group" aria-label={t("otpGroupLabel")}>
                 {Array.from({ length: 6 }, (_, i) => (
                   <input
                     key={i}
@@ -809,7 +812,7 @@ export default function AuthPage() {
                     onPaste={handleOtpPaste}
                     autoComplete="one-time-code"
                     className="h-12 w-12 text-center text-xl font-bold border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
-                    aria-label={`Digit ${i + 1}`}
+                    aria-label={t("digitLabel", { index: i + 1 })}
                   />
                 ))}
               </div>
@@ -905,7 +908,7 @@ export default function AuthPage() {
                       <span className="font-medium text-gray-800">{resetEmail}</span>
                     </p>
 
-                    <div className="flex gap-2 justify-center" role="group" aria-label="6-digit reset code">
+                    <div className="flex gap-2 justify-center" role="group" aria-label={t("resetCodeGroupLabel")}>
                       {Array.from({ length: 6 }, (_, i) => (
                         <input
                           key={i}
@@ -920,7 +923,7 @@ export default function AuthPage() {
                           onPaste={handleResetOtpPaste}
                           autoComplete="one-time-code"
                           className="h-12 w-12 text-center text-xl font-bold border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all bg-white"
-                          aria-label={`Digit ${i + 1}`}
+                          aria-label={t("digitLabel", { index: i + 1 })}
                           disabled={resetLoading}
                         />
                       ))}

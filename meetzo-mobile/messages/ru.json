@@ -180,7 +180,9 @@
     "pwaInstall": "Установить",
     "pwaLater": "Не сейчас",
     "pwaIosTitle": "Добавить Meetzo на главный экран",
-    "pwaIosDesc": "Нажмите Поделиться, затем На главный экран."
+    "pwaIosDesc": "Нажмите Поделиться, затем На главный экран.",
+    "justNow": "Только что",
+    "yesterday": "Вчера"
   },
   "discover": {
     "finding": "Ищем людей рядом с тобой...",
@@ -539,7 +541,8 @@
     "storePending": "Покупка получена. Активация может занять некоторое время.",
     "storeNotReady": "Покупки станут доступны, как только для Meetzo включена оплата через Google Play.",
     "billedByRazorpay": "Razorpay подтверждён",
-    "billedByGooglePlay": "Счёт выставляет Google Play"
+    "billedByGooglePlay": "Счёт выставляет Google Play",
+    "gatewayUnavailable": "Оплата картой временно недоступна. Попробуйте позже."
   },
   "auth": {
     "meetSomeone": "Познакомься с кем-то",
@@ -615,7 +618,12 @@
     "updatePassword": "Обновить пароль",
     "useDifferentEmail": "Используйте другой адрес электронной почты",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "6-значный код подтверждения",
+    "digitLabel": "Цифра {index}",
+    "resetCodeGroupLabel": "6-значный код сброса",
+    "codeIncomplete": "Введите полный 6-значный код подтверждения.",
+    "resetCodeIncomplete": "Введите полный 6-значный код."
   },
   "filters": {
     "preferences": "Предпочтения",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "{name} в Meetzo",
+    "shareText": "Посмотрите профиль {name} в Meetzo! ✨",
+    "prevPhoto": "Предыдущее фото",
+    "nextPhoto": "Следующее фото"
   },
   "labels": {
     "woman": "Женщина",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "Остаток к возврату"
   },
   "termsOfService": "Условия использования",
-  "agreeTermsPart2": " и "
+  "agreeTermsPart2": " и ",
+  "referralInvite": {
+    "badge": "Приглашение Meetzo",
+    "title": "Друг пригласил вас.",
+    "lead": "Откройте Meetzo на телефоне и введите этот код. Новые участники, заполнившие профиль, помогают другу получить месяц Premium бесплатно.",
+    "codeLabel": "Ваш код приглашения",
+    "codeUnavailable": "Код приглашения недоступен",
+    "copy": "Копировать",
+    "copied": "Скопировано",
+    "notice": "Пробный период Premium активируется в мобильном приложении Meetzo. Зарегистрируйтесь там, заполните профиль, а затем примените этот код в разделе «Пригласить друзей».",
+    "visit": "Открыть Meetzo"
+  },
+  "call": {
+    "accept": "Принять вызов",
+    "decline": "Отклонить вызов",
+    "mute": "Выключить микрофон",
+    "unmute": "Включить микрофон",
+    "videoOn": "Включить камеру",
+    "videoOff": "Выключить камеру",
+    "end": "Завершить вызов"
+  }
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Mic, MicOff, Video, VideoOff, PhoneOff, PhoneIncoming } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useTranslations } from "next-intl";
 import ProfileImage from "@/components/ProfileImage";
 
 
@@ -42,6 +43,7 @@ export default function CallWindow({
   onEndCall,
   onCallRecord,
 }: CallWindowProps) {
+  const tc = useTranslations("call");
   const [callState, setCallState] = useState<"ringing" | "connecting" | "active">("ringing");
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(callType === "audio");
@@ -357,44 +359,51 @@ export default function CallWindow({
               <>
                 <button
                   onClick={declineCall}
+                  aria-label={tc("decline")}
                   className="w-14 h-14 bg-rose-500 rounded-full flex items-center justify-center text-white shadow-lg hover:bg-rose-600 transition-colors"
                 >
-                  <PhoneOff size={24} />
+                  <PhoneOff size={24} aria-hidden="true" />
                 </button>
                 <button
                   onClick={acceptCall}
+                  aria-label={tc("accept")}
                   className="w-14 h-14 bg-emerald-500 rounded-full flex items-center justify-center text-white shadow-lg hover:bg-emerald-600 transition-colors animate-bounce"
                 >
-                  <PhoneIncoming size={24} />
+                  <PhoneIncoming size={24} aria-hidden="true" />
                 </button>
               </>
             ) : (
               <>
                 <button
                   onClick={toggleMute}
+                  aria-label={isMuted ? tc("unmute") : tc("mute")}
+                  aria-pressed={isMuted}
                   className={`w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center text-white shadow-lg transition-colors ${
                     isMuted ? "bg-rose-500 hover:bg-rose-600" : "bg-white/20 hover:bg-white/30 backdrop-blur-md"
                   }`}
                 >
-                  {isMuted ? <MicOff size={24} /> : <Mic size={24} />}
+                  {isMuted ? <MicOff size={24} aria-hidden="true" /> : <Mic size={24} aria-hidden="true" />}
                 </button>
 
                 {callType === "video" && (
                   <button
                     onClick={toggleVideo}
+                    aria-label={isVideoOff ? tc("videoOn") : tc("videoOff")}
+                    aria-pressed={isVideoOff}
                     className={`w-12 h-12 md:w-14 md:h-14 rounded-full flex items-center justify-center text-white shadow-lg transition-colors ${
                       isVideoOff ? "bg-rose-500 hover:bg-rose-600" : "bg-white/20 hover:bg-white/30 backdrop-blur-md"
                     }`}
                   >
-                    {isVideoOff ? <VideoOff size={24} /> : <Video size={24} />}
+                    {isVideoOff ? <VideoOff size={24} aria-hidden="true" /> : <Video size={24} aria-hidden="true" />}
                   </button>
                 )}
 
                 <button
                   onClick={endCall}
+                  aria-label={tc("end")}
                   className="w-14 h-14 md:w-16 md:h-16 bg-rose-500 rounded-full flex items-center justify-center text-white shadow-lg hover:bg-rose-600 transition-colors"
                 >
-                  <PhoneOff size={28} />
+                  <PhoneOff size={28} aria-hidden="true" />
                 </button>
               </>
             )}

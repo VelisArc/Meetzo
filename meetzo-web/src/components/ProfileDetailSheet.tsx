@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, MapPin, Briefcase, CheckCircle, Heart, Star, MessageCircle,
@@ -71,6 +71,7 @@ export default function ProfileDetailSheet({
   const startY = useRef(0);
   const currentY = useRef(0);
   const { profile: myProfile } = useAppStore();
+  const locale = useLocale();
   const td = useTranslations("profileDetail");
   const tl = useTranslations("labels");
   const tr = useTranslations("report");
@@ -80,10 +81,11 @@ export default function ProfileDetailSheet({
   const handleShareProfile = async () => {
     if (!profile) return;
     const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/$/, "");
-    const shareUrl = `${shareOrigin}/en?profile=${encodeURIComponent(profile.uid)}`;
+    // The shared deck opens in the sharer's language rather than always /en.
+    const shareUrl = `${shareOrigin}/${locale}?profile=${encodeURIComponent(profile.uid)}`;
     const shareData = {
-      title: `${profile.fullName} on Meetzo`,
-      text: `Check out ${profile.fullName}'s profile on Meetzo! ✨`,
+      title: td("shareTitle", { name: profile.fullName }),
+      text: td("shareText", { name: profile.fullName }),
       url: shareUrl,
     };
     try {
@@ -258,13 +260,13 @@ export default function ProfileDetailSheet({
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/10" />
 
                 {hasMultiplePhotos && photoIndex > 0 && (
-                  <button onClick={prevPhoto} className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white/90 hover:bg-black/60 transition-all shadow-lg">
-                    <ChevronLeft size={18} />
+                  <button onClick={prevPhoto} aria-label={td("prevPhoto")} className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white/90 hover:bg-black/60 transition-all shadow-lg">
+                    <ChevronLeft size={18} aria-hidden="true" />
                   </button>
                 )}
                 {hasMultiplePhotos && photoIndex < photos.length - 1 && (
-                  <button onClick={nextPhoto} className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white/90 hover:bg-black/60 transition-all shadow-lg">
-                    <ChevronRight size={18} />
+                  <button onClick={nextPhoto} aria-label={td("nextPhoto")} className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center text-white/90 hover:bg-black/60 transition-all shadow-lg">
+                    <ChevronRight size={18} aria-hidden="true" />
                   </button>
                 )}
 
@@ -683,7 +685,7 @@ export default function ProfileDetailSheet({
             {shareCopied && (
               <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-gray-900/90 backdrop-blur-md text-white text-xs font-semibold rounded-full shadow-lg flex items-center gap-1.5 animate-in fade-in slide-in-from-bottom-2 duration-200">
                 <Check size={14} className="text-emerald-400" />
-                <span>Profile link copied to clipboard!</span>
+                <span>{tc("copied")}</span>
               </div>
             )}
 

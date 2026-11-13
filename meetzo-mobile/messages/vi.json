@@ -180,7 +180,9 @@
     "pwaInstall": "Cài đặt",
     "pwaLater": "Để sau",
     "pwaIosTitle": "Thêm Meetzo vào màn hình chính",
-    "pwaIosDesc": "Chạm Chia sẻ, sau đó Thêm vào màn hình chính."
+    "pwaIosDesc": "Chạm Chia sẻ, sau đó Thêm vào màn hình chính.",
+    "justNow": "Vừa xong",
+    "yesterday": "Hôm qua"
   },
   "discover": {
     "finding": "Đang tìm người gần bạn...",
@@ -539,7 +541,8 @@
     "storePending": "Đã nhận giao dịch. Có thể mất một lúc để kích hoạt.",
     "storeNotReady": "Việc mua hàng mở ra ngay khi thanh toán Google Play hoạt động cho Meetzo.",
     "billedByRazorpay": "Đã xác minh Razorpay",
-    "billedByGooglePlay": "Được tính tiền bởi Google Play"
+    "billedByGooglePlay": "Được tính tiền bởi Google Play",
+    "gatewayUnavailable": "Thanh toán bằng thẻ tạm thời không khả dụng. Vui lòng thử lại sau."
   },
   "auth": {
     "meetSomeone": "Gặp gỡ một người",
@@ -615,7 +618,12 @@
     "updatePassword": "Cập nhật mật khẩu",
     "useDifferentEmail": "Sử dụng email khác",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "Mã xác minh 6 chữ số",
+    "digitLabel": "Chữ số {index}",
+    "resetCodeGroupLabel": "Mã đặt lại 6 chữ số",
+    "codeIncomplete": "Vui lòng nhập đầy đủ mã xác minh 6 chữ số.",
+    "resetCodeIncomplete": "Nhập đầy đủ mã 6 chữ số."
   },
   "filters": {
     "preferences": "Sở thích",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "{name} trên Meetzo",
+    "shareText": "Xem hồ sơ của {name} trên Meetzo! ✨",
+    "prevPhoto": "Ảnh trước",
+    "nextPhoto": "Ảnh tiếp theo"
   },
   "labels": {
     "woman": "Nữ",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "Số tiền còn lại có thể hoàn"
   },
   "termsOfService": "Điều khoản dịch vụ",
-  "agreeTermsPart2": " và "
+  "agreeTermsPart2": " và ",
+  "referralInvite": {
+    "badge": "Lời mời Meetzo",
+    "title": "Một người bạn đã mời bạn.",
+    "lead": "Mở Meetzo trên điện thoại và nhập mã này. Thành viên mới hoàn thiện hồ sơ sẽ giúp bạn của họ mở khóa một tháng Premium miễn phí.",
+    "codeLabel": "Mã mời của bạn",
+    "codeUnavailable": "Mã mời không khả dụng",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "notice": "Bản dùng thử Premium được đổi trong ứng dụng Meetzo trên điện thoại. Đăng ký tại đó, hoàn thiện hồ sơ, rồi áp dụng mã này từ Mời bạn bè.",
+    "visit": "Truy cập Meetzo"
+  },
+  "call": {
+    "accept": "Nghe máy",
+    "decline": "Từ chối",
+    "mute": "Tắt micrô",
+    "unmute": "Bật micrô",
+    "videoOn": "Bật camera",
+    "videoOff": "Tắt camera",
+    "end": "Kết thúc cuộc gọi"
+  }
 }

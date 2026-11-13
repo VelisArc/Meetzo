@@ -180,7 +180,9 @@
     "pwaInstall": "インストール",
     "pwaLater": "あとで",
     "pwaIosTitle": "Meetzoをホーム画面に追加",
-    "pwaIosDesc": "共有をタップし、ホーム画面に追加でインストール。"
+    "pwaIosDesc": "共有をタップし、ホーム画面に追加でインストール。",
+    "justNow": "たった今",
+    "yesterday": "昨日"
   },
   "discover": {
     "finding": "近くの人を探しています...",
@@ -539,7 +541,8 @@
     "storePending": "購入を受け付けました。有効化に少し時間がかかる場合があります。",
     "storeNotReady": "Meetzo で Google Play 請求が有効になるとすぐに購入できます。",
     "billedByRazorpay": "Razorpay 認証済み",
-    "billedByGooglePlay": "Google Play が課金"
+    "billedByGooglePlay": "Google Play が課金",
+    "gatewayUnavailable": "カード決済は一時的にご利用いただけません。しばらくしてからもう一度お試しください。"
   },
   "auth": {
     "meetSomeone": "誰かと出会う",
@@ -615,7 +618,12 @@
     "updatePassword": "パスワードを更新",
     "useDifferentEmail": "別のメールアドレスを使用する",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "6 桁の確認コード",
+    "digitLabel": "{index} 桁目",
+    "resetCodeGroupLabel": "6 桁のリセットコード",
+    "codeIncomplete": "6 桁の確認コードをすべて入力してください。",
+    "resetCodeIncomplete": "6 桁のコードをすべて入力してください。"
   },
   "filters": {
     "preferences": "設定",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "Meetzoの{name}",
+    "shareText": "Meetzoで{name}のプロフィールを見てみましょう！✨",
+    "prevPhoto": "前の写真",
+    "nextPhoto": "次の写真"
   },
   "labels": {
     "woman": "女性",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "残り返金可能額"
   },
   "termsOfService": "利用規約",
-  "agreeTermsPart2": " および "
+  "agreeTermsPart2": " および ",
+  "referralInvite": {
+    "badge": "Meetzoへの招待",
+    "title": "友達から招待されています。",
+    "lead": "スマートフォンでMeetzoを開き、このコードを入力してください。プロフィールを完成させた新規メンバーは、友達が1か月のPremiumを無料で解除するのを手伝います。",
+    "codeLabel": "あなたの招待コード",
+    "codeUnavailable": "招待コードを利用できません",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "notice": "Premiumの体験はMeetzoモバイルアプリで引き換えます。そこで登録してプロフィールを完成させ、友達を招待からこのコードを適用してください。",
+    "visit": "Meetzoを見る"
+  },
+  "call": {
+    "accept": "通話に応答",
+    "decline": "通話を拒否",
+    "mute": "マイクをミュート",
+    "unmute": "マイクのミュートを解除",
+    "videoOn": "カメラをオン",
+    "videoOff": "カメラをオフ",
+    "end": "通話を終了"
+  }
 }

@@ -180,7 +180,9 @@
     "pwaInstall": "Installer",
     "pwaLater": "Plus tard",
     "pwaIosTitle": "Ajouter Meetzo à l'écran d'accueil",
-    "pwaIosDesc": "Appuyez sur Partager, puis Ajouter à l'écran d'accueil."
+    "pwaIosDesc": "Appuyez sur Partager, puis Ajouter à l'écran d'accueil.",
+    "justNow": "À l'instant",
+    "yesterday": "Hier"
   },
   "discover": {
     "finding": "Recherche de personnes près de toi...",
@@ -539,7 +541,8 @@
     "storePending": "Achat reçu. L'activation peut prendre un instant.",
     "storeNotReady": "Les achats s'ouvriront dès que la facturation Google Play sera active pour Meetzo.",
     "billedByRazorpay": "Razorpay vérifié",
-    "billedByGooglePlay": "Facturé par Google Play"
+    "billedByGooglePlay": "Facturé par Google Play",
+    "gatewayUnavailable": "Les paiements par carte sont temporairement indisponibles. Veuillez réessayer plus tard."
   },
   "auth": {
     "meetSomeone": "Rencontre quelqu'un",
@@ -615,7 +618,12 @@
     "updatePassword": "Mettre à jour le mot de passe",
     "useDifferentEmail": "Utiliser une adresse e-mail différente",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "Code de vérification à 6 chiffres",
+    "digitLabel": "Chiffre {index}",
+    "resetCodeGroupLabel": "Code de réinitialisation à 6 chiffres",
+    "codeIncomplete": "Saisissez le code de vérification complet à 6 chiffres.",
+    "resetCodeIncomplete": "Saisissez le code complet à 6 chiffres."
   },
   "filters": {
     "preferences": "Préférences",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "{name} sur Meetzo",
+    "shareText": "Découvrez le profil de {name} sur Meetzo ! ✨",
+    "prevPhoto": "Photo précédente",
+    "nextPhoto": "Photo suivante"
   },
   "labels": {
     "woman": "Femme",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "Reste remboursable"
   },
   "termsOfService": "Conditions d'utilisation",
-  "agreeTermsPart2": " et "
+  "agreeTermsPart2": " et ",
+  "referralInvite": {
+    "badge": "Invitation Meetzo",
+    "title": "Un ami vous a invité.",
+    "lead": "Ouvrez Meetzo sur votre téléphone et saisissez ce code. Les nouveaux membres qui complètent leur profil aident leur ami à débloquer un mois de Premium gratuit.",
+    "codeLabel": "Votre code d'invitation",
+    "codeUnavailable": "Code d'invitation indisponible",
+    "copy": "Copier",
+    "copied": "Copié",
+    "notice": "L'essai Premium s'active dans l'application mobile Meetzo. Inscrivez-vous-y, complétez votre profil, puis appliquez ce code depuis Inviter des amis.",
+    "visit": "Visiter Meetzo"
+  },
+  "call": {
+    "accept": "Accepter l'appel",
+    "decline": "Refuser l'appel",
+    "mute": "Couper le micro",
+    "unmute": "Rétablir le micro",
+    "videoOn": "Activer la caméra",
+    "videoOff": "Désactiver la caméra",
+    "end": "Raccrocher"
+  }
 }

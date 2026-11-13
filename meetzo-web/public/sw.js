@@ -7,7 +7,7 @@
 //   • Pages → Network First with offline fallback
 // ---------------------------------------------------------------------------
 
-const CACHE_VERSION = "meetzo-v11";
+const CACHE_VERSION = "meetzo-v12";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -68,9 +68,17 @@ self.addEventListener("fetch", (event) => {
   // Skip third-party scripts/APIs that shouldn't be handled by the Service Worker
   if (url.hostname.includes("razorpay.com") || url.hostname.includes("apis.google.com")) return;
 
-  // ---- Static Assets: Cache First ----
-  if (isStaticAsset(url)) {
+  // ---- Static Assets ----
+  // Only content-hashed build output is safe to serve cache-first forever:
+  // its URL changes when the bytes change. Everything else (logo.png, icons)
+  // keeps a stable URL, so it is revalidated in the background — otherwise a
+  // replaced image would stay stale on every returning visitor's screen.
+  if (isHashedAsset(url)) {
     event.respondWith(cacheFirst(request));
+    return;
+  }
+  if (isStaticAsset(url)) {
+    event.respondWith(staleWhileRevalidate(request));
     return;
   }
 
@@ -85,7 +93,13 @@ self.addEventListener("fetch", (event) => {
 
   // ---- Pages: Network First with offline fallback ----
   // Never persist authenticated app shells (profile, chat, matches, admin):
-  // their RSC payloads can contain personal data on a shared device.
+  // their RSC payloads can contain personal data on a shared device. The same
+  // goes for Next's RSC/prefetch requests, which are keyed by query string and
+  // can carry a shared-profile payload.
+  if (isRscRequest(request, url)) {
+    event.respondWith(networkOnly(request));
+    return;
+  }
   if (!isCacheablePage(url.pathname)) {
     event.respondWith(networkOnly(request));
     return;
@@ -93,12 +107,18 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(networkFirstWithFallback(request));
 });
 
+function isRscRequest(request, url) {
+  return url.searchParams.has("_rsc") || request.headers.get("RSC") === "1";
+}
+
 const PRIVATE_PAGE_PREFIXES = [
   "/chat",
   "/matches",
   "/profile",
   "/activity",
   "/admin",
+  "/purchases",
+  "/referral",
 ];
 
 function isCacheablePage(pathname) {
@@ -142,7 +162,16 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const rawUrl = event.notification.data?.url || "/chat";
-  const target = new URL(rawUrl, self.location.origin);
+  const fallback = new URL("/chat", self.location.origin);
+  // The push payload is server-controlled but not trusted: only same-origin
+  // destinations are ever opened, never an absolute URL from the payload.
+  let target;
+  try {
+    const parsed = new URL(String(rawUrl), self.location.origin);
+    target = parsed.origin === self.location.origin ? parsed : fallback;
+  } catch {
+    target = fallback;
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
@@ -162,6 +191,13 @@ self.addEventListener("notificationclick", (event) => {
 // ---------------------------------------------------------------------------
 // Caching Strategies
 // ---------------------------------------------------------------------------
+
+function isHashedAsset(url) {
+  return (
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/fonts/"))
+  );
+}
 
 function isStaticAsset(url) {
   const staticExtensions = /\.(js|css|png|jpg|jpeg|gif|svg|webp|avif|ico|woff|woff2|ttf|otf|mp3|wav)$/;
@@ -212,10 +248,38 @@ async function cacheFirst(request) {
   }
 }
 
+/**
+ * Serve the cached copy immediately, then refresh it in the background.
+ * Used for same-origin assets whose URL does not change when the bytes do
+ * (logo.png, icons, manifests), where cache-first would pin a stale image
+ * until the next CACHE_VERSION bump.
+ */
+async function staleWhileRevalidate(request) {
+  const cached = await caches.match(request);
+  const refresh = fetch(request)
+    .then(async (response) => {
+      if (response.ok) await safePut(STATIC_CACHE, request, response.clone());
+      return response;
+    })
+    .catch(() => null);
+
+  if (cached) {
+    // Never make the page wait for the refresh, and never let its rejection
+    // surface as an unhandled rejection.
+    refresh.catch(() => {});
+    return cached;
+  }
+
+  const fresh = await refresh;
+  return fresh || new Response("Offline", { status: 503 });
+}
+
 async function networkOnly(request) {
   try {
     return await fetch(request);
   } catch {
+    // A failed navigation must render the offline page, not a raw JSON body.
+    if (request.mode === "navigate") return offlinePage();
     return new Response(JSON.stringify({ error: "offline" }), {
       status: 503,
       headers: { "Content-Type": "application/json" },
@@ -223,19 +287,9 @@ async function networkOnly(request) {
   }
 }
 
-async function networkFirstWithFallback(request) {
-  try {
-    const response = await fetch(request);
-    if (response.ok) await safePut(DYNAMIC_CACHE, request, response);
-    return response;
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-    const cached = await caches.match(request);
-    if (cached) return cached;
-
-    // Offline fallback page — branded Meetzo offline experience
-    return new Response(
-      `<!DOCTYPE html>
+function offlinePage() {
+  return new Response(
+    `<!DOCTYPE html>
       <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
       <title>Meetzo — Offline</title>
       <style>
@@ -257,8 +311,20 @@ async function networkFirstWithFallback(request) {
         <p class="brand">Meetzo</p>
       </div>
       </body></html>`,
-      { status: 503, headers: { "Content-Type": "text/html" } }
-    );
+    { status: 503, headers: { "Content-Type": "text/html" } }
+  );
+}
+
+async function networkFirstWithFallback(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) await safePut(DYNAMIC_CACHE, request, response);
+    return response;
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    return offlinePage();
   }
 }
 

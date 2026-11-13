@@ -180,7 +180,9 @@
     "pwaInstall": "Kur",
     "pwaLater": "Şimdi değil",
     "pwaIosTitle": "Meetzo'yu ana ekrana ekleyin",
-    "pwaIosDesc": "Paylaş, sonra Ana Ekrana Ekle'ye dokunun."
+    "pwaIosDesc": "Paylaş, sonra Ana Ekrana Ekle'ye dokunun.",
+    "justNow": "Şimdi",
+    "yesterday": "Dün"
   },
   "discover": {
     "finding": "Yakınındaki insanlar bulunuyor...",
@@ -539,7 +541,8 @@
     "storePending": "Satın alma alındı. Etkinleşmesi biraz sürebilir.",
     "storeNotReady": "Meetzo için Google Play faturalandırması açılır açılmaz satın alma mümkün olacak.",
     "billedByRazorpay": "Razorpay doğrulandı",
-    "billedByGooglePlay": "Google Play tarafından faturalandırılır"
+    "billedByGooglePlay": "Google Play tarafından faturalandırılır",
+    "gatewayUnavailable": "Kart ödemeleri geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin."
   },
   "auth": {
     "meetSomeone": "Biriyle tanış",
@@ -615,7 +618,12 @@
     "updatePassword": "Şifreyi Güncelle",
     "useDifferentEmail": "Farklı bir e - posta kullanın",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "6 haneli doğrulama kodu",
+    "digitLabel": "Rakam {index}",
+    "resetCodeGroupLabel": "6 haneli sıfırlama kodu",
+    "codeIncomplete": "Lütfen 6 haneli doğrulama kodunun tamamını gir.",
+    "resetCodeIncomplete": "6 haneli kodun tamamını gir."
   },
   "filters": {
     "preferences": "Tercihler",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "Meetzo'da {name}",
+    "shareText": "{name} adlı kişinin Meetzo profilini incele! ✨",
+    "prevPhoto": "Önceki fotoğraf",
+    "nextPhoto": "Sonraki fotoğraf"
   },
   "labels": {
     "woman": "Kadın",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "Kalan iade edilebilir tutar"
   },
   "termsOfService": "Hizmet Şartları",
-  "agreeTermsPart2": " ile "
+  "agreeTermsPart2": " ile ",
+  "referralInvite": {
+    "badge": "Meetzo daveti",
+    "title": "Bir arkadaşın seni davet etti.",
+    "lead": "Telefonunda Meetzo'yu aç ve bu kodu gir. Profilini tamamlayan yeni üyeler, arkadaşlarının bir ay ücretsiz Premium açmasına yardımcı olur.",
+    "codeLabel": "Davet kodun",
+    "codeUnavailable": "Davet kodu kullanılamıyor",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı",
+    "notice": "Premium denemesi Meetzo mobil uygulamasında kullanılır. Orada kaydol, profilini tamamla ve ardından Arkadaşlarını davet et bölümünden bu kodu uygula.",
+    "visit": "Meetzo'yu ziyaret et"
+  },
+  "call": {
+    "accept": "Aramayı kabul et",
+    "decline": "Aramayı reddet",
+    "mute": "Mikrofonu sustur",
+    "unmute": "Mikrofonu aç",
+    "videoOn": "Kamerayı aç",
+    "videoOff": "Kamerayı kapat",
+    "end": "Aramayı sonlandır"
+  }
 }

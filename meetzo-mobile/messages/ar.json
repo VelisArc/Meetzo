@@ -180,7 +180,9 @@
     "pwaInstall": "تثبيت",
     "pwaLater": "ليس الآن",
     "pwaIosTitle": "أضف Meetzo إلى الشاشة الرئيسية",
-    "pwaIosDesc": "اضغط على مشاركة ثم إضافة إلى الشاشة الرئيسية لتثبيت التطبيق."
+    "pwaIosDesc": "اضغط على مشاركة ثم إضافة إلى الشاشة الرئيسية لتثبيت التطبيق.",
+    "justNow": "الآن",
+    "yesterday": "أمس"
   },
   "discover": {
     "finding": "جارٍ البحث عن أشخاص بالقرب منك...",
@@ -539,7 +541,8 @@
     "storePending": "تم استلام الشراء. قد يستغرق التفعيل لحظة.",
     "storeNotReady": "تفتح عمليات الشراء بمجرد تفعيل الفوترة عبر Google Play لتطبيق Meetzo.",
     "billedByRazorpay": "Razorpay موثّق",
-    "billedByGooglePlay": "الفوترة عبر Google Play"
+    "billedByGooglePlay": "الفوترة عبر Google Play",
+    "gatewayUnavailable": "المدفوعات بالبطاقة غير متاحة مؤقتًا. يُرجى المحاولة مرة أخرى لاحقًا."
   },
   "auth": {
     "meetSomeone": "قابل شخصًا",
@@ -615,7 +618,12 @@
     "updatePassword": "تحديث كلمة المرور",
     "useDifferentEmail": "استخدم بريد إلكتروني مختلف",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "رمز التحقق المكون من 6 أرقام",
+    "digitLabel": "الرقم {index}",
+    "resetCodeGroupLabel": "رمز إعادة التعيين المكون من 6 أرقام",
+    "codeIncomplete": "يرجى إدخال رمز التحقق المكتمل المكون من 6 أرقام.",
+    "resetCodeIncomplete": "أدخل الرمز المكتمل المكون من 6 أرقام."
   },
   "filters": {
     "preferences": "التفضيلات",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "{name} على Meetzo",
+    "shareText": "اطّلع على ملف {name} على Meetzo! ✨",
+    "prevPhoto": "الصورة السابقة",
+    "nextPhoto": "الصورة التالية"
   },
   "labels": {
     "woman": "امرأة",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "المتبقي القابل للاسترداد"
   },
   "termsOfService": "شروط الخدمة",
-  "agreeTermsPart2": " و "
+  "agreeTermsPart2": " و ",
+  "referralInvite": {
+    "badge": "دعوة Meetzo",
+    "title": "دعاك أحد أصدقائك.",
+    "lead": "افتح Meetzo على هاتفك وأدخل هذا الرمز. الأعضاء الجدد الذين يكملون ملفهم الشخصي يساعدون صديقهم في فتح شهر مجاني من Premium.",
+    "codeLabel": "رمز الدعوة الخاص بك",
+    "codeUnavailable": "رمز الدعوة غير متاح",
+    "copy": "نسخ",
+    "copied": "تم النسخ",
+    "notice": "تُستبدل تجربة Premium في تطبيق Meetzo للهاتف. سجّل هناك، وأكمل ملفك الشخصي، ثم طبّق هذا الرمز من «دعوة الأصدقاء».",
+    "visit": "زيارة Meetzo"
+  },
+  "call": {
+    "accept": "قبول المكالمة",
+    "decline": "رفض المكالمة",
+    "mute": "كتم الميكروفون",
+    "unmute": "إلغاء كتم الميكروفون",
+    "videoOn": "تشغيل الكاميرا",
+    "videoOff": "إيقاف الكاميرا",
+    "end": "إنهاء المكالمة"
+  }
 }

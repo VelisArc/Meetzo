@@ -8,6 +8,7 @@ import { X, Send, CheckCircle2, Loader2, ImagePlus } from "lucide-react";
 
 export function FeedbackModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("feedback");
+  const tc = useTranslations("common");
   const { user } = useAuth();
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -61,8 +62,8 @@ export function FeedbackModal({ open, onClose }: { open: boolean; onClose: () =>
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-primary">{t("title")}</h2>
-          <button onClick={onClose} className="text-primary/40 hover:text-primary transition-colors">
-            <X size={20} />
+          <button onClick={onClose} aria-label={tc("close")} className="text-primary/40 hover:text-primary transition-colors">
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 

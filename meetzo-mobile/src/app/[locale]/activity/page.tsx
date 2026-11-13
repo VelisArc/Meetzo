@@ -258,7 +258,7 @@ export default function ActivityPage() {
   const getTimeAgo = (dateStr: string) => {
     const diff = now - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "Just now";
+    if (mins < 1) return tc("justNow");
     if (mins < 60) return tc("minAgo", { mins: String(Math.max(1, mins)) }) || `${mins}m ago`;
     const hours = Math.floor(mins / 60);
     if (hours < 24) return tc("hourAgo", { hours: String(hours) }) || `${hours}h ago`;

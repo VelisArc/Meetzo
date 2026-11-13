@@ -49,6 +49,8 @@
   X-Robots-Tag: noindex, nofollow
 /*/activity
   X-Robots-Tag: noindex, nofollow
+/*/purchases
+  X-Robots-Tag: noindex, nofollow
 
 # ── The service worker is never cacheable ───────────────────────────────────
 # Pages hands /sw.js the same 4-hour default as any other asset, which means a

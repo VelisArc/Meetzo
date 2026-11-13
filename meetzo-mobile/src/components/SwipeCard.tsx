@@ -27,6 +27,7 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
   ref
 ) {
   const t = useTranslations("discover");
+  const td = useTranslations("profileDetail");
   const distanceUnit = useDistanceUnit();
   const [photoIndex, setPhotoIndex] = useState(0);
   // Photos whose bytes could not be fetched after retries. A single deleted or
@@ -249,24 +250,28 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
         {/* Mid-Area Left / Right Tap Zones to switch photos */}
         {usablePhotos.length > 1 && (
           <div className="relative z-10 flex-1 flex">
-            <div
-              className="w-1/2 h-full cursor-pointer flex items-center justify-start pl-2 group"
+            <button
+              type="button"
+              className="w-1/2 h-full cursor-pointer flex items-center justify-start pl-2 group text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               onClick={handlePrevPhoto}
-              title="Previous photo"
+              title={td("prevPhoto")}
+              aria-label={td("prevPhoto")}
             >
               <span className="opacity-0 group-hover:opacity-80 transition-opacity p-1.5 rounded-full bg-black/50 text-white hidden sm:inline-flex">
                 <ChevronLeft size={18} />
               </span>
-            </div>
-            <div
-              className="w-1/2 h-full cursor-pointer flex items-center justify-end pr-2 group"
+            </button>
+            <button
+              type="button"
+              className="w-1/2 h-full cursor-pointer flex items-center justify-end pr-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               onClick={handleNextPhoto}
-              title="Next photo"
+              title={td("nextPhoto")}
+              aria-label={td("nextPhoto")}
             >
               <span className="opacity-0 group-hover:opacity-80 transition-opacity p-1.5 rounded-full bg-black/50 text-white hidden sm:inline-flex">
                 <ChevronRight size={18} />
               </span>
-            </div>
+            </button>
           </div>
         )}
 
@@ -300,10 +305,10 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
             <button
               onClick={handleInfoTap}
               className="shrink-0 p-2 rounded-full bg-black/40 hover:bg-black/60 active:scale-95 text-white border border-white/20 transition-all shadow-md"
-              title="View full profile"
-              aria-label="View full profile"
+              title={t("tapToView")}
+              aria-label={t("tapToView")}
             >
-              <Info size={16} strokeWidth={2.2} />
+              <Info size={16} strokeWidth={2.2} aria-hidden="true" />
             </button>
           </div>
 

@@ -1399,16 +1399,17 @@ export function generateReferralCode(uid: string): string {
   return uid.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase() || "MEETZO";
 }
 
-export async function applyReferral(_uid: string, code: string): Promise<void> {
+export async function applyReferral(uid: string, code: string): Promise<ReferralApplyResult> {
   const res = await apiFetch("/api/referral/apply", {
     method: "POST",
     body: JSON.stringify({ code }),
   });
+  const data = (await res.json().catch(() => ({}))) as ReferralApplyResult & { error?: string };
   if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
     const message = data.error || "Failed to apply referral code";
     throw Object.assign(new Error(message), { status: res.status });
   }
+  return data;
 }
 
 const PENDING_REFERRAL_KEY = "meetzo.pending-referral-code";
@@ -1458,6 +1459,66 @@ export async function ensureReferralCode(uid: string): Promise<string> {
 export interface ReferralStats {
   referralsCount: number;
   likesEarned: number;
+}
+
+// ---------------------------------------------------------------------------
+// Referral Programme (trial)
+// ---------------------------------------------------------------------------
+
+export type ReferralInviteStatus = "pending" | "qualified" | "review" | "rejected" | "legacy";
+
+export interface ReferralInvite {
+  id: string;
+  name: string | null;
+  status: ReferralInviteStatus;
+  reason: string | null;
+  invitedAt: string;
+}
+
+export interface ReferralReward {
+  active: boolean;
+  granted: boolean;
+  expiresAt: string | null;
+}
+
+export interface ReferralProgram {
+  code: string | null;
+  threshold: number;
+  qualified: number;
+  pending: number;
+  review: number;
+  remaining: number;
+  invites: ReferralInvite[];
+  reward: ReferralReward;
+  membership: {
+    planTier: string;
+    status: string;
+    expiresAt: string | null;
+  };
+}
+
+export interface ReferralApplyResult {
+  ok: boolean;
+  already?: boolean;
+  status: ReferralInviteStatus;
+  reason: string | null;
+  qualified?: boolean;
+  threshold?: number;
+  rewardGranted?: boolean;
+  bonus?: number;
+  legacy?: boolean;
+}
+
+/** The trial program is app-only; a 404 (web shell) is a normal "not here". */
+export async function getReferralProgram(): Promise<ReferralProgram | null> {
+  try {
+    const res = await apiFetch("/api/referral/program");
+    if (!res.ok) return null;
+    return (await res.json()) as ReferralProgram;
+  } catch (e) {
+    console.error("getReferralProgram API failed:", e);
+    return null;
+  }
 }
 
 export async function getReferralStats(_uid?: string): Promise<ReferralStats> {

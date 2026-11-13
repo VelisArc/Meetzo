@@ -180,7 +180,9 @@
     "pwaInstall": "انسٹال کریں",
     "pwaLater": "ابھی نہیں",
     "pwaIosTitle": "Meetzo کو ہوم اسکرین میں شامل کریں",
-    "pwaIosDesc": "شیئر پر ٹیپ کریں، پھر ہوم اسکرین میں شامل کریں۔"
+    "pwaIosDesc": "شیئر پر ٹیپ کریں، پھر ہوم اسکرین میں شامل کریں۔",
+    "justNow": "ابھی",
+    "yesterday": "کل"
   },
   "discover": {
     "finding": "آپ کے قریب لوگوں کو تلاش کیا جا رہا ہے...",
@@ -539,7 +541,8 @@
     "storePending": "خریداری موصول ہو گئی۔ فعال ہونے میں کچھ وقت لگ سکتا ہے۔",
     "storeNotReady": "Meetzo پر Google Play بلنگ شروع ہوتے ہی خریداری شروع ہو جائے گی۔",
     "billedByRazorpay": "Razorpay تصدیق شدہ",
-    "billedByGooglePlay": "Google Play سے بل"
+    "billedByGooglePlay": "Google Play سے بل",
+    "gatewayUnavailable": "کارڈ ادائیگیاں عارضی طور پر دستیاب نہیں ہیں۔ براہ کرم کچھ دیر بعد دوبارہ کوشش کریں۔"
   },
   "auth": {
     "meetSomeone": "کسی سے ملیں",
@@ -615,7 +618,12 @@
     "updatePassword": "پاس ورڈ اپ ڈیٹ کریں",
     "useDifferentEmail": "کوئی مختلف ای میل استعمال کریں",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "6 ہندسوں کا تصدیقی کوڈ",
+    "digitLabel": "ہندسہ {index}",
+    "resetCodeGroupLabel": "6 ہندسوں کا ری سیٹ کوڈ",
+    "codeIncomplete": "براہ کرم مکمل 6 ہندسوں کا تصدیقی کوڈ درج کریں۔",
+    "resetCodeIncomplete": "مکمل 6 ہندسوں کا کوڈ درج کریں۔"
   },
   "filters": {
     "preferences": "ترجیحات",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "Meetzo پر {name}",
+    "shareText": "Meetzo پر {name} کا پروفائل دیکھیں! ✨",
+    "prevPhoto": "پچھلی تصویر",
+    "nextPhoto": "اگلی تصویر"
   },
   "labels": {
     "woman": "خاتون",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "بقیہ قابلِ ریفنڈ رقم"
   },
   "termsOfService": "خدمت کی شرائط",
-  "agreeTermsPart2": " اور "
+  "agreeTermsPart2": " اور ",
+  "referralInvite": {
+    "badge": "Meetzo دعوت",
+    "title": "کسی دوست نے آپ کو مدعو کیا ہے۔",
+    "lead": "اپنے فون پر Meetzo کھولیں اور یہ کوڈ درج کریں۔ پروفائل مکمل کرنے والے نئے اراکین اپنے دوست کو ایک ماہ کا مفت Premium کھولنے میں مدد کرتے ہیں۔",
+    "codeLabel": "آپ کا دعوتی کوڈ",
+    "codeUnavailable": "دعوتی کوڈ دستیاب نہیں",
+    "copy": "کاپی کریں",
+    "copied": "کاپی ہو گیا",
+    "notice": "Premium ٹرائل Meetzo موبائل ایپ میں ریڈیم ہوتا ہے۔ وہاں سائن اپ کریں، اپنا پروفائل مکمل کریں، پھر دوستوں کو مدعو کریں سے یہ کوڈ لگائیں۔",
+    "visit": "Meetzo دیکھیں"
+  },
+  "call": {
+    "accept": "کال قبول کریں",
+    "decline": "کال مسترد کریں",
+    "mute": "مائیکروفون میوٹ کریں",
+    "unmute": "مائیکروفون ان میوٹ کریں",
+    "videoOn": "کیمرہ چلائیں",
+    "videoOff": "کیمرہ بند کریں",
+    "end": "کال ختم کریں"
+  }
 }

@@ -180,7 +180,9 @@
     "pwaInstall": "ইনস্টল করুন",
     "pwaLater": "এখন নয়",
     "pwaIosTitle": "Meetzo হোম স্ক্রিনে যোগ করুন",
-    "pwaIosDesc": "ইনস্টল করতে Share, তারপর Add to Home Screen-এ ট্যাপ করুন।"
+    "pwaIosDesc": "ইনস্টল করতে Share, তারপর Add to Home Screen-এ ট্যাপ করুন।",
+    "justNow": "এই মাত্র",
+    "yesterday": "গতকাল"
   },
   "discover": {
     "finding": "আপনার কাছের মানুষ খোঁজা হচ্ছে...",
@@ -539,7 +541,8 @@
     "storePending": "ক্রয় পাওয়া গেছে। সক্রিয় হতে কিছু সময় লাগতে পারে।",
     "storeNotReady": "Meetzo-তে Google Play বিলিং চালু হওয়ামাত্র কেনা শুরু হবে।",
     "billedByRazorpay": "Razorpay যাচাইকৃত",
-    "billedByGooglePlay": "Google Play দ্বারে বিল"
+    "billedByGooglePlay": "Google Play দ্বারে বিল",
+    "gatewayUnavailable": "কার্ড পেমেন্ট সাময়িকভাবে অনুপলব্ধ। অনুগ্রহ করে কিছুক্ষণ পরে আবার চেষ্টা করুন।"
   },
   "auth": {
     "meetSomeone": "কারো সাথে দেখা করুন",
@@ -615,7 +618,12 @@
     "updatePassword": "পাসওয়ার্ড আপডেট করুন",
     "useDifferentEmail": "একটি আলাদা ইমেল ব্যবহার করুন",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "৬ সংখ্যার যাচাইকরণ কোড",
+    "digitLabel": "সংখ্যা {index}",
+    "resetCodeGroupLabel": "৬ সংখ্যার রিসেট কোড",
+    "codeIncomplete": "অনুগ্রহ করে ৬ সংখ্যার সম্পূর্ণ যাচাইকরণ কোডটি দিন।",
+    "resetCodeIncomplete": "৬ সংখ্যার সম্পূর্ণ কোডটি দিন।"
   },
   "filters": {
     "preferences": "পছন্দসমূহ",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "Meetzo-তে {name}",
+    "shareText": "Meetzo-তে {name}-এর প্রোফাইল দেখুন! ✨",
+    "prevPhoto": "পূর্ববর্তী ছবি",
+    "nextPhoto": "পরবর্তী ছবি"
   },
   "labels": {
     "woman": "নারী",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "অবশিষ্ট রিফান্ডযোগ্য পরিমাণ"
   },
   "termsOfService": "পরিষেবার শর্তাবলী",
-  "agreeTermsPart2": " এবং "
+  "agreeTermsPart2": " এবং ",
+  "referralInvite": {
+    "badge": "Meetzo আমন্ত্রণ",
+    "title": "একজন বন্ধু আপনাকে আমন্ত্রণ জানিয়েছেন।",
+    "lead": "আপনার ফোনে Meetzo খুলুন এবং এই কোডটি দিন। প্রোফাইল সম্পূর্ণ করা নতুন সদস্যরা তাদের বন্ধুকে এক মাসের বিনামূল্যে Premium আনলক করতে সাহায্য করেন।",
+    "codeLabel": "আপনার আমন্ত্রণ কোড",
+    "codeUnavailable": "আমন্ত্রণ কোড পাওয়া যায়নি",
+    "copy": "কপি",
+    "copied": "কপি হয়েছে",
+    "notice": "Premium ট্রায়ালটি Meetzo মোবাইল অ্যাপে রিডিম করা হয়। সেখানে সাইন আপ করুন, প্রোফাইল সম্পূর্ণ করুন, তারপর বন্ধুদের আমন্ত্রণ থেকে এই কোডটি প্রয়োগ করুন।",
+    "visit": "Meetzo দেখুন"
+  },
+  "call": {
+    "accept": "কল গ্রহণ",
+    "decline": "কল প্রত্যাখ্যান",
+    "mute": "মাইক্রোফোন নিঃশব্দ করুন",
+    "unmute": "মাইক্রোফোন চালু করুন",
+    "videoOn": "ক্যামেরা চালু করুন",
+    "videoOff": "ক্যামেরা বন্ধ করুন",
+    "end": "কল শেষ করুন"
+  }
 }

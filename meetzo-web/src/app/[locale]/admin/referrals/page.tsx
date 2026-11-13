@@ -112,7 +112,7 @@ export default function ReferralsPage() {
 
   const actionable = (row: ReferralRow) => row.status === "review" || row.status === "pending";
 
-  const decide = async (row: ReferralRow, decision: "qualified" | "rejected") => {
+  const decide = useCallback(async (row: ReferralRow, decision: "qualified" | "rejected") => {
     setBusy(row.id);
     try {
       const result = await decideAdminReferral(row.id, decision, reason.trim() || undefined);
@@ -133,9 +133,9 @@ export default function ReferralsPage() {
     } finally {
       setBusy(null);
     }
-  };
+  }, [active, load, reason, refreshOverview, toast]);
 
-  const ask = (row: ReferralRow, decision: "qualified" | "rejected") => confirm({
+  const ask = useCallback((row: ReferralRow, decision: "qualified" | "rejected") => confirm({
     title: decision === "qualified" ? "Count this invite?" : "Reject this invite?",
     description: decision === "qualified"
       ? "The invite counts toward the referrer's two, and the trial is granted immediately if this is the second qualified invite."
@@ -149,7 +149,7 @@ export default function ReferralsPage() {
     confirmLabel: decision === "qualified" ? "Yes, count it" : "Yes, reject",
     tone: decision === "qualified" ? "success" : "warn",
     finalNote: "Every decision is written to the audit log with your account.",
-  });
+  }), [confirm]);
 
   const exportCsv = () => {
     if (rows.length === 0) return;
@@ -284,7 +284,7 @@ export default function ReferralsPage() {
         </div>
       ),
     },
-  ], [busy, can, confirm]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [ask, busy, can, decide]);
 
   return (
     <div className="space-y-5">

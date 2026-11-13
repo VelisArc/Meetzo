@@ -180,7 +180,9 @@
     "pwaInstall": "설치",
     "pwaLater": "나중에",
     "pwaIosTitle": "Meetzo를 홈 화면에 추가",
-    "pwaIosDesc": "공유를 탭한 후 홈 화면에 추가를 탭하여 설치하세요."
+    "pwaIosDesc": "공유를 탭한 후 홈 화면에 추가를 탭하여 설치하세요.",
+    "justNow": "방금",
+    "yesterday": "어제"
   },
   "discover": {
     "finding": "주변 사람들을 찾는 중...",
@@ -539,7 +541,8 @@
     "storePending": "구매가 접수되었습니다. 활성화에 잠시 걸릴 수 있습니다.",
     "storeNotReady": "Meetzo에 Google Play 결제가 활성화되면 바로 구매할 수 있습니다.",
     "billedByRazorpay": "Razorpay 인증 완료",
-    "billedByGooglePlay": "Google Play 결제"
+    "billedByGooglePlay": "Google Play 결제",
+    "gatewayUnavailable": "카드 결제를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."
   },
   "auth": {
     "meetSomeone": "특별한 누군가를 만나보세요",
@@ -615,7 +618,12 @@
     "updatePassword": "비밀번호 업데이트",
     "useDifferentEmail": "다른 이메일 사용",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "6자리 인증 코드",
+    "digitLabel": "{index}번째 숫자",
+    "resetCodeGroupLabel": "6자리 재설정 코드",
+    "codeIncomplete": "6자리 인증 코드를 모두 입력하세요.",
+    "resetCodeIncomplete": "6자리 코드를 모두 입력하세요."
   },
   "filters": {
     "preferences": "선호 설정",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "Meetzo의 {name}",
+    "shareText": "Meetzo에서 {name}님의 프로필을 확인해 보세요! ✨",
+    "prevPhoto": "이전 사진",
+    "nextPhoto": "다음 사진"
   },
   "labels": {
     "woman": "여성",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "남은 환불 가능 금액"
   },
   "termsOfService": "이용약관",
-  "agreeTermsPart2": " 및 "
+  "agreeTermsPart2": " 및 ",
+  "referralInvite": {
+    "badge": "Meetzo 초대",
+    "title": "친구가 당신을 초대했습니다.",
+    "lead": "휴대폰에서 Meetzo를 열고 이 코드를 입력하세요. 프로필을 완성한 새 회원은 친구가 한 달간 Premium을 무료로 이용할 수 있도록 도와줍니다.",
+    "codeLabel": "내 초대 코드",
+    "codeUnavailable": "초대 코드를 사용할 수 없습니다",
+    "copy": "복사",
+    "copied": "복사됨",
+    "notice": "Premium 체험은 Meetzo 모바일 앱에서 사용할 수 있습니다. 앱에서 가입하고 프로필을 완성한 뒤 친구 초대에서 이 코드를 적용하세요.",
+    "visit": "Meetzo 방문"
+  },
+  "call": {
+    "accept": "수락",
+    "decline": "거절",
+    "mute": "마이크 음소거",
+    "unmute": "음소거 해제",
+    "videoOn": "카메라 켜기",
+    "videoOff": "카메라 끄기",
+    "end": "통화 종료"
+  }
 }

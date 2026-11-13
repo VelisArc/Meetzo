@@ -180,7 +180,9 @@
     "pwaInstall": "Install",
     "pwaLater": "Not Now",
     "pwaIosTitle": "Add Meetzo to Home Screen",
-    "pwaIosDesc": "Tap Share, then Add to Home Screen to install the app."
+    "pwaIosDesc": "Tap Share, then Add to Home Screen to install the app.",
+    "justNow": "Just now",
+    "yesterday": "Yesterday"
   },
   "discover": {
     "finding": "Finding people near you...",
@@ -539,7 +541,8 @@
     "storePending": "Purchase received. It may take a moment to activate.",
     "storeNotReady": "Purchases open as soon as Google Play billing is live for Meetzo.",
     "billedByRazorpay": "Razorpay Verified",
-    "billedByGooglePlay": "Billed by Google Play"
+    "billedByGooglePlay": "Billed by Google Play",
+    "gatewayUnavailable": "Card payments are temporarily unavailable. Please try again later."
   },
   "auth": {
     "meetSomeone": "Meet someone",
@@ -615,7 +618,12 @@
     "updatePassword": "Update Password",
     "useDifferentEmail": "Use a different email",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "6-digit verification code",
+    "digitLabel": "Digit {index}",
+    "resetCodeGroupLabel": "6-digit reset code",
+    "codeIncomplete": "Please enter the complete 6-digit verification code.",
+    "resetCodeIncomplete": "Enter the complete 6-digit code."
   },
   "filters": {
     "preferences": "Preferences",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "{name} on Meetzo",
+    "shareText": "Check out {name}'s profile on Meetzo! ✨",
+    "prevPhoto": "Previous photo",
+    "nextPhoto": "Next photo"
   },
   "labels": {
     "woman": "Woman",
@@ -1734,5 +1746,25 @@
     "statusFailed": "Failed",
     "statusCreated": "Initiated",
     "remainingRefundable": "Remaining refundable"
+  },
+  "referralInvite": {
+    "badge": "Meetzo invite",
+    "title": "A friend invited you.",
+    "lead": "Open Meetzo on your phone and enter this code. New members who complete a profile help their friend unlock a free month of Premium.",
+    "codeLabel": "Your invite code",
+    "codeUnavailable": "Invite code unavailable",
+    "copy": "Copy",
+    "copied": "Copied",
+    "notice": "The Premium trial is redeemed in the Meetzo mobile app. Sign up there, finish your profile, then apply this code from Invite friends.",
+    "visit": "Visit Meetzo"
+  },
+  "call": {
+    "accept": "Accept call",
+    "decline": "Decline call",
+    "mute": "Mute microphone",
+    "unmute": "Unmute microphone",
+    "videoOn": "Turn camera on",
+    "videoOff": "Turn camera off",
+    "end": "End call"
   }
 }

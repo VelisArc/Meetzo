@@ -180,7 +180,9 @@
     "pwaInstall": "安装",
     "pwaLater": "以后再说",
     "pwaIosTitle": "将 Meetzo 添加到主屏幕",
-    "pwaIosDesc": "点击分享，然后添加到主屏幕进行安装。"
+    "pwaIosDesc": "点击分享，然后添加到主屏幕进行安装。",
+    "justNow": "刚刚",
+    "yesterday": "昨天"
   },
   "discover": {
     "finding": "正在寻找附近的人...",
@@ -539,7 +541,8 @@
     "storePending": "已收到购买，激活可能需要片刻。",
     "storeNotReady": "Meetzo 启用 Google Play 付款后即可购买。",
     "billedByRazorpay": "Razorpay 已验证",
-    "billedByGooglePlay": "由 Google Play 计费"
+    "billedByGooglePlay": "由 Google Play 计费",
+    "gatewayUnavailable": "银行卡支付暂时不可用。请稍后再试。"
   },
   "auth": {
     "meetSomeone": "遇见一个人",
@@ -615,7 +618,12 @@
     "updatePassword": "更新密码",
     "useDifferentEmail": "使用其他电子邮件",
     "orContinueWith": "or continue with",
-    "and": " and "
+    "and": " and ",
+    "otpGroupLabel": "6 位验证码",
+    "digitLabel": "第 {index} 位",
+    "resetCodeGroupLabel": "6 位重置验证码",
+    "codeIncomplete": "请输入完整的 6 位验证码。",
+    "resetCodeIncomplete": "请输入完整的 6 位验证码。"
   },
   "filters": {
     "preferences": "偏好设置",
@@ -735,7 +743,11 @@
     "like": "Like",
     "pass": "Pass",
     "superLike": "Super Like",
-    "sendMessage": "Send Message"
+    "sendMessage": "Send Message",
+    "shareTitle": "{name} 在 Meetzo",
+    "shareText": "快来看看 {name} 在 Meetzo 的个人资料！✨",
+    "prevPhoto": "上一张照片",
+    "nextPhoto": "下一张照片"
   },
   "labels": {
     "woman": "女性",
@@ -1736,5 +1748,25 @@
     "remainingRefundable": "剩余可退金额"
   },
   "termsOfService": "服务条款",
-  "agreeTermsPart2": " 和 "
+  "agreeTermsPart2": " 和 ",
+  "referralInvite": {
+    "badge": "Meetzo 邀请",
+    "title": "一位朋友邀请了你。",
+    "lead": "在手机上打开 Meetzo 并输入此代码。完善个人资料的新会员可以帮助朋友免费解锁一个月 Premium。",
+    "codeLabel": "你的邀请码",
+    "codeUnavailable": "邀请码不可用",
+    "copy": "复制",
+    "copied": "已复制",
+    "notice": "Premium 试用需在 Meetzo 手机应用中兑换。请在那里注册、完善资料，然后在“邀请好友”中应用此代码。",
+    "visit": "访问 Meetzo"
+  },
+  "call": {
+    "accept": "接听来电",
+    "decline": "拒绝来电",
+    "mute": "静音麦克风",
+    "unmute": "取消静音",
+    "videoOn": "打开摄像头",
+    "videoOff": "关闭摄像头",
+    "end": "结束通话"
+  }
 }

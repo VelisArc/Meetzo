@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import ProfileImage from "@/components/ProfileImage";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -25,6 +26,10 @@ interface PublicProfileViewProps {
 
 export default function PublicProfileView({ targetUid, onBack }: PublicProfileViewProps) {
   const router = useRouter();
+  const locale = useLocale();
+  const td = useTranslations("profileDetail");
+  const tp = useTranslations("profile");
+  const tc = useTranslations("common");
   const { user } = useAuth();
   const { profile: myProfile, updateProfile: updateMyProfile } = useAppStore();
   const distanceUnit = useDistanceUnit();
@@ -78,10 +83,12 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
     // Share links always point at the discover deck, where the profile opens
     // as a popup for both members and (after sign-in) new visitors.
     const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/$/, "");
-    const shareUrl = `${shareOrigin}/en?profile=${encodeURIComponent(targetUid)}`;
+    // Share links keep the current language so the recipient lands in the
+    // same locale instead of always opening the English deck.
+    const shareUrl = `${shareOrigin}/${locale}?profile=${encodeURIComponent(targetUid)}`;
     const shareData = {
-      title: `${profile.fullName} on Meetzo`,
-      text: `Check out ${profile.fullName}'s profile on Meetzo! ✨`,
+      title: td("shareTitle", { name: profile.fullName }),
+      text: td("shareText", { name: profile.fullName }),
       url: shareUrl,
     };
     try {
@@ -216,7 +223,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
           className="flex items-center gap-1.5 text-xs font-semibold text-primary/80 hover:text-primary transition-colors py-1.5 px-3 rounded-full bg-black/5 hover:bg-black/10"
         >
           {shareCopied ? <Check size={14} className="text-emerald-600" /> : <Share2 size={14} />}
-          <span>{shareCopied ? "Copied" : "Share"}</span>
+          <span>{shareCopied ? tc("copied") : tp("shareInvite")}</span>
         </button>
       </div>
 
@@ -251,14 +258,14 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
           {photos.length > 1 && (
             <>
               <button
-                aria-label="Previous photo"
+                aria-label={td("prevPhoto")}
                 onClick={() => setPhotoIndex((p) => (p > 0 ? p - 1 : photos.length - 1))}
                 className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/30 backdrop-blur-md text-white flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity"
               >
                 <ChevronLeft size={20} />
               </button>
               <button
-                aria-label="Next photo"
+                aria-label={td("nextPhoto")}
                 onClick={() => setPhotoIndex((p) => (p < photos.length - 1 ? p + 1 : 0))}
                 className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/30 backdrop-blur-md text-white flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity"
               >
