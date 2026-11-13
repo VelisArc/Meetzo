@@ -195,6 +195,12 @@ say "discovery ranker self-test"
 say "referral platform self-test"
 (cd "$SERVER_DIR" && npm run --silent test:referral | tail -3)
 
+# Deleting an account is the promise that the data goes with it, and the
+# statements are written by hand. This checks the coverage instead of trusting
+# the memory of whoever added the next table.
+say "account deletion self-test"
+(cd "$SERVER_DIR" && npm run --silent test:account-deletion | tail -3)
+
 # ---------------------------------------------------------------- 5. the swap
 say "restarting $SERVICE"
 sudo systemctl restart "$SERVICE"

@@ -26,6 +26,7 @@
     "test:observe": "tsx scripts/test-observe.ts",
     "test:payment-surface": "tsx scripts/test-payment-surface.ts",
     "test:referral": "tsx scripts/test-referral-platform.ts",
+    "test:account-deletion": "tsx scripts/test-account-deletion.ts",
     "test:payu": "npm run test:payment-surface"
   },
   "dependencies": {

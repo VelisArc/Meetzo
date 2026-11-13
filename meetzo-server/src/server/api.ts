@@ -2345,6 +2345,9 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
   await retainFraudSignalsOnDelete(db, auth.uid);
 
   const likePattern = `%"${auth.uid}"%`;
+  // An unlinkable stand-in for the person. Nothing that survives the
+  // deletion may still carry their uid.
+  const erasedUid = `erased:${crypto.createHash("sha256").update(auth.uid).digest("hex").slice(0, 24)}`;
   let erasedMatchIds: string[] = [];
   try {
     // Capture the matches before the delete: the live chat process caches each
@@ -2378,12 +2381,45 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       // but the row is detached from the person: the uid becomes an unlinkable
       // digest of itself, so nothing in `payments` still points at a name,
       // mailbox or profile.
-      db.prepare("UPDATE payments SET uid = ? WHERE uid = ?").bind(`erased:${crypto.createHash("sha256").update(auth.uid).digest("hex").slice(0, 24)}`, auth.uid),
+      db.prepare("UPDATE payments SET uid = ? WHERE uid = ?").bind(erasedUid, auth.uid),
+      // The fulfilment ledger and the refund requests point at the same person
+      // and are kept for the same reasons, so they are detached the same way.
+      // Detaching only `payments` left the uid recoverable from these two.
+      db.prepare("UPDATE payment_fulfillments SET uid = ? WHERE uid = ?").bind(erasedUid, auth.uid),
+      db.prepare("UPDATE refund_requests SET uid = ? WHERE uid = ?").bind(erasedUid, auth.uid),
+      // Pair data goes with the swipes and the likes it sits beside.
+      db.prepare("DELETE FROM unmatch_events WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid),
+      // The Telegram bridge kept the person's messages and their display name.
+      db.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("UPDATE telegram_group_bans SET by_uid = ? WHERE by_uid = ?").bind(erasedUid, auth.uid),
       db.prepare("DELETE FROM profiles WHERE uid = ?").bind(auth.uid),
     ]);
   } catch (error) {
     console.error("handleAccountDelete error:", error);
     return c.json({ error: "Could not delete account" }, 500, corsHeaders(origin));
+  }
+
+  // The Telegram bot keeps a state per chat: the linked account, a token for
+  // it, and the onboarding draft (name, city, photos, bio). All of that
+  // belongs to the person who asked for their data to be erased, and the
+  // account link points at a profile that no longer exists — so the state
+  // goes back to "nothing linked".
+  try {
+    const telegramStates = await db
+      .prepare("SELECT telegram_id FROM telegram_state WHERE state LIKE ?")
+      .bind(`%"${auth.uid}"%`)
+      .all<{ telegram_id: string }>();
+    for (const row of telegramStates.results || []) {
+      await db
+        .prepare("UPDATE telegram_state SET state = ?, updated_at = ? WHERE telegram_id = ?")
+        .bind(JSON.stringify({ step: "idle" }), nowIso(), row.telegram_id)
+        .run();
+    }
+  } catch (error) {
+    console.warn(
+      "handleAccountDelete telegram state cleanup failed:",
+      error instanceof Error ? error.message : error,
+    );
   }
 
   await purgeChatThreads(erasedMatchIds);
