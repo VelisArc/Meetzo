@@ -189,59 +189,27 @@ export default function DiscoverPage() {
       lastLoadedSignature.current = deckSignature;
       lastDeckFull.current = results.length >= 20;
 
-      const filtered = [...results];
+      // The order the server sent is the order the deck must show.
+      //
+      // /api/discover does the filtering AND the ranking: it scores every
+      // candidate on mutual intent, pins the people who already liked you,
+      // reserves slots for paid boosts and re-ranks the head of the list for
+      // variety. Re-sorting here threw all of that away — a liked-me profile
+      // could be pushed below a boosted stranger, the variety pass was undone,
+      // and the web deck ended up a different order from the mobile one for
+      // the same account.
+      //
+      // The sort that used to live here was the "V1 Matching Algorithm",
+      // from before the ranker existed: boost first, then distance, then
+      // preference overlap. It was a client-side guess at a question the
+      // server now answers properly, and the mobile client has never done it.
+      //
+      // Verified-only and preference filtering are server-side too, so the
+      // deck is filtered before the LIMIT — a filter that only ran after the
+      // limit used to leave an empty deck next to a full one.
 
-      // Verified-only and preference filtering happen server-side now (see
-      // /api/discover in the worker) so the deck is filtered before the LIMIT.
-
-      // V1 Matching Algorithm:
-      // Sort profiles so the most relevant ones appear first in the feed.
-      // 1. Boosted profiles
-      // 2. Closest distance
-      // 3. Highest overlap with MY profile preferences (interests, diets, etc)
-      filtered.sort((a, b) => {
-        const boostA = a.boostActive ? 1 : 0;
-        const boostB = b.boostActive ? 1 : 0;
-        if (boostA !== boostB) return boostB - boostA; // Higher boost first
-
-        const distA = a.distanceKm ?? Infinity;
-        const distB = b.distanceKm ?? Infinity;
-        // If distance is different, closer wins.
-        // If distance is identical (or both Infinity/hidden), tie-break with preferences.
-        if (Math.abs(distA - distB) > 0.1) {
-          return distA - distB;
-        }
-
-        let scoreA = 0;
-        let scoreB = 0;
-        if (storeProfile) {
-          const myPrefs = [
-            ...(storeProfile.interests || []),
-            ...(storeProfile.favorites || []),
-            ...(storeProfile.languages || []),
-            storeProfile.diet, storeProfile.smoking, storeProfile.drinking,
-            storeProfile.exercise, storeProfile.zodiac, storeProfile.chronotype,
-            storeProfile.kids, storeProfile.politics, storeProfile.religion, storeProfile.ethnicity
-          ].filter(Boolean);
-
-          const getScore = (p: typeof a) => {
-            const theirPrefs = [
-              ...(p.interests || []), ...(p.favorites || []), ...(p.languages || []),
-              p.diet, p.smoking, p.drinking, p.exercise, p.zodiac, p.chronotype,
-              p.kids, p.politics, p.religion, p.ethnicity
-            ].filter(Boolean);
-            return myPrefs.filter(pref => theirPrefs.includes(pref)).length;
-          };
-
-          scoreA = getScore(a);
-          scoreB = getScore(b);
-        }
-
-        return scoreB - scoreA; // Higher score first
-      });
-
-      setProfiles(filtered);
-      setLoadError(filtered.length === 0 && Boolean(getLastDiscoverError()));
+      setProfiles(results);
+      setLoadError(results.length === 0 && Boolean(getLastDiscoverError()));
     } catch {
       if (seq === loadSeq.current) {
         setProfiles([]);
