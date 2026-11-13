@@ -1,7 +1,7 @@
 {
   "name": "meetzo-monorepo",
   "private": true,
-  "version": "2.26.2",
+  "version": "2.27.0",
   "scripts": {
     "web:dev": "npm --prefix meetzo-web run dev",
     "web:build": "npm --prefix meetzo-web run build",
@@ -25,9 +25,10 @@
     "audit:idor": "node tools/idor-audit.cjs --strict",
     "audit:drift": "node tools/client-drift.cjs",
     "audit:jsx": "node tools/jsx-literals.cjs",
+    "audit:redirects": "node tools/redirect-audit.cjs",
     "audit:env": "node tools/env-drift.cjs",
     "lint": "npm run web:lint && npm run mobile:lint",
-    "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/untranslated-copy.cjs --strict",
+    "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/redirect-audit.cjs && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/untranslated-copy.cjs --strict",
     "test:quota": "npm run server:build && node tools/quota-harness.mjs",
     "ops:scan-bots": "cd meetzo-web && node scripts/scan-bots.mjs",
     "ops:cleanup-bots": "cd meetzo-web && node scripts/cleanup-bots.mjs",
