@@ -1759,12 +1759,25 @@ export async function handleUnmatch(c: AppContext): Promise<Response> {
   }
   if (!users.includes(auth.uid)) return c.json({ error: "Not your match" }, 403, corsHeaders(origin));
 
+  const otherUid = users.find((u) => u !== auth.uid) || "";
+
   await db.batch([
     db.prepare("DELETE FROM matches WHERE id = ?").bind(matchId),
     db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
     db.prepare("DELETE FROM messages WHERE match_id = ?").bind(matchId),
   ]);
   await purgeChatThreads([matchId]);
+
+  // Keep the label. The match row is gone, but "this pair ended" is the
+  // strongest negative signal the deck has, and without a row to hold it the
+  // pair was scored exactly like one whose conversation is still running —
+  // the like stayed on both sides and kept counting as evidence.
+  //
+  // Never fatal: a missing table (the migration not applied yet) must not
+  // stop a member from unmatching.
+  await db.prepare(
+    "INSERT OR IGNORE INTO unmatch_events (from_uid, to_uid, created_at) VALUES (?, ?, ?)"
+  ).bind(auth.uid, otherUid, nowIso()).run().catch(() => {});
 
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }

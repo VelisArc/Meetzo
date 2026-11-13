@@ -344,7 +344,7 @@ function probabilityViewerLikesTarget(
  * P(this candidate swipes right on the viewer).
  *
  * Their generosity (`like_rate`, how often they like anyone at all) and the
- * viewer's own demonstrated desirability carry it, then two corrections:
+ * viewer's own demonstrated desirability carry it, then three corrections:
  *
  *  * **Band gap** — assortative matching. Someone whose likes are accepted by
  *    the top quintile is measurably less likely to like someone two bands
@@ -352,6 +352,10 @@ function probabilityViewerLikesTarget(
  *  * **Popularity prior** — a clamped global-mean / their-desirability factor,
  *    so an extremely popular profile is discounted for everyone rather than
  *    promoted for everyone.
+ *  * **Retention** — P(a match they were part of survived). A person whose
+ *    conversations keep ending in an unmatch is a worse bet even when they
+ *    like you, and unmatching used to delete the match row along with the
+ *    only evidence that it had ended, so this signal did not exist.
  */
 function probabilityTargetLikesViewer(
   viewer: ViewerProfile,
@@ -367,6 +371,7 @@ function probabilityTargetLikesViewer(
     [1.2, clamp01(viewerStats?.desirability ?? 0.5)],
     [0.8, completenessOfViewer(viewer)],
     [0.6, recency(str(targetStats?.lastActivityAt ?? ""), nowMs)],
+    [0.8, clamp01(targetStats?.retentionRate ?? 0.5)],
     [-1.6, bandGap],
   ];
 

@@ -89,7 +89,8 @@ const neutralStats = (uid: string, over: Partial<ProfileStats> = {}): ProfileSta
   uid,
   inboundLikes: 0, inboundPasses: 0, outboundLikes: 0, outboundPasses: 0,
   superLikesReceived: 0, matches: 0, repliesSent: 0, profileViews: 0,
-  likeRate: 0.5, acceptRate: 0.5, desirability: 0.5, band: 2, popularityPrior: 1,
+  unmatchesReceived: 0, unmatchesSent: 0,
+  likeRate: 0.5, acceptRate: 0.5, retentionRate: 0.5, desirability: 0.5, band: 2, popularityPrior: 1,
   lastActivityAt: hoursAgo(2),
   ...over,
 });
@@ -280,16 +281,21 @@ const manySwipes = 30 * 40; // enough signal that alpha = 1 for a 40-profile poo
     create table profiles (uid text primary key, last_seen_at text, updated_at text);
     create table swipes (id integer primary key autoincrement, swiper_uid text, target_uid text, action text, created_at text);
     create table likes (id integer primary key autoincrement, from_uid text, to_uid text, is_super_like integer default 0);
-    create table matches (id integer primary key autoincrement, users text, created_at text);
+    create table matches (id text primary key, users text, created_at text);
     create table messages (id integer primary key autoincrement, match_id text, sender_uid text, timestamp text);
     create table profile_views (viewer_uid text, target_uid text, viewed_at text);
+    create table unmatch_events (id integer primary key autoincrement, from_uid text, to_uid text, created_at text);
     create table profile_stats (
       uid text primary key, inbound_likes integer not null default 0,
       inbound_passes integer not null default 0, outbound_likes integer not null default 0,
       outbound_passes integer not null default 0, super_likes_received integer not null default 0,
       matches integer not null default 0, replies_sent integer not null default 0,
-      profile_views integer not null default 0, like_rate real not null default 0.5,
-      accept_rate real not null default 0.5, desirability real not null default 0.5,
+      profile_views integer not null default 0,
+      inbound_unmatches integer not null default 0, outbound_unmatches integer not null default 0,
+      like_rate real not null default 0.5,
+      accept_rate real not null default 0.5,
+      retention_rate real not null default 0.5,
+      desirability real not null default 0.5,
       band integer not null default 2, popularity_prior real not null default 1.0,
       last_activity_at text, updated_at text not null
     );
@@ -437,6 +443,112 @@ const manySwipes = 30 * 40; // enough signal that alpha = 1 for a 40-profile poo
     "a pinned like is never displaced by diversity",
     withPin[0].uid === "pinned-clone",
     withPin.map((r) => r.uid).join(","),
+  );
+}
+
+// -------------------------------------------------------------------------
+// 10. The unmatch label — a signal the unmatch used to destroy.
+// -------------------------------------------------------------------------
+{
+  const db = new D1DatabaseAdapter(":memory:");
+  db.raw.exec(`
+    create table profiles (uid text primary key, last_seen_at text, updated_at text);
+    create table swipes (id integer primary key autoincrement, swiper_uid text, target_uid text, action text, created_at text);
+    create table likes (id integer primary key autoincrement, from_uid text, to_uid text, is_super_like integer default 0);
+    create table matches (id text primary key, users text, created_at text);
+    create table messages (id integer primary key autoincrement, match_id text, sender_uid text, timestamp text);
+    create table profile_views (viewer_uid text, target_uid text, viewed_at text);
+    create table unmatch_events (id integer primary key autoincrement, from_uid text, to_uid text, created_at text);
+    create table profile_stats (
+      uid text primary key, inbound_likes integer not null default 0,
+      inbound_passes integer not null default 0, outbound_likes integer not null default 0,
+      outbound_passes integer not null default 0, super_likes_received integer not null default 0,
+      matches integer not null default 0, replies_sent integer not null default 0,
+      profile_views integer not null default 0,
+      inbound_unmatches integer not null default 0, outbound_unmatches integer not null default 0,
+      like_rate real not null default 0.5,
+      accept_rate real not null default 0.5,
+      retention_rate real not null default 0.5,
+      desirability real not null default 0.5,
+      band integer not null default 2, popularity_prior real not null default 1.0,
+      last_activity_at text, updated_at text not null
+    );
+  `);
+
+  const insert = (sql: string, ...vals: unknown[]) => db.prepare(sql).bind(...vals).run();
+  for (const uid of ["a", "b", "c", "d", "e"]) insert("insert into profiles (uid, last_seen_at, updated_at) values (?, ?, ?)", uid, hoursAgo(1), hoursAgo(1));
+
+  // a and b matched and it did not work out: a unmatched b.
+  insert("insert into unmatch_events (from_uid, to_uid, created_at) values ('a', 'b', ?)", hoursAgo(5));
+  // c and d matched and it is still going.
+  insert("insert into matches (id, users, created_at) values ('m_cd', ?, ?)", JSON.stringify(["c", "d"]), hoursAgo(5));
+
+  await recomputeProfileStats(db);
+  const stats = await loadProfileStats(db);
+
+  check("the person who ended it is counted", stats.get("a")?.unmatchesSent === 1, `got ${stats.get("a")?.unmatchesSent}`);
+  check("the person who was ended is counted", stats.get("b")?.unmatchesReceived === 1, `got ${stats.get("b")?.unmatchesReceived}`);
+  check("an untouched profile has no unmatches", stats.get("c")?.unmatchesReceived === 0 && stats.get("c")?.unmatchesSent === 0);
+  check(
+    "a conversation that ended lowers retention",
+    (stats.get("a")?.retentionRate ?? 1) < (stats.get("c")?.retentionRate ?? 0),
+    `a=${stats.get("a")?.retentionRate} c=${stats.get("c")?.retentionRate}`,
+  );
+  check(
+    "a profile with no evidence keeps the neutral prior",
+    Math.abs((stats.get("e")?.retentionRate ?? 0) - 0.5) < 1e-9,
+    `got ${stats.get("e")?.retentionRate}`,
+  );
+  check(
+    "retention is smoothed, never 0 or 1",
+    (stats.get("a")?.retentionRate ?? 1) > 0 && (stats.get("c")?.retentionRate ?? 0) < 1,
+    `a=${stats.get("a")?.retentionRate} c=${stats.get("c")?.retentionRate}`,
+  );
+
+  db.close();
+}
+
+// -------------------------------------------------------------------------
+// 11. The ranker uses it.
+// -------------------------------------------------------------------------
+{
+  // Two identical candidates. The only difference is that one person's
+  // conversations keep ending.
+  const rows = [
+    makeRow({ uid: "sticks", last_seen_at: hoursAgo(1) }),
+    makeRow({ uid: "ends", last_seen_at: hoursAgo(2) }),
+  ];
+  const ranked = rankCandidates({
+    viewer,
+    viewerStats: neutralStats("viewer"),
+    candidates: [
+      cand(rows[0], neutralStats("sticks", { retentionRate: 0.9 })),
+      cand(rows[1], neutralStats("ends", { retentionRate: 0.2 })),
+    ],
+    likedMe: new Set(), superLikedMe: new Set(),
+    poolSwipes: manySwipes,
+    nowMs: NOW,
+  });
+  check(
+    "a candidate whose matches never survive ranks below one whose do",
+    ranked[0].uid === "sticks",
+    ranked.map((r) => r.uid).join(","),
+  );
+
+  // Without any evidence the feature must be silent, or every new profile
+  // would be treated as a bad bet.
+  const neutral = rankCandidates({
+    viewer,
+    viewerStats: neutralStats("viewer"),
+    candidates: rows.map((r) => cand(r, neutralStats(String(r.uid)))),
+    likedMe: new Set(), superLikedMe: new Set(),
+    poolSwipes: manySwipes,
+    nowMs: NOW,
+  });
+  check(
+    "the retention feature is silent without evidence",
+    neutral[0].uid === "sticks",
+    neutral.map((r) => r.uid).join(","),
   );
 }
 

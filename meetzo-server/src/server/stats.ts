@@ -110,6 +110,15 @@ export async function recomputeProfileStats(
     from profile_views group by target_uid
   `).all<{ uid: string; views: number }>();
 
+  // Unmatches. The match row is gone by the time this runs, so this table is
+  // the only place the "it did not work out" label survives.
+  const unmatched = await db.prepare(`
+    select to_uid as uid, count(*) as received from unmatch_events group by to_uid
+  `).all<{ uid: string; received: number }>();
+  const unmatchedBy = await db.prepare(`
+    select from_uid as uid, count(*) as sent from unmatch_events group by from_uid
+  `).all<{ uid: string; sent: number }>();
+
   const lastActive = await db.prepare(`
     select uid, max(when_active) as last_activity_at from (
       select swiper_uid as uid, created_at as when_active from swipes
@@ -121,27 +130,24 @@ export async function recomputeProfileStats(
   const people = await db.prepare("select uid from profiles").all<{ uid: string }>();
 
   const byUid = new Map<string, ProfileStats>();
+  const blank = (uid: string): ProfileStats => ({
+    uid,
+    inboundLikes: 0, inboundPasses: 0, outboundLikes: 0, outboundPasses: 0,
+    superLikesReceived: 0, matches: 0, repliesSent: 0, profileViews: 0,
+    unmatchesReceived: 0, unmatchesSent: 0,
+    likeRate: 0.5, acceptRate: 0.5, retentionRate: 0.5, desirability: 0.5,
+    band: 2, popularityPrior: 1, lastActivityAt: null,
+  });
+
   for (const row of people.results || []) {
-    byUid.set(row.uid, {
-      uid: row.uid,
-      inboundLikes: 0, inboundPasses: 0, outboundLikes: 0, outboundPasses: 0,
-      superLikesReceived: 0, matches: 0, repliesSent: 0, profileViews: 0,
-      likeRate: 0.5, acceptRate: 0.5, desirability: 0.5,
-      band: 2, popularityPrior: 1, lastActivityAt: null,
-    });
+    byUid.set(row.uid, blank(row.uid));
   }
   const touch = (uid: string): ProfileStats | null => {
     let stats = byUid.get(uid);
     if (!stats) {
       // An event against a deleted or unknown account. Kept, because the
       // ranker reads this table by uid and a missing row is a silent hole.
-      stats = {
-        uid,
-        inboundLikes: 0, inboundPasses: 0, outboundLikes: 0, outboundPasses: 0,
-        superLikesReceived: 0, matches: 0, repliesSent: 0, profileViews: 0,
-        likeRate: 0.5, acceptRate: 0.5, desirability: 0.5,
-        band: 2, popularityPrior: 1, lastActivityAt: null,
-      };
+      stats = blank(uid);
       byUid.set(uid, stats);
     }
     return stats;
@@ -169,6 +175,12 @@ export async function recomputeProfileStats(
   for (const r of viewed.results || []) {
     const s = touch(r.uid); if (s) s.profileViews = Number(r.views) || 0;
   }
+  for (const r of unmatched.results || []) {
+    const s = touch(r.uid); if (s) s.unmatchesReceived = Number(r.received) || 0;
+  }
+  for (const r of unmatchedBy.results || []) {
+    const s = touch(r.uid); if (s) s.unmatchesSent = Number(r.sent) || 0;
+  }
   for (const r of lastActive.results || []) {
     const s = touch(r.uid); if (s) s.lastActivityAt = r.last_activity_at ?? null;
   }
@@ -178,6 +190,10 @@ export async function recomputeProfileStats(
     s.likeRate = smooth(s.outboundLikes, s.outboundLikes + s.outboundPasses);
     s.acceptRate = smooth(s.matches, s.outboundLikes);
     s.desirability = smooth(s.inboundLikes, s.inboundLikes + s.inboundPasses);
+    // A match they were part of survives unless somebody unmatched them. The
+    // alive matches are in `matches`; the ended ones are only in
+    // `unmatch_events`, because the match row was deleted with them.
+    s.retentionRate = smooth(s.matches, s.matches + s.unmatchesReceived + s.unmatchesSent);
   }
 
   // Bands: quintiles of desirability, but only among profiles with evidence.
@@ -217,15 +233,17 @@ export async function recomputeProfileStats(
     insert into profile_stats (
       uid, inbound_likes, inbound_passes, outbound_likes, outbound_passes,
       super_likes_received, matches, replies_sent, profile_views,
-      like_rate, accept_rate, desirability, band, popularity_prior,
+      inbound_unmatches, outbound_unmatches,
+      like_rate, accept_rate, retention_rate, desirability, band, popularity_prior,
       last_activity_at, updated_at
-    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const inserts = list.map((s) =>
     insertStmt.bind(
       s.uid, s.inboundLikes, s.inboundPasses, s.outboundLikes, s.outboundPasses,
       s.superLikesReceived, s.matches, s.repliesSent, s.profileViews,
-      s.likeRate, s.acceptRate, s.desirability, s.band, s.popularityPrior,
+      s.unmatchesReceived, s.unmatchesSent,
+      s.likeRate, s.acceptRate, s.retentionRate, s.desirability, s.band, s.popularityPrior,
       s.lastActivityAt, stamp,
     ),
   );
@@ -242,7 +260,8 @@ export async function loadProfileStats(db: D1DatabaseAdapter): Promise<Map<strin
   const rows = await db.prepare(`
     select uid, inbound_likes, inbound_passes, outbound_likes, outbound_passes,
            super_likes_received, matches, replies_sent, profile_views,
-           like_rate, accept_rate, desirability, band, popularity_prior,
+           inbound_unmatches, outbound_unmatches,
+           like_rate, accept_rate, retention_rate, desirability, band, popularity_prior,
            last_activity_at
     from profile_stats
   `).all<Record<string, unknown>>();
@@ -259,8 +278,11 @@ export async function loadProfileStats(db: D1DatabaseAdapter): Promise<Map<strin
       matches: Number(r.matches) || 0,
       repliesSent: Number(r.replies_sent) || 0,
       profileViews: Number(r.profile_views) || 0,
+      unmatchesReceived: Number(r.inbound_unmatches) || 0,
+      unmatchesSent: Number(r.outbound_unmatches) || 0,
       likeRate: Number(r.like_rate) || 0.5,
       acceptRate: Number(r.accept_rate) || 0.5,
+      retentionRate: Number(r.retention_rate) || 0.5,
       desirability: Number(r.desirability) || 0.5,
       band: Number.isFinite(Number(r.band)) ? Number(r.band) : 2,
       popularityPrior: Number(r.popularity_prior) || 1,
