@@ -179,8 +179,10 @@ long-lived deployment ranks against the statistics of its last deploy.
 | `inbound_likes` / `inbound_passes` | decisions made *about* this profile |
 | `outbound_likes` / `outbound_passes` | decisions this profile made |
 | `super_likes_received`, `matches`, `replies_sent`, `profile_views` | secondary signals for the re-fit |
+| `inbound_unmatches` / `outbound_unmatches` | matches that ended, from either side |
 | `like_rate` | P(likes whoever they see) — generosity, smoothed |
 | `accept_rate` | P(their like became a match) — selectivity, smoothed |
+| `retention_rate` | P(a match they were part of survived) — do conversations stick, smoothed |
 | `desirability` | P(others like them) — smoothed |
 | `band` | desirability quintile among profiles with evidence, by mid-rank percentile so ties share a band; **2** when there is none |
 | `popularity_prior` | clamped `mean / desirability` |
@@ -214,11 +216,16 @@ silently reorder the whole deck, which is why `test:match-rank` asserts it.
 - **Bandit exploration** (Thompson sampling over uncertain profiles). The
   newness decay is a blunt version; a real exposure budget is the next step and
   matters most at launch scale, not at six accounts.
-- **Implicit feedback.** `profile_views` and reply latency are collected and unused.
-  As of 2.24.0 `events` is collected too — `swipe` (with the outcome), `deck_empty`
-  with the query that starved the deck, checkout steps — from both clients, so the
-  table now fills; nothing scores on it yet. Dwell time and unmatch rate are
-  stronger labels than likes alone.
+- **Implicit feedback.** Partly built. The unmatch rate now scores: it is a
+  stronger label than a like, and unmatching used to delete the match row and
+  with it the only evidence that the pair had ended, so the label did not
+  exist. `unmatch_events` keeps it (the pair and the timestamp — no content,
+  no reason), `profile_stats` folds it into `retention_rate`, and the ranker
+  reads that with weight 0.8 in P(the candidate likes the viewer). Still
+  unused: `profile_views` and reply latency. As of 2.24.0 `events` is collected
+  too — `swipe` (with the outcome), `deck_empty` with the query that starved the
+  deck, checkout steps — from both clients, so the table now fills; nothing
+  scores on it yet.
 - **Diversity re-ranking (MMR).** Built — see "Diversity re-ranking" above.
 - **Stable matching for the daily slate.** Gale–Shapley over the same scores
   would make the slate mutually consistent instead of independently ranked.
