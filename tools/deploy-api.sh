@@ -84,9 +84,16 @@ say "checkout is owned by $CURRENT_USER"
 # ---------------------------------------------------------------- 2. the tree
 say "git state before deploy"
 git --no-pager log --oneline -1 || true
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+# The generated sitemap is excluded: a web build rewrites its lastmod dates, so
+# it is almost always dirty after a build, and it is not an unreviewed hotfix.
+# Everything else counts — that is the point of the check.
+DIRTY="$(git status --porcelain --untracked-files=no | grep -v 'meetzo-web/public/sitemap.xml' || true)"
+if [ -n "$DIRTY" ]; then
   git --no-pager diff --stat
   die "the checkout has uncommitted changes. Commit or stash them first — a deploy that silently discards a hotfix on the box is how production drifts."
+fi
+if [ -n "$(git status --porcelain --untracked-files=no -- meetzo-web/public/sitemap.xml)" ]; then
+  say "note: the generated sitemap is dirty on the box - it will be left as it is"
 fi
 
 PREVIOUS="$(git rev-parse HEAD)"
