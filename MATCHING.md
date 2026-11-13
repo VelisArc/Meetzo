@@ -58,6 +58,7 @@ shown to the people it actually reciprocates with instead of to everyone.
 | The viewer's demonstrated desirability | 1.2 | |
 | The viewer's completeness | 0.8 | people do not like empty profiles |
 | Their activity recency | 0.6 | |
+| **Retention** (`retention_rate`: P(a match they were part of survived) | 0.8 | a person whose conversations keep ending in an unmatch is a worse bet even when they like you |
 | **Band gap** | **−1.6** | the correction: four bands apart is a heavy penalty |
 | **Popularity prior** | multiplier, clamped 0.4–2.5 | global mean desirability ÷ their desirability |
 
