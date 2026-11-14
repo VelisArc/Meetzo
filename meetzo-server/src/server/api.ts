@@ -2418,6 +2418,9 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       // The Telegram bridge kept the person's messages and their display name.
       db.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("UPDATE telegram_group_bans SET by_uid = ? WHERE by_uid = ?").bind(erasedUid, auth.uid),
+      // An outstanding native OAuth handoff could otherwise issue a session
+      // after the profile has been erased. Delete its one-use codes with it.
+      db.prepare("DELETE FROM google_oauth_handoffs WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM profiles WHERE uid = ?").bind(auth.uid),
     ]);
   } catch (error) {
