@@ -1754,6 +1754,12 @@
     "planExpires": "{date} まで有効",
     "pushNotifications": "プッシュ通知",
     "pushNotificationsDesc": "すべての通知をオン/オフ",
+    "quietHours": "通知オフ時間",
+    "quietHoursDesc": "この時間帯はプッシュ通知を停止します。",
+    "quietHoursStart": "開始",
+    "quietHoursEnd": "終了",
+    "quietHoursSave": "時間を保存",
+    "quietHoursInvalid": "開始時刻と終了時刻を別々に設定してください。",
     "myPurchases": "購入履歴",
     "myPurchasesDesc": "プラン、パック、返金"
   },
@@ -1885,6 +1891,7 @@
     "unmute": "マイクのミュートを解除",
     "videoOn": "カメラをオン",
     "videoOff": "カメラをオフ",
-    "end": "通話を終了"
+    "end": "通話を終了",
+    "reconnecting": "再接続中…"
   }
 }

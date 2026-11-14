@@ -3,10 +3,12 @@ import { track } from "./track";
 import { getValidAccessToken, refreshAccessToken } from "./session";
 import {
   generateKeyPair,
+  publicKeyFromPrivate,
   encryptMessage,
   decryptMessage,
   storePrivateKey,
   getStoredPrivateKey,
+  getStoredPrivateKeys,
 } from "./crypto";
 import { isPremiumActive } from "./plans";
 import { getClientPlatform, getDeviceId } from "./device";
@@ -1712,11 +1714,38 @@ export function getStoredPublicKey(uid?: string): string | null {
  * Ensures this device has a key pair and that the profile advertises its
  * public half alongside other signed-in devices. Safe to call on every login.
  */
-export async function ensureE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
+const keySetupTasks = new Map<string, Promise<void>>();
+export function ensureE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
+  const pending = keySetupTasks.get(uid);
+  if (pending) return pending;
+  const task = setupE2EEKeys(uid, serverPublicKey).finally(() => keySetupTasks.delete(uid));
+  keySetupTasks.set(uid, task);
+  return task;
+}
+async function setupE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
   if (typeof window === "undefined" || !uid) return;
   try {
-    const existingPrivate = getStoredPrivateKey(uid);
-    const existingPublic = getStoredPublicKey(uid);
+    let existingPrivate = getStoredPrivateKey(uid);
+    let existingPublic = getStoredPublicKey(uid);
+    // Migrate only a legacy key proven to belong to this profile.
+    if (!existingPrivate) {
+      const legacy = getStoredPrivateKey();
+      if (legacy) {
+        const legacyPublic = await publicKeyFromPrivate(legacy);
+        const profile = await getProfile(uid, true);
+        if (parsePublicKeys(profile?.publicKey ?? serverPublicKey).includes(legacyPublic)) {
+          storePrivateKey(legacy, uid);
+          existingPrivate = legacy;
+        }
+      }
+    }
+    if (existingPrivate) {
+      const recoveredPublic = await publicKeyFromPrivate(existingPrivate);
+      if (existingPublic !== recoveredPublic) {
+        existingPublic = recoveredPublic;
+        localStorage.setItem(e2eePublicKeyName(uid), recoveredPublic);
+      }
+    }
     if (existingPrivate && existingPublic) {
       let serverKeys = parsePublicKeys(serverPublicKey ?? profileCache.get(uid)?.publicKey);
       if (!serverKeys.includes(existingPublic)) {
@@ -1778,12 +1807,14 @@ export async function encryptMessageContent(
   partnerPublicKey: string | null | undefined,
   uid: string
 ): Promise<string> {
-  if (!partnerPublicKey || !uid) return plaintext;
+  if (!partnerPublicKey || !uid) throw new Error("Secure messaging is unavailable. Reopen this conversation and try again.");
   if (isEncryptedContent(plaintext)) return plaintext;
   try {
     const recipientKeys = parsePublicKeys(partnerPublicKey);
-    if (recipientKeys.length === 0) return plaintext;
-    if (!getStoredPublicKey(uid)) await ensureE2EEKeys(uid);
+    if (recipientKeys.length === 0) throw new Error("The recipient has no valid encryption key.");
+    await ensureE2EEKeys(uid);
+    const localPublicKey = getStoredPublicKey(uid);
+    if (!localPublicKey || !getStoredPrivateKey(uid)) throw new Error("Device encryption key is unavailable.");
     const ownKeys = mergePublicKeys([
       parsePublicKeys(profileCache.get(uid)?.publicKey),
       getStoredPublicKey(uid),
@@ -1796,8 +1827,8 @@ export async function encryptMessageContent(
     const envelope: EncryptedEnvelope = { e2ee: 1, c: encryptedContent, k: encryptedKey, iv };
     return JSON.stringify(envelope);
   } catch {
-    // Never lose the user's message if Web Crypto is unavailable.
-    return plaintext;
+    // Fail closed: never send private chat content without encryption.
+    throw new Error("Message encryption failed. Your message was not sent. Please try again.");
   }
 }
 
@@ -1806,10 +1837,13 @@ export async function decryptMessageContent(raw: string, uid: string): Promise<s
   if (!isEncryptedContent(raw)) return raw;
   try {
     const envelope = JSON.parse(raw) as EncryptedEnvelope;
-    const privateKey = getStoredPrivateKey(uid);
-    if (!privateKey) return ENCRYPTED_MESSAGE_PLACEHOLDER;
+    if (!getStoredPrivateKey(uid)) await ensureE2EEKeys(uid);
     const wrapped = typeof envelope.k === "string" ? envelope.k : JSON.stringify(envelope.k);
-    return await decryptMessage(envelope.c, wrapped, envelope.iv, privateKey);
+    for (const privateKey of getStoredPrivateKeys(uid)) {
+      try { return await decryptMessage(envelope.c, wrapped, envelope.iv, privateKey); }
+      catch { /* Try a key retained before backup restoration. */ }
+    }
+    return ENCRYPTED_MESSAGE_PLACEHOLDER;
   } catch {
     return ENCRYPTED_MESSAGE_PLACEHOLDER;
   }

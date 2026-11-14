@@ -18,3 +18,8 @@
    - `@capacitor/push-notifications`
    - `@capacitor/keyboard`
    - `@capacitor/app`
+
+## Authentication ownership
+Google sign-in uses Google Cloud OAuth and the Meetzo backend owns account sessions. Never use Firebase ID tokens or create Firebase Authentication sessions for Google sign-in. Firebase verification is separate from account authentication.
+
+Android Google login uses the system browser with the existing Google Cloud Web OAuth client and backend callback, then returns through the registered Android URI scheme and exchanges a short-lived one-time handoff code plus a PKCE verifier for the Meetzo session. Do not require an Android OAuth client or signing SHA in Google Cloud for this flow. Never route Google login/signout through FirebaseAuthentication. Firebase plugins and Firebase SHA fingerprints may remain only for separately required verification features.

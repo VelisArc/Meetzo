@@ -1007,7 +1007,10 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         send(socketId, "error", { message: "Not authorized" });
         return;
       }
-      const WEBRTC_TYPES = new Set(["offer", "answer", "ice_candidate", "call_request", "call_accepted", "call_declined", "end_call"]);
+      const WEBRTC_TYPES = new Set([
+        "offer", "answer", "ice_candidate", "call_request", "call_accepted",
+        "call_declined", "end_call", "ice_restart_request", "ice_restart_offer", "ice_restart_answer", "ice_restart_candidate",
+      ]);
       let dataSize = 0;
       try { dataSize = JSON.stringify(data ?? null).length; } catch { send(socketId, "error", { message: "Invalid signal data" }); return; }
       if (!WEBRTC_TYPES.has(type) || dataSize > 65536) {

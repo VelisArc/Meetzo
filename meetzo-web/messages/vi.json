@@ -1738,6 +1738,12 @@
     "planExpires": "Hoạt động đến {date}",
     "pushNotifications": "Thông báo đẩy",
     "pushNotificationsDesc": "Bật hoặc tắt mọi thông báo",
+    "quietHours": "Giờ yên tĩnh",
+    "quietHoursDesc": "Tắt thông báo đẩy trong khoảng thời gian này.",
+    "quietHoursStart": "Bắt đầu",
+    "quietHoursEnd": "Kết thúc",
+    "quietHoursSave": "Lưu giờ",
+    "quietHoursInvalid": "Hãy chọn giờ bắt đầu và kết thúc khác nhau.",
     "myPurchases": "Lượt mua của tôi",
     "myPurchasesDesc": "Gói, pack và hoàn tiền"
   },
@@ -1793,7 +1799,8 @@
     "unmute": "Bật micrô",
     "videoOn": "Bật camera",
     "videoOff": "Tắt camera",
-    "end": "Kết thúc cuộc gọi"
+    "end": "Kết thúc cuộc gọi",
+    "reconnecting": "Đang kết nối lại…"
   },
   "trial": {
     "badge": "Chỉ trên ứng dụng",

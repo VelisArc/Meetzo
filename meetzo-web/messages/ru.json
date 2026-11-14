@@ -1738,6 +1738,12 @@
     "planExpires": "Активно до {date}",
     "pushNotifications": "Push-уведомления",
     "pushNotificationsDesc": "Включить или отключить все уведомления",
+    "quietHours": "Тихие часы",
+    "quietHoursDesc": "Отключать push-уведомления в это время.",
+    "quietHoursStart": "Начало",
+    "quietHoursEnd": "Конец",
+    "quietHoursSave": "Сохранить время",
+    "quietHoursInvalid": "Выберите разное время начала и окончания.",
     "myPurchases": "Мои покупки",
     "myPurchasesDesc": "Планы, паки и возвраты"
   },
@@ -1793,7 +1799,8 @@
     "unmute": "Включить микрофон",
     "videoOn": "Включить камеру",
     "videoOff": "Выключить камеру",
-    "end": "Завершить вызов"
+    "end": "Завершить вызов",
+    "reconnecting": "Переподключение…"
   },
   "trial": {
     "badge": "Только в приложении",

@@ -1649,6 +1649,12 @@
     "planExpires": "{date} तक सक्रिय",
     "pushNotifications": "पुश सूचनाएँ",
     "pushNotificationsDesc": "सभी अलर्ट चालू या बंद करें",
+    "quietHours": "शांत समय",
+    "quietHoursDesc": "इस समय के दौरान पुश सूचनाएँ बंद रखें।",
+    "quietHoursStart": "शुरू",
+    "quietHoursEnd": "समाप्त",
+    "quietHoursSave": "समय सेव करें",
+    "quietHoursInvalid": "शुरू और समाप्ति के लिए अलग-अलग समय चुनें।",
     "myPurchases": "मेरी खरीदारी",
     "myPurchasesDesc": "प्लान, पैक और रिफंड"
   },
@@ -1793,7 +1799,8 @@
     "unmute": "माइक्रोफ़ोन अनम्यूट करें",
     "videoOn": "कैमरा चालू करें",
     "videoOff": "कैमरा बंद करें",
-    "end": "कॉल समाप्त करें"
+    "end": "कॉल समाप्त करें",
+    "reconnecting": "फिर से कनेक्ट हो रहा है…"
   },
   "trial": {
     "badge": "सिर्फ़ ऐप में",

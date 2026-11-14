@@ -19,6 +19,7 @@ import { getApiUrl } from "@/lib/api";
 import { isPremiumActive } from "@/lib/plans";
 import { APP_VERSION } from "@/lib/version";
 import { setDistanceUnit, useDistanceUnit, type DistanceUnit } from "@/lib/distance";
+import type { NotificationPreferences, NotificationQuietHours } from "@/types/profile";
 import { saveLocale } from "@/lib/localePref";
 import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
@@ -36,6 +37,7 @@ const DEFAULT_NOTIFICATION_PREFS: Record<string, boolean> = {
   messages: true,
   superLikes: true,
 };
+const DEFAULT_QUIET_HOURS: NotificationQuietHours = { enabled: false, start: "22:00", end: "08:00", timeZone: "UTC" };
 
 function Toggle({ on, onChange, accent = "primary", label }: { on: boolean; onChange: () => void; accent?: "primary" | "emerald"; label: string }) {
   return (
@@ -128,7 +130,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const distanceUnit = useDistanceUnit();
 
   // Notifications (server-synced via profile.notificationPrefs)
-  const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({ ...DEFAULT_NOTIFICATION_PREFS });
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>({ ...DEFAULT_NOTIFICATION_PREFS });
+  const [quietHoursDraft, setQuietHoursDraft] = useState<NotificationQuietHours>(DEFAULT_QUIET_HOURS);
   const [notifSaving, setNotifSaving] = useState(false);
   const [notifError, setNotifError] = useState<string | null>(null);
 
@@ -170,6 +173,11 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       if (localStorage.getItem("meetzo_online_status") === "false") setOnlineStatus(false);
     } catch { /* ignore */ }
     setNotifPrefs(profile?.notificationPrefs ?? { ...DEFAULT_NOTIFICATION_PREFS });
+    const savedQuietHours = profile?.notificationPrefs?.quietHours;
+    const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    setQuietHoursDraft(savedQuietHours && typeof savedQuietHours === "object"
+      ? { ...DEFAULT_QUIET_HOURS, ...savedQuietHours, timeZone: savedQuietHours.timeZone || localTimeZone }
+      : { ...DEFAULT_QUIET_HOURS, timeZone: localTimeZone });
     setNotifError(null);
     setConfirmSignOut(false);
     setBlockedOpen(false);
@@ -236,10 +244,15 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   };
 
   const allNotificationsOn = Object.keys(DEFAULT_NOTIFICATION_PREFS).every((key) => notifPrefs[key] !== false);
+  const savedQuietHours = notifPrefs.quietHours && typeof notifPrefs.quietHours === "object"
+    ? notifPrefs.quietHours
+    : DEFAULT_QUIET_HOURS;
+  const quietHoursDirty = quietHoursDraft.start !== savedQuietHours.start ||
+    quietHoursDraft.end !== savedQuietHours.end || quietHoursDraft.timeZone !== savedQuietHours.timeZone;
 
   const toggleAllNotifications = async () => {
     if (!user) return;
-    const next: Record<string, boolean> = { ...notifPrefs };
+    const next: NotificationPreferences = { ...notifPrefs };
     for (const key of Object.keys(DEFAULT_NOTIFICATION_PREFS)) next[key] = !allNotificationsOn;
     const previous = notifPrefs;
     setNotifPrefs(next);
@@ -250,6 +263,33 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       updateStore({ notificationPrefs: next });
     } catch {
       setNotifPrefs(previous);
+      setNotifError(t("notifSaveFailed"));
+    } finally {
+      setNotifSaving(false);
+    }
+  };
+
+  const saveQuietHours = async (nextQuietHours: NotificationQuietHours) => {
+    if (!user) return;
+    if (nextQuietHours.enabled && nextQuietHours.start === nextQuietHours.end) {
+      setNotifError(t("quietHoursInvalid"));
+      return;
+    }
+    const previous = notifPrefs;
+    const previousQuietHours = previous.quietHours && typeof previous.quietHours === "object"
+      ? previous.quietHours
+      : { ...DEFAULT_QUIET_HOURS, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" };
+    const next: NotificationPreferences = { ...notifPrefs, quietHours: nextQuietHours };
+    setNotifPrefs(next);
+    setQuietHoursDraft(nextQuietHours);
+    setNotifSaving(true);
+    setNotifError(null);
+    try {
+      await updateProfile(user.uid, { notificationPrefs: next });
+      updateStore({ notificationPrefs: next });
+    } catch {
+      setNotifPrefs(previous);
+      setQuietHoursDraft(previousQuietHours);
       setNotifError(t("notifSaveFailed"));
     } finally {
       setNotifSaving(false);
@@ -732,6 +772,29 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   <Toggle on={notifPrefs[row.key] !== false} onChange={() => toggleNotif(row.key)} label={row.label} />
                 </div>
               ))}
+              <div className="border-t border-primary/5 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-semibold text-primary">{t("quietHours")}</h4>
+                    <p className="text-[10px] text-primary-muted">{t("quietHoursDesc")}</p>
+                  </div>
+                  <Toggle on={quietHoursDraft.enabled} onChange={() => void saveQuietHours({ ...quietHoursDraft, enabled: !quietHoursDraft.enabled })} label={t("quietHours")} />
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <label className="text-[10px] font-medium text-primary-muted">
+                    {t("quietHoursStart")}
+                    <input type="time" value={quietHoursDraft.start} onChange={(event) => setQuietHoursDraft((value) => ({ ...value, start: event.target.value }))} className="mt-1 w-full rounded-lg border border-primary/10 bg-white px-2 py-2 text-xs text-primary" />
+                  </label>
+                  <label className="text-[10px] font-medium text-primary-muted">
+                    {t("quietHoursEnd")}
+                    <input type="time" value={quietHoursDraft.end} onChange={(event) => setQuietHoursDraft((value) => ({ ...value, end: event.target.value }))} className="mt-1 w-full rounded-lg border border-primary/10 bg-white px-2 py-2 text-xs text-primary" />
+                  </label>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="truncate text-[10px] text-primary-muted">{quietHoursDraft.timeZone}</span>
+                  <button type="button" disabled={notifSaving || !quietHoursDirty} onClick={() => void saveQuietHours(quietHoursDraft)} className="rounded-lg bg-primary/5 px-3 py-1.5 text-[10px] font-semibold text-primary disabled:opacity-40">{t("quietHoursSave")}</button>
+                </div>
+              </div>
               {notifSaving && (
                 <p className="flex items-center gap-1.5 pb-2 text-[10px] text-primary/40">
                   <Loader2 size={10} className="animate-spin" /> {t("saving")}

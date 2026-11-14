@@ -1754,6 +1754,12 @@
     "planExpires": "نشط حتى {date}",
     "pushNotifications": "إشعارات فورية",
     "pushNotificationsDesc": "تشغيل أو إيقاف كل التنبيهات",
+    "quietHours": "ساعات الهدوء",
+    "quietHoursDesc": "كتم الإشعارات الفورية خلال هذه الفترة.",
+    "quietHoursStart": "البداية",
+    "quietHoursEnd": "النهاية",
+    "quietHoursSave": "حفظ الأوقات",
+    "quietHoursInvalid": "اختر وقتي بداية ونهاية مختلفين.",
     "myPurchases": "مشترياتي",
     "myPurchasesDesc": "الخطط والباقات والاستردادات"
   },
@@ -1885,6 +1891,7 @@
     "unmute": "إلغاء كتم الميكروفون",
     "videoOn": "تشغيل الكاميرا",
     "videoOff": "إيقاف الكاميرا",
-    "end": "إنهاء المكالمة"
+    "end": "إنهاء المكالمة",
+    "reconnecting": "جارٍ إعادة الاتصال…"
   }
 }

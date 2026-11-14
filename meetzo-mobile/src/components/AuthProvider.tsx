@@ -19,6 +19,22 @@ import { saveSession, clearSession, getValidAccessToken, refreshAccessToken, has
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 
+const GOOGLE_PKCE_VERIFIER_KEY = "meetzo.googleOAuth.pkceVerifier";
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function createGooglePkcePair(): Promise<{ verifier: string; challenge: string }> {
+  const random = new Uint8Array(32);
+  crypto.getRandomValues(random);
+  const verifier = base64Url(random);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64Url(new Uint8Array(digest)) };
+}
+
 interface InAppNotification {
   matchId: string;
   senderName: string;
@@ -69,77 +85,6 @@ function formatAuthUser(u: AuthUserInput | null | undefined): AuthUser | null {
   };
 }
 
-// The native Google button fails for four quite different reasons, and telling
-// them apart is the whole difference between "the app is broken" and "the
-// console needs one setting". `@capacitor-firebase/authentication` rethrows the
-// Firebase/PlayServices error untouched, so the code can arrive as
-// `auth/api-not-enabled`, as `API_NOT_AVAILABLE`, or as a bare status number
-// from GoogleApiAvailability. The plugin also does not settle on one error
-// shape: a Capacitor rejection carries `code`/`message`, the Play-services OAuth
-// layer fills `errorMessage` and `exception`, and some paths only set
-// `localizedMessage`. Read them all, or every real cause collapses into the
-// same useless fallback.
-function nativeGoogleErrorText(err: unknown): string {
-  const raw = err as Record<string, unknown> | null;
-  return [raw?.code, raw?.message, raw?.errorMessage, raw?.exception, raw?.localizedMessage]
-    .map((v) => String(v ?? ""))
-    .join(" ");
-}
-
-export function nativeGoogleSignInError(err: unknown): string {
-  const raw = err as Record<string, unknown> | null;
-  const code = String(raw?.code ?? "").toLowerCase().replace(/^auth\//, "").replace(/-/g, "_");
-  const text = nativeGoogleErrorText(err).toLowerCase();
-  // `ApiException` can carry the Play-services status as the whole message
-  // ("10", "10: ") instead of a named error.
-  const developerErrorStatus =
-    String(raw?.code ?? "").trim() === "10" || /^\s*10\s*:?\s*$/.test(String(raw?.message ?? ""));
-
-  // The classic GoogleSignIn activity reports cancellation as status 12501,
-  // while Credential Manager uses a message. Neither may include the word
-  // "cancel", so match the status code too.
-  if (/(cancel|dismiss|popup_closed|user_closed|\b12501\b)/.test(text)) return "Google sign-in was cancelled.";
-  // `ApiException` status 10 is DEVELOPER_ERROR: the package/SHA-1 pair is not
-  // registered for this OAuth client. Match `10:` rather than a bare `10` so a
-  // "try again in 10 seconds" message is not mistaken for a signing-key error.
-  // "development_error" is kept because older Play Services releases spelled it
-  // that way.
-  if (developerErrorStatus || /(not registered to use oauth|not registered|sha-1|fingerprint|developer_error|development_error|client_authentication_failed|(^|\s)10:)/.test(text))
-    return "This build's signing key is not registered with Google: add its SHA-1 in Firebase → Project settings → Your apps → Add fingerprint, then re-download google-services.json and rebuild.";
-  if (/(api_not_enabled|operation_not_allowed|not_configured|invalid_api_key|configuration_not_found)/.test(text))
-    return "Google sign-in is switched off in this build's Firebase project. Enable it under Authentication → Sign-in method → Google.";
-  if (/invalid_credential/.test(text))
-    return "Google rejected this build's credentials. Check that the package name and SHA-1 match the Firebase Android app.";
-  if (/(network|timeout|offline|no_connection)/.test(text))
-    return "No connection to Google right now. Check the network and try again.";
-  if (/(play_services|service_missing|service_version_outdated|signature_mismatch)/.test(text))
-    return "Google Play services is missing or out of date on this device.";
-  // `NoCredentialException`, `No credentials available` and the code
-  // `NO_CREDENTIALS` all collapse to the same condition.
-  if (/no[\s_-]?credentials?/.test(text))
-    return "Google didn't return an account. Tap Continue with Google and pick an account again, or use email and password.";
-  if (/\b12500\b/.test(text)) return "Google sign-in failed. Please try again.";
-  if (/\b12502\b/.test(text)) return "Another Google sign-in is already in progress. Finish it and try again.";
-  if (/too_many_requests/.test(text)) return "Too many attempts. Wait a minute and try again.";
-  if (/account_exists_with_different_credential/.test(text))
-    return "That Google account already has an account with a different sign-in method. Use your email and password.";
-  if (/user_disabled/.test(text)) return "This Google account has been disabled.";
-
-  // Unmapped: keep the code visible — a device-only failure is otherwise
-  // impossible to diagnose from a screenshot.
-  return `Google sign-in failed${code ? ` (${code})` : ""}. You can use your email and password instead.`;
-}
-
-// `@capacitor-firebase/authentication` 7.x asks Credential Manager for a Google
-// ID token (`GetGoogleIdOption`). On some devices that request returns
-// `NoCredentialException: No credentials available` without ever showing the
-// account picker. Upstream fixed it in 8.5.1 by switching to the
-// Sign-in-with-Google button flow; until this app moves to Capacitor 8, the
-// classic GoogleSignIn activity is a working fallback on the same device.
-export function isMissingGoogleCredentialError(err: unknown): boolean {
-  return /no[\s_-]?credentials?/.test(nativeGoogleErrorText(err).toLowerCase());
-}
-
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
@@ -166,6 +111,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const matchesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const nativeGoogleOAuthHandlerRef = useRef<(code: string) => Promise<void>>(async () => {});
+  const nativeGoogleOAuthInFlightRef = useRef(false);
+  const lastNativeGoogleOAuthCodeRef = useRef<string | null>(null);
 
   /** Stops the match poll and every realtime subscription registered by this
    *  provider — used on sign-out and on unmount so a signed-out session never
@@ -252,9 +200,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // that ignores the link.
     let cleanupUrlOpen: (() => void) | null = null;
     if (Capacitor.isNativePlatform()) {
-      App.addListener("appUrlOpen", ({ url }) => {
+      const handleAppUrl = (url: string) => {
         try {
           const parsed = new URL(url);
+          const nativeOAuthCode = parsed.searchParams.get("meetzo_oauth_code");
+          if (nativeOAuthCode) {
+            if (nativeGoogleOAuthInFlightRef.current || lastNativeGoogleOAuthCodeRef.current === nativeOAuthCode) return;
+            nativeGoogleOAuthInFlightRef.current = true;
+            void nativeGoogleOAuthHandlerRef.current(nativeOAuthCode).finally(() => {
+              nativeGoogleOAuthInFlightRef.current = false;
+              lastNativeGoogleOAuthCodeRef.current = nativeOAuthCode;
+            });
+            return;
+          }
+          const oauthError = parsed.searchParams.get("error");
+          if (parsed.protocol === "online.meetzo.app:" && parsed.hostname === "auth" && oauthError) {
+            routerRef.current.replace(`/auth?error=${encodeURIComponent(oauthError)}` as never);
+            return;
+          }
           const profile = parsed.searchParams.get("profile");
           if (profile) {
             routerRef.current.push(`/?profile=${encodeURIComponent(profile)}`);
@@ -265,10 +228,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch {
           /* not a link this app can route */
         }
-      }).then((handle) => {
+      };
+      App.addListener("appUrlOpen", ({ url }) => handleAppUrl(url)).then((handle) => {
         if (disposed) { void handle.remove(); return; }
         cleanupUrlOpen = () => { void handle.remove(); };
       }).catch(() => { /* listener not attached; nothing to clean up */ });
+      void App.getLaunchUrl().then((launch) => { if (launch?.url) handleAppUrl(launch.url); }).catch(() => {});
     }
 
     // Hardware back: let the top overlay close first (cancellable event), then
@@ -451,9 +416,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void consumePendingReferral(uid);
 
         // Publish E2EE public key, then reconcile the backed-up private key.
-        void ensureE2EEKeys(uid, existing.publicKey)
-          .then(() => syncChatKeyBackup(uid))
-          .catch(() => {});
+        await syncChatKeyBackup(uid);
+        await ensureE2EEKeys(uid, existing.publicKey);
+        await syncChatKeyBackup(uid);
 
         // Sync locale
         if (/^[a-z]{2}$/.test(locale) && existing.locale !== locale) {
@@ -539,6 +504,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     loadUserProfileRef.current = loadUserProfile;
   }, [loadUserProfile]);
+
+  const completeNativeGoogleOAuth = useCallback(async (code: string) => {
+    try {
+      const { Browser } = await import("@capacitor/browser");
+      await Browser.close().catch(() => {});
+      const res = await fetch(getApiUrl("/api/auth/google/exchange"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, codeVerifier: localStorage.getItem(GOOGLE_PKCE_VERIFIER_KEY) }),
+      });
+      localStorage.removeItem(GOOGLE_PKCE_VERIFIER_KEY);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.accessToken || !data?.user) {
+        throw new Error(data?.error || "Google sign-in could not be completed. Please try again.");
+      }
+
+      saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+      setUser(formatAuthUser(data.user));
+      setAuthenticated(true);
+      await loadUserProfileRef.current(data.user.uid);
+      routerRef.current.replace("/");
+    } catch (error) {
+      console.error("Google OAuth handoff failed:", error);
+      try {
+        localStorage.setItem("meetzo.googleOAuth.error", error instanceof Error ? error.message : "Google sign-in could not be completed.");
+      } catch { /* storage unavailable */ }
+      routerRef.current.replace("/auth?error=google_failed");
+    }
+  }, [setAuthenticated]);
+
+  useEffect(() => {
+    nativeGoogleOAuthHandlerRef.current = completeNativeGoogleOAuth;
+  }, [completeNativeGoogleOAuth]);
 
 
   // Session management
@@ -714,86 +712,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Native Google sign-in goes through the Firebase plugin, never through a
-    // browser hand-off. The old `Browser.open(/api/auth/google)` flow finished
-    // in Chrome: the API's callback redirects to the web app, so nothing ever
-    // came back to the app — no deep link, no `URLOpen` listener, and
-    // `saveSession()` was never reached. A WebView navigation to
-    // accounts.google.com is worse (403 `disallowed_useragent`).
-    //
-    // The plugin fronts Google's own Credential Manager. The API's
-    // `POST /api/auth/google/native` verifies the Google-issued ID token
-    // against Google's certificates (audience = the web client in this
-    // project, see GOOGLE_ADDITIONAL_CLIENT_IDS on the server), so sign-in
-    // is anchored to the Google Cloud OAuth client, not to Firebase. A
-    // Firebase-minted token is accepted only as a fallback.
-    const { FirebaseAuthentication } = await import("@capacitor-firebase/authentication");
-
-    let result: Awaited<ReturnType<typeof FirebaseAuthentication.signInWithGoogle>>;
-    try {
-      try {
-        result = await FirebaseAuthentication.signInWithGoogle();
-      } catch (err) {
-        // Credential Manager can fail before showing any UI. Retry once with
-        // the classic GoogleSignIn activity, which opens the account picker
-        // through a different Play-services path. Only Android has the option;
-        // on iOS the same error is a genuine failure.
-        if (Capacitor.getPlatform() !== "android" || !isMissingGoogleCredentialError(err)) {
-          throw err;
-        }
-        console.warn("Credential Manager returned no Google account; retrying with the classic GoogleSignIn flow.", err);
-        result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false });
-      }
-    } catch (err) {
-      const message = nativeGoogleSignInError(err);
-      // Dismissing the account chooser is a normal user action, not a failure.
-      // It was logged at E/ and shown as an error toast, which made a routine
-      // "not now" look like a broken sign-in. Hand the caller a marked error so
-      // the UI can stay silent; only genuine failures reach console/logcat.
-      if (message === "Google sign-in was cancelled.") {
-        throw Object.assign(new Error(message), { code: "google_sign_in_cancelled" });
-      }
-      console.error("Native Google sign-in failed:", err);
-      throw new Error(message);
+    if (Capacitor.getPlatform() !== "android") {
+      throw new Error("Native Google OAuth is currently supported on Android. Please use email on this device.");
     }
-
-    // Android reports a dismissed account chooser as a successful call with no
-    // user rather than as an error, so check before asking for a token.
-    if (!result?.user) {
-      throw Object.assign(new Error("Google sign-in was cancelled."), { code: "google_sign_in_cancelled" });
-    }
-
-    // The primary credential is the Google-issued ID token Google's own
-    // certificates can vouch for (aud = the web client in the app's Google
-    // Cloud project); the API verifies it against Google's JWKS and never
-    // needs a Firebase session to exist. Only fall back to Firebase's own
-    // ID token when the plugin hands back no provider credential.
-    let idToken = result.credential?.idToken ?? "";
-    if (!idToken) {
-      try {
-        idToken = (await FirebaseAuthentication.getIdToken()).token ?? "";
-      } catch {
-        idToken = "";
-      }
-    }
-    if (!idToken) throw new Error("Google did not return a credential. Please try again.");
-
-    const res = await fetch(getApiUrl("/api/auth/google/native"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken }),
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.accessToken) {
-      throw new Error(data?.error || "Google sign-in failed. Please try email instead.");
-    }
-
-    saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
-    if (data.user) {
-      setUser(formatAuthUser(data.user));
-      setAuthenticated(true);
-      await loadUserProfile(data.user.uid);
-    }
+    const { verifier, challenge } = await createGooglePkcePair();
+    localStorage.setItem(GOOGLE_PKCE_VERIFIER_KEY, verifier);
+    const oauthUrl = new URL(getApiUrl("/api/auth/google"));
+    oauthUrl.searchParams.set("native", "1");
+    oauthUrl.searchParams.set("code_challenge", challenge);
+    const { Browser } = await import("@capacitor/browser");
+    await Browser.open({ url: oauthUrl.toString() });
   };
 
   const signOutUser = async () => {
@@ -804,14 +732,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const registration = await navigator.serviceWorker?.getRegistration();
         const subscription = await registration?.pushManager.getSubscription();
         await subscription?.unsubscribe();
-      } catch { /* best effort */ }
-    }
-    if (Capacitor.isNativePlatform()) {
-      // The plugin keeps its own Firebase session; without this the next
-      // "sign in with Google" silently reuses the previous account.
-      try {
-        const { FirebaseAuthentication } = await import("@capacitor-firebase/authentication");
-        await FirebaseAuthentication.signOut();
       } catch { /* best effort */ }
     }
     // A failed call must not trap the member in a session they asked to end:

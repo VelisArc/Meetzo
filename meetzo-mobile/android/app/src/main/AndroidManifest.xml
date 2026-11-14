@@ -32,6 +32,15 @@
                 <data android:scheme="https" android:host="meetzo.online" />
                 <data android:scheme="https" android:host="www.meetzo.online" />
             </intent-filter>
+            <!-- Private OAuth return route. PKCE binds the one-time code to the
+                 initiating app instance, so another app claiming this custom
+                 scheme cannot redeem the Meetzo session. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="online.meetzo.app" android:host="auth" />
+            </intent-filter>
         </activity>
 
         <provider

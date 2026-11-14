@@ -11,7 +11,7 @@ This is the **native mobile application** (Android & iOS) for Meetzo. The web ap
 |---|---|
 | Shell | Next.js 16 (static export `out/`) + Capacitor 7 |
 | Native Platforms | Android (Gradle), iOS (CocoaPods) |
-| Identity / Auth | Firebase Auth + custom JWT session (migrating to `meetzo-server`) |
+| Identity / Auth | Google Cloud OAuth + Meetzo backend custom JWT sessions; Firebase Auth is not used for Google sign-in |
 | Backend | Hono + Node 22 (`meetzo-server/`, served at `https://api.meetzo.online`) |
 | Realtime Chat & Signals | Native WebSockets (`wss://api.meetzo.online/chat`) |
 | Calls & Media | WebRTC |

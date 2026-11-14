@@ -1649,6 +1649,12 @@
     "planExpires": "{date} পর্যন্ত সক্রিয়",
     "pushNotifications": "পুশ বিজ্ঞপ্তি",
     "pushNotificationsDesc": "সব সতর্কতা চালু বা বন্ধ করুন",
+    "quietHours": "নীরব সময়",
+    "quietHoursDesc": "এই সময়ে পুশ বিজ্ঞপ্তি বন্ধ রাখুন।",
+    "quietHoursStart": "শুরু",
+    "quietHoursEnd": "শেষ",
+    "quietHoursSave": "সময় সংরক্ষণ",
+    "quietHoursInvalid": "শুরু ও শেষের জন্য আলাদা সময় বেছে নিন।",
     "myPurchases": "আমার কেনাকাটা",
     "myPurchasesDesc": "প্ল্যান, প্যাক ও রিফান্ড"
   },
@@ -1793,7 +1799,8 @@
     "unmute": "মাইক্রোফোন চালু করুন",
     "videoOn": "ক্যামেরা চালু করুন",
     "videoOff": "ক্যামেরা বন্ধ করুন",
-    "end": "কল শেষ করুন"
+    "end": "কল শেষ করুন",
+    "reconnecting": "পুনরায় সংযোগ করা হচ্ছে…"
   },
   "trial": {
     "badge": "শুধু অ্যাপে",

@@ -1754,6 +1754,12 @@
     "planExpires": "Aktiv bis {date}",
     "pushNotifications": "Push-Benachrichtigungen",
     "pushNotificationsDesc": "Alle Hinweise ein- oder ausschalten",
+    "quietHours": "Ruhezeiten",
+    "quietHoursDesc": "Push-Mitteilungen in diesem Zeitraum stummschalten.",
+    "quietHoursStart": "Beginn",
+    "quietHoursEnd": "Ende",
+    "quietHoursSave": "Zeiten speichern",
+    "quietHoursInvalid": "Wähle unterschiedliche Start- und Endzeiten.",
     "myPurchases": "Meine Käufe",
     "myPurchasesDesc": "Pläne, Packs und Rückerstattungen"
   },
@@ -1885,6 +1891,7 @@
     "unmute": "Mikrofon aktivieren",
     "videoOn": "Kamera einschalten",
     "videoOff": "Kamera ausschalten",
-    "end": "Anruf beenden"
+    "end": "Anruf beenden",
+    "reconnecting": "Verbindung wird wiederhergestellt…"
   }
 }

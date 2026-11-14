@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { getProfile, unmatchUser } from "@/lib/database";
+import { getProfile, unmatchUser, decryptMessageContent } from "@/lib/database";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { isRecentlySeen } from "@/lib/lastSeen";
 import { isPremiumActive } from "@/lib/plans";
@@ -31,6 +31,16 @@ export default function MatchesPage() {
   const [inspectProfile, setInspectProfile] = useState<UserProfile | null>(null);
   const [pinnedMatchIds, setPinnedMatchIds] = useState<string[]>([]);
   const [now, setNow] = useState(0);
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!user) { setPreviews({}); return; }
+    let cancelled = false;
+    Promise.all(storeMatches.map(async (match) => [match.id, await decryptMessageContent(match.lastMessage || "", user.uid)] as const))
+      .then((rows) => { if (!cancelled) setPreviews(Object.fromEntries(rows)); })
+      .catch(() => { if (!cancelled) setPreviews({}); });
+    return () => { cancelled = true; };
+  }, [user, storeMatches]);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -50,19 +60,21 @@ export default function MatchesPage() {
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem("meetzo_pinned_matches");
-      if (stored) setPinnedMatchIds(JSON.parse(stored));
+      if (!user?.uid) { setPinnedMatchIds([]); return; }
+      const stored = localStorage.getItem(`meetzo_pinned_matches_${user.uid}`);
+      const parsed: unknown = stored ? JSON.parse(stored) : [];
+      setPinnedMatchIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []);
     } catch {
-      // ignore
+      setPinnedMatchIds([]);
     }
-  }, []);
+  }, [user?.uid]);
 
   const togglePinMatch = (matchId: string) => {
     setPinnedMatchIds((prev) => {
       const exists = prev.includes(matchId);
       const next = exists ? prev.filter((id) => id !== matchId) : [...prev, matchId];
       try {
-        localStorage.setItem("meetzo_pinned_matches", JSON.stringify(next));
+        if (user?.uid) localStorage.setItem(`meetzo_pinned_matches_${user.uid}`, JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -90,7 +102,7 @@ export default function MatchesPage() {
             .filter((uid): uid is string => Boolean(uid))
         )
       );
-      const profiles = await Promise.all(partnerUids.map((uid) => getProfile(uid, true)));
+      const profiles = await Promise.all(partnerUids.map((uid) => getProfile(uid, true).catch(() => null)));
       const map = new Map<string, UserProfile>();
       partnerUids.forEach((uid, idx) => {
         const p = profiles[idx];
@@ -133,7 +145,7 @@ export default function MatchesPage() {
       const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
       
       // Category filter
-      if (category === "unread" && !m.unreadBy.includes(user?.uid || "")) return false;
+      if (category === "unread" && !m.unreadBy?.includes(user?.uid || "")) return false;
       if (category === "new" && m.lastMessageAt) return false;
       if (category === "online" && !isUserOnline(partner)) return false;
 
@@ -254,7 +266,7 @@ export default function MatchesPage() {
                     {t("monthlyBadge", { used: String(3 - Math.min(3 - monthlyMatchesUsed, 3)) }) || `${3 - Math.min(3 - monthlyMatchesUsed, 3)}/3 Used`}
                   </span>
                 </div>
-                <p className="text-[11px] text-primary-muted mt-0.5 truncate">
+                <p className="text-[11px] text-primary-muted mt-0.5 leading-relaxed">
                   {monthlyMatchesUsed >= 3
                     ? t("monthlyLimitReached") || "Monthly free limit reached. Upgrade for unlimited matches!"
                     : t("monthlyRemaining", { count: 3 - monthlyMatchesUsed }) || `${3 - monthlyMatchesUsed} free matches left this month.`}
@@ -294,7 +306,7 @@ export default function MatchesPage() {
             </div>
 
             {/* Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 onClick={() => setCategory("all")}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 ${
@@ -460,7 +472,7 @@ export default function MatchesPage() {
                   {conversations.map((match) => {
                     const partnerUid = match.users.find((uid) => uid !== user!.uid);
                     const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
-                    const hasUnread = match.unreadBy.includes(user!.uid);
+                    const hasUnread = match.unreadBy?.includes(user!.uid);
                     const unreadCount = match.unreadCount?.[user!.uid] || (hasUnread ? 1 : 0);
                     const isPinned = pinnedMatchIds.includes(match.id);
                     const online = isUserOnline(partner);
@@ -519,7 +531,7 @@ export default function MatchesPage() {
                                   {partner?.fullName || t("userUnavailable")}
                                 </h3>
                                 {partner?.age && <span className="text-xs text-primary-muted font-normal shrink-0">{partner.age}</span>}
-                                {partner?.planTier !== "free" && (
+                                {partner?.planTier && partner.planTier !== "free" && (
                                   <Crown size={12} className="text-amber-500 shrink-0" />
                                 )}
                                 {isPinned && (
@@ -544,7 +556,7 @@ export default function MatchesPage() {
                             <div className="flex items-center justify-between gap-1.5 mt-0.5 min-w-0">
                               {match.lastMessage ? (
                                 <p className={`truncate text-xs min-w-0 flex-1 ${hasUnread ? "text-gray-900 font-semibold" : "text-primary-muted"}`}>
-                                  {formatMessagePreview(match.lastMessage)}
+                                  {formatMessagePreview(previews[match.id] ?? match.lastMessage)}
                                 </p>
                               ) : hasUnread ? (
                                 <p className="truncate text-xs text-rose-600 font-semibold flex items-center gap-1 min-w-0 flex-1">
@@ -580,7 +592,7 @@ export default function MatchesPage() {
                                   e.stopPropagation();
                                   setActiveDropdownMatchId(activeDropdownMatchId === match.id ? null : match.id);
                                 }}
-                                className="p-1.5 sm:p-2 text-primary-muted hover:text-primary rounded-full hover:bg-black/5 transition-colors"
+                                className="min-h-11 min-w-11 flex items-center justify-center p-2 text-primary-muted hover:text-primary rounded-full hover:bg-black/5 transition-colors"
                                 aria-label={t("options")}
                               >
                                 <MoreVertical size={16} />

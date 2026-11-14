@@ -1,0 +1,28 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import ts from 'typescript';
+(async () => {
+  const storage = new Map();
+  global.window = {};
+  global.localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
+  const js = ts.transpileModule(fs.readFileSync('src/lib/crypto.ts', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
+  const crypto = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+  const sender = await crypto.generateKeyPair(), recipient = await crypto.generateKeyPair(), sibling = await crypto.generateKeyPair();
+  assert.equal(await crypto.publicKeyFromPrivate(sender.privateKey), sender.publicKey);
+  const message = 'Hello सुरक्षित 🔒';
+  const encrypted = await crypto.encryptMessage(message, [recipient.publicKey, sibling.publicKey], sender.publicKey);
+  for (const pair of [sender, recipient, sibling]) assert.equal(await crypto.decryptMessage(encrypted.encryptedContent, encrypted.encryptedKey, encrypted.iv, pair.privateKey), message);
+  const wrapped = JSON.parse(encrypted.encryptedKey).keys;
+  assert.equal(await crypto.decryptMessage(encrypted.encryptedContent, JSON.stringify(wrapped), encrypted.iv, sender.privateKey), message);
+  const attacker = await crypto.generateKeyPair();
+  await assert.rejects(crypto.decryptMessage(encrypted.encryptedContent, encrypted.encryptedKey, encrypted.iv, attacker.privateKey));
+  const tampered = Buffer.from(encrypted.encryptedContent, 'base64'); tampered[0] ^= 1;
+  await assert.rejects(crypto.decryptMessage(tampered.toString('base64'), encrypted.encryptedKey, encrypted.iv, sender.privateKey));
+  crypto.storePrivateKey(sender.privateKey, 'alice');
+  crypto.storePrivateKey(sibling.privateKey, 'alice');
+  assert.deepEqual(crypto.getStoredPrivateKeys('alice'), [sibling.privateKey, sender.privateKey]);
+  assert.deepEqual(crypto.getStoredPrivateKeys('bob'), []);
+  crypto.clearStoredPrivateKey('alice');
+  assert.deepEqual(crypto.getStoredPrivateKeys('alice'), []);
+  console.log('PASS: key recovery, multi-device sender/recipient round trips, legacy arrays, wrong-key/tamper rejection, key archive, account isolation and key clearing');
+})().catch(error => { console.error(error); process.exit(1); });

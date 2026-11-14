@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, encryptMessageContent, decryptMessageContent, ENCRYPTED_MESSAGE_PLACEHOLDER } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
@@ -153,10 +154,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const [partnerLastSeenAt, setPartnerLastSeenAt] = useState<string | null>(partner.lastSeenAt ?? null);
   const [, setTick] = useState(0);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ message: ChatMessage; everyone: boolean } | null>(null);
   const [actionAnchor, setActionAnchor] = useState<{ x: number; y: number } | null>(null);
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const [partnerMenuOpen, setPartnerMenuOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"unmatch" | "block" | "report" | "clear" | null>(null);
+  const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
+  const reportSubmitting = useRef(false);
   const [reportReason, setReportReason] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -524,7 +528,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
       // The local bubble renders immediately; the backend persists and
       // relays the same payload to the partner. The wire copy is encrypted.
-      const securePayload = await encryptMessageContent(payload, partner.publicKey, currentUid);
+      const freshPartner = await getProfile(partner.uid, true);
+      const securePayload = await encryptMessageContent(payload, freshPartner?.publicKey ?? partner.publicKey, currentUid);
       const ack = await getChatSocket().sendMessage(match.id, partner.uid, securePayload, messageId, replyToId);
       setMessages((prev) => prev.map((m) => {
         if (m.id !== messageId) return m;
@@ -536,11 +541,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       return Boolean(ack);
     } catch (err) {
       console.error("Send error:", err);
+      setActionError(t("actionFailed"));
       // Mark only this bubble failed; concurrent sends must not be affected.
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, status: "failed" } : m)));
       return false;
     }
-  }, [match.id, partner.uid, partner.publicKey, currentUid]);
+  }, [match.id, partner.uid, partner.publicKey, currentUid, t]);
 
   const stopTypingSignal = useCallback(() => {
     if (!wasTypingRef.current) return;
@@ -675,6 +681,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       // The wire copy is encrypted exactly like a new message.
       void encryptMessageContent(newText, partner.publicKey, currentUid).then((secureText) => {
         getChatSocket().sendEditMessage(match.id, partner.uid, messageId, secureText);
+      }).catch(() => {
+        setMessages((prev) => prev.map((m) => m.id === messageId ? existing : m));
+        setEditingMessageId(messageId);
+        setEditText(newText);
       });
     } catch { /* edit failed — keep the old message */ }
   }, [editingMessageId, editText, messages, match.id, partner.uid, partner.publicKey, currentUid]);
@@ -714,19 +724,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   }, [partner.uid, onBack, t]);
 
   const doReportMessage = useCallback(async () => {
-    if (!actionMessage) return;
-    const reason = reportReason || "other";
-    await submitReport({
-      reporterUid: currentUid,
-      reportedUid: partner.uid,
-      reason,
-      details: `Message ${actionMessage.id}: ${actionMessage.content?.slice(0, 200) || ""}`,
-    });
-    setConfirmAction(null);
-    setActionMessage(null);
-    setActionAnchor(null);
-    setReportReason("");
-  }, [actionMessage, reportReason, currentUid, partner.uid]);
+    if (!reportTarget || !reportReason || reportSubmitting.current) return;
+    reportSubmitting.current = true;
+    try {
+      await submitReport({ reporterUid: currentUid, reportedUid: partner.uid, reason: reportReason,
+        details: `Message ${reportTarget.id}: ${reportTarget.content?.slice(0, 200) || ""}` });
+      setConfirmAction(null);
+      setReportTarget(null);
+      setReportReason("");
+    } catch {
+      setActionError(t("actionFailed"));
+    } finally { reportSubmitting.current = false; }
+  }, [reportTarget, reportReason, currentUid, partner.uid, t]);
 
   // Close the partner dropdown when clicking outside it.
   useEffect(() => {
@@ -1238,7 +1247,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
                       onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
                       onContextMenu={(e) => e.preventDefault()}
-                      onDoubleClick={() => toggleReaction(msg.id, "❤️")}
+
                       className={`select-none overflow-hidden rounded-[20px] shadow-sm border ${
                         isMine
                           ? "border-primary/20 bg-primary/5 rounded-br-[4px]"
@@ -1266,7 +1275,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           className="w-full max-h-[360px] object-cover block group-hover/img:scale-[1.02] transition-transform duration-200"
                           unoptimized
                         />
-                        
+
                         {/* Telegram/WhatsApp-style floating timestamp badge when no caption */}
                         {!image.caption && (
                           <div className="absolute bottom-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10.5px] font-medium shadow-xs pointer-events-none">
@@ -1313,7 +1322,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
                       onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
                       onContextMenu={(e) => e.preventDefault()}
-                      onDoubleClick={() => toggleReaction(msg.id, "❤️")}
+
                       className={`select-none px-3.5 py-2 shadow-xs ${
                         isMine
                           ? "bg-[#18181B] text-white rounded-[18px] rounded-br-[4px]"
@@ -1782,6 +1791,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         )}
       </AnimatePresence>
 
+      {deleteTarget && <ConfirmDialog title={deleteTarget.everyone ? t("unsend") : t("deleteForMe")} confirmLabel={deleteTarget.everyone ? t("unsend") : t("deleteForMe")} cancelLabel={tc("cancel")} onClose={() => setDeleteTarget(null)} onConfirm={() => deleteTarget.everyone ? doUnsend(deleteTarget.message) : doDeleteForMe(deleteTarget.message)} />}
       {/* Message actions popup with Reaction Strip */}
       <AnimatePresence>
         {actionMessage && actionAnchor && (() => {
@@ -1796,10 +1806,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           if (text && !isMedia) actions.push({ key: "copy", icon: Copy, label: t("copy"), run: () => void handleCopyMessage(text) });
           actions.push({ key: "reply", icon: Reply, label: t("reply"), run: () => { setReplyTo(actionMessage); close(); } });
           if (canEdit) actions.push({ key: "edit", icon: Pencil, label: t("edit"), run: () => startEdit(actionMessage) });
-          if (canUnsend) actions.push({ key: "unsend", icon: Trash2, label: t("unsend"), danger: true, run: () => void doUnsend(actionMessage) });
-          actions.push({ key: "deleteForMe", icon: EyeOff, label: t("deleteForMe"), danger: true, run: () => void doDeleteForMe(actionMessage) });
+          if (canUnsend) actions.push({ key: "unsend", icon: Trash2, label: t("unsend"), danger: true, run: () => { setDeleteTarget({ message: actionMessage, everyone: true }); close(); } });
+          actions.push({ key: "deleteForMe", icon: EyeOff, label: t("deleteForMe"), danger: true, run: () => { setDeleteTarget({ message: actionMessage, everyone: false }); close(); } });
           if (!isMine && actionMessage.status !== "failed") {
-            actions.push({ key: "report", icon: Flag, label: t("reportMessage"), danger: true, run: () => { close(); setReportReason(""); setConfirmAction("report"); } });
+            actions.push({ key: "report", icon: Flag, label: t("reportMessage"), danger: true, run: () => { setReportTarget(actionMessage); close(); setReportReason(""); setConfirmAction("report"); } });
           }
           const close = () => { setActionMessage(null); setActionAnchor(null); };
           const MENU_W = 190;

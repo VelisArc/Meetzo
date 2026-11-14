@@ -6,8 +6,7 @@ import { getDB, corsHeaders, checkRateLimit } from "./env.js";
 import { recordLogin } from "./observe.js";
 import { revokeLiveSessions } from "./chat.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
-import { FirebaseNotConfigured, verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
-import { looksLikeGoogleIdToken, verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
+import { verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 import { getSettingsSection, type BusinessSettings } from "./adminEcosystem.js";
@@ -48,6 +47,14 @@ const GOOGLE_REDIRECT_URI =
 
 function hashCode(code: string): string {
   return crypto.createHmac("sha256", OTP_SECRET).update(code).digest("hex");
+}
+
+function hashGoogleHandoffCode(code: string): string {
+  return crypto.createHash("sha256").update(code).digest("hex");
+}
+
+function googlePkceChallenge(verifier: string): string {
+  return crypto.createHash("sha256").update(verifier).digest("base64url");
 }
 
 /** Validates and consumes a one-time code, incrementing failed attempts.
@@ -876,6 +883,11 @@ export async function handleGoogle(c: AppContext): Promise<Response> {
   }
 
   const state = crypto.randomBytes(16).toString("hex");
+  const nativeHandoff = c.req.query("native") === "1";
+  const codeChallenge = c.req.query("code_challenge") || "";
+  if (nativeHandoff && !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
+    return c.json({ error: "Google sign-in could not be started. Please try again." }, 400, corsHeaders(origin));
+  }
 
   // Keep the state in an httpOnly cookie so the callback can prove the flow
   // started on this domain (OAuth login CSRF protection).
@@ -886,6 +898,25 @@ export async function handleGoogle(c: AppContext): Promise<Response> {
     path: "/",
     maxAge: 10 * 60,
   });
+  if (nativeHandoff) {
+    setCookie(c, "oauth_native", "1", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "Lax",
+      path: "/",
+      maxAge: 10 * 60,
+    });
+    setCookie(c, "oauth_pkce", codeChallenge, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "Lax",
+      path: "/",
+      maxAge: 10 * 60,
+    });
+  } else {
+    deleteCookie(c, "oauth_native", { path: "/" });
+    deleteCookie(c, "oauth_pkce", { path: "/" });
+  }
 
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
@@ -917,66 +948,13 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     return c.json({ error: "Google credential required" }, 400, corsHeaders(origin));
   }
 
-  let decoded: { sub?: string; uid?: string; email?: string; name?: string; picture?: string; email_verified?: boolean };
-  let verifiedBy = "firebase";
+  let decoded;
   try {
-    // Every configured Firebase project gets a chance to verify: APKs already
-    // installed on user phones were built against the previous
-    // google-services.json, so their tokens are legitimate but issued by a
-    // different project than a rebuilt release uses.
-    decoded = await verifyGoogleIdToken(idToken, "google-native", true);
-  } catch (err) {
-    // A missing service account is an operator problem, not a bad user token:
-    // say so, and in the app's own language of errors (503, not 401).
-    if (err instanceof FirebaseNotConfigured) {
-      console.error("Native Google sign-in is not configured on this server.");
-      return c.json({ error: "Google sign-in is not configured on this server yet. Please sign in with email." }, 503, corsHeaders(origin));
-    }
-
-    const firebaseDetail = err instanceof Error ? err.message : String(err);
-    // A fingerprint, never the token: enough to correlate one attempt across log
-    // lines without putting a bearer credential into the journal.
-    const fingerprint = crypto.createHash("sha256").update(idToken).digest("hex").slice(0, 12);
-
-    // Firebase can only verify a token Firebase signed. A native SDK hands the
-    // *Google* id_token from the credential instead, and that is a legitimate
-    // Google identity — so try Google's own certificates before rejecting the
-    // user. Until this existed the native flow had one verifier only, and every
-    // credential-shaped token that was not Firebase-minted died with
-    // "Firebase ID token has no 'kid' claim".
-    if (looksLikeGoogleIdToken(idToken)) {
-      try {
-        const claims = await verifyGoogleIssuedIdToken(idToken, { clientId: GOOGLE_CLIENT_ID, clientIds: GOOGLE_ADDITIONAL_CLIENT_IDS });
-        decoded = {
-          sub: claims.sub,
-          email: claims.email,
-          name: claims.name,
-          picture: claims.picture,
-          email_verified: claims.email_verified,
-        };
-        verifiedBy = "google-jwks";
-      } catch (googleErr) {
-        console.error(
-          `Native Google sign-in rejected (token ${fingerprint}): firebase: ${firebaseDetail}; google: ${googleErr instanceof Error ? googleErr.message : String(googleErr)}`,
-        );
-        return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
-      }
-    } else {
-      console.error(
-        `Native Google token verification failed (token ${fingerprint}, not a Google-signed ID token): ${firebaseDetail}`,
-      );
-      return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
-    }
+    decoded = await verifyGoogleIssuedIdToken(idToken, { clientId: GOOGLE_CLIENT_ID, clientIds: GOOGLE_ADDITIONAL_CLIENT_IDS });
+  } catch {
+    return c.json({ error: "Invalid Google credential" }, 401, corsHeaders(origin));
   }
-
   const email = (decoded.email || "").trim().toLowerCase();
-  if (verifiedBy === "google-jwks") {
-    // A line in the journal is the point: it means the app handed over the
-    // provider's own ID token rather than a Firebase session token. Sign-in
-    // works either way, but if it starts happening for every client it is worth
-    // knowing which build changed the credential it sends.
-    console.warn("Native Google sign-in verified against Google certificates (no Firebase session behind this token).");
-  }
   if (!email || decoded.email_verified === false) {
     return c.json({ error: "Google account email is not verified" }, 400, corsHeaders(origin));
   }
@@ -1045,17 +1023,90 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
   return c.json({ ok: true, user, accessToken, refreshToken }, 200, corsHeaders(origin));
 }
 
+/** Exchanges a short-lived, one-use browser OAuth handoff for the app session. */
+export async function handleGoogleNativeExchange(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const db = getDB();
+  const rate = await checkRateLimit(db, `google-handoff-ip:${clientIpOf(c)}`, 30, 60_000, true);
+  if (!rate.allowed) {
+    return c.json({ error: "Too many sign-in attempts. Please wait and try again." }, 429, corsHeaders(origin));
+  }
+
+  const body = (await c.req.json().catch(() => ({}))) as { code?: unknown; codeVerifier?: unknown };
+  const code = typeof body.code === "string" ? body.code : "";
+  const codeVerifier = typeof body.codeVerifier === "string" ? body.codeVerifier : "";
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(code)) {
+    return c.json({ error: "Google sign-in link is invalid or expired. Please try again." }, 400, corsHeaders(origin));
+  }
+  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) {
+    return c.json({ error: "Google sign-in could not be verified. Please try again." }, 400, corsHeaders(origin));
+  }
+
+  const now = Date.now();
+  const codeHash = hashGoogleHandoffCode(code);
+  const proof = await db.prepare(
+    "SELECT code_challenge FROM google_oauth_handoffs WHERE code_hash = ? AND expires_at > ? AND consumed_at IS NULL"
+  ).bind(codeHash, now).first<{ code_challenge: string }>();
+  if (!proof?.code_challenge || !safeEqual(googlePkceChallenge(codeVerifier), proof.code_challenge)) {
+    return c.json({ error: "Google sign-in link is invalid or expired. Please try again." }, 400, corsHeaders(origin));
+  }
+  const handoff = await db.prepare(
+    `UPDATE google_oauth_handoffs
+     SET consumed_at = ?
+     WHERE code_hash = ? AND code_challenge = ? AND expires_at > ? AND consumed_at IS NULL
+     RETURNING uid`
+  ).bind(now, codeHash, proof.code_challenge, now).first<{ uid: string }>();
+  if (!handoff?.uid) {
+    return c.json({ error: "Google sign-in link is invalid, expired, or already used. Please try again." }, 400, corsHeaders(origin));
+  }
+
+  const profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(handoff.uid).first<Record<string, any>>();
+  if (!profile || profile.provider !== "google") {
+    return c.json({ error: "Google account could not be loaded. Please try again." }, 401, corsHeaders(origin));
+  }
+
+  const email = String(profile.email || "").trim().toLowerCase();
+  if (!email) return c.json({ error: "Google account has no email address." }, 401, corsHeaders(origin));
+  const version = Number(profile.token_version ?? 0);
+  const accessToken = createAccessToken({ uid: handoff.uid, email, provider: "google", ver: version });
+  const refreshToken = createRefreshToken(handoff.uid, version);
+  let picture: string | undefined;
+  try {
+    const photos = profile.photos ? JSON.parse(profile.photos) : [];
+    if (Array.isArray(photos) && photos[0]) picture = photos[0];
+  } catch { /* ignore malformed photo json */ }
+
+  const user = {
+    uid: handoff.uid,
+    email,
+    name: profile.full_name || "Meetzo User",
+    picture,
+    emailVerified: true,
+    provider: "google",
+    hasPassword: Boolean(profile.password_hash),
+    createdAt: profile.created_at || nowIso(),
+  };
+  return c.json({ ok: true, user, accessToken, refreshToken }, 200, corsHeaders(origin));
+}
+
 export async function handleGoogleCallback(c: AppContext): Promise<Response> {
   const code = c.req.query("code");
   const state = c.req.query("state") || "";
   const expectedState = getCookie(c, "oauth_state") || "";
+  const nativeHandoff = getCookie(c, "oauth_native") === "1";
+  const codeChallenge = getCookie(c, "oauth_pkce") || "";
 
   deleteCookie(c, "oauth_state", { path: "/" });
+  deleteCookie(c, "oauth_native", { path: "/" });
+  deleteCookie(c, "oauth_pkce", { path: "/" });
 
   // This handler is reached by a top-level browser navigation, so a JSON body
   // is a dead end for the person: they see raw `{"error":…}` and have no way
   // back. Send every failure to the sign-in page with a code it can explain.
   const fail = (reason: string) => {
+    if (nativeHandoff) {
+      return c.redirect(`online.meetzo.app://auth/callback?error=${encodeURIComponent(reason)}`);
+    }
     const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
     return c.redirect(`${site}/auth?error=${encodeURIComponent(reason)}`);
   };
@@ -1127,7 +1178,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     if (!profile) {
       if (!(await registrationsOpen())) {
         const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
-        return c.redirect(`${site}/auth?error=signups_paused`);
+        return fail("signups_paused");
       }
       const uid = crypto.randomUUID();
       const now = nowIso();
@@ -1156,6 +1207,17 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     const refreshToken = createRefreshToken(uid, googleVer);
 
     void recordLogin(c, uid, googleEmail).catch(() => {});
+
+    if (nativeHandoff) {
+      if (!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) return fail("google_state");
+      const handoffCode = crypto.randomBytes(32).toString("base64url");
+      const nowMs = Date.now();
+      await db.prepare("DELETE FROM google_oauth_handoffs WHERE expires_at <= ? OR consumed_at IS NOT NULL").bind(nowMs).run();
+      await db.prepare(
+        "INSERT INTO google_oauth_handoffs (code_hash, uid, code_challenge, expires_at) VALUES (?, ?, ?, ?)"
+      ).bind(hashGoogleHandoffCode(handoffCode), uid, codeChallenge, nowMs + 2 * 60_000).run();
+      return c.redirect(`online.meetzo.app://auth/callback?meetzo_oauth_code=${encodeURIComponent(handoffCode)}`);
+    }
 
     setCookie(c, "access_token", accessToken, {
       httpOnly: true,

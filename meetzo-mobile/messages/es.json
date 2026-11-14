@@ -1754,6 +1754,12 @@
     "planExpires": "Activo hasta {date}",
     "pushNotifications": "Notificaciones push",
     "pushNotificationsDesc": "Activa o desactiva todas las alertas",
+    "quietHours": "Horas de descanso",
+    "quietHoursDesc": "Silencia las notificaciones push durante este horario.",
+    "quietHoursStart": "Inicio",
+    "quietHoursEnd": "Fin",
+    "quietHoursSave": "Guardar horario",
+    "quietHoursInvalid": "Elige horas de inicio y fin distintas.",
     "myPurchases": "Mis compras",
     "myPurchasesDesc": "Planes, packs y reembolsos"
   },
@@ -1885,6 +1891,7 @@
     "unmute": "Activar micrófono",
     "videoOn": "Activar cámara",
     "videoOff": "Desactivar cámara",
-    "end": "Finalizar llamada"
+    "end": "Finalizar llamada",
+    "reconnecting": "Reconectando…"
   }
 }

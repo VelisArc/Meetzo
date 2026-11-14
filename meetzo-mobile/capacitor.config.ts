@@ -10,8 +10,8 @@ const config: CapacitorConfig = {
   },
   plugins: {
     FirebaseAuthentication: {
-      skipNativeAuth: false,
-      providers: ["google.com", "phone"],
+      skipNativeAuth: true,
+      providers: ["phone"],
     },
     Keyboard: {
       resize: KeyboardResize.Body,

@@ -1754,6 +1754,12 @@
     "planExpires": "{date} تک فعال",
     "pushNotifications": "پش اطلاعات",
     "pushNotificationsDesc": "تمام الرٹس آن یا آف کریں",
+    "quietHours": "خاموش اوقات",
+    "quietHoursDesc": "اس دورانیے میں پش اطلاعات بند رکھیں۔",
+    "quietHoursStart": "آغاز",
+    "quietHoursEnd": "اختتام",
+    "quietHoursSave": "اوقات محفوظ کریں",
+    "quietHoursInvalid": "آغاز اور اختتام کے لیے مختلف اوقات منتخب کریں۔",
     "myPurchases": "میری خریداریاں",
     "myPurchasesDesc": "پلان، پیک اور ریفنڈ"
   },
@@ -1885,6 +1891,7 @@
     "unmute": "مائیکروفون ان میوٹ کریں",
     "videoOn": "کیمرہ چلائیں",
     "videoOff": "کیمرہ بند کریں",
-    "end": "کال ختم کریں"
+    "end": "کال ختم کریں",
+    "reconnecting": "دوبارہ کنیکٹ ہو رہا ہے…"
   }
 }

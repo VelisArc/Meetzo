@@ -30,6 +30,7 @@ import {
   handleGoogle,
   handleGoogleCallback,
   handleGoogleNative,
+  handleGoogleNativeExchange,
   handleDeleteOtpSend,
   handleDeleteOtpVerify,
 } from "./server/auth.js";
@@ -154,10 +155,10 @@ const PUBLIC_API_PATHS = new Set([
   "/api/auth/password/reset",
   "/api/auth/google",
   "/api/auth/google/callback",
-  // Native (Capacitor/Firebase) Google sign-in posts an ID token here. Without
-  // this entry the handler existed but was unreachable, so the app had no way to
-  // sign in with Google that a WebView can actually complete.
+  // Legacy Google ID-token exchange retained for compatibility. The current
+  // Android app uses the GCP Web OAuth browser flow plus a one-time handoff.
   "/api/auth/google/native",
+  "/api/auth/google/exchange",
   "/api/auth/signout",
   "/api/auth/token",
   "/api/auth/me",
@@ -232,10 +233,10 @@ app.post("/api/otp/send", handleDeleteOtpSend);
 app.post("/api/otp/verify", handleDeleteOtpVerify);
 app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);
-// Native Google sign-in: the app exchanges its Firebase/Google ID token for a
-// Meetzo session here, because an embedded WebView cannot finish Google's OAuth
-// (403 `disallowed_useragent`) and a browser hand-off has no way back in.
+// Legacy Google ID-token exchange route retained for compatibility. New Android
+// clients use the web OAuth callback plus a one-time handoff code.
 app.post("/api/auth/google/native", handleGoogleNative);
+app.post("/api/auth/google/exchange", handleGoogleNativeExchange);
 
 registerBillingRoutes(app);
 registerPushRoutes(app);
@@ -349,7 +350,7 @@ async function start(): Promise<void> {
       const projects = configuredFirebaseProjects();
       console.log(projects.length
         ? `Firebase projects: ${projects.join(", ")}`
-        : "Firebase: FIREBASE_SERVICE_ACCOUNT not set — native Google sign-in and push are disabled");
+        : "Firebase: FIREBASE_SERVICE_ACCOUNT not set — Firebase-backed verification and push are disabled");
     } catch (err) {
       console.warn("[startup] could not read Firebase config:", err instanceof Error ? err.message : err);
     }

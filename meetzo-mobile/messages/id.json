@@ -1754,6 +1754,12 @@
     "planExpires": "Aktif hingga {date}",
     "pushNotifications": "Notifikasi push",
     "pushNotificationsDesc": "Nyalakan atau matikan semua notifikasi",
+    "quietHours": "Jam tenang",
+    "quietHoursDesc": "Bisukan notifikasi push selama rentang waktu ini.",
+    "quietHoursStart": "Mulai",
+    "quietHoursEnd": "Selesai",
+    "quietHoursSave": "Simpan waktu",
+    "quietHoursInvalid": "Pilih waktu mulai dan selesai yang berbeda.",
     "myPurchases": "Pembelian saya",
     "myPurchasesDesc": "Paket, pack, dan pengembalian"
   },
@@ -1885,6 +1891,7 @@
     "unmute": "Nyalakan mikrofon",
     "videoOn": "Nyalakan kamera",
     "videoOff": "Matikan kamera",
-    "end": "Akhiri panggilan"
+    "end": "Akhiri panggilan",
+    "reconnecting": "Menghubungkan kembali…"
   }
 }

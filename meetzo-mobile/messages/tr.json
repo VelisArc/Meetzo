@@ -1754,6 +1754,12 @@
     "planExpires": "{date} tarihine kadar aktif",
     "pushNotifications": "Anlık bildirimler",
     "pushNotificationsDesc": "Tüm uyarıları aç veya kapat",
+    "quietHours": "Sessiz saatler",
+    "quietHoursDesc": "Bu zaman aralığında anlık bildirimleri sessize al.",
+    "quietHoursStart": "Başlangıç",
+    "quietHoursEnd": "Bitiş",
+    "quietHoursSave": "Saatleri kaydet",
+    "quietHoursInvalid": "Başlangıç ve bitiş saatleri farklı olmalı.",
     "myPurchases": "Satın aldıklarım",
     "myPurchasesDesc": "Planlar, paketler ve iadeler"
   },
@@ -1885,6 +1891,7 @@
     "unmute": "Mikrofonu aç",
     "videoOn": "Kamerayı aç",
     "videoOff": "Kamerayı kapat",
-    "end": "Aramayı sonlandır"
+    "end": "Aramayı sonlandır",
+    "reconnecting": "Yeniden bağlanıyor…"
   }
 }

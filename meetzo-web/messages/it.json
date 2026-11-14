@@ -1738,6 +1738,12 @@
     "planExpires": "Attivo fino al {date}",
     "pushNotifications": "Notifiche push",
     "pushNotificationsDesc": "Attiva o disattiva tutti gli avvisi",
+    "quietHours": "Ore di silenzio",
+    "quietHoursDesc": "Silenzia le notifiche push in questa fascia oraria.",
+    "quietHoursStart": "Inizio",
+    "quietHoursEnd": "Fine",
+    "quietHoursSave": "Salva orari",
+    "quietHoursInvalid": "Scegli orari di inizio e fine diversi.",
     "myPurchases": "I miei acquisti",
     "myPurchasesDesc": "Piani, pack e rimborsi"
   },
@@ -1793,7 +1799,8 @@
     "unmute": "Riattiva microfono",
     "videoOn": "Attiva videocamera",
     "videoOff": "Disattiva videocamera",
-    "end": "Termina chiamata"
+    "end": "Termina chiamata",
+    "reconnecting": "Riconnessione…"
   },
   "trial": {
     "badge": "Solo nell'app",

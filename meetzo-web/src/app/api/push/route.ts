@@ -30,6 +30,35 @@ interface StoredSubscription {
   keys?: { p256dh?: string; auth?: string };
 }
 
+function isWithinQuietHours(prefs: Record<string, unknown>, now = new Date()): boolean {
+  const quiet = prefs.quietHours;
+  if (!quiet || typeof quiet !== "object" || Array.isArray(quiet)) return false;
+  const value = quiet as { enabled?: unknown; start?: unknown; end?: unknown; timeZone?: unknown };
+  if (value.enabled !== true || typeof value.start !== "string" || typeof value.end !== "string" || typeof value.timeZone !== "string") return false;
+  const parseMinutes = (time: string) => {
+    const match = /^(?:([01]\d|2[0-3])):([0-5]\d)$/.exec(time);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  };
+  const start = parseMinutes(value.start);
+  const end = parseMinutes(value.end);
+  if (start === null || end === null || start === end) return false;
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: value.timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(now);
+    const hour = Number(parts.find((part) => part.type === "hour")?.value);
+    const minute = Number(parts.find((part) => part.type === "minute")?.value);
+    if (!Number.isInteger(hour) || !Number.isInteger(minute)) return false;
+    const current = hour * 60 + minute;
+    return start < end ? current >= start && current < end : current >= start || current < end;
+  } catch {
+    return false;
+  }
+}
+
 // Must match next-intl's routing.locales. Notifications deep-link straight
 // into the localized route: the native static export only emits /<locale>/…
 // pages (its WebView has no middleware to add the prefix).
@@ -130,13 +159,22 @@ export async function POST(req: NextRequest) {
     if (!subRes.ok) {
       return NextResponse.json({ ok: true, skipped: "subscription lookup failed" });
     }
-    const subData = (await subRes.json()) as { pushSubscription?: string | null; fcmToken?: string | null; notificationPrefs?: Record<string, boolean> | null; locale?: string | null };
+    const subData = (await subRes.json()) as { pushSubscription?: string | null; fcmToken?: string | null; notificationPrefs?: Record<string, unknown> | null; locale?: string | null };
 
     // Respect the recipient's notification toggles (matches / messages).
     if (subData.notificationPrefs) {
-      const prefKey = kind === "match" ? "matches" : "messages";
+      const prefKey = kind === "match"
+        ? "matches"
+        : kind === "like"
+          ? "likes"
+          : kind === "superlike"
+            ? "superLikes"
+            : "messages";
       if (subData.notificationPrefs[prefKey] === false) {
         return NextResponse.json({ ok: true, skipped: "recipient opted out" });
+      }
+      if (isWithinQuietHours(subData.notificationPrefs)) {
+        return NextResponse.json({ ok: true, skipped: "quiet hours" });
       }
     }
 

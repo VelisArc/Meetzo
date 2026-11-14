@@ -1,8 +1,41 @@
+## 2.27.3 — Android Google Cloud browser OAuth (2026-11-14)
+- Replaced Android's signing-certificate-bound native OAuth prompt with the existing Google Cloud Web OAuth flow in the system browser.
+- Added a short-lived, one-use, PKCE-bound backend handoff through the Android app URI scheme, so the app receives its own Meetzo session without Firebase Authentication or a Google Cloud Android SHA registration.
+- Kept Firebase SHA fingerprints for Firebase verification features.
+
+## 2.27.2 — Google OAuth error diagnosis (2026-11-13)
+
+- Map Google Play Services status 10 to Google Cloud Android OAuth client configuration; never direct Google OAuth users to Firebase Authentication SHA-1 settings.
+- Distinguish cancellation, network failures and OAuth configuration errors.
+
+## 2.27.1 — Android release fixes (2026-11-13)
+
+- Use direct Google Cloud OAuth on Android; keep Firebase verification separate and remove stale OAuth resource overrides.
+- Recover encryption keys before backup upload, preserve replaced local keys, and reconcile public/private key pairs.
+- Support legacy encrypted key arrays and reject plaintext fallback on encryption errors.
+- Fix chat report selection, message deletion confirmations, repeated confirmation submissions, and account-scoped match pins.
+- Reflow Matches filters and decrypt conversation previews locally.
+- Require configured release signing; Android version code 47, target SDK 36.
+
 # Changelog
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
 ## [Unreleased]
+
+### Push notifications respect local quiet hours
+
+Members can set a daily quiet window in notification settings. The schedule is
+stored with the profile in an IANA time zone and checked by the API before both
+FCM and Web Push delivery, including overnight windows and daylight-saving
+changes.
+
+### Calls recover after short network drops
+
+Audio and video calls now retry ICE negotiation when a connection fails after
+setup. A single peer owns restart offers to avoid negotiation glare; both
+clients show a localized reconnecting state, and end the call cleanly if media
+cannot be restored within the recovery window.
 
 ### Calls can use short-lived TURN relay credentials
 

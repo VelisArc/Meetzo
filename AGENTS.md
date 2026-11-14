@@ -28,9 +28,9 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
    - ALWAYS use `getApiUrl(path)` from `@/lib/api` for any `/api/...` route so that the request resolves to `https://api.meetzo.online/api/...` or `NEXT_PUBLIC_API_URL`.
 
 2. **Authentication Flow on Native:**
-   - Use `@capacitor-firebase/authentication` (`FirebaseAuthentication.signInWithGoogle`) for native Google sign-in.
-   - Always extract the ID token and pass it to the auth backend (custom JWT access/refresh tokens — see `meetzo-server/`).
-   - Do not open web popups on Android WebViews (causes `auth/popup-blocked` or 403 `disallowed_useragent`).
+   - Android Google sign-in uses the system browser and the existing Google Cloud Web OAuth client, then returns through Meetzo's registered Android URI scheme and exchanges a one-time handoff code for the backend session.
+   - Do not require a Google Cloud Android OAuth client/signing SHA for this flow, and never call FirebaseAuthentication for Google sign-in.
+   - Do not open Google OAuth inside the Android WebView (causes 403 `disallowed_useragent`).
 
 3. **GPS Location Status:**
    - Always check both permissions and hardware status via `getAccuratePosition` in `@/lib/geo`.
@@ -60,3 +60,6 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 2. `npm run dev` for local dev; `npm run build` (esbuild → `dist/`) then `npm start` in production.
 3. Migrations: `npm run migrate` (dev) / `node dist/migrate.mjs` (prod). `AUTO_MIGRATE=true` runs them on boot.
 4. Internal routes require `INTERNAL_SECRET` via the `x-internal-secret` header.
+
+## Authentication ownership
+Google sign-in uses Google Cloud OAuth and the Meetzo backend owns account sessions. Android uses the system browser with the GCP Web OAuth client and a short-lived one-time handoff; it does not use Firebase Authentication or require a GCP Android OAuth fingerprint. Firebase verification and other Firebase features are separate from account authentication.

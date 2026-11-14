@@ -175,7 +175,9 @@ export async function decryptMessage(
       s?: string;
       keys?: unknown;
     };
-    if (parsed && Array.isArray(parsed.keys)) {
+    if (Array.isArray(parsed)) {
+      candidateKeys = parsed.filter((v): v is string => typeof v === "string" && v.length > 0);
+    } else if (parsed && Array.isArray(parsed.keys)) {
       candidateKeys = parsed.keys.filter((v): v is string => typeof v === "string" && v.length > 0);
     } else if (parsed && (parsed.r || parsed.s)) {
       if (parsed.r) candidateKeys.push(parsed.r);
@@ -223,6 +225,14 @@ export function storePrivateKey(key: string, uid?: string): void {
     // Never overwrite the unscoped legacy slot with another account's key:
     // on a shared device that would make the first user's history unreadable.
     if (uid) {
+      const previous = localStorage.getItem(`${STORAGE_KEY}_${uid}`);
+      if (previous && previous !== key) {
+        const archiveName = `${STORAGE_KEY}_archive_${uid}`;
+        let archive: string[] = [];
+        try { archive = JSON.parse(localStorage.getItem(archiveName) || "[]"); } catch { /* repair malformed archive */ }
+        if (!Array.isArray(archive)) archive = [];
+        localStorage.setItem(archiveName, JSON.stringify(Array.from(new Set([...archive.filter((value) => typeof value === "string"), previous]))));
+      }
       localStorage.setItem(`${STORAGE_KEY}_${uid}`, key);
     } else {
       localStorage.setItem(STORAGE_KEY, key);
@@ -246,6 +256,23 @@ export function clearStoredPrivateKey(uid?: string): void {
     localStorage.removeItem(STORAGE_KEY);
     if (uid) {
       localStorage.removeItem(`${STORAGE_KEY}_${uid}`);
+      localStorage.removeItem(`${STORAGE_KEY}_archive_${uid}`);
     }
   }
+}
+
+/** Recover the public half without rotating an existing private key. */
+export async function publicKeyFromPrivate(privateKey: string): Promise<string> {
+  const key = await crypto.subtle.importKey("pkcs8", b64ToUint8(privateKey), { name: ALGORITHM, hash: HASH }, true, ["decrypt"]);
+  const jwk = await crypto.subtle.exportKey("jwk", key);
+  const publicKey = await crypto.subtle.importKey("jwk", { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RSA-OAEP-256", ext: true, key_ops: ["encrypt"] }, { name: ALGORITHM, hash: HASH }, true, ["encrypt"]);
+  return bytesToBase64(new Uint8Array(await crypto.subtle.exportKey("spki", publicKey)));
+}
+
+/** Scoped historical keys are retained when restoring another device's backup. */
+export function getStoredPrivateKeys(uid: string): string[] {
+  const current = getStoredPrivateKey(uid);
+  let archived: unknown = [];
+  try { archived = JSON.parse(localStorage.getItem(`${STORAGE_KEY}_archive_${uid}`) || "[]"); } catch { /* no archive */ }
+  return Array.from(new Set([current, ...(Array.isArray(archived) ? archived : [])].filter((key): key is string => typeof key === "string" && key.length > 0)));
 }

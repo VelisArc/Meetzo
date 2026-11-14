@@ -1754,6 +1754,12 @@
     "planExpires": "{date}까지 활성",
     "pushNotifications": "푸시 알림",
     "pushNotificationsDesc": "모든 알림 켜기 또는 끄기",
+    "quietHours": "방해 금지 시간",
+    "quietHoursDesc": "이 시간 동안 푸시 알림을 끕니다.",
+    "quietHoursStart": "시작",
+    "quietHoursEnd": "종료",
+    "quietHoursSave": "시간 저장",
+    "quietHoursInvalid": "시작 시간과 종료 시간을 다르게 설정하세요.",
     "myPurchases": "내 구매 내역",
     "myPurchasesDesc": "플랜, 팩, 환불"
   },
@@ -1885,6 +1891,7 @@
     "unmute": "음소거 해제",
     "videoOn": "카메라 켜기",
     "videoOff": "카메라 끄기",
-    "end": "통화 종료"
+    "end": "통화 종료",
+    "reconnecting": "다시 연결 중…"
   }
 }

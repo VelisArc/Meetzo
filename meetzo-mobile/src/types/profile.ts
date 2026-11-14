@@ -106,7 +106,7 @@ export interface UserProfile {
   /** UI language chosen by the user; drives localized push/email deep links. */
   locale?: string | null;
   lastSeenAt: string | null;
-  notificationPrefs?: Record<string, boolean> | null;
+  notificationPrefs?: NotificationPreferences | null;
   icebreakerQuestion?: string | null;
   icebreakerAnswer?: string | null;
   /** Telegram link created through the bot. The API only sends these to the
@@ -117,6 +117,15 @@ export interface UserProfile {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface NotificationQuietHours {
+  enabled: boolean;
+  start: string;
+  end: string;
+  timeZone: string;
+}
+
+export type NotificationPreferences = Record<string, boolean | NotificationQuietHours>;
 
 export const genderLabels: Record<ProfileGender, string> = {
   woman: "Woman",

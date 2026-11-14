@@ -7,6 +7,10 @@ import { useTranslations } from "next-intl";
 import ProfileImage from "@/components/ProfileImage";
 import { getCallIceServers } from "@/lib/database";
 
+const MAX_ICE_RESTARTS = 2;
+const ICE_DISCONNECT_GRACE_MS = 5_000;
+const ICE_RESTART_TIMEOUT_MS = 20_000;
+
 interface CallWindowProps {
   socket: ReturnType<typeof import("@/lib/socket").getChatSocket>;
   matchId: string;
@@ -39,6 +43,7 @@ export default function CallWindow({
   const [hasRemoteVideo, setHasRemoteVideo] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [callStartTime, setCallStartTime] = useState<number | null>(null);
+  const [isReconnecting, setIsReconnecting] = useState(false);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -48,6 +53,14 @@ export default function CallWindow({
 
   const endedRef = useRef(false);
   const outgoingStartedRef = useRef(false);
+  const hasConnectedRef = useRef(false);
+  const recoveryInFlightRef = useRef(false);
+  const recoverIceRef = useRef<() => Promise<void>>(async () => {});
+  const restartAttemptsRef = useRef(0);
+  const disconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const remoteDescriptionChangingRef = useRef(false);
+  const remoteRestartDescriptionReadyRef = useRef(false);
   const callStartTimeRef = useRef(callStartTime);
   useEffect(() => {
     callStartTimeRef.current = callStartTime;
@@ -56,6 +69,11 @@ export default function CallWindow({
     // Idempotent: a partner end_call and the local End button can race.
     if (endedRef.current) return;
     endedRef.current = true;
+    if (disconnectTimerRef.current) clearTimeout(disconnectTimerRef.current);
+    if (recoveryTimerRef.current) clearTimeout(recoveryTimerRef.current);
+    disconnectTimerRef.current = null;
+    recoveryTimerRef.current = null;
+    recoveryInFlightRef.current = false;
     if (localStream.current) {
       localStream.current.getTracks().forEach((track) => track.stop());
       localStream.current = null;
@@ -81,6 +99,53 @@ export default function CallWindow({
 
     onEndCall();
   }, [onEndCall, isIncoming, callType, onCallRecord]);
+
+  const recoverIce = useCallback(async () => {
+    const pc = peerConnection.current;
+    if (!pc || endedRef.current || recoveryInFlightRef.current) return;
+    if (restartAttemptsRef.current >= MAX_ICE_RESTARTS) {
+      try { socket.sendWebRTCSignal(matchId, partnerUid, "end_call", {}); } catch { /* socket already gone */ }
+      cleanup();
+      return;
+    }
+
+    recoveryInFlightRef.current = true;
+    restartAttemptsRef.current += 1;
+    setIsReconnecting(true);
+    if (recoveryTimerRef.current) clearTimeout(recoveryTimerRef.current);
+    recoveryTimerRef.current = setTimeout(() => {
+      recoveryTimerRef.current = null;
+      if (pc.iceConnectionState !== "connected" && pc.iceConnectionState !== "completed") {
+        if (restartAttemptsRef.current < MAX_ICE_RESTARTS) {
+          recoveryInFlightRef.current = false;
+          void recoverIceRef.current();
+          return;
+        }
+        try { socket.sendWebRTCSignal(matchId, partnerUid, "end_call", {}); } catch { /* socket already gone */ }
+        cleanup();
+      }
+    }, ICE_RESTART_TIMEOUT_MS);
+
+    // The outgoing peer is the single restart-offer owner. This avoids glare
+    // when both networks fail at once; the incoming peer asks it to renegotiate.
+    if (isIncoming) {
+      socket.sendWebRTCSignal(matchId, partnerUid, "ice_restart_request", {});
+      return;
+    }
+
+    try {
+      pc.restartIce();
+      const offer = await pc.createOffer({ iceRestart: true });
+      remoteRestartDescriptionReadyRef.current = false;
+      await pc.setLocalDescription(offer);
+      socket.sendWebRTCSignal(matchId, partnerUid, "ice_restart_offer", offer);
+    } catch (error) {
+      console.warn("ICE restart could not be started:", error);
+      try { socket.sendWebRTCSignal(matchId, partnerUid, "end_call", {}); } catch { /* socket already gone */ }
+      cleanup();
+    }
+  }, [cleanup, isIncoming, matchId, partnerUid, socket]);
+  recoverIceRef.current = recoverIce;
 
   const toggleMute = () => {
     if (localStream.current) {
@@ -128,7 +193,8 @@ export default function CallWindow({
 
       pc.onicecandidate = (event) => {
         if (event.candidate) {
-          socket.sendWebRTCSignal(matchId, partnerUid, "ice_candidate", event.candidate);
+          const signalType = restartAttemptsRef.current > 0 ? "ice_restart_candidate" : "ice_candidate";
+          socket.sendWebRTCSignal(matchId, partnerUid, signalType, event.candidate);
         }
       };
 
@@ -140,8 +206,29 @@ export default function CallWindow({
       };
 
       pc.oniceconnectionstatechange = () => {
-        if (pc.iceConnectionState === "disconnected" || pc.iceConnectionState === "failed") {
-          cleanup();
+        const state = pc.iceConnectionState;
+        if (state === "connected" || state === "completed") {
+          hasConnectedRef.current = true;
+          recoveryInFlightRef.current = false;
+          if (disconnectTimerRef.current) clearTimeout(disconnectTimerRef.current);
+          if (recoveryTimerRef.current) clearTimeout(recoveryTimerRef.current);
+          disconnectTimerRef.current = null;
+          recoveryTimerRef.current = null;
+          setCallState("active");
+          setIsReconnecting(false);
+          return;
+        }
+        if (state === "failed") {
+          void recoverIce();
+          return;
+        }
+        if (state === "disconnected" && hasConnectedRef.current && !disconnectTimerRef.current) {
+          // Mobile network handoffs often recover by themselves within a few
+          // seconds; only restart ICE if the connection stays down.
+          disconnectTimerRef.current = setTimeout(() => {
+            disconnectTimerRef.current = null;
+            if (pc.iceConnectionState === "disconnected") void recoverIce();
+          }, ICE_DISCONNECT_GRACE_MS);
         }
       };
 
@@ -156,7 +243,7 @@ export default function CallWindow({
       }
       return null;
     }
-  }, [matchId, partnerUid, socket, cleanup]);
+  }, [matchId, partnerUid, socket, recoverIce]);
 
   const acceptCall = async () => {
     setCallState("connecting");
@@ -230,6 +317,51 @@ export default function CallWindow({
         }
       }
 
+      if (data.type === "ice_restart_request" && !isIncoming) {
+        await recoverIce();
+      }
+
+      if (data.type === "ice_restart_offer" && isIncoming && pc) {
+        try {
+          setCallState("connecting");
+          remoteDescriptionChangingRef.current = true;
+          remoteRestartDescriptionReadyRef.current = false;
+          await pc.setRemoteDescription(new RTCSessionDescription(data.data as RTCSessionDescriptionInit));
+          remoteRestartDescriptionReadyRef.current = true;
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.sendWebRTCSignal(matchId, partnerUid, "ice_restart_answer", answer);
+          remoteDescriptionChangingRef.current = false;
+          while (pendingCandidates.current.length) {
+            const candidate = pendingCandidates.current.shift();
+            if (candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          }
+        } catch (error) {
+          remoteDescriptionChangingRef.current = false;
+          console.warn("ICE restart offer could not be answered:", error);
+          try { socket.sendWebRTCSignal(matchId, partnerUid, "end_call", {}); } catch { /* socket already gone */ }
+          cleanup();
+        }
+      }
+
+      if (data.type === "ice_restart_answer" && !isIncoming && pc) {
+        try {
+          remoteDescriptionChangingRef.current = true;
+          await pc.setRemoteDescription(new RTCSessionDescription(data.data as RTCSessionDescriptionInit));
+          remoteRestartDescriptionReadyRef.current = true;
+          remoteDescriptionChangingRef.current = false;
+          while (pendingCandidates.current.length) {
+            const candidate = pendingCandidates.current.shift();
+            if (candidate) await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          }
+        } catch (error) {
+          remoteDescriptionChangingRef.current = false;
+          console.warn("ICE restart answer could not be applied:", error);
+          try { socket.sendWebRTCSignal(matchId, partnerUid, "end_call", {}); } catch { /* socket already gone */ }
+          cleanup();
+        }
+      }
+
       if (data.type === "answer") {
         if (pc) {
           await pc.setRemoteDescription(new RTCSessionDescription(data.data as RTCSessionDescriptionInit));
@@ -245,8 +377,9 @@ export default function CallWindow({
         }
       }
 
-      if (data.type === "ice_candidate") {
-        if (pc && pc.remoteDescription) {
+      if (data.type === "ice_candidate" || data.type === "ice_restart_candidate") {
+        const earlyRestartCandidate = data.type === "ice_restart_candidate" && !remoteRestartDescriptionReadyRef.current;
+        if (pc && pc.remoteDescription && !remoteDescriptionChangingRef.current && !earlyRestartCandidate) {
           await pc.addIceCandidate(new RTCIceCandidate(data.data as RTCIceCandidateInit));
         } else if (pendingCandidates.current.length < 100) {
           pendingCandidates.current.push(data.data as RTCIceCandidateInit);
@@ -262,7 +395,7 @@ export default function CallWindow({
     return () => {
       socket.off("webrtc_signal", handleSignal);
     };
-  }, [socket, matchId, partnerUid, cleanup]);
+  }, [socket, matchId, partnerUid, cleanup, isIncoming, recoverIce]);
 
   // Leaving the chat must never keep the camera/mic live or leave the
   // partner staring at a frozen call screen.
@@ -290,6 +423,11 @@ export default function CallWindow({
           
           {/* Main Video Area */}
           <div className="flex-1 relative bg-black flex items-center justify-center">
+            {isReconnecting && (
+              <div role="status" aria-live="polite" className="absolute top-5 left-1/2 -translate-x-1/2 z-20 rounded-full border border-white/15 bg-black/70 px-4 py-2 text-sm text-white shadow-lg backdrop-blur">
+                {tc("reconnecting")}
+              </div>
+            )}
             <video
               ref={remoteVideoRef}
               autoPlay

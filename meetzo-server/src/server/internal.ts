@@ -690,6 +690,41 @@ function buildPushNotification(
   return { title: "Meetzo", body: `${safeName} sent you a message.`, data: { url } };
 }
 
+function clockMinutes(value: unknown): number | null {
+  if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+/** Uses the recipient's IANA zone so quiet hours follow local time and DST. */
+function isWithinQuietHours(prefs: Record<string, unknown> | null, now = new Date()): boolean {
+  const quiet = prefs?.quietHours;
+  if (!quiet || typeof quiet !== "object" || Array.isArray(quiet)) return false;
+  const settings = quiet as Record<string, unknown>;
+  if (settings.enabled !== true) return false;
+  const start = clockMinutes(settings.start);
+  const end = clockMinutes(settings.end);
+  const timeZone = typeof settings.timeZone === "string" ? settings.timeZone : "";
+  if (start === null || end === null || start === end || !timeZone || timeZone.length > 64) return false;
+
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(now);
+    const hour = Number(parts.find((part) => part.type === "hour")?.value);
+    const minute = Number(parts.find((part) => part.type === "minute")?.value);
+    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return false;
+    const current = hour * 60 + minute;
+    return start < end ? current >= start && current < end : current >= start || current < end;
+  } catch {
+    // Malformed historic preferences must not suppress a user's notifications.
+    return false;
+  }
+}
+
 /**
  * Server-to-server push sender. The chat WebSocket server calls this when a
  * recipient has no live socket; it resolves the stored subscription directly
@@ -734,9 +769,9 @@ export async function handlePushSend(c: Context): Promise<Response> {
   // it can receive on.
   if (!row?.push_subscription && !row?.fcm_token) return c.json({ ok: true, skipped: "no subscription" });
 
-  let prefs: Record<string, boolean> | null = null;
+  let prefs: Record<string, unknown> | null = null;
   try {
-    prefs = row.notification_prefs ? JSON.parse(row.notification_prefs) as Record<string, boolean> : null;
+    prefs = row.notification_prefs ? JSON.parse(row.notification_prefs) as Record<string, unknown> : null;
   } catch {
     prefs = null;
   }
@@ -754,6 +789,7 @@ export async function handlePushSend(c: Context): Promise<Response> {
               ? "promotions"
               : "messages";
     if (prefs[prefKey] === false) return c.json({ ok: true, skipped: "recipient opted out" });
+    if (isWithinQuietHours(prefs)) return c.json({ ok: true, skipped: "quiet hours" });
   }
 
   // Prefer the sender's real profile name over a client-supplied one.

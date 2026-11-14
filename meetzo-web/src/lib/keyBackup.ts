@@ -45,10 +45,13 @@ export async function syncChatKeyBackup(uid: string): Promise<void> {
   if (!password || !uid) return;
   try {
     const remote = await getKeyBackup();
-    if (!getStoredPrivateKey(uid)) {
-      if (remote) await restorePrivateKeyFromBackup(uid, remote, password);
+    // Recover before creating/uploading a new key. Never overwrite an existing
+    // backup with a newly generated key after reinstall or device migration.
+    if (remote) {
+      await restorePrivateKeyFromBackup(uid, remote, password);
       return;
     }
+    if (!getStoredPrivateKey(uid)) return;
     const mine = await wrapPrivateKeyWithPassword(uid, password);
     if (!mine) return;
     if (remote && backupFingerprint(mine) === backupFingerprint(remote)) return;

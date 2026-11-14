@@ -202,7 +202,7 @@ function countryFromLocation(location: unknown): string {
  * share link can never leak email, push tokens, Telegram link or moderation state.
  */
 function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
-  let notificationPrefs: Record<string, boolean> | null = null;
+  let notificationPrefs: Record<string, unknown> | null = null;
   if (isOwnerOrAdmin && row.notification_prefs) {
     try {
       notificationPrefs = JSON.parse(row.notification_prefs);
@@ -524,8 +524,34 @@ export async function handleProfile(c: AppContext): Promise<Response> {
 
       if (sk === "notification_prefs") {
         if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
+        const prefs: Record<string, unknown> = {};
+        const entries = Object.entries(v as Record<string, unknown>);
+        if (entries.length > 30) return c.json({ error: "Invalid notification preferences" }, 400, corsHeaders(origin));
+        for (const [key, value] of entries) {
+          if (key !== "quietHours") {
+            if (/^[a-z][a-zA-Z0-9_]{0,39}$/.test(key) && typeof value === "boolean") prefs[key] = value;
+            continue;
+          }
+          if (!value || typeof value !== "object" || Array.isArray(value)) {
+            return c.json({ error: "Invalid quiet hours" }, 400, corsHeaders(origin));
+          }
+          const quiet = value as Record<string, unknown>;
+          const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+          const timeZone = typeof quiet.timeZone === "string" ? quiet.timeZone.trim() : "";
+          if (typeof quiet.enabled !== "boolean" || typeof quiet.start !== "string" || !timePattern.test(quiet.start) ||
+            typeof quiet.end !== "string" || !timePattern.test(quiet.end) ||
+            (quiet.enabled && quiet.start === quiet.end) || !timeZone || timeZone.length > 64) {
+            return c.json({ error: "Invalid quiet hours" }, 400, corsHeaders(origin));
+          }
+          try {
+            new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date());
+          } catch {
+            return c.json({ error: "Invalid quiet-hours time zone" }, 400, corsHeaders(origin));
+          }
+          prefs.quietHours = { enabled: quiet.enabled, start: quiet.start, end: quiet.end, timeZone };
+        }
         updates.push(`${sk} = ?`);
-        params.push(JSON.stringify(v).slice(0, 4000));
+        params.push(JSON.stringify(prefs));
         continue;
       }
 

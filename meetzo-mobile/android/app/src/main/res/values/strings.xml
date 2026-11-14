@@ -3,7 +3,4 @@
     <string name="app_name">Meetzo</string>
     <string name="title_activity_main">Meetzo</string>
     <string name="package_name">online.meetzo.app</string>
-    <string name="custom_url_scheme">online.meetzo.app</string>
-    <string name="server_client_id">458090258174-6adv9r9v8fod1ttsivbt52bhttc5oarb.apps.googleusercontent.com</string>
-    <string name="default_web_client_id">458090258174-6adv9r9v8fod1ttsivbt52bhttc5oarb.apps.googleusercontent.com</string>
 </resources>

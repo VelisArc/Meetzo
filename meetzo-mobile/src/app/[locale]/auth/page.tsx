@@ -133,7 +133,12 @@ export default function AuthPage() {
     } else if (code === "google_state") {
       setError("That sign-in link expired. Please tap Continue with Google again.");
     } else if (code === "google_failed") {
-      setError("Google sign-in could not be completed. Please try again or use email.");
+      let detail = "";
+      try {
+        detail = localStorage.getItem("meetzo.googleOAuth.error") || "";
+        localStorage.removeItem("meetzo.googleOAuth.error");
+      } catch { /* storage unavailable */ }
+      setError(detail || "Google sign-in could not be completed. Please try again or use email.");
     } else {
       setError("Sign-in could not be completed. Please try again.");
     }
@@ -380,9 +385,8 @@ export default function AuthPage() {
     setLoading(true);
     try {
       await signInWithGoogle();
-      // Native: the Firebase plugin returns an ID token and the API's
-      // /api/auth/google/native route completes the session in-app.
-      // Web: signInWithGoogle navigates to the OAuth endpoint.
+      // Android opens the system browser and completes through a one-time
+      // backend handoff; web navigates to the same Google Cloud OAuth flow.
     } catch (err: unknown) {
       // Closing the Google account chooser is not a failure: leave the form
       // exactly as the person left it instead of painting a red error.

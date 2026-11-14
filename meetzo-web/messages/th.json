@@ -1738,6 +1738,12 @@
     "planExpires": "ใช้งานถึง {date}",
     "pushNotifications": "การแจ้งเตือนแบบพุช",
     "pushNotificationsDesc": "เปิดหรือปิดการแจ้งเตือนทั้งหมด",
+    "quietHours": "ช่วงเวลาเงียบ",
+    "quietHoursDesc": "ปิดเสียงการแจ้งเตือนแบบพุชในช่วงเวลานี้",
+    "quietHoursStart": "เริ่ม",
+    "quietHoursEnd": "สิ้นสุด",
+    "quietHoursSave": "บันทึกเวลา",
+    "quietHoursInvalid": "เลือกเวลาเริ่มและสิ้นสุดให้ต่างกัน",
     "myPurchases": "การซื้อของฉัน",
     "myPurchasesDesc": "แผน แพ็ก และการคืนเงิน"
   },
@@ -1793,7 +1799,8 @@
     "unmute": "เปิดไมโครโฟน",
     "videoOn": "เปิดกล้อง",
     "videoOff": "ปิดกล้อง",
-    "end": "วางสาย"
+    "end": "วางสาย",
+    "reconnecting": "กำลังเชื่อมต่อใหม่…"
   },
   "trial": {
     "badge": "เฉพาะในแอป",
