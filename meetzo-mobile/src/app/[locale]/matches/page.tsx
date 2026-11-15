@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
-import { getProfile, unmatchUser, decryptMessageContent } from "@/lib/database";
+import { getProfile, unmatchUser, decodeLegacyMessageContent } from "@/lib/database";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { isRecentlySeen } from "@/lib/lastSeen";
 import { isPremiumActive } from "@/lib/plans";
@@ -36,7 +36,7 @@ export default function MatchesPage() {
   useEffect(() => {
     if (!user) { setPreviews({}); return; }
     let cancelled = false;
-    Promise.all(storeMatches.map(async (match) => [match.id, await decryptMessageContent(match.lastMessage || "", user.uid)] as const))
+    Promise.all(storeMatches.map(async (match) => [match.id, (await decodeLegacyMessageContent(match.lastMessage || "", user.uid)).content] as const))
       .then((rows) => { if (!cancelled) setPreviews(Object.fromEntries(rows)); })
       .catch(() => { if (!cancelled) setPreviews({}); });
     return () => { cancelled = true; };

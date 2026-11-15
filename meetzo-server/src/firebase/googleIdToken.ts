@@ -1,16 +1,13 @@
 import crypto from "node:crypto";
 
 /**
- * Verification for ID tokens that Google minted directly (the OAuth id_token a
- * native SDK hands back), as opposed to the ones Firebase Auth re-signs.
+ * Verification for a Google-issued ID token from Android Credential Manager;
+ * Firebase Authentication tokens are not accepted.
  *
- * Why this exists: /api/auth/google/native had exactly one verifier,
- * firebase-admin's, and that one rejects anything Firebase did not sign —
- * "Firebase ID token has no 'kid' claim" — so a mobile build that hands the
- * provider credential to the API cannot sign in at all. The API now tries
- * Firebase first (the token carries the project, so revocation checks work) and
- * falls back to this module, which validates the signature against Google's own
- * JWKS and then the claims that actually matter.
+ * Native Android receives a Google-issued ID token from Credential Manager.
+ * This verifier accepts only Google's RS256 signature and configured OAuth
+ * audiences; it does not accept Firebase Authentication tokens. The backend
+ * then creates the separate Meetzo application session.
  *
  * Node's crypto does the whole job, so there is no new dependency to install on
  * the API host or to keep in sync in three lockfiles.

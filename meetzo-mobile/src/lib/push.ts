@@ -1,4 +1,4 @@
-import { getProfile, updateProfile } from "@/lib/database";
+import { registerPushDevice, unregisterPushDevice } from "@/lib/database";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { Capacitor } from "@capacitor/core";
 import { playSound } from "@/lib/sound";
@@ -23,9 +23,36 @@ const lastSyncedByUid = new Map<string, string>();
 /** Clears per-account guards on sign-out so the next user still registers. */
 export function resetPushRegistration(): void {
   isPushRegisteredForUid = null;
+  lastSyncedByUid.clear();
   if (Capacitor.isNativePlatform()) {
     void PushNotifications.removeAllListeners().catch(() => {});
   }
+}
+
+export async function unregisterForPushNotifications(uid: string): Promise<void> {
+  if (!uid || typeof window === "undefined") return;
+  if (Capacitor.isNativePlatform()) {
+    const key = `meetzo_fcm_${uid}`;
+    let token: string | null;
+    try { token = window.localStorage.getItem(key); } catch { return; }
+    if (!token) return;
+    try {
+      await unregisterPushDevice("fcm", token);
+      window.localStorage.removeItem(key);
+      lastSyncedByUid.delete(uid);
+    } catch {
+      // Retain the local token so the registration can be reconciled at next login.
+    }
+    return;
+  }
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (subscription) {
+      await unregisterPushDevice("web", JSON.stringify(subscription.toJSON())).catch(() => {});
+      await subscription.unsubscribe();
+    }
+  } catch { /* best effort during sign-out */ }
 }
 
 export async function registerForPushNotifications(uid: string): Promise<void> {
@@ -57,13 +84,10 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
       void PushNotifications.addListener("registration", (token) => {
         if (token?.value) {
           const storedTokenKey = `meetzo_fcm_${uid}`;
-          const currentStored = typeof window !== "undefined" ? localStorage.getItem(storedTokenKey) : null;
-          if (token.value === currentStored || token.value === lastSyncedByUid.get(uid)) {
-            return;
-          }
-          lastSyncedByUid.set(uid, token.value);
-          updateProfile(uid, { fcmToken: token.value })
+          if (token.value === lastSyncedByUid.get(uid)) return;
+          registerPushDevice("fcm", token.value, Capacitor.getPlatform() === "ios" ? "ios" : "android")
             .then(() => {
+              lastSyncedByUid.set(uid, token.value);
               if (typeof window !== "undefined") {
                 localStorage.setItem(storedTokenKey, token.value);
               }
@@ -137,12 +161,9 @@ export async function registerForPushNotifications(uid: string): Promise<void> {
     }
 
     const json = JSON.stringify(subscription.toJSON());
-    // Read before writing: this path runs on every cold start of the WebView,
-    // and the subscription string rarely changes, so an unconditional write was
-    // pure traffic on the API's busiest endpoint.
-    const current = await getProfile(uid).catch(() => null);
-    if (current?.pushSubscription !== json) {
-      await updateProfile(uid, { pushSubscription: json }).catch(() => {});
+    if (lastSyncedByUid.get(uid) !== json) {
+      await registerPushDevice("web", json, "web");
+      lastSyncedByUid.set(uid, json);
     }
     isPushRegisteredForUid = uid;
   } catch {

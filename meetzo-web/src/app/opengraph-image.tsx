@@ -112,7 +112,7 @@ export default function OpengraphImage() {
               display: "flex",
             }}
           >
-            End-to-End Encrypted
+            Direct Chat with Matches
           </div>
           <div
             style={{

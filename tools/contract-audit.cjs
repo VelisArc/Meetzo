@@ -80,6 +80,8 @@ const SERVER_OWNED = new Map(Object.entries({
   telegramId: "written by the Telegram bot's internal route",
   telegramUsername: "written by the Telegram bot's internal route",
   telegramVisible: "toggled in the Telegram bot",
+  voiceIntroUrl: "managed by multipart POST/DELETE /api/profile/voice-intro; clients cannot set storage URLs",
+  voiceIntroMime: "detected from the uploaded voice/video intro; clients cannot choose the stored MIME type",
   planId: "billing payload, not a profile column",
   razorpay_order_id: "billing verification payload, posted to /api/billing/verify",
   razorpay_payment_id: "billing verification payload, posted to /api/billing/verify",

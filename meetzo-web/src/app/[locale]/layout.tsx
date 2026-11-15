@@ -31,14 +31,14 @@ export const metadata: Metadata = {
     default: "Meetzo — Find Your Match & Meaningful Connections",
     template: "%s | Meetzo",
   },
-  description: "Real accounts, honest ranking: your filters decide who is eligible, profiles are scored on mutual intent, and chat is end-to-end encrypted. Twenty languages.",
+  description: "Real accounts, honest ranking: your filters decide who is eligible, profiles are scored on mutual intent, and chat messages are stored on Meetzo servers and sent over HTTPS. Twenty languages.",
   keywords: [
     "dating app",
     "meet singles",
     "find love",
     "dating online",
     "match and chat",
-    "encrypted chat dating",
+    "direct messaging dating",
     "verified dating app",
     "Meetzo",
     "mutual intent dating",
@@ -76,7 +76,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Meetzo — Find Your Match & Meaningful Connections",
-    description: "Meetzo scores every profile on two questions at once: would you like them, and would they like you back. Your filters decide who is eligible — never who paid last. End-to-end encrypted chat, twenty languages, and a free plan that is a real plan.",
+    description: "Meetzo scores every profile on two questions at once: would you like them, and would they like you back. Your filters decide who is eligible — never who paid last. Chat messages stored on Meetzo servers and sent over HTTPS, twenty languages, and a free plan that is a real plan.",
     type: "website",
     siteName: "Meetzo",
     url: SITE_URL,
@@ -98,7 +98,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Meetzo — Find Your Match & Meaningful Connections",
-    description: "Meetzo scores every profile on two questions at once: would you like them, and would they like you back. Your filters decide who is eligible — never who paid last. End-to-end encrypted chat, twenty languages, and a free plan that is a real plan.",
+    description: "Meetzo scores every profile on two questions at once: would you like them, and would they like you back. Your filters decide who is eligible — never who paid last. Chat messages stored on Meetzo servers and sent over HTTPS, twenty languages, and a free plan that is a real plan.",
     images: ["/logo.png", "/twitter-image"],
   },
   robots: {
@@ -123,7 +123,7 @@ const organizationJsonLd = {
   url: SITE_URL,
   logo: `${SITE_URL}/logo.png`,
   image: `${SITE_URL}/logo.png`,
-  description: "Meetzo is a premier online dating and social discovery platform with end-to-end encrypted conversations.",
+  description: "Meetzo is an online dating and social discovery platform with direct chat. Messages are stored on Meetzo servers and sent over HTTPS.",
   email: "support@meetzo.online",
   sameAs: [],
 };

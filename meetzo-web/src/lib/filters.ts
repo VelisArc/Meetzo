@@ -13,6 +13,8 @@ import { create } from "zustand";
 export interface FilterState {
   distance: number;
   anywhere: boolean;
+  /** Country is the default local discovery target; GPS radius is opt-in. */
+  locationTarget: "country" | "location";
   country: string;
   countries: string[];
   verifiedOnly: boolean;
@@ -26,6 +28,7 @@ export interface FilterState {
 export const defaultFilters: FilterState = {
   distance: 50,
   anywhere: false,
+  locationTarget: "country",
   country: "",
   countries: [],
   verifiedOnly: false,
@@ -42,10 +45,10 @@ export const FILTER_HEIGHT_MAX = 210;
 
 /** Every control the sheet offers, counted the same way everywhere. */
 export function countActiveFilters(filters: FilterState): number {
-  const radiusActive = !filters.anywhere && !filters.country && filters.distance < FILTER_DISTANCE_MAX;
+  const radiusActive = !filters.anywhere && filters.locationTarget === "location" && filters.distance < FILTER_DISTANCE_MAX;
   return [
     radiusActive,
-    Boolean(filters.country),
+    !filters.anywhere && filters.locationTarget === "country",
     (filters.countries || []).length > 0,
     Boolean(filters.verifiedOnly),
     Boolean(filters.activeRecently),
@@ -67,6 +70,7 @@ function sanitizeFilters(raw: Partial<FilterState> | null | undefined): FilterSt
   return {
     distance: num(base.distance, defaultFilters.distance, 1, FILTER_DISTANCE_MAX),
     anywhere: Boolean(base.anywhere),
+    locationTarget: base.locationTarget === "location" ? "location" : "country",
     country: typeof base.country === "string" ? base.country : "",
     verifiedOnly: Boolean(base.verifiedOnly),
     activeRecently: Boolean(base.activeRecently),

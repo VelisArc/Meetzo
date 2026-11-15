@@ -1,14 +1,15 @@
 "use client";
 
-import { useRouter, Link } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { ArrowLeft } from "lucide-react";
+import LegalFooter from "@/components/LegalFooter";
 
 export default function ChildSafetyPage() {
   const router = useRouter();
   const handleBack = () => router.back();
 
   return (
-    <div className="min-h-screen bg-white flex flex-col">
+    <div className="min-h-full bg-white flex flex-col">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-gray-100 transition-all duration-300">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
@@ -35,29 +36,7 @@ export default function ChildSafetyPage() {
         <p className="mt-8 text-xs text-gray-500">Last updated: September 10, 2026</p>
       </main>
 
-      {/* Footer */}
-      <footer className="bg-gray-50 border-t border-gray-100 py-8">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center text-sm text-gray-500 break-words">
-          <p>© {new Date().getFullYear()} Meetzo. All rights reserved.</p>
-          <nav className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1" aria-label="Legal links">
-            <Link href="/terms" className="text-primary hover:underline">Terms</Link>
-            {" • "}
-            <Link href="/privacy" className="text-primary hover:underline">Privacy</Link>
-            {" • "}
-            <Link href="/safety" className="text-primary hover:underline">Safety</Link>
-            {" • "}
-            <Link href="/cookies" className="text-primary hover:underline">Cookies</Link>
-            {" • "}
-            <Link href="/guidelines" className="text-primary hover:underline">Guidelines</Link>
-            {" • "}
-            <Link href="/data-deletion" className="text-primary hover:underline">Data Deletion</Link>
-            {" • "}
-            <Link href="/refund" className="text-primary hover:underline">Refund</Link>
-            <Link href="/support" className="text-primary hover:underline">Support</Link>
-            <Link href="/child-safety" className="text-primary hover:underline">Child Safety</Link>
-          </nav>
-        </div>
-      </footer>
+      <LegalFooter />
     </div>
   );
 }

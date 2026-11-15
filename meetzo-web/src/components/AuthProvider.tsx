@@ -8,10 +8,10 @@ import { useAppStore } from "@/lib/store";
 import { type UserProfile } from "@/types/profile";
 import type { Match } from "@/types";
 
-import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent, consumePendingReferral } from "@/lib/database";
-import { setSessionPassword, syncChatKeyBackup } from "@/lib/keyBackup";
+import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, decodeLegacyMessageContent, consumePendingReferral } from "@/lib/database";
+import { setSessionPassword, restoreLegacyChatKey } from "@/lib/keyBackup";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
-import { registerForPushNotifications } from "@/lib/push";
+import { registerForPushNotifications, resetPushRegistration, unregisterForPushNotifications } from "@/lib/push";
 import { connectSocket, disconnectSocket, getChatSocket, resumeSocket, suspendSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
@@ -78,10 +78,8 @@ function loadUserProfileImpl(uid: string, isMountedRef: React.MutableRefObject<b
       // account exists instead of waiting for a manual tap nobody makes.
       void consumePendingReferral(uid);
 
-      // Publish E2EE public key, then reconcile the backed-up private key.
-      void ensureE2EEKeys(uid, existing.publicKey)
-        .then(() => syncChatKeyBackup(uid))
-        .catch(() => {});
+      // Read legacy recovery data only; current chat messages are plaintext.
+      await restoreLegacyChatKey(uid);
       if (/^[a-z]{2}$/.test(locale) && existing.locale !== locale) {
         updateProfileDb(uid, { locale }).catch(() => {});
       }
@@ -302,8 +300,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const activeMatch = useAppStore.getState().activeMatch;
       const isViewingChat = activeMatch?.id === data.matchId;
 
-      const plaintext = await decryptMessageContent(data.content || "", user.uid).catch(() => "");
-      const preview = formatMessagePreview(plaintext) || "Sent a message";
+      const decoded = await decodeLegacyMessageContent(data.content || "", user.uid);
+      const preview = formatMessagePreview(decoded.content) || "Sent a message";
+      if (decoded.legacyEncrypted && decoded.recovered && data.senderUid === user.uid && data.id) {
+        socket.migrateLegacyMessages(data.matchId, [{ id: data.id, content: decoded.content }]);
+      }
 
       useAppStore.setState((state) => {
         const updated = state.matches.map((m) => {
@@ -475,8 +476,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const err = await res.json();
       throw new Error(err.error || "Verification failed");
     }
-    // Sign-up chose this password, so it is the secret the chat key can be
-    // backed up with from now on.
+    // Kept in memory only for read-only recovery of old encrypted chat history.
     if (password) setSessionPassword(password);
     const data = await res.json();
     if (data.user) {
@@ -487,8 +487,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInWithPassword = async (email: string, password: string) => {
-    // Kept in memory only, so the chat key can be wrapped with a secret the
-    // server cannot derive. Cleared on a failed attempt and on sign-out.
+    // Kept in memory only while attempting to restore an old chat key backup.
+    // It is never stored or sent to the Meetzo API.
     setSessionPassword(password);
     const res = await fetch(getApiUrl("/api/auth/password/login"), {
       method: "POST",
@@ -536,12 +536,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutUser = async () => {
     clearMeetzoRealtime();
     if (user?.uid) {
-      await updateProfileDb(user.uid, { pushSubscription: null, fcmToken: null }).catch(() => {});
-      try {
-        const registration = await navigator.serviceWorker?.getRegistration();
-        const subscription = await registration?.pushManager.getSubscription();
-        await subscription?.unsubscribe();
-      } catch { /* best effort */ }
+      await unregisterForPushNotifications(user.uid);
     }
     // Do not let an unreachable API keep the person signed in after they asked
     // to leave; local state is cleared either way.
@@ -553,6 +548,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* offline */
     }
+    resetPushRegistration();
     // The password is only useful while the session that supplied it is alive.
     setSessionPassword(null);
     reset();
@@ -594,10 +590,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // keeping the stale token in the store would fail every Bearer call
     // until the next full page load.
     if (data.accessToken) useAppStore.getState().setIdToken(data.accessToken);
-    // The backup is wrapped with the password, so a change has to re-wrap it
-    // before the old blob stops being openable.
+    // Kept in memory only for best-effort restoration of legacy chat history.
     setSessionPassword(newPassword);
-    if (user?.uid) void syncChatKeyBackup(user.uid);
   };
 
   // A rejected session must land on sign-in, not leave a signed-out-looking

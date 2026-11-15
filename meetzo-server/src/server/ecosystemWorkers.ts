@@ -1,0 +1,171 @@
+import crypto from "node:crypto";
+import { getDB } from "./env.js";
+import { deliverScheduledMessage, purgeExpiredMessages } from "./chat.js";
+import { sendTransactionalEmail } from "./mailer.js";
+import { nowIso } from "../shared/common.js";
+
+const POLL_MS = 30_000;
+const STALE_LOCK_MS = 5 * 60_000;
+let timer: NodeJS.Timeout | null = null;
+let running = false;
+
+type ScheduledPayload = {
+  scheduledId: string;
+  messageId: string;
+  senderUid: string;
+  recipientUid: string;
+  matchId: string;
+  content: string;
+};
+
+async function processDueMessages(now: number): Promise<{ count: number; degraded: boolean }> {
+  const db = getDB();
+  const current = new Date(now).toISOString();
+  const stale = new Date(now - STALE_LOCK_MS).toISOString();
+  const due = await db.prepare(`SELECT id,kind,payload_json,attempts,max_attempts FROM durable_jobs
+    WHERE kind='scheduled_message' AND ((status='queued' AND run_at<=?) OR (status='running' AND locked_at<=?))
+    ORDER BY run_at LIMIT 50`).bind(current, stale).all<{
+      id: string; kind: string; payload_json: string; attempts: number; max_attempts: number;
+    }>();
+  let count = 0, degraded = false;
+  for (const row of due.results || []) {
+    const attemptAt = new Date().toISOString();
+    const claimed = await db.prepare(`UPDATE durable_jobs SET status='running',attempts=attempts+1,locked_at=?,updated_at=?
+      WHERE id=? AND ((status='queued' AND run_at<=?) OR (status='running' AND locked_at<=?))`)
+      .bind(attemptAt, attemptAt, row.id, current, stale).run();
+    if (Number(claimed.meta?.changes ?? 0) !== 1) continue;
+    const payload = (() => { try { return JSON.parse(row.payload_json) as ScheduledPayload; } catch { return null; } })();
+    if (!payload?.scheduledId || !payload.messageId || !payload.senderUid || !payload.recipientUid || !payload.matchId || typeof payload.content !== "string") {
+      await db.prepare("UPDATE durable_jobs SET status='dead',last_error='invalid_payload',updated_at=? WHERE id=?").bind(nowIso(), row.id).run();
+      await db.prepare("UPDATE scheduled_messages SET status='failed' WHERE id=? AND status='scheduled'").bind(payload?.scheduledId || "").run();
+      degraded = true;
+      continue;
+    }
+    const latest = await db.prepare("SELECT status FROM scheduled_messages WHERE id=?").bind(payload.scheduledId).first<{ status: string }>();
+    if (!latest || latest.status !== "scheduled") {
+      await db.prepare("UPDATE durable_jobs SET status='dead',last_error='schedule_cancelled_or_missing',updated_at=? WHERE id=?").bind(nowIso(), row.id).run();
+      continue;
+    }
+    const outcome = await deliverScheduledMessage({
+      matchId: payload.matchId,
+      senderUid: payload.senderUid,
+      recipientUid: payload.recipientUid,
+      messageId: payload.messageId,
+      content: payload.content,
+    });
+    const finished = nowIso();
+    if (outcome === "delivered") {
+      await db.batch([
+        db.prepare("UPDATE durable_jobs SET status='done',locked_at=NULL,last_error='',updated_at=? WHERE id=?").bind(finished, row.id),
+        db.prepare("UPDATE scheduled_messages SET status='delivered',delivered_at=? WHERE id=? AND status='scheduled'").bind(finished, payload.scheduledId),
+      ]);
+      count++;
+      continue;
+    }
+    if (outcome === "rejected") {
+      await db.batch([
+        db.prepare("UPDATE durable_jobs SET status='dead',locked_at=NULL,last_error='conversation_no_longer_available',updated_at=? WHERE id=?").bind(finished, row.id),
+        db.prepare("UPDATE scheduled_messages SET status='failed' WHERE id=? AND status='scheduled'").bind(payload.scheduledId),
+      ]);
+      continue;
+    }
+    const attempts = Number(row.attempts || 0) + 1;
+    const dead = attempts >= Number(row.max_attempts || 8);
+    const backoff = Math.min(60 * 60_000, 5_000 * 2 ** Math.min(attempts, 9));
+    await db.prepare(`UPDATE durable_jobs SET status=?,run_at=?,locked_at=NULL,last_error='delivery_temporarily_unavailable',updated_at=? WHERE id=?`)
+      .bind(dead ? "dead" : "queued", new Date(now + backoff).toISOString(), finished, row.id).run();
+    if (dead) await db.prepare("UPDATE scheduled_messages SET status='failed' WHERE id=? AND status='scheduled'").bind(payload.scheduledId).run();
+    degraded = true;
+  }
+  return { count, degraded };
+}
+
+async function processMissedCheckins(now: number): Promise<{ count: number; degraded: boolean }> {
+  const db = getDB();
+  const dueBefore = new Date(now - 2 * 60 * 60_000).toISOString();
+  const stale = new Date(now - STALE_LOCK_MS).toISOString();
+  const rows = await db.prepare(`SELECT p.id,p.owner_uid,p.partner_uid,p.scheduled_at,p.venue_label,p.escalation_sent_at,p.escalation_claimed_at,p.escalation_attempts,c.name AS contact_name,c.email,
+      owner.full_name AS owner_name
+    FROM date_safety_plans p JOIN trusted_contacts c ON c.id=p.trusted_contact_id
+    LEFT JOIN profiles owner ON owner.uid=p.owner_uid
+    WHERE p.status='planned' AND p.trusted_contact_approved=1 AND c.revoked_at IS NULL AND c.accepted_at IS NOT NULL
+      AND p.scheduled_at<=? AND p.escalation_sent_at IS NULL AND p.escalation_attempts<8
+      AND (p.escalation_claimed_at IS NULL OR p.escalation_claimed_at<=?)
+    ORDER BY p.scheduled_at LIMIT 25`).bind(dueBefore, stale).all<{
+      id: string; owner_uid: string; partner_uid: string; scheduled_at: string; venue_label: string;
+      escalation_sent_at: string | null; escalation_claimed_at: string | null; escalation_attempts: number;
+      contact_name: string; email: string; owner_name: string | null;
+    }>();
+  let count = 0, degraded = false;
+  for (const row of rows.results || []) {
+    const claim = nowIso();
+    const updated = await db.prepare(`UPDATE date_safety_plans SET escalation_claimed_at=?,escalation_attempts=escalation_attempts+1,updated_at=?
+      WHERE id=? AND status='planned' AND trusted_contact_approved=1 AND escalation_sent_at IS NULL
+        AND (escalation_claimed_at IS NULL OR escalation_claimed_at<=?)`)
+      .bind(claim, claim, row.id, stale).run();
+    if (Number(updated.meta?.changes ?? 0) !== 1) continue;
+    const ownerName = row.owner_name || "A Meetzo member";
+    const sent = await sendTransactionalEmail({
+      to: row.email,
+      subject: "Missed date safety check-in",
+      heading: "A check-in is overdue",
+      paragraphs: [
+        `${ownerName} enabled this alert for a specific date plan and has not checked in yet.`,
+        `Planned date: ${new Date(row.scheduled_at).toLocaleString("en", { timeZone: "UTC", timeZoneName: "short" })}.`,
+        row.venue_label ? `Shared meeting place: ${row.venue_label}.` : "No meeting place was included in the shared plan.",
+        "Please contact them directly. If you believe there is immediate danger, contact local emergency services.",
+      ],
+    });
+    if (sent) {
+      await db.prepare("UPDATE date_safety_plans SET escalation_sent_at=?,escalation_claimed_at=NULL,updated_at=? WHERE id=? AND escalation_claimed_at=?")
+        .bind(nowIso(), nowIso(), row.id, claim).run();
+      count++;
+    } else {
+      const nextAttempt = row.escalation_attempts + 1;
+      const retryAt = nextAttempt >= 8 ? new Date(now + 365 * 24 * 60 * 60_000).toISOString() : new Date(now + Math.min(6 * 60 * 60_000, 30_000 * 2 ** Math.min(nextAttempt, 10))).toISOString();
+      await db.prepare("UPDATE date_safety_plans SET escalation_claimed_at=?,updated_at=? WHERE id=? AND escalation_claimed_at=?")
+        .bind(retryAt, nowIso(), row.id, claim).run();
+      degraded = true;
+    }
+  }
+  return { count, degraded };
+}
+
+export async function processEcosystemWorkers(now = Date.now()): Promise<{ processed: number; status: string }> {
+  const db = getDB();
+  const id = crypto.randomUUID(), started = new Date(now).toISOString();
+  await db.prepare("INSERT INTO ecosystem_job_runs(id,worker,started_at,status,processed,error_code) VALUES(?,'ecosystem',?,'running',0,'')")
+    .bind(id, started).run();
+  try {
+    const [messages, checkins, retention] = await Promise.all([processDueMessages(now), processMissedCheckins(now), purgeExpiredMessages(now)]);
+    const processed = messages.count + checkins.count + retention.count;
+    const status = messages.degraded || checkins.degraded || retention.degraded ? "degraded" : "ok";
+    await db.prepare("UPDATE ecosystem_job_runs SET finished_at=?,status=?,processed=? WHERE id=?")
+      .bind(nowIso(), status, processed, id).run();
+    return { processed, status };
+  } catch (error) {
+    const code = error instanceof Error ? error.name.slice(0, 80) : "unknown";
+    await db.prepare("UPDATE ecosystem_job_runs SET finished_at=?,status='failed',error_code=? WHERE id=?")
+      .bind(nowIso(), code, id).run().catch(() => {});
+    console.error("ecosystem worker sweep failed:", code);
+    return { processed: 0, status: "failed" };
+  }
+}
+
+export function startEcosystemWorkers(): void {
+  if (timer) return;
+  const run = () => {
+    if (running) return;
+    running = true;
+    void processEcosystemWorkers().finally(() => { running = false; });
+  };
+  run();
+  timer = setInterval(run, POLL_MS);
+  timer.unref?.();
+}
+
+export function stopEcosystemWorkers(): void {
+  if (timer) clearInterval(timer);
+  timer = null;
+  running = false;
+}

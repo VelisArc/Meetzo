@@ -173,7 +173,7 @@ export default function PurchasesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 pb-24">
+    <div className="mx-auto max-w-2xl px-4 py-6">
       {/* Header */}
       <div className="mb-6 flex items-start gap-3">
         <button type="button" onClick={() => router.back()} aria-label={tc("back")} className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition-colors hover:bg-gray-50">

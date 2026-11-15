@@ -22,7 +22,7 @@ for (const suffix of ["", "-wal", "-shm"]) {
 const db = new DatabaseSync(dbPath);
 // The migration runner creates its own bookkeeping table at boot; without it
 // the two statements in migrate.ts report a bogus "no such table".
-db.exec("CREATE TABLE IF NOT EXISTS _cf_migrations (name TEXT PRIMARY KEY)");
+db.exec("CREATE TABLE IF NOT EXISTS _cf_migrations (name TEXT PRIMARY KEY, applied_at TEXT DEFAULT (datetime('now')))");
 const migrationDir = path.join(ROOT, "meetzo-server/migrations");
 const migrations = fs.readdirSync(migrationDir).filter((f) => f.endsWith(".sql")).sort();
 for (const m of migrations) {

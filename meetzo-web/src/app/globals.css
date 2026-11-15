@@ -9,13 +9,14 @@
   /* Colors - Sophisticated Monochrome */
   --color-primary: #1A1A1A; /* Charcoal Foreground */
   --color-primary-muted: #6C6863; /* Warm Grey Muted Foreground */
+  --color-border: #e5e7eb;
   --color-surface: #FFFFFF; /* Pure White Background */
   --color-surface-muted: #F7F6F4; /* Soft Taupe Muted Background */
   --color-accent: #D4AF37; /* Metallic Gold Accent */
   --color-accent-foreground: #FFFFFF; /* Pure White */
   
   /* Typography */
-  --font-sans: "Inter", sans-serif;
+  --font-sans: "Inter", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   --font-serif: "Playfair Display", serif;
   
   /* Radii - Architectural Precision */
@@ -45,7 +46,7 @@
 
 @layer base {
   * {
-    border-color: var(--color-primary);
+    border-color: var(--color-border);
   }
   
   body {

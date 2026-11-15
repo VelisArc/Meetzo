@@ -1,12 +1,7 @@
 import { useAppStore } from "./store";
 import { track } from "./track";
 import {
-  generateKeyPair,
-  publicKeyFromPrivate,
-  encryptMessage,
-  decryptMessage,
-  storePrivateKey,
-  getStoredPrivateKey,
+  decryptLegacyMessage,
   getStoredPrivateKeys,
 } from "./crypto";
 import { isPremiumActive } from "./plans";
@@ -19,7 +14,7 @@ import type { Match, Like, SwipeAction } from "@/types";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, "");
 
-async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
+export async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
   const method = (init.method || "GET").toUpperCase();
   const maxNetworkRetries = ["GET", "HEAD", "PUT", "DELETE"].includes(method) ? retries : 0;
 
@@ -263,6 +258,22 @@ export async function updateProfile(uid: string, updates: Partial<UserProfile>):
     // ignore malformed error body
   }
   throw new Error(message);
+}
+
+export async function registerPushDevice(kind: "web" | "fcm", token: string, platform: "web" | "android" | "ios"): Promise<void> {
+  const response = await apiFetch("/api/push/devices", {
+    method: "POST",
+    body: JSON.stringify({ kind, token, platform }),
+  });
+  if (!response.ok) throw new Error(`Push device registration failed (${response.status})`);
+}
+
+export async function unregisterPushDevice(kind: "web" | "fcm", token: string): Promise<void> {
+  const response = await apiFetch("/api/push/devices", {
+    method: "DELETE",
+    body: JSON.stringify({ kind, token }),
+  });
+  if (!response.ok) throw new Error(`Push device removal failed (${response.status})`);
 }
 
 export function subscribeToProfile(uid: string, callback: (profile: UserProfile | null) => void) {
@@ -1579,243 +1590,57 @@ export async function submitAppeal(input: { reason: string; details: string }): 
 }
 
 // ---------------------------------------------------------------------------
-// End-to-end encryption (1:1 chat)
+// Plaintext chat with one-time legacy history recovery
 // ---------------------------------------------------------------------------
-// Every account owns an RSA-OAEP key pair. Only the public half is published
-// to the profile; the private half stays in this browser/WebView. Each message
-// uses a fresh AES-GCM-256 key, wrapped for the recipient and for the sender
-// so the sender can re-read their own history on this device.
 
-const E2EE_PUBLIC_KEY_PREFIX = "meetzo_public_key";
+const LEGACY_CHAT_UNAVAILABLE = "Earlier message is unavailable on this device.";
 
-// Each device keeps its own private key and publishes the public half. A
-// profile therefore advertises a JSON array of device keys (legacy rows hold
-// a single base64 key). Messages wrap their AES key for every published
-// device on both sides, so web + native and reinstalled clients can keep
-// reading each other's history instead of showing a locked placeholder.
-const E2EE_MAX_DEVICE_KEYS = 4;
-export const ENCRYPTED_MESSAGE_PLACEHOLDER = "🔒 Encrypted message";
-
-interface EncryptedEnvelope {
+interface LegacyEncryptedEnvelope {
   e2ee: 1;
   c: string;
   k: string | string[] | { keys?: string[]; r?: string; s?: string };
   iv: string;
 }
 
-function parsePublicKeys(value?: string | null): string[] {
-  if (!value) return [];
+export interface DecodedChatContent {
+  content: string;
+  legacyEncrypted: boolean;
+  recovered: boolean;
+}
+
+function isLegacyEncryptedContent(raw: string): boolean {
+  if (!raw || raw.charCodeAt(0) !== 123) return false;
   try {
-    const parsed = JSON.parse(value) as unknown;
-    if (Array.isArray(parsed)) {
-      return parsed.filter((v): v is string => typeof v === "string" && v.length > 0);
-    }
-    if (parsed && typeof parsed === "object") {
-      const keys = (parsed as { keys?: unknown }).keys;
-      if (Array.isArray(keys)) {
-        return keys.filter((v): v is string => typeof v === "string" && v.length > 0);
-      }
-    }
-  } catch {
-    // Legacy single-key value: base64 never parses as JSON.
-  }
-  return [value];
-}
-
-function mergePublicKeys(lists: Array<Array<string | null | undefined> | string | null | undefined>): string[] {
-  const keys: string[] = [];
-  for (const list of lists) {
-    const items = Array.isArray(list) ? list : [list];
-    for (const key of items) {
-      if (typeof key === "string" && key.length > 0 && !keys.includes(key)) keys.push(key);
-    }
-  }
-  return keys.slice(-E2EE_MAX_DEVICE_KEYS);
-}
-
-function serializePublicKeys(keys: string[]): string {
-  return keys.length === 1 ? keys[0] : JSON.stringify(keys);
-}
-
-function e2eePublicKeyName(uid: string): string {
-  return `${E2EE_PUBLIC_KEY_PREFIX}_${uid}`;
-}
-
-export function getStoredPublicKey(uid?: string): string | null {
-  if (typeof window === "undefined" || !uid) return null;
-  try {
-    return localStorage.getItem(e2eePublicKeyName(uid));
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Ensures this device has a key pair and that the profile advertises its
- * public half alongside other signed-in devices. Safe to call on every login.
- */
-const keySetupTasks = new Map<string, Promise<void>>();
-export function ensureE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
-  const pending = keySetupTasks.get(uid);
-  if (pending) return pending;
-  const task = setupE2EEKeys(uid, serverPublicKey).finally(() => keySetupTasks.delete(uid));
-  keySetupTasks.set(uid, task);
-  return task;
-}
-async function setupE2EEKeys(uid: string, serverPublicKey?: string | null): Promise<void> {
-  if (typeof window === "undefined" || !uid) return;
-  try {
-    let existingPrivate = getStoredPrivateKey(uid);
-    let existingPublic = getStoredPublicKey(uid);
-    // Migrate only a legacy key proven to belong to this profile.
-    if (!existingPrivate) {
-      const legacy = getStoredPrivateKey();
-      if (legacy) {
-        const legacyPublic = await publicKeyFromPrivate(legacy);
-        const profile = await getProfile(uid, true);
-        if (parsePublicKeys(profile?.publicKey ?? serverPublicKey).includes(legacyPublic)) {
-          storePrivateKey(legacy, uid);
-          existingPrivate = legacy;
-        }
-      }
-    }
-    if (existingPrivate) {
-      const recoveredPublic = await publicKeyFromPrivate(existingPrivate);
-      if (existingPublic !== recoveredPublic) {
-        existingPublic = recoveredPublic;
-        localStorage.setItem(e2eePublicKeyName(uid), recoveredPublic);
-      }
-    }
-    if (existingPrivate && existingPublic) {
-      let serverKeys = parsePublicKeys(serverPublicKey ?? profileCache.get(uid)?.publicKey);
-      if (!serverKeys.includes(existingPublic)) {
-        // Re-read right before writing so two devices registering at the same
-        // time do not clobber each other's key.
-        try {
-          const fresh = await getProfile(uid, true);
-          serverKeys = parsePublicKeys(fresh?.publicKey);
-        } catch {
-          // Keep the list seen at login.
-        }
-        if (!serverKeys.includes(existingPublic)) {
-          await updateProfile(uid, {
-            publicKey: serializePublicKeys(mergePublicKeys([serverKeys, existingPublic])),
-          });
-        }
-      }
-      return;
-    }
-    const keyPair = await generateKeyPair();
-    storePrivateKey(keyPair.privateKey, uid);
-    try {
-      localStorage.setItem(e2eePublicKeyName(uid), keyPair.publicKey);
-    } catch {
-      return;
-    }
-    let serverKeys = parsePublicKeys(serverPublicKey ?? profileCache.get(uid)?.publicKey);
-    try {
-      const fresh = await getProfile(uid, true);
-      if (fresh) serverKeys = parsePublicKeys(fresh.publicKey);
-    } catch {
-      // Fall back to the value passed by the caller.
-    }
-    await updateProfile(uid, {
-      publicKey: serializePublicKeys(mergePublicKeys([serverKeys, keyPair.publicKey])),
-    });
-  } catch (err) {
-    console.warn("[e2ee] key setup failed:", err instanceof Error ? err.message : err);
-  }
-}
-
-export function isEncryptedContent(raw?: string | null): boolean {
-  if (!raw || raw.charCodeAt(0) !== 123 /* { */) return false;
-  try {
-    const parsed = JSON.parse(raw) as Partial<EncryptedEnvelope>;
-    return parsed?.e2ee === 1
-      && typeof parsed.c === "string"
-      && typeof parsed.iv === "string"
-      && parsed.k !== undefined
-      && parsed.k !== null;
+    const value = JSON.parse(raw) as Partial<LegacyEncryptedEnvelope>;
+    return value.e2ee === 1 && typeof value.c === "string" && typeof value.k !== "undefined" && typeof value.iv === "string";
   } catch {
     return false;
   }
 }
 
-/** Encrypts a plaintext/structured chat payload for one partner. */
-export async function encryptMessageContent(
-  plaintext: string,
-  partnerPublicKey: string | null | undefined,
-  uid: string
-): Promise<string> {
-  if (!partnerPublicKey || !uid) throw new Error("Secure messaging is unavailable. Reopen this conversation and try again.");
-  if (isEncryptedContent(plaintext)) return plaintext;
+/** Opens old ciphertext silently for display and one-time migration only. */
+export async function decodeLegacyMessageContent(raw: string, uid: string): Promise<DecodedChatContent> {
+  if (!isLegacyEncryptedContent(raw)) return { content: raw, legacyEncrypted: false, recovered: true };
   try {
-    const recipientKeys = parsePublicKeys(partnerPublicKey);
-    if (recipientKeys.length === 0) throw new Error("The recipient has no valid encryption key.");
-    await ensureE2EEKeys(uid);
-    const localPublicKey = getStoredPublicKey(uid);
-    if (!localPublicKey || !getStoredPrivateKey(uid)) throw new Error("Device encryption key is unavailable.");
-    const ownKeys = mergePublicKeys([
-      parsePublicKeys(profileCache.get(uid)?.publicKey),
-      getStoredPublicKey(uid),
-    ]);
-    const { encryptedContent, encryptedKey, iv } = await encryptMessage(
-      plaintext,
-      recipientKeys,
-      ownKeys.length ? ownKeys : undefined
-    );
-    const envelope: EncryptedEnvelope = { e2ee: 1, c: encryptedContent, k: encryptedKey, iv };
-    return JSON.stringify(envelope);
-  } catch {
-    // Fail closed: never send private chat content without encryption.
-    throw new Error("Message encryption failed. Your message was not sent. Please try again.");
-  }
-}
-
-/** Decrypts a stored message; legacy plaintext rows pass through unchanged. */
-export async function decryptMessageContent(raw: string, uid: string): Promise<string> {
-  if (!isEncryptedContent(raw)) return raw;
-  try {
-    const envelope = JSON.parse(raw) as EncryptedEnvelope;
-    if (!getStoredPrivateKey(uid)) await ensureE2EEKeys(uid);
-    const wrapped = typeof envelope.k === "string" ? envelope.k : JSON.stringify(envelope.k);
+    const envelope = JSON.parse(raw) as LegacyEncryptedEnvelope;
+    const encryptedKey = typeof envelope.k === "string" ? envelope.k : JSON.stringify(envelope.k);
     for (const privateKey of getStoredPrivateKeys(uid)) {
-      try { return await decryptMessage(envelope.c, wrapped, envelope.iv, privateKey); }
-      catch { /* Try a key retained before backup restoration. */ }
+      try {
+        const content = await decryptLegacyMessage(envelope.c, encryptedKey, envelope.iv, privateKey);
+        if (content.length > 20_000) continue;
+        return { content, legacyEncrypted: true, recovered: true };
+      } catch { /* try the next legacy key retained on this device */ }
     }
-    return ENCRYPTED_MESSAGE_PLACEHOLDER;
-  } catch {
-    return ENCRYPTED_MESSAGE_PLACEHOLDER;
-  }
+  } catch { /* report an unavailable older message without exposing ciphertext */ }
+  return { content: LEGACY_CHAT_UNAVAILABLE, legacyEncrypted: true, recovered: false };
 }
 
-// ---------------------------------------------------------------------------
-// Chat-key backup transport.
-//
-// The blob is produced and opened by src/lib/keyBackup.ts with a key derived
-// from the account password; nothing here can read it, and the API rejects
-// anything that is not a well-formed envelope.
-// ---------------------------------------------------------------------------
-
+/** Read-only endpoint used solely to recover ciphertext from old app versions. */
 export async function getKeyBackup(): Promise<import("./keyBackup").KeyBackupEnvelope | null> {
   const res = await apiFetch("/api/profile/e2ee-key-backup");
   if (!res.ok) return null;
   const data = (await res.json().catch(() => null)) as { backup?: import("./keyBackup").KeyBackupEnvelope | null } | null;
   return data?.backup ?? null;
-}
-
-export async function putKeyBackup(backup: import("./keyBackup").KeyBackupEnvelope): Promise<boolean> {
-  const res = await apiFetch("/api/profile/e2ee-key-backup", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(backup),
-  });
-  return res.ok;
-}
-
-export async function deleteKeyBackup(): Promise<boolean> {
-  const res = await apiFetch("/api/profile/e2ee-key-backup", { method: "DELETE" });
-  return res.ok;
 }
 
 // ---------------------------------------------------------------------------
@@ -1857,39 +1682,4 @@ export async function validateCoupon(code: string, planId: string): Promise<{ va
   });
   if (!res.ok) return { valid: false, error: "Validation failed" };
   return res.json() as Promise<{ valid: boolean; discountPercent?: number; error?: string }>;
-}
-
-// ---------------------------------------------------------------------------
-// Push Notifications
-// ---------------------------------------------------------------------------
-
-export async function registerForPushNotifications(_uid: string): Promise<void> {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
-
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY || "") as unknown as BufferSource,
-    });
-
-    await apiFetch("/api/profile", {
-      method: "POST",
-      body: JSON.stringify({ pushSubscription: JSON.stringify(subscription) }),
-    });
-  } catch {
-    // Ignore - push is optional
-  }
-}
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = window.atob(base64);
-  const buffer = new ArrayBuffer(rawData.length);
-  const outputArray = new Uint8Array(buffer);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
 }

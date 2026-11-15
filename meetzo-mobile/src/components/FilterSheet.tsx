@@ -279,7 +279,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
   // Two exclusive location modes: Nearby (my country or my GPS location) or
   // Global (worldwide, optionally targeting countries).
   const locationMode: "nearby" | "global" = local.anywhere ? "global" : "nearby";
-  const nearbyMode: "country" | "location" = local.country ? "country" : "location";
+  const nearbyMode = local.locationTarget;
   const userCountry = profile?.country || "India";
   const activeCount = countActiveFilters(local);
 
@@ -292,7 +292,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
       update({ anywhere: true, country: "" });
       return;
     }
-    update({ anywhere: false, country: "" });
+      update({ anywhere: false, locationTarget: "country", country: userCountry });
   };
 
   const lookingLabel = profile?.lookingFor === "woman" ? t("women") : profile?.lookingFor === "man" ? t("men") : t("everyone");
@@ -316,7 +316,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 32, stiffness: 320 }}
-            className="relative flex max-h-[92vh] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[28px] bg-surface shadow-2xl sm:max-h-[85vh] sm:rounded-[24px]"
+            className="relative flex max-h-[92dvh] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[28px] bg-surface shadow-2xl sm:max-h-[85vh] sm:rounded-[24px]"
             role="dialog"
             aria-modal="true"
             aria-label={t("preferences")}
@@ -345,7 +345,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
             </div>
 
             {/* Body — one flat column, hairlines only */}
-            <div className="flex-1 divide-y divide-black/[0.06] overflow-y-auto">
+            <div className="min-h-0 flex-1 divide-y divide-black/[0.06] overflow-y-auto overscroll-contain pb-4">
               {/* Who you see — the profile owns these two decisions */}
               <button
                 type="button"
@@ -390,7 +390,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
                     <div className="mt-3 flex gap-2">
                       <button
                         type="button"
-                        onClick={() => update({ country: "", anywhere: false })}
+                        onClick={() => update({ country: "", locationTarget: "location", anywhere: false })}
                         aria-pressed={nearbyMode === "location"}
                         className={`flex-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${nearbyMode === "location" ? "border-primary/60 bg-primary/[0.03]" : "border-black/10"}`}
                       >
@@ -399,7 +399,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
                       </button>
                       <button
                         type="button"
-                        onClick={() => update({ country: userCountry, anywhere: false })}
+                        onClick={() => update({ country: userCountry, locationTarget: "country", anywhere: false })}
                         aria-pressed={nearbyMode === "country"}
                         className={`flex-1 rounded-xl border px-3 py-2.5 text-left transition-colors ${nearbyMode === "country" ? "border-primary/60 bg-primary/[0.03]" : "border-black/10"}`}
                       >
@@ -534,6 +534,7 @@ export default function FilterSheet({ isOpen, onClose, filters, onApply }: Filte
 
               {/* Preferences */}
               <section className="px-5 py-2">
+                <p className="mb-2 rounded-xl bg-primary/5 px-3 py-2 text-[11px] leading-relaxed text-primary-muted">Use these as deal-breakers: each selected category is required. Multiple choices in one category are alternatives. Clear a choice whenever your priorities change.</p>
                 {PREFERENCE_GROUPS.map((group) => {
                   const selected = group.tags.filter((tag) => (local.preferences || []).includes(tag.value));
                   return (

@@ -1,3 +1,48 @@
+# Changelog
+
+All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
+
+## Unreleased
+
+- Fix the mobile tab-bar overlap at its root: scrollable page roots no longer shrink to the viewport inside the shell, so the reserved bottom space now follows the full document instead of being laid out above overflowing content.
+- Route Settings legal entries to the in-app policy pages, share one localized legal footer across terms, privacy, safety, cookies, guidelines, deletion, refund, support and child-safety, and remove the duplicated terms/privacy implementations.
+- Update the profile coach intro upload/remove flow without a full page reload, prevent duplicate verification requests, and give the privacy control center an explicit load-failure retry instead of showing fallback defaults.
+- Localize the support center, privacy control center, profile coach and circles/events screens across all 20 mobile locales, including ticket states, errors, status labels, speed-dating rounds and calendar entries.
+- Point event check-in QR codes at the public website instead of the Capacitor WebView origin, resume check-in/support/privacy/events after sign-in, and use the shared primary/surface design tokens on check-in and trusted-contact screens.
+- Cap the mobile static-export Node heap at 2 GB so an 8 GB Windows machine finishes the 551-page build instead of exhausting native memory.
+- Serve the Open Graph and Twitter cards as checked-in PNGs instead of rendering them through libvips during export, which could fail the build with `svgload_buffer: SVG rendering failed`.
+- Register Web Push and FCM targets per installation so a new login no longer replaces notifications on another device; revoke only the current installation on sign-out and remove stale targets after provider failures.
+- Validate browser push endpoints against supported push providers to prevent authenticated users from turning the delivery service into an arbitrary HTTPS request proxy.
+- Fix the date plans "share with trusted contact" route being unreachable: the generic `POST /api/safety/date-plans/:id/:action` handler registered before the specific `/api/safety/date-plans/:id/share-contact` route and swallowed it, so every share attempt answered "Invalid action". Specific routes now register first, and the API parity audit fails the build when a route can never be reached.
+- Port the localized circles/events hub, privacy control center, support center, profile coach, event check-in and trusted-contact accept screens to the web app, and bring their prose into all 20 web locales. The web check-in page now resumes after sign-in (previously it dropped the member on the home page), shares load-failure retries and the localized event/speed-dating text with mobile, and ships the same plaintext design tokens as the mobile app.
+
+## 2.31.1 — Mobile scroll clearance and auth cleanup (2026-11-14)
+- Add a non-shrinking scroll-end spacer so legal, safety, profile-coach, privacy, support, and other mobile pages can scroll final content above the fixed tab bar.
+- Use container-relative minimum heights on scrollable legal and utility pages instead of forcing a full-screen child inside a shorter scroll viewport.
+- Remove the unused Capacitor Firebase Authentication bridge that emitted startup `getIdToken` errors; keep Google Credential Manager dependencies explicit and the Google Cloud sign-in flow unchanged.
+- Android version code 60; iOS build 20.
+
+## 2.31.0 — Discovery, scroll and notifications (2026-11-14)
+- Default discovery to the member's country and keep GPS radius as a selectable filter.
+- Add one daily, concurrency-safe match-request email per recipient.
+- Reserve scroll space for bottom navigation and fixed profile actions; show actionable date safety errors.
+- Add the matching API schema and routes required by the updated clients.
+
+## 2.30.0 — UI reliability and release alignment (2026-11-14)
+- Use consistent, low-contrast borders and platform emoji fonts across web and mobile.
+- Fix support and community load failures that incorrectly appeared as empty lists; add per-resource retry actions.
+- Add safe-area breathing room below mobile pages so fixed navigation does not cover the final content.
+- Keep direct chats plaintext and remove false end-to-end-encryption claims from the current app interface.
+- Android version code 58; iOS build 18.
+
+## 2.29.0 — Full ecosystem expansion (2026-11-14)
+- Add Circles, local events, waitlists, event chat, QR check-in, post-event matching, and scheduled speed-dating rounds.
+- Add compatibility explanations and feedback, profile coaching, profile detail review, and voice/video introductions.
+- Add privacy controls, trusted-contact date-safety escalation, support tickets, and human-reviewed trust and appeal queues.
+- Add staged feature flags, experiment assignments and privacy-conscious metrics, retryable background jobs, and reliability operations.
+- Keep chats plaintext and user-controlled; add scheduled messages, optional translation/transcription providers, and expiry-based deletion.
+- Android version code 57; iOS build 17.
+
 ## 2.27.3 — Android Google Cloud browser OAuth (2026-11-14)
 - Replaced Android's signing-certificate-bound native OAuth prompt with the existing Google Cloud Web OAuth flow in the system browser.
 - Added a short-lived, one-use, PKCE-bound backend handoff through the Android app URI scheme, so the app receives its own Meetzo session without Firebase Authentication or a Google Cloud Android SHA registration.
@@ -17,9 +62,34 @@
 - Reflow Matches filters and decrypt conversation previews locally.
 - Require configured release signing; Android version code 47, target SDK 36.
 
-# Changelog
+## 2.28.0 — Reliable chat delivery and date safety (2026-11-14)
+- Persist unacknowledged outgoing chat locally and replay it after reconnect using server-side message-ID idempotency; only acknowledge after the database commit.
+- Add private date plans with expiring, revocable trusted-contact links, check-in/cancel actions, and server-scheduled safety reminders.
+- Align privacy and FAQ copy with plaintext chat storage, clear pending chat data on account deletion, and keep Google sign-in ownership explicit in backend documentation.
+- Android version code 56; iOS build 16.
 
-All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
+## 2.27.9 — Plaintext chat and auth ownership guard (2026-11-14)
+- Send and store new chat messages and edits as plaintext application content over HTTPS; add a canonical `messages.content` column and retain a plaintext legacy-column mirror for rollout compatibility.
+- Migrate recoverable old messages authored by the signed-in sender; keep old key recovery read-only and remove encryption indicators from chat and product copy.
+- Lock Android Google sign-in to Credential Manager → Google ID token → Google JWKS verification → Meetzo session, with a CI contract guard against Firebase Auth substitution.
+- Android version code 55.
+
+## 2.27.8 — Align native Google OAuth registration (2026-11-14)
+- Reuse the existing Google Web OAuth client generated for the Android package/SHA registration, avoiding duplicate Android OAuth client creation.
+- Verify Google-issued ID tokens against the matching Google audience through Meetzo's API; Firebase Authentication remains outside Google sign-in.
+- Surface safe Credential Manager failure categories in Android logs for actionable diagnosis.
+
+## 2.27.7 — Explicit Google sign-in chooser (2026-11-14)
+- Replace the saved-credential sheet request with Google's explicit Sign in with Google Credential Manager option for the app's Continue with Google button.
+
+## 2.27.5 — Native Google account sign-in (2026-11-14)
+- Replace Android's browser OAuth redirect with a native Google Credential Manager account chooser; send the Google-issued ID token to the API for Google JWKS verification without creating a Firebase Authentication session.
+
+## 2.27.6 — Google Cloud audience alignment (2026-11-14)
+- Configure native Google Credential Manager with the server's Google Cloud web OAuth client ID so the API's configured audience matches the app token.
+
+## 2.27.4 — Android Google OAuth app handoff (2026-11-14)
+- Register the Android app-link callback while signed out so the Google Cloud browser OAuth flow can return to the app and exchange its one-time handoff code.
 
 ## [Unreleased]
 

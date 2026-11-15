@@ -12,6 +12,7 @@ import {
 } from "@/lib/database";
 
 import { clearPendingProfile } from "@/lib/profileBackup";
+import { clearPendingChatDeliveries } from "@/lib/chatOutbox";
 import { disconnectSocket } from "@/lib/socket";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
@@ -22,7 +23,7 @@ import { setDistanceUnit, useDistanceUnit, type DistanceUnit } from "@/lib/dista
 import type { NotificationPreferences, NotificationQuietHours } from "@/types/profile";
 import { saveLocale } from "@/lib/localePref";
 import {
-  X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
+  X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff, CalendarCheck, Sparkles,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
   Heart, Star, HelpCircle, Scale, FileText, Cookie,
   RotateCcw, Flag, UserX, Eye, Download, Send, Globe, Compass, SlidersHorizontal, Database, Receipt,
@@ -465,6 +466,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
 
       // Clean local state and redirect to auth
       clearPendingProfile(user.uid);
+      await clearPendingChatDeliveries(user.uid).catch(() => {});
       disconnectSocket();
       await signOut();
       router.push("/auth");
@@ -560,6 +562,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <SectionTitle icon={User}>{t("account")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
               <RowLink icon={User} label={t("editProfile")} desc={profile?.fullName || ""} onClick={() => { onClose(); router.push("/profile"); }} />
+              <RowLink icon={Sparkles} label="Profile coach" desc="Authenticity, profile completeness and intro media" onClick={() => { onClose(); router.push("/profile/coach"); }} />
               <RowLink
                 icon={ShieldCheck}
                 label={t("verification")}
@@ -686,6 +689,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={EyeOff}>{t("privacy")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink icon={EyeOff} label="Privacy Control Center" desc="Discovery, location, message retention and devices" onClick={() => { onClose(); router.push("/privacy/controls"); }} />
               <div className="flex items-center justify-between py-3 border-b border-primary/5">
                 <div className="min-w-0 pr-3">
                   <h4 className="text-xs font-semibold text-primary">{t("onlineStatus")}</h4>
@@ -824,6 +828,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={HelpCircle}>{t("helpLegal")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink icon={CalendarCheck} label="Circles & events" desc="Find local meetups and interest communities" onClick={() => { onClose(); router.push("/events"); }} />
+              <RowLink icon={HelpCircle} label="Support center" desc="Create a ticket and track replies" onClick={() => { onClose(); router.push("/support"); }} />
               <RowLink
                 icon={Download}
                 label={`${tc("pwaInstall")} Meetzo`}

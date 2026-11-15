@@ -603,6 +603,7 @@ export default function AdminPage() {
             >
               <span className="hidden sm:inline">Refresh</span>
             </Btn>
+            {role && <Btn size="sm" variant="secondary" onClick={() => router.push("/admin/ecosystem")}>Ops</Btn>}
             <Btn size="sm" variant="ghost" onClick={exit} icon={<LogOut size={13} />} title="Exit console">
               <span className="hidden md:inline">Exit</span>
             </Btn>

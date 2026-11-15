@@ -55,7 +55,7 @@ function uidTables(): Map<string, string[]> {
         .map((line) => line.trim())
         .filter((line) => line && !line.startsWith("--"));
       const uidCols = cols
-        .filter((line) => /^(uid|from_uid|to_uid|user_id|actor_uid|viewer_uid|target_uid|swiper_uid|reported_uid|reporter_uid|referrer_uid|referred_uid|blocker_uid|blocked_uid|sender_uid|recipient_uid|by_uid)\b/i.test(line))
+        .filter((line) => /^(uid|from_uid|to_uid|user_id|actor_uid|viewer_uid|target_uid|swiper_uid|reported_uid|reporter_uid|referrer_uid|referred_uid|blocker_uid|blocked_uid|sender_uid|recipient_uid|by_uid|owner_uid|host_uid|author_uid)\b/i.test(line))
         .map((line) => line.split(/\s+/)[0]);
       if (uidCols.length) tables.set(name, uidCols);
     }
@@ -72,10 +72,26 @@ function deletionBody(): string {
   return api.slice(start, end > 0 ? end : undefined);
 }
 
+function internalDeletionBody(): string {
+  const internal = fs.readFileSync(path.join(ROOT, "src", "server", "internal.ts"), "utf8");
+  const start = internal.indexOf("export async function handleInternalAccountDelete");
+  assert.ok(start > 0, "handleInternalAccountDelete not found");
+  const end = internal.indexOf("export function registerInternalRoutes", start);
+  return internal.slice(start, end > 0 ? end : undefined);
+}
+
 const body = deletionBody();
 const deleted = new Set([...body.matchAll(/DELETE FROM (\w+)/g)].map((m) => m[1]));
 const detached = new Set(
-  [...body.matchAll(/UPDATE (\w+) SET uid = \? WHERE uid = \?/g)].map((m) => m[1]),
+  [...body.matchAll(/UPDATE (\w+) SET (\w+) = \? WHERE \2 = \?/g)].map((m) => m[1]),
+);
+
+const internalBody = internalDeletionBody();
+const internalDeleted = new Set(
+  [...internalBody.matchAll(/DELETE FROM (\w+)/g)].map((m) => m[1]),
+);
+const internalDetached = new Set(
+  [...internalBody.matchAll(/UPDATE (\w+) SET (\w+) = \? WHERE \2 = \?/g)].map((m) => m[1]),
 );
 
 let passed = 0;
@@ -102,11 +118,27 @@ for (const [table, cols] of [...tables.entries()].sort()) {
   uncovered.push(`${table} (${cols.join(", ")})`);
 }
 
+const internalUncovered: string[] = [];
+for (const [table, cols] of [...tables.entries()].sort()) {
+  if (KEPT_ON_PURPOSE.has(table)) continue;
+  if (TELEGRAM_ID_TABLES.has(table)) continue;
+  if (internalDeleted.has(table) || internalDetached.has(table)) continue;
+  internalUncovered.push(`${table} (${cols.join(", ")})`);
+}
+
 check("every table that holds a uid is deleted or detached on account deletion", () => {
   assert.deepEqual(
     uncovered,
     [],
     `these tables keep the uid of a deleted account: ${uncovered.join(", ")}`,
+  );
+});
+
+check("the internal purge route covers the same tables", () => {
+  assert.deepEqual(
+    internalUncovered,
+    [],
+    `the internal purge keeps the uid of a deleted account: ${internalUncovered.join(", ")}`,
   );
 });
 

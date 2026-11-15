@@ -28,9 +28,9 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
    - ALWAYS use `getApiUrl(path)` from `@/lib/api` for any `/api/...` route so that the request resolves to `https://api.meetzo.online/api/...` or `NEXT_PUBLIC_API_URL`.
 
 2. **Authentication Flow on Native:**
-   - Android Google sign-in uses the system browser and the existing Google Cloud Web OAuth client, then returns through Meetzo's registered Android URI scheme and exchanges a one-time handoff code for the backend session.
-   - Do not require a Google Cloud Android OAuth client/signing SHA for this flow, and never call FirebaseAuthentication for Google sign-in.
-   - Do not open Google OAuth inside the Android WebView (causes 403 `disallowed_useragent`).
+   - Android Google sign-in uses the native Credential Manager chooser in `GoogleCloudAuthPlugin`, then posts Google's ID token to `/api/auth/google/native` for Google-JWKS verification and a Meetzo session.
+   - Firebase may provide the web client ID resource, but Firebase Authentication must never create the Google login session or issue the token sent to Meetzo.
+   - The web app's Google Cloud OAuth redirect is separate. `tools/auth-contract.cjs` guards the native flow in CI.
 
 3. **GPS Location Status:**
    - Always check both permissions and hardware status via `getAccuratePosition` in `@/lib/geo`.
@@ -62,4 +62,9 @@ As an AI Coding Assistant working on this codebase, you **MUST** strictly adhere
 4. Internal routes require `INTERNAL_SECRET` via the `x-internal-secret` header.
 
 ## Authentication ownership
-Google sign-in uses Google Cloud OAuth and the Meetzo backend owns account sessions. Android uses the system browser with the GCP Web OAuth client and a short-lived one-time handoff; it does not use Firebase Authentication or require a GCP Android OAuth fingerprint. Firebase verification and other Firebase features are separate from account authentication.
+Google sign-in always uses Google-issued credentials and Meetzo-owned sessions. The web app uses the Google Cloud OAuth redirect. Android uses Google Credential Manager through `GoogleCloudAuthPlugin`, sends Google's ID token to `POST /api/auth/google/native`, and the backend validates it against Google's JWKS before creating a Meetzo session.
+
+Firebase may provide the Google web-client ID resource through `google-services.json`, and Firebase may remain in separately approved verification features. **Firebase Authentication is never the Google login provider**: do not call `FirebaseAuthentication.signInWithGoogle`, create a Firebase user session, or replace Google's ID token with a Firebase ID token. The Android native login contract is enforced by `tools/auth-contract.cjs` in local audit and CI; update the contract and guard together only when the user intentionally changes authentication ownership.
+
+## Chat content policy
+New chat content, edits, media payloads and previews use plaintext application data carried over HTTPS. Do not add message encryption, device chat keys, key publication, or key-backup uploads. A narrowly scoped read-only legacy decoder may recover old ciphertext so the original sender can migrate their own history; it must not be used for new messages or shown as a lock/decryption feature. Keep the `content` database column canonical and mirror plaintext to `encrypted_content` only for rollback compatibility until the old-client rollout is retired. `tools/chat-contract.cjs` guards local outbox-before-send and server database-before-delivery ordering.

@@ -7,11 +7,13 @@ import {
   X, MapPin, Briefcase, CheckCircle, Heart, Star, MessageCircle,
   ChevronLeft, ChevronRight, Crown, GraduationCap, Flag, Loader2,
   Ruler, Wine, Cigarette, Dumbbell, Moon, Baby, Vote, Church, Globe,
-  Sparkles, Languages as LanguagesIcon, Calendar, Ban, Share2, Check,
+  Sparkles, Languages as LanguagesIcon, Calendar, Ban, Share2, Check, ThumbsDown, ThumbsUp,
 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
-import { submitReport, recordProfileView, blockUser, unblockUser, getBlockedUsers, getLikeState } from "@/lib/database";
+import { apiFetch, submitReport, recordProfileView, blockUser, unblockUser, getBlockedUsers, getLikeState } from "@/lib/database";
+import { recordProductMetric } from "@/lib/productMetrics";
 import { useAppStore } from "@/lib/store";
+import { useHardwareBack } from "@/lib/hardwareBack";
 import { labelKey } from "@/lib/labelKeys";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
 import ProfileImage from "@/components/ProfileImage";
@@ -67,10 +69,13 @@ export default function ProfileDetailSheet({
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [likeState, setLikeState] = useState<{ iLiked: boolean; likedMe: boolean } | null>(null);
+  const [compatibilityFeedback, setCompatibilityFeedback] = useState<"useful" | "not_useful" | null>(null);
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const startY = useRef(0);
   const currentY = useRef(0);
   const { profile: myProfile } = useAppStore();
+  useHardwareBack(isOpen, onClose);
   const locale = useLocale();
   const td = useTranslations("profileDetail");
   const tl = useTranslations("labels");
@@ -81,7 +86,7 @@ export default function ProfileDetailSheet({
   const handleShareProfile = async () => {
     if (!profile) return;
     const shareOrigin = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/$/, "");
-    // The shared deck opens in the sharer's language rather than always /en.
+    // The shared web deck opens in the current language, not always /en.
     const shareUrl = `${shareOrigin}/${locale}?profile=${encodeURIComponent(profile.uid)}`;
     const shareData = {
       title: td("shareTitle", { name: profile.fullName }),
@@ -108,25 +113,43 @@ export default function ProfileDetailSheet({
     ? profile.interests.filter((i) => myProfile.interests.includes(i))
     : [];
 
-  const zodiacCompat = (myProfile?.zodiac && profile?.zodiac) ? (() => {
-    const same = myProfile.zodiac === profile.zodiac;
-    const elements: Record<string, string> = {
-      aries: "fire", leo: "fire", sagittarius: "fire",
-      taurus: "earth", virgo: "earth", capricorn: "earth",
-      gemini: "air", libra: "air", aquarius: "air",
-      cancer: "water", scorpio: "water", pisces: "water",
-    };
-    const sameElement = elements[myProfile.zodiac] === elements[profile.zodiac];
-    if (same) return { score: "96%", level: "Soulmate Energy ✨" };
-    if (sameElement) return { score: "90%", level: "High Harmony 🔥" };
-    return { score: "82%", level: "Good Chemistry 💫" };
-  })() : null;
-
   useEffect(() => {
     if (isOpen && currentUid && profile?.uid && currentUid !== profile.uid) {
       void recordProfileView(currentUid, profile.uid);
+      void recordProductMetric("profile_view", profile.uid, currentUid);
     }
   }, [isOpen, currentUid, profile?.uid]);
+
+  useEffect(() => {
+    if (!isOpen || !currentUid || !profile?.uid || currentUid === profile.uid) {
+      setCompatibilityFeedback(null);
+      return;
+    }
+    let cancelled = false;
+    void apiFetch(`/api/compatibility/feedback?targetUid=${encodeURIComponent(profile.uid)}`)
+      .then(async (response) => response.ok ? response.json() as Promise<{ feedback?: "useful" | "not_useful" | null }> : null)
+      .then((result) => { if (!cancelled) setCompatibilityFeedback(result?.feedback || null); })
+      .catch(() => { if (!cancelled) setCompatibilityFeedback(null); });
+    return () => { cancelled = true; };
+  }, [isOpen, currentUid, profile?.uid]);
+
+  const submitCompatibilityFeedback = async (feedback: "useful" | "not_useful") => {
+    if (!currentUid || feedbackBusy) return;
+    setFeedbackBusy(true);
+    try {
+      const response = await apiFetch("/api/compatibility/feedback", {
+        method: "POST",
+        body: JSON.stringify({ targetUid: profile.uid, feedback }),
+      });
+      if (!response.ok) throw new Error("feedback failed");
+      setCompatibilityFeedback(feedback);
+      void recordProductMetric("compatibility_feedback", profile.uid, currentUid);
+    } catch (error) {
+      console.warn("compatibility feedback failed:", error);
+    } finally {
+      setFeedbackBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!isOpen || !currentUid || !profile?.uid || currentUid === profile.uid) return;
@@ -234,7 +257,7 @@ export default function ProfileDetailSheet({
 
           <motion.div
             ref={sheetRef}
-            className="fixed inset-x-0 bottom-0 z-50 max-h-[92vh] bg-surface rounded-t-3xl overflow-hidden flex flex-col shadow-2xl"
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] bg-surface rounded-t-3xl overflow-hidden flex flex-col shadow-2xl"
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
@@ -246,7 +269,7 @@ export default function ProfileDetailSheet({
               <div className="w-10 h-1 bg-primary/15 rounded-full" />
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 scroll-pb-24">
               {/* Photo Section */}
               <div className="relative mx-3 rounded-2xl overflow-hidden bg-primary/5 shadow-lg" style={{ aspectRatio: "3/4", maxHeight: "55vh" }}>
                 {photos.length > 0 ? (
@@ -380,32 +403,20 @@ export default function ProfileDetailSheet({
                   </div>
                 )}
 
-                {/* Zodiac Compatibility Pill */}
-                {zodiacCompat && (
-                  <div className="p-3 bg-purple-500/5 rounded-2xl flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">🔮</span>
-                      <div>
-                        <h4 className="text-xs font-bold text-primary">Zodiac Harmony: {zodiacCompat.score}</h4>
-                        <p className="text-[10px] text-primary-muted">{zodiacCompat.level}</p>
-                      </div>
-                    </div>
-                    <span className="px-2.5 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-full">
-                      {/* Both signs are known here (zodiacCompat requires them),
-                          so print them as they are. The old `|| "prefer_not_to_say"`
-                          invented a zodiac sign nobody had as an answer. */}
-                      {myProfile?.zodiac && profile.zodiac
-                        ? `${tl(labelKey(myProfile.zodiac) as never) as string} + ${tl(labelKey(profile.zodiac) as never) as string}`
-                        : null}
-                    </span>
-                  </div>
-                )}
-
                 {/* Bio */}
                 {profile.bio && (
                   <div>
                     <p className="text-[10px] font-medium text-primary-muted uppercase tracking-wider mb-2">{td("bio")}</p>
                     <p className="text-sm text-primary leading-relaxed whitespace-pre-wrap">{profile.bio}</p>
+                  </div>
+                )}
+
+                {profile.voiceIntroUrl && (
+                  <div className="rounded-2xl border border-violet-100 bg-violet-50/60 p-3">
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-violet-800">Voice introduction</p>
+                    {profile.voiceIntroMime?.startsWith("video/")
+                      ? <video controls playsInline src={profile.voiceIntroUrl} className="max-h-72 w-full rounded-xl bg-black" />
+                      : <audio controls src={profile.voiceIntroUrl} className="w-full" />}
                   </div>
                 )}
 
@@ -438,6 +449,9 @@ export default function ProfileDetailSheet({
                   {profile.politics && profile.politics !== "not_political" && (
                     <InfoCard icon={<Vote size={13} />} label={td("politics")} value={tl(labelKey(profile.politics) as never) as string} />
                   )}
+                  {/* Aries used to be excluded because the API handed every
+                      unanswered profile "aries" as a default. It no longer
+                      does, so a real Aries gets shown like any other sign. */}
                   {profile.zodiac && (
                     <InfoCard icon={<Calendar size={13} />} label={td("zodiac")} value={tl(labelKey(profile.zodiac) as never) as string} />
                   )}
@@ -557,6 +571,13 @@ export default function ProfileDetailSheet({
                   ) : (
                     <p className="text-xs text-primary-muted italic">{td("noMatchInfo")}</p>
                   )}
+                  <p className="mt-3 text-[10px] leading-relaxed text-gray-500">These reasons compare profile details you both chose to share. They are not a compatibility score or a promise about a relationship.</p>
+                  {currentUid && currentUid !== profile.uid && <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <span className="mr-1 text-[11px] text-gray-600">Were these reasons useful?</span>
+                    <button type="button" disabled={feedbackBusy} onClick={() => void submitCompatibilityFeedback("useful")} aria-pressed={compatibilityFeedback === "useful"} className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${compatibilityFeedback === "useful" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-gray-200 text-gray-600"}`}><ThumbsUp size={13} />Useful</button>
+                    <button type="button" disabled={feedbackBusy} onClick={() => void submitCompatibilityFeedback("not_useful")} aria-pressed={compatibilityFeedback === "not_useful"} className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold ${compatibilityFeedback === "not_useful" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><ThumbsDown size={13} />Not useful</button>
+                    {compatibilityFeedback && <span className="text-[10px] text-emerald-700">Saved; future discovery ranking will take this into account.</span>}
+                  </div>}
                 </div>
 
                 <div className="h-4" />
@@ -613,6 +634,7 @@ export default function ProfileDetailSheet({
                             setReporting(true);
                             try {
                               await submitReport({ reporterUid: currentUid, reportedUid: profile.uid, reason: reportReason, details: reportDetails });
+                              void recordProductMetric("report_submitted", profile.uid, currentUid);
                               setReportDone(true);
                             } catch (err) {
                               console.error("Report failed:", err);
@@ -689,12 +711,8 @@ export default function ProfileDetailSheet({
               </div>
             )}
 
-            {/* Fixed Action Buttons — one clear state at a time:
-                • matched    → "Matched" badge + Message, no like/accept anywhere
-                • iLiked     → "Liked" pill (already sent — cannot be unliked), no accept
-                • likedMe    → receiver decides: Accept or Cancel (both labelled)
-                • nobody     → full discover actions (like/pass/super) */}
-            <div className="shrink-0 bg-white/95 backdrop-blur-lg px-5 py-3 pb-5 lg:pb-3">
+            {/* Fixed Action Buttons */}
+            <div className="shrink-0 bg-white/95 backdrop-blur-lg px-5 pt-3 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-black/5">
               <div className="flex items-center justify-center gap-4 max-w-sm mx-auto">
                 {matched ? (
                   <>

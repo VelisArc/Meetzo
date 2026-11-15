@@ -3,31 +3,27 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck } from "lucide-react";
+import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck, CalendarCheck, Languages, CalendarDays } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, encryptMessageContent, decryptMessageContent, ENCRYPTED_MESSAGE_PLACEHOLDER } from "@/lib/database";
+import { apiFetch, uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, decodeLegacyMessageContent } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
 import { formatMessagePreview } from "@/lib/messagePreview";
+import { recordProductMetric } from "@/lib/productMetrics";
 import { playSound } from "@/lib/sound";
+import { listPendingChatDeliveries, removePendingChatDelivery, savePendingChatDelivery } from "@/lib/chatOutbox";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import ProfileImage from "@/components/ProfileImage";
 import CallWindow from "@/components/CallWindow";
+import DateSafetyPlanner from "@/components/DateSafetyPlanner";
 import type { Match, ChatMessage, UserProfile, MessageDeliveryStatus } from "@/types";
 
 const EMOJI_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
-
-const STARTER_ICEBREAKERS = [
-  "Hey! How's your week going? ✨",
-  "Coffee date or casual dinner? ☕🍕",
-  "What's your favorite travel spot? ✈️",
-  "Two truths and a lie — your turn! 😉",
-];
 
 interface ChatWindowProps {
   match: Match;
@@ -124,7 +120,20 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const tc = useTranslations("common");
   const locale = useLocale();
   const [input, setInput] = useState("");
+  const [chatTools, setChatTools] = useState({ scheduled: false, translation: false, transcription: false });
+  const [openersOpen, setOpenersOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState(() => { const d = new Date(Date.now() + 30 * 60_000); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); });
+  const [scheduledMessages, setScheduledMessages] = useState<Array<{ id: string; content: string; deliver_at: string; status: string }>>([]);
+  const [scheduleBusy, setScheduleBusy] = useState(false);
+  const [translatedMessages, setTranslatedMessages] = useState<Record<string, string>>({});
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
+  const [translationTarget, setTranslationTarget] = useState("en");
+  const [transcripts, setTranscripts] = useState<Record<string, string>>({});
+  const [transcribingId, setTranscribingId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const messagesRef = useRef(messages);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
   const [actionError, setActionError] = useState<string | null>(null);
   // Format the match date outside render: calling `new Date()` during render
   // violates React's purity rules (and shifts with the server timezone).
@@ -158,6 +167,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const [actionAnchor, setActionAnchor] = useState<{ x: number; y: number } | null>(null);
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const [partnerMenuOpen, setPartnerMenuOpen] = useState(false);
+  const [dateSafetyOpen, setDateSafetyOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"unmatch" | "block" | "report" | "clear" | null>(null);
   const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
   const reportSubmitting = useRef(false);
@@ -263,9 +273,39 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const readNotifiedRef = useRef<Set<string>>(new Set());
   const imageInputRef = useRef<HTMLInputElement>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const outboxFlushRef = useRef<() => void>(() => {});
+  const outboxFlushLockRef = useRef(false);
+  const outboxFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sendingMessageIdsRef = useRef(new Set<string>());
 
   const { user } = useAuth();
   const presence = usePresence(isUnavailable ? null : partner.uid);
+
+  useEffect(() => {
+    let cancelled = false;
+    void apiFetch("/api/feature-flags").then(async (response) => {
+      if (!response.ok) return;
+      const data = await response.json() as { flags?: Record<string, boolean> };
+      if (!cancelled) setChatTools({ scheduled: Boolean(data.flags?.chat_scheduled_messages), translation: Boolean(data.flags?.chat_translation), transcription: Boolean(data.flags?.voice_transcription) });
+    }).catch(() => {});
+    void apiFetch("/api/chat/scheduled").then(async (response) => {
+      if (!response.ok) return;
+      const rows = await response.json() as Array<{ id: string; content: string; deliver_at: string; status: string; match_id: string }>;
+      if (!cancelled) setScheduledMessages(Array.isArray(rows) ? rows.filter((row) => row.match_id === match.id && row.status === "scheduled") : []);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [match.id]);
+
+  const suggestedOpeners = useMemo(() => {
+    const interest = partner.interests?.[0];
+    const prompt = partner.icebreakerQuestion;
+    return [
+      prompt ? `Your prompt “${prompt}” caught my eye—what made you choose it?` : null,
+      interest ? `I noticed you’re into ${interest}. What got you started?` : null,
+      `What would make a free afternoon feel perfect for you?`,
+      `What is something you have been looking forward to lately?`,
+    ].filter((value): value is string => Boolean(value)).slice(0, 4);
+  }, [partner.interests, partner.icebreakerQuestion]);
 
 
   // Live last-seen for the partner
@@ -317,14 +357,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         return;
       }
       setHistoryError(false);
-      // Rows may be E2EE envelopes (new) or plaintext (legacy/Telegram).
-      const decryptedRows = await Promise.all(
-        rows.map(async (row: HistoryRow) => ({
-          ...row,
-          content: await decryptMessageContent(row.content, currentUid),
-        }))
-      );
-      const incoming: ChatMessage[] = decryptedRows.map((row: HistoryRow) => ({
+      const pendingMigrations: Array<{ id: string; content: string }> = [];
+      const decodedRows = await Promise.all(rows.map(async (row: HistoryRow) => {
+        const decoded = await decodeLegacyMessageContent(row.content, currentUid);
+        if (decoded.legacyEncrypted && decoded.recovered && row.senderUid === currentUid) {
+          pendingMigrations.push({ id: row.id, content: decoded.content });
+        }
+        return { ...row, content: decoded.content };
+      }));
+      if (pendingMigrations.length) getChatSocket().migrateLegacyMessages(match.id, pendingMigrations);
+      const incoming: ChatMessage[] = decodedRows.map((row: HistoryRow) => ({
         id: row.id,
         matchId: match.id,
         senderUid: row.senderUid,
@@ -371,6 +413,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
     const handleConnected = async () => {
       refreshHistory();
+      outboxFlushRef.current();
     };
 
     // If socket is already open, immediately run handshake logic
@@ -383,8 +426,11 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       // The socket fans every conversation's messages to the user; only the
       // open thread may consume them (otherwise B's text lands in A's view).
       if (data.matchId !== match.id) return;
-      const plaintext = await decryptMessageContent(data.content, currentUid);
-      const message: ChatMessage = { id: data.id, matchId: data.matchId, senderUid: data.senderUid, content: plaintext, timestamp: data.timestamp, read: data.read, replyTo: data.replyTo ?? null };
+      const decoded = await decodeLegacyMessageContent(data.content, currentUid);
+      if (decoded.legacyEncrypted && decoded.recovered && data.senderUid === currentUid) {
+        getChatSocket().migrateLegacyMessages(data.matchId, [{ id: data.id, content: decoded.content }]);
+      }
+      const message: ChatMessage = { id: data.id, matchId: data.matchId, senderUid: data.senderUid, content: decoded.content, timestamp: data.timestamp, read: data.read, replyTo: data.replyTo ?? null };
       setMessages((prev) => prev.find((m) => m.id === message.id) ? prev : [...prev, message]);
       onNewMessageRef.current(message);
     };
@@ -410,20 +456,39 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     };
 
     const handleMessageUpdated = async (payload: unknown) => {
-      const data = payload as { matchId: string; messageId: string; content: string };
+      const data = payload as { matchId: string; messageId: string; content: string; byUid?: string };
       if (!data?.messageId) return;
-      const plaintext = await decryptMessageContent(data.content, currentUid);
+      const decoded = await decodeLegacyMessageContent(data.content, currentUid);
+      if (decoded.legacyEncrypted && decoded.recovered && data.byUid === currentUid) {
+        getChatSocket().migrateLegacyMessages(match.id, [{ id: data.messageId, content: decoded.content }]);
+      }
       setMessages((prev) => prev.map((m) => (
         m.id === data.messageId
-          ? { ...m, content: plaintext, edited: true }
+          ? { ...m, content: decoded.content, edited: true }
           : m
       )));
+    };
+
+    const handleLegacyMessageMigrated = (payload: unknown) => {
+      const data = payload as { matchId?: string; messages?: Array<{ id?: string; content?: string }>; hasMore?: boolean };
+      if (data?.matchId !== match.id || !Array.isArray(data.messages)) return;
+      const updates = new Map(data.messages.filter((message) => typeof message.id === "string" && typeof message.content === "string")
+        .map((message) => [message.id!, message.content!]));
+      setMessages((prev) => prev.map((message) => updates.has(message.id)
+        ? { ...message, content: updates.get(message.id)! }
+        : message));
+      if (data.hasMore) window.setTimeout(() => refreshHistory(), 0);
     };
 
     const handleMessageDeleted = (payload: unknown) => {
       const data = payload as { messageId: string };
       if (!data?.messageId) return;
       setMessages((prev) => prev.filter((m) => m.id !== data.messageId));
+    };
+
+    const handleMessageRetentionChanged = (payload: unknown) => {
+      const data = payload as { matchId?: string };
+      if (data.matchId === match.id) void refreshHistory();
     };
 
     const handleMessageReaction = (payload: unknown) => {
@@ -462,7 +527,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     socket.on("message_delivered", handleMessageDelivered);
     socket.on("messages_read", handleMessagesRead);
     socket.on("message_updated", handleMessageUpdated);
+    socket.on("legacy_messages_migrated", handleLegacyMessageMigrated);
     socket.on("message_deleted", handleMessageDeleted);
+    socket.on("message_retention_changed", handleMessageRetentionChanged);
     socket.on("message_reaction", handleMessageReaction);
     socket.on("webrtc_signal", handleWebRTCSignal);
 
@@ -474,7 +541,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       socket.off("message_delivered", handleMessageDelivered);
       socket.off("messages_read", handleMessagesRead);
       socket.off("message_updated", handleMessageUpdated);
+      socket.off("legacy_messages_migrated", handleLegacyMessageMigrated);
       socket.off("message_deleted", handleMessageDeleted);
+      socket.off("message_retention_changed", handleMessageRetentionChanged);
       socket.off("message_reaction", handleMessageReaction);
       socket.off("webrtc_signal", handleWebRTCSignal);
     };
@@ -509,15 +578,26 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read: true } : m)));
   }, [messages, match.id, partner.uid, myProfile]);
 
-  // Core send path: encrypt → backend (persists in the conversation's
-  // Durable Object + instantly relays to the recipient if online). The
+  // Core send path: plaintext → backend (persists in the conversation's
+  // database + instantly relays to the recipient if online). The
   // display text for the sender is the raw payload itself (image JSON
   // included), so outgoing images render as images on the sender's side.
   const sendPayload = useCallback(async (payload: string, replyToId?: string | null, existingId?: string): Promise<boolean> => {
     playSound("message_send");
     const messageId = existingId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    if (sendingMessageIdsRef.current.has(messageId)) return false;
+    sendingMessageIdsRef.current.add(messageId);
     try {
       const timestamp = new Date().toISOString();
+      await savePendingChatDelivery({
+        uid: currentUid,
+        matchId: match.id,
+        targetUid: partner.uid,
+        messageId,
+        content: payload,
+        replyTo: replyToId || null,
+        createdAt: new Date(timestamp).getTime(),
+      });
       if (existingId) {
         // Retry keeps the original id (server idempotency) and reply context.
         setMessages((prev) => prev.map((m) => (m.id === existingId ? { ...m, content: payload, status: "sending" } : m)));
@@ -526,11 +606,17 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
       }
 
-      // The local bubble renders immediately; the backend persists and
-      // relays the same payload to the partner. The wire copy is encrypted.
-      const freshPartner = await getProfile(partner.uid, true);
-      const securePayload = await encryptMessageContent(payload, freshPartner?.publicKey ?? partner.publicKey, currentUid);
-      const ack = await getChatSocket().sendMessage(match.id, partner.uid, securePayload, messageId, replyToId);
+      // New chat content is plaintext at the application layer; HTTPS protects
+      // it in transit and the database preserves it across versions.
+      const ack = await getChatSocket().sendMessage(match.id, partner.uid, payload, messageId, replyToId);
+      if (ack) await removePendingChatDelivery(currentUid, messageId).catch(() => {});
+      if (ack && !existingId) {
+        const plainMessages = messagesRef.current.filter((message) => message.content && !parseImagePayload(message.content) && !parseAudioPayload(message.content) && !parseCallRecordPayload(message.content));
+        const hasIncomingReply = plainMessages.some((message) => message.senderUid !== currentUid);
+        const hasSentPlainMessage = plainMessages.some((message) => message.senderUid === currentUid);
+        if (hasIncomingReply && !hasSentPlainMessage) void recordProductMetric("first_reply", match.id, currentUid);
+        if (plainMessages.length >= 3) void recordProductMetric("meaningful_conversation", match.id, currentUid);
+      }
       setMessages((prev) => prev.map((m) => {
         if (m.id !== messageId) return m;
         // A delivery receipt may have arrived before the send ack; never
@@ -545,8 +631,86 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       // Mark only this bubble failed; concurrent sends must not be affected.
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, status: "failed" } : m)));
       return false;
+    } finally {
+      sendingMessageIdsRef.current.delete(messageId);
     }
-  }, [match.id, partner.uid, partner.publicKey, currentUid, t]);
+  }, [match.id, partner.uid, currentUid, t]);
+
+  const flushOutbox = useCallback(async () => {
+    if (!currentUid || outboxFlushLockRef.current) return;
+    outboxFlushLockRef.current = true;
+    try {
+      const pending = await listPendingChatDeliveries(currentUid, match.id);
+      if (!pending.length) return;
+      const retryable = pending.filter((row) => Date.now() - row.createdAt <= 7 * 24 * 60 * 60_000);
+      for (const expired of pending) {
+        if (Date.now() - expired.createdAt > 7 * 24 * 60 * 60_000) {
+          await removePendingChatDelivery(currentUid, expired.messageId).catch(() => {});
+        }
+      }
+      setMessages((previous) => {
+        const merged = new Map(previous.map((message) => [message.id, message]));
+        for (const row of retryable) {
+          if (!merged.has(row.messageId)) {
+            merged.set(row.messageId, {
+              id: row.messageId,
+              matchId: row.matchId,
+              senderUid: currentUid,
+              content: row.content,
+              timestamp: new Date(row.createdAt).toISOString(),
+              read: false,
+              status: "failed",
+              replyTo: row.replyTo,
+            });
+          }
+        }
+        return [...merged.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      });
+
+      // The server limits chat sends. Replay in order and back off between
+      // records; a reconnect resumes the queue using each original message id.
+      const batch = retryable.slice(0, 20);
+      for (let index = 0; index < batch.length; index++) {
+        const row = batch[index];
+        const sent = await sendPayload(row.content, row.replyTo, row.messageId);
+        if (!sent) break;
+        if (index < batch.length - 1) await new Promise((resolve) => setTimeout(resolve, 2_100));
+      }
+      if (retryable.length > batch.length && !outboxFlushTimerRef.current) {
+        outboxFlushTimerRef.current = setTimeout(() => {
+          outboxFlushTimerRef.current = null;
+          outboxFlushRef.current();
+        }, 35_000);
+      }
+    } catch (error) {
+      console.warn("Could not restore pending chat messages:", error);
+    } finally {
+      outboxFlushLockRef.current = false;
+    }
+  }, [currentUid, match.id, sendPayload]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("safetyPlan") !== "1") return;
+    setDateSafetyOpen(true);
+    params.delete("safetyPlan");
+    const query = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, [match.id]);
+
+  useEffect(() => {
+    let active = true;
+    const run = () => { if (active) void flushOutbox(); };
+    outboxFlushRef.current = run;
+    void flushOutbox();
+    return () => {
+      active = false;
+      if (outboxFlushRef.current === run) outboxFlushRef.current = () => {};
+      if (outboxFlushTimerRef.current) clearTimeout(outboxFlushTimerRef.current);
+      outboxFlushTimerRef.current = null;
+    };
+  }, [flushOutbox]);
 
   const stopTypingSignal = useCallback(() => {
     if (!wasTypingRef.current) return;
@@ -588,6 +752,63 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     stopTypingSignal();
     await sendPayload(text, replyId);
   }, [input, replyTo, sendPayload, stopTypingSignal]);
+
+  async function scheduleCurrentMessage() {
+    const content = input.trim();
+    if (!content || !scheduleAt || scheduleBusy) return;
+    setScheduleBusy(true); setActionError(null);
+    try {
+      const response = await apiFetch("/api/chat/scheduled", { method: "POST", body: JSON.stringify({ matchId: match.id, recipientUid: partner.uid, content, deliverAt: new Date(scheduleAt).toISOString() }) });
+      const data = await response.json().catch(() => ({})) as { id?: string; deliverAt?: string; error?: string };
+      if (!response.ok || !data.id) throw new Error(data.error || "Message could not be scheduled.");
+      setScheduledMessages((rows) => [{ id: data.id!, content, deliver_at: data.deliverAt || new Date(scheduleAt).toISOString(), status: "scheduled" }, ...rows]);
+      setInput(""); setScheduleOpen(false);
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Message could not be scheduled."); }
+    finally { setScheduleBusy(false); }
+  }
+
+  async function cancelScheduledMessage(id: string) {
+    setScheduleBusy(true); setActionError(null);
+    try {
+      const response = await apiFetch(`/api/chat/scheduled/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Scheduled message could not be cancelled.");
+      setScheduledMessages((rows) => rows.filter((row) => row.id !== id));
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Scheduled message could not be cancelled."); }
+    finally { setScheduleBusy(false); }
+  }
+
+  async function translateMessage(id: string, text: string) {
+    if (!chatTools.translation || !text || translatingId) return;
+    setTranslatingId(id); setActionError(null);
+    try {
+      const response = await apiFetch("/api/chat/translate", { method: "POST", body: JSON.stringify({ matchId: match.id, text, targetLanguage: translationTarget }) });
+      const data = await response.json().catch(() => ({})) as { translatedText?: string; error?: string };
+      if (!response.ok || !data.translatedText) throw new Error(data.error || "Translation is unavailable.");
+      setTranslatedMessages((items) => ({ ...items, [id]: data.translatedText! }));
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Translation is unavailable."); }
+    finally { setTranslatingId(null); }
+  }
+
+  async function transcribeVoiceNote(id: string, audio: ChatAudioPayload) {
+    if (!chatTools.transcription || transcribingId) return;
+    setTranscribingId(id); setActionError(null);
+    try {
+      const media = await fetch(audio.url);
+      if (!media.ok) throw new Error("Voice note could not be loaded for transcription.");
+      const blob = await media.blob();
+      if (blob.size > 10_000_000) throw new Error("Transcription supports voice notes up to 10 MB.");
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      const languageCode = locale.includes("-") ? locale : `${locale}-IN`;
+      const response = await apiFetch("/api/chat/transcribe", { method: "POST", body: JSON.stringify({ matchId: match.id, audioBase64: btoa(binary), mimeType: blob.type || "audio/webm", languageCode }) });
+      const data = await response.json().catch(() => ({})) as { transcript?: string; error?: string };
+      if (!response.ok || !data.transcript) throw new Error(data.error || "No speech was detected.");
+      setTranscripts((items) => ({ ...items, [id]: data.transcript! }));
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Voice note could not be transcribed."); }
+    finally { setTranscribingId(null); }
+  }
 
   const handleImageSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -677,17 +898,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     try {
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, content: newText, edited: true } : m)));
       setEditText("");
-      // Backend verifies ownership, persists the edit and relays it live.
-      // The wire copy is encrypted exactly like a new message.
-      void encryptMessageContent(newText, partner.publicKey, currentUid).then((secureText) => {
-        getChatSocket().sendEditMessage(match.id, partner.uid, messageId, secureText);
-      }).catch(() => {
-        setMessages((prev) => prev.map((m) => m.id === messageId ? existing : m));
-        setEditingMessageId(messageId);
-        setEditText(newText);
-      });
+      // Backend verifies ownership, stores plaintext and relays the edit.
+      getChatSocket().sendEditMessage(match.id, partner.uid, messageId, newText);
     } catch { /* edit failed — keep the old message */ }
-  }, [editingMessageId, editText, messages, match.id, partner.uid, partner.publicKey, currentUid]);
+  }, [editingMessageId, editText, messages, match.id, partner.uid]);
 
   const doUnsend = useCallback(async (message: ChatMessage) => {
     setActionMessage(null);
@@ -1077,6 +1291,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                       <User size={15} className="shrink-0" /> {t("viewProfile")}
                     </button>
                     <button
+                      onClick={() => { setPartnerMenuOpen(false); setDateSafetyOpen(true); }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors"
+                    >
+                      <CalendarCheck size={15} className="shrink-0" /> {t("planSafeDate")}
+                    </button>
+                    <button
                       onClick={() => { setPartnerMenuOpen(false); setConfirmAction("clear"); }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                     >
@@ -1148,11 +1368,6 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <p className="text-xs text-primary-muted mt-0.5 mb-2.5">
               {partner.age ? `${partner.age} • ` : ""}{partner.city || partner.location || "Connected on Meetzo"}
             </p>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-medium text-gray-500 bg-black/[0.03] border border-black/5 rounded-full px-3 py-1 mb-3">
-              <ShieldCheck size={12} className="text-emerald-500 shrink-0" />
-              <span>{partner.publicKey ? "End-to-end encrypted · Be kind and respectful" : "Be kind and respectful"}</span>
-            </div>
-
             {/* Date divider */}
             <div className="flex items-center gap-2 w-full max-w-md my-1">
               <div className="h-px flex-1 bg-black/5" />
@@ -1182,10 +1397,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               <p className="text-sm font-semibold text-gray-900 mb-1">{t("sayHello")}</p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md">
-                {STARTER_ICEBREAKERS.map((prompt) => (
+                {suggestedOpeners.map((prompt) => (
                   <button
                     key={prompt}
-                    onClick={() => sendPayload(prompt)}
+                    onClick={() => setInput(prompt)}
                     className="flex items-center gap-2.5 p-3 bg-white hover:bg-primary/[0.02] rounded-2xl text-left text-xs text-primary font-medium transition-all shadow-sm border border-black/[0.04] group"
                   >
                     <Sparkles size={14} className="text-amber-500 shrink-0 group-hover:scale-125 transition-transform" />
@@ -1193,16 +1408,14 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-[10px] text-gray-500">Choose a suggestion to edit it; nothing sends automatically.</p>
             </div>
           )}
 
           {displayedMessages.map((msg) => {
             const isMine = msg.senderUid === currentUid;
             if (msg.deletedBy?.includes(currentUid)) return null;
-            // A padlock here reads like a privacy feature. What actually
-            // happened is that this device's chat key is gone — reinstalled or
-            // switched phones — so say that, and let the new messages carry on.
-            const text = msg.content === ENCRYPTED_MESSAGE_PLACEHOLDER ? t("lockedOnThisDevice") : msg.content;
+            const text = msg.content;
             const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
             const image = text ? parseImagePayload(text) : null;
             const audio = !image && text ? parseAudioPayload(text) : null;
@@ -1357,6 +1570,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           <span className={`text-[10px] font-semibold whitespace-nowrap ${isMine ? "text-white/70" : "text-gray-400"}`}>
                             {formatDuration(audio.duration)}
                           </span>
+                          {chatTools.transcription && <button type="button" disabled={transcribingId === msg.id} onClick={() => void transcribeVoiceNote(msg.id, audio)} className={`rounded-full p-2 ${isMine ? "text-white/80" : "text-gray-500"}`} title="Transcribe voice note" aria-label="Transcribe voice note">{transcribingId === msg.id ? <Loader2 size={14} className="animate-spin" /> : <Languages size={14} />}</button>}
                         </div>
                       ) : callRecord ? (
                         <div className={`flex items-center gap-3 py-1 min-w-[140px] ${isMine ? "text-white" : "text-gray-800"}`}>
@@ -1389,6 +1603,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           </div>
                         </div>
                       )}
+
+                      {audio && transcripts[msg.id] && <p className={`mt-2 whitespace-pre-wrap border-t pt-2 text-xs ${isMine ? "border-white/15 text-white/80" : "border-black/10 text-gray-600"}`}>{transcripts[msg.id]}</p>}
+                      {!image && !audio && !callRecord && chatTools.translation && <button type="button" disabled={translatingId === msg.id} onClick={() => void translateMessage(msg.id, text)} className={`mt-2 inline-flex items-center gap-1 text-[10px] font-semibold ${isMine ? "text-white/70" : "text-primary/70"}`}><Languages size={12} />{translatingId === msg.id ? "Translating…" : translatedMessages[msg.id] ? "Translate again" : "Translate"}</button>}
+                      {!image && !audio && !callRecord && translatedMessages[msg.id] && <p className={`mt-2 whitespace-pre-wrap break-words border-t pt-2 text-xs ${isMine ? "border-white/15 text-white/80" : "border-black/10 text-gray-600"}`}>{translatedMessages[msg.id]}</p>}
 
                       {/* For audio and call records, show timestamp below if not plain text */}
                       {(audio || callRecord) && (
@@ -1534,6 +1752,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 </motion.div>
               )}
             </AnimatePresence>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setOpenersOpen((value) => !value)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 text-[11px] font-semibold text-amber-900"><Sparkles size={14} />Suggested openers</button>
+                {chatTools.scheduled && <button type="button" onClick={() => setScheduleOpen((value) => !value)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold"><CalendarDays size={14} />Schedule message</button>}
+                {scheduledMessages.length > 0 && <span className="inline-flex items-center gap-1 text-[10px] text-gray-500"><Clock size={12} />{scheduledMessages.length} pending</span>}
+              </div>
+              {chatTools.translation && <label className="flex items-center gap-1 text-[10px] text-gray-500"><Languages size={13} /><select value={translationTarget} onChange={(e) => setTranslationTarget(e.target.value)} className="min-h-8 rounded-lg border bg-white px-2 text-[11px]"><option value="en">English</option><option value="hi">Hindi</option><option value="bn">Bengali</option><option value="es">Spanish</option><option value="fr">French</option><option value="ar">Arabic</option></select></label>}
+            </div>
+            {openersOpen && <div className="mb-2 grid gap-2 rounded-2xl border border-amber-100 bg-amber-50/70 p-3 sm:grid-cols-2">{suggestedOpeners.map((prompt) => <button type="button" key={prompt} onClick={() => { setInput(prompt); setOpenersOpen(false); }} className="min-h-10 rounded-xl bg-white px-3 py-2 text-left text-xs font-medium text-gray-700">{prompt}</button>)}<p className="sm:col-span-2 text-[10px] text-gray-500">Choose an opener to edit it; nothing is sent until you tap Send.</p></div>}
+            {scheduleOpen && chatTools.scheduled && <div className="mb-2 grid gap-2 rounded-2xl border bg-white p-3 sm:grid-cols-[1fr_auto]"><label className="text-[10px] font-semibold text-gray-500">Deliver at<input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border px-3 text-xs text-gray-900" /></label><button type="button" disabled={scheduleBusy || !input.trim()} onClick={() => void scheduleCurrentMessage()} className="self-end rounded-full bg-gray-900 px-4 py-3 text-xs font-bold text-white disabled:opacity-40">{scheduleBusy ? <Loader2 size={14} className="animate-spin" /> : "Schedule plaintext message"}</button><p className="sm:col-span-2 text-[10px] leading-relaxed text-gray-500">The message is stored as plaintext and delivered to this match at the selected time. You can cancel it while it is pending.</p></div>}
+            {scheduledMessages.length > 0 && <div className="mb-2 space-y-2">{scheduledMessages.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2"><span className="min-w-0 truncate text-[10px] text-gray-600">{new Date(item.deliver_at).toLocaleString()} · {item.content}</span><button type="button" disabled={scheduleBusy} onClick={() => void cancelScheduledMessage(item.id)} className="shrink-0 rounded-full border bg-white px-2 py-1 text-[10px] font-semibold text-rose-700">Cancel</button></div>)}</div>}
+            {actionError && <p role="alert" className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800">{actionError}</p>}
             <div className="flex items-end gap-2 w-full">
               <input
                 id="chat-image-file-input"
@@ -2148,6 +2378,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         currentUid={currentUid}
         matched
       />
+      <DateSafetyPlanner open={dateSafetyOpen} matchId={match.id} onClose={() => setDateSafetyOpen(false)} />
     </div>
   );
 }

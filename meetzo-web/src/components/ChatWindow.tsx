@@ -3,30 +3,27 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, ArrowLeft, Loader2, ImagePlus, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck } from "lucide-react";
+import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck, CalendarCheck, Languages, CalendarDays } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
-import { uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, encryptMessageContent, decryptMessageContent, ENCRYPTED_MESSAGE_PLACEHOLDER } from "@/lib/database";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { apiFetch, uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, decodeLegacyMessageContent } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import { useAuth } from "@/components/AuthProvider";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
 import { formatMessagePreview } from "@/lib/messagePreview";
+import { recordProductMetric } from "@/lib/productMetrics";
 import { playSound } from "@/lib/sound";
+import { listPendingChatDeliveries, removePendingChatDelivery, savePendingChatDelivery } from "@/lib/chatOutbox";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import ProfileImage from "@/components/ProfileImage";
 import CallWindow from "@/components/CallWindow";
+import DateSafetyPlanner from "@/components/DateSafetyPlanner";
 import type { Match, ChatMessage, UserProfile, MessageDeliveryStatus } from "@/types";
 
 const EMOJI_REACTIONS = ["❤️", "😂", "😮", "🔥", "👏"];
-
-const STARTER_ICEBREAKERS = [
-  "Hey! How's your week going? ✨",
-  "Coffee date or casual dinner? ☕🍕",
-  "What's your favorite travel spot? ✈️",
-  "Two truths and a lie — your turn! 😉",
-];
 
 interface ChatWindowProps {
   match: Match;
@@ -123,10 +120,23 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const tc = useTranslations("common");
   const locale = useLocale();
   const [input, setInput] = useState("");
+  const [chatTools, setChatTools] = useState({ scheduled: false, translation: false, transcription: false });
+  const [openersOpen, setOpenersOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState(() => { const d = new Date(Date.now() + 30 * 60_000); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); });
+  const [scheduledMessages, setScheduledMessages] = useState<Array<{ id: string; content: string; deliver_at: string; status: string }>>([]);
+  const [scheduleBusy, setScheduleBusy] = useState(false);
+  const [translatedMessages, setTranslatedMessages] = useState<Record<string, string>>({});
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
+  const [translationTarget, setTranslationTarget] = useState("en");
+  const [transcripts, setTranscripts] = useState<Record<string, string>>({});
+  const [transcribingId, setTranscribingId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const messagesRef = useRef(messages);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
   const [actionError, setActionError] = useState<string | null>(null);
-  // Format the match date outside render: the server prerender and the
-  // browser resolve timezones differently, which caused hydration warnings.
+  // Format the match date outside render: calling `new Date()` during render
+  // violates React's purity rules (and shifts with the server timezone).
   const [matchDateLabel, setMatchDateLabel] = useState("");
   useEffect(() => {
     setMatchDateLabel(
@@ -153,10 +163,14 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const [partnerLastSeenAt, setPartnerLastSeenAt] = useState<string | null>(partner.lastSeenAt ?? null);
   const [, setTick] = useState(0);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ message: ChatMessage; everyone: boolean } | null>(null);
   const [actionAnchor, setActionAnchor] = useState<{ x: number; y: number } | null>(null);
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const [partnerMenuOpen, setPartnerMenuOpen] = useState(false);
+  const [dateSafetyOpen, setDateSafetyOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"unmatch" | "block" | "report" | "clear" | null>(null);
+  const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
+  const reportSubmitting = useRef(false);
   const [reportReason, setReportReason] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -177,6 +191,25 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     senderName?: string;
     timestamp?: string;
   } | null>(null);
+  // NOTE (Capacitor): Keyboard resizing is handled natively
+  // (AndroidManifest adjustResize + Capacitor Keyboard.resize=Body +
+  // viewport interactive-widget=resizes-content). No manual JS bottom
+  // padding is applied to the composer on purpose — an old
+  // `keyboardOffset` state sometimes got stuck after the keyboard closed
+  // (Android doesn't always fire hide events) and left the permanent
+  // blank strip visible below the input bar in the screenshot.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const scrollToEnd = () => {
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+      }, 80);
+    };
+    window.visualViewport?.addEventListener("resize", scrollToEnd);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", scrollToEnd);
+    };
+  }, []);
 
   useEffect(() => {
     if (!fullScreenImage) return;
@@ -240,9 +273,39 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const readNotifiedRef = useRef<Set<string>>(new Set());
   const imageInputRef = useRef<HTMLInputElement>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const outboxFlushRef = useRef<() => void>(() => {});
+  const outboxFlushLockRef = useRef(false);
+  const outboxFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sendingMessageIdsRef = useRef(new Set<string>());
 
   const { user } = useAuth();
   const presence = usePresence(isUnavailable ? null : partner.uid);
+
+  useEffect(() => {
+    let cancelled = false;
+    void apiFetch("/api/feature-flags").then(async (response) => {
+      if (!response.ok) return;
+      const data = await response.json() as { flags?: Record<string, boolean> };
+      if (!cancelled) setChatTools({ scheduled: Boolean(data.flags?.chat_scheduled_messages), translation: Boolean(data.flags?.chat_translation), transcription: Boolean(data.flags?.voice_transcription) });
+    }).catch(() => {});
+    void apiFetch("/api/chat/scheduled").then(async (response) => {
+      if (!response.ok) return;
+      const rows = await response.json() as Array<{ id: string; content: string; deliver_at: string; status: string; match_id: string }>;
+      if (!cancelled) setScheduledMessages(Array.isArray(rows) ? rows.filter((row) => row.match_id === match.id && row.status === "scheduled") : []);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [match.id]);
+
+  const suggestedOpeners = useMemo(() => {
+    const interest = partner.interests?.[0];
+    const prompt = partner.icebreakerQuestion;
+    return [
+      prompt ? `Your prompt “${prompt}” caught my eye—what made you choose it?` : null,
+      interest ? `I noticed you’re into ${interest}. What got you started?` : null,
+      `What would make a free afternoon feel perfect for you?`,
+      `What is something you have been looking forward to lately?`,
+    ].filter((value): value is string => Boolean(value)).slice(0, 4);
+  }, [partner.interests, partner.icebreakerQuestion]);
 
 
   // Live last-seen for the partner
@@ -294,14 +357,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         return;
       }
       setHistoryError(false);
-      // Rows may be E2EE envelopes (new) or plaintext (legacy/Telegram).
-      const decryptedRows = await Promise.all(
-        rows.map(async (row: HistoryRow) => ({
-          ...row,
-          content: await decryptMessageContent(row.content, currentUid),
-        }))
-      );
-      const incoming: ChatMessage[] = decryptedRows.map((row: HistoryRow) => ({
+      const pendingMigrations: Array<{ id: string; content: string }> = [];
+      const decodedRows = await Promise.all(rows.map(async (row: HistoryRow) => {
+        const decoded = await decodeLegacyMessageContent(row.content, currentUid);
+        if (decoded.legacyEncrypted && decoded.recovered && row.senderUid === currentUid) {
+          pendingMigrations.push({ id: row.id, content: decoded.content });
+        }
+        return { ...row, content: decoded.content };
+      }));
+      if (pendingMigrations.length) getChatSocket().migrateLegacyMessages(match.id, pendingMigrations);
+      const incoming: ChatMessage[] = decodedRows.map((row: HistoryRow) => ({
         id: row.id,
         matchId: match.id,
         senderUid: row.senderUid,
@@ -348,6 +413,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
     const handleConnected = async () => {
       refreshHistory();
+      outboxFlushRef.current();
     };
 
     // If socket is already open, immediately run handshake logic
@@ -360,8 +426,11 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       // The socket fans every conversation's messages to the user; only the
       // open thread may consume them (otherwise B's text lands in A's view).
       if (data.matchId !== match.id) return;
-      const plaintext = await decryptMessageContent(data.content, currentUid);
-      const message: ChatMessage = { id: data.id, matchId: data.matchId, senderUid: data.senderUid, content: plaintext, timestamp: data.timestamp, read: data.read, replyTo: data.replyTo ?? null };
+      const decoded = await decodeLegacyMessageContent(data.content, currentUid);
+      if (decoded.legacyEncrypted && decoded.recovered && data.senderUid === currentUid) {
+        getChatSocket().migrateLegacyMessages(data.matchId, [{ id: data.id, content: decoded.content }]);
+      }
+      const message: ChatMessage = { id: data.id, matchId: data.matchId, senderUid: data.senderUid, content: decoded.content, timestamp: data.timestamp, read: data.read, replyTo: data.replyTo ?? null };
       setMessages((prev) => prev.find((m) => m.id === message.id) ? prev : [...prev, message]);
       onNewMessageRef.current(message);
     };
@@ -387,20 +456,39 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     };
 
     const handleMessageUpdated = async (payload: unknown) => {
-      const data = payload as { matchId: string; messageId: string; content: string };
+      const data = payload as { matchId: string; messageId: string; content: string; byUid?: string };
       if (!data?.messageId) return;
-      const plaintext = await decryptMessageContent(data.content, currentUid);
+      const decoded = await decodeLegacyMessageContent(data.content, currentUid);
+      if (decoded.legacyEncrypted && decoded.recovered && data.byUid === currentUid) {
+        getChatSocket().migrateLegacyMessages(match.id, [{ id: data.messageId, content: decoded.content }]);
+      }
       setMessages((prev) => prev.map((m) => (
         m.id === data.messageId
-          ? { ...m, content: plaintext, edited: true }
+          ? { ...m, content: decoded.content, edited: true }
           : m
       )));
+    };
+
+    const handleLegacyMessageMigrated = (payload: unknown) => {
+      const data = payload as { matchId?: string; messages?: Array<{ id?: string; content?: string }>; hasMore?: boolean };
+      if (data?.matchId !== match.id || !Array.isArray(data.messages)) return;
+      const updates = new Map(data.messages.filter((message) => typeof message.id === "string" && typeof message.content === "string")
+        .map((message) => [message.id!, message.content!]));
+      setMessages((prev) => prev.map((message) => updates.has(message.id)
+        ? { ...message, content: updates.get(message.id)! }
+        : message));
+      if (data.hasMore) window.setTimeout(() => refreshHistory(), 0);
     };
 
     const handleMessageDeleted = (payload: unknown) => {
       const data = payload as { messageId: string };
       if (!data?.messageId) return;
       setMessages((prev) => prev.filter((m) => m.id !== data.messageId));
+    };
+
+    const handleMessageRetentionChanged = (payload: unknown) => {
+      const data = payload as { matchId?: string };
+      if (data.matchId === match.id) void refreshHistory();
     };
 
     const handleMessageReaction = (payload: unknown) => {
@@ -439,7 +527,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     socket.on("message_delivered", handleMessageDelivered);
     socket.on("messages_read", handleMessagesRead);
     socket.on("message_updated", handleMessageUpdated);
+    socket.on("legacy_messages_migrated", handleLegacyMessageMigrated);
     socket.on("message_deleted", handleMessageDeleted);
+    socket.on("message_retention_changed", handleMessageRetentionChanged);
     socket.on("message_reaction", handleMessageReaction);
     socket.on("webrtc_signal", handleWebRTCSignal);
 
@@ -451,7 +541,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       socket.off("message_delivered", handleMessageDelivered);
       socket.off("messages_read", handleMessagesRead);
       socket.off("message_updated", handleMessageUpdated);
+      socket.off("legacy_messages_migrated", handleLegacyMessageMigrated);
       socket.off("message_deleted", handleMessageDeleted);
+      socket.off("message_retention_changed", handleMessageRetentionChanged);
       socket.off("message_reaction", handleMessageReaction);
       socket.off("webrtc_signal", handleWebRTCSignal);
     };
@@ -486,15 +578,26 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read: true } : m)));
   }, [messages, match.id, partner.uid, myProfile]);
 
-  // Core send path: encrypt → backend (persists in the conversation's
-  // Durable Object + instantly relays to the recipient if online). The
+  // Core send path: plaintext → backend (persists in the conversation's
+  // database + instantly relays to the recipient if online). The
   // display text for the sender is the raw payload itself (image JSON
   // included), so outgoing images render as images on the sender's side.
   const sendPayload = useCallback(async (payload: string, replyToId?: string | null, existingId?: string): Promise<boolean> => {
     playSound("message_send");
     const messageId = existingId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    if (sendingMessageIdsRef.current.has(messageId)) return false;
+    sendingMessageIdsRef.current.add(messageId);
     try {
       const timestamp = new Date().toISOString();
+      await savePendingChatDelivery({
+        uid: currentUid,
+        matchId: match.id,
+        targetUid: partner.uid,
+        messageId,
+        content: payload,
+        replyTo: replyToId || null,
+        createdAt: new Date(timestamp).getTime(),
+      });
       if (existingId) {
         // Retry keeps the original id (server idempotency) and reply context.
         setMessages((prev) => prev.map((m) => (m.id === existingId ? { ...m, content: payload, status: "sending" } : m)));
@@ -503,10 +606,17 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         setMessages((prev) => prev.find((m) => m.id === messageId) ? prev : [...prev, message]);
       }
 
-      // The local bubble renders immediately; the backend persists and
-      // relays the same payload to the partner. The wire copy is encrypted.
-      const securePayload = await encryptMessageContent(payload, partner.publicKey, currentUid);
-      const ack = await getChatSocket().sendMessage(match.id, partner.uid, securePayload, messageId, replyToId);
+      // New chat content is plaintext at the application layer; HTTPS protects
+      // it in transit and the database preserves it across versions.
+      const ack = await getChatSocket().sendMessage(match.id, partner.uid, payload, messageId, replyToId);
+      if (ack) await removePendingChatDelivery(currentUid, messageId).catch(() => {});
+      if (ack && !existingId) {
+        const plainMessages = messagesRef.current.filter((message) => message.content && !parseImagePayload(message.content) && !parseAudioPayload(message.content) && !parseCallRecordPayload(message.content));
+        const hasIncomingReply = plainMessages.some((message) => message.senderUid !== currentUid);
+        const hasSentPlainMessage = plainMessages.some((message) => message.senderUid === currentUid);
+        if (hasIncomingReply && !hasSentPlainMessage) void recordProductMetric("first_reply", match.id, currentUid);
+        if (plainMessages.length >= 3) void recordProductMetric("meaningful_conversation", match.id, currentUid);
+      }
       setMessages((prev) => prev.map((m) => {
         if (m.id !== messageId) return m;
         // A delivery receipt may have arrived before the send ack; never
@@ -517,11 +627,90 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       return Boolean(ack);
     } catch (err) {
       console.error("Send error:", err);
+      setActionError(t("actionFailed"));
       // Mark only this bubble failed; concurrent sends must not be affected.
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, status: "failed" } : m)));
       return false;
+    } finally {
+      sendingMessageIdsRef.current.delete(messageId);
     }
-  }, [match.id, partner.uid, partner.publicKey, currentUid]);
+  }, [match.id, partner.uid, currentUid, t]);
+
+  const flushOutbox = useCallback(async () => {
+    if (!currentUid || outboxFlushLockRef.current) return;
+    outboxFlushLockRef.current = true;
+    try {
+      const pending = await listPendingChatDeliveries(currentUid, match.id);
+      if (!pending.length) return;
+      const retryable = pending.filter((row) => Date.now() - row.createdAt <= 7 * 24 * 60 * 60_000);
+      for (const expired of pending) {
+        if (Date.now() - expired.createdAt > 7 * 24 * 60 * 60_000) {
+          await removePendingChatDelivery(currentUid, expired.messageId).catch(() => {});
+        }
+      }
+      setMessages((previous) => {
+        const merged = new Map(previous.map((message) => [message.id, message]));
+        for (const row of retryable) {
+          if (!merged.has(row.messageId)) {
+            merged.set(row.messageId, {
+              id: row.messageId,
+              matchId: row.matchId,
+              senderUid: currentUid,
+              content: row.content,
+              timestamp: new Date(row.createdAt).toISOString(),
+              read: false,
+              status: "failed",
+              replyTo: row.replyTo,
+            });
+          }
+        }
+        return [...merged.values()].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      });
+
+      // The server limits chat sends. Replay in order and back off between
+      // records; a reconnect resumes the queue using each original message id.
+      const batch = retryable.slice(0, 20);
+      for (let index = 0; index < batch.length; index++) {
+        const row = batch[index];
+        const sent = await sendPayload(row.content, row.replyTo, row.messageId);
+        if (!sent) break;
+        if (index < batch.length - 1) await new Promise((resolve) => setTimeout(resolve, 2_100));
+      }
+      if (retryable.length > batch.length && !outboxFlushTimerRef.current) {
+        outboxFlushTimerRef.current = setTimeout(() => {
+          outboxFlushTimerRef.current = null;
+          outboxFlushRef.current();
+        }, 35_000);
+      }
+    } catch (error) {
+      console.warn("Could not restore pending chat messages:", error);
+    } finally {
+      outboxFlushLockRef.current = false;
+    }
+  }, [currentUid, match.id, sendPayload]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("safetyPlan") !== "1") return;
+    setDateSafetyOpen(true);
+    params.delete("safetyPlan");
+    const query = params.toString();
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, [match.id]);
+
+  useEffect(() => {
+    let active = true;
+    const run = () => { if (active) void flushOutbox(); };
+    outboxFlushRef.current = run;
+    void flushOutbox();
+    return () => {
+      active = false;
+      if (outboxFlushRef.current === run) outboxFlushRef.current = () => {};
+      if (outboxFlushTimerRef.current) clearTimeout(outboxFlushTimerRef.current);
+      outboxFlushTimerRef.current = null;
+    };
+  }, [flushOutbox]);
 
   const stopTypingSignal = useCallback(() => {
     if (!wasTypingRef.current) return;
@@ -563,6 +752,63 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     stopTypingSignal();
     await sendPayload(text, replyId);
   }, [input, replyTo, sendPayload, stopTypingSignal]);
+
+  async function scheduleCurrentMessage() {
+    const content = input.trim();
+    if (!content || !scheduleAt || scheduleBusy) return;
+    setScheduleBusy(true); setActionError(null);
+    try {
+      const response = await apiFetch("/api/chat/scheduled", { method: "POST", body: JSON.stringify({ matchId: match.id, recipientUid: partner.uid, content, deliverAt: new Date(scheduleAt).toISOString() }) });
+      const data = await response.json().catch(() => ({})) as { id?: string; deliverAt?: string; error?: string };
+      if (!response.ok || !data.id) throw new Error(data.error || "Message could not be scheduled.");
+      setScheduledMessages((rows) => [{ id: data.id!, content, deliver_at: data.deliverAt || new Date(scheduleAt).toISOString(), status: "scheduled" }, ...rows]);
+      setInput(""); setScheduleOpen(false);
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Message could not be scheduled."); }
+    finally { setScheduleBusy(false); }
+  }
+
+  async function cancelScheduledMessage(id: string) {
+    setScheduleBusy(true); setActionError(null);
+    try {
+      const response = await apiFetch(`/api/chat/scheduled/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(data.error || "Scheduled message could not be cancelled.");
+      setScheduledMessages((rows) => rows.filter((row) => row.id !== id));
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Scheduled message could not be cancelled."); }
+    finally { setScheduleBusy(false); }
+  }
+
+  async function translateMessage(id: string, text: string) {
+    if (!chatTools.translation || !text || translatingId) return;
+    setTranslatingId(id); setActionError(null);
+    try {
+      const response = await apiFetch("/api/chat/translate", { method: "POST", body: JSON.stringify({ matchId: match.id, text, targetLanguage: translationTarget }) });
+      const data = await response.json().catch(() => ({})) as { translatedText?: string; error?: string };
+      if (!response.ok || !data.translatedText) throw new Error(data.error || "Translation is unavailable.");
+      setTranslatedMessages((items) => ({ ...items, [id]: data.translatedText! }));
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Translation is unavailable."); }
+    finally { setTranslatingId(null); }
+  }
+
+  async function transcribeVoiceNote(id: string, audio: ChatAudioPayload) {
+    if (!chatTools.transcription || transcribingId) return;
+    setTranscribingId(id); setActionError(null);
+    try {
+      const media = await fetch(audio.url);
+      if (!media.ok) throw new Error("Voice note could not be loaded for transcription.");
+      const blob = await media.blob();
+      if (blob.size > 10_000_000) throw new Error("Transcription supports voice notes up to 10 MB.");
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      const languageCode = locale.includes("-") ? locale : `${locale}-IN`;
+      const response = await apiFetch("/api/chat/transcribe", { method: "POST", body: JSON.stringify({ matchId: match.id, audioBase64: btoa(binary), mimeType: blob.type || "audio/webm", languageCode }) });
+      const data = await response.json().catch(() => ({})) as { transcript?: string; error?: string };
+      if (!response.ok || !data.transcript) throw new Error(data.error || "No speech was detected.");
+      setTranscripts((items) => ({ ...items, [id]: data.transcript! }));
+    } catch (error) { setActionError(error instanceof Error ? error.message : "Voice note could not be transcribed."); }
+    finally { setTranscribingId(null); }
+  }
 
   const handleImageSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -652,13 +898,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     try {
       setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, content: newText, edited: true } : m)));
       setEditText("");
-      // Backend verifies ownership, persists the edit and relays it live.
-      // The wire copy is encrypted exactly like a new message.
-      void encryptMessageContent(newText, partner.publicKey, currentUid).then((secureText) => {
-        getChatSocket().sendEditMessage(match.id, partner.uid, messageId, secureText);
-      });
+      // Backend verifies ownership, stores plaintext and relays the edit.
+      getChatSocket().sendEditMessage(match.id, partner.uid, messageId, newText);
     } catch { /* edit failed — keep the old message */ }
-  }, [editingMessageId, editText, messages, match.id, partner.uid, partner.publicKey, currentUid]);
+  }, [editingMessageId, editText, messages, match.id, partner.uid]);
 
   const doUnsend = useCallback(async (message: ChatMessage) => {
     setActionMessage(null);
@@ -695,19 +938,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   }, [partner.uid, onBack, t]);
 
   const doReportMessage = useCallback(async () => {
-    if (!actionMessage) return;
-    const reason = reportReason || "other";
-    await submitReport({
-      reporterUid: currentUid,
-      reportedUid: partner.uid,
-      reason,
-      details: `Message ${actionMessage.id}: ${actionMessage.content?.slice(0, 200) || ""}`,
-    });
-    setConfirmAction(null);
-    setActionMessage(null);
-    setActionAnchor(null);
-    setReportReason("");
-  }, [actionMessage, reportReason, currentUid, partner.uid]);
+    if (!reportTarget || !reportReason || reportSubmitting.current) return;
+    reportSubmitting.current = true;
+    try {
+      await submitReport({ reporterUid: currentUid, reportedUid: partner.uid, reason: reportReason,
+        details: `Message ${reportTarget.id}: ${reportTarget.content?.slice(0, 200) || ""}` });
+      setConfirmAction(null);
+      setReportTarget(null);
+      setReportReason("");
+    } catch {
+      setActionError(t("actionFailed"));
+    } finally { reportSubmitting.current = false; }
+  }, [reportTarget, reportReason, currentUid, partner.uid, t]);
 
   // Close the partner dropdown when clicking outside it.
   useEffect(() => {
@@ -896,7 +1138,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   return (
     <div className="flex flex-col h-full bg-surface">
       <style>{`
-        nav.fixed.bottom-0.lg\\:hidden { display: none !important; }
+        nav.fixed.bottom-0 { display: none !important; }
         main { padding-bottom: 0 !important; }
       `}</style>
       {actionError && (
@@ -922,11 +1164,11 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           onCallRecord={handleCallRecord}
         />
       )}
-      {/* Header */}
-      <div className="relative z-30 flex items-center justify-between gap-3 px-4 py-2.5 shrink-0 bg-white/90 backdrop-blur-xl border-b border-gray-100/80 shadow-xs">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <button onClick={onBack} className="md:hidden text-gray-400 hover:text-gray-600 shrink-0" aria-label={tc("back")}>
-            <ArrowLeft size={20} aria-hidden="true" />
+      {/* Native Top App Bar */}
+      <div className="relative z-30 flex items-center justify-between gap-3 px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 shrink-0 bg-surface border-b border-black/5 shadow-xs">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button onClick={onBack} className="p-2 -ml-1 text-primary hover:bg-primary/5 rounded-full shrink-0" aria-label={tc("back")}>
+            <ArrowLeft size={22} aria-hidden="true" />
           </button>
           <button
             onClick={() => !isUnavailable && setShowProfile(true)}
@@ -975,7 +1217,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <>
               <button
                 onClick={() => { setActiveCallType("audio"); setIsIncomingCall(false); }}
-                className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
+                className="p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
                 title={t("voiceCall")}
                 aria-label={t("voiceCall")}
               >
@@ -983,7 +1225,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               </button>
               <button
                 onClick={() => { setActiveCallType("video"); setIsIncomingCall(false); }}
-                className="p-2 text-gray-400 hover:text-indigo-600 rounded-full hover:bg-indigo-50 transition-colors"
+                className="p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
                 title={t("videoCall")}
                 aria-label={t("videoCall")}
               >
@@ -994,18 +1236,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
           <button
             onClick={() => setSearchOpen((v) => !v)}
-            className={`p-2 rounded-full transition-colors ${
-              searchOpen ? "bg-primary text-white" : "text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+            className={`hidden md:flex p-2 rounded-full transition-colors ${
+              searchOpen ? "bg-primary text-white" : "text-gray-500 hover:text-gray-700 hover:bg-black/5"
             }`}
             aria-label={t("searchMessages")}
             title={t("searchMessages")}
           >
-            <Search size={17} />
+            <Search size={18} />
           </button>
 
           <button
             onClick={() => setMediaDrawerOpen(true)}
-            className="p-2 text-gray-400 hover:text-primary rounded-full hover:bg-gray-100 transition-colors"
+            className="hidden md:flex p-2 text-gray-500 hover:text-primary rounded-full hover:bg-black/5 transition-colors"
             title={t("sharedMedia")}
             aria-label={t("sharedMedia")}
           >
@@ -1016,7 +1258,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <div className="relative z-40">
               <button
                 onClick={() => setPartnerMenuOpen((v) => !v)}
-                className="p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                className="p-2 rounded-full text-gray-500 hover:text-gray-700 hover:bg-black/5 transition-colors"
                 aria-label={t("options")}
               >
                 <MoreVertical size={18} />
@@ -1031,10 +1273,28 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     className="absolute right-0 top-full mt-1.5 w-48 bg-white rounded-2xl shadow-2xl overflow-hidden py-1.5 z-50 border border-gray-100 text-left"
                   >
                     <button
+                      onClick={() => { setPartnerMenuOpen(false); setSearchOpen(true); }}
+                      className="md:hidden w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      <Search size={15} className="shrink-0" /> Search
+                    </button>
+                    <button
+                      onClick={() => { setPartnerMenuOpen(false); setMediaDrawerOpen(true); }}
+                      className="md:hidden w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      <Images size={15} className="shrink-0" /> Shared Media
+                    </button>
+                    <button
                       onClick={() => { setPartnerMenuOpen(false); setShowProfile(true); }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                     >
-                      <Images size={15} className="shrink-0" /> {t("viewProfile")}
+                      <User size={15} className="shrink-0" /> {t("viewProfile")}
+                    </button>
+                    <button
+                      onClick={() => { setPartnerMenuOpen(false); setDateSafetyOpen(true); }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors"
+                    >
+                      <CalendarCheck size={15} className="shrink-0" /> {t("planSafeDate")}
                     </button>
                     <button
                       onClick={() => { setPartnerMenuOpen(false); setConfirmAction("clear"); }}
@@ -1083,8 +1343,8 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       )}
 
       {/* Messages View */}
-      <div className="flex-1 min-h-0 overflow-y-auto bg-surface">
-        <div className="px-4 py-4 max-w-3xl mx-auto w-full flex flex-col gap-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto bg-surface app-scroll scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="px-3.5 sm:px-6 py-4 max-w-3xl mx-auto w-full flex flex-col gap-2.5">
           {/* Match Profile Header at top of conversation */}
           <div className="flex flex-col items-center justify-center pt-4 pb-2 px-4 text-center select-none">
             <div className="relative w-20 h-20 rounded-full bg-primary/5 flex items-center justify-center mb-2.5 overflow-hidden shadow-sm ring-2 ring-primary/10">
@@ -1108,11 +1368,6 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             <p className="text-xs text-primary-muted mt-0.5 mb-2.5">
               {partner.age ? `${partner.age} • ` : ""}{partner.city || partner.location || "Connected on Meetzo"}
             </p>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-medium text-gray-500 bg-black/[0.03] border border-black/5 rounded-full px-3 py-1 mb-3">
-              <ShieldCheck size={12} className="text-emerald-500 shrink-0" />
-              <span>{partner.publicKey ? "End-to-end encrypted · Be kind and respectful" : "Be kind and respectful"}</span>
-            </div>
-
             {/* Date divider */}
             <div className="flex items-center gap-2 w-full max-w-md my-1">
               <div className="h-px flex-1 bg-black/5" />
@@ -1142,10 +1397,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               <p className="text-sm font-semibold text-gray-900 mb-1">{t("sayHello")}</p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md">
-                {STARTER_ICEBREAKERS.map((prompt) => (
+                {suggestedOpeners.map((prompt) => (
                   <button
                     key={prompt}
-                    onClick={() => sendPayload(prompt)}
+                    onClick={() => setInput(prompt)}
                     className="flex items-center gap-2.5 p-3 bg-white hover:bg-primary/[0.02] rounded-2xl text-left text-xs text-primary font-medium transition-all shadow-sm border border-black/[0.04] group"
                   >
                     <Sparkles size={14} className="text-amber-500 shrink-0 group-hover:scale-125 transition-transform" />
@@ -1153,18 +1408,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-[10px] text-gray-500">Choose a suggestion to edit it; nothing sends automatically.</p>
             </div>
           )}
 
           {displayedMessages.map((msg) => {
             const isMine = msg.senderUid === currentUid;
             if (msg.deletedBy?.includes(currentUid)) return null;
-            // A padlock here reads like a privacy feature. What actually
-            // happened is that this device's chat key is gone — reinstalled or
-            // switched phones — so say that, and let the new messages carry on.
-            const text = msg.content === ENCRYPTED_MESSAGE_PLACEHOLDER ? t("lockedOnThisDevice") : msg.content;
+            const text = msg.content;
             const time = new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
             const image = text ? parseImagePayload(text) : null;
+            const audio = !image && text ? parseAudioPayload(text) : null;
+            const callRecord = !image && !audio && text ? parseCallRecordPayload(text) : null;
             const failed = isMine && msg.status === "failed";
             const perMessageReactions = reactions[msg.id];
 
@@ -1189,113 +1444,180 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 >
                   <MoreVertical size={15} />
                 </button>
-                <div className={`relative max-w-[85%] sm:max-w-[75%] ${failed ? "mr-6" : ""} ${isMine ? "order-1" : "order-2"}`}>
-                  <div
-                    onPointerDown={(e) => {
-                      longPressTimerRef.current = setTimeout(() => {
-                        longPressTimerRef.current = null;
-                        if (e.pointerType !== "mouse") {
-                          navigator.vibrate?.(10);
-                          setActionAnchor({ x: e.clientX, y: e.clientY });
-                          setActionMessage(msg);
-                        }
-                      }, 450);
-                    }}
-                    onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
-                    onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
-                    onContextMenu={(e) => e.preventDefault()}
-                    onDoubleClick={() => toggleReaction(msg.id, "❤️")}
-                    className={`select-none px-3.5 py-2 shadow-sm ${
-                      isMine
-                        ? "bg-gradient-to-br from-primary to-primary/85 text-white rounded-[22px] rounded-br-md"
-                        : "bg-white text-gray-800 shadow-sm rounded-[22px] rounded-bl-md"
-                    }`}
-                  >
-                    {msg.replyTo && (() => {
-                      const target = messages.find((m) => m.id === msg.replyTo);
-                      const targetText = target ? target.content : null;
-                      const isTargetImage = targetText ? !!parseImagePayload(targetText) : false;
-                      const isTargetAudio = targetText ? !!parseAudioPayload(targetText) : false;
-                      if (!target) return null;
-                      return (
-                        <div className={`mb-1.5 -mx-1.5 -mt-1.5 px-2.5 py-1.5 rounded-t-[18px] text-[12px] leading-snug border-l-3 ${isMine ? "bg-white/15 text-white/90 border-white/40" : "bg-gray-50 text-gray-500 border-primary/50"}`}>
-                          <span className="font-semibold block text-[11px] opacity-80">
-                            {target.senderUid === currentUid ? t("you") : partner.fullName}
-                          </span>
-                          {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (formatMessagePreview(targetText) || t("messageUnavailable")).slice(0, 120)}
-                        </div>
-                      );
-                    })()}
-                    {image ? (
-                      <div className="-mx-1 -mt-1 mb-1">
-                        <div
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setFullScreenImage({
-                              url: image.url,
-                              caption: image.caption,
-                              senderName: isMine ? t("you") : partner.fullName,
-                              timestamp: msg.timestamp,
-                            });
-                          }}
-                          className="overflow-hidden rounded-[18px] cursor-pointer group/img relative"
-                          title={t("clickToView")}
-                        >
-                          <ProfileImage src={image.url} alt="" width={480} height={360} className="w-full max-h-72 object-cover" unoptimized />
-                          <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
-                            <div className="opacity-0 group-hover/img:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-2 backdrop-blur-xs shadow-lg">
-                              <Maximize2 size={16} />
-                            </div>
+                <div className={`relative max-w-[82%] sm:max-w-[70%] ${failed ? "mr-6" : ""} ${isMine ? "order-1" : "order-2"}`}>
+                  {image ? (
+                    <div
+                      onPointerDown={(e) => {
+                        longPressTimerRef.current = setTimeout(() => {
+                          longPressTimerRef.current = null;
+                          if (e.pointerType !== "mouse") {
+                            navigator.vibrate?.(10);
+                            setActionAnchor({ x: e.clientX, y: e.clientY });
+                            setActionMessage(msg);
+                          }
+                        }, 450);
+                      }}
+                      onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                      onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                      onContextMenu={(e) => e.preventDefault()}
+
+                      className={`select-none overflow-hidden rounded-[20px] shadow-sm border ${
+                        isMine
+                          ? "border-primary/20 bg-primary/5 rounded-br-[4px]"
+                          : "border-black/[0.06] bg-white rounded-bl-[4px]"
+                      } max-w-[270px] xs:max-w-[300px]`}
+                    >
+                      <div
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFullScreenImage({
+                            url: image.url,
+                            caption: image.caption,
+                            senderName: isMine ? t("you") : partner.fullName,
+                            timestamp: msg.timestamp,
+                          });
+                        }}
+                        className="relative cursor-pointer group/img block overflow-hidden bg-black/5"
+                        title={t("clickToView")}
+                      >
+                        <ProfileImage
+                          src={image.url}
+                          alt=""
+                          width={480}
+                          height={360}
+                          className="w-full max-h-[360px] object-cover block group-hover/img:scale-[1.02] transition-transform duration-200"
+                          unoptimized
+                        />
+
+                        {/* Telegram/WhatsApp-style floating timestamp badge when no caption */}
+                        {!image.caption && (
+                          <div className="absolute bottom-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-white text-[10.5px] font-medium shadow-xs pointer-events-none">
+                            {msg.edited && <span className="italic">{t("edited")}</span>}
+                            <span>{time}</span>
+                            {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                          </div>
+                        )}
+
+                        <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
+                          <div className="opacity-0 group-hover/img:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-2 backdrop-blur-xs shadow-lg">
+                            <Maximize2 size={16} />
                           </div>
                         </div>
-                        {image.caption && <p className="px-1 pt-1.5 text-[13px] leading-snug whitespace-pre-wrap break-words">{image.caption}</p>}
                       </div>
-                    ) : (() => {
-                      const audio = parseAudioPayload(text || "");
-                      if (audio) {
+
+                      {/* Caption section if present */}
+                      {image.caption && (
+                        <div className="px-3 py-2 flex items-end justify-between gap-2">
+                          <p className="min-w-0 flex-1 text-[13.5px] leading-snug whitespace-pre-wrap break-words text-gray-900">
+                            {image.caption}
+                          </p>
+                          <div className={`shrink-0 flex items-center gap-1 self-end text-[10px] select-none translate-y-0.5 ${isMine ? "text-primary/70" : "text-gray-400"}`}>
+                            {msg.edited && <span className="italic">{t("edited")}</span>}
+                            <span>{time}</span>
+                            {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    /* Text, Audio, or Call Record Bubble */
+                    <div
+                      onPointerDown={(e) => {
+                        longPressTimerRef.current = setTimeout(() => {
+                          longPressTimerRef.current = null;
+                          if (e.pointerType !== "mouse") {
+                            navigator.vibrate?.(10);
+                            setActionAnchor({ x: e.clientX, y: e.clientY });
+                            setActionMessage(msg);
+                          }
+                        }, 450);
+                      }}
+                      onPointerUp={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                      onPointerCancel={() => { if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; } }}
+                      onContextMenu={(e) => e.preventDefault()}
+
+                      className={`select-none px-3.5 py-2 shadow-xs ${
+                        isMine
+                          ? "bg-[#18181B] text-white rounded-[18px] rounded-br-[4px]"
+                          : "bg-[#F4F4F6] text-[#09090B] border border-black/[0.04] rounded-[18px] rounded-bl-[4px]"
+                      }`}
+                    >
+                      {/* Reply quote banner */}
+                      {msg.replyTo && (() => {
+                        const target = messages.find((m) => m.id === msg.replyTo);
+                        const targetText = target ? target.content : null;
+                        const isTargetImage = targetText ? !!parseImagePayload(targetText) : false;
+                        const isTargetAudio = targetText ? !!parseAudioPayload(targetText) : false;
+                        if (!target) return null;
                         return (
-                          <div className="flex items-center gap-2 py-0.5 min-w-[200px] max-w-full">
-                            <audio controls preload="metadata" src={audio.url} className="h-10 w-52 max-w-[50vw]" />
-                            <span className={`text-[10px] font-semibold whitespace-nowrap ${isMine ? "text-white/70" : "text-gray-400"}`}>
-                              {formatDuration(audio.duration)}
+                          <div className={`mb-1.5 -mx-1.5 -mt-1 px-2.5 py-1.5 rounded-t-[14px] text-[11.5px] leading-snug border-l-2 ${
+                            isMine ? "bg-white/10 text-white/90 border-white/60" : "bg-black/[0.04] text-gray-600 border-primary"
+                          }`}>
+                            <span className="font-semibold block text-[10.5px] opacity-80">
+                              {target.senderUid === currentUid ? t("you") : partner.fullName}
+                            </span>
+                            <span className="line-clamp-1">
+                              {isTargetImage ? t("photo") : isTargetAudio ? t("audio") : (formatMessagePreview(targetText) || t("messageUnavailable"))}
                             </span>
                           </div>
                         );
-                      }
-                      const callRecord = parseCallRecordPayload(text || "");
-                      if (callRecord) {
-                        return (
-                          <div className={`flex items-center gap-3 py-1 min-w-[140px] ${isMine ? "text-white" : "text-gray-800"}`}>
-                            <div className={`flex items-center justify-center w-10 h-10 rounded-full ${isMine ? "bg-white/20" : "bg-gray-100"}`}>
-                              {callRecord.callType === "video" ? <Video size={18} /> : <PhoneCall size={18} />}
-                            </div>
-                            <div className="flex flex-col">
-                              <span className="text-sm font-semibold">
-                                {(() => {
-                                  try {
-                                    return callRecord.callType === "video" ? t("videoCall" as never) : t("voiceCall" as never);
-                                  } catch {
-                                    return callRecord.callType === "video" ? t("videoCall") : t("voiceCall");
-                                  }
-                                })()}
-                              </span>
-                              <span className={`text-[11px] ${isMine ? "text-white/80" : "text-gray-500"}`}>
-                                {callRecord.status === "completed" 
-                                  ? formatDuration(callRecord.duration)
-                                  : callRecord.status === "missed" ? t("missed") : t("declined")}
-                              </span>
-                            </div>
+                      })()}
+
+                      {/* Content: Audio, CallRecord, or Text */}
+                      {audio ? (
+                        <div className="flex items-center gap-2 py-0.5 min-w-[200px] max-w-full">
+                          <audio controls preload="metadata" src={audio.url} className="h-9 w-48 max-w-[50vw]" />
+                          <span className={`text-[10px] font-semibold whitespace-nowrap ${isMine ? "text-white/70" : "text-gray-400"}`}>
+                            {formatDuration(audio.duration)}
+                          </span>
+                          {chatTools.transcription && <button type="button" disabled={transcribingId === msg.id} onClick={() => void transcribeVoiceNote(msg.id, audio)} className={`rounded-full p-2 ${isMine ? "text-white/80" : "text-gray-500"}`} title="Transcribe voice note" aria-label="Transcribe voice note">{transcribingId === msg.id ? <Loader2 size={14} className="animate-spin" /> : <Languages size={14} />}</button>}
+                        </div>
+                      ) : callRecord ? (
+                        <div className={`flex items-center gap-3 py-1 min-w-[140px] ${isMine ? "text-white" : "text-gray-800"}`}>
+                          <div className={`flex items-center justify-center w-9 h-9 rounded-full ${isMine ? "bg-white/20" : "bg-gray-200"}`}>
+                            {callRecord.callType === "video" ? <Video size={16} /> : <PhoneCall size={16} />}
                           </div>
-                        );
-                      }
-                      return <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{text}</p>;
-                    })()}
-                    <div className={`flex items-center justify-end gap-1 mt-0.5 text-[10px] ${isMine ? "text-white/60" : "text-gray-400"}`}>
-                      {msg.edited && <span className="italic">{t("edited")}</span>}
-                      <span>{time}</span>
-                      {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                          <div className="flex flex-col">
+                            <span className="text-[13px] font-semibold">
+                              {callRecord.callType === "video" ? t("videoCall") : t("voiceCall")}
+                            </span>
+                            <span className={`text-[10.5px] ${isMine ? "text-white/80" : "text-gray-500"}`}>
+                              {callRecord.status === "completed"
+                                ? formatDuration(callRecord.duration)
+                                : callRecord.status === "missed" ? t("missed") : t("declined")}
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        /* Plain Text with Inline / Bottom-Aligned Timestamp */
+                        <div className="flex items-end justify-between gap-3 min-w-0">
+                          <p className="min-w-0 flex-1 text-[14px] leading-[1.38] whitespace-pre-wrap break-words select-text">
+                            {text}
+                          </p>
+                          <div className={`shrink-0 flex items-center gap-1 self-end text-[10px] select-none translate-y-0.5 ${
+                            isMine ? "text-white/60" : "text-gray-400"
+                          }`}>
+                            {msg.edited && <span className="italic">{t("edited")}</span>}
+                            <span>{time}</span>
+                            {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                          </div>
+                        </div>
+                      )}
+
+                      {audio && transcripts[msg.id] && <p className={`mt-2 whitespace-pre-wrap border-t pt-2 text-xs ${isMine ? "border-white/15 text-white/80" : "border-black/10 text-gray-600"}`}>{transcripts[msg.id]}</p>}
+                      {!image && !audio && !callRecord && chatTools.translation && <button type="button" disabled={translatingId === msg.id} onClick={() => void translateMessage(msg.id, text)} className={`mt-2 inline-flex items-center gap-1 text-[10px] font-semibold ${isMine ? "text-white/70" : "text-primary/70"}`}><Languages size={12} />{translatingId === msg.id ? "Translating…" : translatedMessages[msg.id] ? "Translate again" : "Translate"}</button>}
+                      {!image && !audio && !callRecord && translatedMessages[msg.id] && <p className={`mt-2 whitespace-pre-wrap break-words border-t pt-2 text-xs ${isMine ? "border-white/15 text-white/80" : "border-black/10 text-gray-600"}`}>{translatedMessages[msg.id]}</p>}
+
+                      {/* For audio and call records, show timestamp below if not plain text */}
+                      {(audio || callRecord) && (
+                        <div className={`flex items-center justify-end gap-1 mt-0.5 text-[10px] ${isMine ? "text-white/60" : "text-gray-400"}`}>
+                          {msg.edited && <span className="italic">{t("edited")}</span>}
+                          <span>{time}</span>
+                          {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  )}
 
                   {/* Message Reactions Badge */}
                   {perMessageReactions && Object.keys(perMessageReactions).length > 0 && (() => {
@@ -1311,7 +1633,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           <button
                             key={emoji}
                             onClick={() => toggleReaction(msg.id, emoji)}
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs shadow-sm ${
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs shadow-xs ${
                               uids.includes(currentUid) ? "bg-primary/10" : "bg-white"
                             }`}
                             title={uids.includes(currentUid) ? t("you") : partner.fullName}
@@ -1350,12 +1672,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
               <div className="w-6 h-6 rounded-full overflow-hidden shrink-0 border border-primary/20 bg-gray-100">
                 <ProfileImage src={partner.photos[0]} alt={partner.fullName} width={24} height={24} className="w-full h-full object-cover" fallbackText={partner.fullName} />
               </div>
-              <div className="bg-white shadow-xs px-3.5 py-2.5 rounded-[20px] rounded-bl-sm border border-gray-100/80 flex items-center gap-2">
+              <div className="bg-[#F4F4F6] border border-black/[0.04] px-3 py-2 rounded-[18px] rounded-bl-[4px] flex items-center gap-2 shadow-xs">
                 <span className="text-[11px] font-medium text-gray-500">{partner.fullName.split(" ")[0]} is typing</span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "0ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "150ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "300ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
                 </span>
               </div>
             </motion.div>
@@ -1364,8 +1686,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         </div>
       </div>
 
-      {/* Input */}
-      <div className="shrink-0 bg-white px-3 py-2.5">
+      {/* Message Input Bar — sits flush on the Android gesture/nav area.
+          Only ONE safe-area padding lives here (plus the native window
+          inset), so no doubled gap appears below the input. */}
+      <div
+        className="shrink-0 bg-surface border-t border-black/5 px-3 pt-2 pb-[calc(6px+env(safe-area-inset-bottom,0px))]"
+      >
         {isUnavailable ? (
           <p className="text-center text-xs text-gray-400 py-2">{t("userUnavailableHint")}</p>
         ) : (
@@ -1384,15 +1710,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                     <span className="text-[11px] text-primary font-semibold block truncate">
                       {t("replyingTo", { name: replyTo.senderUid === currentUid ? t("you") : partner.fullName })}
                     </span>
-                     <span className="text-xs text-gray-500 block truncate">
-                       {(() => {
-                         const replyText = replyTo.content;
-                         if (!replyText) return t("messageUnavailable");
-                         // Structured payloads (photos, voice notes, call
-                         // records) get friendly labels — never raw JSON.
-                         return formatMessagePreview(replyText) || replyText.slice(0, 80);
-                       })()}
-                     </span>
+                    <span className="text-xs text-gray-500 block truncate">
+                      {(() => {
+                        const replyText = replyTo.content;
+                        if (!replyText) return t("messageUnavailable");
+                        return parseImagePayload(replyText) ? t("photo") : parseAudioPayload(replyText) ? t("audio") : formatMessagePreview(replyText) || replyText.slice(0, 80);
+                      })()}
+                    </span>
                   </div>
                   <button onClick={() => setReplyTo(null)} className="text-gray-400 hover:text-gray-600 shrink-0" aria-label={tc("cancel")}>
                     <X size={16} />
@@ -1428,6 +1752,18 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 </motion.div>
               )}
             </AnimatePresence>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setOpenersOpen((value) => !value)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 text-[11px] font-semibold text-amber-900"><Sparkles size={14} />Suggested openers</button>
+                {chatTools.scheduled && <button type="button" onClick={() => setScheduleOpen((value) => !value)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold"><CalendarDays size={14} />Schedule message</button>}
+                {scheduledMessages.length > 0 && <span className="inline-flex items-center gap-1 text-[10px] text-gray-500"><Clock size={12} />{scheduledMessages.length} pending</span>}
+              </div>
+              {chatTools.translation && <label className="flex items-center gap-1 text-[10px] text-gray-500"><Languages size={13} /><select value={translationTarget} onChange={(e) => setTranslationTarget(e.target.value)} className="min-h-8 rounded-lg border bg-white px-2 text-[11px]"><option value="en">English</option><option value="hi">Hindi</option><option value="bn">Bengali</option><option value="es">Spanish</option><option value="fr">French</option><option value="ar">Arabic</option></select></label>}
+            </div>
+            {openersOpen && <div className="mb-2 grid gap-2 rounded-2xl border border-amber-100 bg-amber-50/70 p-3 sm:grid-cols-2">{suggestedOpeners.map((prompt) => <button type="button" key={prompt} onClick={() => { setInput(prompt); setOpenersOpen(false); }} className="min-h-10 rounded-xl bg-white px-3 py-2 text-left text-xs font-medium text-gray-700">{prompt}</button>)}<p className="sm:col-span-2 text-[10px] text-gray-500">Choose an opener to edit it; nothing is sent until you tap Send.</p></div>}
+            {scheduleOpen && chatTools.scheduled && <div className="mb-2 grid gap-2 rounded-2xl border bg-white p-3 sm:grid-cols-[1fr_auto]"><label className="text-[10px] font-semibold text-gray-500">Deliver at<input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border px-3 text-xs text-gray-900" /></label><button type="button" disabled={scheduleBusy || !input.trim()} onClick={() => void scheduleCurrentMessage()} className="self-end rounded-full bg-gray-900 px-4 py-3 text-xs font-bold text-white disabled:opacity-40">{scheduleBusy ? <Loader2 size={14} className="animate-spin" /> : "Schedule plaintext message"}</button><p className="sm:col-span-2 text-[10px] leading-relaxed text-gray-500">The message is stored as plaintext and delivered to this match at the selected time. You can cancel it while it is pending.</p></div>}
+            {scheduledMessages.length > 0 && <div className="mb-2 space-y-2">{scheduledMessages.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2"><span className="min-w-0 truncate text-[10px] text-gray-600">{new Date(item.deliver_at).toLocaleString()} · {item.content}</span><button type="button" disabled={scheduleBusy} onClick={() => void cancelScheduledMessage(item.id)} className="shrink-0 rounded-full border bg-white px-2 py-1 text-[10px] font-semibold text-rose-700">Cancel</button></div>)}</div>}
+            {actionError && <p role="alert" className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800">{actionError}</p>}
             <div className="flex items-end gap-2 w-full">
               <input
                 id="chat-image-file-input"
@@ -1449,11 +1785,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 {uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} aria-hidden="true" />}
               </button>
 
-              <div className="flex-1 flex items-center bg-gray-100 rounded-[22px] px-4 py-2">
+              <div className="flex-1 flex items-center bg-[#F4F4F6] focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/20 rounded-full px-4 py-2 border border-black/[0.04] transition-all">
                 <input
                   type="text"
                   value={input}
                   onChange={handleInputChange}
+                  onFocus={() => {
+                    setTimeout(() => {
+                      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+                    }, 120);
+                  }}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                   placeholder={
                     isRecordingAudio
@@ -1680,6 +2021,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         )}
       </AnimatePresence>
 
+      {deleteTarget && <ConfirmDialog title={deleteTarget.everyone ? t("unsend") : t("deleteForMe")} confirmLabel={deleteTarget.everyone ? t("unsend") : t("deleteForMe")} cancelLabel={tc("cancel")} onClose={() => setDeleteTarget(null)} onConfirm={() => deleteTarget.everyone ? doUnsend(deleteTarget.message) : doDeleteForMe(deleteTarget.message)} />}
       {/* Message actions popup with Reaction Strip */}
       <AnimatePresence>
         {actionMessage && actionAnchor && (() => {
@@ -1694,10 +2036,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           if (text && !isMedia) actions.push({ key: "copy", icon: Copy, label: t("copy"), run: () => void handleCopyMessage(text) });
           actions.push({ key: "reply", icon: Reply, label: t("reply"), run: () => { setReplyTo(actionMessage); close(); } });
           if (canEdit) actions.push({ key: "edit", icon: Pencil, label: t("edit"), run: () => startEdit(actionMessage) });
-          if (canUnsend) actions.push({ key: "unsend", icon: Trash2, label: t("unsend"), danger: true, run: () => void doUnsend(actionMessage) });
-          actions.push({ key: "deleteForMe", icon: EyeOff, label: t("deleteForMe"), danger: true, run: () => void doDeleteForMe(actionMessage) });
+          if (canUnsend) actions.push({ key: "unsend", icon: Trash2, label: t("unsend"), danger: true, run: () => { setDeleteTarget({ message: actionMessage, everyone: true }); close(); } });
+          actions.push({ key: "deleteForMe", icon: EyeOff, label: t("deleteForMe"), danger: true, run: () => { setDeleteTarget({ message: actionMessage, everyone: false }); close(); } });
           if (!isMine && actionMessage.status !== "failed") {
-            actions.push({ key: "report", icon: Flag, label: t("reportMessage"), danger: true, run: () => { close(); setReportReason(""); setConfirmAction("report"); } });
+            actions.push({ key: "report", icon: Flag, label: t("reportMessage"), danger: true, run: () => { setReportTarget(actionMessage); close(); setReportReason(""); setConfirmAction("report"); } });
           }
           const close = () => { setActionMessage(null); setActionAnchor(null); };
           const MENU_W = 190;
@@ -1746,41 +2088,62 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         })()}
       </AnimatePresence>
 
-      {/* Shared Media Gallery Drawer */}
+      {/* Shared Media Gallery Modal */}
       <AnimatePresence>
         {mediaDrawerOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
+            onClick={() => setMediaDrawerOpen(false)}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4"
           >
             <motion.div
-              initial={{ x: "100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="w-full max-w-sm bg-white h-full shadow-2xl flex flex-col"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 350, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full h-full sm:h-[88vh] sm:max-w-md bg-white flex flex-col pt-[calc(10px+env(safe-area-inset-top,0px))] pb-[calc(12px+env(safe-area-inset-bottom,0px))] sm:rounded-3xl overflow-hidden shadow-2xl"
             >
-              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-                <div className="flex items-center gap-2">
-                  <Images size={18} className="text-primary" />
-                  <h3 className="text-sm font-bold text-gray-900">{t("sharedPhotos")} ({sharedMedia.length})</h3>
+              {/* Header */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-white shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    onClick={() => setMediaDrawerOpen(false)}
+                    className="p-1.5 -ml-1 text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
+                    aria-label={tc("back")}
+                  >
+                    <ArrowLeft size={20} />
+                  </button>
+                  <div>
+                    <h3 className="text-base font-bold text-gray-900 leading-tight">{t("sharedPhotos")}</h3>
+                    <p className="text-[11px] text-gray-500 font-medium">
+                      {t("photosCount", { count: sharedMedia.length })}
+                    </p>
+                  </div>
                 </div>
-                <button onClick={() => setMediaDrawerOpen(false)} aria-label={tc("close")} className="p-1 text-gray-400 hover:text-gray-600 rounded-full">
-                  <X size={18} aria-hidden="true" />
+                <button
+                  onClick={() => setMediaDrawerOpen(false)}
+                  className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-full transition-colors"
+                  aria-label={tc("close")}
+                >
+                  <X size={18} />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4">
+              {/* Photos Content */}
+              <div className="flex-1 overflow-y-auto p-2 sm:p-3 app-scroll">
                 {sharedMedia.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-20 text-center text-gray-400">
-                    <Images size={32} className="opacity-40 mb-2" />
-                    <p className="text-xs">{t("noPhotosShared")}</p>
-                    <p className="text-[10px] text-gray-400 mt-1">{t("noPhotosSharedDesc")}</p>
+                  <div className="flex flex-col items-center justify-center py-28 text-center text-gray-400">
+                    <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+                      <Images size={26} className="text-gray-400" />
+                    </div>
+                    <p className="text-sm font-semibold text-gray-700">{t("noPhotosShared")}</p>
+                    <p className="text-xs text-gray-400 mt-1 max-w-xs">{t("noPhotosSharedDesc")}</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                     {sharedMedia.map((m) => (
                       <button
                         key={m.id}
@@ -1797,13 +2160,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                             timestamp: m.timestamp,
                           });
                         }}
-                        className="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="group relative aspect-square rounded-xl overflow-hidden bg-gray-100 cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-primary shadow-xs"
                         title={t("viewPhoto")}
                       >
-                        <ProfileImage src={m.url} alt="" width={200} height={200} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
+                        <ProfileImage src={m.url} alt="" width={200} height={200} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center pointer-events-none">
                           <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-black/60 text-white rounded-full p-1.5 backdrop-blur-xs shadow-md">
-                            <Maximize2 size={14} />
+                            <Maximize2 size={13} />
                           </div>
                         </div>
                       </button>
@@ -1915,12 +2278,12 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-             className="fixed inset-0 z-[100] box-border flex h-[100dvh] w-[100dvw] min-h-0 min-w-0 flex-col justify-between overflow-hidden bg-black/95 backdrop-blur-md select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+             className="fixed inset-0 z-[100] flex min-h-0 flex-col justify-between bg-black/95 backdrop-blur-md select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
             onClick={() => setFullScreenImage(null)}
           >
             {/* Top Controls Bar */}
             <div
-              className="flex min-w-0 shrink-0 items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10 text-white"
+              className="flex min-w-0 items-center justify-between px-4 py-3 bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10 text-white"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -1970,13 +2333,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             </div>
 
             {/* Main Image Container */}
-             <div className="relative flex min-h-0 min-w-0 w-full flex-1 items-center justify-center overflow-hidden p-2 sm:p-6">
-               <motion.div
-                 initial={{ opacity: 0 }}
-                 animate={{ opacity: 1 }}
-                 exit={{ opacity: 0 }}
-                 transition={{ duration: 0.16 }}
-                 className="relative flex h-full min-h-0 min-w-0 w-full items-center justify-center"
+             <div className="min-h-0 flex-1 flex items-center justify-center p-2 sm:p-6 overflow-hidden relative">
+              <motion.div
+                initial={{ scale: 0.92, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.92, opacity: 0 }}
+                transition={{ type: "spring", damping: 26, stiffness: 320 }}
+                className="relative max-w-full max-h-full flex items-center justify-center"
                 onClick={(e) => e.stopPropagation()}
               >
                 <ProfileImage
@@ -1985,7 +2348,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                   width={1200}
                   height={900}
                   fallbackText={fullScreenImage.senderName || "Photo"}
-                  className="block h-auto w-auto max-h-full max-w-full object-contain rounded-xl shadow-2xl"
+                  className="block max-h-full max-w-full object-contain rounded-xl shadow-2xl"
                 />
               </motion.div>
             </div>
@@ -1993,7 +2356,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             {/* Bottom Caption Overlay */}
             {fullScreenImage.caption ? (
               <div
-                 className="z-10 shrink-0 px-4 py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent text-center"
+                className="px-4 py-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent z-10 text-center"
                 onClick={(e) => e.stopPropagation()}
               >
                  <p className="block max-w-2xl max-h-24 overflow-y-auto break-words whitespace-pre-wrap mx-auto text-sm text-gray-200 bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl">
@@ -2001,7 +2364,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                 </p>
               </div>
             ) : (
-               <div className="h-6 shrink-0" />
+              <div className="h-6" />
             )}
           </motion.div>
         )}
@@ -2013,8 +2376,9 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         onClose={() => setShowProfile(false)}
         onMessage={() => setShowProfile(false)}
         currentUid={currentUid}
-        matched={true}
+        matched
       />
+      <DateSafetyPlanner open={dateSafetyOpen} matchId={match.id} onClose={() => setDateSafetyOpen(false)} />
     </div>
   );
 }

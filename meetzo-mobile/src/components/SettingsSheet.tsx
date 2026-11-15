@@ -15,6 +15,7 @@ import {
 } from "@/lib/database";
 
 import { clearPendingProfile } from "@/lib/profileBackup";
+import { clearPendingChatDeliveries } from "@/lib/chatOutbox";
 import { disconnectSocket } from "@/lib/socket";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
@@ -22,15 +23,15 @@ import { getApiUrl } from "@/lib/api";
 import { isPremiumActive } from "@/lib/plans";
 import { useHardwareBack } from "@/lib/hardwareBack";
 import { APP_VERSION } from "@/lib/version";
-import { openExternal, openPolicy } from "@/lib/external";
+import { openExternal } from "@/lib/external";
 import { saveLocale } from "@/lib/localePref";
 import { setDistanceUnit as persistDistanceUnit, useDistanceUnit, type DistanceUnit } from "@/lib/distance";
 import type { NotificationPreferences, NotificationQuietHours } from "@/types/profile";
 import {
   X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
-  MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check,
+  MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check, Sparkles,
   Heart, Star, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye, Send, Globe, Compass, SlidersHorizontal, Database, Receipt,
+  RotateCcw, Flag, UserX, Eye, Send, Globe, Compass, SlidersHorizontal, Database, Receipt, CalendarCheck,
 } from "lucide-react";
 
 // Only the kinds the server actually sends. Boosts and promotions had switches
@@ -105,9 +106,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const pathname = usePathname();
   const router = useRouter();
   const { user, changePassword, signOut } = useAuth();
-  // Google-only accounts have no password to change; showing the form only
-  // produced an "invalid credential" error. The row appears once a password
-  // provider is linked.
+  // Google and OTP-only accounts have no password yet, but the API explicitly
+  // lets them set one. Hiding the row locked those users out of password login.
   // The API's explicit flag beats guessing from the sign-in provider: a Google
   // account that later set a password still needs the current-password field.
   const hasPasswordProvider = user?.hasPassword ?? Boolean(user?.providerData?.some((p) => p.providerId === "password"));
@@ -473,6 +473,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
 
       // Clean local state and redirect to auth
       clearPendingProfile(user.uid);
+      await clearPendingChatDeliveries(user.uid).catch(() => {});
       disconnectSocket();
       await signOut();
       router.push("/auth");
@@ -578,6 +579,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <SectionTitle icon={User}>{t("account")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
               <RowLink icon={User} label={t("editProfile")} desc={profile?.fullName || ""} onClick={() => { onClose(); router.push("/profile"); }} />
+              <RowLink icon={Sparkles} label={t("profileCoach")} desc={t("profileCoachDesc")} onClick={() => { onClose(); router.push("/profile/coach"); }} />
               <RowLink
                 icon={ShieldCheck}
                 label={t("verification")}
@@ -656,6 +658,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                 desc={`${profile?.lookingFor === "woman" ? tf("women") : profile?.lookingFor === "man" ? tf("men") : tf("everyone")} · ${profile?.ageMin ?? 18}–${profile?.ageMax ?? 60}`}
                 onClick={() => { onClose(); router.push("/profile"); }}
               />
+              <RowLink icon={CalendarCheck} label={t("circlesEvents")} desc={t("circlesEventsDesc")} onClick={() => { onClose(); router.push("/events"); }} />
               <div className="flex items-center justify-between py-3">
                 <div className="min-w-0 pr-3">
                   <h4 className="text-xs font-semibold text-primary">{t("ghostMode")}</h4>
@@ -704,6 +707,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={EyeOff}>{t("privacy")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink icon={EyeOff} label={t("privacyControls")} desc={t("privacyControlsDesc")} onClick={() => { onClose(); router.push("/privacy/controls"); }} />
               <div className="flex items-center justify-between py-3 border-b border-primary/5">
                 <div className="min-w-0 pr-3">
                   <h4 className="text-xs font-semibold text-primary">{t("onlineStatus")}</h4>
@@ -842,17 +846,18 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={HelpCircle}>{t("helpLegal")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <RowLink icon={HelpCircle} label={t("supportCenter")} desc={t("supportCenterDesc")} onClick={() => { onClose(); router.push("/support"); }} />
               <RowLink icon={MessageCircle} label={t("feedback")} onClick={() => setFeedbackOpen(true)} />
               <RowLink icon={Scale} label={t("appeal")} onClick={() => { onClose(); router.push("/appeal"); }} />
               <RowLink icon={Send} label={t("telegramBot")} desc="@MeetzoExclusiveBot" onClick={() => { onClose(); void openExternal("https://t.me/MeetzoExclusiveBot"); }} />
               <RowLink icon={Globe} label={t("website")} desc="meetzo.online" onClick={() => { onClose(); void openExternal("https://www.meetzo.online"); }} />
-              <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); void openPolicy(locale, "safety"); }} />
-              <RowLink icon={FileText} label={t("guidelines")} onClick={() => { onClose(); void openPolicy(locale, "guidelines"); }} />
-              <RowLink icon={ShieldCheck} label={t("childSafety")} onClick={() => { onClose(); void openPolicy(locale, "child-safety"); }} />
-              <RowLink icon={FileText} label={t("terms")} onClick={() => { onClose(); void openPolicy(locale, "terms"); }} />
-              <RowLink icon={Eye} label={t("privacyPolicy")} onClick={() => { onClose(); void openPolicy(locale, "privacy"); }} />
-              <RowLink icon={Cookie} label={t("cookies")} onClick={() => { onClose(); void openPolicy(locale, "cookies"); }} />
-              <RowLink icon={RotateCcw} label={t("refund")} onClick={() => { onClose(); void openPolicy(locale, "refund"); }} />
+              <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); router.push("/safety"); }} />
+              <RowLink icon={FileText} label={t("guidelines")} onClick={() => { onClose(); router.push("/guidelines"); }} />
+              <RowLink icon={ShieldCheck} label={t("childSafety")} onClick={() => { onClose(); router.push("/child-safety"); }} />
+              <RowLink icon={FileText} label={t("terms")} onClick={() => { onClose(); router.push("/terms"); }} />
+              <RowLink icon={Eye} label={t("privacyPolicy")} onClick={() => { onClose(); router.push("/privacy"); }} />
+              <RowLink icon={Cookie} label={t("cookies")} onClick={() => { onClose(); router.push("/cookies"); }} />
+              <RowLink icon={RotateCcw} label={t("refund")} onClick={() => { onClose(); router.push("/refund"); }} />
               <RowLink icon={Flag} label={t("dataDeletion")} onClick={() => { onClose(); router.push("/data-deletion"); }} />
             </div>
           </section>

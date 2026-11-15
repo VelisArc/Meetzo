@@ -1,10 +1,10 @@
 "use client";
 
-import { useTranslations, useLocale } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { openPolicy } from "@/lib/external";
 import { ArrowLeft, Shield, FileText, Cookie, Users, Trash2, CreditCard, Globe, Clock, Mail, AlertTriangle, CheckCircle, Database, Ban } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import LegalFooter from "@/components/LegalFooter";
 
 interface LegalSection {
   id: string;
@@ -34,8 +34,11 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
   contact: Mail,
   acceptance: FileText,
   eligibility: Shield,
+  account: Users,
   conduct: AlertTriangle,
   content: FileText,
+  privacy: Shield,
+  subscriptions: CreditCard,
   termination: Clock,
   disclaimer: Shield,
   limitation: Shield,
@@ -44,13 +47,18 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
   howWeUse: Database,
   types: Cookie,
   yourChoices: Globe,
-  account: Users,
   whatWeStore: Database,
   howToDelete: Trash2,
   whatGetsDeleted: Ban,
   backups: Database,
   noExplicit: Ban,
   minors: Shield,
+  children: Shield,
+  international: Globe,
+  verification: CheckCircle,
+  meeting: Users,
+  scams: AlertTriangle,
+  safety: Shield,
   reporting: AlertTriangle,
   enforcement: CheckCircle,
   authenticity: CheckCircle,
@@ -70,14 +78,8 @@ export default function LegalPage({
   footerLinks = true,
 }: LegalPageProps) {
   const t = useTranslations("legal");
-  const locale = useLocale();
   const router = useRouter();
   const handleBack = () => router.back();
-  const ext = (page: string) => ({
-    onClick: () => void openPolicy(locale, page),
-    className: "text-primary hover:underline cursor-pointer",
-    type: "button" as const,
-  });
 
   const sections = t.raw(sectionsKey) as LegalSection[];
 
@@ -134,30 +136,7 @@ export default function LegalPage({
       </main>
 
       {/* Footer */}
-      {footerLinks && (
-        <footer className="bg-gray-50 border-t border-gray-100 py-8">
-           <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center text-sm text-gray-500 break-words">
-             <p>{t("allRightsReserved", { year: String(new Date().getFullYear()) })}</p>
-             <nav className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1" aria-label="Legal links">
-              <button {...ext("terms")}>{t("terms")}</button>
-              {" • "}
-              <button {...ext("privacy")}>{t("privacy")}</button>
-              {" • "}
-              <button {...ext("safety")}>{t("safety")}</button>
-              {" • "}
-              <button {...ext("cookies")}>{t("cookies")}</button>
-              {" • "}
-              <button {...ext("guidelines")}>{t("guidelines")}</button>
-              {" • "}
-              <button {...ext("data-deletion")}>{t("dataDeletion")}</button>
-              {" • "}
-               <button {...ext("refund")}>{t("refund")}</button>
-               <button {...ext("support")}>Support</button>
-               <button {...ext("child-safety")}>Child Safety</button>
-             </nav>
-          </div>
-        </footer>
-      )}
+      {footerLinks && <LegalFooter />}
     </div>
   );
 }

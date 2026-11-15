@@ -68,9 +68,10 @@ export function formatCallDuration(seconds: number): string {
  */
 export function formatMessagePreview(raw?: string | null): string {
   if (!raw) return "";
-  // Ciphertext cannot be summarised client-side without the conversation's
-  // key; never leak the envelope JSON into the list.
-  if (isEncryptedEnvelope(raw)) return "🔒 Encrypted message";
+  if (raw === "🔒 Encrypted message" || raw === "Encrypted message") return "Earlier message";
+  // Legacy ciphertext can remain only until a participant recovers and
+  // migrates it. Never surface implementation details in a chat list.
+  if (isEncryptedEnvelope(raw)) return "Earlier message";
   const payload = parsePayload(raw);
   if (!payload) return raw;
 

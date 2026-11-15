@@ -9,8 +9,11 @@ import { configuredFirebaseProjects } from "./firebase/firebaseAdmin.js";
 import { initEnv, closeDB, requireInternal, isOriginAllowed, ALLOWED_HEADERS, ALLOWED_METHODS, getDB, type AppVariables } from "./server/env.js";
 import { refreshProfileStatsQuietly } from "./server/stats.js";
 import { trafficLogger, startMaintenance, stopMaintenance } from "./server/observe.js";
+import { startDateSafetyReminders, stopDateSafetyReminders } from "./server/dateSafetyReminders.js";
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes, handlePhotoServe } from "./server/api.js";
+import { registerEcosystemRoutes } from "./server/ecosystem.js";
+import { startEcosystemWorkers, stopEcosystemWorkers } from "./server/ecosystemWorkers.js";
 import { registerBillingRoutes } from "./server/billing.js";
 import { registerPushRoutes } from "./server/push.js";
 import { registerTelegramRoutes } from "./server/telegram.js";
@@ -155,8 +158,8 @@ const PUBLIC_API_PATHS = new Set([
   "/api/auth/password/reset",
   "/api/auth/google",
   "/api/auth/google/callback",
-  // Legacy Google ID-token exchange retained for compatibility. The current
-  // Android app uses the GCP Web OAuth browser flow plus a one-time handoff.
+  // Legacy route name retained for the current Android Credential Manager
+  // flow. It accepts Google's ID token and creates a Meetzo-owned session.
   "/api/auth/google/native",
   "/api/auth/google/exchange",
   "/api/auth/signout",
@@ -179,6 +182,12 @@ const PUBLIC_API_PATHS = new Set([
   // Public branding / announcement / feature switch for every client. Only
   // non-sensitive settings are returned by the handler.
   "/api/public/config",
+  // The bearer token is a 256-bit one-time share capability; this read-only
+  // endpoint exposes no account identifier and expires after the planned date.
+  "/api/safety/date-plan-share",
+  // One-time capability link: accepts only a hashed invitation token and
+  // never exposes contact or account data.
+  "/api/safety/trusted-contact/accept",
   // Exposes provider availability only; no API key or merchant secret.
   "/api/billing/providers",
 ]);
@@ -233,8 +242,9 @@ app.post("/api/otp/send", handleDeleteOtpSend);
 app.post("/api/otp/verify", handleDeleteOtpVerify);
 app.get("/api/auth/google", handleGoogle);
 app.get("/api/auth/google/callback", handleGoogleCallback);
-// Legacy Google ID-token exchange route retained for compatibility. New Android
-// clients use the web OAuth callback plus a one-time handoff code.
+// Android's native Credential Manager posts a Google-issued ID token here;
+// handleGoogleNative verifies it with Google's JWKS before creating a Meetzo
+// session. Firebase Authentication is not involved in this login flow.
 app.post("/api/auth/google/native", handleGoogleNative);
 app.post("/api/auth/google/exchange", handleGoogleNativeExchange);
 
@@ -242,6 +252,11 @@ registerBillingRoutes(app);
 registerPushRoutes(app);
 registerTelegramRoutes(app);
 registerCallRoutes(app);
+// Ecosystem routes register before the generic API action routes: Hono matches
+// the first pattern that fits, so the specific
+// /api/safety/date-plans/:id/share-contact route must precede the generic
+// /api/safety/date-plans/:id/:action handler or it can never be reached.
+registerEcosystemRoutes(app);
 registerApiRoutes(app);
 
 // ---------------------------------------------------------------------------
@@ -338,6 +353,8 @@ async function start(): Promise<void> {
   // rate-limit windows). Without this they grow forever on the same disk as the
   // photos.
   startMaintenance();
+  startDateSafetyReminders();
+  startEcosystemWorkers();
 
   httpServer.listen(config.port, config.host, () => {
     console.log(`Meetzo API listening on ${config.host}:${config.port}`);
@@ -416,6 +433,9 @@ process.on("SIGINT", async () => {
   wss.close();
   httpServer.close();
   await stopMaintenance();
+  stopDateSafetyReminders();
+  stopEcosystemWorkers();
+  stopEcosystemWorkers();
   closeDB();
   process.exit(0);
 });
@@ -425,6 +445,8 @@ process.on("SIGTERM", async () => {
   wss.close();
   httpServer.close();
   await stopMaintenance();
+  stopDateSafetyReminders();
+  stopEcosystemWorkers();
   closeDB();
   process.exit(0);
 });

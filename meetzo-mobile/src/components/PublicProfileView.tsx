@@ -205,7 +205,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
   const currentPhoto = photos[photoIndex] || photos[0];
 
   return (
-    <div className="flex-1 min-h-0 w-full overflow-y-auto overscroll-none bg-surface pb-24 lg:pb-12">
+    <div className="flex-1 min-h-0 w-full overflow-y-auto overscroll-none bg-surface lg:pb-12">
       {/* Header bar */}
       <div className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b border-black/5">
         <button

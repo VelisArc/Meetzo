@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     default: "Meetzo — Find Your Match & Meaningful Connections",
     template: "%s | Meetzo",
   },
-  description: "Real accounts, honest ranking: your filters decide who is eligible, profiles are scored on mutual intent, and chat is end-to-end encrypted. Twenty languages.",
+  description: "Real accounts, honest ranking: your filters decide who is eligible, profiles are scored on mutual intent, and chat messages are stored on Meetzo servers and sent over HTTPS. Twenty languages.",
   applicationName: "Meetzo",
   icons: {
     icon: "/icon.png",

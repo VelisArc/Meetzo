@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { config } from "../config.js";
-import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
+import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
 import {
   handleReferralApply as referralApply,
@@ -100,6 +100,46 @@ function notifyLikePush(targetUid: string, fromUid: string, isSuperLike: boolean
   });
 }
 
+/**
+ * Send at most one incoming-like email per recipient per UTC calendar day.
+ * The unique database claim is taken before contacting the provider so
+ * concurrent likes and retries cannot produce duplicate messages. A mail
+ * provider outage never rolls back a like or delays the API response.
+ */
+async function notifyDailyMatchRequestEmail(db: ReturnType<typeof getDB>, recipientUid: string): Promise<void> {
+  if (!process.env.RESEND_API_KEY) return;
+  try {
+    const recipient = await db.prepare("SELECT email FROM profiles WHERE uid = ?")
+      .bind(recipientUid).first<{ email: string | null }>();
+    const email = recipient?.email?.trim();
+    if (!email || !email.includes("@")) return;
+
+    const now = nowIso();
+    const utcDay = now.slice(0, 10);
+    const claim = await db.prepare(
+      `INSERT OR IGNORE INTO match_request_email_daily (recipient_uid, utc_day, claimed_at)
+       VALUES (?, ?, ?)`
+    ).bind(recipientUid, utcDay, now).run();
+    if (Number(claim?.meta?.changes ?? 0) === 0) return;
+
+    // Keep only a short audit window; the composite primary key still enforces
+    // today's at-most-once rule under parallel requests.
+    await db.prepare("DELETE FROM match_request_email_daily WHERE utc_day < date('now', '-90 days')").run().catch(() => {});
+    const sent = await sendTransactionalEmail({
+      to: email,
+      subject: "You received a Meetzo match request",
+      heading: "A new match request is waiting",
+      paragraphs: [
+        "Someone sent you a match request on Meetzo. Open the app to review it.",
+        "To keep your inbox calm, Meetzo sends at most one match-request email per day.",
+      ],
+    });
+    if (!sent) console.warn("[mailer] daily match request email was not accepted by the provider");
+  } catch (error) {
+    console.warn("[mailer] daily match request email failed:", error instanceof Error ? error.message : error);
+  }
+}
+
 async function enforceLimit(
   scope: string,
   identity: string,
@@ -181,27 +221,14 @@ async function purgeChatThreads(matchIds: string[]): Promise<void> {
 }
 
 /**
- * `profiles` has no country column — location is stored as "City, Country" (or
- * a bare country, which is all the validator accepts) — yet both clients read
- * `profile.country` to seed the FilterSheet "Nearby" mode. Without this the
- * field was always undefined and every user's nearby search silently fell back
- * to the caller's hardcoded default country.
- */
-function countryFromLocation(location: unknown): string {
-  const raw = typeof location === "string" ? location.trim() : "";
-  if (!raw) return "";
-  const tail = raw.includes(",") ? raw.slice(raw.lastIndexOf(",") + 1) : raw;
-  const name = tail.trim();
-  return COUNTRY_SET.has(name) ? name : "";
-}
-
-/**
  * Maps a raw D1/SQLite profile row to the client's `UserProfile` shape.
  * Sensitive contact/credential columns are only exposed to the owner (or a
  * console admin) — other users get the public profile only, so an unauthenticated
  * share link can never leak email, push tokens, Telegram link or moderation state.
  */
 function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
+  const locationVisibility = row.privacy_location_visibility;
+  const approximateLocation = countryFromLocation(row.location);
   let notificationPrefs: Record<string, unknown> | null = null;
   if (isOwnerOrAdmin && row.notification_prefs) {
     try {
@@ -219,11 +246,13 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     ageMin: row.age_min ?? null,
     ageMax: row.age_max ?? null,
     bio: row.bio ?? "",
-    location: row.location ?? "",
-    city: row.city ?? "",
+    location: locationVisibility === "hidden" ? "" : locationVisibility === "approximate" ? approximateLocation : row.city || row.location || "",
+    city: locationVisibility === "city" || !locationVisibility ? row.city ?? "" : "",
     country: countryFromLocation(row.location),
-    latitude: row.latitude ?? null,
-    longitude: row.longitude ?? null,
+    // Exact coordinates are used in the ranker for distance calculation, but
+    // they are never returned in another member's profile payload.
+    latitude: isOwnerOrAdmin ? row.latitude ?? null : null,
+    longitude: isOwnerOrAdmin ? row.longitude ?? null : null,
     height: row.height ?? null,
     occupation: row.occupation ?? "",
     education: row.education ?? "",
@@ -237,7 +266,6 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     incognitoRaw: row.incognito,
     referralCode: isOwnerOrAdmin ? row.referral_code ?? null : null,
     referredBy: isOwnerOrAdmin ? row.referred_by ?? null : null,
-    publicKey: row.public_key ?? null,
     // Lifestyle answers come back exactly as stored. Substituting
     // "prefer_not_to_say"/"omnivore"/"aries" here made an unanswered question
     // look like an answer the member had given, which then round-tripped back
@@ -254,6 +282,8 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     ethnicity: row.ethnicity ?? null,
     zodiac: row.zodiac ?? null,
     verifiedPhoto: Boolean(row.verified_photo),
+    voiceIntroUrl: row.voice_intro_url ?? null,
+    voiceIntroMime: row.voice_intro_mime ?? null,
     planTier: row.plan_tier ?? "free",
     premiumStatus: row.premium_status ?? "inactive",
     premiumExpiresAt: isOwnerOrAdmin ? apiTimestamp(row.premium_expires_at) : null,
@@ -404,14 +434,17 @@ export async function handleProfile(c: AppContext): Promise<Response> {
         "SELECT * FROM profiles WHERE uid = ? AND incognito = 0 AND moderation_status = 'clear'"
       ).bind(targetUid).first();
       if (!row) return err("Profile not found", 404, origin);
+      const visibility = await db.prepare("SELECT location_visibility FROM user_privacy_preferences WHERE uid = ?")
+        .bind(targetUid).first<{ location_visibility: string }>();
+      row.privacy_location_visibility = visibility?.location_visibility || "city";
       const shape = mapProfileRow(row, false);
       // mapProfileRow answers "what another member may see", which is wider
       // than what a stranger on a share link may see. The public view renders
       // none of these, and every one of them is a reason not to hand a profile
       // to an anonymous reader: raw coordinates (not the coarse city), presence
-      // (last seen), the E2EE transport key, and the account timeline.
+      // (last seen), and the account timeline.
       for (const field of [
-        "latitude", "longitude", "lastSeenAt", "publicKey", "createdAt", "updatedAt",
+        "latitude", "longitude", "lastSeenAt", "createdAt", "updatedAt",
       ]) delete shape[field];
       return json(shape, 200, origin);
     }
@@ -424,6 +457,11 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     const row = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(effectiveUid).first();
 
     if (!row) return err("Profile not found", 404, origin);
+    if (!isOwner) {
+      const visibility = await db.prepare("SELECT location_visibility FROM user_privacy_preferences WHERE uid = ?")
+        .bind(effectiveUid).first<{ location_visibility: string }>();
+      (row as Record<string, unknown>).privacy_location_visibility = visibility?.location_visibility || "city";
+    }
     if (!isOwner) {
       // A suspended account's profile is not viewable by other users even when
       // they know the uid. The owner still receives their own row so the
@@ -555,13 +593,6 @@ export async function handleProfile(c: AppContext): Promise<Response> {
         continue;
       }
 
-      if (sk === "public_key") {
-        if (typeof v !== "string" || v.length < 20 || v.length > 8000) continue;
-        updates.push(`${sk} = ?`);
-        params.push(v);
-        continue;
-      }
-
       if (sk === "location") {
         if (typeof v !== "string") continue;
         const value = v.trim().slice(0, 120);
@@ -653,6 +684,111 @@ export async function handleProfile(c: AppContext): Promise<Response> {
   }
 
   return c.json({ error: "Method not allowed" }, 405);
+}
+
+/** Register or remove the current installation's push target. The raw token
+ * never leaves the authenticated request/DB boundary and is never returned. */
+export async function handlePushDevices(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+  const origin = c.req.header("origin");
+  const db = getDB();
+  const limited = await enforceLimit("push-device", auth.uid, 30, 60 * 60_000, origin);
+  if (limited) return limited;
+
+  if (c.req.method === "POST") {
+    const body = await c.req.json().catch(() => null) as { kind?: unknown; platform?: unknown; token?: unknown } | null;
+    const kind = body?.kind;
+    const platform = body?.platform;
+    const rawToken = typeof body?.token === "string" ? body.token.trim() : "";
+    if ((kind !== "web" && kind !== "fcm") ||
+      (platform !== "web" && platform !== "android" && platform !== "ios") ||
+      !rawToken || rawToken.length > 12_000 ||
+      (kind === "web" && platform !== "web") ||
+      (kind === "fcm" && platform === "web")) {
+      return err("Invalid push device", 400, origin);
+    }
+
+    let token = rawToken;
+    let tokenIdentity = rawToken;
+    if (kind === "web") {
+      try {
+        const subscription = JSON.parse(rawToken) as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
+        if (typeof subscription.endpoint !== "string" || !isAllowedWebPushEndpoint(subscription.endpoint) ||
+          typeof subscription.keys?.p256dh !== "string" || typeof subscription.keys?.auth !== "string") {
+          return err("Invalid web push subscription", 400, origin);
+        }
+        token = JSON.stringify(subscription);
+        tokenIdentity = subscription.endpoint;
+      } catch {
+        return err("Invalid web push subscription", 400, origin);
+      }
+    } else if (rawToken.length < 20 || /\s/.test(rawToken)) {
+      return err("Invalid FCM registration token", 400, origin);
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(`${auth.uid}\0${kind}\0${tokenIdentity}`).digest("hex");
+    const stamp = nowIso();
+    await db.prepare(`
+      INSERT INTO push_devices(id,uid,kind,platform,token_hash,token,created_at,updated_at,last_seen_at)
+      VALUES(?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(uid,kind,token_hash) DO UPDATE SET
+        platform=excluded.platform,token=excluded.token,updated_at=excluded.updated_at,last_seen_at=excluded.last_seen_at
+    `).bind(tokenHash, auth.uid, kind, platform, tokenHash, token, stamp, stamp, stamp).run();
+    if (kind === "fcm") {
+      await db.prepare("UPDATE profiles SET fcm_token=NULL WHERE uid=? AND fcm_token=?").bind(auth.uid, rawToken).run();
+    } else {
+      await db.prepare("UPDATE profiles SET push_subscription=NULL WHERE uid=? AND push_subscription=?").bind(auth.uid, rawToken).run();
+    }
+    await db.prepare(`DELETE FROM push_devices WHERE uid=? AND id IN (
+      SELECT id FROM push_devices WHERE uid=? ORDER BY last_seen_at DESC LIMIT -1 OFFSET 20
+    )`).bind(auth.uid, auth.uid).run();
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  if (c.req.method === "DELETE") {
+    const body = await c.req.json().catch(() => null) as { kind?: unknown; token?: unknown } | null;
+    const kind = body?.kind;
+    const rawToken = typeof body?.token === "string" ? body.token.trim() : "";
+    if ((kind !== "web" && kind !== "fcm") || !rawToken || rawToken.length > 12_000) {
+      return err("Invalid push device", 400, origin);
+    }
+    let tokenIdentity = rawToken;
+    if (kind === "web") {
+      try {
+        const subscription = JSON.parse(rawToken) as { endpoint?: unknown };
+        if (typeof subscription.endpoint !== "string" || !isAllowedWebPushEndpoint(subscription.endpoint)) {
+          return err("Invalid web push subscription", 400, origin);
+        }
+        tokenIdentity = subscription.endpoint;
+      } catch {
+        return err("Invalid web push subscription", 400, origin);
+      }
+    }
+    const tokenHash = crypto.createHash("sha256").update(`${auth.uid}\0${kind}\0${tokenIdentity}`).digest("hex");
+    const cleanup = [db.prepare("DELETE FROM push_devices WHERE uid=? AND kind=? AND token_hash=?")
+      .bind(auth.uid, kind, tokenHash)];
+    if (kind === "fcm") cleanup.push(db.prepare("UPDATE profiles SET fcm_token=NULL WHERE uid=? AND fcm_token=?").bind(auth.uid, rawToken));
+    else cleanup.push(db.prepare("UPDATE profiles SET push_subscription=NULL WHERE uid=? AND push_subscription=?").bind(auth.uid, rawToken));
+    await db.batch(cleanup);
+    return c.json({ ok: true }, 200, corsHeaders(origin));
+  }
+
+  return err("Method not allowed", 405, origin);
+}
+
+function isAllowedWebPushEndpoint(raw: string): boolean {
+  try {
+    const endpoint = new URL(raw);
+    const host = endpoint.hostname.toLowerCase();
+    const provider = host === "fcm.googleapis.com" || host === "web.push.apple.com" ||
+      host === "push.services.mozilla.com" || host.endsWith(".push.services.mozilla.com") ||
+      host.endsWith(".notify.windows.com");
+    return endpoint.protocol === "https:" && !endpoint.username && !endpoint.password &&
+      (!endpoint.port || endpoint.port === "443") && provider;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -766,6 +902,49 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
   }
 
   return c.json({ error: "Method not allowed" }, 405);
+}
+
+/** Public voice/video introductions are opt-in profile media, stored apart
+ * from chat attachments. Only the owner can replace/remove an intro; other
+ * profiles receive the media URL but never the storage key metadata. */
+export async function handleVoiceIntro(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  const origin = c.req.header("origin");
+  if (!auth) return err("Unauthorized", 401, origin);
+  const db = getDB();
+  const row = await db.prepare("SELECT voice_intro_url FROM profiles WHERE uid=?").bind(auth.uid).first<{ voice_intro_url: string | null }>();
+  if (!row) return err("Profile not found", 404, origin);
+  if (c.req.method === "DELETE") {
+    const oldUrl = row.voice_intro_url || "";
+    const key = oldUrl.startsWith("/photos/") ? oldUrl.slice("/photos/".length) : "";
+    if (key.startsWith(`voice-intros/${auth.uid}/`)) await getPhotos().delete(key).catch(() => {});
+    await db.prepare("UPDATE profiles SET voice_intro_url=NULL,voice_intro_mime=NULL,voice_intro_updated_at=NULL,updated_at=? WHERE uid=?")
+      .bind(nowIso(), auth.uid).run();
+    return json({ ok: true }, 200, origin);
+  }
+  if (c.req.method !== "POST") return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
+  const limited = await checkRateLimit(db, `voice-intro:${auth.uid}`, 5, 24 * 60 * 60_000, true);
+  if (!limited.allowed) return err("Voice introduction update limit reached.", 429, origin);
+  let file: File | null = null;
+  try {
+    const form = await c.req.formData();
+    const candidate = form.get("file");
+    if (candidate && typeof candidate === "object" && "arrayBuffer" in candidate) file = candidate as File;
+  } catch { return err("Upload a voice or short video introduction.", 400, origin); }
+  if (!file || file.size < 1024 || file.size > 12_000_000) return err("Introduction must be between 1 KB and 12 MB.", 413, origin);
+  const mime = file.type.toLowerCase().split(";")[0];
+  const extensions: Record<string, string> = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "video/webm": "webm", "video/mp4": "mp4" };
+  const extension = extensions[mime];
+  if (!extension) return err("Use WebM, OGG, MP4, or MP3 audio/video.", 415, origin);
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const key = `voice-intros/${auth.uid}/${crypto.randomUUID()}.${extension}`;
+  await getPhotos().put(key, bytes, { httpMetadata: { contentType: mime }, customMetadata: { uid: auth.uid, kind: "profile_voice_intro", uploadedAt: nowIso() } });
+  const oldUrl = row.voice_intro_url || "";
+  const oldKey = oldUrl.startsWith("/photos/") ? oldUrl.slice("/photos/".length) : "";
+  await db.prepare("UPDATE profiles SET voice_intro_url=?,voice_intro_mime=?,voice_intro_updated_at=?,updated_at=? WHERE uid=?")
+    .bind(photoUrlFor(key), mime, nowIso(), nowIso(), auth.uid).run();
+  if (oldKey.startsWith(`voice-intros/${auth.uid}/`)) await getPhotos().delete(oldKey).catch(() => {});
+  return json({ ok: true, url: photoUrlFor(key) }, 201, origin);
 }
 
 // ---------------------------------------------------------------------------
@@ -937,7 +1116,12 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
   params: unknown[];
   maxDistanceKm: number | null;
 } {
-  const conditions: string[] = ["p.uid != ?", "p.incognito = 0", "p.moderation_status = 'clear'"];
+  const conditions: string[] = [
+    "p.uid != ?",
+    "p.incognito = 0",
+    "p.moderation_status = 'clear'",
+    "COALESCE((SELECT discoverable FROM user_privacy_preferences WHERE uid = p.uid), 1) = 1",
+  ];
   const params: unknown[] = [uid];
 
   // A profile is not active until every onboarding step has written its field,
@@ -1226,7 +1410,8 @@ async function buildRankedPool(
   const db = getDB();
 
   const rows = await db.prepare(`
-    SELECT p.*
+    SELECT p.*,
+           COALESCE((SELECT location_visibility FROM user_privacy_preferences WHERE uid = p.uid), 'city') AS privacy_location_visibility
     FROM profiles p
     WHERE ${conditions.join(" AND ")}
     ORDER BY p.last_seen_at DESC
@@ -1278,6 +1463,16 @@ async function buildRankedPool(
     kids: "", politics: "", religion: "",
   };
 
+  let feedback = new Map<string, "useful" | "not_useful">();
+  try {
+    const feedbackRows = await db.prepare("SELECT target_uid,feedback FROM compatibility_feedback WHERE uid=? LIMIT 5000")
+      .bind(uid).all<{ target_uid: string; feedback: "useful" | "not_useful" }>();
+    feedback = new Map((feedbackRows.results || []).map((row) => [row.target_uid, row.feedback]));
+  } catch {
+    // Feedback is an optional ranking signal; an unmigrated database keeps
+    // the normal matching model rather than failing discovery.
+  }
+
   const ranked = rankCandidates({
     viewer: viewerProfile,
     viewerStats: stats.get(uid) ?? null,
@@ -1285,6 +1480,7 @@ async function buildRankedPool(
     likedMe: liked.liked,
     superLikedMe: liked.superLiked,
     poolSwipes,
+    feedback,
   });
 
   return { ranked, alpha: dataFloorAlpha(poolSwipes, candidates.length), pool: candidates.length };
@@ -1530,6 +1726,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     // Notify the recipient of a one-sided like. A mutual like is already the
     // match moment (and both clients fire that push), so do not send both.
     if ((isNewLike || chargedSuperLike) && !mutual) notifyLikePush(targetUid, auth.uid, isSuperLike);
+    if (isNewLike || chargedSuperLike) void notifyDailyMatchRequestEmail(db, targetUid);
   }
 
   // The deck reads `matched` (to open the match modal and play the sound) plus
@@ -1792,6 +1989,9 @@ export async function handleUnmatch(c: AppContext): Promise<Response> {
     db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
     db.prepare("DELETE FROM messages WHERE match_id = ?").bind(matchId),
   ]);
+  await db.prepare(
+    "UPDATE date_safety_plans SET status = CASE WHEN status = 'planned' THEN 'cancelled' ELSE status END, share_token_hash = NULL, updated_at = ? WHERE match_id = ? AND status != 'cancelled'"
+  ).bind(nowIso(), matchId).run().catch(() => {});
   await purgeChatThreads([matchId]);
 
   // Keep the label. The match row is gone, but "this pair ended" is the
@@ -1837,6 +2037,9 @@ export async function handleBlock(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
       db.prepare("DELETE FROM messages WHERE match_id = ?").bind(matchId),
     ]);
+    await db.prepare(
+      "UPDATE date_safety_plans SET status = CASE WHEN status = 'planned' THEN 'cancelled' ELSE status END, share_token_hash = NULL, updated_at = ? WHERE match_id = ? AND status != 'cancelled'"
+    ).bind(nowIso(), matchId).run().catch(() => {});
     await purgeChatThreads([matchId]);
 
     return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -2041,6 +2244,177 @@ export async function handleProfileViews(c: AppContext): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
+// Date safety plans: private to the owner; a user-triggered share link exposes
+// only the time, venue label and check-in state, and expires after the date.
+// ---------------------------------------------------------------------------
+interface DateSafetyPlanRow {
+  id: string;
+  owner_uid: string;
+  match_id: string;
+  partner_uid: string;
+  scheduled_at: string;
+  venue_label: string;
+  status: "planned" | "checked_in" | "cancelled";
+  checked_in_at: string | null;
+  share_expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function mintDatePlanShareToken(): { token: string; hash: string } {
+  const token = crypto.randomBytes(32).toString("base64url");
+  return { token, hash: crypto.createHash("sha256").update(token).digest("hex") };
+}
+
+function datePlanStatus(row: Pick<DateSafetyPlanRow, "status" | "scheduled_at">): string {
+  const checkInDueAt = Date.parse(row.scheduled_at) + 2 * 60 * 60_000;
+  return row.status === "planned" && checkInDueAt < Date.now() ? "overdue" : row.status;
+}
+
+export async function handleDateSafetyPlans(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+  const origin = c.req.header("origin");
+  const db = getDB();
+
+  if (c.req.method === "GET") {
+    const matchId = new URL(c.req.url).searchParams.get("matchId") || "";
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(matchId)) return c.json({ error: "Invalid match" }, 400, corsHeaders(origin));
+    const rows = await db.prepare(
+      `SELECT id, owner_uid, match_id, partner_uid, scheduled_at, venue_label,
+              status, checked_in_at, share_expires_at, created_at, updated_at
+       FROM date_safety_plans WHERE owner_uid = ? AND match_id = ?
+       ORDER BY scheduled_at DESC LIMIT 20`
+    ).bind(auth.uid, matchId).all<DateSafetyPlanRow>();
+    return c.json((rows.results || []).map((row) => ({
+      id: row.id,
+      matchId: row.match_id,
+      scheduledAt: row.scheduled_at,
+      venueLabel: row.venue_label,
+      status: datePlanStatus(row),
+      checkedInAt: row.checked_in_at,
+      shareExpiresAt: row.share_expires_at,
+      createdAt: row.created_at,
+    })), 200, corsHeaders(origin));
+  }
+
+  if (c.req.method !== "POST") return c.json({ error: "Method not allowed" }, 405, corsHeaders(origin));
+  const limited = await enforceLimit("date-safety-plan", auth.uid, 10, 24 * 3600_000, origin);
+  if (limited) return limited;
+
+  const body = await c.req.json().catch(() => ({})) as { matchId?: unknown; scheduledAt?: unknown; venueLabel?: unknown };
+  const matchId = typeof body.matchId === "string" ? body.matchId : "";
+  const scheduledMs = typeof body.scheduledAt === "string" ? Date.parse(body.scheduledAt) : NaN;
+  const now = Date.now();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(matchId)
+      || !Number.isFinite(scheduledMs)
+      || scheduledMs < now + 5 * 60_000
+      || scheduledMs > now + 90 * 24 * 60 * 60_000) {
+    return c.json({ error: "Choose a date between five minutes and 90 days from now." }, 400, corsHeaders(origin));
+  }
+
+  const match = await db.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
+  let pair: unknown;
+  try { pair = match?.users ? JSON.parse(match.users) : null; } catch { pair = null; }
+  if (!Array.isArray(pair) || pair.length !== 2 || !pair.includes(auth.uid)) {
+    return c.json({ error: "A current match is required to create a date plan." }, 403, corsHeaders(origin));
+  }
+  const partnerUid = pair.find((uid) => uid !== auth.uid);
+  if (typeof partnerUid !== "string") return c.json({ error: "Invalid match" }, 400, corsHeaders(origin));
+
+  const venueLabel = typeof body.venueLabel === "string" ? body.venueLabel.trim().slice(0, 160) : "";
+  const id = crypto.randomUUID();
+  const createdAt = nowIso();
+  const scheduledAt = new Date(scheduledMs).toISOString();
+  const shareExpiresAt = new Date(scheduledMs + 24 * 60 * 60_000).toISOString();
+  const share = mintDatePlanShareToken();
+  try {
+    await db.prepare(
+      `INSERT INTO date_safety_plans
+         (id, owner_uid, match_id, partner_uid, scheduled_at, venue_label, status,
+          share_token_hash, share_expires_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?, ?)`
+    ).bind(id, auth.uid, matchId, partnerUid, scheduledAt, venueLabel, share.hash, shareExpiresAt, createdAt, createdAt).run();
+  } catch (error) {
+    console.error("date safety plan insert failed:", error);
+    return c.json({ error: "Could not save the date plan." }, 503, corsHeaders(origin));
+  }
+
+  return c.json({
+    plan: { id, matchId, scheduledAt, venueLabel, status: "planned", checkedInAt: null, shareExpiresAt, createdAt },
+    shareToken: share.token,
+  }, 201, corsHeaders(origin));
+}
+
+export async function handleDateSafetyPlanAction(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized" }, 401);
+  const origin = c.req.header("origin");
+  const id = c.req.param("id");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return c.json({ error: "Date plan not found." }, 404, corsHeaders(origin));
+  const action = c.req.param("action");
+  if (!["check-in", "cancel", "share"].includes(action)) return c.json({ error: "Invalid action." }, 400, corsHeaders(origin));
+  const limited = await enforceLimit(`date-safety-${action}`, auth.uid, 30, 24 * 3600_000, origin);
+  if (limited) return limited;
+
+  const db = getDB();
+  const row = await db.prepare(
+    `SELECT id, owner_uid, match_id, partner_uid, scheduled_at, venue_label,
+            status, checked_in_at, share_expires_at, created_at, updated_at
+     FROM date_safety_plans WHERE id = ? AND owner_uid = ?`
+  ).bind(id, auth.uid).first<DateSafetyPlanRow>();
+  if (!row) return c.json({ error: "Date plan not found." }, 404, corsHeaders(origin));
+  if (action === "share") {
+    if (row.status === "cancelled" || !row.share_expires_at || Date.parse(row.share_expires_at) <= Date.now()) {
+      return c.json({ error: "This date plan can no longer be shared." }, 410, corsHeaders(origin));
+    }
+    const share = mintDatePlanShareToken();
+    await db.prepare("UPDATE date_safety_plans SET share_token_hash = ?, updated_at = ? WHERE id = ? AND owner_uid = ?")
+      .bind(share.hash, nowIso(), id, auth.uid).run();
+    return c.json({ shareToken: share.token, shareExpiresAt: row.share_expires_at }, 200, corsHeaders(origin));
+  }
+
+  const nextStatus = action === "check-in" ? "checked_in" : "cancelled";
+  const checkedInAt = action === "check-in" ? nowIso() : null;
+  const result = await db.prepare(
+    `UPDATE date_safety_plans SET status = ?, checked_in_at = ?,
+       share_token_hash = CASE WHEN ? = 'cancelled' THEN NULL ELSE share_token_hash END,
+       updated_at = ? WHERE id = ? AND owner_uid = ? AND status = 'planned'`
+  ).bind(nextStatus, checkedInAt, nextStatus, nowIso(), id, auth.uid).run();
+  if (Number(result.meta?.changes ?? 0) === 0) {
+    const latest = await db.prepare("SELECT status, checked_in_at FROM date_safety_plans WHERE id = ? AND owner_uid = ?")
+      .bind(id, auth.uid).first<{ status: string; checked_in_at: string | null }>();
+    if (action === "check-in" && latest?.status === "checked_in") {
+      return c.json({ ok: true, status: latest.status, checkedInAt: latest.checked_in_at }, 200, corsHeaders(origin));
+    }
+    return c.json({ error: "This date plan has already ended." }, 409, corsHeaders(origin));
+  }
+  return c.json({ ok: true, status: nextStatus, checkedInAt }, 200, corsHeaders(origin));
+}
+
+export async function handlePublicDateSafetyPlan(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const token = new URL(c.req.url).searchParams.get("token") || "";
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return c.json({ error: "This share link is invalid or expired." }, 404, corsHeaders(origin));
+  const db = getDB();
+  const limit = await checkRateLimit(db, `date-plan-share:${clientIp(c)}`, 120, 60 * 60_000, true);
+  if (limit) return c.json({ error: "Too many requests. Try again later." }, 429, corsHeaders(origin));
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  const row = await db.prepare(
+    `SELECT scheduled_at, venue_label, status, checked_in_at, share_expires_at
+     FROM date_safety_plans WHERE share_token_hash = ? AND share_expires_at > ? AND status != 'cancelled' LIMIT 1`
+  ).bind(hash, nowIso()).first<Pick<DateSafetyPlanRow, "scheduled_at" | "venue_label" | "status" | "checked_in_at" | "share_expires_at">>();
+  if (!row) return c.json({ error: "This share link is invalid or expired." }, 404, corsHeaders(origin));
+  return c.json({
+    scheduledAt: row.scheduled_at,
+    venueLabel: row.venue_label,
+    status: datePlanStatus(row),
+    checkedInAt: row.checked_in_at,
+    expiresAt: row.share_expires_at,
+  }, 200, { ...corsHeaders(origin), "Cache-Control": "no-store, private" });
+}
+
+// ---------------------------------------------------------------------------
 // /api/report (POST)
 // ---------------------------------------------------------------------------
 export async function handleReport(c: AppContext): Promise<Response> {
@@ -2070,26 +2444,27 @@ export async function handleReport(c: AppContext): Promise<Response> {
     INSERT INTO reports (reporter_uid, reported_uid, reason, details, created_at)
     VALUES (?, ?, ?, ?, ?)
   `).bind(auth.uid, targetUid, reason, details, nowIso()).run();
-
-  // Optional safety rail configured in the console. A threshold of zero (the
-  // default) leaves every ban to a human; above zero the account is banned
-  // automatically once this many reports are still open.
-  try {
-    const business = await getSettingsSection<BusinessSettings>(db, "business");
-    if (business.autoBanReportThreshold > 0 && targetUid !== auth.uid) {
-      const row = await db
-        .prepare("SELECT COUNT(*) AS c FROM reports WHERE reported_uid = ? AND status = 'open'")
-        .bind(targetUid)
-        .first<{ c: number }>();
-      if (Number(row?.c ?? 0) >= business.autoBanReportThreshold) {
-        await db
-          .prepare("UPDATE profiles SET moderation_status = 'banned', updated_at = ? WHERE uid = ? AND moderation_status != 'banned'")
-          .bind(nowIso(), targetUid)
-          .run();
-      }
+  // Reports create reviewable trust signals, never automatic account actions.
+  // The case queue can prioritize repeat signals, while a human decision and
+  // the appeal path remain the only route to an account-level action.
+  if (targetUid !== auth.uid) {
+    try {
+      const normalizedReason = String(reason).toLowerCase();
+      const signalCode = normalizedReason.includes("underage") ? "underage_report"
+        : normalizedReason.includes("scam") || normalizedReason.includes("fraud") ? "scam_report"
+        : normalizedReason.includes("threat") || normalizedReason.includes("harass") ? "safety_report"
+        : "member_report";
+      const open = await db.prepare("SELECT COUNT(*) AS count FROM reports WHERE reported_uid=? AND status='open'")
+        .bind(targetUid).first<{ count: number }>();
+      const severity = Math.min(5, signalCode === "underage_report" ? 5 : signalCode === "safety_report" ? 4 : 2 + Math.floor(Number(open?.count || 1) / 3));
+      const detailsDigest = crypto.createHash("sha256").update(String(details || "")).digest("hex");
+      await db.prepare("INSERT INTO moderation_signals(id,uid,source,signal_code,severity,evidence_hash,status,created_at) VALUES(?,?,'report',?,?,?,'open',?)")
+        .bind(crypto.randomUUID(), targetUid, signalCode, severity, detailsDigest, nowIso()).run();
+    } catch (error) {
+      // Preserve report submission if the signal table is unavailable during a
+      // rolling migration; the original report still reaches the review queue.
+      console.warn("report trust signal could not be recorded:", error instanceof Error ? error.message : String(error));
     }
-  } catch {
-    // A missing settings table must never block a safety report.
   }
 
   return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -2154,6 +2529,9 @@ export async function handleExport(c: AppContext): Promise<Response> {
   const swipes = await db.prepare("SELECT * FROM swipes WHERE swiper_uid = ? OR target_uid = ? ORDER BY created_at DESC LIMIT 20000").bind(auth.uid, auth.uid).all();
   const blocks = await db.prepare("SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
   const reports = await db.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
+  const dateSafetyPlans = await db.prepare(
+    "SELECT id, match_id, partner_uid, scheduled_at, venue_label, status, checked_in_at, created_at, updated_at FROM date_safety_plans WHERE owner_uid = ? ORDER BY scheduled_at DESC LIMIT 1000"
+  ).bind(auth.uid).all();
   const compliments = await db.prepare("SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
   // The security history and the behavioural log are about this account, so a
   // portability export that left them out would hand back only part of the data
@@ -2169,6 +2547,7 @@ export async function handleExport(c: AppContext): Promise<Response> {
     swipes: swipes.results,
     blocks: blocks.results,
     reports: reports.results,
+    dateSafetyPlans: dateSafetyPlans.results,
     compliments: compliments.results,
     loginLogs: loginLogs.results,
     events: trackedEvents.results,
@@ -2400,9 +2779,41 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM feedback WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM appeals WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM date_safety_plans WHERE owner_uid = ? OR partner_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM match_request_email_daily WHERE recipient_uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM referrals WHERE referrer_uid = ? OR referred_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM referral_rewards WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM profile_devices WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM push_devices WHERE uid = ?").bind(auth.uid),
+      // Ecosystem and privacy tables added in 2.31. Every one of them that
+      // stores a Meetzo uid has to go (or become unlinkable) with the account;
+      // otherwise deleting the profile leaves a trail behind. Support messages
+      // go first because the ticket rows they point at are deleted next.
+      db.prepare("DELETE FROM support_ticket_messages WHERE author_uid = ? OR ticket_id IN (SELECT id FROM support_tickets WHERE uid = ?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM support_tickets WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM event_interest_votes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM event_messages WHERE sender_uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM event_rsvps WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM speed_date_votes WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM speed_date_participants WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM circle_members WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM compatibility_feedback WHERE uid = ? OR target_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM experiment_assignments WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM experiment_events WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM profile_verification_requests WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM scheduled_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM user_privacy_preferences WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM trusted_contacts WHERE owner_uid = ?").bind(auth.uid),
+      // Communities, events and speed-date sessions outlive the host: keeping
+      // them is better than deleting other members' history, so the owner is
+      // replaced by the same unlinkable stand-in used for the ledgers.
+      db.prepare("UPDATE circles SET owner_uid = ? WHERE owner_uid = ?").bind(erasedUid, auth.uid),
+      db.prepare("UPDATE community_events SET host_uid = ? WHERE host_uid = ?").bind(erasedUid, auth.uid),
+      db.prepare("UPDATE speed_date_sessions SET host_uid = ? WHERE host_uid = ?").bind(erasedUid, auth.uid),
+      // Trust-and-safety rows are retained for aggregate review, but the uid
+      // is detached so the signal cannot be tied back to the deleted person.
+      db.prepare("UPDATE moderation_signals SET uid = ? WHERE uid = ?").bind(erasedUid, auth.uid),
+      db.prepare("UPDATE moderation_audit SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, auth.uid),
       // The payment ledger is kept for accounting, tax and chargeback defence,
       // but the row is detached from the person: the uid becomes an unlinkable
       // digest of itself, so nothing in `payments` still points at a name,
@@ -4998,12 +5409,13 @@ export function registerApiRoutes(app: any): void {
   // Auth-gated
   app.get("/api/profile", handleProfile);
   app.post("/api/profile", handleProfile);
-  // Owner-only, opaque, password-wrapped chat key. Kept off the generic profile
-  // write path so a malformed or oversized blob cannot be smuggled in with an
-  // ordinary profile save, and so the shape check has one home.
+  app.post("/api/push/devices", handlePushDevices);
+  app.delete("/api/push/devices", handlePushDevices);
+  app.post("/api/profile/voice-intro", handleVoiceIntro);
+  app.delete("/api/profile/voice-intro", handleVoiceIntro);
+  // Read-only legacy recovery for old encrypted chats. New clients have no
+  // key generation or backup-upload path.
   app.get("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
-  app.put("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
-  app.delete("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
   app.post("/api/photo", handlePhoto);
   app.get("/api/photo", handlePhoto);
   app.delete("/api/photo", handlePhoto);
@@ -5035,6 +5447,10 @@ export function registerApiRoutes(app: any): void {
   app.post("/api/profile-view", handleProfileView);
   app.get("/api/profile-views", handleProfileViews);
   app.delete("/api/profile-views", handleProfileViews);
+  app.get("/api/safety/date-plans", handleDateSafetyPlans);
+  app.post("/api/safety/date-plans", handleDateSafetyPlans);
+  app.post("/api/safety/date-plans/:id/:action", handleDateSafetyPlanAction);
+  app.get("/api/safety/date-plan-share", handlePublicDateSafetyPlan);
   app.post("/api/report", handleReport);
   app.post("/api/appeal", handleAppeal);
   app.get("/api/export", handleExport);

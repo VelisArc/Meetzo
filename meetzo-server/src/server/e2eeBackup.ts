@@ -1,20 +1,13 @@
 import type { Context } from "hono";
-import { getDB, checkRateLimit, corsHeaders, clientIp, type AppVariables } from "./env.js";
-import { nowIso } from "../shared/common.js";
+import { getDB, checkRateLimit, corsHeaders, type AppVariables } from "./env.js";
 
 // ---------------------------------------------------------------------------
-// Chat-key backup.
+// Legacy chat-key recovery.
 //
-// A device's E2EE private key lived only in that install's localStorage, so a
-// reinstall or a phone switch left every past message permanently unreadable —
-// silently, and with a padlock that looked like a feature. The client now wraps
-// the private key with an AES key derived from the account password and stores
-// the result on the profile.
-//
-// The server never sees the password and cannot open the blob; it only checks
-// that what arrives is a plausible, bounded, opaque envelope. Rejecting a
-// malformed shape here is what keeps a logged-in attacker from stuffing
-// megabytes of arbitrary JSON into every row.
+// Old app versions stored a password-wrapped key backup on the profile. The
+// current application has retired message encryption and exposes this data
+// read-only so an old key can still recover history during migration. There
+// are no active upload or delete routes.
 // ---------------------------------------------------------------------------
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -34,9 +27,8 @@ export interface KeyBackupEnvelope {
 export const MAX_BACKUP_JSON_LENGTH = 12_000;
 
 /**
- * Validates the client-produced envelope. Returns the canonical JSON to store,
- * or an error string the client can show. Field order is fixed here so the
- * stored blob stays comparable and predictable.
+ * Validates the historical envelope format used by old clients and migration
+ * tooling. The production API no longer accepts backup writes.
  */
 export function validateKeyBackup(input: unknown): { json?: string; error?: string } {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
@@ -93,7 +85,7 @@ async function requireSession(c: AppContext): Promise<string | null> {
   return user?.uid || null;
 }
 
-/** GET reads the blob back, PUT replaces it, DELETE opts the user out. */
+/** GET-only legacy key recovery; current clients cannot create or replace backups. */
 export async function handleE2eeKeyBackup(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const uid = await requireSession(c);
@@ -125,33 +117,5 @@ export async function handleE2eeKeyBackup(c: AppContext): Promise<Response> {
     return c.json({ ok: true, backup }, 200, corsHeaders(origin));
   }
 
-  if (method === "DELETE") {
-    await db
-      .prepare("UPDATE profiles SET e2ee_key_backup = NULL, updated_at = ? WHERE uid = ?")
-      .bind(nowIso(), uid)
-      .run();
-    return c.json({ ok: true }, 200, corsHeaders(origin));
-  }
-
-  const limited = await checkRateLimit(db, `e2ee-backup:${uid}`, 20, 60 * 60_000, true);
-  if (!limited.allowed) {
-    return c.json({ error: "Too many backup attempts. Try again later." }, 429, corsHeaders(origin));
-  }
-
-  const body = await c.req.json().catch(() => null);
-  if (body === null) return c.json({ error: "A JSON backup object is required." }, 400, corsHeaders(origin));
-
-  const { json, error } = validateKeyBackup(body);
-  if (!json) {
-    // Never log the blob; the shape is enough to debug a bad client.
-    console.warn(`[e2ee-backup] rejected for ${uid.slice(0, 8)} from ${clientIp(c)}: ${error}`);
-    return c.json({ error: error || "Invalid backup." }, 400, corsHeaders(origin));
-  }
-
-  await db
-    .prepare("UPDATE profiles SET e2ee_key_backup = ?, updated_at = ? WHERE uid = ?")
-    .bind(json, nowIso(), uid)
-    .run();
-
-  return c.json({ ok: true, bytes: json.length }, 200, corsHeaders(origin));
+  return c.json({ error: "Legacy chat-key recovery is read-only." }, 405, corsHeaders(origin));
 }

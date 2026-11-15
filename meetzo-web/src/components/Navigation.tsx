@@ -243,7 +243,7 @@ export default function Navigation() {
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {/* Mobile Bottom Tab Bar — borderless */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-2xl py-1.5 lg:hidden shadow-lg">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-2xl pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] lg:hidden shadow-lg">
         <div className="flex items-center justify-around px-1 max-w-md mx-auto">
           {navItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));

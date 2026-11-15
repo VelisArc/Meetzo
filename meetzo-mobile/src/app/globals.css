@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* The app shell is a fixed-height flex column and its scroll area is the only
+   scroller. A page root is a flex item there: without this rule the browser
+   shrinks it to the viewport height while its content overflows, so the nav
+   spacer is laid out at the clamped position and the tail of every long page
+   stays under the fixed tab bar no matter how far the user scrolls. Written as
+   plain CSS because Tailwind does not emit the `[&>*]:shrink-0` variant used
+   here before, which left the spacer ineffective in production. */
+.meetzo-nav-scroll > * {
+  flex-shrink: 0;
+}
+
 /* Hide scrollbars on horizontal scrollers (replaces the missing
    tailwind-scrollbar-hide plugin so class="scrollbar-hide" works). */
 @utility scrollbar-hide {
@@ -19,13 +30,14 @@
   /* Colors - Sophisticated Monochrome */
   --color-primary: #171924; /* App ink */
   --color-primary-muted: #73788c; /* Quiet secondary text */
+  --color-border: #e5e7eb;
   --color-surface: #FFFFFF; /* Pure White Background */
   --color-surface-muted: #F5F6FA; /* Native app canvas */
   --color-accent: #D4AF37; /* Metallic Gold Accent */
   --color-accent-foreground: #FFFFFF; /* Pure White */
   
   /* Typography */
-  --font-sans: "Inter", sans-serif;
+  --font-sans: "Inter", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   --font-serif: "Playfair Display", serif;
   
   /* Radii - Architectural Precision */
@@ -62,7 +74,7 @@
 
 @layer base {
   * {
-    border-color: var(--color-primary);
+    border-color: var(--color-border);
     -webkit-tap-highlight-color: transparent;
   }
   

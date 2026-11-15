@@ -84,8 +84,7 @@ class ChatSocket {
     this.url = normalizeSocketUrl(url);
   }
 
-  // uid + publicKey stay for identity continuity; the actual authentication
-  // is the Firebase ID token fetched fresh on every (re)connect. uid is also
+  // The Meetzo access token is fetched fresh on every (re)connect. uid is also
   // sent for a smooth rollout against workers that still accept it.
   connect(uid: string, getIdToken: TokenGetter): ChatSocket {
     const sameUser = this.uid === uid;
@@ -379,6 +378,14 @@ class ChatSocket {
   // Notifies the partner that a message was edited
   sendEditMessage(matchId: string, targetUid: string, messageId: string, content: string) {
     this.sendAction("edit_message", { matchId, targetUid, messageId, content });
+  }
+
+  /** Converts readable messages from the retired encrypted format to plaintext. */
+  migrateLegacyMessages(matchId: string, messages: Array<{ id: string; content: string }>) {
+    const batch = messages
+      .filter((message) => message && typeof message.id === "string" && typeof message.content === "string")
+      .slice(0, 100);
+    if (matchId && batch.length) this.sendAction("migrate_legacy_messages", { matchId, messages: batch });
   }
 
   // Notifies the partner that a message was unsent (they remove it).

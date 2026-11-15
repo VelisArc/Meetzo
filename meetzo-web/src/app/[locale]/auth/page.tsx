@@ -6,7 +6,7 @@ import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { Mail, Lock, User, Eye, EyeOff, Shield, Users, MessageCircle, Loader2, Languages, Check, X, ArrowLeft } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, Shield, Users, Loader2, Languages, Check, X, ArrowLeft } from "lucide-react";
 import { routing } from "@/i18n/routing";
 import { getApiUrl } from "@/lib/api";
 import { safeReturnUrl } from "@/lib/safeReturnUrl";
@@ -472,7 +472,6 @@ export default function AuthPage() {
               {[
                 { icon: Users, text: tw("heroFactOne") },
                 { icon: Shield, text: t("secureProfiles") },
-                { icon: MessageCircle, text: t("encryptedChat") },
               ].map((item, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center bg-white/10 backdrop-blur-sm rounded-lg">

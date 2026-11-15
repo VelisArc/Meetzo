@@ -1,6 +1,6 @@
 {
   "name": "meetzo-web",
-  "version": "2.27.3",
+  "version": "2.31.1",
   "private": true,
   "overrides": {
     "postcss": "8.5.26",
@@ -32,6 +32,7 @@
     "lucide-react": "^1.39.0",
     "next": "^15.5.29",
     "next-intl": "^4.13.6",
+    "qrcode.react": "^4.2.0",
     "razorpay": "^2.9.6",
     "react": "19.2.6",
     "react-dom": "19.2.6",

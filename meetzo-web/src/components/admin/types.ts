@@ -1,4 +1,5 @@
 import {
+  Activity,
   BarChart3,
   Flag,
   Gavel,
@@ -404,6 +405,7 @@ export interface AdminNavItem {
 export const ADMIN_NAV: AdminNavItem[] = [
   { id: "overview", label: "Overview", href: "/admin", icon: LayoutDashboard, permission: "overview.view", blurb: "Everything moving across the community right now.", group: "Overview" },
   { id: "analytics", label: "Analytics", href: "/admin/analytics", icon: BarChart3, permission: "analytics.view", blurb: "Traffic, engagement, storage and live connection health.", group: "Overview" },
+  { id: "ecosystem", label: "Ecosystem ops", href: "/admin/ecosystem", icon: Activity, permission: "overview.view", blurb: "Trust cases, staged releases, experiments and background worker health.", group: "Operations" },
   { id: "verifications", label: "Verifications", href: "/admin/verifications", icon: ShieldCheck, permission: "verifications.view", blurb: "Photo identity checks waiting for a call.", group: "Moderation", countKey: "verifications" },
   { id: "reports", label: "Reports", href: "/admin/reports", icon: Flag, permission: "reports.view", blurb: "Behaviour reports filed by members.", group: "Moderation", countKey: "reports" },
   { id: "appeals", label: "Appeals", href: "/admin/appeals", icon: Gavel, permission: "appeals.view", blurb: "Members asking for a moderation decision to be revisited.", group: "Moderation", countKey: "appeals" },

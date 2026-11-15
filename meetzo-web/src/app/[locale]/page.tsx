@@ -165,8 +165,9 @@ export default function DiscoverPage() {
       // "My Country" must NOT also apply the distance radius (that was a bug:
       // default 50km made whole-country browsing return almost nothing).
       const global = !isFreeUser && filters.anywhere;
-      const myCountry = !global && Boolean(filters.country);
-      const effectiveCountry = myCountry ? filters.country : undefined;
+      const selectedCountry = filters.country || storeProfile?.country || undefined;
+      const myCountry = !global && filters.locationTarget === "country" && Boolean(selectedCountry);
+      const effectiveCountry = myCountry ? selectedCountry : undefined;
       const effectiveDistance = !global && !myCountry ? filters.distance : undefined;
       const targetCountries = global && filters.countries && filters.countries.length > 0 ? filters.countries : undefined;
 

@@ -42,6 +42,12 @@ jobs:
       - name: Dependency integrity (declared imports + lockfile sync)
         run: node tools/deps-check.cjs
 
+      - name: Google authentication ownership contract
+        run: node tools/auth-contract.cjs
+
+      - name: Plaintext chat delivery contract
+        run: node tools/chat-contract.cjs
+
       - name: Environment manifest (every read var documented)
         run: node tools/env-drift.cjs
 

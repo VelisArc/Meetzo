@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Shield, HeartHandshake, CheckCircle2 } from "lucide-react";
+import LegalFooter from "@/components/LegalFooter";
 
 interface LegalSection {
   id: string;
@@ -15,7 +16,7 @@ export default function SafetyPage() {
   const sections = t.raw("safetySections") as LegalSection[];
 
   return (
-    <div className="min-h-screen pb-14 lg:pb-0">
+    <div className="min-h-full">
       <div className="max-w-3xl mx-auto px-4 py-8">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shadow-sm">
@@ -88,6 +89,7 @@ export default function SafetyPage() {
           <Link href="/" className="text-xs text-primary font-semibold hover:underline">Back to Discover</Link>
         </div>
       </div>
+      <LegalFooter />
     </div>
   );
 }

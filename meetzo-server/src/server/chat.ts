@@ -1,4 +1,5 @@
 import { WebSocket, WebSocketServer } from "ws";
+import { createHash, randomUUID } from "node:crypto";
 import { getDB } from "./env.js";
 import { config } from "../config.js";
 import { verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
@@ -20,11 +21,13 @@ const MATCH_ACCESS_CACHE_MS = 30_000;
 const NOTIFY_COOLDOWN_MS = 30_000;
 const NOTIFY_DAILY_CAP = 100;
 const PLAN_CACHE_TTL_MS = 5 * 60 * 1000;
-const FREE_TTL_MS = 24 * 60 * 60 * 1000;
+// Match the default shown in the Privacy Control Center. Free users must not
+// lose chat history after a day just because they have not changed settings.
+const FREE_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const PREMIUM_TTL_MS = 365 * 24 * 60 * 60 * 1000;
-const MAX_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const MAX_MESSAGES_PER_MATCH = 1000;
 const MAX_MESSAGE_CONTENT = 20_000;
+const MAX_LEGACY_MIGRATION_BATCH = 100;
 const MESSAGE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 const ALLOWED_WS_ORIGINS = new Set([
@@ -46,6 +49,41 @@ function isAllowedWsOrigin(origin: string | null): boolean {
     if (host.endsWith(".meetzo.online")) return true;
   } catch {}
   return false;
+}
+
+/**
+ * Low-confidence scam indicators only create a human-review signal. Content is
+ * never copied into the moderation database, messages are still delivered, and
+ * this path cannot suspend or ban an account.
+ */
+async function recordMessageTrustSignals(uid: string, matchId: string, content: string): Promise<void> {
+  const normalized = content.normalize("NFKC").toLowerCase();
+  if (normalized.startsWith("{\"type\":\"audio\"") || normalized.startsWith("{\"type\":\"image\"")) return;
+  const asks = /\b(send|share|give|tell|pay|transfer|deposit|invest|buy)\b/i.test(normalized);
+  const findings: Array<{ code: string; severity: number }> = [];
+  if (asks && /\b(otp|one[- ]time password|verification code|password|bank details|upi pin|card number)\b/i.test(normalized)) findings.push({ code: "credential_request", severity: 5 });
+  if (asks && /\b(crypto|bitcoin|gift card|investment|trading profit|loan|wire transfer|upi id)\b/i.test(normalized)) findings.push({ code: "financial_request", severity: 4 });
+  if (/\b(whatsapp|telegram|signal app)\b/i.test(normalized) && /\b(move|switch|continue|contact|message|chat|add me)\b/i.test(normalized)) findings.push({ code: "off_platform_contact", severity: 2 });
+  if (!findings.length) return;
+
+  const db = getDB();
+  for (const finding of findings) {
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      const digest = createHash("sha256").update(`${uid}:${matchId}:${finding.code}:${day}`).digest("hex");
+      const prior = await db.prepare("SELECT id FROM moderation_signals WHERE uid=? AND source='message' AND signal_code=? AND evidence_hash=? AND status='open' LIMIT 1")
+        .bind(uid, finding.code, digest).first<{ id: string }>();
+      if (prior) continue;
+      const count = await db.prepare("SELECT COUNT(*) AS count FROM moderation_signals WHERE uid=? AND source='message' AND created_at>=datetime('now','-30 days')")
+        .bind(uid).first<{ count: number }>();
+      const severity = Math.min(5, finding.severity + (Number(count?.count || 0) >= 4 ? 1 : 0));
+      await db.prepare(`INSERT INTO moderation_signals(id,uid,source,signal_code,severity,evidence_hash,context_id,status,created_at)
+        VALUES(?,?,'message',?,?,?,?, 'open',?)`)
+        .bind(randomUUID(), uid, finding.code, severity, digest, matchId, nowIso()).run();
+    } catch (error) {
+      console.warn("message trust signal could not be recorded:", error instanceof Error ? error.name : "unknown");
+    }
+  }
 }
 
 // In-memory stores (in production, could use Redis for multi-instance)
@@ -146,15 +184,16 @@ async function isBannedUid(uid: string): Promise<boolean> {
   }
 }
 
-async function hasMatchAccess(matchId: string, uid: string, targetUid = ""): Promise<boolean> {
+async function hasMatchAccess(matchId: string, uid: string, targetUid = "", scope: "chat" | "call" = "chat"): Promise<boolean> {
   if (!matchId || !uid || !config.internalApiUrl) return false;
-  const cached = matchAccessCache.get(matchId);
+  const speedCall = scope === "call" && matchId.startsWith("speedcall_");
+  const cached = speedCall ? null : matchAccessCache.get(matchId);
   if (cached && Date.now() - cached.at < MATCH_ACCESS_CACHE_MS) {
     if (!cached.users.includes(uid)) return false;
     return !targetUid || cached.users.includes(targetUid);
   }
   try {
-    const query = new URLSearchParams({ matchId, uid });
+    const query = new URLSearchParams({ matchId, uid, scope });
     if (targetUid) query.set("targetUid", targetUid);
     const res = await fetch(`${config.internalApiUrl}/api/internal/match-access?${query}`, {
       headers: { "x-internal-secret": config.internalSecret },
@@ -162,7 +201,7 @@ async function hasMatchAccess(matchId: string, uid: string, targetUid = ""): Pro
     if (!res.ok) return false;
     const data = await res.json();
     const allowed = data?.allowed === true;
-    if (allowed && Array.isArray(data.users)) {
+    if (allowed && Array.isArray(data.users) && !speedCall) {
       matchAccessCache.set(matchId, { users: data.users, at: Date.now() });
     }
     return allowed;
@@ -219,9 +258,59 @@ async function resolveTier(uid: string): Promise<string> {
   }
 }
 
-async function resolveTtlMs(uid: string): Promise<number> {
+async function resolveTtlMs(uid: string): Promise<number | null> {
   const tier = await resolveTier(uid);
-  return tier === "free" ? FREE_TTL_MS : PREMIUM_TTL_MS;
+  const planTtl = tier === "free" ? FREE_TTL_MS : PREMIUM_TTL_MS;
+  try {
+    const row = await getDB().prepare("SELECT chat_retention_days FROM user_privacy_preferences WHERE uid=?")
+      .bind(uid).first<{ chat_retention_days: number }>();
+    if (!row) return planTtl;
+    const retentionDays = Number(row.chat_retention_days);
+    if (retentionDays === 3650) return null;
+    return Number.isInteger(retentionDays) && retentionDays >= 30 && retentionDays <= 365
+      ? retentionDays * 24 * 60 * 60_000
+      : planTtl;
+  } catch {
+    // A rolling deploy can run a chat worker before the privacy migration.
+    return planTtl;
+  }
+}
+
+/** Durable scheduled sends use the same access, plaintext persistence,
+ * idempotency, preview, realtime delivery, and push path as a live composer. */
+export async function deliverScheduledMessage(input: {
+  matchId: string; senderUid: string; recipientUid: string; messageId: string; content: string;
+}): Promise<"delivered" | "retry" | "rejected"> {
+  const { matchId, senderUid, recipientUid, messageId, content } = input;
+  if (!MESSAGE_ID_RE.test(messageId) || !content || content.length > MAX_MESSAGE_CONTENT) return "rejected";
+  if (!(await hasMatchAccess(matchId, senderUid, recipientUid))) return "rejected";
+  try {
+    const blocked = await getDB().prepare("SELECT 1 FROM blocks WHERE (blocker_uid=? AND blocked_uid=?) OR (blocker_uid=? AND blocked_uid=?) LIMIT 1")
+      .bind(senderUid, recipientUid, recipientUid, senderUid).first();
+    if (blocked) return "rejected";
+    const timestamp = nowIso();
+    const ttlMs = await resolveTtlMs(senderUid);
+    const message: ChatMessage = {
+      id: messageId, senderUid, content, replyTo: null, timestamp,
+      expiresAt: ttlMs === null ? null : new Date(Date.now() + ttlMs).toISOString(),
+      reactions: {}, read: false, readBy: [], edited: false, deletedBy: [],
+    };
+    const persisted = await persistNewMessage(matchId, message);
+    if (persisted === "failed") return "retry";
+    if (persisted === "conflict") return "rejected";
+    if (persisted === "inserted") {
+      const messages = await loadConversation(matchId);
+      if (!messages.some((row) => row.id === messageId)) messages.push(message);
+      await touchMatch(matchId, recipientUid, formatChatPreview(content));
+      const wire = { id: messageId, matchId, senderUid, content, replyTo: null, timestamp, read: false };
+      const sent = sendToUid(recipientUid, "new_message", wire);
+      sendToUid(senderUid, "new_message", wire);
+      if (sent === 0) await pushForUid(recipientUid, matchId, senderUid);
+    }
+    return "delivered";
+  } catch {
+    return "retry";
+  }
 }
 
 function canNotify(key: string): boolean {
@@ -294,6 +383,51 @@ async function touchMatch(matchId: string, targetUid: string, lastMessage = ""):
   } catch {}
 }
 
+async function updateLegacyMatchPreview(matchId: string, messageId: string, messageAt: string, lastMessage: string): Promise<void> {
+  try {
+    await fetch(`${config.internalApiUrl}/api/internal/migrate-chat-preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
+      body: JSON.stringify({ matchId, messageId, messageAt, lastMessage }),
+    });
+  } catch {}
+}
+
+function isLegacyEncryptedEnvelope(content: string): boolean {
+  if (!content || content.charCodeAt(0) !== 123) return false;
+  try {
+    const value = JSON.parse(content);
+    return value?.e2ee === 1 && typeof value.c === "string" && typeof value.iv === "string"
+      && (typeof value.k === "string" || Array.isArray(value.k) || (value.k && typeof value.k === "object"));
+  } catch {
+    return false;
+  }
+}
+
+function formatChatPreview(content: string): string {
+  if (isLegacyEncryptedEnvelope(content)) return "Earlier message";
+  let preview = content.slice(0, 250);
+  try {
+    const parsed = JSON.parse(content);
+    if (parsed && typeof parsed === "object" && typeof parsed.type === "string") {
+      if (parsed.type === "image") {
+        const caption = typeof parsed.caption === "string" ? parsed.caption.trim() : "";
+        preview = caption ? `🖼️ ${caption}` : "🖼️ Photo";
+      } else if (parsed.type === "audio") {
+        const secs = Math.max(0, Math.round(Number(parsed.duration) || 0));
+        preview = `🎵 Voice message • ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+      } else if (parsed.type === "call_record") {
+        const kind = parsed.callType === "video" ? "Video call" : "Voice call";
+        const secs = Math.max(0, Math.round(Number(parsed.duration) || 0));
+        const duration = secs > 0 ? ` • ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "";
+        preview = parsed.status === "missed" ? `📞 Missed ${kind.toLowerCase()}`
+          : parsed.status === "declined" ? `📞 Declined ${kind.toLowerCase()}` : `📞 ${kind}${duration}`;
+      }
+    }
+  } catch {}
+  return preview;
+}
+
 function toWire(msg: ChatMessage) {
   return {
     id: msg.id,
@@ -341,15 +475,14 @@ async function loadConversation(matchId: string): Promise<ChatMessage[]> {
 async function loadConversationFromDb(matchId: string): Promise<ChatMessage[]> {
   const db = getDB();
   try {
-    // Column names mirror migrations/0001_init.sql plus the 0020 additions. The
-    // payload is the E2EE ciphertext (`encrypted_content`), so the wire format
-    // is preserved. Fetch the newest N rows, then restore chronological order.
+    // `content` is canonical. encrypted_content remains a plaintext mirror for
+    // rollback compatibility with older clients until the rollout is complete.
     const rows = await db.prepare(
-      `SELECT id, sender_uid, encrypted_content, timestamp, expires_at, reply_to,
+      `SELECT id, sender_uid, COALESCE(content, encrypted_content, '') AS content, timestamp, expires_at, reply_to,
               reactions, read, read_by, edited, deleted_by
        FROM messages WHERE match_id = ? ORDER BY timestamp DESC LIMIT ?`
     ).bind(matchId, MAX_MESSAGES_PER_MATCH).all<{
-      id: string; sender_uid: string; encrypted_content: string | null;
+      id: string; sender_uid: string; content: string;
       timestamp: string; expires_at: string | null; reply_to: string | null;
       reactions: string | null; read: number; read_by: string | null;
       edited: number; deleted_by: string | null;
@@ -364,7 +497,7 @@ async function loadConversationFromDb(matchId: string): Promise<ChatMessage[]> {
       return {
         id: r.id,
         senderUid: r.sender_uid,
-        content: r.encrypted_content ?? "",
+        content: r.content ?? "",
         replyTo: r.reply_to,
         timestamp: r.timestamp,
         expiresAt: r.expires_at,
@@ -385,19 +518,20 @@ async function loadConversationFromDb(matchId: string): Promise<ChatMessage[]> {
   }
 }
 
-/** Persists a message. Failures are logged but never drop the live delivery. */
+/** Best-effort persistence for mutations to a message that was already committed. */
 async function persistMessage(matchId: string, m: ChatMessage): Promise<void> {
   const db = getDB();
   try {
     await db.prepare(
       `INSERT OR REPLACE INTO messages
-         (id, match_id, sender_uid, encrypted_content, timestamp, expires_at, reply_to,
+         (id, match_id, sender_uid, content, encrypted_content, timestamp, expires_at, reply_to,
           reactions, read, read_by, edited, deleted_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       m.id,
       matchId,
       m.senderUid,
+      m.content,
       m.content,
       m.timestamp,
       m.expiresAt,
@@ -414,6 +548,52 @@ async function persistMessage(matchId: string, m: ChatMessage): Promise<void> {
 }
 
 /**
+ * Creates a message exactly once. A client can safely replay the same durable
+ * outbox item after reconnecting: the primary key arbitrates concurrent
+ * retries, and a reused id with different content is rejected.
+ */
+async function persistNewMessage(matchId: string, m: ChatMessage): Promise<"inserted" | "duplicate" | "conflict" | "failed"> {
+  const db = getDB();
+  try {
+    const result = await db.prepare(
+      `INSERT OR IGNORE INTO messages
+         (id, match_id, sender_uid, content, encrypted_content, timestamp, expires_at, reply_to,
+          reactions, read, read_by, edited, deleted_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      m.id,
+      matchId,
+      m.senderUid,
+      m.content,
+      m.content,
+      m.timestamp,
+      m.expiresAt,
+      m.replyTo,
+      JSON.stringify(m.reactions ?? {}),
+      m.read ? 1 : 0,
+      JSON.stringify(m.readBy ?? []),
+      m.edited ? 1 : 0,
+      JSON.stringify(m.deletedBy ?? []),
+    ).run();
+
+    if (Number(result.meta?.changes ?? 0) > 0) return "inserted";
+
+    const existing = await db.prepare(
+      `SELECT match_id, sender_uid, COALESCE(content, encrypted_content, '') AS content, reply_to
+       FROM messages WHERE id = ?`
+    ).bind(m.id).first<{ match_id: string; sender_uid: string; content: string; reply_to: string | null }>();
+    if (existing?.match_id === matchId && existing.sender_uid === m.senderUid
+        && existing.content === m.content && existing.reply_to === m.replyTo) {
+      return "duplicate";
+    }
+    return "conflict";
+  } catch (err) {
+    console.error("chat message durable insert failed:", err);
+    return "failed";
+  }
+}
+
+/**
  * Batch sibling of `persistMessage`: one transaction for a whole thread, used
  * by `clear_chat` (which touches every message in the match).
  */
@@ -424,13 +604,14 @@ async function persistMessages(matchId: string, list: ChatMessage[]): Promise<vo
     await db.batch(list.map((m) =>
       db.prepare(
         `INSERT OR REPLACE INTO messages
-           (id, match_id, sender_uid, encrypted_content, timestamp, expires_at, reply_to,
+           (id, match_id, sender_uid, content, encrypted_content, timestamp, expires_at, reply_to,
             reactions, read, read_by, edited, deleted_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         m.id,
         matchId,
         m.senderUid,
+        m.content,
         m.content,
         m.timestamp,
         m.expiresAt,
@@ -487,6 +668,51 @@ function sendToUid(uid: string, event: string, payload: unknown, excludeSocketId
     }
   }
   return count;
+}
+
+/** Applies retention changes to live conversation caches and asks open clients
+ * to refresh from the database, which is authoritative for message expiry. */
+export async function notifyMessageRetentionChanged(uid: string): Promise<void> {
+  const db = getDB();
+  const rows = await db.prepare("SELECT DISTINCT match_id FROM messages WHERE sender_uid=?")
+    .bind(uid).all<{ match_id: string }>();
+  for (const row of rows.results || []) {
+    conversations.delete(row.match_id);
+    const match = await db.prepare("SELECT users FROM matches WHERE id=?").bind(row.match_id).first<{ users: string }>();
+    let participants: string[] = [uid];
+    try { const parsed = JSON.parse(match?.users || "[]"); if (Array.isArray(parsed)) participants = parsed.filter((value): value is string => typeof value === "string"); } catch {}
+    for (const participant of new Set(participants)) sendToUid(participant, "message_retention_changed", { matchId: row.match_id });
+  }
+}
+
+/** Permanently removes expired plaintext rows and evicts the same messages
+ * from process-local caches so they cannot reappear after a worker sweep. */
+export async function purgeExpiredMessages(now = Date.now()): Promise<{ count: number; degraded: boolean }> {
+  const db = getDB();
+  const nowIsoValue = new Date(now).toISOString();
+  try {
+    const rows = await db.prepare(`SELECT m.id,m.match_id,x.users AS match_users
+      FROM messages m LEFT JOIN matches x ON x.id=m.match_id
+      WHERE m.expires_at IS NOT NULL AND julianday(m.expires_at)<=julianday(?)
+      ORDER BY m.expires_at LIMIT 500`).bind(nowIsoValue).all<{ id: string; match_id: string; match_users: string | null }>();
+    const expired = rows.results || [];
+    if (!expired.length) return { count: 0, degraded: false };
+    await db.batch(expired.map((row) => db.prepare("DELETE FROM messages WHERE id=? AND match_id=? AND expires_at IS NOT NULL AND julianday(expires_at)<=julianday(?)")
+      .bind(row.id, row.match_id, nowIsoValue)));
+    const byMatch = new Map<string, Set<string>>();
+    for (const row of expired) {
+      const ids = byMatch.get(row.match_id) || new Set<string>(); ids.add(row.id); byMatch.set(row.match_id, ids);
+      const cached = conversations.get(row.match_id);
+      if (cached) conversations.set(row.match_id, cached.filter((message) => !ids.has(message.id)));
+      let participants: string[] = [];
+      try { const parsed = JSON.parse(row.match_users || "[]"); if (Array.isArray(parsed)) participants = parsed.filter((value): value is string => typeof value === "string"); } catch {}
+      for (const participant of participants) sendToUid(participant, "message_deleted", { matchId: row.match_id, messageId: row.id, expired: true });
+    }
+    return { count: expired.length, degraded: false };
+  } catch (error) {
+    console.error("expired chat retention purge failed:", error instanceof Error ? error.name : "unknown");
+    return { count: 0, degraded: true };
+  }
 }
 
 function getWs(socketId: string): ChatSocket | undefined {
@@ -736,6 +962,10 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         if (messageId) send(socketId, "message_error", { messageId, matchId, error: "invalid_content" });
         return;
       }
+      if (isLegacyEncryptedEnvelope(content)) {
+        if (messageId) send(socketId, "message_error", { messageId, matchId, error: "legacy_encryption_retired" });
+        return;
+      }
       if (messageId && !MESSAGE_ID_RE.test(messageId)) {
         send(socketId, "message_error", { messageId, matchId, error: "invalid_message_id" });
         return;
@@ -775,7 +1005,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       const messages = await loadConversation(matchId);
       const existing = messages.find((m) => m.id === id);
       if (existing) {
-        if (existing.senderUid === uid) {
+        if (existing.senderUid === uid && existing.content === content && existing.replyTo === (replyTo || null)) {
           send(socketId, "message_sent", { messageId: id, matchId });
           return;
         }
@@ -789,15 +1019,30 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         content,
         replyTo: replyTo || null,
         timestamp,
-        expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+        expiresAt: ttlMs === null ? null : new Date(Date.now() + ttlMs).toISOString(),
         reactions: {},
         read: false,
         readBy: [],
         edited: false,
         deletedBy: [],
       };
+      const persisted = await persistNewMessage(matchId, message);
+      if (persisted === "failed") {
+        send(socketId, "message_error", { messageId: id, matchId, error: "persistence_failed" });
+        return;
+      }
+      if (persisted === "conflict") {
+        send(socketId, "message_error", { messageId: id, matchId, error: "id_conflict" });
+        return;
+      }
+      if (persisted === "duplicate") {
+        // The original send may have committed immediately before a socket
+        // drop. Acknowledge its retry; history reconciliation supplies the row.
+        send(socketId, "message_sent", { messageId: id, matchId });
+        return;
+      }
       messages.push(message);
-      await persistMessage(matchId, message);
+      void recordMessageTrustSignals(uid, matchId, content);
 
       // Enforce limits
       if (messages.length > MAX_MESSAGES_PER_MATCH) {
@@ -805,31 +1050,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         await deleteMessages(matchId, excess.map((m) => m.id));
       }
 
-      // Preview
-      let preview = content.slice(0, 250);
-      try {
-        const parsed = JSON.parse(content);
-        if (parsed && parsed.e2ee === 1 && typeof parsed.c === "string") {
-          preview = "🔒 Encrypted message";
-        } else if (parsed && typeof parsed === "object" && typeof parsed.type === "string") {
-          if (parsed.type === "image") {
-            const caption = typeof parsed.caption === "string" ? parsed.caption.trim() : "";
-            preview = caption ? `🖼️ ${caption}` : "🖼️ Photo";
-          } else if (parsed.type === "audio") {
-            const secs = Math.max(0, Math.round(Number(parsed.duration) || 0));
-            const mm = Math.floor(secs / 60);
-            const ss = String(secs % 60).padStart(2, "0");
-            preview = `🎵 Voice message • ${mm}:${ss}`;
-          } else if (parsed.type === "call_record") {
-            const kind = parsed.callType === "video" ? "Video call" : "Voice call";
-            const secs = Math.max(0, Math.round(Number(parsed.duration) || 0));
-            const dur = secs > 0 ? ` • ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "";
-            if (parsed.status === "missed") preview = `📞 Missed ${kind.toLowerCase()}`;
-            else if (parsed.status === "declined") preview = `📞 Declined ${kind.toLowerCase()}`;
-            else preview = `📞 ${kind}${dur}`;
-          }
-        }
-      } catch {}
+      const preview = formatChatPreview(content);
 
       await touchMatch(matchId, targetUid, preview);
 
@@ -845,6 +1066,48 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
 
       sendToUid(uid, "new_message", wire, socketId);
       send(socketId, "message_sent", { messageId: id, matchId });
+      return;
+    }
+
+    if (event === "migrate_legacy_messages") {
+      if (!checkLimit(uid, "legacy_migration", 20, 60_000)) return;
+      const matchId = payload?.matchId;
+      const candidates = Array.isArray(payload?.messages) ? payload.messages.slice(0, MAX_LEGACY_MIGRATION_BATCH) : [];
+      if (typeof matchId !== "string" || !matchId || candidates.length === 0 || !(await hasMatchAccess(matchId, uid))) return;
+
+      const messages = await loadConversation(matchId);
+      const db = getDB();
+      const migrated: Array<{ id: string; content: string }> = [];
+      for (const candidate of candidates) {
+        const id = typeof candidate?.id === "string" ? candidate.id : "";
+        const content = typeof candidate?.content === "string" ? candidate.content : "";
+        if (!MESSAGE_ID_RE.test(id) || !content || content.length > MAX_MESSAGE_CONTENT || isLegacyEncryptedEnvelope(content)) continue;
+        const message = messages.find((item) => item.id === id);
+        // Only the original sender may replace their old envelope. A partner
+        // device can still display recovered text locally, but cannot rewrite
+        // another member's message with unverified client-supplied content.
+        if (!message || message.senderUid !== uid || !isLegacyEncryptedEnvelope(message.content)) continue;
+        try {
+          await db.prepare(
+            "UPDATE messages SET content = ?, encrypted_content = ? WHERE id = ? AND match_id = ? AND sender_uid = ?"
+          ).bind(content, content, id, matchId, uid).run();
+          message.content = content;
+          migrated.push({ id, content });
+        } catch (error) {
+          console.error("legacy chat migration failed:", error);
+        }
+      }
+
+      if (migrated.length === 0) return;
+      const participants = matchAccessCache.get(matchId)?.users ?? [uid];
+      const batchEvent = { matchId, messages: migrated, hasMore: messages.some((message) => message.senderUid === uid && isLegacyEncryptedEnvelope(message.content)) };
+      for (const participantUid of participants) sendToUid(participantUid, "legacy_messages_migrated", batchEvent);
+
+      const newest = messages.reduce<ChatMessage | null>((latest, message) =>
+        !latest || message.timestamp > latest.timestamp ? message : latest, null);
+      if (newest && migrated.some((message) => message.id === newest.id)) {
+        await updateLegacyMatchPreview(matchId, newest.id, newest.timestamp, formatChatPreview(newest.content));
+      }
       return;
     }
 
@@ -939,6 +1202,10 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       const { matchId, targetUid, messageId, content } = payload || {};
       const editContent = typeof content === "string" ? content : "";
       if (!matchId || !targetUid || !messageId || !MESSAGE_ID_RE.test(messageId) || !editContent || editContent.length > MAX_MESSAGE_CONTENT || !(await hasMatchAccess(matchId, uid, targetUid))) return;
+      if (isLegacyEncryptedEnvelope(editContent)) {
+        send(socketId, "message_error", { messageId, matchId, error: "legacy_encryption_retired" });
+        return;
+      }
       const messages = await loadConversation(matchId);
       const msg = messages.find((m) => m.id === messageId && m.senderUid === uid);
       if (!msg) return;
@@ -1003,7 +1270,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
     if (event === "webrtc_signal") {
       if (!checkLimit(uid, "webrtc", 120, 60_000)) return;
       const { matchId, targetUid, type, data } = payload || {};
-      if (!matchId || !targetUid || !type || type.length > 40 || !(await hasMatchAccess(matchId, uid, targetUid))) {
+      if (!matchId || !targetUid || !type || type.length > 40 || !(await hasMatchAccess(matchId, uid, targetUid, "call"))) {
         send(socketId, "error", { message: "Not authorized" });
         return;
       }

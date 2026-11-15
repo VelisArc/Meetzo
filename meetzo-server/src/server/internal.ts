@@ -1,4 +1,5 @@
 import { Context } from "hono";
+import crypto from "node:crypto";
 import { getDB, getPhotos, json, err, corsHeaders, requireInternal, checkRateLimit } from "./env.js";
 import { nowIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 
@@ -176,6 +177,29 @@ export async function handleTouchMatch(c: Context): Promise<Response> {
   return c.json({ ok: true });
 }
 
+/** Replaces only the stale E2EE placeholder; never changes unread state/time. */
+export async function handleMigrateChatPreview(c: Context): Promise<Response> {
+  if (!requireInternal(c)) return c.json({ error: "Forbidden" }, 403);
+  const body = await c.req.json().catch(() => ({})) as {
+    matchId?: string; messageId?: string; messageAt?: string; lastMessage?: string;
+  };
+  const { matchId, messageId, messageAt } = body;
+  const lastMessage = typeof body.lastMessage === "string" ? body.lastMessage.slice(0, 500) : "";
+  if (!matchId || !messageId || !messageAt || !lastMessage || !Number.isFinite(Date.parse(messageAt))) {
+    return c.json({ error: "Invalid legacy chat preview" }, 400);
+  }
+  await getDB().prepare(`
+    UPDATE matches SET last_message = ?
+    WHERE id = ? AND last_message_at = ?
+      AND last_message IN ('🔒 Encrypted message', 'Encrypted message', 'Earlier message')
+      AND EXISTS (
+        SELECT 1 FROM messages
+        WHERE messages.id = ? AND messages.match_id = ? AND messages.timestamp = ?
+      )
+  `).bind(lastMessage, matchId, messageAt, messageId, matchId, messageAt).run();
+  return c.json({ ok: true });
+}
+
 // ---------------------------------------------------------------------------
 // /api/internal/profile-name
 // ---------------------------------------------------------------------------
@@ -208,16 +232,22 @@ export async function handlePushSubscription(c: Context): Promise<Response> {
 
   if (method === "GET") {
     const row = await db.prepare("SELECT push_subscription, fcm_token, notification_prefs, locale FROM profiles WHERE uid = ?").bind(uid).first<{ push_subscription: string | null; fcm_token: string | null; notification_prefs: string | null; locale: string | null }>();
+    const devices = await db.prepare("SELECT id,kind,token FROM push_devices WHERE uid=? ORDER BY last_seen_at DESC")
+      .bind(uid).all<{ id: string; kind: "web" | "fcm"; token: string }>();
     return c.json({
       pushSubscription: row?.push_subscription || null,
       fcmToken: row?.fcm_token || null,
+      pushDevices: devices.results || [],
       notificationPrefs: safeJsonParse(row?.notification_prefs),
       locale: row?.locale || null,
     });
   }
 
   if (method === "DELETE") {
-    if (kind === "fcm") {
+    const deviceId = url.searchParams.get("deviceId");
+    if (deviceId) {
+      await db.prepare("DELETE FROM push_devices WHERE uid=? AND id=?").bind(uid, deviceId).run();
+    } else if (kind === "fcm") {
       await db.prepare("UPDATE profiles SET fcm_token = NULL WHERE uid = ?").bind(uid).run();
     } else {
       await db.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(uid).run();
@@ -253,15 +283,32 @@ export async function handleMatchAccess(c: Context): Promise<Response> {
   const matchId = url.searchParams.get("matchId");
   const uid = url.searchParams.get("uid");
   const targetUid = url.searchParams.get("targetUid");
+  const scope = url.searchParams.get("scope") === "call" ? "call" : "chat";
 
   if (!matchId || !uid) return c.json({ error: "matchId and uid required" }, 400);
 
   const db = getDB();
   const match = await db.prepare("SELECT users FROM matches WHERE id = ?").bind(matchId).first<{ users: string }>();
-  if (!match) return c.json({ allowed: false });
+  if (match) {
+    const users = safeJsonParse<string[]>(match.users);
+    if (!Array.isArray(users)) return c.json({ allowed: false });
+    const allowed = users.includes(uid) && (!targetUid || users.includes(targetUid));
+    return c.json({ allowed, users: allowed ? users : [] });
+  }
 
-  const users = safeJsonParse<string[]>(match.users);
-  if (!Array.isArray(users)) return c.json({ allowed: false });
+  // Speed-date call IDs are short-lived capabilities scoped to exactly one
+  // active round. They are intentionally valid only for WebRTC signaling;
+  // chat, history, profile access and messages still require a normal match.
+  if (scope !== "call" || !matchId.startsWith("speedcall_")) return c.json({ allowed: false });
+  const round = await db.prepare(`SELECT r.uid_a,r.uid_b FROM speed_date_rounds r
+    JOIN speed_date_sessions s ON s.id=r.session_id
+    WHERE r.call_match_id=? AND s.status='active' AND r.starts_at<=? AND r.ends_at>? AND r.status IN ('scheduled','active')
+      AND EXISTS (SELECT 1 FROM speed_date_participants p WHERE p.session_id=r.session_id AND p.uid=r.uid_a AND p.status='joined')
+      AND EXISTS (SELECT 1 FROM speed_date_participants p WHERE p.session_id=r.session_id AND p.uid=r.uid_b AND p.status='joined')
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_uid=r.uid_a AND b.blocked_uid=r.uid_b) OR (b.blocker_uid=r.uid_b AND b.blocked_uid=r.uid_a))
+    LIMIT 1`).bind(matchId, new Date().toISOString(), new Date().toISOString()).first<{ uid_a: string; uid_b: string }>();
+  if (!round) return c.json({ allowed: false });
+  const users = [round.uid_a, round.uid_b];
   const allowed = users.includes(uid) && (!targetUid || users.includes(targetUid));
   return c.json({ allowed, users: allowed ? users : [] });
 }
@@ -686,6 +733,10 @@ function buildPushNotification(
   if (kind === "like") {
     return { title: "New like", body: `${safeName} liked your profile.`, data: { url: `${prefix}/activity` } };
   }
+  if (kind === "safety_checkin") {
+    const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}&safetyPlan=1` : `${prefix}/matches`;
+    return { title: "Date safety check-in", body: "Let someone you trust know you are safe.", data: { url } };
+  }
   const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}` : `${prefix}/chat`;
   return { title: "Meetzo", body: `${safeName} sent you a message.`, data: { url } };
 }
@@ -694,6 +745,20 @@ function clockMinutes(value: unknown): number | null {
   if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
   const [hours, minutes] = value.split(":").map(Number);
   return hours * 60 + minutes;
+}
+
+function isAllowedWebPushEndpoint(raw: string): boolean {
+  try {
+    const endpoint = new URL(raw);
+    const host = endpoint.hostname.toLowerCase();
+    const provider = host === "fcm.googleapis.com" || host === "web.push.apple.com" ||
+      host === "push.services.mozilla.com" || host.endsWith(".push.services.mozilla.com") ||
+      host.endsWith(".notify.windows.com");
+    return endpoint.protocol === "https:" && !endpoint.username && !endpoint.password &&
+      (!endpoint.port || endpoint.port === "443") && provider;
+  } catch {
+    return false;
+  }
 }
 
 /** Uses the recipient's IANA zone so quiet hours follow local time and DST. */
@@ -763,11 +828,18 @@ export async function handlePushSend(c: Context): Promise<Response> {
     locale: string | null;
   }>();
 
-  // A native (Capacitor) client can never create a Web Push subscription, so
-  // stopping at `no subscription` meant every Android/iOS user got zero
-  // notifications: the app registers an FCM token, and that is the only channel
-  // it can receive on.
-  if (!row?.push_subscription && !row?.fcm_token) return c.json({ ok: true, skipped: "no subscription" });
+  if (!row) return c.json({ ok: true, skipped: "no subscription" });
+  const devices = await db.prepare("SELECT id,kind,token FROM push_devices WHERE uid=? ORDER BY last_seen_at DESC")
+    .bind(toUid).all<{ id: string; kind: "web" | "fcm"; token: string }>();
+  const rows = devices.results || [];
+  const fcmTargets = new Map<string, { id: string | null; token: string }>();
+  const webTargets = new Map<string, { id: string | null; token: string }>();
+  for (const device of rows) {
+    (device.kind === "fcm" ? fcmTargets : webTargets).set(device.token, { id: device.id, token: device.token });
+  }
+  if (row.fcm_token && !fcmTargets.has(row.fcm_token)) fcmTargets.set(row.fcm_token, { id: null, token: row.fcm_token });
+  if (row.push_subscription && !webTargets.has(row.push_subscription)) webTargets.set(row.push_subscription, { id: null, token: row.push_subscription });
+  if (fcmTargets.size === 0 && webTargets.size === 0) return c.json({ ok: true, skipped: "no subscription" });
 
   let prefs: Record<string, unknown> | null = null;
   try {
@@ -814,70 +886,72 @@ export async function handlePushSend(c: Context): Promise<Response> {
   // which mints its own OAuth token from FIREBASE_SERVICE_ACCOUNT. Every
   // configured project is tried, because a registration token only belongs to
   // the project the installed APK was built against.
-  let deliveredFcm = false;
-  if (row.fcm_token) {
+  let deliveredFcmCount = 0;
+  if (fcmTargets.size > 0) {
+    let firebaseAdmin: typeof import("../firebase/firebaseAdmin.js") | null = null;
+    try { firebaseAdmin = await import("../firebase/firebaseAdmin.js"); }
+    catch (fcmErr: unknown) { console.warn("[fcm_push_unavailable]", { uid: toUid, err: String(fcmErr) }); }
+    if (firebaseAdmin) for (const target of fcmTargets.values()) {
     try {
-      const { sendPush } = await import("../firebase/firebaseAdmin.js");
-      const result = await sendPush({
-        token: row.fcm_token,
+      const result = await firebaseAdmin.sendPush({
+        token: target.token,
         notification: { title, body: text },
         data: { url, kind, matchId, fromUid },
         android: { priority: "high", notification: { channelId: "meetzo-messages", sound: "default" } },
         apns: { payload: { aps: { sound: "default", contentAvailable: true } } },
       });
       if (result.ok) {
-        deliveredFcm = true;
+        deliveredFcmCount += 1;
       } else {
         if (result.stale) {
-          // Device uninstalled or token recycled and no project recognises it:
-          // drop it so we stop burning quota.
-          await db.prepare("UPDATE profiles SET fcm_token = NULL WHERE uid = ?").bind(toUid).run();
+          if (target.id) await db.prepare("DELETE FROM push_devices WHERE uid=? AND id=?").bind(toUid, target.id).run();
+          else await db.prepare("UPDATE profiles SET fcm_token = NULL WHERE uid=? AND fcm_token=?").bind(toUid, target.token).run();
         }
         console.warn("[fcm_push_failed]", { uid: toUid, err: result.error });
       }
     } catch (fcmErr: unknown) {
       console.warn("[fcm_push_failed]", { uid: toUid, err: String(fcmErr) });
     }
+    }
   }
 
   const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY || "";
   const VAPID_PRIVATE_KEY = process.env.WEB_PUSH_PRIVATE_KEY || "";
   const VAPID_SUBJECT = process.env.VAPID_SUBJECT || "mailto:no-reply@meetzo.online";
-  if (!row.push_subscription || (!VAPID_PUBLIC_KEY && !deliveredFcm)) {
-    return c.json({ ok: true, deliveredFcm, skipped: "vapid_not_configured" });
-  }
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
-    return c.json({ ok: true, deliveredFcm });
-  }
-
-  let sub: StoredSubscription | null = null;
-  try {
-    sub = JSON.parse(row.push_subscription) as StoredSubscription;
-  } catch {
-    return c.json({ ok: true, deliveredFcm, skipped: "invalid_subscription" });
-  }
-  if (!sub?.endpoint) return c.json({ ok: true, deliveredFcm, skipped: "invalid_subscription" });
-
-  try {
-    const webpush = (await import("web-push")).default;
-    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-    await webpush.sendNotification(sub as never, JSON.stringify({ title, body: text, data: { url } }));
-    return c.json({ ok: true, deliveredWeb: true, deliveredFcm });
-  } catch (err: unknown) {
-    const statusCode = (err as { statusCode?: number }).statusCode;
-    if (statusCode === 404 || statusCode === 410 || statusCode === 403) {
-      // 404/410: the browser revoked the subscription. 403: VAPID
-      // authentication failed — typically the subscription was created with an
-      // older applicationServerKey, so every retry against this endpoint will
-      // fail forever. Dropping it lets the next visit register a fresh
-      // subscription instead of failing silently on every message.
-      await db.prepare("UPDATE profiles SET push_subscription = NULL WHERE uid = ?").bind(toUid).run();
-      console.warn("[web_push_cleared]", { uid: toUid, statusCode, reason: statusCode === 403 ? "vapid_auth" : "gone" });
-      return c.json({ ok: true, deliveredWeb: false, deliveredFcm, cleared: true });
+  let deliveredWebCount = 0;
+  if (webTargets.size > 0 && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+    let webpush: Pick<typeof import("web-push"), "setVapidDetails" | "sendNotification"> | null = null;
+    try {
+      webpush = (await import("web-push")).default as Pick<typeof import("web-push"), "setVapidDetails" | "sendNotification">;
+      webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    } catch (pushErr: unknown) {
+      console.warn("[web_push_unavailable]", { uid: toUid, err: String(pushErr) });
     }
-    console.warn("[web_push_failed]", { uid: toUid, statusCode: statusCode ?? null, err: String(err) });
-    return c.json({ ok: true, deliveredWeb: false, deliveredFcm });
+    if (webpush) for (const target of webTargets.values()) {
+      let sub: StoredSubscription | null = null;
+      try { sub = JSON.parse(target.token) as StoredSubscription; } catch { /* remove malformed endpoint below */ }
+      if (!sub?.endpoint || !isAllowedWebPushEndpoint(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) {
+        if (target.id) await db.prepare("DELETE FROM push_devices WHERE uid=? AND id=?").bind(toUid, target.id).run();
+        else await db.prepare("UPDATE profiles SET push_subscription=NULL WHERE uid=? AND push_subscription=?").bind(toUid, target.token).run();
+        continue;
+      }
+      try {
+        await webpush.sendNotification(sub as never, JSON.stringify({ title, body: text, data: { url } }));
+        deliveredWebCount += 1;
+      } catch (pushErr: unknown) {
+        const statusCode = (pushErr as { statusCode?: number }).statusCode;
+        if (statusCode === 404 || statusCode === 410 || statusCode === 403) {
+          if (target.id) await db.prepare("DELETE FROM push_devices WHERE uid=? AND id=?").bind(toUid, target.id).run();
+          else await db.prepare("UPDATE profiles SET push_subscription=NULL WHERE uid=? AND push_subscription=?").bind(toUid, target.token).run();
+          console.warn("[web_push_cleared]", { uid: toUid, statusCode, reason: statusCode === 403 ? "vapid_auth" : "gone" });
+        } else {
+          console.warn("[web_push_failed]", { uid: toUid, statusCode: statusCode ?? null, err: String(pushErr) });
+        }
+      }
+    }
   }
+  return c.json({ ok: true, deliveredFcm: deliveredFcmCount > 0, deliveredWeb: deliveredWebCount > 0,
+    deliveredFcmCount, deliveredWebCount, deviceCount: fcmTargets.size + webTargets.size });
 }
 
 // ---------------------------------------------------------------------------
@@ -1281,7 +1355,15 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
   const matchRows = await db.prepare("SELECT id FROM matches WHERE users LIKE ?").bind(`%"${uid}"%`).all<{ id: string }>();
   const chatMatchIds = matchRows.results?.map((r) => r.id) || [];
 
+  // Keep this list in step with handleAccountDelete in api.ts. This route is
+  // the internal/admin purge path, but the privacy promise is the same: no
+  // table may keep the uid of the deleted account. Ledger rows are detached
+  // rather than deleted so accounting and chargeback records survive.
+  const erasedUid = `erased:${crypto.createHash("sha256").update(uid).digest("hex").slice(0, 24)}`;
+  const likePattern = `%"${uid}"%`;
+
   await db.batch([
+    db.prepare("DELETE FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
     db.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
@@ -1289,12 +1371,45 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM profile_views WHERE viewer_uid = ? OR target_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM appeals WHERE uid = ?").bind(uid),
-    db.prepare("DELETE FROM matches WHERE users LIKE ?").bind(`%"${uid}"%`),
+    db.prepare("DELETE FROM matches WHERE users LIKE ?").bind(likePattern),
     db.prepare("DELETE FROM match_participants WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM events WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM login_logs WHERE uid = ?").bind(uid),
-    db.prepare("DELETE FROM payments WHERE uid = ?").bind(uid),
-    db.prepare("DELETE FROM payment_fulfillments WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM admin_roles WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM feedback WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM date_safety_plans WHERE owner_uid = ? OR partner_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM match_request_email_daily WHERE recipient_uid = ?").bind(uid),
+    db.prepare("DELETE FROM referrals WHERE referrer_uid = ? OR referred_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM referral_rewards WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM profile_devices WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM push_devices WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM google_oauth_handoffs WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM unmatch_events WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM support_ticket_messages WHERE author_uid = ? OR ticket_id IN (SELECT id FROM support_tickets WHERE uid = ?)").bind(uid, uid),
+    db.prepare("DELETE FROM support_tickets WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM event_interest_votes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM event_messages WHERE sender_uid = ?").bind(uid),
+    db.prepare("DELETE FROM event_rsvps WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM speed_date_votes WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM speed_date_participants WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM circle_members WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM compatibility_feedback WHERE uid = ? OR target_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM experiment_assignments WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM experiment_events WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM profile_verification_requests WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM scheduled_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM user_privacy_preferences WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM trusted_contacts WHERE owner_uid = ?").bind(uid),
+    db.prepare("UPDATE circles SET owner_uid = ? WHERE owner_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE community_events SET host_uid = ? WHERE host_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE speed_date_sessions SET host_uid = ? WHERE host_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE moderation_signals SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE moderation_audit SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE payments SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE payment_fulfillments SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE refund_requests SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE telegram_group_bans SET by_uid = ? WHERE by_uid = ?").bind(erasedUid, uid),
     db.prepare("DELETE FROM profiles WHERE uid = ?").bind(uid),
   ]);
 
@@ -1337,6 +1452,7 @@ export function registerInternalRoutes(app: any): void {
 
   // Touch match
   app.post("/api/internal/touch-match", handleTouchMatch);
+  app.post("/api/internal/migrate-chat-preview", handleMigrateChatPreview);
 
   // Profile name
   app.get("/api/internal/profile-name", handleProfileName);

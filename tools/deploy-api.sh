@@ -18,9 +18,10 @@
 #   REF=fc1f0bf bash tools/deploy-api.sh        # deploy an exact commit
 #   DRY_RUN=1 bash tools/deploy-api.sh          # check the host, change nothing
 #
-# It never touches meetzo-server/.env (that file is not in git) and it never
-# force-resets the checkout: a diverged tree on the box is reported, not crushed,
-# because the usual cause is an unreviewed hotfix that would otherwise vanish.
+# It preserves signing secrets and runtime settings in meetzo-server/.env,
+# syncing only APP_VERSION after backing up the file. It never force-resets the
+# checkout: a diverged tree on the box is reported, not crushed, because the
+# usual cause is an unreviewed hotfix that would otherwise vanish.
 # =============================================================================
 set -euo pipefail
 
@@ -174,6 +175,17 @@ say "building"
 # second line of defence for a host that boots without this script.
 say "applying migrations"
 (cd "$SERVER_DIR" && node dist/migrate.mjs)
+
+# The API health endpoint prefers APP_VERSION from .env. Keeping that override
+# in sync with the checked-out package prevents a successful rollout from
+# continuing to advertise the previous release number.
+say "aligning APP_VERSION with the deployed package"
+DEPLOY_VERSION="$(node -e 'const fs=require("node:fs");console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).version)' "$SERVER_DIR/package.json")"
+if grep -qE '^[[:space:]]*APP_VERSION=' "$SERVER_DIR/.env"; then
+  sed -i -E "s/^[[:space:]]*APP_VERSION=.*/APP_VERSION=$DEPLOY_VERSION/" "$SERVER_DIR/.env"
+else
+  printf '\nAPP_VERSION=%s\n' "$DEPLOY_VERSION" >> "$SERVER_DIR/.env"
+fi
 
 # The Google ID-token verifier is the difference between a phone signing in and
 # a 401 with "Invalid Google credential", and it is pure computation with its own

@@ -77,8 +77,6 @@ export interface UserProfile {
   referredBy: string | null;
   fcmToken: string | null;
   pushSubscription: string | null;
-  /** Public half of the device's E2EE key pair (private key never leaves the device). */
-  publicKey?: string | null;
   smoking: SmokingOption | null;
   drinking: DrinkingOption | null;
   exercise: ExerciseOption | null;
@@ -109,6 +107,8 @@ export interface UserProfile {
   notificationPrefs?: NotificationPreferences | null;
   icebreakerQuestion?: string | null;
   icebreakerAnswer?: string | null;
+  voiceIntroUrl?: string | null;
+  voiceIntroMime?: string | null;
   /** Telegram link created through the bot. The API only sends these to the
       account owner (mapProfileRow gates them on isOwnerOrAdmin). */
   telegramId?: string | null;

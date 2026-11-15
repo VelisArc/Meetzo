@@ -40,6 +40,67 @@ for (const f of walk("meetzo-server/src")) {
   }
 }
 
+// --- provider 1b: registration order and unreachable (shadowed) routes -----
+// Hono matches the first pattern that fits, so a generic route registered
+// earlier (`/api/.../:id/:action`) silently wins over a specific route
+// registered later (`/api/.../:id/share-contact`). Nothing else notices —
+// the parity check above happily finds a "match" that never reaches the
+// intended handler. Reconstruct the registration order from index.ts and
+// flag any later route that an earlier route would swallow whole.
+const indexPath = "meetzo-server/src/index.ts";
+const indexSrc = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, "utf8") : "";
+const registerOrder = [...indexSrc.matchAll(/\b(register[A-Za-z0-9_]+)\(app\)/g)].map((m) => m[1]);
+const fileForRegister = new Map();
+for (const f of walk("meetzo-server/src")) {
+  const src = fs.readFileSync(f, "utf8");
+  for (const m of src.matchAll(/export\s+(?:async\s+)?function\s+(register[A-Za-z0-9_]+)\s*\(/g)) {
+    if (!fileForRegister.has(m[1])) fileForRegister.set(m[1], path.normalize(f));
+  }
+}
+const orderIndex = new Map();
+for (const [i, name] of registerOrder.entries()) {
+  const f = fileForRegister.get(name);
+  if (f) orderIndex.set(f, i + 1);
+}
+orderIndex.set(path.normalize(indexPath), 0);
+const orderedRoutes = [];
+for (const f of walk("meetzo-server/src")) {
+  const normFile = path.normalize(f);
+  const src = fs.readFileSync(f, "utf8");
+  for (const m of src.matchAll(/\b\w+\.(get|post|put|patch|delete)\(\s*["'`](\/api\/[^"'`]+)["'`]/g)) {
+    orderedRoutes.push({
+      method: m[1].toUpperCase(),
+      route: norm(m[2]),
+      file: f.replace(/\\/g, "/"),
+      order: orderIndex.get(normFile) ?? 999,
+      index: m.index,
+    });
+  }
+}
+orderedRoutes.sort((a, b) => a.order - b.order || a.index - b.index);
+const starCount = (r) => r.split("/").filter((s) => s === "*").length;
+function earlierPatternMatchesLater(a, b) {
+  const at = a.split("/"), bt = b.split("/");
+  if (at.length !== bt.length) return false;
+  for (let i = 0; i < at.length; i++) {
+    if (at[i] === "*" || at[i] === bt[i]) continue;
+    return false; // static vs different static, or static vs param
+  }
+  return true;
+}
+const shadowed = [];
+for (let i = 0; i < orderedRoutes.length; i++) {
+  for (let j = i + 1; j < orderedRoutes.length; j++) {
+    const a = orderedRoutes[i], b = orderedRoutes[j];
+    if (a.method !== b.method) continue;
+    if (a.route === b.route) continue; // re-registration is a no-op, not a shadow
+    if (starCount(a.route) <= starCount(b.route)) continue; // A must be strictly more general to swallow B whole
+    if (earlierPatternMatchesLater(a.route, b.route)) {
+      shadowed.push(`${b.method} ${b.route}  (${b.file})  is unreachable — shadowed by ${a.route}  (${a.file})`);
+    }
+  }
+}
+
 // --- provider 2: Next.js API routes in meetzo-web --------------------------
 const nextRoutes = new Map(); // path -> Set<method>
 for (const f of walk("meetzo-web/src/app/api")) {
@@ -186,6 +247,8 @@ else console.log("No method mismatches.");
 
 const consumed = new Set(calls.map((c) => c.path));
 const orphan = [...honoRoutes.keys()].filter((r) => !consumed.has(r) && !r.endsWith("*"));
+if (shadowed.length) console.log(`\nSHADOWED ROUTES — registered, but never reached:\n${shadowed.sort().join("\n")}`);
+else console.log("\nNo shadowed routes.");
 // A route with no client caller is only dead if a client is the only thing that
 // could ever call it. Payment providers, Telegram, the mobile push pipeline and
 // the deploy health check all arrive from outside a browser.
@@ -200,6 +263,7 @@ const MACHINE = (r) =>
 const BACKWARD_COMPAT = new Set([
   "/api/messages/read", // alias of POST /api/match/:id/read
   "/api/login-log", // device-label refinement for pre-2.24 clients
+  "/api/auth/google/exchange", // one-use PKCE handoff retained for already shipped Android clients
 ]);
 const dead = orphan.filter((r) => !MACHINE(r) && !BACKWARD_COMPAT.has(r));
 const machine = orphan.filter(MACHINE);
@@ -209,4 +273,4 @@ if (machine.length && process.argv.includes("--list")) {
   console.log(`\nNo client caller, external consumer expected:\n${machine.sort().join("\n")}`);
 }
 
-process.exit(missing.length || wrongMethod.length ? 1 : 0);
+process.exit(missing.length || wrongMethod.length || shadowed.length ? 1 : 0);

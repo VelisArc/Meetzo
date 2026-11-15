@@ -385,8 +385,7 @@ export default function AuthPage() {
     setLoading(true);
     try {
       await signInWithGoogle();
-      // Android opens the system browser and completes through a one-time
-      // backend handoff; web navigates to the same Google Cloud OAuth flow.
+      // Android uses the in-app Google account chooser; web uses Google Cloud OAuth.
     } catch (err: unknown) {
       // Closing the Google account chooser is not a failure: leave the form
       // exactly as the person left it instead of painting a red error.
@@ -504,7 +503,6 @@ export default function AuthPage() {
               {[
                 { icon: User, text: tw("heroFactOne") },
                 { icon: Lock, text: t("secureProfiles") },
-                { icon: Mail, text: t("encryptedChat") },
               ].map((item, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center bg-white/10 backdrop-blur-sm rounded-lg">

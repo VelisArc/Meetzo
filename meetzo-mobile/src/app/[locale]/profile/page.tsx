@@ -388,7 +388,7 @@ function ProfileContent() {
   const { score: profileScore, tip: profileTip } = calculateProfileStrength(profile);
 
   return (
-    <div className="min-h-full pb-24">
+    <div className="min-h-full">
       <div className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8 lg:py-10">
 
         {/* Header */}

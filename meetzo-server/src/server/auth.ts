@@ -1089,6 +1089,127 @@ export async function handleGoogleNativeExchange(c: AppContext): Promise<Respons
   return c.json({ ok: true, user, accessToken, refreshToken }, 200, corsHeaders(origin));
 }
 
+const NATIVE_AUTH_SCHEME = "online.meetzo.app";
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => {
+    switch (ch) {
+      case "&": return "&amp;";
+      case "<": return "&lt;";
+      case ">": return "&gt;";
+      case '"': return "&quot;";
+      default: return "&#39;";
+    }
+  });
+}
+
+/**
+ * Ends a native OAuth flow in the system browser.
+ *
+ * Chrome drops a 302 to a custom scheme (and often ignores a script-issued
+ * navigation too), so the app never received `appUrlOpen` and the sign-in died
+ * on Google's page. A real page keeps the automatic attempt but also gives the
+ * person a link they can tap, which is a user gesture Chrome always honours.
+ */
+function nativeHandoffPage(target: string, heading: string, detail: string): Response {
+  const href = escapeHtml(target);
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>${escapeHtml(heading)} · Meetzo</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 32px 24px;
+    background: radial-gradient(circle at 50% 0%, #2a1747 0%, #0b0b12 62%);
+    color: #f4f1ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { width: 100%; max-width: 400px; text-align: center; }
+  .badge {
+    width: 72px; height: 72px; margin: 0 auto 24px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 22px;
+    background: linear-gradient(135deg, #ff5f87 0%, #a855f7 100%);
+    font-size: 34px; font-weight: 800; color: #fff;
+    box-shadow: 0 16px 40px rgba(168, 85, 247, .35);
+  }
+  h1 { margin: 0 0 12px; font-size: 25px; line-height: 1.25; letter-spacing: -0.02em; }
+  p { margin: 0 0 28px; font-size: 15px; line-height: 1.6; color: #b9b3cc; }
+  .button {
+    display: block; width: 100%; padding: 17px 24px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #ff5f87 0%, #a855f7 100%);
+    color: #fff; font-size: 16px; font-weight: 700; text-decoration: none;
+    box-shadow: 0 12px 30px rgba(255, 95, 135, .28);
+  }
+  .button:active { transform: scale(.985); }
+  .hint { margin: 20px 0 0; font-size: 13px; line-height: 1.5; color: #7d7691; }
+</style>
+</head>
+<body>
+<main>
+  <div class="badge" aria-hidden="true">M</div>
+  <h1>${escapeHtml(heading)}</h1>
+  <p>${escapeHtml(detail)}</p>
+  <a class="button" id="open-app" href="${href}">Open Meetzo</a>
+  <p class="hint" id="handoff-hint">If Meetzo doesn't open on its own, tap the button above.</p>
+  <noscript><p class="hint">Tap the button above to return to Meetzo.</p></noscript>
+</main>
+<script>
+  (function () {
+    var link = document.getElementById("open-app");
+    var target = link && link.getAttribute("href");
+    var attempted = false;
+    function openApp() {
+      if (attempted || !target) return;
+      attempted = true;
+      window.location.replace(target);
+    }
+    // Best effort: Chrome may require a user gesture for a custom scheme, in
+    // which case the button stays as the reliable way back into the app.
+    window.setTimeout(openApp, 150);
+    if (link) {
+      link.addEventListener("click", function () {
+        var hint = document.getElementById("handoff-hint");
+        window.setTimeout(function () {
+          if (hint) hint.textContent = "Still here? Make sure Meetzo is installed, then tap again.";
+        }, 1200);
+      });
+    }
+  })();
+</script>
+</body>
+</html>`;
+
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+      // Inline style/script are the whole page; nothing else may load.
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+}
+
+const NATIVE_FAILURE_DETAIL: Record<string, string> = {
+  google_failed: "Google sign-in didn't complete. Return to Meetzo and try again.",
+  google_state: "This sign-in link expired or was already used. Return to Meetzo and start again.",
+  google_unverified: "Google hasn't verified the email on that account. Try a different Google account.",
+  signups_paused: "New sign-ups are paused right now. Please try again later.",
+};
+
 export async function handleGoogleCallback(c: AppContext): Promise<Response> {
   const code = c.req.query("code");
   const state = c.req.query("state") || "";
@@ -1105,7 +1226,11 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
   // back. Send every failure to the sign-in page with a code it can explain.
   const fail = (reason: string) => {
     if (nativeHandoff) {
-      return c.redirect(`online.meetzo.app://auth/callback?error=${encodeURIComponent(reason)}`);
+      return nativeHandoffPage(
+        `${NATIVE_AUTH_SCHEME}://auth/callback?error=${encodeURIComponent(reason)}`,
+        "Google sign-in didn't finish",
+        NATIVE_FAILURE_DETAIL[reason] || NATIVE_FAILURE_DETAIL.google_failed
+      );
     }
     const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.meetzo.online").replace(/\/+$/, "");
     return c.redirect(`${site}/auth?error=${encodeURIComponent(reason)}`);
@@ -1216,7 +1341,11 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
       await db.prepare(
         "INSERT INTO google_oauth_handoffs (code_hash, uid, code_challenge, expires_at) VALUES (?, ?, ?, ?)"
       ).bind(hashGoogleHandoffCode(handoffCode), uid, codeChallenge, nowMs + 2 * 60_000).run();
-      return c.redirect(`online.meetzo.app://auth/callback?meetzo_oauth_code=${encodeURIComponent(handoffCode)}`);
+      return nativeHandoffPage(
+        `${NATIVE_AUTH_SCHEME}://auth/callback?meetzo_oauth_code=${encodeURIComponent(handoffCode)}`,
+        "Almost there",
+        "Open Meetzo to finish signing in. This link can only be used once."
+      );
     }
 
     setCookie(c, "access_token", accessToken, {

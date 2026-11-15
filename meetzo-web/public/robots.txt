@@ -8,5 +8,10 @@ Disallow: /*/matches
 Disallow: /*/profile
 Disallow: /*/activity
 Disallow: /*/purchases
+Disallow: /*/events
+Disallow: /*/privacy/controls
+Disallow: /*/safety/plan
+Disallow: /*/safety/trusted-contact
+Disallow: /*/support
 
 Sitemap: https://www.meetzo.online/sitemap.xml

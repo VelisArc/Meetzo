@@ -6,34 +6,25 @@ import { useRouter } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useAppStore } from "@/lib/store";
 
-import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, ensureE2EEKeys, decryptMessageContent, consumePendingReferral } from "@/lib/database";
-import { setSessionPassword, syncChatKeyBackup } from "@/lib/keyBackup";
+import { getProfile, getMatches, subscribeToMatches, updateProfile as updateProfileDb, subscribeToProfile, migrateBase64Photos, decodeLegacyMessageContent, consumePendingReferral } from "@/lib/database";
+import { setSessionPassword, restoreLegacyChatKey } from "@/lib/keyBackup";
 import { loadPendingProfile, clearPendingProfile } from "@/lib/profileBackup";
-import { registerForPushNotifications, resetPushRegistration } from "@/lib/push";
+import { registerForPushNotifications, resetPushRegistration, unregisterForPushNotifications } from "@/lib/push";
 import { resetNativeIapUser } from "@/lib/iap";
 import { connectSocket, disconnectSocket, getChatSocket, suspendSocket, resumeSocket } from "@/lib/socket";
 import { playSound } from "@/lib/sound";
 import { formatMessagePreview } from "@/lib/messagePreview";
 import { getApiUrl } from "@/lib/api";
 import { saveSession, clearSession, getValidAccessToken, refreshAccessToken, hasSession } from "@/lib/session";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 
-const GOOGLE_PKCE_VERIFIER_KEY = "meetzo.googleOAuth.pkceVerifier";
-
-function base64Url(bytes: Uint8Array): string {
-  let binary = "";
-  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+interface NativeGoogleAuthPlugin {
+  signIn(): Promise<{ idToken: string }>;
+  clearCredentialState(): Promise<void>;
 }
 
-async function createGooglePkcePair(): Promise<{ verifier: string; challenge: string }> {
-  const random = new Uint8Array(32);
-  crypto.getRandomValues(random);
-  const verifier = base64Url(random);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return { verifier, challenge: base64Url(new Uint8Array(digest)) };
-}
+const NativeGoogleAuth = registerPlugin<NativeGoogleAuthPlugin>("GoogleCloudAuth");
 
 interface InAppNotification {
   matchId: string;
@@ -111,9 +102,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [inAppToast, setInAppToast] = useState<InAppNotification | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const matchesPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const nativeGoogleOAuthHandlerRef = useRef<(code: string) => Promise<void>>(async () => {});
-  const nativeGoogleOAuthInFlightRef = useRef(false);
-  const lastNativeGoogleOAuthCodeRef = useRef<string | null>(null);
 
   /** Stops the match poll and every realtime subscription registered by this
    *  provider — used on sign-out and on unmount so a signed-out session never
@@ -164,6 +152,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     routerRef.current = router;
   }, [router]);
 
+  // Shared profile links can arrive while signed out too, so listen outside
+  // the signed-in socket lifecycle.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let disposed = false;
+    const handleAppUrl = (url: string) => {
+      try {
+        const parsed = new URL(url);
+        const profile = parsed.searchParams.get("profile");
+        if (profile) {
+          routerRef.current.push(`/?profile=${encodeURIComponent(profile)}`);
+          return;
+        }
+        const path = `${parsed.pathname}${parsed.search}`;
+        if (path && path !== "/") routerRef.current.push(path as never);
+      } catch {
+        /* not a link this app can route */
+      }
+    };
+
+    let cleanupUrlOpen: (() => void) | null = null;
+    App.addListener("appUrlOpen", ({ url }) => handleAppUrl(url)).then((handle) => {
+      if (disposed) { void handle.remove(); return; }
+      cleanupUrlOpen = () => { void handle.remove(); };
+    }).catch(() => { /* listener not attached; nothing to clean up */ });
+    void App.getLaunchUrl().then((launch) => { if (launch?.url) handleAppUrl(launch.url); }).catch(() => {});
+
+    return () => {
+      disposed = true;
+      cleanupUrlOpen?.();
+    };
+  }, []);
+
   // Global chat socket
   useEffect(() => {
     if (!user) {
@@ -195,47 +217,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }).catch(() => { /* listener not attached; nothing to clean up */ });
     }
 
-    // App Links: a shared profile URL arrives here, not as a fresh page load.
-    // Without this listener the manifest filter would open the app on a route
-    // that ignores the link.
-    let cleanupUrlOpen: (() => void) | null = null;
-    if (Capacitor.isNativePlatform()) {
-      const handleAppUrl = (url: string) => {
-        try {
-          const parsed = new URL(url);
-          const nativeOAuthCode = parsed.searchParams.get("meetzo_oauth_code");
-          if (nativeOAuthCode) {
-            if (nativeGoogleOAuthInFlightRef.current || lastNativeGoogleOAuthCodeRef.current === nativeOAuthCode) return;
-            nativeGoogleOAuthInFlightRef.current = true;
-            void nativeGoogleOAuthHandlerRef.current(nativeOAuthCode).finally(() => {
-              nativeGoogleOAuthInFlightRef.current = false;
-              lastNativeGoogleOAuthCodeRef.current = nativeOAuthCode;
-            });
-            return;
-          }
-          const oauthError = parsed.searchParams.get("error");
-          if (parsed.protocol === "online.meetzo.app:" && parsed.hostname === "auth" && oauthError) {
-            routerRef.current.replace(`/auth?error=${encodeURIComponent(oauthError)}` as never);
-            return;
-          }
-          const profile = parsed.searchParams.get("profile");
-          if (profile) {
-            routerRef.current.push(`/?profile=${encodeURIComponent(profile)}`);
-            return;
-          }
-          const path = `${parsed.pathname}${parsed.search}`;
-          if (path && path !== "/") routerRef.current.push(path as never);
-        } catch {
-          /* not a link this app can route */
-        }
-      };
-      App.addListener("appUrlOpen", ({ url }) => handleAppUrl(url)).then((handle) => {
-        if (disposed) { void handle.remove(); return; }
-        cleanupUrlOpen = () => { void handle.remove(); };
-      }).catch(() => { /* listener not attached; nothing to clean up */ });
-      void App.getLaunchUrl().then((launch) => { if (launch?.url) handleAppUrl(launch.url); }).catch(() => {});
-    }
-
     // Hardware back: let the top overlay close first (cancellable event), then
     // navigate within the app, and only then leave it.
     let cleanupBack: (() => void) | null = null;
@@ -262,7 +243,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       disposed = true;
-      cleanupUrlOpen?.();
       cleanupBack?.();
       window.removeEventListener("pagehide", suspend);
       window.removeEventListener("pageshow", resume);
@@ -306,8 +286,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const activeMatch = useAppStore.getState().activeMatch;
       const isViewingChat = activeMatch?.id === data.matchId;
 
-      const plaintext = await decryptMessageContent(data.content || "", user.uid).catch(() => "");
-      const preview = formatMessagePreview(plaintext) || "Sent a message";
+      const decoded = await decodeLegacyMessageContent(data.content || "", user.uid);
+      const preview = formatMessagePreview(decoded.content) || "Sent a message";
+      if (decoded.legacyEncrypted && decoded.recovered && data.senderUid === user.uid && data.id) {
+        socket.migrateLegacyMessages(data.matchId, [{ id: data.id, content: decoded.content }]);
+      }
 
       useAppStore.setState((state) => {
         const updated = state.matches.map((m) => {
@@ -415,10 +398,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // account exists instead of waiting for a manual tap nobody makes.
         void consumePendingReferral(uid);
 
-        // Publish E2EE public key, then reconcile the backed-up private key.
-        await syncChatKeyBackup(uid);
-        await ensureE2EEKeys(uid, existing.publicKey);
-        await syncChatKeyBackup(uid);
+        // Read legacy recovery data only; new messages are plaintext and no
+        // chat keys are generated or uploaded by current clients.
+        await restoreLegacyChatKey(uid);
 
         // Sync locale
         if (/^[a-z]{2}$/.test(locale) && existing.locale !== locale) {
@@ -504,40 +486,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     loadUserProfileRef.current = loadUserProfile;
   }, [loadUserProfile]);
-
-  const completeNativeGoogleOAuth = useCallback(async (code: string) => {
-    try {
-      const { Browser } = await import("@capacitor/browser");
-      await Browser.close().catch(() => {});
-      const res = await fetch(getApiUrl("/api/auth/google/exchange"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, codeVerifier: localStorage.getItem(GOOGLE_PKCE_VERIFIER_KEY) }),
-      });
-      localStorage.removeItem(GOOGLE_PKCE_VERIFIER_KEY);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.accessToken || !data?.user) {
-        throw new Error(data?.error || "Google sign-in could not be completed. Please try again.");
-      }
-
-      saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
-      setUser(formatAuthUser(data.user));
-      setAuthenticated(true);
-      await loadUserProfileRef.current(data.user.uid);
-      routerRef.current.replace("/");
-    } catch (error) {
-      console.error("Google OAuth handoff failed:", error);
-      try {
-        localStorage.setItem("meetzo.googleOAuth.error", error instanceof Error ? error.message : "Google sign-in could not be completed.");
-      } catch { /* storage unavailable */ }
-      routerRef.current.replace("/auth?error=google_failed");
-    }
-  }, [setAuthenticated]);
-
-  useEffect(() => {
-    nativeGoogleOAuthHandlerRef.current = completeNativeGoogleOAuth;
-  }, [completeNativeGoogleOAuth]);
-
 
   // Session management
   useEffect(() => {
@@ -645,8 +593,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const err = await res.json();
       throw new Error(err.error || "Verification failed");
     }
-    // Signing up with a password means we hold the secret the chat key can be
-    // wrapped with — remember it for the backup that follows.
+    // Kept in memory only for read-only recovery of old encrypted chat history.
     if (password) setSessionPassword(password);
     const data = await res.json();
     // The WebView cannot hold the httpOnly cookie, so keep the JWT pair the
@@ -663,6 +610,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // the API also sets, so the JWT pair from the response body is what makes the
   // session survive — exactly like the OTP and native-Google flows above.
   const signInWithPassword = async (email: string, password: string) => {
+    // Kept in memory only while attempting to restore an old chat key backup.
+    // It is never stored or sent to the Meetzo API.
     setSessionPassword(password);
     const res = await fetch(getApiUrl("/api/auth/password/login"), {
       method: "POST",
@@ -713,26 +662,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     if (Capacitor.getPlatform() !== "android") {
-      throw new Error("Native Google OAuth is currently supported on Android. Please use email on this device.");
+      throw new Error("In-app Google sign-in is currently supported on Android. Please use email on this device.");
     }
-    const { verifier, challenge } = await createGooglePkcePair();
-    localStorage.setItem(GOOGLE_PKCE_VERIFIER_KEY, verifier);
-    const oauthUrl = new URL(getApiUrl("/api/auth/google"));
-    oauthUrl.searchParams.set("native", "1");
-    oauthUrl.searchParams.set("code_challenge", challenge);
-    const { Browser } = await import("@capacitor/browser");
-    await Browser.open({ url: oauthUrl.toString() });
+
+    let credential: { idToken: string };
+    try {
+      credential = await NativeGoogleAuth.signIn();
+    } catch (error) {
+      if ((error as { code?: string })?.code === "google_sign_in_cancelled") {
+        throw Object.assign(new Error("Google sign-in was cancelled."), { code: "google_sign_in_cancelled" });
+      }
+      console.error("Native Google identity request failed:", error);
+      throw new Error(error instanceof Error ? error.message : "Google sign-in could not be started. Please try again.");
+    }
+    if (!credential?.idToken) throw new Error("Google did not return an ID token. Please try again.");
+
+    const res = await fetch(getApiUrl("/api/auth/google/native"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: credential.idToken }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.accessToken || !data?.user) {
+      throw new Error(data?.error || "Google sign-in failed. Please try email instead.");
+    }
+
+    saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    setUser(formatAuthUser(data.user));
+    setAuthenticated(true);
+    await loadUserProfileRef.current(data.user.uid);
   };
 
   const signOutUser = async () => {
     clearMeetzoRealtime();
     if (user?.uid) {
-      await updateProfileDb(user.uid, { pushSubscription: null, fcmToken: null }).catch(() => {});
-      try {
-        const registration = await navigator.serviceWorker?.getRegistration();
-        const subscription = await registration?.pushManager.getSubscription();
-        await subscription?.unsubscribe();
-      } catch { /* best effort */ }
+      await unregisterForPushNotifications(user.uid);
+    }
+    if (Capacitor.isNativePlatform()) {
+      // Clear the Google Credential Manager chooser without creating a
+      // Firebase Authentication session.
+      await NativeGoogleAuth.clearCredentialState().catch(() => {});
     }
     // A failed call must not trap the member in a session they asked to end:
     // the local token pair is what this WebView actually authenticates with.
@@ -817,10 +786,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // device that made the change. The WebView must store it, or the next API
     // call is rejected as an old session.
     if (data.accessToken) saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
-    // The backup is wrapped with the password, so a new password means the
-    // stored blob has to be re-wrapped before the old one stops working.
+    // Kept in memory only for best-effort restoration of legacy chat history.
     setSessionPassword(newPassword);
-    if (user?.uid) void syncChatKeyBackup(user.uid);
   };
 
   return (

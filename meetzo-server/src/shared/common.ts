@@ -92,18 +92,17 @@ const PROFILE_COLUMNS = new Set([
   "plan_tier", "premium_status", "premium_expires_at", "boost_active",
   "boost_expires_at", "moderation_status", "likes_remaining", "daily_likes_reset",
   "super_likes_remaining", "super_likes_reset", "compliments_remaining",
-  "public_key", "last_seen_at", "locale", "notification_prefs", "icebreaker_question",
+  "last_seen_at", "locale", "notification_prefs", "icebreaker_question",
   "icebreaker_answer",
 ]);
 
 const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
   "uid", "email", "created_at", "updated_at", "moderation_status",
+  // Retained only for decrypting old chat rows during client-side migration.
+  "public_key",
   "plan_tier", "premium_status", "premium_expires_at", "boost_active",
   "boost_expires_at", "likes_remaining", "daily_likes_reset",
   "super_likes_remaining", "super_likes_reset", "compliments_remaining",
-  // `public_key` is intentionally writable by the owner: E2EE key publication
-  // goes through POST /api/profile and the client needs it to persist.
-  //
   // `referral_code`, `verified` and `verified_photo_url` are writable by the
   // owner too, each under a narrow rule inside handleProfile: a code is minted
   // client-side and stored once, `verified` may only move to "pending" when a
@@ -112,9 +111,8 @@ const FORBIDDEN_PROFILE_WRITE_COLUMNS = new Set([
   // no profile ever got a code, and the admin pending queue was always empty.
   "referred_by", "verified_photo",
   "password_hash", "password_updated_at",
-  // The chat-key backup has its own endpoint, which validates the shape and
-  // rate-limits writes. Keeping it out of the generic profile write path means
-  // an ordinary profile save can never stuff an arbitrary blob into it.
+  // Historical chat-key backup data is read-only; never accept writes through
+  // the generic profile path.
   "e2ee_key_backup",
 ]);
 
@@ -152,6 +150,15 @@ const COUNTRY_SET = new Set([
   "United Kingdom","United States","Uruguay","Uzbekistan","Vanuatu",
   "Vatican City","Venezuela","Vietnam","Yemen","Zambia","Zimbabwe",
 ]);
+
+/** Return only a validated country label from the stored "City, Country" value. */
+export function countryFromLocation(location: unknown): string {
+  const raw = typeof location === "string" ? location.trim() : "";
+  if (!raw) return "";
+  const tail = raw.includes(",") ? raw.slice(raw.lastIndexOf(",") + 1) : raw;
+  const name = tail.trim();
+  return COUNTRY_SET.has(name) ? name : "";
+}
 
 /**
  * SQLite's `datetime()` writes `YYYY-MM-DD HH:MM:SS` with no timezone marker.

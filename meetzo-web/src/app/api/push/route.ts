@@ -59,6 +59,20 @@ function isWithinQuietHours(prefs: Record<string, unknown>, now = new Date()): b
   }
 }
 
+function isAllowedWebPushEndpoint(raw: string): boolean {
+  try {
+    const endpoint = new URL(raw);
+    const host = endpoint.hostname.toLowerCase();
+    const provider = host === "fcm.googleapis.com" || host === "web.push.apple.com" ||
+      host === "push.services.mozilla.com" || host.endsWith(".push.services.mozilla.com") ||
+      host.endsWith(".notify.windows.com");
+    return endpoint.protocol === "https:" && !endpoint.username && !endpoint.password &&
+      (!endpoint.port || endpoint.port === "443") && provider;
+  } catch {
+    return false;
+  }
+}
+
 // Must match next-intl's routing.locales. Notifications deep-link straight
 // into the localized route: the native static export only emits /<locale>/…
 // pages (its WebView has no middleware to add the prefix).
@@ -159,7 +173,13 @@ export async function POST(req: NextRequest) {
     if (!subRes.ok) {
       return NextResponse.json({ ok: true, skipped: "subscription lookup failed" });
     }
-    const subData = (await subRes.json()) as { pushSubscription?: string | null; fcmToken?: string | null; notificationPrefs?: Record<string, unknown> | null; locale?: string | null };
+    const subData = (await subRes.json()) as {
+      pushSubscription?: string | null;
+      fcmToken?: string | null;
+      pushDevices?: Array<{ id: string; kind: "web" | "fcm"; token: string }>;
+      notificationPrefs?: Record<string, unknown> | null;
+      locale?: string | null;
+    };
 
     // Respect the recipient's notification toggles (matches / messages).
     if (subData.notificationPrefs) {
@@ -178,7 +198,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (!subData.pushSubscription && !subData.fcmToken) {
+    const webTargets = new Map<string, { id: string | null; token: string }>();
+    for (const device of subData.pushDevices || []) {
+      if (device.kind === "web" && device.id && device.token) webTargets.set(device.token, { id: device.id, token: device.token });
+    }
+    if (subData.pushSubscription && !webTargets.has(subData.pushSubscription)) {
+      webTargets.set(subData.pushSubscription, { id: null, token: subData.pushSubscription });
+    }
+    if (webTargets.size === 0 && !subData.fcmToken && !(subData.pushDevices || []).some((device) => device.kind === "fcm")) {
       return NextResponse.json({ ok: true, skipped: "no subscription" });
     }
 
@@ -194,7 +221,6 @@ export async function POST(req: NextRequest) {
     // FCM (Firebase Cloud Messaging) is no longer supported without Firebase
     // Admin SDK, so native delivery is reported as false rather than faked.
     const deliveredToFcm = false;
-    let deliveredToWeb = false;
 
     // FCM (Firebase Cloud Messaging) is no longer supported without Firebase Admin SDK.
     // If you need FCM, you'll need to initialize firebase-admin separately.
@@ -203,22 +229,21 @@ export async function POST(req: NextRequest) {
     }
 
     // Send Web Push (Browsers/PWAs)
-    if (subData.pushSubscription && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
-      let sub: StoredSubscription | null = null;
-      try {
-        sub = JSON.parse(subData.pushSubscription) as StoredSubscription;
-      } catch { /* invalid */ }
-      
-      if (sub?.endpoint) {
-        webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    let deliveredWebCount = 0;
+    if (webTargets.size > 0 && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+      webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+      for (const target of webTargets.values()) {
+        let sub: StoredSubscription | null = null;
+        try { sub = JSON.parse(target.token) as StoredSubscription; } catch { /* invalid */ }
+        if (!sub?.endpoint || !isAllowedWebPushEndpoint(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) continue;
         try {
           await webpush.sendNotification(sub as never, JSON.stringify({ title, body: msgBody, data }));
-          deliveredToWeb = true;
+          deliveredWebCount += 1;
         } catch (err) {
           const statusCode = (err as { statusCode?: number }).statusCode;
-          if (statusCode === 404 || statusCode === 410) {
-            // Clear expired web subscription
-            fetch(`${API_URL}/api/internal/push-subscription/${encodeURIComponent(toUid)}`, {
+          if (statusCode === 403 || statusCode === 404 || statusCode === 410) {
+            const query = target.id ? `?deviceId=${encodeURIComponent(target.id)}` : "?kind=web";
+            fetch(`${API_URL}/api/internal/push-subscription/${encodeURIComponent(toUid)}${query}`, {
               method: "DELETE",
               headers: { "x-internal-secret": INTERNAL_SECRET },
             }).catch(() => {});
@@ -229,7 +254,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true, deliveredFcm: deliveredToFcm, deliveredWeb: deliveredToWeb });
+    return NextResponse.json({ ok: true, deliveredFcm: deliveredToFcm, deliveredWeb: deliveredWebCount > 0, deliveredWebCount });
   } catch (err) {
     console.error("Push send error:", err);
     return NextResponse.json({ error: "Push send failed" }, { status: 500 });

@@ -119,6 +119,9 @@ export interface RankInput {
   superLikedMe: Set<string>;
   /** Total inbound swipe events across the pool — drives the data floor. */
   poolSwipes: number;
+  /** One explicit, reversible piece of feedback per profile. It adjusts rank
+   * weakly after the cold-start blend; it never changes matching eligibility. */
+  feedback?: Map<string, "useful" | "not_useful">;
   nowMs?: number;
 }
 
@@ -570,7 +573,8 @@ export function rankCandidates(input: RankInput): RankedCandidate[] {
   const byScore = scored
     .map((item) => ({
       ...item,
-      score: alpha * item.score + (1 - alpha) * (baselineScore.get(item.uid) ?? 0),
+      score: (alpha * item.score + (1 - alpha) * (baselineScore.get(item.uid) ?? 0))
+        * (input.feedback?.get(item.uid) === "useful" ? 1.1 : input.feedback?.get(item.uid) === "not_useful" ? 0.72 : 1),
     }))
     .sort((a, b) => (b.score - a.score) || (a.uid < b.uid ? -1 : 1));
 

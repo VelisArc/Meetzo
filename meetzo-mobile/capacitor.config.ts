@@ -9,10 +9,6 @@ const config: CapacitorConfig = {
     appStartPath: '/',
   },
   plugins: {
-    FirebaseAuthentication: {
-      skipNativeAuth: true,
-      providers: ["phone"],
-    },
     Keyboard: {
       resize: KeyboardResize.Body,
       style: KeyboardStyle.Default,
