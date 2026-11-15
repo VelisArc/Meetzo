@@ -2059,7 +2059,19 @@
     "noCircles": "لا توجد دوائر المجتمع حتى الآن. ابدأ واحدة حول مصلحة مشتركة حقيقية.",
     "going": "الحضور: {count}/{capacity}",
     "roundPartner": "شريك المحادثة الخاص بك",
-    "startCircle": "ابدأ دائرة مجتمعية"
+    "startCircle": "ابدأ دائرة مجتمعية",
+    "edit": "تحرير",
+    "archive": "أرشفة الدائرة",
+    "archiveConfirm": "هل تريد أرشفة هذه الدائرة وإلغاء جميع فعالياتها المنشورة؟ سيتم إشعار الأعضاء والحضور.",
+    "archivedNotice": "تمت أرشفة الدائرة.",
+    "cancelEvent": "إلغاء الفعالية",
+    "cancelEventConfirm": "هل تريد إلغاء هذه الفعالية؟ سيتم إشعار الحضور وسيتوقف تسجيل الوصول.",
+    "eventCancelledNotice": "تم إلغاء الفعالية.",
+    "editEventTitle": "تحرير الفعالية",
+    "editCircleTitle": "تحرير الدائرة",
+    "saveChanges": "حفظ التغييرات",
+    "waitlistPosition": "قائمة الانتظار #{position}",
+    "editFailed": "تعذر الحفظ. حاول مرة أخرى."
   },
   "privacyCenter": {
     "signIn": "تسجيل الدخول",
@@ -2104,7 +2116,19 @@
     "exportFailed": "لا يمكن إعداد تصدير البيانات الخاصة بك.",
     "deviceFallback": "Meetzo الجهاز",
     "discoveryLabel": "إظهار ملفي الشخصي في الاكتشاف",
-    "locationApproximate": "الموقع التقريبي فقط"
+    "locationApproximate": "الموقع التقريبي فقط",
+    "pushHeading": "تسجيلات الإشعارات",
+    "pushDesc": "الأجهزة المثبّتة التي يمكنها تلقي الإشعارات على هذا الحساب.",
+    "pushEmpty": "لا توجد تسجيلات إشعارات بعد.",
+    "pushWeb": "Web Push",
+    "pushMobile": "تطبيق الجوال (FCM)",
+    "pushLastSeen": "آخر نشاط {date}",
+    "pushRemove": "إزالة",
+    "pushRemoved": "تمت إزالة التسجيل.",
+    "pushTest": "إرسال إشعار تجريبي",
+    "pushTestSent": "أُرسل الإشعار التجريبي إلى أجهزتك.",
+    "pushTestFailed": "تعذر إرسال الإشعار التجريبي.",
+    "eventsNotifs": "الفعاليات والمجتمعات"
   },
   "profileCoach": {
     "loadingProfile": "ملفك الشخصي لا يزال قيد التحميل. أعد فتح هذه الصفحة بعد قليل.",
@@ -2204,7 +2228,10 @@
     "statusWaiting": "في انتظار الدعم",
     "statusResolved": "تم الحل",
     "statusClosed": "مغلق",
-    "topic": "فئة"
+    "topic": "فئة",
+    "closeTicket": "إغلاق الطلب",
+    "closedNotice": "تم إغلاق الطلب.",
+    "closeFailed": "تعذر إغلاق الطلب."
   },
   "eventCheckin": {
     "title": "تسجيل الحضور للحدث",

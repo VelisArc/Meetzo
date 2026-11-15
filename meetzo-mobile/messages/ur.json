@@ -1991,7 +1991,10 @@
     "statusWaiting": "حمایت کا انتظار ہے۔",
     "statusResolved": "حل ہو گیا۔",
     "statusClosed": "بند",
-    "topic": "زمرہ"
+    "topic": "زمرہ",
+    "closeTicket": "ٹکٹ بند کریں",
+    "closedNotice": "ٹکٹ بند ہو گیا۔",
+    "closeFailed": "ٹکٹ بند نہیں ہو سکی۔"
   },
   "eventsHub": {
     "you": "آپ",
@@ -2126,7 +2129,19 @@
     "noCircles": "ابھی تک کوئی کمیونٹی حلقہ نہیں ہے۔ ایک حقیقی مشترکہ دلچسپی کے ارد گرد ایک شروع کریں.",
     "going": "شرکت کرنا: {count}/{capacity}",
     "roundPartner": "آپ کا گفتگو کا ساتھی",
-    "startCircle": "کمیونٹی حلقہ شروع کریں۔"
+    "startCircle": "کمیونٹی حلقہ شروع کریں۔",
+    "edit": "ترمیم کریں",
+    "archive": "سرکل محفوظ کریں",
+    "archiveConfirm": "اس سرکل کو محفوظ کر کے اس کے تمام شائع شدہ ایونٹس منسوخ کر دیں؟ اراکین اور شرکاء کو مطلع کیا جائے گا۔",
+    "archivedNotice": "سرکل محفوظ کر لیا گیا۔",
+    "cancelEvent": "ایونٹ منسوخ کریں",
+    "cancelEventConfirm": "اس ایونٹ کو منسوخ کریں؟ شرکاء کو مطلع کیا جائے گا اور چیک ان بند ہو جائے گا۔",
+    "eventCancelledNotice": "ایونٹ منسوخ ہو گیا۔",
+    "editEventTitle": "ایونٹ ترمیم کریں",
+    "editCircleTitle": "سرکل ترمیم کریں",
+    "saveChanges": "تبدیلیاں محفوظ کریں",
+    "waitlistPosition": "انتظار کی فہرست #{position}",
+    "editFailed": "محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔"
   },
   "privacyCenter": {
     "signIn": "سائن ان کریں",
@@ -2171,7 +2186,19 @@
     "exportFailed": "آپ کا ڈیٹا ایکسپورٹ تیار نہیں کیا جا سکا۔",
     "deviceFallback": "Meetzo ڈیوائس",
     "discoveryLabel": "دریافت میں میرا پروفائل دکھائیں۔",
-    "locationApproximate": "صرف تخمینی مقام"
+    "locationApproximate": "صرف تخمینی مقام",
+    "pushHeading": "پش رجسٹریشنز",
+    "pushDesc": "اس اکاؤنٹ پر اطلاعات وصول کر سکنے والی تنصیبات۔",
+    "pushEmpty": "ابھی کوئی پش رجسٹریشن نہیں ہے۔",
+    "pushWeb": "Web Push",
+    "pushMobile": "موبائل ایپ (FCM)",
+    "pushLastSeen": "آخری سرگرمی {date}",
+    "pushRemove": "ہٹائیں",
+    "pushRemoved": "رجسٹریشن ہٹا دی گئی۔",
+    "pushTest": "ٹیسٹ اطلاعات بھیجیں",
+    "pushTestSent": "ٹیسٹ آپ کے آلات پر بھیج دیا گیا۔",
+    "pushTestFailed": "ٹیسٹ اطلاعات بھیجی نہیں جا سکیں۔",
+    "eventsNotifs": "ایونٹس اور کمیونٹیز"
   },
   "profileCoach": {
     "loadingProfile": "آپ کا پروفائل اب بھی لوڈ ہو رہا ہے۔ ایک لمحے میں اس صفحہ کو دوبارہ کھولیں۔",

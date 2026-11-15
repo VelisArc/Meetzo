@@ -1991,7 +1991,10 @@
     "statusWaiting": "Destek bekliyorum",
     "statusResolved": "Çözüldü",
     "statusClosed": "Kapalı",
-    "topic": "Kategori"
+    "topic": "Kategori",
+    "closeTicket": "Talebi kapat",
+    "closedNotice": "Talep kapatıldı.",
+    "closeFailed": "Talep kapatılamadı."
   },
   "eventsHub": {
     "you": "Sen",
@@ -2126,7 +2129,19 @@
     "noCircles": "Henüz topluluk çevresi yok. Gerçek bir ortak ilgi alanı etrafında başlayın.",
     "going": "Katılıyor: {count}/{capacity}",
     "roundPartner": "Konuşma ortağınız",
-    "startCircle": "Bir topluluk çevresi başlatın"
+    "startCircle": "Bir topluluk çevresi başlatın",
+    "edit": "Düzenle",
+    "archive": "Çemberi arşivle",
+    "archiveConfirm": "Bu çemberi arşivleyip yayınlanan tüm etkinlikleri iptal etmek istiyor musunuz? Üyelere ve katılımcılara bildirim gönderilir.",
+    "archivedNotice": "Çember arşivlendi.",
+    "cancelEvent": "Etkinliği iptal et",
+    "cancelEventConfirm": "Bu etkinliği iptal etmek istiyor musunuz? Katılımcılara bildirim gönderilir ve check-in durur.",
+    "eventCancelledNotice": "Etkinlik iptal edildi.",
+    "editEventTitle": "Etkinliği düzenle",
+    "editCircleTitle": "Çemberi düzenle",
+    "saveChanges": "Değişiklikleri kaydet",
+    "waitlistPosition": "Bekleme listesi #{position}",
+    "editFailed": "Kaydedilemedi. Tekrar deneyin."
   },
   "privacyCenter": {
     "signIn": "Giriş yap",
@@ -2171,7 +2186,19 @@
     "exportFailed": "Veri aktarımınız hazırlanamadı.",
     "deviceFallback": "Meetzo cihaz",
     "discoveryLabel": "Profilimi keşifte göster",
-    "locationApproximate": "Yalnızca yaklaşık konum"
+    "locationApproximate": "Yalnızca yaklaşık konum",
+    "pushHeading": "Push kayıtları",
+    "pushDesc": "Bu hesapta bildirim alabilen kurulumlar.",
+    "pushEmpty": "Henüz push kaydı yok.",
+    "pushWeb": "Web Push",
+    "pushMobile": "Mobil uygulama (FCM)",
+    "pushLastSeen": "Son etkinlik {date}",
+    "pushRemove": "Kaldır",
+    "pushRemoved": "Kayıt kaldırıldı.",
+    "pushTest": "Test bildirimi gönder",
+    "pushTestSent": "Test cihazlarınıza gönderildi.",
+    "pushTestFailed": "Test bildirimi gönderilemedi.",
+    "eventsNotifs": "Etkinlikler ve topluluklar"
   },
   "profileCoach": {
     "loadingProfile": "Profiliniz hâlâ yükleniyor. Bir süre sonra bu sayfayı yeniden açın.",

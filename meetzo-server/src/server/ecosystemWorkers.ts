@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDB } from "./env.js";
 import { deliverScheduledMessage, purgeExpiredMessages } from "./chat.js";
 import { sendTransactionalEmail } from "./mailer.js";
+import { dispatchPush } from "./pushDispatch.js";
 import { nowIso } from "../shared/common.js";
 
 const POLL_MS = 30_000;
@@ -80,6 +81,56 @@ async function processDueMessages(now: number): Promise<{ count: number; degrade
   return { count, degraded };
 }
 
+type PushNotifyPayload = { uid: string; kind: string; title?: string; body?: string; url?: string };
+
+/** Delivery jobs enqueued by host actions (event cancellations, circle
+ * archives). Best effort with the same claim/backoff discipline as the
+ * scheduled-message worker. */
+async function processPushNotifyJobs(now: number): Promise<{ count: number; degraded: boolean }> {
+  const db = getDB();
+  const current = new Date(now).toISOString();
+  const stale = new Date(now - STALE_LOCK_MS).toISOString();
+  const due = await db.prepare(`SELECT id,kind,payload_json,attempts,max_attempts FROM durable_jobs
+    WHERE kind='push_notify' AND ((status='queued' AND run_at<=?) OR (status='running' AND locked_at<=?))
+    ORDER BY run_at LIMIT 50`).bind(current, stale).all<{
+      id: string; kind: string; payload_json: string; attempts: number; max_attempts: number;
+    }>();
+  let count = 0, degraded = false;
+  for (const row of due.results || []) {
+    const attemptAt = new Date().toISOString();
+    const claimed = await db.prepare(`UPDATE durable_jobs SET status='running',attempts=attempts+1,locked_at=?,updated_at=?
+      WHERE id=? AND ((status='queued' AND run_at<=?) OR (status='running' AND locked_at<=?))`)
+      .bind(attemptAt, attemptAt, row.id, current, stale).run();
+    if (Number(claimed.meta?.changes ?? 0) !== 1) continue;
+    const payload = (() => { try { return JSON.parse(row.payload_json) as PushNotifyPayload; } catch { return null; } })();
+    const finished = nowIso();
+    if (!payload?.uid || typeof payload.kind !== "string") {
+      await db.prepare("UPDATE durable_jobs SET status='dead',last_error='invalid_payload',updated_at=? WHERE id=?").bind(finished, row.id).run();
+      degraded = true;
+      continue;
+    }
+    let deliveredOk = false;
+    try {
+      const result = await dispatchPush({ toUid: payload.uid, kind: payload.kind, title: payload.title, body: payload.body, url: payload.url });
+      deliveredOk = result.ok;
+    } catch {
+      deliveredOk = false;
+    }
+    if (deliveredOk) {
+      await db.prepare("UPDATE durable_jobs SET status='done',locked_at=NULL,last_error='',updated_at=? WHERE id=?").bind(finished, row.id).run();
+      count++;
+      continue;
+    }
+    const attempts = Number(row.attempts || 0) + 1;
+    const dead = attempts >= Number(row.max_attempts || 5);
+    const backoff = Math.min(60 * 60_000, 5_000 * 2 ** Math.min(attempts, 9));
+    await db.prepare("UPDATE durable_jobs SET status=?,run_at=?,locked_at=NULL,last_error='push_delivery_temporarily_unavailable',updated_at=? WHERE id=?")
+      .bind(dead ? "dead" : "queued", new Date(now + backoff).toISOString(), finished, row.id).run();
+    degraded = true;
+  }
+  return { count, degraded };
+}
+
 async function processMissedCheckins(now: number): Promise<{ count: number; degraded: boolean }> {
   const db = getDB();
   const dueBefore = new Date(now - 2 * 60 * 60_000).toISOString();
@@ -137,9 +188,9 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
   await db.prepare("INSERT INTO ecosystem_job_runs(id,worker,started_at,status,processed,error_code) VALUES(?,'ecosystem',?,'running',0,'')")
     .bind(id, started).run();
   try {
-    const [messages, checkins, retention] = await Promise.all([processDueMessages(now), processMissedCheckins(now), purgeExpiredMessages(now)]);
-    const processed = messages.count + checkins.count + retention.count;
-    const status = messages.degraded || checkins.degraded || retention.degraded ? "degraded" : "ok";
+    const [messages, checkins, retention, pushNotify] = await Promise.all([processDueMessages(now), processMissedCheckins(now), purgeExpiredMessages(now), processPushNotifyJobs(now)]);
+    const processed = messages.count + checkins.count + retention.count + pushNotify.count;
+    const status = messages.degraded || checkins.degraded || retention.degraded || pushNotify.degraded ? "degraded" : "ok";
     await db.prepare("UPDATE ecosystem_job_runs SET finished_at=?,status=?,processed=? WHERE id=?")
       .bind(nowIso(), status, processed, id).run();
     return { processed, status };

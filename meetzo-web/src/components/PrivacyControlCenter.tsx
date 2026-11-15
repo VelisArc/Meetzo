@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, Check, Clock3, Download, Eye, Globe2, Loader2, LogOut, MapPin, Shield, Trash2 } from "lucide-react";
+import { Bell, Check, Clock3, Download, Eye, Globe2, Loader2, LogOut, MapPin, Shield, Smartphone, Trash2 } from "lucide-react";
 import { apiFetch, updateProfile } from "@/lib/database";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -10,8 +10,9 @@ import { useAppStore } from "@/lib/store";
 
 type Prefs = { discoverable: boolean; location_visibility: "hidden" | "city" | "approximate"; chat_retention_days: number };
 type Session = { device_id: string; platform: string; first_seen: string; last_seen: string };
+type PushDevice = { id: string; kind: "web" | "fcm"; platform: string; created_at: string; last_seen_at: string };
 const defaults: Prefs = { discoverable: true, location_visibility: "city", chat_retention_days: 365 };
-const defaultNotifs = { likes: true, matches: true, messages: true, superLikes: true };
+const defaultNotifs = { likes: true, matches: true, messages: true, superLikes: true, events: true };
 
 export default function PrivacyControlCenter() {
   const { user } = useAuth();
@@ -28,22 +29,56 @@ export default function PrivacyControlCenter() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [pushDevices, setPushDevices] = useState<PushDevice[] | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError("");
     try {
-      const response = await apiFetch("/api/privacy/control-center");
-      if (!response.ok) throw new Error(t("loadFailed"));
-      const data = await response.json() as { preferences?: Partial<Prefs>; sessions?: Session[] };
+      const [controlResult, deviceResult] = await Promise.allSettled([
+        apiFetch("/api/privacy/control-center"),
+        apiFetch("/api/push/devices"),
+      ]);
+      if (controlResult.status !== "fulfilled" || !controlResult.value.ok) throw new Error(t("loadFailed"));
+      const data = await controlResult.value.json() as { preferences?: Partial<Prefs>; sessions?: Session[] };
       setPrefs({ ...defaults, ...data.preferences, discoverable: Number(data.preferences?.discoverable ?? 1) === 1 });
       setSessions(Array.isArray(data.sessions) ? data.sessions : []);
       const saved = profile?.notificationPrefs;
       if (saved) setNotifs(Object.fromEntries(Object.keys(defaultNotifs).map((key) => [key, saved[key] !== false])));
+      if (deviceResult.status === "fulfilled" && deviceResult.value.ok) {
+        const body = await deviceResult.value.json().catch(() => ({})) as { devices?: PushDevice[] };
+        setPushDevices(Array.isArray(body.devices) ? body.devices : []);
+      } else {
+        setPushDevices([]);
+      }
     } catch (e) { setLoadError(e instanceof Error ? e.message : t("loadFailed")); }
     finally { setLoading(false); }
   }, [profile, t]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function removePushDevice(id: string) {
+    if (pushBusy) return;
+    setPushBusy(true); setError("");
+    try {
+      const response = await apiFetch(`/api/push/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!response.ok) throw new Error(t("pushTestFailed"));
+      setPushDevices((rows) => (rows || []).filter((row) => row.id !== id));
+      setMessage(t("pushRemoved"));
+    } catch (e) { setError(e instanceof Error ? e.message : t("pushTestFailed")); }
+    finally { setPushBusy(false); }
+  }
+
+  async function sendPushTest() {
+    if (pushBusy) return;
+    setPushBusy(true); setError(""); setMessage("");
+    try {
+      const response = await apiFetch("/api/push/test", { method: "POST", body: "{}" });
+      if (!response.ok) throw new Error(t("pushTestFailed"));
+      setMessage(t("pushTestSent"));
+    } catch (e) { setError(e instanceof Error ? e.message : t("pushTestFailed")); }
+    finally { setPushBusy(false); }
+  }
 
   async function save() {
     setSaving(true); setError(""); setMessage("");
@@ -95,9 +130,10 @@ export default function PrivacyControlCenter() {
         <div className="mt-4 flex items-center justify-between gap-4 border-b py-4"><div><p className="text-sm font-semibold">{t("discoveryLabel")}</p><p className="mt-1 text-xs text-gray-500">{t("discoveryDesc")}</p></div>{toggle(prefs.discoverable, t("discoveryLabel"), (discoverable) => setPrefs((p) => ({ ...p, discoverable })))}</div>
         <label className="mt-4 block text-sm font-semibold">{t("locationVisibility")}<select value={prefs.location_visibility} onChange={(e) => setPrefs((p) => ({ ...p, location_visibility: e.target.value as Prefs["location_visibility"] }))} className="mt-2 min-h-11 w-full rounded-xl border px-3 text-sm"><option value="hidden">{t("locationHidden")}</option><option value="city">{t("locationCity")}</option><option value="approximate">{t("locationApproximate")}</option></select></label><p className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-gray-500"><MapPin size={14} className="mt-0.5 shrink-0" />{t("exactLocation")}</p>
       </section>
-      <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="flex items-center gap-2 font-bold"><Bell size={18} />{t("notifications")}</h2><div className="mt-2 divide-y">{[["likes",t("likes")],["matches",t("newMatches")],["messages",t("messages")],["superLikes",t("superLikes")]].map(([key,label]) => <div key={key} className="flex items-center justify-between gap-4 py-3"><span className="text-sm">{label}</span>{toggle(notifs[key] !== false, label, (next) => setNotifs((p) => ({ ...p, [key]: next })))}</div>)}</div></section>
+      <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="flex items-center gap-2 font-bold"><Bell size={18} />{t("notifications")}</h2><div className="mt-2 divide-y">{[["likes",t("likes")],["matches",t("newMatches")],["messages",t("messages")],["superLikes",t("superLikes")],["events",t("eventsNotifs")]].map(([key,label]) => <div key={key} className="flex items-center justify-between gap-4 py-3"><span className="text-sm">{label}</span>{toggle(notifs[key] !== false, label, (next) => setNotifs((p) => ({ ...p, [key]: next })))}</div>)}</div></section>
       <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="flex items-center gap-2 font-bold"><Clock3 size={18} />{t("retentionHeading")}</h2><p className="mt-1 text-xs leading-relaxed text-gray-500">{t("retentionDesc")}</p><label className="mt-4 block text-sm font-semibold">{t("keepMessages")}<select value={prefs.chat_retention_days} onChange={(e) => setPrefs((p) => ({ ...p, chat_retention_days: Number(e.target.value) }))} className="mt-2 min-h-11 w-full rounded-xl border px-3 text-sm"><option value={30}>{t("days30")}</option><option value={90}>{t("days90")}</option><option value={180}>{t("days180")}</option><option value={365}>{t("oneYear")}</option><option value={3650}>{t("noExpiry")}</option></select></label></section>
       <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="flex items-center gap-2 font-bold"><Globe2 size={18} />{t("devicesHeading")}</h2><div className="mt-3 space-y-2">{sessions.length ? sessions.map((session) => <div key={`${session.device_id}:${session.last_seen}`} className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 p-3"><div><p className="text-sm font-semibold">{session.platform || t("deviceFallback")}</p><p className="mt-1 text-xs text-gray-500">{t("lastActive", { date: new Date(session.last_seen).toLocaleString() })}</p></div><span className="text-[10px] font-medium text-gray-400">{session.device_id.slice(0, 8)}</span></div>) : <p className="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">{t("noDevices")}</p>}</div><button onClick={() => void revokeSessions()} disabled={saving} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-rose-200 px-4 text-sm font-semibold text-rose-700 disabled:opacity-50"><LogOut size={16} />{t("signOutEverywhere")}</button></section>
+      <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="flex items-center gap-2 font-bold"><Smartphone size={18} />{t("pushHeading")}</h2><p className="mt-1 text-xs leading-relaxed text-gray-500">{t("pushDesc")}</p><div className="mt-3 space-y-2">{pushDevices === null ? <div className="flex justify-center py-3"><Loader2 size={18} className="animate-spin text-primary" /></div> : pushDevices.length === 0 ? <p className="rounded-xl bg-gray-50 p-3 text-xs text-gray-500">{t("pushEmpty")}</p> : pushDevices.map((device) => <div key={device.id} className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{device.kind === "web" ? t("pushWeb") : t("pushMobile")} · {device.platform}</p><p className="mt-1 text-xs text-gray-500">{t("pushLastSeen", { date: new Date(device.last_seen_at).toLocaleString() })}</p></div><button type="button" disabled={pushBusy} onClick={() => void removePushDevice(device.id)} className="shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold text-rose-700 disabled:opacity-50">{t("pushRemove")}</button></div>)}</div><button onClick={() => void sendPushTest()} disabled={pushBusy || !pushDevices?.length} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/25 px-4 text-sm font-semibold text-primary disabled:opacity-50">{pushBusy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}{t("pushTest")}</button></section>
       <section className="mt-4 rounded-3xl border bg-white p-5"><h2 className="font-bold">{t("dataRights")}</h2><div className="mt-3 flex flex-wrap gap-3"><button onClick={() => void exportData()} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-gray-900 px-4 text-sm font-bold text-white disabled:opacity-50"><Download size={16} />{t("export")}</button><Link href="/data-deletion" className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold"><Trash2 size={16} />{t("deleteAccount")}</Link></div></section>
       <button onClick={() => void save()} disabled={saving} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-white disabled:opacity-50">{saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}{t("save")}</button>
     </>}

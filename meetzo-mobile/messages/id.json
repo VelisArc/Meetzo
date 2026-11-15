@@ -1991,7 +1991,10 @@
     "statusWaiting": "Menunggu dukungan",
     "statusResolved": "Terselesaikan",
     "statusClosed": "Tertutup",
-    "topic": "Kategori"
+    "topic": "Kategori",
+    "closeTicket": "Tutup tiket",
+    "closedNotice": "Tiket ditutup.",
+    "closeFailed": "Tiket tidak bisa ditutup."
   },
   "eventsHub": {
     "you": "Anda",
@@ -2126,7 +2129,19 @@
     "noCircles": "Belum ada lingkaran komunitas. Mulailah dengan minat bersama yang tulus.",
     "going": "Hadir: {count}/{capacity}",
     "roundPartner": "Mitra percakapan Anda",
-    "startCircle": "Mulailah lingkaran komunitas"
+    "startCircle": "Mulailah lingkaran komunitas",
+    "edit": "Sunting",
+    "archive": "Arsipkan lingkaran",
+    "archiveConfirm": "Arsipkan lingkaran ini dan batalkan semua acara yang dipublikasikan? Anggota dan peserta akan diberi tahu.",
+    "archivedNotice": "Lingkaran diarsipkan.",
+    "cancelEvent": "Batalkan acara",
+    "cancelEventConfirm": "Batalkan acara ini? Peserta akan diberi tahu dan check-in akan berhenti.",
+    "eventCancelledNotice": "Acara dibatalkan.",
+    "editEventTitle": "Sunting acara",
+    "editCircleTitle": "Sunting lingkaran",
+    "saveChanges": "Simpan perubahan",
+    "waitlistPosition": "Daftar tunggu #{position}",
+    "editFailed": "Gagal menyimpan. Coba lagi."
   },
   "privacyCenter": {
     "signIn": "Masuk",
@@ -2171,7 +2186,19 @@
     "exportFailed": "Ekspor data Anda tidak dapat disiapkan.",
     "deviceFallback": "Meetzo perangkat",
     "discoveryLabel": "Tampilkan profil saya dalam penemuan",
-    "locationApproximate": "Hanya perkiraan lokasi"
+    "locationApproximate": "Hanya perkiraan lokasi",
+    "pushHeading": "Registrasi push",
+    "pushDesc": "Instalasi yang dapat menerima notifikasi di akun ini.",
+    "pushEmpty": "Belum ada registrasi push.",
+    "pushWeb": "Web Push",
+    "pushMobile": "Aplikasi seluler (FCM)",
+    "pushLastSeen": "Terakhir aktif {date}",
+    "pushRemove": "Hapus",
+    "pushRemoved": "Registrasi dihapus.",
+    "pushTest": "Kirim notifikasi uji",
+    "pushTestSent": "Tes terkirim ke perangkat Anda.",
+    "pushTestFailed": "Tidak bisa mengirim notifikasi uji.",
+    "eventsNotifs": "Acara & komunitas"
   },
   "profileCoach": {
     "loadingProfile": "Profil Anda masih dimuat. Buka kembali halaman ini sebentar lagi.",

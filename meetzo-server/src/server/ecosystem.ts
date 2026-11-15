@@ -200,6 +200,10 @@ async function handleEvents(c: Ctx): Promise<Response> {
     const rows = await db.prepare(`SELECT e.id,e.circle_id,e.host_uid,e.title,e.description,e.starts_at,e.ends_at,e.timezone,e.venue_type,e.venue_label,e.venue_url,e.ticket_url,e.capacity,e.status,e.created_at,
       c.name AS circle_name,(SELECT COUNT(*) FROM event_rsvps r WHERE r.event_id=e.id AND r.status IN ('going','checked_in')) AS going_count,
       (SELECT status FROM event_rsvps me WHERE me.event_id=e.id AND me.uid=?) AS my_rsvp,
+      (SELECT CASE WHEN (SELECT status FROM event_rsvps me2 WHERE me2.event_id=e.id AND me2.uid=?)='waitlisted'
+         THEN (SELECT COUNT(*)+1 FROM event_rsvps wr WHERE wr.event_id=e.id AND wr.status='waitlisted'
+               AND wr.created_at < (SELECT me3.created_at FROM event_rsvps me3 WHERE me3.event_id=e.id AND me3.uid=?))
+         ELSE NULL END) AS my_waitlist_position,
       (SELECT id FROM speed_date_sessions sd WHERE sd.event_id=e.id) AS speed_session_id,
       (SELECT status FROM speed_date_sessions sd WHERE sd.event_id=e.id) AS speed_session_status
       FROM community_events e LEFT JOIN circles c ON c.id=e.circle_id
@@ -207,7 +211,7 @@ async function handleEvents(c: Ctx): Promise<Response> {
         AND (e.circle_id IS NULL OR c.visibility='public' OR e.host_uid=? OR EXISTS (
           SELECT 1 FROM circle_members cm WHERE cm.circle_id=e.circle_id AND cm.uid=? AND cm.status='active'
         ))
-      ORDER BY e.starts_at ASC LIMIT 100`).bind(auth.uid, nowIso(), circleId, circleId, auth.uid, auth.uid).all<Record<string, unknown>>();
+      ORDER BY e.starts_at ASC LIMIT 100`).bind(auth.uid, auth.uid, auth.uid, nowIso(), circleId, circleId, auth.uid, auth.uid).all<Record<string, unknown>>();
     return json(c, rows.results || []);
   }
   if (c.req.method !== "POST") return fail(c, "Method not allowed", 405);
@@ -590,6 +594,20 @@ async function handleTickets(c: Ctx): Promise<Response> {
   }
   if (c.req.method !== "POST") return fail(c, "Method not allowed", 405);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  // Members may close their own ticket out at any point. Replying reopens it,
+  // so closing needs no confirmation dialog.
+  if (body.action === "close") {
+    if (!ticketId) return fail(c, "Ticket not found.", 404);
+    const ticket = await db.prepare("SELECT status FROM support_tickets WHERE id=? AND uid=?").bind(ticketId, auth.uid)
+      .first<{ status: string }>();
+    if (!ticket) return fail(c, "Ticket not found.", 404);
+    if (ticket.status === "closed") return json(c, { ok: true, status: "closed", alreadyClosed: true });
+    const stamp = nowIso();
+    await db.prepare("UPDATE support_tickets SET status='closed',updated_at=?,resolved_at=COALESCE(resolved_at,?) WHERE id=? AND uid=?")
+      .bind(stamp, stamp, ticketId, auth.uid).run();
+    await audit(auth.uid, "member", "support_ticket_close", "ticket", ticketId, "");
+    return json(c, { ok: true, status: "closed" });
+  }
   const message = cleanText(body.message, 8000);
   if (!message) return fail(c, "Add a message to your ticket.");
   if (ticketId) {
@@ -1035,8 +1053,223 @@ async function handleTranscription(c: Ctx): Promise<Response> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Community ownership management (edit, archive) and event host actions.
+// These are the missing halves of the circle/event lifecycle: creation,
+// joins and check-ins existed, but members could not edit or retire anything
+// they own, and attendees heard nothing when an event disappeared.
+// ---------------------------------------------------------------------------
+
+/** Queue a best-effort "event cancelled" push for every active RSVP. */
+async function enqueueEventCancelNotices(eventId: string, title: string): Promise<number> {
+  const db = getDB();
+  const clipped = cleanText(title, 100);
+  const recipients = await db.prepare(
+    "SELECT uid FROM event_rsvps WHERE event_id=? AND status IN ('going','waitlisted','checked_in') LIMIT 1000"
+  ).bind(eventId).all<{ uid: string }>();
+  const now = nowIso();
+  const rows = (recipients.results || []).map(({ uid }) =>
+    db.prepare("INSERT INTO durable_jobs(id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at) VALUES(?,'push_notify',?,'queued',0,5,?,?,?)")
+      .bind(crypto.randomUUID(), JSON.stringify({ uid, kind: "event", title: "Event cancelled", body: `“${clipped}” was cancelled.`, url: "/events" }), now, now, now));
+  if (!rows.length) return 0;
+  await db.batch(rows);
+  return rows.length;
+}
+
+async function handleCircleUpdate(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  if (!(await featureEnabled("circles_events", auth.uid))) return fail(c, "Communities are not available for this account yet.", 404);
+  const id = c.req.param("id");
+  if (!ID_RE.test(id)) return fail(c, "Circle not found.", 404);
+  const member = await circleMember(id, auth.uid);
+  if (!member || member.status !== "active" || member.role !== "owner") return fail(c, "Only the circle owner can edit this circle.", 403);
+  if (!(await rate(auth.uid, `circle-update:${id}`, 30, 60 * 60_000))) return fail(c, "You are editing too quickly. Try again later.", 429);
+  const circle = await getDB().prepare("SELECT id FROM circles WHERE id=? AND status='active'").bind(id).first();
+  if (!circle) return fail(c, "Circle not found.", 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const sets: string[] = [], values: unknown[] = [];
+  const setField = (column: string, value: unknown) => {
+    sets.push(`${column}=?`);
+    values.push(value);
+  };
+  if ("name" in body) {
+    const name = cleanText(body.name, 80);
+    if (name.length < 2) return fail(c, "A circle name needs at least 2 characters.");
+    setField("name", name);
+  }
+  if ("topic" in body) {
+    const topic = cleanText(body.topic, 40);
+    if (topic.length < 2) return fail(c, "A circle topic needs at least 2 characters.");
+    setField("topic", topic);
+  }
+  if ("description" in body) setField("description", cleanText(body.description, 2000));
+  if ("visibility" in body) {
+    if (body.visibility !== "public" && body.visibility !== "private") return fail(c, "Visibility must be public or private.");
+    setField("visibility", body.visibility);
+  }
+  if ("memberLimit" in body) {
+    const limit = Number(body.memberLimit);
+    if (!Number.isInteger(limit) || limit < 2 || limit > 5000) return fail(c, "Member limit must be between 2 and 5000.");
+    const used = await getDB().prepare("SELECT COUNT(*) AS count FROM circle_members WHERE circle_id=? AND status='active'").bind(id)
+      .first<{ count: number }>();
+    if (limit < Number(used?.count || 0)) return fail(c, "The limit cannot be below the current member count.", 409);
+    setField("member_limit", limit);
+  }
+  if ("tags" in body) {
+    const tags = Array.isArray(body.tags) ? JSON.stringify(body.tags.filter((x): x is string => typeof x === "string").map((x) => cleanText(x, 30)).filter(Boolean).slice(0, 12)) : "[]";
+    setField("tags", tags);
+  }
+  if (!sets.length) return fail(c, "Nothing to update.");
+  sets.push("updated_at=?");
+  values.push(nowIso(), id);
+  await getDB().prepare(`UPDATE circles SET ${sets.join(", ")} WHERE id=?`).bind(...values).run();
+  const updated = await getDB().prepare(`SELECT c.id,c.slug,c.name,c.description,c.topic,c.tags,c.owner_uid,c.visibility,c.member_limit,c.created_at,
+    (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id=c.id AND m.status='active') AS member_count
+    FROM circles c WHERE c.id=?`).bind(id).first<Record<string, unknown>>();
+  return updated ? json(c, { ...updated, tags: safeJson<string[]>(updated.tags, []), my_status: "active", my_role: "owner" }) : fail(c, "Circle not found after update.", 500);
+}
+
+async function handleCircleArchive(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  if (!(await featureEnabled("circles_events", auth.uid))) return fail(c, "Communities are not available for this account yet.", 404);
+  const id = c.req.param("id");
+  if (!ID_RE.test(id)) return fail(c, "Circle not found.", 404);
+  const member = await circleMember(id, auth.uid);
+  if (!member || member.status !== "active" || member.role !== "owner") return fail(c, "Only the circle owner can archive this circle.", 403);
+  const body = await c.req.json().catch(() => ({})) as { confirm?: unknown };
+  if (body.confirm !== true) return fail(c, "Send confirm: true to archive the circle.", 400);
+  if (!(await rate(auth.uid, `circle-archive:${id}`, 5, 24 * 3600_000))) return fail(c, "Please wait before archiving this circle again.", 429);
+  const circle = await getDB().prepare("SELECT name FROM circles WHERE id=? AND status='active'").bind(id).first<{ name: string }>();
+  if (!circle) return fail(c, "Circle not found.", 404);
+  const stamp = nowIso();
+  const live = await getDB().prepare("SELECT id,title FROM community_events WHERE circle_id=? AND status IN ('draft','published')").bind(id)
+    .all<{ id: string; title: string }>();
+  const liveRows = live.results || [];
+  await getDB().batch([
+    getDB().prepare("UPDATE circles SET status='archived',updated_at=? WHERE id=?").bind(stamp, id),
+    getDB().prepare("UPDATE community_events SET status='cancelled',updated_at=? WHERE circle_id=? AND status IN ('draft','published')").bind(stamp, id),
+    getDB().prepare("UPDATE speed_date_sessions SET status='cancelled',updated_at=? WHERE event_id IN (SELECT id FROM community_events WHERE circle_id=? AND status='cancelled') AND status IN ('scheduled','lobby','active')").bind(stamp, id),
+    getDB().prepare("UPDATE circle_members SET status='removed',updated_at=? WHERE circle_id=? AND status IN ('active','pending')").bind(stamp, id),
+  ]);
+  let notified = 0;
+  for (const event of liveRows) notified += await enqueueEventCancelNotices(event.id, event.title);
+  return json(c, { ok: true, archived: true, cancelledEvents: liveRows.length, notified });
+}
+
+async function handleEventUpdate(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  if (!(await featureEnabled("circles_events", auth.uid))) return fail(c, "Events are not available for this account yet.", 404);
+  const id = c.req.param("id");
+  if (!ID_RE.test(id)) return fail(c, "Event not found.", 404);
+  const db = getDB();
+  const event = await db.prepare("SELECT host_uid,title,description,starts_at,ends_at,timezone,venue_type,venue_label,venue_url,ticket_url,capacity,status FROM community_events WHERE id=?")
+    .bind(id).first<{ host_uid: string; title: string; description: string; starts_at: string; ends_at: string; timezone: string; venue_type: string; venue_label: string; venue_url: string; ticket_url: string; capacity: number; status: string }>();
+  if (!event || event.host_uid !== auth.uid) return fail(c, "Only the event host can edit this event.", 403);
+  if (!["draft", "published"].includes(event.status) || Date.parse(event.ends_at) <= Date.now()) return fail(c, "This event can no longer be edited.", 409);
+  if (!(await rate(auth.uid, `event-update:${id}`, 30, 60 * 60_000))) return fail(c, "You are editing too quickly. Try again later.", 429);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const sets: string[] = [], values: unknown[] = [];
+  let capacityRaised = false, newCapacity = 0;
+  const setField = (column: string, value: unknown) => {
+    sets.push(`${column}=?`);
+    values.push(value);
+  };
+  if ("title" in body) {
+    const title = cleanText(body.title, 120);
+    if (title.length < 3) return fail(c, "An event title needs at least 3 characters.");
+    setField("title", title);
+  }
+  if ("description" in body) setField("description", cleanText(body.description, 4000));
+  if ("timezone" in body) setField("timezone", cleanText(body.timezone, 64) || "UTC");
+  if ("startsAt" in body || "endsAt" in body) {
+    const startMs = "startsAt" in body ? Date.parse(String(body.startsAt)) : Date.parse(event.starts_at);
+    const endMs = "endsAt" in body ? Date.parse(String(body.endsAt)) : Date.parse(event.ends_at);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs || endMs > startMs + 36 * 60 * 60_000) {
+      return fail(c, "Enter a valid event duration (up to 36 hours).");
+    }
+    if (startMs < Date.now() - 5 * 60_000) return fail(c, "The event start cannot be in the past.");
+    setField("starts_at", new Date(startMs).toISOString());
+    setField("ends_at", new Date(endMs).toISOString());
+  }
+  if ("venueLabel" in body) {
+    const venueLabel = cleanText(body.venueLabel, 200);
+    setField("venue_label", venueLabel);
+    setField("venue_type", venueLabel ? "public_place" : "online");
+  }
+  if ("venueUrl" in body) {
+    if (body.venueUrl && !allowedVenueUrl(body.venueUrl)) return fail(c, "Use a secure Google Maps or Meetzo location link.");
+    setField("venue_url", allowedVenueUrl(body.venueUrl));
+  }
+  if ("ticketUrl" in body) {
+    if (body.ticketUrl && !allowedTicketUrl(body.ticketUrl)) return fail(c, "Use an HTTPS ticket link from Eventbrite, Ticketmaster, or BookMyShow.");
+    setField("ticket_url", allowedTicketUrl(body.ticketUrl));
+  }
+  if ("capacity" in body) {
+    const capacity = Number(body.capacity);
+    if (!Number.isInteger(capacity) || capacity < 2 || capacity > 5000) return fail(c, "Capacity must be between 2 and 5000.");
+    const current = await db.prepare("SELECT COUNT(*) AS count FROM event_rsvps WHERE event_id=? AND status IN ('going','checked_in')").bind(id)
+      .first<{ count: number }>();
+    if (capacity < Number(current?.count || 0)) return fail(c, `Capacity cannot be below the current attendee count (${current?.count || 0}).`, 409);
+    capacityRaised = capacity > Number(event.capacity || 0);
+    newCapacity = capacity;
+    setField("capacity", capacity);
+  }
+  if (!sets.length) return fail(c, "Nothing to update.");
+  sets.push("updated_at=?");
+  values.push(nowIso(), id);
+  await db.prepare(`UPDATE community_events SET ${sets.join(", ")} WHERE id=?`).bind(...values).run();
+  // Growing the room frees seats: promote the longest-waiting people off the
+  // waitlist, in order, until the event is full again.
+  let promoted = 0;
+  if (capacityRaised) {
+    const stamp = nowIso();
+    const goingCount = await db.prepare("SELECT COUNT(*) AS count FROM event_rsvps WHERE event_id=? AND status IN ('going','checked_in')").bind(id)
+      .first<{ count: number }>();
+    const free = Math.max(0, newCapacity - Number(goingCount?.count || 0));
+    if (free > 0) {
+      const result = await db.prepare("UPDATE event_rsvps SET status='going',updated_at=? WHERE event_id=? AND status='waitlisted' AND uid IN (SELECT uid FROM event_rsvps WHERE event_id=? AND status='waitlisted' ORDER BY created_at ASC LIMIT ?) RETURNING uid")
+        .bind(stamp, id, id, free).all<{ uid: string }>();
+      const promotedIds = (result.results || []).map((row) => row.uid);
+      promoted = promotedIds.length;
+      if (promotedIds.length) {
+        const title = cleanText(event.title, 100);
+        await db.batch(promotedIds.map((uid) =>
+          db.prepare("INSERT INTO durable_jobs(id,kind,payload_json,status,attempts,max_attempts,run_at,created_at,updated_at) VALUES(?,'push_notify',?,'queued',0,5,?,?,?)")
+            .bind(crypto.randomUUID(), JSON.stringify({ uid, kind: "event", title: "You're off the waitlist!", body: `A seat opened for “${title}”.`, url: "/events" }), stamp, stamp, stamp)));
+      }
+    }
+  }
+  return json(c, { ok: true, eventId: id, promotedFromWaitlist: promoted });
+}
+
+async function handleEventCancel(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  if (!(await featureEnabled("circles_events", auth.uid))) return fail(c, "Events are not available for this account yet.", 404);
+  const id = c.req.param("id");
+  if (!ID_RE.test(id)) return fail(c, "Event not found.", 404);
+  const db = getDB();
+  const event = await db.prepare("SELECT host_uid,title,status FROM community_events WHERE id=?").bind(id)
+    .first<{ host_uid: string; title: string; status: string }>();
+  if (!event || event.host_uid !== auth.uid) return fail(c, "Only the event host can cancel this event.", 403);
+  if (event.status === "cancelled") return json(c, { ok: true, status: "cancelled", notified: 0, alreadyCancelled: true });
+  if (event.status !== "published") return fail(c, "This event can no longer be cancelled.", 409);
+  const stamp = nowIso();
+  await db.batch([
+    db.prepare("UPDATE community_events SET status='cancelled',updated_at=? WHERE id=? AND status='published'").bind(stamp, id),
+    db.prepare("UPDATE speed_date_sessions SET status='cancelled',updated_at=? WHERE event_id=? AND status IN ('scheduled','lobby','active')").bind(stamp, id),
+  ]);
+  const notified = await enqueueEventCancelNotices(id, event.title);
+  return json(c, { ok: true, status: "cancelled", notified });
+}
+
 export function registerEcosystemRoutes(app: any): void {
   app.get("/api/feature-flags", handleFlags);
+  app.patch("/api/communities/:id", handleCircleUpdate);
+  app.delete("/api/communities/:id", handleCircleArchive);
   app.get("/api/communities", handleCircles);
   app.post("/api/communities", handleCircles);
   app.post("/api/communities/:id/join", handleCircleMembership);
@@ -1045,6 +1278,8 @@ export function registerEcosystemRoutes(app: any): void {
   app.get("/api/communities/:id/members", handleCircleMembers);
   app.get("/api/community/events", handleEvents);
   app.post("/api/community/events", handleEvents);
+  app.patch("/api/community/events/:id", handleEventUpdate);
+  app.post("/api/community/events/:id/cancel", handleEventCancel);
   app.get("/api/community/events/:id/attendees", handleEventAttendees);
   app.post("/api/community/events/:id/rsvp", rsvpEvent);
   app.get("/api/community/events/:id/chat", handleEventChat);

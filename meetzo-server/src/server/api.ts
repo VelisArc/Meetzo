@@ -19,6 +19,7 @@ import { rankCandidates, dataFloorAlpha, boostIsActive, type RankedCandidate, ty
 import { loadProfileStats, type ProfileStats } from "./stats.js";
 import { recordEmailBroadcast } from "./observe.js";
 import { revokeLiveSessions } from "./chat.js";
+import { dispatchPush } from "./pushDispatch.js";
 import {
   ADMIN_ROLES,
   DEFAULT_ROLE_PERMISSIONS,
@@ -696,6 +697,15 @@ export async function handlePushDevices(c: AppContext): Promise<Response> {
   const limited = await enforceLimit("push-device", auth.uid, 30, 60 * 60_000, origin);
   if (limited) return limited;
 
+  if (c.req.method === "GET") {
+    const rows = await db.prepare(
+      "SELECT id,kind,platform,created_at,updated_at,last_seen_at FROM push_devices WHERE uid=? ORDER BY last_seen_at DESC LIMIT 25"
+    ).bind(auth.uid).all<{ id: string; kind: string; platform: string; created_at: string; updated_at: string; last_seen_at: string }>();
+    // Tokens are never returned — the list exists so a member can see and
+    // revoke installations, not to leak credentials at rest.
+    return c.json({ devices: rows.results || [] }, 200, corsHeaders(origin));
+  }
+
   if (c.req.method === "POST") {
     const body = await c.req.json().catch(() => null) as { kind?: unknown; platform?: unknown; token?: unknown } | null;
     const kind = body?.kind;
@@ -789,6 +799,34 @@ function isAllowedWebPushEndpoint(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Revoke one of the caller's push registrations by its opaque id. */
+export async function handlePushDeviceById(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+  const origin = c.req.header("origin");
+  if (c.req.method !== "DELETE") return err("Method not allowed", 405, origin);
+  const id = c.req.param("id");
+  if (!/^[a-f0-9]{64}$/.test(id)) return err("Device not found.", 404, origin);
+  const result = await getDB().prepare("DELETE FROM push_devices WHERE uid=? AND id=?").bind(auth.uid, id).run();
+  return Number(result.meta?.changes ?? 0) === 1 ? c.json({ ok: true }, 200, corsHeaders(origin)) : err("Device not found.", 404, origin);
+}
+
+/**
+ * Member-facing push verification. Sends the caller a test notification to
+ * every installation of this account and reports per-kind totals. Prefs and
+ * quiet hours are deliberately bypassed for kind=test — the member asked to
+ * verify this device on purpose.
+ */
+export async function handlePushTest(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+  const origin = c.req.header("origin");
+  const limited = await enforceLimit("push-test", auth.uid, 10, 60 * 60_000, origin);
+  if (limited) return limited;
+  const result = await dispatchPush({ toUid: auth.uid, kind: "test" });
+  return c.json(result, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -5411,6 +5449,9 @@ export function registerApiRoutes(app: any): void {
   app.post("/api/profile", handleProfile);
   app.post("/api/push/devices", handlePushDevices);
   app.delete("/api/push/devices", handlePushDevices);
+  app.get("/api/push/devices", handlePushDevices);
+  app.delete("/api/push/devices/:id", handlePushDeviceById);
+  app.post("/api/push/test", handlePushTest);
   app.post("/api/profile/voice-intro", handleVoiceIntro);
   app.delete("/api/profile/voice-intro", handleVoiceIntro);
   // Read-only legacy recovery for old encrypted chats. New clients have no

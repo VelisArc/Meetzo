@@ -2059,7 +2059,19 @@
     "noCircles": "Aún no hay círculos comunitarios. Inicie uno en torno a un interés compartido genuino.",
     "going": "Asistentes: {count}/{capacity}",
     "roundPartner": "Tu compañero de conversación",
-    "startCircle": "Iniciar un círculo comunitario"
+    "startCircle": "Iniciar un círculo comunitario",
+    "edit": "Editar",
+    "archive": "Archivar círculo",
+    "archiveConfirm": "¿Archivar este círculo y cancelar todos sus eventos publicados? Se avisará a los miembros y asistentes.",
+    "archivedNotice": "Círculo archivado.",
+    "cancelEvent": "Cancelar evento",
+    "cancelEventConfirm": "¿Cancelar este evento? Se avisará a los asistentes y el check-in dejará de funcionar.",
+    "eventCancelledNotice": "Evento cancelado.",
+    "editEventTitle": "Editar evento",
+    "editCircleTitle": "Editar círculo",
+    "saveChanges": "Guardar cambios",
+    "waitlistPosition": "Lista de espera #{position}",
+    "editFailed": "No se pudo guardar. Inténtalo de nuevo."
   },
   "privacyCenter": {
     "signIn": "Iniciar sesión",
@@ -2104,7 +2116,19 @@
     "exportFailed": "No se pudo preparar la exportación de datos.",
     "deviceFallback": "Meetzo dispositivo",
     "discoveryLabel": "Mostrar mi perfil en descubrimiento",
-    "locationApproximate": "Ubicación aproximada solamente"
+    "locationApproximate": "Ubicación aproximada solamente",
+    "pushHeading": "Registros de push",
+    "pushDesc": "Instalaciones que pueden recibir notificaciones en esta cuenta.",
+    "pushEmpty": "Aún no hay registros de push.",
+    "pushWeb": "Web Push",
+    "pushMobile": "App móvil (FCM)",
+    "pushLastSeen": "Última actividad {date}",
+    "pushRemove": "Eliminar",
+    "pushRemoved": "Registro eliminado.",
+    "pushTest": "Enviar notificación de prueba",
+    "pushTestSent": "Prueba enviada a tus dispositivos.",
+    "pushTestFailed": "No se pudo enviar el aviso de prueba.",
+    "eventsNotifs": "Eventos y comunidades"
   },
   "profileCoach": {
     "loadingProfile": "Tu perfil aún se está cargando. Vuelva a abrir esta página en un momento.",
@@ -2204,7 +2228,10 @@
     "statusWaiting": "esperando apoyo",
     "statusResolved": "Resuelto",
     "statusClosed": "Cerrado",
-    "topic": "Categoría"
+    "topic": "Categoría",
+    "closeTicket": "Cerrar solicitud",
+    "closedNotice": "Solicitud cerrada.",
+    "closeFailed": "No se pudo cerrar la solicitud."
   },
   "eventCheckin": {
     "title": "Check-in del evento",

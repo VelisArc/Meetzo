@@ -1991,7 +1991,10 @@
     "statusWaiting": "In attesa di supporto",
     "statusResolved": "Risolto",
     "statusClosed": "Chiuso",
-    "topic": "Categoria"
+    "topic": "Categoria",
+    "closeTicket": "Chiudi richiesta",
+    "closedNotice": "Richiesta chiusa.",
+    "closeFailed": "Impossibile chiudere la richiesta."
   },
   "eventsHub": {
     "you": "Voi",
@@ -2126,7 +2129,19 @@
     "noCircles": "Ancora nessuna cerchia della comunità. Iniziane uno attorno a un genuino interesse condiviso.",
     "going": "Partecipanti: {count}/{capacity}",
     "roundPartner": "Il tuo interlocutore",
-    "startCircle": "Avvia un circolo comunitario"
+    "startCircle": "Avvia un circolo comunitario",
+    "edit": "Modifica",
+    "archive": "Archivia cerchio",
+    "archiveConfirm": "Archiviare questo cerchio e annullare tutti i suoi eventi pubblicati? Membri e partecipanti verranno avvisati.",
+    "archivedNotice": "Cerchio archiviato.",
+    "cancelEvent": "Annulla evento",
+    "cancelEventConfirm": "Annullare questo evento? I partecipanti verranno avvisati e il check-in verrà interrotto.",
+    "eventCancelledNotice": "Evento annullato.",
+    "editEventTitle": "Modifica evento",
+    "editCircleTitle": "Modifica cerchio",
+    "saveChanges": "Salva modifiche",
+    "waitlistPosition": "Lista d'attesa #{position}",
+    "editFailed": "Impossibile salvare. Riprova."
   },
   "privacyCenter": {
     "signIn": "Accedi",
@@ -2171,7 +2186,19 @@
     "exportFailed": "Non è stato possibile preparare l'esportazione dei dati.",
     "deviceFallback": "Meetzo dispositivo",
     "discoveryLabel": "Mostra il mio profilo nella scoperta",
-    "locationApproximate": "Posizione solo approssimativa"
+    "locationApproximate": "Posizione solo approssimativa",
+    "pushHeading": "Iscrizioni push",
+    "pushDesc": "Le installazioni che possono ricevere notifiche su questo account.",
+    "pushEmpty": "Ancora nessuna iscrizione push.",
+    "pushWeb": "Web Push",
+    "pushMobile": "App mobile (FCM)",
+    "pushLastSeen": "Ultima attività {date}",
+    "pushRemove": "Rimuovi",
+    "pushRemoved": "Iscrizione rimossa.",
+    "pushTest": "Invia notifica di prova",
+    "pushTestSent": "Test inviato ai tuoi dispositivi.",
+    "pushTestFailed": "Impossibile inviare la notifica di prova.",
+    "eventsNotifs": "Eventi e community"
   },
   "profileCoach": {
     "loadingProfile": "Il tuo profilo è ancora in caricamento. Riapri questa pagina tra un attimo.",
