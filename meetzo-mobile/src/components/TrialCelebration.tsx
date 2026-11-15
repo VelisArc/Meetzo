@@ -26,7 +26,7 @@ export default function TrialCelebration() {
   const check = useCallback(async () => {
     if (!user || dismissed.current) return;
     const data = await getReferralProgram();
-    if (!data) return;
+    if (!data || !data.reward) return;
     setProgram(data);
     if (data.reward.granted && data.reward.active && !data.reward.seen) {
       setOpen(true);
@@ -51,7 +51,7 @@ export default function TrialCelebration() {
     };
   }, [user, check]);
 
-  if (!open || !program?.reward.granted) return null;
+  if (!open || !program?.reward?.granted) return null;
 
   const expiry = program.reward.expiresAt
     ? new Date(program.reward.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })

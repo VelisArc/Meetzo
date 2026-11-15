@@ -350,8 +350,15 @@ export async function discoverProfiles(
       lastDiscoverError = `HTTP ${res.status}`;
       return [];
     }
-    const data = (await res.json()) as UserProfile[];
+    const data = (await res.json()) as UserProfile[] | null;
     lastDiscoverError = null;
+    // A proxy or an old server can answer 200 with a non-array body. Returning
+    // it would put an object into the deck state and crash the render at
+    // `profiles.slice(...)`; an empty deck is the safe, retryable answer.
+    if (!Array.isArray(data)) {
+      lastDiscoverError = "bad-payload";
+      return [];
+    }
     // An empty deck is the single most common "the app is broken" report and it
     // is almost always the filter combination, not the code. Recording the exact
     // query makes that answerable from the admin console instead of by guessing.
@@ -1553,7 +1560,13 @@ export async function getReferralProgram(): Promise<ReferralProgram | null> {
   try {
     const res = await apiFetch("/api/referral/program");
     if (!res.ok) return null;
-    return (await res.json()) as ReferralProgram;
+    const data = (await res.json()) as Partial<ReferralProgram> | null;
+    // A proxy or an older server can answer 200 with a body that has no reward
+    // block. Treat that as "no program": the celebration card reads
+    // `reward.granted` during render and a missing block used to throw inside
+    // the root layout, replacing every screen with the route error boundary.
+    if (!data || typeof data.reward !== "object" || data.reward === null) return null;
+    return data as ReferralProgram;
   } catch (e) {
     console.error("getReferralProgram API failed:", e);
     return null;
