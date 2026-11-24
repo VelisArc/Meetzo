@@ -54,7 +54,7 @@ DRY_RUN="${DRY_RUN:-0}"
 say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31mFAIL\033[0m %s\n' "$*" >&2; exit 1; }
 
-SSH_OPTS=(-o StrictHostKeyChecking=no -o ConnectTimeout=20)
+SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o ConnectTimeout=20)
 [ -n "$SSH_KEY" ] && SSH_OPTS+=(-i "$SSH_KEY")
 
 remote() { ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "$@"; }
@@ -91,6 +91,10 @@ say "checking the deploy host"
 remote 'true' >/dev/null 2>&1 || die "cannot reach $SSH_TARGET"
 remote 'command -v node >/dev/null && command -v npm >/dev/null' \
   || die "$SSH_TARGET has no node/npm"
+remote "install -d -m 700 '$REMOTE_DIR'" \
+  || die "could not create the private staging directory $REMOTE_DIR on $SSH_TARGET"
+remote "test -O '$REMOTE_DIR'" \
+  || die "the staging directory $REMOTE_DIR is not owned by the SSH user on $SSH_TARGET"
 
 # ------------------------------------------------------- 3. upload the export
 say "packaging the export"
