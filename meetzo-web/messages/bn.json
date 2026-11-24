@@ -2059,7 +2059,19 @@
     "going": "যোগদান: {count}/{capacity}",
     "roundPartner": "আপনার কথোপকথন অংশীদার",
     "speedJoinFailed": "স্পিড ডেটিংয়ে যোগ দিতে পারিনি।",
-    "startCircle": "একটি সম্প্রদায় বৃত্ত শুরু করুন"
+    "startCircle": "একটি সম্প্রদায় বৃত্ত শুরু করুন",
+    "edit": "সম্পাদনা",
+    "archive": "সার্কেল আর্কাইভ করুন",
+    "archiveConfirm": "এই সার্কেলটি আর্কাইভ করে এর সব প্রকাশিত ইভেন্ট বাতিল করবেন? সদস্য ও অতিথিদের জানানো হবে।",
+    "archivedNotice": "সার্কেল আর্কাইভ হয়েছে।",
+    "cancelEvent": "ইভেন্ট বাতিল করুন",
+    "cancelEventConfirm": "এই ইভেন্ট বাতিল করবেন? অতিথিদের জানানো হবে এবং চেক-ইন বন্ধ হয়ে যাবে।",
+    "eventCancelledNotice": "ইভেন্ট বাতিল হয়েছে।",
+    "editEventTitle": "ইভেন্ট সম্পাদনা করুন",
+    "editCircleTitle": "সার্কেল সম্পাদনা করুন",
+    "saveChanges": "পরিবর্তনগুলো সংরক্ষণ করুন",
+    "waitlistPosition": "ওয়েটলিস্ট #{position}",
+    "editFailed": "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
   },
   "privacyCenter": {
     "signIn": "সাইন ইন",
@@ -2104,7 +2116,20 @@
     "exportFailed": "আপনার ডেটা এক্সপোর্ট প্রস্তুত করা যায়নি।",
     "deviceFallback": "Meetzo ডিভাইস",
     "discoveryLabel": "আবিষ্কার আমার প্রোফাইল দেখান",
-    "locationApproximate": "শুধুমাত্র আনুমানিক অবস্থান"
+    "locationApproximate": "শুধুমাত্র আনুমানিক অবস্থান",
+    "pushHeading": "পুশ রেজিস্ট্রেশন",
+    "pushDesc": "এই অ্যাকাউন্টে নোটিফিকেশন পেতে পারে এমন ইনস্টলেশনগুলো।",
+    "pushEmpty": "এখনো কোনো পুশ রেজিস্ট্রেশন নেই।",
+    "pushWeb": "Web Push",
+    "pushMobile": "মোবাইল অ্যাপ (FCM)",
+    "pushLastSeen": "শেষ সক্রিয়তা {date}",
+    "pushRemove": "সরান",
+    "pushRemoved": "রেজিস্ট্রেশন সরানো হয়েছে।",
+    "pushTest": "টেস্ট নোটিফিকেশন পাঠান",
+    "pushTestSent": "টেস্ট আপনার ডিভাইসগুলোতে পাঠানো হয়েছে।",
+    "pushTestFailed": "টেস্ট নোটিফিকেশন পাঠানো যায়নি।",
+    "eventsNotifs": "ইভেন্ট ও কমিউনিটি",
+    "exportPartial": "ডেটা রপ্তানি আংশিক হয়েছে। এই বিভাগগুলো রেকর্ড সীমায় পৌঁছেছে: {sections}।"
   },
   "profileCoach": {
     "loadingProfile": "আপনার প্রোফাইল এখনও লোড হচ্ছে. কিছুক্ষণের মধ্যে এই পৃষ্ঠাটি আবার খুলুন।",
@@ -2204,7 +2229,10 @@
     "statusWaiting": "সমর্থনের জন্য অপেক্ষা করছি",
     "statusResolved": "সমাধান করা হয়েছে",
     "statusClosed": "বন্ধ",
-    "topic": "শ্রেণী"
+    "topic": "শ্রেণী",
+    "closeTicket": "টিকিট বন্ধ করুন",
+    "closedNotice": "টিকিট বন্ধ হয়েছে।",
+    "closeFailed": "টিকিট বন্ধ করা যায়নি।"
   },
   "eventCheckin": {
     "title": "ইভেন্ট চেক-ইন",

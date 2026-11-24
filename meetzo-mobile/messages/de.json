@@ -1991,7 +1991,10 @@
     "statusWaiting": "Warten auf Unterstützung",
     "statusResolved": "Gelöst",
     "statusClosed": "Geschlossen",
-    "topic": "Kategorie"
+    "topic": "Kategorie",
+    "closeTicket": "Anfrage schließen",
+    "closedNotice": "Anfrage geschlossen.",
+    "closeFailed": "Anfrage konnte nicht geschlossen werden."
   },
   "eventsHub": {
     "you": "Du",
@@ -2126,7 +2129,19 @@
     "noCircles": "Noch keine Community-Kreise. Beginnen Sie mit einem echten gemeinsamen Interesse.",
     "going": "Teilnahme: {count}/{capacity}",
     "roundPartner": "Ihr Gesprächspartner",
-    "startCircle": "Starten Sie einen Community-Kreis"
+    "startCircle": "Starten Sie einen Community-Kreis",
+    "edit": "Bearbeiten",
+    "archive": "Kreis archivieren",
+    "archiveConfirm": "Diesen Kreis archivieren und alle veröffentlichten Events absagen? Mitglieder und Teilnehmende werden benachrichtigt.",
+    "archivedNotice": "Kreis archiviert.",
+    "cancelEvent": "Event absagen",
+    "cancelEventConfirm": "Dieses Event absagen? Teilnehmende werden benachrichtigt und der Check-in stoppt.",
+    "eventCancelledNotice": "Event abgesagt.",
+    "editEventTitle": "Event bearbeiten",
+    "editCircleTitle": "Kreis bearbeiten",
+    "saveChanges": "Änderungen speichern",
+    "waitlistPosition": "Warteliste #{position}",
+    "editFailed": "Konnte nicht gespeichert werden. Bitte erneut versuchen."
   },
   "privacyCenter": {
     "signIn": "Anmelden",
@@ -2171,7 +2186,20 @@
     "exportFailed": "Ihr Datenexport konnte nicht vorbereitet werden.",
     "deviceFallback": "Meetzo Gerät",
     "discoveryLabel": "Mein Profil im Discovery anzeigen",
-    "locationApproximate": "Nur ungefährer Standort"
+    "locationApproximate": "Nur ungefährer Standort",
+    "pushHeading": "Push-Registrierungen",
+    "pushDesc": "Installationen, die auf diesem Konto Benachrichtigungen erhalten können.",
+    "pushEmpty": "Noch keine Push-Registrierungen.",
+    "pushWeb": "Web Push",
+    "pushMobile": "Mobil-App (FCM)",
+    "pushLastSeen": "Zuletzt aktiv {date}",
+    "pushRemove": "Entfernen",
+    "pushRemoved": "Registrierung entfernt.",
+    "pushTest": "Testbenachrichtigung senden",
+    "pushTestSent": "Test an deine Geräte gesendet.",
+    "pushTestFailed": "Testbenachrichtigung konnte nicht gesendet werden.",
+    "eventsNotifs": "Events & Communitys",
+    "exportPartial": "Der Export ist unvollständig. Diese Bereiche haben das Datensatzlimit erreicht: {sections}."
   },
   "profileCoach": {
     "loadingProfile": "Ihr Profil wird noch geladen. Öffnen Sie diese Seite gleich noch einmal.",

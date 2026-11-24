@@ -1,0 +1,401 @@
+#!/usr/bin/env node
+// Runtime harness for the community & event management expansion.
+//
+// Boots the built API against a throwaway SQLite database in the OS temp
+// directory (never the repo, never production), seeds accounts and a circle
+// directly, then drives the real HTTP endpoints:
+//   * circle owner can edit their circle; nobody else can,
+//   * the member limit cannot drop below the current membership,
+//   * hosts can edit their event but never below the attendee count,
+//   * hosts can cancel an event (attendees are queued a push job),
+//   * the waitlist position is reported to the waiting attendee,
+//   * push devices can be listed and revoked, and a member can self-test,
+//   * archiving a circle archives its events and enqueues cancel notices.
+//
+//   node tools/ecosystem-harness.mjs
+//
+// Requires `npm run server:build` first (it runs dist/index.mjs).
+
+import { spawn } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(here, "..");
+const serverDir = path.join(repoRoot, "meetzo-server");
+
+const PORT = 8394;
+const BASE = `http://127.0.0.1:${PORT}`;
+const JWT_SECRET = "qa-ecosystem-harness-secret";
+const INTERNAL_SECRET = "qa-ecosystem-harness-internal";
+
+const RUN_ID = `meetzo-ecosystem-${process.pid}-${Date.now()}`;
+const DATA_DIR = path.join(os.tmpdir(), RUN_ID);
+const DB_PATH = path.join(DATA_DIR, "qa.db");
+
+const require = createRequire(path.join(serverDir, "package.json"));
+const BetterSqlite3 = require("better-sqlite3");
+
+const iso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let passed = 0;
+let failed = 0;
+const failures = [];
+
+function check(name, ok, detail = "") {
+  if (ok) {
+    passed++;
+    console.log(`  PASS  ${name}`);
+  } else {
+    failed++;
+    failures.push(name);
+    console.log(`  FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tokens (same HS256 shape as meetzo-server/src/server/jwt.ts)
+// ---------------------------------------------------------------------------
+
+function b64url(buf) {
+  return Buffer.from(buf).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function accessToken(uid, email) {
+  const header = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const now = Math.floor(Date.now() / 1000);
+  const payload = b64url(JSON.stringify({ uid, email, provider: "email", iat: now, exp: now + 3600 }));
+  const signature = b64url(crypto.createHmac("sha256", JWT_SECRET).update(`${header}.${payload}`).digest());
+  return `${header}.${payload}.${signature}`;
+}
+
+// ---------------------------------------------------------------------------
+// HTTP helpers
+// ---------------------------------------------------------------------------
+
+async function api(method, urlPath, { token, body } = {}) {
+  const res = await fetch(`${BASE}${urlPath}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let json = null;
+  try { json = await res.json(); } catch { /* empty body */ }
+  return { status: res.status, body: json };
+}
+
+// ---------------------------------------------------------------------------
+// Seeding
+// ---------------------------------------------------------------------------
+
+let db;
+
+function seedProfile(uid, email, name) {
+  const cols = {
+    uid,
+    email,
+    full_name: name,
+    created_at: iso(),
+    updated_at: iso(),
+    verified: "unverified",
+    provider: "email",
+    moderation_status: "clear",
+    notification_prefs: JSON.stringify({ events: false }),
+    incognito: 0,
+    plan_tier: "free",
+    premium_status: "inactive",
+    likes_remaining: 10,
+    daily_likes_reset: iso(),
+    super_likes_remaining: 0,
+    super_likes_reset: null,
+    compliments_remaining: 0,
+    looking_for: "everyone",
+    age: 28,
+    gender: "woman",
+    location: "Mumbai, India",
+  };
+  const keys = Object.keys(cols);
+  db.prepare(`INSERT INTO profiles (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`).run(...keys.map((k) => cols[k]));
+}
+
+function seedPushDevice(uid, platform = "web") {
+  const token = JSON.stringify({
+    endpoint: `https://fcm.googleapis.com/fcm/send/qa-${uid}-${Date.now()}`,
+    keys: { p256dh: "BPxWyJBT7qM5yWpBWVbg3oRCr-p8R4bnDQvPvG1eYqDqQqQqQqQqQqQqQqQqQqQqQqQqQqQqQqQqQqQqQqQqQ", auth: "qa-auth-secret-123" },
+  });
+  const hash = crypto.createHash("sha256").update(`${uid}\0web\0${token}`).digest("hex");
+  const stamp = iso();
+  db.prepare("INSERT INTO push_devices(id,uid,kind,platform,token_hash,token,created_at,updated_at,last_seen_at) VALUES(?,?,?,?,?,?,?,?,?)")
+    .run(hash, uid, "web", platform, hash, token, stamp, stamp, stamp);
+  return hash;
+}
+
+function seedFeatureFlags() {
+  const stamp = iso();
+  for (const key of ["circles_events", "speed_dating"]) {
+    db.prepare("INSERT INTO platform_feature_flags(key,description,enabled,rollout_percent,rules_json,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET enabled=1, rollout_percent=100")
+      .run(key, "test", 1, 100, "{}", stamp);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Server lifecycle
+// ---------------------------------------------------------------------------
+
+let child;
+
+async function startServer() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  child = spawn(process.execPath, ["dist/index.mjs"], {
+    cwd: serverDir,
+    env: {
+      ...process.env,
+      // Never let a local QA run inherit the developer's real push credentials.
+      // Seeded recipients opt out of event pushes, and empty provider keys keep
+      // any unexpected delivery attempt offline.
+      NEXT_PUBLIC_WEB_PUSH_PUBLIC_KEY: "",
+      WEB_PUSH_PRIVATE_KEY: "",
+      VAPID_SUBJECT: "mailto:qa@example.invalid",
+      FIREBASE_SERVICE_ACCOUNT: "",
+      FIREBASE_SERVICE_ACCOUNT_EXTRA: "",
+      NODE_ENV: "development",
+      HOST: "127.0.0.1",
+      PORT: String(PORT),
+      INTERNAL_PORT: String(PORT),
+      DATA_DIR,
+      DB_PATH,
+      PHOTOS_DIR: path.join(DATA_DIR, "photos"),
+      MIGRATIONS_DIR: path.join(serverDir, "migrations"),
+      AUTO_MIGRATE: "true",
+      JWT_SECRET,
+      REFRESH_SECRET: `${JWT_SECRET}-refresh`,
+      INTERNAL_SECRET,
+      OTP_SECRET: `${JWT_SECRET}-otp`,
+      PUBLIC_API_URL: BASE,
+      API_INTERNAL_URL: BASE,
+      CORS_ALLOWED_ORIGINS: "*",
+      LOG_LEVEL: "error",
+      TELEGRAM_BOT_TOKEN: "",
+      TELEGRAM_BOT_API_SECRET_TOKEN: "",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const serverLog = [];
+  child.stdout.on("data", (chunk) => serverLog.push(String(chunk)));
+  child.stderr.on("data", (chunk) => serverLog.push(String(chunk)));
+  child.on("exit", (code) => {
+    if (code !== 0 && code !== null) {
+      console.error(`server exited ${code}:\n${serverLog.join("")}`);
+    }
+  });
+
+  for (let attempt = 0; attempt < 90; attempt++) {
+    try {
+      const res = await fetch(`${BASE}/api/health`);
+      if (res.ok) return;
+    } catch {
+      // not listening yet
+    }
+    await sleep(250);
+  }
+  throw new Error(`API did not come up on ${BASE}\n${serverLog.join("")}`);
+}
+
+function stopServer() {
+  if (child && !child.killed) child.kill("SIGTERM");
+  if (db) db.close();
+  try {
+    fs.rmSync(DATA_DIR, { recursive: true, force: true });
+  } catch {
+    // Windows can hold the file briefly; the next run uses a fresh directory.
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Scenario
+// ---------------------------------------------------------------------------
+
+(async () => {
+  console.log(`\necosystem expansion harness — port ${PORT}, db ${DB_PATH}\n`);
+
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  await startServer();
+
+  // Seeding happens after the boot so AUTO_MIGRATE has built the schema.
+  db = new BetterSqlite3(DB_PATH);
+  db.pragma("busy_timeout = 5000");
+  seedProfile("user-a", "a@example.com", "Asha");
+  seedProfile("user-b", "b@example.com", "Ben");
+  seedProfile("user-c", "c@example.com", "Cara");
+  const deviceA = seedPushDevice("user-a");
+  seedPushDevice("user-b");
+  seedFeatureFlags();
+
+  const a = accessToken("user-a", "a@example.com");
+  const b = accessToken("user-b", "b@example.com");
+  const c = accessToken("user-c", "c@example.com");
+
+  // --- Circle lifecycle -----------------------------------------------------
+  const created = await api("POST", "/api/communities", { token: a, body: { name: "Mumbai Runners", topic: "Running", description: "City running club", memberLimit: 3 } });
+  check("circle created", created.status === 201 && typeof created.body?.id === "string", `got ${created.status} ${JSON.stringify(created.body)}`);
+  const circleId = created.body?.id || "";
+
+  const joinedB = await api("POST", `/api/communities/${circleId}/join`, { token: b, body: {} });
+  check("member can join public circle", joinedB.status === 200);
+  const joinedC = await api("POST", `/api/communities/${circleId}/join`, { token: c, body: {} });
+  check("third member can join within limit", joinedC.status === 200 || joinedC.status === 202);
+
+  const denied = await api("PATCH", `/api/communities/${circleId}`, { token: b, body: { name: "Evil Rename" } });
+  check("non-owner cannot edit a circle", denied.status === 403, `got ${denied.status}`);
+
+  const tooSmall = await api("PATCH", `/api/communities/${circleId}`, { token: a, body: { memberLimit: 2 } });
+  check("member limit cannot drop below current membership", tooSmall.status === 409, `got ${tooSmall.status}`);
+
+  const renamed = await api("PATCH", `/api/communities/${circleId}`, { token: a, body: { name: "Mumbai Runners Club", topic: "Running" } });
+  check("owner can edit a circle", renamed.status === 200 && renamed.body?.name === "Mumbai Runners Club", `got ${renamed.status}`);
+
+  const listed = await api("GET", "/api/communities", { token: a });
+  const mine = Array.isArray(listed.body) ? listed.body.find((row) => row.id === circleId) : null;
+  check("edited circle is reflected in the list", mine?.name === "Mumbai Runners Club", `got ${JSON.stringify(mine?.name)}`);
+
+  // --- Event lifecycle --------------------------------------------------------
+  const starts = iso(24 * 3600_000);
+  const ends = iso(27 * 3600_000);
+  const createdEvent = await api("POST", "/api/community/events", { token: a, body: { title: "Saturday long run", description: "Easy 8k", startsAt: starts, endsAt: ends, venueLabel: "Bandra Promenade", capacity: 2 } });
+  check("event created", createdEvent.status === 201 && typeof createdEvent.body?.id === "string", `got ${createdEvent.status} ${JSON.stringify(createdEvent.body)}`);
+  const eventId = createdEvent.body?.id || "";
+
+  const rsvpB = await api("POST", `/api/community/events/${eventId}/rsvp`, { token: b, body: { action: "join" } });
+  check("second attendee holds one of two going seats", rsvpB.status === 200 && rsvpB.body?.status === "going", `got ${rsvpB.status} ${JSON.stringify(rsvpB.body)}`);
+
+  const rsvpC = await api("POST", `/api/community/events/${eventId}/rsvp`, { token: c, body: { action: "join" } });
+  check("third attendee lands on the waitlist", rsvpC.status === 202 && rsvpC.body?.status === "waitlisted", `got ${rsvpC.status} ${JSON.stringify(rsvpC.body)}`);
+
+  const listForC = await api("GET", "/api/community/events", { token: c });
+  const eventForC = Array.isArray(listForC.body) ? listForC.body.find((row) => row.id === eventId) : null;
+  check("waitlist position is reported to the waiting attendee", eventForC?.my_rsvp === "waitlisted" && eventForC?.my_waitlist_position === 1, `got ${JSON.stringify(eventForC?.my_waitlist_position)}`);
+
+  const resize = await api("PATCH", `/api/community/events/${eventId}`, { token: a, body: { capacity: 3, title: "Saturday community long run" } });
+  check("host can resize and rename an event", resize.status === 200, `got ${resize.status} ${JSON.stringify(resize.body)}`);
+  check("growing capacity promotes the waitlist in order", resize.body?.promotedFromWaitlist === 1, `got ${JSON.stringify(resize.body)}`);
+
+  const promoJobs = db.prepare("SELECT payload_json FROM durable_jobs WHERE kind='push_notify' AND json_extract(payload_json,'$.uid')='user-c'").all();
+  const promoJobPayloads = promoJobs.map((job) => JSON.parse(job.payload_json));
+  check("the promoted attendee is queued for a push", promoJobPayloads.some((payload) => String(payload.title || "").toLowerCase().includes("waitlist")), `jobs: ${promoJobPayloads.length}`);
+
+  const listForC2 = await api("GET", "/api/community/events", { token: c });
+  const eventForC2 = Array.isArray(listForC2.body) ? listForC2.body.find((row) => row.id === eventId) : null;
+  check("the longest-waiting attendee is promoted to going", eventForC2?.my_rsvp === "going", `got ${JSON.stringify(eventForC2?.my_rsvp)}`);
+
+  const shrink = await api("PATCH", `/api/community/events/${eventId}`, { token: a, body: { capacity: 2 } });
+  check("capacity cannot drop below the current attendee count", shrink.status === 409, `got ${shrink.status} ${JSON.stringify(shrink.body)}`);
+
+  const editedByOther = await api("PATCH", `/api/community/events/${eventId}`, { token: b, body: { title: "Hijacked run" } });
+  check("non-host cannot edit an event", editedByOther.status === 403, `got ${editedByOther.status}`);
+
+  const cancelledByOther = await api("POST", `/api/community/events/${eventId}/cancel`, { token: b, body: {} });
+  check("non-host cannot cancel an event", cancelledByOther.status === 403, `got ${cancelledByOther.status}`);
+
+  const cancelled = await api("POST", `/api/community/events/${eventId}/cancel`, { token: a, body: {} });
+  check("host can cancel an event and attendees are queued for a push", cancelled.status === 200 && cancelled.body?.notified === 3, `got ${cancelled.status} ${JSON.stringify(cancelled.body)}`);
+
+  const afterCancel = await api("GET", "/api/community/events", { token: b });
+  check("cancelled event disappears from the list", !Array.isArray(afterCancel.body) || !afterCancel.body.some((row) => row.id === eventId));
+
+  const rsvpAfterCancel = await api("POST", `/api/community/events/${eventId}/rsvp`, { token: b, body: { action: "join" } });
+  check("nobody can join a cancelled event", rsvpAfterCancel.status === 404 || rsvpAfterCancel.status === 409, `got ${rsvpAfterCancel.status}`);
+
+  const checkinAfterCancel = await api("POST", `/api/community/events/${eventId}/checkin`, { token: a, body: { token: "x".repeat(48) } });
+  check("check-in is refused after cancellation", checkinAfterCancel.status === 403 || checkinAfterCancel.status === 409, `got ${checkinAfterCancel.status}`);
+
+  const jobs = db.prepare("SELECT payload_json FROM durable_jobs WHERE kind='push_notify'").all().map((row) => JSON.parse(row.payload_json));
+  const cancelJobs = jobs.filter((payload) => payload.title === "Event cancelled");
+  check("cancel notices were enqueued for exactly the three attendees", cancelJobs.length === 3, `got ${cancelJobs.length} cancel jobs across ${jobs.length} jobs`);
+
+  // The ecosystem worker runs on a 30s cadence; give it time to drain the queue.
+  let drained = jobs.length === 0;
+  for (let i = 0; i < 60 && !drained; i++) {
+    await sleep(1000);
+    const pending = db.prepare("SELECT COUNT(*) AS count FROM durable_jobs WHERE kind='push_notify' AND status NOT IN ('done','dead')").get().count;
+    drained = pending === 0;
+  }
+  const finalJobs = db.prepare("SELECT status FROM durable_jobs WHERE kind='push_notify'").all();
+  check("the worker drained every cancel-notice job", drained && finalJobs.every((job) => job.status === "done"), `statuses: ${finalJobs.map((j) => j.status).join(",")}`);
+
+  // --- Push devices -----------------------------------------------------------
+  const devices = await api("GET", "/api/push/devices", { token: a });
+  const deviceRows = devices.body?.devices;
+  check("member can list push registrations (and no tokens are returned)", devices.status === 200 && Array.isArray(deviceRows) && deviceRows.length === 1
+    && !("token" in deviceRows[0]) && !("token_hash" in deviceRows[0]), `got ${JSON.stringify(deviceRows)}`);
+  const deviceId = deviceRows?.[0]?.id || "";
+  check("the listed registration belongs to this member", deviceId === deviceA);
+
+  const revoked = await api("DELETE", `/api/push/devices/${deviceId}`, { token: b });
+  check("revoking a device belonging to somebody else is refused", revoked.status === 404, `got ${revoked.status}`);
+
+  const revokedMine = await api("DELETE", `/api/push/devices/${deviceId}`, { token: a });
+  check("member can revoke their own push registration", revokedMine.status === 200);
+
+  const devicesAfter = await api("GET", "/api/push/devices", { token: a });
+  check("revoked registration disappears from the list", Array.isArray(devicesAfter.body?.devices) && devicesAfter.body.devices.length === 0);
+
+  const test = await api("POST", "/api/push/test", { token: a, body: {} });
+  check("member can self-test push (skipped with no devices, never an error)", test.status === 200 && test.body?.ok === true, `got ${test.status} ${JSON.stringify(test.body)}`);
+
+  // --- Account data export ---------------------------------------------------
+  const exportUnauthenticated = await api("GET", "/api/export");
+  check("account export requires authentication", exportUnauthenticated.status === 401, `got ${exportUnauthenticated.status}`);
+  const exported = await api("GET", "/api/export", { token: a });
+  const exportProfile = exported.body?.profile;
+  check("member can download a versioned data export", exported.status === 200
+    && exported.body?.exportManifest?.format === "meetzo-account-export"
+    && exported.body?.exportManifest?.schemaVersion === 2
+    && exportProfile?.uid === "user-a", `got ${exported.status} ${JSON.stringify(exported.body?.exportManifest)}`);
+  check("data export omits password, push tokens, and legacy key backups", Boolean(exportProfile)
+    && !("password_hash" in exportProfile) && !("push_subscription" in exportProfile)
+    && !("fcm_token" in exportProfile) && !("e2ee_key_backup" in exportProfile),
+  `profile keys: ${Object.keys(exportProfile || {}).join(",")}`);
+
+  // --- Support tickets ---------------------------------------------------------
+  const createdTicket = await api("POST", "/api/support/tickets", { token: b, body: { category: "bug", subject: "Crash on profile open", message: "The app closes when I open the profile tab." } });
+  check("member can open a support ticket", createdTicket.status === 201 && typeof createdTicket.body?.id === "string", `got ${createdTicket.status}`);
+  const ticketId = createdTicket.body?.id || "";
+
+  const closeOwn = await api("POST", `/api/support/tickets/${ticketId}`, { token: b, body: { action: "close" } });
+  check("member can close their own ticket", closeOwn.status === 200 && closeOwn.body?.status === "closed", `got ${closeOwn.status} ${JSON.stringify(closeOwn.body)}`);
+
+  const reopenedView = await api("GET", `/api/support/tickets/${ticketId}`, { token: b });
+  check("closed ticket reports its status", reopenedView.body?.ticket?.status === "closed", `got ${JSON.stringify(reopenedView.body?.ticket?.status)}`);
+
+  const closeOther = await api("POST", `/api/support/tickets/${ticketId}`, { token: c, body: { action: "close" } });
+  check("nobody else can close a member's ticket", closeOther.status === 404, `got ${closeOther.status}`);
+
+  const replyAfterClose = await api("POST", `/api/support/tickets/${ticketId}`, { token: b, body: { message: "one more thing" } });
+  check("a closed ticket refuses new replies", replyAfterClose.status === 409, `got ${replyAfterClose.status}`);
+
+  // --- Circle archive ----------------------------------------------------------
+  const archived = await api("DELETE", `/api/communities/${circleId}`, { token: a, body: { confirm: true } });
+  check("owner can archive a circle", archived.status === 200 && archived.body?.archived === true, `got ${archived.status} ${JSON.stringify(archived.body)}`);
+
+  const listedAfter = await api("GET", "/api/communities", { token: a });
+  check("archived circle leaves the member's list", !Array.isArray(listedAfter.body) || !listedAfter.body.some((row) => row.id === circleId));
+
+  console.log(`\necosystem: ${passed} passed, ${failed} failed\n`);
+  if (failed) {
+    console.log("failures:\n - " + failures.join("\n - "));
+    process.exitCode = 1;
+  }
+})().catch((err) => {
+  console.error("ecosystem harness crashed:", err);
+  process.exitCode = 1;
+}).finally(() => {
+  stopServer();
+});

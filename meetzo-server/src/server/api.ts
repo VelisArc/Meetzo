@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
+import { handleAccountExport } from "./accountExport.js";
 import { config } from "../config.js";
 import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
@@ -19,6 +20,7 @@ import { rankCandidates, dataFloorAlpha, boostIsActive, type RankedCandidate, ty
 import { loadProfileStats, type ProfileStats } from "./stats.js";
 import { recordEmailBroadcast } from "./observe.js";
 import { revokeLiveSessions } from "./chat.js";
+import { dispatchOrQueuePushNotification, dispatchPush } from "./pushDispatch.js";
 import {
   ADMIN_ROLES,
   DEFAULT_ROLE_PERMISSIONS,
@@ -84,19 +86,13 @@ function apiTimestamp(value: unknown): string | null {
  * kept generous for real users and tight where the cost of junk rows is high.
  */
 /**
- * Fire-and-forget like notification. The push worker owns delivery, the
- * recipient's stored preference and the subscription lookup; a failure here
- * must never fail the swipe that earned it.
+ * Like notifications are delivered inline when possible and durably queued
+ * after a provider outage. Push failure never rolls back the recorded swipe.
  */
 function notifyLikePush(targetUid: string, fromUid: string, isSuperLike: boolean): void {
-  if (!config.internalApiUrl || !config.internalSecret) return;
-  void fetch(`${config.internalApiUrl}/api/internal/push-send`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
-    body: JSON.stringify({ toUid: targetUid, fromUid, kind: isSuperLike ? "superlike" : "like" }),
-  }).catch(() => {
-    // Offline/push worker down: the like is already recorded and visible
-    // in-app, which is the durable channel.
+  void dispatchOrQueuePushNotification({ toUid: targetUid, fromUid, kind: isSuperLike ? "superlike" : "like" }).catch((error) => {
+    const code = error instanceof Error ? error.name : "unknown";
+    console.warn("[like_push_unavailable]", { uid: targetUid, code });
   });
 }
 
@@ -248,7 +244,9 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     bio: row.bio ?? "",
     location: locationVisibility === "hidden" ? "" : locationVisibility === "approximate" ? approximateLocation : row.city || row.location || "",
     city: locationVisibility === "city" || !locationVisibility ? row.city ?? "" : "",
-    country: countryFromLocation(row.location),
+    // Country is location data too; do not return it when the member hides
+    // their location. Approximate visibility intentionally exposes country only.
+    country: locationVisibility === "hidden" ? "" : countryFromLocation(row.location),
     // Exact coordinates are used in the ranker for distance calculation, but
     // they are never returned in another member's profile payload.
     latitude: isOwnerOrAdmin ? row.latitude ?? null : null,
@@ -696,6 +694,15 @@ export async function handlePushDevices(c: AppContext): Promise<Response> {
   const limited = await enforceLimit("push-device", auth.uid, 30, 60 * 60_000, origin);
   if (limited) return limited;
 
+  if (c.req.method === "GET") {
+    const rows = await db.prepare(
+      "SELECT id,kind,platform,created_at,updated_at,last_seen_at FROM push_devices WHERE uid=? ORDER BY last_seen_at DESC LIMIT 25"
+    ).bind(auth.uid).all<{ id: string; kind: string; platform: string; created_at: string; updated_at: string; last_seen_at: string }>();
+    // Tokens are never returned — the list exists so a member can see and
+    // revoke installations, not to leak credentials at rest.
+    return c.json({ devices: rows.results || [] }, 200, corsHeaders(origin));
+  }
+
   if (c.req.method === "POST") {
     const body = await c.req.json().catch(() => null) as { kind?: unknown; platform?: unknown; token?: unknown } | null;
     const kind = body?.kind;
@@ -789,6 +796,34 @@ function isAllowedWebPushEndpoint(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Revoke one of the caller's push registrations by its opaque id. */
+export async function handlePushDeviceById(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+  const origin = c.req.header("origin");
+  if (c.req.method !== "DELETE") return err("Method not allowed", 405, origin);
+  const id = c.req.param("id");
+  if (!/^[a-f0-9]{64}$/.test(id)) return err("Device not found.", 404, origin);
+  const result = await getDB().prepare("DELETE FROM push_devices WHERE uid=? AND id=?").bind(auth.uid, id).run();
+  return Number(result.meta?.changes ?? 0) === 1 ? c.json({ ok: true }, 200, corsHeaders(origin)) : err("Device not found.", 404, origin);
+}
+
+/**
+ * Member-facing push verification. Sends the caller a test notification to
+ * every installation of this account and reports per-kind totals. Prefs and
+ * quiet hours are deliberately bypassed for kind=test — the member asked to
+ * verify this device on purpose.
+ */
+export async function handlePushTest(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+  const origin = c.req.header("origin");
+  const limited = await enforceLimit("push-test", auth.uid, 10, 60 * 60_000, origin);
+  if (limited) return limited;
+  const result = await dispatchPush({ toUid: auth.uid, kind: "test" });
+  return c.json(result, 200, corsHeaders(origin));
 }
 
 // ---------------------------------------------------------------------------
@@ -2512,55 +2547,7 @@ export async function handleAppeal(c: AppContext): Promise<Response> {
 // /api/export (GET)
 // ---------------------------------------------------------------------------
 export async function handleExport(c: AppContext): Promise<Response> {
-  const auth = getAuthUser(c);
-  if (!auth) return c.json({ error: "Unauthorized" }, 401);
-
-  const origin = c.req.header("origin");
-  const db = getDB();
-
-  // Export is an expensive full read of every table the account touched;
-  // cap the row count and throttle to a handful per hour.
-  const rl = await checkRateLimit(db, `export:${auth.uid}`, 5, 3_600_000);
-  if (!rl.allowed) return c.json({ error: "Too many export requests — try again later." }, 429, corsHeaders(origin));
-
-  const profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first();
-  const matches = await db.prepare("SELECT * FROM matches WHERE users LIKE ? ORDER BY created_at DESC LIMIT 2000").bind(`%"${auth.uid}"%`).all();
-  const likes = await db.prepare("SELECT * FROM likes WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC LIMIT 10000").bind(auth.uid, auth.uid).all();
-  const swipes = await db.prepare("SELECT * FROM swipes WHERE swiper_uid = ? OR target_uid = ? ORDER BY created_at DESC LIMIT 20000").bind(auth.uid, auth.uid).all();
-  const blocks = await db.prepare("SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
-  const reports = await db.prepare("SELECT * FROM reports WHERE reporter_uid = ? OR reported_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
-  const dateSafetyPlans = await db.prepare(
-    "SELECT id, match_id, partner_uid, scheduled_at, venue_label, status, checked_in_at, created_at, updated_at FROM date_safety_plans WHERE owner_uid = ? ORDER BY scheduled_at DESC LIMIT 1000"
-  ).bind(auth.uid).all();
-  const compliments = await db.prepare("SELECT * FROM compliments WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid, auth.uid).all();
-  // The security history and the behavioural log are about this account, so a
-  // portability export that left them out would hand back only part of the data
-  // the account generated.
-  const loginLogs = await db.prepare("SELECT device, ip, country, created_at FROM login_logs WHERE uid = ? ORDER BY created_at DESC LIMIT 1000").bind(auth.uid).all();
-  const trackedEvents = await db.prepare("SELECT name, page, locale, data, created_at FROM events WHERE uid = ? ORDER BY created_at DESC LIMIT 5000").bind(auth.uid).all();
-
-  // There is no separate `photos` table — gallery images live in profiles.photos.
-  const data = {
-    profile,
-    matches: matches.results,
-    likes: likes.results,
-    swipes: swipes.results,
-    blocks: blocks.results,
-    reports: reports.results,
-    dateSafetyPlans: dateSafetyPlans.results,
-    compliments: compliments.results,
-    loginLogs: loginLogs.results,
-    events: trackedEvents.results,
-  };
-
-  return new Response(JSON.stringify(data, null, 2), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="meetzo-data-${auth.uid.slice(0, 8)}.json"`,
-      ...corsHeaders(origin),
-    },
-  });
+  return handleAccountExport(c);
 }
 
 // ---------------------------------------------------------------------------
@@ -5411,6 +5398,9 @@ export function registerApiRoutes(app: any): void {
   app.post("/api/profile", handleProfile);
   app.post("/api/push/devices", handlePushDevices);
   app.delete("/api/push/devices", handlePushDevices);
+  app.get("/api/push/devices", handlePushDevices);
+  app.delete("/api/push/devices/:id", handlePushDeviceById);
+  app.post("/api/push/test", handlePushTest);
   app.post("/api/profile/voice-intro", handleVoiceIntro);
   app.delete("/api/profile/voice-intro", handleVoiceIntro);
   // Read-only legacy recovery for old encrypted chats. New clients have no

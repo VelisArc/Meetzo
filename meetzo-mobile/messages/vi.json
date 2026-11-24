@@ -1991,7 +1991,10 @@
     "statusWaiting": "Đang chờ hỗ trợ",
     "statusResolved": "Đã giải quyết",
     "statusClosed": "Đã đóng",
-    "topic": "Loại"
+    "topic": "Loại",
+    "closeTicket": "Đóng yêu cầu",
+    "closedNotice": "Đã đóng yêu cầu.",
+    "closeFailed": "Không thể đóng yêu cầu."
   },
   "eventsHub": {
     "you": "Bạn",
@@ -2126,7 +2129,19 @@
     "noCircles": "Chưa có vòng kết nối cộng đồng nào. Bắt đầu xung quanh một mối quan tâm chung thực sự.",
     "going": "Tham dự: {count}/{capacity}",
     "roundPartner": "Đối tác trò chuyện của bạn",
-    "startCircle": "Bắt đầu một vòng kết nối cộng đồng"
+    "startCircle": "Bắt đầu một vòng kết nối cộng đồng",
+    "edit": "Sửa",
+    "archive": "Lưu trữ vòng",
+    "archiveConfirm": "Lưu trữ vòng này và hủy tất cả sự kiện đã xuất bản? Thành viên và người tham dự sẽ được thông báo.",
+    "archivedNotice": "Đã lưu trữ vòng.",
+    "cancelEvent": "Hủy sự kiện",
+    "cancelEventConfirm": "Hủy sự kiện này? Người tham dự sẽ được thông báo và check-in sẽ bị dừng.",
+    "eventCancelledNotice": "Đã hủy sự kiện.",
+    "editEventTitle": "Sửa sự kiện",
+    "editCircleTitle": "Sửa vòng",
+    "saveChanges": "Lưu thay đổi",
+    "waitlistPosition": "Danh sách chờ #{position}",
+    "editFailed": "Không thể lưu. Vui lòng thử lại."
   },
   "privacyCenter": {
     "signIn": "Đăng nhập",
@@ -2171,7 +2186,20 @@
     "exportFailed": "Không thể chuẩn bị xuất dữ liệu của bạn.",
     "deviceFallback": "Meetzo thiết bị",
     "discoveryLabel": "Hiển thị hồ sơ của tôi trong khám phá",
-    "locationApproximate": "Chỉ vị trí gần đúng"
+    "locationApproximate": "Chỉ vị trí gần đúng",
+    "pushHeading": "Đăng ký push",
+    "pushDesc": "Các bản cài đặt có thể nhận thông báo trên tài khoản này.",
+    "pushEmpty": "Chưa có đăng ký push nào.",
+    "pushWeb": "Web Push",
+    "pushMobile": "Ứng dụng di động (FCM)",
+    "pushLastSeen": "Hoạt động lần cuối {date}",
+    "pushRemove": "Xóa",
+    "pushRemoved": "Đã xóa đăng ký.",
+    "pushTest": "Gửi thông báo thử",
+    "pushTestSent": "Đã gửi thử đến các thiết bị của bạn.",
+    "pushTestFailed": "Không thể gửi thông báo thử.",
+    "eventsNotifs": "Sự kiện & cộng đồng",
+    "exportPartial": "Dữ liệu được xuất một phần. Các mục sau đã chạm giới hạn bản ghi: {sections}."
   },
   "profileCoach": {
     "loadingProfile": "Hồ sơ của bạn vẫn đang tải. Mở lại trang này trong giây lát.",

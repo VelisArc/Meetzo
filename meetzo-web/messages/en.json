@@ -2054,7 +2054,19 @@
     "speedJoinFailed": "Could not join speed dating.",
     "speedLeaveFailed": "Could not leave speed dating.",
     "speedStartFailed": "Could not start rounds.",
-    "voteFailed": "Could not save your choice."
+    "voteFailed": "Could not save your choice.",
+    "edit": "Edit",
+    "archive": "Archive circle",
+    "archiveConfirm": "Archive this circle and cancel all its published events? Members and attendees will be notified.",
+    "archivedNotice": "Circle archived.",
+    "cancelEvent": "Cancel event",
+    "cancelEventConfirm": "Cancel this event? Attendees will be notified and check-in will stop.",
+    "eventCancelledNotice": "Event cancelled.",
+    "editEventTitle": "Edit event",
+    "editCircleTitle": "Edit circle",
+    "saveChanges": "Save changes",
+    "waitlistPosition": "Waitlist #{position}",
+    "editFailed": "Could not save. Please try again."
   },
   "privacyCenter": {
     "title": "Privacy Control Center",
@@ -2099,7 +2111,20 @@
     "save": "Save privacy controls",
     "exported": "Your data export has been downloaded.",
     "exportFailed": "Your data export could not be prepared.",
-    "deviceFallback": "Meetzo device"
+    "deviceFallback": "Meetzo device",
+    "pushHeading": "Push registrations",
+    "pushDesc": "Installations that can receive notifications on this account.",
+    "pushEmpty": "No push registrations yet.",
+    "pushWeb": "Web Push",
+    "pushMobile": "Mobile app (FCM)",
+    "pushLastSeen": "Last active {date}",
+    "pushRemove": "Remove",
+    "pushRemoved": "Registration removed.",
+    "pushTest": "Send test notification",
+    "pushTestSent": "Test notification sent to your devices.",
+    "pushTestFailed": "The test notification could not be sent.",
+    "eventsNotifs": "Events & communities",
+    "exportPartial": "The export is partial. Sections at their record limit: {sections}."
   },
   "profileCoach": {
     "loadingProfile": "Your profile is still loading. Reopen this page in a moment.",
@@ -2199,7 +2224,10 @@
     "statusOpen": "Open",
     "statusWaiting": "Waiting for support",
     "statusResolved": "Resolved",
-    "statusClosed": "Closed"
+    "statusClosed": "Closed",
+    "closeTicket": "Close request",
+    "closedNotice": "Request closed.",
+    "closeFailed": "The request could not be closed."
   },
   "eventCheckin": {
     "title": "Event check-in",

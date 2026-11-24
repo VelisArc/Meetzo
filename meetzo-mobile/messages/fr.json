@@ -1991,7 +1991,10 @@
     "statusWaiting": "En attente de soutien",
     "statusResolved": "Résolu",
     "statusClosed": "Fermé",
-    "topic": "Catégorie"
+    "topic": "Catégorie",
+    "closeTicket": "Fermer la demande",
+    "closedNotice": "Demande fermée.",
+    "closeFailed": "Impossible de fermer la demande."
   },
   "eventsHub": {
     "you": "Toi",
@@ -2126,7 +2129,19 @@
     "noCircles": "Aucun cercle communautaire pour l'instant. Commencez-en un autour d’un véritable intérêt partagé.",
     "going": "Participants : {count}/{capacity}",
     "roundPartner": "Votre interlocuteur",
-    "startCircle": "Démarrer un cercle communautaire"
+    "startCircle": "Démarrer un cercle communautaire",
+    "edit": "Modifier",
+    "archive": "Archiver le cercle",
+    "archiveConfirm": "Archiver ce cercle et annuler tous ses événements publiés ? Les membres et participants seront notifiés.",
+    "archivedNotice": "Cercle archivé.",
+    "cancelEvent": "Annuler l'événement",
+    "cancelEventConfirm": "Annuler cet événement ? Les participants seront notifiés et le check-in s'arrêtera.",
+    "eventCancelledNotice": "Événement annulé.",
+    "editEventTitle": "Modifier l'événement",
+    "editCircleTitle": "Modifier le cercle",
+    "saveChanges": "Enregistrer les modifications",
+    "waitlistPosition": "Liste d'attente n°{position}",
+    "editFailed": "Enregistrement impossible. Veuillez réessayer."
   },
   "privacyCenter": {
     "signIn": "Se connecter",
@@ -2171,7 +2186,20 @@
     "exportFailed": "Votre export de données n'a pas pu être préparé.",
     "deviceFallback": "Meetzo appareil",
     "discoveryLabel": "Afficher mon profil en découverte",
-    "locationApproximate": "Localisation approximative seulement"
+    "locationApproximate": "Localisation approximative seulement",
+    "pushHeading": "Inscriptions push",
+    "pushDesc": "Les installations qui peuvent recevoir des notifications sur ce compte.",
+    "pushEmpty": "Aucune inscription push pour l'instant.",
+    "pushWeb": "Web Push",
+    "pushMobile": "App mobile (FCM)",
+    "pushLastSeen": "Dernière activité {date}",
+    "pushRemove": "Retirer",
+    "pushRemoved": "Inscription retirée.",
+    "pushTest": "Envoyer une notification test",
+    "pushTestSent": "Test envoyé sur vos appareils.",
+    "pushTestFailed": "Impossible d'envoyer la notification test.",
+    "eventsNotifs": "Événements et communautés",
+    "exportPartial": "L’exportation est partielle. Ces sections ont atteint la limite d’enregistrements : {sections}."
   },
   "profileCoach": {
     "loadingProfile": "Votre profil est toujours en cours de chargement. Rouvrez cette page dans un instant.",

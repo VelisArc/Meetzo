@@ -1991,7 +1991,10 @@
     "statusWaiting": "サポートを待っています",
     "statusResolved": "解決済み",
     "statusClosed": "閉店",
-    "topic": "カテゴリ"
+    "topic": "カテゴリ",
+    "closeTicket": "リクエストを閉じる",
+    "closedNotice": "リクエストを閉じました。",
+    "closeFailed": "リクエストを閉じられませんでした。"
   },
   "eventsHub": {
     "you": "あなた",
@@ -2126,7 +2129,19 @@
     "noCircles": "コミュニティ サークルはまだありません。真の共通の関心を中心に始めましょう。",
     "going": "出席: {count}/{capacity}",
     "roundPartner": "あなたの会話パートナー",
-    "startCircle": "コミュニティサークルを始める"
+    "startCircle": "コミュニティサークルを始める",
+    "edit": "編集",
+    "archive": "サークルをアーカイブ",
+    "archiveConfirm": "このサークルをアーカイブし、公開中のイベントをすべて中止しますか？メンバーと参加者に通知されます。",
+    "archivedNotice": "サークルをアーカイブしました。",
+    "cancelEvent": "イベントを中止",
+    "cancelEventConfirm": "このイベントを中止しますか？参加者に通知され、チェックインは停止します。",
+    "eventCancelledNotice": "イベントを中止しました。",
+    "editEventTitle": "イベントを編集",
+    "editCircleTitle": "サークルを編集",
+    "saveChanges": "変更を保存",
+    "waitlistPosition": "キャンセル待ち #{position}",
+    "editFailed": "保存できませんでした。もう一度お試しください。"
   },
   "privacyCenter": {
     "signIn": "ログイン",
@@ -2171,7 +2186,20 @@
     "exportFailed": "データのエクスポートを準備できませんでした。",
     "deviceFallback": "Meetzo デバイス",
     "discoveryLabel": "ディスカバリーで私のプロフィールを表示",
-    "locationApproximate": "おおよその位置のみ"
+    "locationApproximate": "おおよその位置のみ",
+    "pushHeading": "プッシュ登録",
+    "pushDesc": "このアカウントで通知を受け取れるインストールです。",
+    "pushEmpty": "プッシュ登録はまだありません。",
+    "pushWeb": "Web Push",
+    "pushMobile": "モバイルアプリ（FCM）",
+    "pushLastSeen": "最終利用 {date}",
+    "pushRemove": "削除",
+    "pushRemoved": "登録を削除しました。",
+    "pushTest": "テスト通知を送信",
+    "pushTestSent": "テストをデバイスに送信しました。",
+    "pushTestFailed": "テスト通知を送信できませんでした。",
+    "eventsNotifs": "イベントとコミュニティ",
+    "exportPartial": "データの一部をエクスポートしました。次の項目は記録数の上限に達しています: {sections}。"
   },
   "profileCoach": {
     "loadingProfile": "プロフィールはまだ読み込み中です。しばらくしてからこのページをもう一度開いてください。",

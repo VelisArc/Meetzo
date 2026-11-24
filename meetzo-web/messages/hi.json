@@ -2059,7 +2059,19 @@
     "going": "उपस्थित: {count}/{capacity}",
     "roundPartner": "आपका वार्तालाप साथी",
     "speedJoinFailed": "स्पीड डेटिंग में शामिल नहीं हो सका.",
-    "startCircle": "एक सामुदायिक वृत्त प्रारंभ करें"
+    "startCircle": "एक सामुदायिक वृत्त प्रारंभ करें",
+    "edit": "संपादित करें",
+    "archive": "सर्कल संग्रहित करें",
+    "archiveConfirm": "इस सर्कल को संग्रहित करके इसके सभी प्रकाशित इवेंट रद्द करें? सदस्यों और प्रतिभागियों को सूचित किया जाएगा।",
+    "archivedNotice": "सर्कल संग्रहित।",
+    "cancelEvent": "इवेंट रद्द करें",
+    "cancelEventConfirm": "इस इवेंट को रद्द करें? प्रतिभागियों को सूचित किया जाएगा और चेक-इन बंद हो जाएगा।",
+    "eventCancelledNotice": "इवेंट रद्द हुआ।",
+    "editEventTitle": "इवेंट संपादित करें",
+    "editCircleTitle": "सर्कल संपादित करें",
+    "saveChanges": "बदलाव सहेजें",
+    "waitlistPosition": "वेटिंग लिस्ट #{position}",
+    "editFailed": "सहेजा नहीं जा सका। कृपया फिर से प्रयास करें।"
   },
   "privacyCenter": {
     "signIn": "साइन इन करें",
@@ -2104,7 +2116,20 @@
     "deviceFallback": "Meetzo डिवाइस",
     "lastActive": "अंतिम सक्रिय {date}",
     "discoveryLabel": "डिस्कवरी में मेरी प्रोफ़ाइल दिखाएँ",
-    "locationApproximate": "केवल अनुमानित स्थान"
+    "locationApproximate": "केवल अनुमानित स्थान",
+    "pushHeading": "पुश रजिस्ट्रेशन",
+    "pushDesc": "वे इंस्टॉलेशन जो इस खाते पर सूचनाएँ प्राप्त कर सकती हैं।",
+    "pushEmpty": "अभी कोई पुश रजिस्ट्रेशन नहीं है।",
+    "pushWeb": "Web Push",
+    "pushMobile": "मोबाइल ऐप (FCM)",
+    "pushLastSeen": "अंतिम गतिविधि {date}",
+    "pushRemove": "हटाएं",
+    "pushRemoved": "रजिस्ट्रेशन हटाया गया।",
+    "pushTest": "टेस्ट नोटिफिकेशन भेजें",
+    "pushTestSent": "टेस्ट आपके उपकरणों पर भेजा गया।",
+    "pushTestFailed": "टेस्ट नोटिफिकेशन नहीं भेजा जा सका।",
+    "eventsNotifs": "इवेंट और कम्युनिटी",
+    "exportPartial": "डेटा निर्यात अधूरा है। ये अनुभाग रिकॉर्ड सीमा तक पहुँच गए: {sections}।"
   },
   "profileCoach": {
     "loadingProfile": "आपकी प्रोफ़ाइल अभी भी लोड हो रही है. एक क्षण में इस पृष्ठ को पुनः खोलें.",
@@ -2204,7 +2229,10 @@
     "statusResolved": "हल किया",
     "statusClosed": "बंद किया हुआ",
     "updated": "अद्यतन {date}",
-    "topic": "वर्ग"
+    "topic": "वर्ग",
+    "closeTicket": "टिकट बंद करें",
+    "closedNotice": "टिकट बंद हुआ।",
+    "closeFailed": "टिकट बंद नहीं हो सका।"
   },
   "eventCheckin": {
     "title": "इवेंट चेक-इन",

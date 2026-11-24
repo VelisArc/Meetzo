@@ -10,6 +10,7 @@ import { recordSwipe, getProfile } from "@/lib/database";
 import { isPremiumActive } from "@/lib/plans";
 import { playSound } from "@/lib/sound";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import { Loading } from "@/components/Loading";
 import type { UserProfile } from "@/types/profile";
 import {
@@ -195,6 +196,7 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
   // This used to name /placeholder-avatar.png, a file public/ never contained,
   // so the shared profile page showed a broken-image icon instead.
   const photos = profile.photos && profile.photos.length > 0 ? profile.photos : ["/placeholder-avatar.svg"];
+  const locationLabel = formatProfileLocation(profile);
   const currentPhoto = photos[photoIndex] || photos[0];
 
   return (
@@ -289,10 +291,10 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
               )}
             </div>
 
-            {profile.location && (
+            {locationLabel && (
               <div className="flex items-center gap-1.5 text-xs text-white/90 mt-1 font-medium">
                 <MapPin size={13} className="text-rose-400" />
-                <span>{profile.location}</span>
+                <span>{locationLabel}</span>
                 {typeof profile.distanceKm === "number" && (
                   <span>· {formatDistance(profile.distanceKm, distanceUnit)}</span>
                 )}

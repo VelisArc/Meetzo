@@ -16,6 +16,7 @@ import { useAppStore } from "@/lib/store";
 import { useHardwareBack } from "@/lib/hardwareBack";
 import { labelKey } from "@/lib/labelKeys";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import ProfileImage from "@/components/ProfileImage";
 
 const REPORT_REASON_KEYS = [
@@ -107,6 +108,7 @@ export default function ProfileDetailSheet({
   };
 
   const photos = profile.photos?.length > 0 ? profile.photos : [];
+  const locationLabel = formatProfileLocation(profile);
   const hasMultiplePhotos = photos.length > 1;
 
   const mutualInterests = (myProfile?.interests && profile?.interests)
@@ -371,10 +373,10 @@ export default function ProfileDetailSheet({
                     )}
                   </div>
                   <div className="flex items-center gap-2 text-white/80 text-sm mt-1 flex-wrap">
-                    {profile.location && (
+                    {locationLabel && (
                       <div className="flex items-center gap-1.5">
                         <MapPin size={13} />
-                        <span>{profile.location}{profile.city ? `, ${profile.city}` : ""}</span>
+                        <span>{locationLabel}</span>
                       </div>
                     )}
                     {profile.distanceKm != null && (

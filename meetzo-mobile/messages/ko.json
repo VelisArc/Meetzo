@@ -1991,7 +1991,10 @@
     "statusWaiting": "지원을 기다리고 있습니다",
     "statusResolved": "해결됨",
     "statusClosed": "닫은",
-    "topic": "범주"
+    "topic": "범주",
+    "closeTicket": "요청 닫기",
+    "closedNotice": "요청이 닫혔습니다.",
+    "closeFailed": "요청을 닫지 못했습니다."
   },
   "eventsHub": {
     "you": "너",
@@ -2126,7 +2129,19 @@
     "noCircles": "아직 커뮤니티 서클이 없습니다. 진정한 공유 관심을 중심으로 시작하십시오.",
     "going": "참석 중: {count}/{capacity}",
     "roundPartner": "당신의 대화 파트너",
-    "startCircle": "커뮤니티 서클 시작하기"
+    "startCircle": "커뮤니티 서클 시작하기",
+    "edit": "수정",
+    "archive": "서클 보관",
+    "archiveConfirm": "이 서클을 보관하고 게시된 모든 이벤트를 취소할까요? 멤버와 참석자에게 알림이 전송됩니다.",
+    "archivedNotice": "서클이 보관되었습니다.",
+    "cancelEvent": "이벤트 취소",
+    "cancelEventConfirm": "이 이벤트를 취소할까요? 참석자에게 알림이 전송되고 체크인이 중단됩니다.",
+    "eventCancelledNotice": "이벤트가 취소되었습니다.",
+    "editEventTitle": "이벤트 수정",
+    "editCircleTitle": "서클 수정",
+    "saveChanges": "변경 사항 저장",
+    "waitlistPosition": "대기자 명단 #{position}",
+    "editFailed": "저장하지 못했습니다. 다시 시도하세요."
   },
   "privacyCenter": {
     "signIn": "로그인",
@@ -2171,7 +2186,20 @@
     "exportFailed": "데이터 내보내기를 준비할 수 없습니다.",
     "deviceFallback": "Meetzo 장치",
     "discoveryLabel": "검색 시 내 프로필 표시",
-    "locationApproximate": "대략적인 위치만"
+    "locationApproximate": "대략적인 위치만",
+    "pushHeading": "푸시 등록",
+    "pushDesc": "이 계정에서 알림을 받을 수 있는 설치 항목입니다.",
+    "pushEmpty": "아직 푸시 등록이 없습니다.",
+    "pushWeb": "Web Push",
+    "pushMobile": "모바일 앱(FCM)",
+    "pushLastSeen": "마지막 활동 {date}",
+    "pushRemove": "삭제",
+    "pushRemoved": "등록이 삭제되었습니다.",
+    "pushTest": "테스트 알림 보내기",
+    "pushTestSent": "테스트가 기기로 전송되었습니다.",
+    "pushTestFailed": "테스트 알림을 보내지 못했습니다.",
+    "eventsNotifs": "이벤트 및 커뮤니티",
+    "exportPartial": "데이터 내보내기가 일부만 완료되었습니다. 다음 항목이 기록 한도에 도달했습니다: {sections}."
   },
   "profileCoach": {
     "loadingProfile": "프로필이 아직 로드 중입니다. 잠시 후 이 페이지를 다시 열어주세요.",

@@ -6,6 +6,7 @@ import { motion, useMotionValue, useTransform, type PanInfo } from "framer-motio
 import { MapPin, Briefcase, CheckCircle, Crown, GraduationCap } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import ProfileImage from "@/components/ProfileImage";
 
 interface SwipeCardProps {
@@ -24,6 +25,7 @@ interface SwipeCardProps {
 export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal = 0 }: SwipeCardProps) {
   const t = useTranslations("discover");
   const distanceUnit = useDistanceUnit();
+  const locationLabel = formatProfileLocation(profile);
   const [exitX, setExitX] = useState(0);
   // A member whose first upload is gone should still show a face: the deck
   // falls through to the next photo instead of an empty card.
@@ -191,10 +193,10 @@ export default function SwipeCard({ profile, onSwipe, isTop, onTap, resetSignal 
                 <span>{profile.education}</span>
               </div>
             )}
-            {profile.location && (
+            {locationLabel && (
               <div className="flex items-center gap-1">
                 <MapPin size={12} />
-                <span>{profile.location}</span>
+                <span>{locationLabel}</span>
                 {profile.distanceKm != null && (
                   <span className="text-white/70">({formatDistance(profile.distanceKm, distanceUnit)})</span>
                 )}

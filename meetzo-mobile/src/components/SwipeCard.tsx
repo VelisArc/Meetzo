@@ -6,6 +6,7 @@ import { motion, useMotionValue, useTransform, animate, type PanInfo } from "fra
 import { MapPin, Briefcase, CheckCircle, Crown, GraduationCap, Info, ChevronRight, ChevronLeft } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
 import { formatDistance, useDistanceUnit } from "@/lib/distance";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import OptimizedImage from "@/components/OptimizedImage";
 
 export interface SwipeCardRef {
@@ -28,6 +29,7 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
 ) {
   const t = useTranslations("discover");
   const td = useTranslations("profileDetail");
+  const locationLabel = formatProfileLocation(profile);
   const distanceUnit = useDistanceUnit();
   const [photoIndex, setPhotoIndex] = useState(0);
   // Photos whose bytes could not be fetched after retries. A single deleted or
@@ -314,10 +316,10 @@ const SwipeCard = forwardRef<SwipeCardRef, SwipeCardProps>(function SwipeCard(
 
           {/* Subtitle Details: Location & Career */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-white/90 text-xs sm:text-sm font-medium">
-            {profile.location && (
+            {locationLabel && (
               <div className="flex items-center gap-1 drop-shadow-sm">
                 <MapPin size={13} className="text-rose-400 shrink-0" />
-                <span className="truncate max-w-[150px]">{profile.location}</span>
+                <span className="truncate max-w-[180px]">{locationLabel}</span>
                 {profile.distanceKm != null && (
                   <span className="text-white/70 shrink-0">· {formatDistance(profile.distanceKm, distanceUnit)}</span>
                 )}

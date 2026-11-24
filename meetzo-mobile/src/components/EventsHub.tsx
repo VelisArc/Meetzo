@@ -17,7 +17,7 @@ type PendingMember = { uid: string; full_name: string; photos: string[]; joined_
 type EventRow = {
   id: string; circle_id: string | null; host_uid: string; title: string; description: string; starts_at: string; ends_at: string;
   timezone: string; venue_type: string; venue_label: string; venue_url: string; ticket_url: string; capacity: number; speed_session_status?: string | null;
-  going_count: number; my_rsvp: string | null; circle_name?: string; speed_session_id?: string | null;
+  going_count: number; my_rsvp: string | null; circle_name?: string; speed_session_id?: string | null; my_waitlist_position?: number | null;
 };
 type Attendee = { uid: string; full_name: string; age: number | null; city: string; location?: string; verified: string; photos: string[]; interests: string[] };
 type ChatLine = { id: string; sender_uid: string; content: string; created_at: string; full_name?: string };
@@ -71,6 +71,10 @@ export default function EventsHub() {
   const [circleForm, setCircleForm] = useState({ name: "", topic: "", description: "", visibility: "public" });
   const [eventForm, setEventForm] = useState({ title: "", description: "", startsAt: localInput(new Date(Date.now() + 86_400_000)), endsAt: localInput(new Date(Date.now() + 90_000_000)), venueLabel: "", venueUrl: "", ticketUrl: "", capacity: 50, circleId: "" });
   const [now, setNow] = useState(Date.now());
+  const [editingCircleId, setEditingCircleId] = useState<string | null>(null);
+  const [circleDraft, setCircleDraft] = useState({ name: "", topic: "", description: "", visibility: "public", memberLimit: 500 });
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [eventDraft, setEventDraft] = useState({ title: "", startsAt: "", endsAt: "", venueLabel: "", venueUrl: "", ticketUrl: "", capacity: 50 });
 
   const load = useCallback(async (quiet = false) => {
     if (!uid) return;
@@ -138,6 +142,58 @@ export default function EventsHub() {
       setNotice(circle.my_status === "pending" ? t("joinCancelled") : t("leftCircle"));
       await load(true);
     } catch (e) { setError(e instanceof Error ? e.message : t("leaveCircleFailed")); }
+    finally { setBusy(false); }
+  }
+
+  function startEditCircle(circle: Circle) {
+    setEditingCircleId((current) => (current === circle.id ? null : circle.id));
+    setCircleDraft({ name: circle.name, topic: circle.topic, description: circle.description || "", visibility: circle.visibility, memberLimit: circle.member_count >= 2 ? Math.max(circle.member_count, Math.min(5000, 500)) : 500 });
+    setError("");
+  }
+
+  async function saveCircle(circle: Circle) {
+    setBusy(true); setError("");
+    try {
+      await request(`/api/communities/${encodeURIComponent(circle.id)}`, { method: "PATCH", body: JSON.stringify({ name: circleDraft.name, topic: circleDraft.topic, description: circleDraft.description, visibility: circleDraft.visibility, memberLimit: Math.max(2, Math.min(5000, Math.trunc(circleDraft.memberLimit) || 500)) }) });
+      setEditingCircleId(null); setNotice(t("saveChanges")); await load(true);
+    } catch (e) { setError(e instanceof Error ? e.message : t("editFailed")); }
+    finally { setBusy(false); }
+  }
+
+  async function archiveCircle(circle: Circle) {
+    if (!window.confirm(t("archiveConfirm"))) return;
+    setBusy(true); setError("");
+    try {
+      await request(`/api/communities/${encodeURIComponent(circle.id)}`, { method: "DELETE", body: JSON.stringify({ confirm: true }) });
+      setNotice(t("archivedNotice")); setEditingCircleId((current) => (current === circle.id ? null : current)); await load(true);
+    } catch (e) { setError(e instanceof Error ? e.message : t("editFailed")); }
+    finally { setBusy(false); }
+  }
+
+  function startEditEvent(event: EventRow) {
+    setEditingEventId((current) => (current === event.id ? null : event.id));
+    setEventDraft({ title: event.title, startsAt: localInput(new Date(event.starts_at)), endsAt: localInput(new Date(event.ends_at)), venueLabel: event.venue_label || "", venueUrl: event.venue_url || "", ticketUrl: event.ticket_url || "", capacity: event.capacity });
+    setError("");
+  }
+
+  async function saveEvent(event: EventRow) {
+    setBusy(true); setError("");
+    try {
+      const startsAt = new Date(eventDraft.startsAt);
+      const endsAt = new Date(eventDraft.endsAt);
+      await request(`/api/community/events/${encodeURIComponent(event.id)}`, { method: "PATCH", body: JSON.stringify({ title: eventDraft.title, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), venueLabel: eventDraft.venueLabel, venueUrl: eventDraft.venueUrl || undefined, ticketUrl: eventDraft.ticketUrl || undefined, capacity: Math.max(2, Math.min(5000, Math.trunc(eventDraft.capacity) || 50)) }) });
+      setEditingEventId(null); setNotice(t("saveChanges")); await load(true);
+    } catch (e) { setError(e instanceof Error ? e.message : t("editFailed")); }
+    finally { setBusy(false); }
+  }
+
+  async function cancelEvent(event: EventRow) {
+    if (!window.confirm(t("cancelEventConfirm"))) return;
+    setBusy(true); setError("");
+    try {
+      await request(`/api/community/events/${encodeURIComponent(event.id)}/cancel`, { method: "POST", body: "{}" });
+      setEditingEventId(null); setNotice(t("eventCancelledNotice")); await load(true);
+    } catch (e) { setError(e instanceof Error ? e.message : t("editFailed")); }
     finally { setBusy(false); }
   }
 
@@ -321,6 +377,8 @@ export default function EventsHub() {
             {circle.my_status === "active" ? <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check size={14} />{t("member")}</span> : circle.my_status === "pending" ? <span className="mt-3 inline-block text-xs text-amber-700">{t("requestPending")}</span> : <button disabled={busy} type="button" onClick={() => void joinCircle(circle)} className="mt-3 rounded-full border px-3 py-2 text-xs font-bold">{t("joinCircle")}</button>}
             {(circle.my_status === "active" && circle.my_role !== "owner") || circle.my_status === "pending" ? <button disabled={busy} type="button" onClick={() => void leaveCircle(circle)} className="mt-3 ml-2 rounded-full border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">{circle.my_status === "pending" ? t("cancelRequest") : t("leaveCircle")}</button> : null}
             {circle.my_status === "active" && ["owner", "moderator"].includes(circle.my_role || "") && <div className="mt-3"><button onClick={() => void reviewCircle(circle.id)} className="min-h-9 rounded-full border px-3 text-xs font-semibold">{t("reviewRequests")} {pendingMembers[circle.id]?.length ? `(${pendingMembers[circle.id].length})` : ""}</button>{(pendingMembers[circle.id] || []).map((member) => <div key={member.uid} className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-amber-50 p-2"><span className="truncate text-xs">{member.full_name || member.uid.slice(0, 8)}</span><span className="flex gap-1"><button disabled={busy} onClick={() => void reviewCircle(circle.id, member.uid, "approve")} className="rounded-full bg-emerald-700 px-2 py-1 text-[10px] font-semibold text-white">{t("approve")}</button><button disabled={busy} onClick={() => void reviewCircle(circle.id, member.uid, "remove")} className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-rose-700">{t("decline")}</button></span></div>)}</div>}
+            {circle.my_status === "active" && circle.my_role === "owner" && <div className="mt-3 flex flex-wrap gap-2 border-t border-gray-100 pt-3"><button type="button" disabled={busy} onClick={() => startEditCircle(circle)} className="rounded-full border px-3 py-1.5 text-[10px] font-semibold text-gray-700">{t("edit")}</button><button type="button" disabled={busy} onClick={() => void archiveCircle(circle)} className="rounded-full border border-rose-200 px-3 py-1.5 text-[10px] font-semibold text-rose-700">{t("archive")}</button></div>}
+            {editingCircleId === circle.id && <form onSubmit={(e) => { e.preventDefault(); void saveCircle(circle); }} className="mt-3 grid gap-2 rounded-xl border border-gray-200 p-3"><h4 className="text-xs font-bold text-gray-700">{t("editCircleTitle")}</h4><input required minLength={2} maxLength={80} value={circleDraft.name} onChange={(e) => setCircleDraft({ ...circleDraft, name: e.target.value })} className="rounded-xl border px-3 py-2 text-xs" /><input required minLength={2} maxLength={40} value={circleDraft.topic} onChange={(e) => setCircleDraft({ ...circleDraft, topic: e.target.value })} className="rounded-xl border px-3 py-2 text-xs" /><textarea maxLength={2000} value={circleDraft.description} onChange={(e) => setCircleDraft({ ...circleDraft, description: e.target.value })} className="min-h-16 rounded-xl border px-3 py-2 text-xs" /><div className="flex flex-wrap items-center gap-2"><select value={circleDraft.visibility} onChange={(e) => setCircleDraft({ ...circleDraft, visibility: e.target.value })} className="rounded-xl border px-3 py-2 text-xs"><option value="public">{t("visibilityPublic")}</option><option value="private">{t("visibilityPrivate")}</option></select><input type="number" min={2} max={5000} value={circleDraft.memberLimit} onChange={(e) => setCircleDraft({ ...circleDraft, memberLimit: Number(e.target.value) })} aria-label={t("capacity")} className="w-20 rounded-xl border px-3 py-2 text-xs" /><button type="submit" disabled={busy} className="rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50">{t("saveChanges")}</button><button type="button" onClick={() => setEditingCircleId(null)} className="rounded-full border px-3 py-2 text-[10px] font-semibold">{tc("close")}</button></div></form>}
           </article>)}</div>
         </section>
 
@@ -346,7 +404,7 @@ export default function EventsHub() {
                       {event.description && <p className="mt-2 whitespace-pre-wrap text-sm text-gray-600">{event.description}</p>}
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-600"><span className="inline-flex items-center gap-1"><CalendarDays size={14} />{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(event.starts_at))}</span><span className="inline-flex items-center gap-1"><Users size={14} />{t("going", { count: event.going_count, capacity: event.capacity })}</span>{event.venue_label && <span className="inline-flex items-center gap-1"><MapPin size={14} />{event.venue_label}</span>}</div>
                     </div>
-                    <div className="flex shrink-0 flex-col gap-2"><button disabled={busy || (joined && event.my_rsvp === "checked_in")} onClick={() => void rsvp(event)} className={`min-h-10 rounded-full px-4 text-xs font-bold ${joined ? "border border-gray-200 text-gray-600" : "bg-primary text-white"}`}>{event.my_rsvp === "waitlisted" ? t("leaveWaitlist") : event.my_rsvp === "checked_in" ? t("checkedIn") : joined ? t("cancelRsvp") : t("rsvp")}</button><button onClick={() => downloadCalendar(event, { fallback: t("calendarFallback"), online: t("online"), reminder: t("calendarReminder") })} className="min-h-10 rounded-full border px-3 text-xs font-semibold">{t("addCalendar")}</button></div>
+                    <div className="flex shrink-0 flex-col gap-2"><button disabled={busy || (joined && event.my_rsvp === "checked_in")} onClick={() => void rsvp(event)} className={`min-h-10 rounded-full px-4 text-xs font-bold ${joined ? "border border-gray-200 text-gray-600" : "bg-primary text-white"}`}>{event.my_rsvp === "waitlisted" ? t("leaveWaitlist") : event.my_rsvp === "checked_in" ? t("checkedIn") : joined ? t("cancelRsvp") : t("rsvp")}</button>{event.my_rsvp === "waitlisted" && typeof event.my_waitlist_position === "number" && <span className="text-center text-[10px] font-semibold text-amber-700">{t("waitlistPosition", { position: event.my_waitlist_position })}</span>}<button onClick={() => downloadCalendar(event, { fallback: t("calendarFallback"), online: t("online"), reminder: t("calendarReminder") })} className="min-h-10 rounded-full border px-3 text-xs font-semibold">{t("addCalendar")}</button></div>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {event.venue_url && <a href={event.venue_url} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-gray-50 px-3 text-xs font-semibold"><Compass size={14} />{t("viewMap")}</a>}
@@ -359,6 +417,8 @@ export default function EventsHub() {
                     {event.speed_session_id && joined && !speed[event.speed_session_id] && ["scheduled", "lobby"].includes(event.speed_session_status || "") && <button onClick={() => void joinSpeed(event)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-white"><Video size={14} />{t("joinSpeed")}</button>}
                     {event.speed_session_id && event.host_uid === uid && speed[event.speed_session_id]?.session.status !== "active" && <button onClick={() => void startSpeed(event.speed_session_id!)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-white"><Video size={14} />{t("startRounds")}</button>}
                   </div>
+                  {event.host_uid === uid && <div className="mt-3 flex flex-wrap gap-2 border-t border-gray-100 pt-3"><button type="button" disabled={busy} onClick={() => startEditEvent(event)} className="rounded-full border px-3 py-1.5 text-[10px] font-semibold text-gray-700">{t("edit")}</button><button type="button" disabled={busy} onClick={() => void cancelEvent(event)} className="rounded-full border border-rose-200 px-3 py-1.5 text-[10px] font-semibold text-rose-700">{t("cancelEvent")}</button></div>}
+                  {editingEventId === event.id && <form onSubmit={(e) => { e.preventDefault(); void saveEvent(event); }} className="mt-3 grid gap-2 rounded-xl border border-gray-200 p-3 sm:grid-cols-2"><h4 className="text-xs font-bold text-gray-700 sm:col-span-2">{t("editEventTitle")}</h4><input required minLength={3} maxLength={120} value={eventDraft.title} onChange={(e) => setEventDraft({ ...eventDraft, title: e.target.value })} className="rounded-xl border px-3 py-2 text-xs sm:col-span-2" /><label className="text-[10px] font-semibold text-gray-600">{t("starts")}<input type="datetime-local" required value={eventDraft.startsAt} onChange={(e) => setEventDraft({ ...eventDraft, startsAt: e.target.value })} className="mt-1 block w-full rounded-xl border px-3 py-2 text-xs text-gray-900" /></label><label className="text-[10px] font-semibold text-gray-600">{t("ends")}<input type="datetime-local" required value={eventDraft.endsAt} onChange={(e) => setEventDraft({ ...eventDraft, endsAt: e.target.value })} className="mt-1 block w-full rounded-xl border px-3 py-2 text-xs text-gray-900" /></label><input maxLength={200} placeholder={t("venue")} value={eventDraft.venueLabel} onChange={(e) => setEventDraft({ ...eventDraft, venueLabel: e.target.value })} className="rounded-xl border px-3 py-2 text-xs sm:col-span-2" /><input type="url" placeholder={t("mapsLink")} value={eventDraft.venueUrl} onChange={(e) => setEventDraft({ ...eventDraft, venueUrl: e.target.value })} className="rounded-xl border px-3 py-2 text-xs" /><input type="url" placeholder={t("ticketLink")} value={eventDraft.ticketUrl} onChange={(e) => setEventDraft({ ...eventDraft, ticketUrl: e.target.value })} className="rounded-xl border px-3 py-2 text-xs" /><input type="number" min={2} max={5000} value={eventDraft.capacity} onChange={(e) => setEventDraft({ ...eventDraft, capacity: Number(e.target.value) })} aria-label={t("capacity")} className="rounded-xl border px-3 py-2 text-xs" /><div className="flex gap-2 sm:col-span-2"><button type="submit" disabled={busy} className="rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50">{t("saveChanges")}</button><button type="button" onClick={() => setEditingEventId(null)} className="rounded-full border px-3 py-2 text-[10px] font-semibold">{tc("close")}</button></div></form>}
                   {event.speed_session_id && speed[event.speed_session_id] && <div className="mt-4 rounded-2xl border border-primary/15 bg-primary/5 p-3">
                     <div className="flex items-center justify-between gap-2"><p className="text-sm font-bold text-primary">{t("speedHeading", { status: speedStatusLabel(speed[event.speed_session_id].session.status) })}</p><span className="text-[10px] text-primary-muted">{t("speedNote")}</span>{speed[event.speed_session_id].session.status !== "completed" && <button disabled={busy} onClick={() => void leaveSpeed(event.speed_session_id!)} className="rounded-full border border-primary/20 bg-white px-3 py-1.5 text-[10px] font-semibold text-primary disabled:opacity-50">{t("leaveLobby")}</button>}</div>
                     {myRound ? <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3"><div><p className="text-sm font-semibold">{t("roundLabel", { number: myRound.round_no, name: partnerName })}</p><p className="mt-1 text-xs text-gray-500">{roundActive ? t("endsIn", { seconds: Math.max(0, Math.ceil((Date.parse(myRound.ends_at) - now) / 1000)) }) : t("startsAt", { time: new Date(myRound.starts_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</p></div>{roundActive && <button onClick={() => setActiveCall({ matchId: myRound.call_match_id, uid: partnerUid, name: partnerName, image: partnerImage, incoming: uid.localeCompare(partnerUid) > 0 })} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-white"><Video size={14} className="mr-1 inline" />{t("joinVideoRound")}</button>}

@@ -1991,7 +1991,10 @@
     "statusWaiting": "等待支持",
     "statusResolved": "已解决",
     "statusClosed": "关闭",
-    "topic": "类别"
+    "topic": "类别",
+    "closeTicket": "关闭请求",
+    "closedNotice": "请求已关闭。",
+    "closeFailed": "无法关闭请求。"
   },
   "eventsHub": {
     "you": "你",
@@ -2126,7 +2129,19 @@
     "noCircles": "还没有社区圈子。围绕真正的共同兴趣开始一项活动。",
     "going": "参加：{count}/{capacity}",
     "roundPartner": "您的对话伙伴",
-    "startCircle": "建立社区圈子"
+    "startCircle": "建立社区圈子",
+    "edit": "编辑",
+    "archive": "归档圈子",
+    "archiveConfirm": "归档此圈子并取消其所有已发布活动？成员和参与者将收到通知。",
+    "archivedNotice": "圈子已归档。",
+    "cancelEvent": "取消活动",
+    "cancelEventConfirm": "取消此活动？参与者将收到通知，签到将停止。",
+    "eventCancelledNotice": "活动已取消。",
+    "editEventTitle": "编辑活动",
+    "editCircleTitle": "编辑圈子",
+    "saveChanges": "保存更改",
+    "waitlistPosition": "候补位置 #{position}",
+    "editFailed": "无法保存。请重试。"
   },
   "privacyCenter": {
     "signIn": "登录",
@@ -2171,7 +2186,20 @@
     "exportFailed": "无法准备您的数据导出。",
     "deviceFallback": "Meetzo 设备",
     "discoveryLabel": "在发现中显示我的个人资料",
-    "locationApproximate": "仅提供大概位置"
+    "locationApproximate": "仅提供大概位置",
+    "pushHeading": "推送注册",
+    "pushDesc": "此账号上可以接收通知的安装项。",
+    "pushEmpty": "暂无推送注册。",
+    "pushWeb": "Web Push",
+    "pushMobile": "移动应用（FCM）",
+    "pushLastSeen": "最近活跃 {date}",
+    "pushRemove": "移除",
+    "pushRemoved": "已移除注册。",
+    "pushTest": "发送测试通知",
+    "pushTestSent": "测试已发送到你的设备。",
+    "pushTestFailed": "无法发送测试通知。",
+    "eventsNotifs": "活动和社区",
+    "exportPartial": "数据仅部分导出。以下部分已达到记录上限：{sections}。"
   },
   "profileCoach": {
     "loadingProfile": "您的个人资料仍在加载中。稍后重新打开此页面。",

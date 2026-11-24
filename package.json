@@ -1,7 +1,7 @@
 {
   "name": "meetzo-monorepo",
   "private": true,
-  "version": "2.31.1",
+  "version": "2.31.2",
   "scripts": {
     "web:dev": "npm --prefix meetzo-web run dev",
     "web:build": "npm --prefix meetzo-web run build",
@@ -32,6 +32,7 @@
     "lint": "npm run web:lint && npm run mobile:lint",
     "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/auth-contract.cjs && node tools/chat-contract.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/redirect-audit.cjs && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/untranslated-copy.cjs --strict",
     "test:quota": "npm run server:build && node tools/quota-harness.mjs",
+    "test:ecosystem": "npm run server:build && node tools/ecosystem-harness.mjs",
     "ops:scan-bots": "cd meetzo-web && node scripts/scan-bots.mjs",
     "ops:cleanup-bots": "cd meetzo-web && node scripts/cleanup-bots.mjs",
     "ops:cleanup-storage": "node meetzo-web/scripts/cleanup-storage.mjs",
