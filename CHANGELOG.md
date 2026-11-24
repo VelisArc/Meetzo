@@ -4,6 +4,8 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 
 ## Unreleased
 
+- Fix the admin member drawer, directory and CSV to display the API's country field with the city formatter, preventing duplicate city/country labels and false bad-location warnings. The stored country remains the canonical country value.
+
 ## 2.31.2 — City/country clarity and ecosystem reliability (2026-11-24)
 
 - Expand account exports across chat, community, support, billing, referral, safety and privacy records; add collection limits and an export manifest, and exclude stored credentials from the profile export.

@@ -18,6 +18,7 @@ import { useConfirmAction } from "@/components/admin/confirm";
 import { UserDrawer } from "@/components/admin/UserDrawer";
 import { countries as ALL_COUNTRIES } from "@/lib/countries";
 import { getAdminUsers, updateAdminUser } from "@/lib/adminApi";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import type { UserProfile } from "@/types/profile";
 import {
   Avatar,
@@ -219,7 +220,7 @@ function UsersInner() {
     const header = ["uid", "name", "email", "plan", "verified", "moderation", "city", "country", "last_seen", "created"];
     const lines = rows.map((row) => [
       row.uid, row.fullName || "", row.email || "", row.planTier, row.verified, row.moderationStatus,
-      row.city || "", row.location || "", row.lastSeenAt || "", row.createdAt,
+      row.city || "", row.country || "", row.lastSeenAt || "", row.createdAt,
     ]);
     const csv = [header, ...lines]
       .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
@@ -296,12 +297,13 @@ function UsersInner() {
       label: "Location",
       width: "18%",
       render: (row) => {
-        const bad = !COUNTRY_SET.has(row.location || "");
-        const location = [row.city, bad ? null : row.location].filter(Boolean).join(", ");
+        const location = formatProfileLocation(row);
+        const hasLocation = Boolean(row.city || row.location);
+        const bad = hasLocation && !COUNTRY_SET.has(row.country || "");
         return (
           <div className="flex items-center gap-1.5">
             <span className="max-w-[170px] truncate text-[12px] text-primary-muted">{location || "—"}</span>
-            {bad && <Chip tone="warn" title={`"${row.location || "empty"}" is not a country — discovery filters skip this row`}>⚠ loc</Chip>}
+            {bad && <Chip tone="warn" title={`"${row.country || "empty"}" is not a country — discovery filters skip this row`}>⚠ loc</Chip>}
           </div>
         );
       },

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Ban, Check, CheckCircle2, X } from "lucide-react";
 import { getAdminUserDetail, updateAdminUser } from "@/lib/adminApi";
 import type { AdminUserDetail } from "@/lib/database";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import { genderLabels, lookingForLabels } from "@/types/profile";
 import {
   Chip,
@@ -211,7 +212,7 @@ export function UserDrawer({
                     : null
                 }
               />
-              <Field label="Location" value={[profile.city, profile.location].filter(Boolean).join(", ")} />
+              <Field label="Location" value={formatProfileLocation(profile)} />
               <Field label="Occupation" value={profile.occupation} />
               <Field label="Education" value={profile.education} />
               <Field label="Height" value={profile.height != null ? `${profile.height} cm` : null} />
