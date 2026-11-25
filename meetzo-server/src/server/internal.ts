@@ -1273,6 +1273,23 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM user_inclusive_language_feedback WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM accessibility_training_records WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM query_performance_logs WHERE uid = ?").bind(uid),
+    // Keep the internal purge in lockstep with member deletion. Meetup child
+    // rows go before proposals; published venue suggestions are retained but
+    // no longer point to the deleted creator. Notifications to other members
+    // remain, while the deleted account is removed as an actor.
+    db.prepare("DELETE FROM meetup_proposal_reminders WHERE uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(uid, uid, uid),
+    db.prepare("DELETE FROM meetup_feedback WHERE uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(uid, uid, uid),
+    db.prepare("DELETE FROM meetup_proposal_revisions WHERE actor_uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(uid, uid, uid),
+    db.prepare("DELETE FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM meetup_availability WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM meetup_venue_favorites WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM meetup_calendar_tokens WHERE uid = ?").bind(uid),
+    db.prepare("UPDATE meetup_venues SET created_by_uid = ? WHERE created_by_uid = ? AND status = 'published'").bind(erasedUid, uid),
+    db.prepare("DELETE FROM meetup_venues WHERE created_by_uid = ?").bind(uid),
+    db.prepare("DELETE FROM notifications WHERE uid = ?").bind(uid),
+    db.prepare("UPDATE notifications SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, uid),
+    db.prepare("DELETE FROM notification_preferences WHERE uid = ?").bind(uid),
+    db.prepare("UPDATE notification_broadcasts SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, uid),
     db.prepare("UPDATE feature_flags SET owner_uid = ? WHERE owner_uid = ?").bind(erasedUid, uid),
     db.prepare("UPDATE circles SET owner_uid = ? WHERE owner_uid = ?").bind(erasedUid, uid),
     db.prepare("UPDATE community_events SET host_uid = ? WHERE host_uid = ?").bind(erasedUid, uid),

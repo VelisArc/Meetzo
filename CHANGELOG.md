@@ -2,6 +2,10 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.31.6 — Internal deletion parity (2026-11-25)
+
+- Bring the internal account purge in line with member-requested deletion for meetup proposals, reminders, feedback, calendars, venue favorites, notifications and notification preferences; anonymize actors in retained public records.
+
 ## 2.31.5 — Web and mobile ecosystem expansion (2026-11-25)
 
 - Add integrated meetup planning on web and mobile with availability overlap, venue search and favorites, private feedback, calendar feeds, reminder/expiry workers, and conflict-safe plan transitions.
