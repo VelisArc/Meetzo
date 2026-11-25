@@ -13,6 +13,16 @@ import { startDateSafetyReminders, stopDateSafetyReminders } from "./server/date
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes, handlePhotoServe } from "./server/api.js";
 import { registerEcosystemRoutes } from "./server/ecosystem.js";
+import { registerAccessibilityRoutes } from "./server/accessibility.js";
+import { registerAdminAnalyticsRoutes } from "./server/adminAnalytics.js";
+import { registerAdvancedChatRoutes } from "./server/advancedChat.js";
+import { registerAdvancedMatchingRoutes } from "./server/advancedMatching.js";
+import { registerAIFeaturesRoutes } from "./server/aiFeatures.js";
+import { registerApiIntegrationsRoutes } from "./server/apiIntegrations.js";
+import { registerGamificationRoutes } from "./server/gamification.js";
+import { registerPerformanceRoutes } from "./server/performance.js";
+import { registerSafetyEnhancementsRoutes } from "./server/safetyEnhancements.js";
+import { registerVideoProfilesRoutes } from "./server/videoProfiles.js";
 import { startEcosystemWorkers, stopEcosystemWorkers } from "./server/ecosystemWorkers.js";
 import { registerBillingRoutes } from "./server/billing.js";
 import { registerPushRoutes } from "./server/push.js";
@@ -252,6 +262,20 @@ registerBillingRoutes(app);
 registerPushRoutes(app);
 registerTelegramRoutes(app);
 registerCallRoutes(app);
+// These routes were implemented but never mounted, so clients received 404s
+// despite the handlers and migrations being present. Register feature routes
+// before the generic ecosystem and API handlers to keep their specific paths
+// reachable.
+registerAccessibilityRoutes(app);
+registerAdminAnalyticsRoutes(app);
+registerAdvancedChatRoutes(app);
+registerAdvancedMatchingRoutes(app);
+registerAIFeaturesRoutes(app);
+registerApiIntegrationsRoutes(app);
+registerGamificationRoutes(app);
+registerPerformanceRoutes(app);
+registerSafetyEnhancementsRoutes(app);
+registerVideoProfilesRoutes(app);
 // Ecosystem routes register before the generic API action routes: Hono matches
 // the first pattern that fits, so the specific
 // /api/safety/date-plans/:id/share-contact route must precede the generic
@@ -434,7 +458,6 @@ process.on("SIGINT", async () => {
   httpServer.close();
   await stopMaintenance();
   stopDateSafetyReminders();
-  stopEcosystemWorkers();
   stopEcosystemWorkers();
   closeDB();
   process.exit(0);

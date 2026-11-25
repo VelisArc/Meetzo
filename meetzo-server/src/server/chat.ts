@@ -279,9 +279,10 @@ async function resolveTtlMs(uid: string): Promise<number | null> {
 /** Durable scheduled sends use the same access, plaintext persistence,
  * idempotency, preview, realtime delivery, and push path as a live composer. */
 export async function deliverScheduledMessage(input: {
-  matchId: string; senderUid: string; recipientUid: string; messageId: string; content: string;
+  matchId: string; senderUid: string; recipientUid: string; messageId: string; content: string; replyTo?: string | null;
 }): Promise<"delivered" | "retry" | "rejected"> {
   const { matchId, senderUid, recipientUid, messageId, content } = input;
+  const replyTo = input.replyTo ?? null;
   if (!MESSAGE_ID_RE.test(messageId) || !content || content.length > MAX_MESSAGE_CONTENT) return "rejected";
   if (!(await hasMatchAccess(matchId, senderUid, recipientUid))) return "rejected";
   try {
@@ -291,7 +292,7 @@ export async function deliverScheduledMessage(input: {
     const timestamp = nowIso();
     const ttlMs = await resolveTtlMs(senderUid);
     const message: ChatMessage = {
-      id: messageId, senderUid, content, replyTo: null, timestamp,
+      id: messageId, senderUid, content, replyTo, timestamp,
       expiresAt: ttlMs === null ? null : new Date(Date.now() + ttlMs).toISOString(),
       reactions: {}, read: false, readBy: [], edited: false, deletedBy: [],
     };
@@ -302,7 +303,7 @@ export async function deliverScheduledMessage(input: {
       const messages = await loadConversation(matchId);
       if (!messages.some((row) => row.id === messageId)) messages.push(message);
       await touchMatch(matchId, recipientUid, formatChatPreview(content));
-      const wire = { id: messageId, matchId, senderUid, content, replyTo: null, timestamp, read: false };
+      const wire = { id: messageId, matchId, senderUid, content, replyTo, timestamp, read: false };
       const sent = sendToUid(recipientUid, "new_message", wire);
       sendToUid(senderUid, "new_message", wire);
       if (sent === 0) await pushForUid(recipientUid, matchId, senderUid);

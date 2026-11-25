@@ -2,9 +2,13 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
-## Unreleased
+## 2.31.3 — Ecosystem reliability and safety (2026-11-25)
 
 - Fix the admin member drawer, directory and CSV to display the API's country field with the city formatter, preventing duplicate city/country labels and false bad-location warnings. The stored country remains the canonical country value.
+- Mount the AI, accessibility, analytics, advanced chat and matching, integrations, gamification, performance, safety and video profile API modules so their routes are available to clients.
+- Preserve reply targets when durable scheduled chat messages are delivered, including the persisted message and realtime event.
+- Repair and extend the ecosystem schema for the expanded safety, admin, analytics, integration, video and virtual gift APIs; all migrations remain ordered and transactional.
+- Return explicit unavailable responses when external providers or background workers are not configured, and restrict webhook delivery to pinned public HTTPS addresses.
 
 ## 2.31.2 — City/country clarity and ecosystem reliability (2026-11-24)
 
