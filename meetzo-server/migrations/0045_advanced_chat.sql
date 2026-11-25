@@ -151,24 +151,21 @@ CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
   match_id UNINDEXED,
   sender_uid UNINDEXED,
   content,
-  content_rowid=message_id,
   tokenize='porter unicode61'
 );
 
 -- Trigger to keep FTS in sync
 CREATE TRIGGER IF NOT EXISTS messages_ai AFTER INSERT ON messages BEGIN
-  INSERT INTO messages_fts(message_id, match_id, sender_uid, content)
-  VALUES (new.id, new.match_id, new.sender_uid, new.encrypted_content);
+  INSERT INTO messages_fts(rowid, message_id, match_id, sender_uid, content)
+  VALUES (new.rowid, new.id, new.match_id, new.sender_uid, new.encrypted_content);
 END;
 
 CREATE TRIGGER IF NOT EXISTS messages_ad AFTER DELETE ON messages BEGIN
-  INSERT INTO messages_fts(messages_fts, message_id, match_id, sender_uid, content)
-  VALUES ('delete', old.id, old.match_id, old.sender_uid, old.encrypted_content);
+  DELETE FROM messages_fts WHERE rowid = old.rowid;
 END;
 
 CREATE TRIGGER IF NOT EXISTS messages_au AFTER UPDATE ON messages BEGIN
-  INSERT INTO messages_fts(messages_fts, message_id, match_id, sender_uid, content)
-  VALUES ('delete', old.id, old.match_id, old.sender_uid, old.encrypted_content);
-  INSERT INTO messages_fts(message_id, match_id, sender_uid, content)
-  VALUES (new.id, new.match_id, new.sender_uid, new.encrypted_content);
+  DELETE FROM messages_fts WHERE rowid = old.rowid;
+  INSERT INTO messages_fts(rowid, message_id, match_id, sender_uid, content)
+  VALUES (new.rowid, new.id, new.match_id, new.sender_uid, new.encrypted_content);
 END;

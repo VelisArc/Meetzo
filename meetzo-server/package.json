@@ -1,6 +1,6 @@
 {
   "name": "meetzo-server",
-  "version": "2.31.3",
+  "version": "2.31.4",
   "private": true,
   "type": "module",
   "description": "Meetzo VM backend: REST API, realtime chat, billing, OTP and Telegram bridge on Node 22 + SQLite.",

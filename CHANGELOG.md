@@ -2,6 +2,11 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.31.4 — Data integrity and privacy cleanup (2026-11-25)
+
+- Fix the full-text search index to use SQLite integer rowids, repair existing FTS data during migration, and keep inserts, edits and deletions synchronized so SQLite integrity checks and database backups work.
+- Extend both member-requested and internal account deletion to remove data from the new AI, chat, video, safety, accessibility, analytics, integration, gamification and performance tables, including child records before their parent messages.
+
 ## 2.31.3 — Ecosystem reliability and safety (2026-11-25)
 
 - Fix the admin member drawer, directory and CSV to display the API's country field with the city formatter, preventing duplicate city/country labels and false bad-location warnings. The stored country remains the canonical country value.

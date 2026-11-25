@@ -179,6 +179,7 @@ jobs:
           npm run test:observe
           npm run test:google-token
           npm run test:payu
+          npm run test:account-deletion
 
       - name: Build
         run: npm run build
