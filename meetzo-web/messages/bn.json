@@ -1211,159 +1211,159 @@
       }
     ],
     "cookiesTitle": "Cookie Policy",
-    "cookiesIntro": "Meetzo uses cookies and similar technologies to keep the app secure, remember your preferences, and understand how the app is used. This Cookie Policy explains what cookies are, which ones we use, and how you can control them.",
+    "cookiesIntro": "Meetzo অ্যাপটিকে সুরক্ষিত রাখতে, আপনার পছন্দগুলি মনে রাখতে এবং অ্যাপটি কীভাবে ব্যবহার করা হয় তা বুঝতে কুকি এবং অনুরূপ প্রযুক্তি ব্যবহার করে। এই কুকি নীতি ব্যাখ্যা করে যে কুকি কী, আমরা কোন কুকি ব্যবহার করি এবং আপনি কীভাবে সেগুলি নিয়ন্ত্রণ করতে পারেন।",
     "cookiesSections": [
       {
         "id": "whatAreCookies",
-        "title": "1. What Are Cookies",
-        "content": "Cookies are small text files stored on your device when you visit a website or use an app. They allow the service to remember your actions and preferences over a period of time, so you do not have to re-enter them each time you return."
+        "title": "কুকি কী?",
+        "content": "কুকি হল ছোট টেক্সট ফাইল যা আপনি কোনও ওয়েবসাইট ভিজিট করলে বা কোনও অ্যাপ ব্যবহার করলে আপনার ডিভাইসে সংরক্ষিত হয়। এগুলি পরিষেবাটিকে একটি নির্দিষ্ট সময়ের জন্য আপনার কাজকর্ম এবং পছন্দগুলি মনে রাখতে সাহায্য করে, যাতে আপনাকে সেগুলি প্রতিবার ফিরে আসার সময় আবার লিখতে না হয়।"
       },
       {
         "id": "howWeUse",
-        "title": "2. How We Use Cookies",
-        "content": "We use cookies and local storage for:\n• Essential functions — keeping you signed in and protecting your account\n• Preferences — remembering language and display settings\n• Analytics — understanding how the app is used so we can improve it\n• Security — detecting abuse, fraud, and unauthorized access"
+        "title": "2. আমরা কীভাবে কুকি ব্যবহার করি",
+        "content": "আমরা নিম্নলিখিত উদ্দেশ্যে কুকি এবং লোকাল স্টোরেজ ব্যবহার করি:\n• অত্যাবশ্যকীয় ফাংশন — আপনাকে সাইন ইন রাখা এবং আপনার অ্যাকাউন্ট সুরক্ষিত রাখা\n• পছন্দগুলি — ভাষা এবং ডিসপ্লে সেটিংস মনে রাখা\n• অ্যানালিটিক্স — অ্যাপটি কীভাবে ব্যবহার করা হয় তা বোঝা যাতে আমরা এটি উন্নত করতে পারি\n• নিরাপত্তা — অপব্যবহার, প্রতারণা এবং অননুমোদিত অ্যাক্সেস শনাক্ত করা"
       },
       {
         "id": "types",
-        "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "title": "3. আমরা যে ধরনের কুকি ব্যবহার করি",
+        "content": "• অত্যাবশ্যক কুকি: অ্যাপটির কাজ করার জন্য প্রয়োজনীয়, যেমন প্রমাণীকরণ সেশন। এগুলি নিষ্ক্রিয় করা যাবে না।\n• পছন্দ সংক্রান্ত কুকি: আপনার সেটিংস এবং পছন্দগুলি মনে রাখে।\n• অ্যানালিটিক্স কুকি: ব্যবহারের ধরণগুলি পরিমাপ করতে আমাদের সাহায্য করে (সম্ভব হলে বেনামী করা হয়)।\n• আমরা বিজ্ঞাপন বা তৃতীয় পক্ষের ট্র্যাকিং কুকি ব্যবহার করি না।"
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
-        "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
+        "content": "আপনি আপনার ব্রাউজার বা ডিভাইসের সেটিংসের মাধ্যমে কুকি নিয়ন্ত্রণ করতে পারেন। বেশিরভাগ ব্রাউজার আপনাকে কুকি ব্লক করতে বা মুছে ফেলতে দেয়। অনুগ্রহ করে মনে রাখবেন যে অত্যাবশ্যক কুকিগুলিকে ব্লক করলে অ্যাপটি সঠিকভাবে কাজ করতে বাধা পেতে পারে এবং আপনাকে হয়ত আবার সাইন ইন করতে হতে পারে।"
       },
       {
         "id": "consent",
         "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
+        "content": "Meetzo ব্যবহার করার মাধ্যমে, আপনি এই নীতিতে বর্ণিত কুকি এবং স্থানীয় স্টোরেজ ব্যবহারের ক্ষেত্রে আমাদের সম্মতি প্রদান করছেন। আপনি যদি সম্মত না হন, তাহলে আপনি অ্যাপটি ব্যবহার করা বন্ধ করতে পারেন বা আপনার ব্রাউজারের সেটিংস পরিবর্তন করতে পারেন।"
       },
       {
         "id": "changes",
-        "title": "6. Changes to This Policy",
-        "content": "We may update this Cookie Policy from time to time. Material changes will be announced in the app. Continued use of Meetzo after changes take effect means you accept the updated policy."
+        "title": "6. এই নীতিতে পরিবর্তন",
+        "content": "আমরা সময়ে সময়ে এই কুকি নীতি আপডেট করতে পারি। গুরুত্বপূর্ণ পরিবর্তনগুলি অ্যাপে ঘোষণা করা হবে। পরিবর্তনগুলি কার্যকর হওয়ার পরে Meetzo-এর ক্রমাগত ব্যবহার মানে আপনি আপডেট করা নীতিটি গ্রহণ করেছেন।"
       },
       {
         "id": "contact",
         "title": "7. Contact Us",
-        "content": "Questions about cookies? Contact us at privacy@meetzo.online."
+        "content": "কুকিজ সম্পর্কে প্রশ্ন আছে? privacy@meetzo.online -এ আমাদের সাথে যোগাযোগ করুন।"
       }
     ],
     "guidelinesTitle": "Community Guidelines",
-    "guidelinesIntro": "Meetzo is a community built on respect, authenticity, and consent. These Community Guidelines explain what we expect from every member — and what happens when those expectations are not met.",
+    "guidelinesIntro": "Meetzo হল শ্রদ্ধা, সত্যবাদিতা এবং সম্মতির উপর প্রতিষ্ঠিত একটি কমিউনিটি। এই কমিউনিটি নির্দেশিকাগুলি ব্যাখ্যা করে যে আমরা প্রতিটি সদস্যের কাছ থেকে কী আশা করি — এবং যখন সেই প্রত্যাশাগুলি পূরণ হয় না তখন কী হয়।",
     "guidelinesSections": [
       {
         "id": "respect",
         "title": "1. Be Respectful",
-        "content": "Treat every member with kindness and respect. Harassment, hate speech, discrimination, and bullying are never allowed. Disagreement is fine; abuse is not."
+        "content": "প্রতিটি সদস্যের সাথে ভদ্রতা এবং শ্রদ্ধার সাথে আচরণ করুন। হয়রানি, বিদ্বেষমূলক কথাবার্তা, বৈষম্য এবং বুলিং কখনওই অনুমোদিত নয়। মতবিরোধ হওয়া ঠিক আছে; কিন্তু দুর্ব্যবহার করা ঠিক নয়।"
       },
       {
         "id": "authenticity",
         "title": "2. Be Authentic",
-        "content": "Use your real name, real photos, and accurate information. Do not impersonate others, create fake profiles, or misrepresent your age, identity, or intentions."
+        "content": "আপনার আসল নাম, আসল ছবি এবং সঠিক তথ্য ব্যবহার করুন। অন্যের ছদ্মবেশ ধারণ করবেন না, ভুয়ো প্রোফাইল তৈরি করবেন না বা আপনার বয়স, পরিচয় বা উদ্দেশ্য সম্পর্কে মিথ্যা তথ্য দেবেন না।"
       },
       {
         "id": "consent",
-        "title": "3. Consent & Boundaries",
-        "content": "Always obtain clear consent before sharing private information or photos, and respect the answer when someone says no. Do not pressure, threaten, or coerce other members."
+        "title": "3. সম্মতি ও সীমা",
+        "content": "ব্যক্তিগত তথ্য বা ছবি শেয়ার করার আগে সবসময় স্পষ্ট সম্মতি নিন এবং কেউ না বললে তার উত্তরকে সম্মান করুন। অন্যান্য সদস্যদের ওপর চাপ সৃষ্টি করবেন না, হুমকি দেবেন না বা জোর করবেন না।"
       },
       {
         "id": "noExplicit",
-        "title": "4. No Inappropriate Content",
-        "content": "Do not post sexually explicit content, nudity, or any content that exploits or harms others — especially minors. Meetzo has a zero-tolerance policy for any sexual content involving people under 18."
+        "title": "4. কোনও অনুপযুক্ত বিষয়বস্তু নয়",
+        "content": "যৌনভাবে স্পষ্ট বিষয়বস্তু, নগ্নতা বা এমন কোনও বিষয়বস্তু পোস্ট করবেন না যা অন্যদের — বিশেষ করে নাবালকদের — শোষণ করে বা তাদের ক্ষতি করে। 18 বছরের কম বয়সী ব্যক্তিদের জড়িত যে কোনও যৌন বিষয়বস্তুর ক্ষেত্রে Meetzo-এর শূন্য-সহিষ্ণুতা নীতি রয়েছে।"
       },
       {
         "id": "conduct",
-        "title": "5. No Spam or Scams",
-        "content": "Do not spam, advertise, solicit, or attempt to defraud other members. Financial requests, phishing links, and impersonation of staff are grounds for immediate removal."
+        "title": "5. কোনও স্প্যাম বা প্রতারণা নয়",
+        "content": "অন্যান্য সদস্যদের কাছে স্প্যাম করবেন না, বিজ্ঞাপন দেবেন না, অনুরোধ করবেন না বা প্রতারণার চেষ্টা করবেন না। আর্থিক অনুরোধ, ফিশিং লিঙ্ক এবং কর্মীদের ছদ্মবেশ ধারণ করা অবিলম্বে অপসারণের কারণ।"
       },
       {
         "id": "safety",
-        "title": "6. Report & Protect Yourself",
-        "content": "Meet the community safely: meet in public places, tell someone where you are going, and never send money to someone you have not met. If something feels wrong, stop and report."
+        "title": "৬. রিপোর্ট করুন এবং নিজেকে সুরক্ষিত রাখুন",
+        "content": "নিরাপদে কমিউনিটির সাথে দেখা করুন: জনবহুল জায়গায় দেখা করুন, আপনি কোথায় যাচ্ছেন তা কাউকে বলুন এবং এমন কাউকে কখনও টাকা পাঠাবেন না যাকে আপনি দেখেননি। যদি কোনও কিছু ঠিক মনে না হয়, তাহলে থেমে যান এবং রিপোর্ট করুন।"
       },
       {
         "id": "reporting",
         "title": "7. Reporting",
-        "content": "If you see a violation, report it using the in-app report feature or contact us at safety@meetzo.online. Reports are reviewed by real people."
+        "content": "আপনি যদি কোনও লঙ্ঘন দেখতে পান, তাহলে অ্যাপ-মধ্যস্থ রিপোর্ট ফিচার ব্যবহার করে তা রিপোর্ট করুন বা safety@meetzo.online ঠিকানায় আমাদের সাথে যোগাযোগ করুন। রিপোর্টগুলি বাস্তব মানুষ দ্বারা পর্যালোচনা করা হয়।"
       },
       {
         "id": "enforcement",
         "title": "8. Enforcement",
-        "content": "Violations may result in a warning, removal of content, temporary suspension, or permanent ban — depending on severity. We may escalate serious violations to law enforcement."
+        "content": "ভঙ্গের ক্ষেত্রে, তার তীব্রতার উপর নির্ভর করে, সতর্ক করা, কনটেন্ট সরিয়ে দেওয়া, সাময়িক সাসপেনশন বা স্থায়ীভাবে নিষিদ্ধ করা হতে পারে। আমরা গুরুতর লঙ্ঘনের ঘটনাগুলি আইন প্রয়োগকারী সংস্থার কাছে পাঠাতে পারি।"
       },
       {
         "id": "changes",
-        "title": "9. Changes to These Guidelines",
-        "content": "We may update these guidelines to keep our community safe. Continued use of Meetzo means you accept the latest version."
+        "title": "9. এই নির্দেশিকাগুলিতে পরিবর্তন",
+        "content": "আমাদের কমিউনিটিকে সুরক্ষিত রাখতে আমরা এই নির্দেশিকাগুলি আপডেট করতে পারি। Meetzo ব্যবহার চালিয়ে যাওয়া মানে আপনি এর সর্বশেষ সংস্করণটি গ্রহণ করছেন।"
       }
     ],
     "dataDeletionTitle": "Data Deletion Policy",
-    "dataDeletionIntro": "You are in control of your data. This policy explains how to permanently delete your Meetzo account and the data associated with it.",
+    "dataDeletionIntro": "আপনার ডেটার নিয়ন্ত্রণ আপনার হাতেই রয়েছে। এই নীতিটি কীভাবে আপনার Meetzo অ্যাকাউন্ট এবং এর সাথে সম্পর্কিত ডেটা স্থায়ীভাবে মুছে ফেলতে হয় তা ব্যাখ্যা করে।",
     "dataDeletionSections": [
       {
         "id": "whatWeStore",
-        "title": "1. What Data We Store",
-        "content": "We store the information you provide during sign-up and onboarding (name, age, photos, preferences), your profile information, swipes, matches, messages, and billing records where applicable."
+        "title": "1. আমরা কোন ডেটা সংরক্ষণ করি",
+        "content": "আমরা সাইন-আপ এবং অনবোর্ডিংয়ের সময় আপনার দেওয়া তথ্য (নাম, বয়স, ছবি, পছন্দ), আপনার প্রোফাইলের তথ্য, সোয়াইপ, ম্যাচ, মেসেজ এবং প্রযোজ্য ক্ষেত্রে বিলিং রেকর্ড সংরক্ষণ করি।"
       },
       {
         "id": "howToDelete",
-        "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "title": "2. কীভাবে আপনার অ্যাকাউন্ট মুছে ফেলবেন",
+        "content": "অ্যাকাউন্ট মুছে ফেলা অ্যাপের মধ্যে থেকে করা যায়:\n• প্রোফাইল খুলুন → সেটিংস → অ্যাকাউন্ট মুছে ফেলুন\n• মুছে ফেলা নিশ্চিত করুন\nআপনার প্রোফাইল, ফটো, সোয়াইপ, লাইক, ম্যাচ এবং মেসেজ স্থায়ীভাবে মুছে ফেলা হবে। এই অ্যাকশনটি পূর্বাবস্থায় ফিরানো যাবে না।"
       },
       {
         "id": "whatGetsDeleted",
-        "title": "3. What Gets Deleted",
-        "content": "Deletion removes your profile, photos, public key, swipes, likes, matches, messages, and reports. Other members will no longer see you in discovery."
+        "title": "3. কী কী মুছে ফেলা হয়",
+        "content": "মুছে ফেললে আপনার প্রোফাইল, ফটো, পাবলিক কী, সোয়াইপ, লাইক, ম্যাচ, মেসেজ এবং রিপোর্টগুলি মুছে যাবে। অন্যান্য সদস্যরা আর আপনাকে ডিসকভারিতে দেখতে পাবেন না।"
       },
       {
         "id": "retention",
         "title": "4. What Remains",
-        "content": "For legal, security, and billing purposes, we may retain limited records (such as payment transaction logs and fraud-prevention data) for the period required by applicable law. This data is not used for marketing."
+        "content": "আইনি, নিরাপত্তা এবং বিলিং উদ্দেশ্যে, আমরা প্রযোজ্য আইন দ্বারা নির্ধারিত সময়ের জন্য সীমিত রেকর্ড (যেমন পেমেন্ট লেনদেনের লগ এবং জালিয়াতি প্রতিরোধ সংক্রান্ত ডেটা) সংরক্ষণ করতে পারি। এই ডেটা মার্কেটিংয়ের জন্য ব্যবহার করা হয় না।"
       },
       {
         "id": "backups",
-        "title": "5. Backups & Processing Time",
+        "title": "5. ব্যাকআপ এবং প্রক্রিয়াকরণের সময়",
         "content": "আপনি নিশ্চিত করা মুহূর্তেই মুছে ফেলা শুরু হয়: প্রোফাইল, মিডিয়া ফাইল এবং যে সারিগুলো আপনার সম্পর্কে বলে, সেগুলো একই অনুরোধে সরিয়ে নেওয়া হয়, এবং এই কাজ ফেরানো যাবে না। ডেটাবেস ও ছবির ডিরেক্টরির ব্যাকআপ প্রতি রাতে চলে এবং সেগুলো একই সার্ভারে 14 দিন ধরে রাখা হয়, তাই মুছে যাওয়া অ্যাকাউন্ট সেই সময়ের মধ্যে শেষ ব্যাকআপ থেকেও মুছে যায়। পরিচয় প্রদানকারীর কাছে থাকা সাইন-ইন রেকর্ডটি আমাদের ডেটাবেস থেকে আলাদা, এবং সার্ভারে মালিকবিহীন অ্যাকাউন্টগুলো পরিষ্কার করার সময় সেটিও সরিয়ে নেওয়া হয়।"
       },
       {
         "id": "contact",
         "title": "6. Contact Us",
-        "content": "If you cannot delete your account in-app or need help, contact us at privacy@meetzo.online and we will assist within 30 days."
+        "content": "আপনি যদি অ্যাপের মধ্যে থেকে আপনার অ্যাকাউন্ট মুছে ফেলতে না পারেন বা সাহায্যের প্রয়োজন হয়, তাহলে privacy@meetzo.online -এ আমাদের সাথে যোগাযোগ করুন এবং আমরা ৩০ দিনের মধ্যে সহায়তা করব।"
       }
     ],
     "refundTitle": "Refund Policy",
-    "refundIntro": "Meetzo offers free and premium features. This Refund Policy explains when you may be eligible for a refund on premium purchases.",
+    "refundIntro": "Meetzo বিনামূল্যে এবং প্রিমিয়াম ফিচার অফার করে। এই রিফান্ড নীতিটি ব্যাখ্যা করে যে কখন আপনি প্রিমিয়াম কেনাকাটার জন্য রিফান্ডের যোগ্য হতে পারেন।",
     "refundSections": [
       {
         "id": "eligibility",
         "title": "1. Eligibility",
-        "content": "You may request a refund within 14 days of purchase if:\n• You did not receive the premium features you paid for\n• The purchase was made in error or unauthorized\n• A technical issue prevented the service from working"
+        "content": "আপনি ক্রয়ের ১৪ দিনের মধ্যে রিফান্ড চাইতে পারেন যদি:\n• আপনি যে প্রিমিয়াম ফিচারের জন্য অর্থ প্রদান করেছেন তা পাননি\n• ক্রয়টি ভুলবশত বা অননুমোদিতভাবে করা হয়েছিল\n• একটি প্রযুক্তিগত সমস্যা পরিষেবাকে কাজ করা থেকে বাধা দিয়েছে"
       },
       {
         "id": "howToRequest",
-        "title": "2. How to Request a Refund",
-        "content": "Contact our support team at support@meetzo.online with:\n• Your account email\n• The order/transaction ID\n• The date of purchase\n• A short explanation\nWe respond to refund requests within 7 business days."
+        "title": "রিফান্ডের জন্য কীভাবে অনুরোধ করবেন",
+        "content": "আমাদের সাপোর্ট টিমের সাথে support@meetzo.online ঠিকানায় যোগাযোগ করুন এবং নিম্নলিখিত তথ্যগুলি জানান:\n• আপনার অ্যাকাউন্টের ইমেল\n• অর্ডার/লেনদেন আইডি\n• ক্রয়ের তারিখ\n• একটি সংক্ষিপ্ত ব্যাখ্যা\nআমরা 7 কার্যদিবসের মধ্যে রিফান্ড সংক্রান্ত অনুরোধের উত্তর দিয়ে থাকি।"
       },
       {
         "id": "processing",
         "title": "3. Processing Time",
-        "content": "Approved refunds are returned to the original payment method. Depending on your bank or payment provider, the refund may take 5–10 business days to appear."
+        "content": "অনুমোদিত রিফান্ড মূল পেমেন্ট পদ্ধতিতে ফেরত দেওয়া হয়। আপনার ব্যাঙ্ক বা পেমেন্ট প্রদানকারীর উপর নির্ভর করে, রিফান্ডটি দেখতে পাওয়া পর্যন্ত ৫-১০টি কার্যদিবস সময় লাগতে পারে।"
       },
       {
         "id": "nonRefundable",
         "title": "4. Non-Refundable Cases",
-        "content": "Refunds are not granted for:\n• Purchases made more than 14 days ago\n• Accounts banned for violating our Terms or Community Guidelines\n• Features already fully consumed (e.g., boost periods that have ended)"
+        "content": "নিম্নলিখিত ক্ষেত্রে রিফান্ড দেওয়া হয় না:\n• ১৪ দিনের বেশি আগে করা কেনাকাটা\n• আমাদের শর্তাবলী বা কমিউনিটি নির্দেশিকা লঙ্ঘনের জন্য নিষিদ্ধ করা অ্যাকাউন্টগুলি\n• যেসব ফিচার ইতিমধ্যেই সম্পূর্ণভাবে ব্যবহার করা হয়ে গেছে (যেমন, বুস্টের সময়কাল শেষ হয়ে যাওয়া)"
       },
       {
         "id": "changes",
-        "title": "5. Changes to This Policy",
-        "content": "We may update this Refund Policy from time to time. The version in effect at the time of your purchase applies."
+        "title": "5. এই নীতিতে পরিবর্তন",
+        "content": "আমরা সময়ে সময়ে এই রিফান্ড নীতি আপডেট করতে পারি। আপনার ক্রয়ের সময় যে ভার্সনটি কার্যকর ছিল সেটিই প্রযোজ্য হবে।"
       },
       {
         "id": "contact",
         "title": "6. Contact Us",
-        "content": "For refund or billing questions: support@meetzo.online."
+        "content": "রিফান্ড বা বিলিং সংক্রান্ত প্রশ্নের জন্য: support@meetzo.online।"
       }
     ],
     "cookies": "কুকিজ",
@@ -1650,7 +1650,8 @@
     "quietHoursSave": "সময় সংরক্ষণ",
     "quietHoursInvalid": "শুরু ও শেষের জন্য আলাদা সময় বেছে নিন।",
     "myPurchases": "আমার কেনাকাটা",
-    "myPurchasesDesc": "প্ল্যান, প্যাক ও রিফান্ড"
+    "myPurchasesDesc": "প্ল্যান, প্যাক ও রিফান্ড",
+    "rewardsHub": "পুরস্কার"
   },
   "error": {
     "title": "কিছু একটা ভুল হয়েছে",
@@ -2251,5 +2252,245 @@
     "accept": "আমন্ত্রণ গ্রহণ করুন",
     "expired": "এই আমন্ত্রণটি আর উপলব্ধ নেই।",
     "error": "আমন্ত্রণ গ্রহণ করা যায়নি।"
+  },
+  "gamification": {
+    "title": "পুরস্কার",
+    "subtitle": "আপনার অগ্রগতি ও পুরস্কার",
+    "level": "স্তর",
+    "xp": "XP",
+    "nextLevel": "পরের স্তরে যেতে {xp} XP",
+    "coins": "কয়েন",
+    "gems": "জেম",
+    "dailyBonus": "দৈনিক বোনাস",
+    "dailyBonusBody": "আপনার দৈনিক বোনাস ধারা: {streak} দিন",
+    "claimBonus": "বোনাস নিন",
+    "bonusClaimed": "আজকের বোনাস নেওয়া হয়েছে",
+    "bonusSuccess": "দৈনিক কয়েন আপনার ওয়ালেটে যোগ হয়েছে।",
+    "challenges": "চ্যালেঞ্জ",
+    "challengeProgress": "{target}-এর মধ্যে {progress}",
+    "claimReward": "পুরস্কার নিন",
+    "claimed": "নেওয়া হয়েছে",
+    "challengeSuccess": "চ্যালেঞ্জের পুরস্কার নেওয়া হয়েছে।",
+    "challengeLike": "তিনজনকে লাইক দিন",
+    "challengeMessage": "আপনার ম্যাচকে তিনটি বার্তা পাঠান",
+    "challengeEvent": "Meetzo ইভেন্টে চেক-ইন করুন",
+    "streaks": "কার্যকলাপের ধারা",
+    "swipes": "লাইক",
+    "chats": "বার্তা",
+    "matches": "ম্যাচ",
+    "events": "ইভেন্ট",
+    "days": "দিন",
+    "achievements": "অর্জন",
+    "earnedCount": "{total}-এর মধ্যে {earned} অর্জিত",
+    "earned": "অর্জিত",
+    "achievementFirstLike": "প্রথম স্পার্ক",
+    "achievementFirstMessage": "শুভেচ্ছা জানান",
+    "achievementFirstMatch": "পারস্পরিক স্পার্ক",
+    "achievementFirstEvent": "ইভেন্টে উপস্থিত",
+    "leaderboard": "কমিউনিটি লিডারবোর্ড",
+    "yourRank": "আপনার স্থান: {rank}",
+    "noChallenges": "এখন কোনো সক্রিয় চ্যালেঞ্জ নেই।",
+    "noAchievements": "আপনার অর্জন এখানে দেখা যাবে।",
+    "noLeaderboard": "লিডারবোর্ড এখানে দেখা যাবে।",
+    "loadFailed": "আপনার অগ্রগতি লোড করা যায়নি।",
+    "actionFailed": "কাজটি সম্পন্ন করা যায়নি।",
+    "season": "সিজন",
+    "tier": "স্তর {tier}",
+    "giftInventory": "উপহারের সংগ্রহ",
+    "coinsShort": "কয়েন",
+    "shop": "পুরস্কারের দোকান",
+    "shopDescription": "অর্জিত কয়েন দিয়ে প্রোফাইল বুস্ট করুন।",
+    "boostTwoHours": "২ ঘণ্টার প্রোফাইল বুস্ট",
+    "boostTwoHoursDescription": "দুই ঘণ্টার জন্য আবিষ্কারে আপনার প্রোফাইলকে উপরে দেখান।",
+    "boostSixHours": "৬ ঘণ্টার প্রোফাইল বুস্ট",
+    "boostSixHoursDescription": "ছয় ঘণ্টার জন্য আবিষ্কারে আপনার প্রোফাইলকে উপরে দেখান।",
+    "purchaseSuccess": "বুস্ট চালু হয়েছে। কয়েন খরচ হয়েছে।",
+    "allTime": "সর্বকাল",
+    "weekly": "এই সপ্তাহ",
+    "monthly": "এই মাস",
+    "walletHistory": "ওয়ালেট কার্যকলাপ",
+    "badgeTitle": "প্রোফাইল ব্যাজ",
+    "badgeDescription": "প্রোফাইলে দেখানোর জন্য অর্জিত সর্বোচ্চ ছয়টি ব্যাজ বেছে নিন।",
+    "badgesSaved": "প্রোফাইল ব্যাজ সংরক্ষিত হয়েছে।",
+    "rewardClaimed": "পুরস্কার সংগ্রহ করা হয়েছে।",
+    "seasonPass": "প্রিমিয়াম সিজন পাস",
+    "seasonPassPrice": "{price} জেমে প্রিমিয়াম সিজন পুরস্কার আনলক করুন।",
+    "buyPass": "পাস কিনুন",
+    "passOwned": "পাস সক্রিয়"
+  },
+  "accessibilityCenter": {
+    "eyebrow": "অ্যাক্সেসিবিলিটি",
+    "title": "অ্যাক্সেসিবিলিটি সেটিংস",
+    "intro": "ডিসপ্লে, গতি ও পড়ার পছন্দ অ্যাকাউন্টে সংরক্ষণ হয়ে ওয়েব ও মোবাইলে প্রয়োগ হবে।",
+    "presets": "দ্রুত প্রিসেট",
+    "presetDescription": "একটি প্রিসেট প্রয়োগ করে নিচের সেটিং বদলান।",
+    "presetHighContrast": "উচ্চ কনট্রাস্ট",
+    "presetMotionComfort": "গতি কমান",
+    "presetReadingMode": "পড়ার মোড",
+    "visualComfort": "ডিসপ্লে ও পড়া",
+    "highContrast": "উচ্চ কনট্রাস্ট",
+    "reducedMotion": "গতি কমান",
+    "reducedTransparency": "স্বচ্ছতা কমান",
+    "readingMode": "পড়ার মোড",
+    "textSize": "লেখার আকার",
+    "focusIndicator": "ফোকাস নির্দেশক",
+    "focusDefault": "সাধারণ",
+    "focusThick": "মোটা",
+    "changesSavedAutomatically": "পরিবর্তন স্বয়ংক্রিয়ভাবে Meetzo অ্যাকাউন্টে সংরক্ষিত হয়।",
+    "saved": "সেটিংস সংরক্ষিত হয়েছে।",
+    "saveFailed": "এই সেটিং সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+    "presetApplied": "অ্যাক্সেসিবিলিটি প্রিসেট প্রয়োগ হয়েছে।",
+    "presetFailed": "এই প্রিসেট প্রয়োগ করা যায়নি। আবার চেষ্টা করুন।",
+    "nativeAssistiveTechnology": "এই সেটিংস আপনার ডিভাইসের স্ক্রিন রিডার, সুইচ অ্যাক্সেস ও ভয়েস কন্ট্রোলের সঙ্গে কাজ করে।",
+    "loadFailed": "অ্যাক্সেসিবিলিটি সেটিং লোড করা যায়নি। আবার চেষ্টা করুন।"
+  },
+  "notificationsCenter": {
+    "title": "বিজ্ঞপ্তি",
+    "intro": "আপডেট, সতর্কতা ও পাওয়ার পছন্দ এক জায়গায় দেখুন।",
+    "inbox": "ইনবক্স",
+    "preferences": "পছন্দ",
+    "loadFailed": "বিজ্ঞপ্তি লোড করা যায়নি। আবার চেষ্টা করুন।",
+    "empty": "সব আপডেট দেখা হয়েছে।",
+    "categoryFilter": "বিভাগ",
+    "allCategories": "সব বিভাগ",
+    "unreadOnly": "শুধু অপঠিত",
+    "markAllRead": "সব পড়া হয়েছে হিসেবে চিহ্নিত করুন",
+    "markRead": "পড়া হয়েছে হিসেবে চিহ্নিত করুন",
+    "archive": "আর্কাইভ",
+    "delete": "মুছুন",
+    "loadMore": "আরও লোড করুন",
+    "updated": "পরিবর্তন সংরক্ষিত হয়েছে।",
+    "actionFailed": "কাজটি ব্যর্থ হয়েছে। আবার চেষ্টা করুন।",
+    "channelPreferences": "পাওয়ার পছন্দ",
+    "lockedCategories": "নিরাপত্তা ও বিলিং বিজ্ঞপ্তি সবসময় চালু থাকে।",
+    "channelInApp": "অ্যাপে",
+    "channelPush": "পুশ",
+    "channelEmail": "ইমেল",
+    "required": "আবশ্যক",
+    "digest": "ইমেল সারাংশ",
+    "digestOff": "বন্ধ",
+    "digestDaily": "দৈনিক",
+    "digestWeekly": "সাপ্তাহিক",
+    "markedAll": "সব পড়া হয়েছে হিসেবে চিহ্নিত করুন",
+    "showArchived": "আর্কাইভ দেখান"
+  },
+  "meetupHub": {
+    "eyebrow": "মিটআপ",
+    "title": "মিটআপের ধারণা",
+    "venuesTab": "জায়গা",
+    "proposalsTab": "আপনার প্রস্তাব",
+    "searchPlaceholder": "জায়গা খুঁজুন",
+    "cityPlaceholder": "শহর",
+    "allCategories": "সব ধরন",
+    "loading": "লোড হচ্ছে…",
+    "emptyVenues": "কোনো জায়গা নেই",
+    "emptyProposals": "কোনো প্রস্তাব নেই",
+    "upcoming": "আসন্ন",
+    "pending": "মুলতুবি",
+    "history": "ইতিহাস",
+    "all": "সব",
+    "with": "সাথে",
+    "verified": "যাচাইকৃত",
+    "mapsLink": "মানচিত্র",
+    "save": "সংরক্ষণ",
+    "saved": "সংরক্ষিত",
+    "error": "লোড করা যায়নি। আবার চেষ্টা করুন।",
+    "planned": "পরিকল্পিত",
+    "accepted": "গৃহীত",
+    "declined": "প্রত্যাখ্যাত",
+    "cancelled": "বাতিল",
+    "completed": "সম্পন্ন",
+    "expired": "মেয়াদ শেষ",
+    "no_show": "উপস্থিত নন"
+  },
+  "meetupConcierge": {
+    "eyebrow": "মিটআপ",
+    "title": "মিটআপের ধারণা",
+    "intro": "একটি পরিকল্পনা তৈরি করে বিশ্বস্ত কারও সঙ্গে শেয়ার করুন।",
+    "plans": "আপনার প্রস্তাব",
+    "venues": "জায়গা",
+    "availability": "Availability",
+    "calendar": "Calendar",
+    "loadFailed": "লোড করা যায়নি। আবার চেষ্টা করুন।",
+    "actionFailed": "সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+    "chooseVenue": "Use this place",
+    "counterTitle": "ভিন্ন পরিকল্পনার প্রস্তাব দিন",
+    "chooseMatch": "আপনার ম্যাচগুলোর একটি বেছে নিন",
+    "noMatches": "এখনো কোনো ম্যাচ নেই",
+    "openMatches": "ম্যাচ",
+    "match": "সাথে",
+    "suggestedTimes": "{name}-এর জন্য উপযোগী সময়",
+    "availabilityHint": "দুজনের জন্য উপযোগী সময় খুঁজতে আপনার সাপ্তাহিক সময় যোগ করুন।",
+    "dateTime": "তারিখ ও সময়",
+    "duration": "Duration",
+    "activity": "Activity",
+    "venue": "দেখা করার স্থান (ঐচ্ছিক)",
+    "venuePlaceholder": "জনসমাগমপূর্ণ ক্যাফে বা স্থান",
+    "browse": "অনুসন্ধান",
+    "address": "Address",
+    "note": "Note",
+    "send": "পাঠান",
+    "statusPending": "মুলতুবি",
+    "statusAccepted": "গৃহীত",
+    "statusDeclined": "প্রত্যাখ্যাত",
+    "statusCancelled": "বাতিল",
+    "statusCompleted": "সম্পন্ন",
+    "statusNoShow": "উপস্থিত নন",
+    "statusExpired": "মেয়াদ শেষ",
+    "all": "সব",
+    "pending": "মুলতুবি",
+    "upcoming": "আসন্ন",
+    "history": "ইতিহাস",
+    "emptyPlans": "কোনো প্রস্তাব নেই",
+    "accept": "Accept",
+    "decline": "প্রত্যাখ্যাত",
+    "counter": "Suggest another time",
+    "cancelPlan": "পরিকল্পনা বাতিল",
+    "safetyPlan": "পরিকল্পনা শেয়ার",
+    "complete": "সম্পন্ন",
+    "safetyPlanReady": "সম্পন্ন",
+    "submitFeedback": "Send private feedback",
+    "rating": "Rating",
+    "privateFeedback": "Private note (optional)",
+    "wouldMeetAgain": "Would meet again",
+    "searchVenues": "জায়গা খুঁজুন",
+    "city": "শহর",
+    "verified": "যাচাইকৃত",
+    "newVenue": "Not rated yet",
+    "favorite": "সংরক্ষণ",
+    "unfavorite": "সংরক্ষিত",
+    "newVenueLabel": "Place",
+    "priceLevel": "Price level {count}",
+    "suggestVenue": "Suggest a place",
+    "suggestionInfo": "ডাইরেক্টরিতে দেখানোর আগে প্রস্তাবগুলো পর্যালোচনা করা হয়।",
+    "venueName": "Place name",
+    "country": "Country",
+    "description": "Description",
+    "submitSuggestion": "Send suggestion",
+    "suggestionSent": "স্থানের প্রস্তাব পর্যালোচনার জন্য পাঠানো হয়েছে।",
+    "start": "Start",
+    "end": "End",
+    "invalidWindow": "শুরুর সময়ের পরে একটি শেষ সময় বেছে নিন।",
+    "addWindow": "Add time",
+    "emptyAvailability": "কোনো সাপ্তাহিক সময় সংরক্ষিত নেই।",
+    "saveAvailability": "Save availability",
+    "availabilityInfo": "আপনার সাপ্তাহিক সময় ব্যক্তিগত থাকে এবং শুধুমাত্র আপনার সক্রিয় ম্যাচগুলোর সাথে মিল খুঁজতে ব্যবহৃত হয়।",
+    "matchOverlaps": "{name}-এর সাথে ওভারল্যাপ হওয়া সময়",
+    "calendarInfo": "আপনার গৃহীত মিটআপের জন্য একটি ব্যক্তিগত ক্যালেন্ডার ফিড তৈরি করুন। লিংক আছে এমন যেকেউ সময় ও স্থান দেখতে পারেন; আপনি যেকোনো সময় লিংক বদলাতে বা বাতিল করতে পারেন।",
+    "calendarEnabled": "ক্যালেন্ডার ফিড চালু আছে",
+    "calendarDisabled": "ক্যালেন্ডার ফিড বন্ধ আছে",
+    "enableCalendar": "Create calendar link",
+    "regenerateCalendar": "Rotate calendar link",
+    "revokeCalendar": "Revoke link",
+    "calendarRevoked": "Calendar link revoked.",
+    "calendarCreated": "নতুন ব্যক্তিগত ক্যালেন্ডার লিংক তৈরি হয়েছে।",
+    "copyCalendarUrl": "এই ব্যক্তিগত ক্যালেন্ডার লিংক কপি করুন",
+    "planSent": "Meetup proposal sent.",
+    "updated": "পরিবর্তন সংরক্ষিত হয়েছে।",
+    "emptyVenues": "কোনো জায়গা নেই",
+    "createPlan": "আপনার পরিকল্পনা",
+    "statsTitle": "মিটআপের ধারণা",
+    "favoritePlaces": "সংরক্ষিত",
+    "ratingReceived": "Rating from matches"
   }
 }

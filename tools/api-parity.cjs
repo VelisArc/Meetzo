@@ -189,6 +189,11 @@ const CALL_SHAPES = [
 // (`app.get("/api/health", …)`) and report zero orphans by construction.
 const CLIENT_SHAPES = [
   { re: /\b(?:request|apiRequest|http|api|call|send)\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s]*)/g, verb: null },
+  // Feature components often wrap apiFetch in a typed `request<T>(path)`
+  // helper. Inspect the wrapper call sites too; looking only at apiFetch(path)
+  // inside the helper loses every concrete endpoint passed by its callers.
+  { re: /\brequest\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s]*)/g, verb: null },
+  { re: /\boptionalRequest\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s]*)/g, verb: null },
 ];
 
 function inferMethod(src, index, fallback) {
@@ -221,9 +226,19 @@ for (const dir of ["meetzo-web/src", "meetzo-mobile/src", "meetzo-server/src"]) 
 // --- matching --------------------------------------------------------------
 function lookup(p) {
   if (honoRoutes.has(p)) return honoRoutes.get(p);
+  const callParts = p.split("/");
+  const matches = [];
   for (const [route, verbs] of honoRoutes) {
-    if (route.endsWith("*") && p.startsWith(route.slice(0, -1))) return verbs;
+    const routeParts = route.split("/");
+    if (route.endsWith("*") && callParts.length >= routeParts.length - 1) {
+      const prefix = routeParts.slice(0, -1);
+      if (prefix.every((part, index) => part === "*" || callParts[index] === "*" || part === callParts[index])) matches.push({ route, verbs });
+      continue;
+    }
+    if (routeParts.length !== callParts.length) continue;
+    if (routeParts.every((part, index) => part === "*" || callParts[index] === "*" || part === callParts[index])) matches.push({ route, verbs });
   }
+  if (matches.length) return new Set(matches.flatMap((match) => [...match.verbs]));
   return nextRoutes.get(p) || null;
 }
 
@@ -246,7 +261,16 @@ if (wrongMethod.length) console.log(`\nMETHOD MISMATCHES:\n${wrongMethod.sort().
 else console.log("No method mismatches.");
 
 const consumed = new Set(calls.map((c) => c.path));
-const orphan = [...honoRoutes.keys()].filter((r) => !consumed.has(r) && !r.endsWith("*"));
+function callCoversRoute(callPath, route) {
+  const callParts = callPath.split("/");
+  const routeParts = route.split("/");
+  if (route.endsWith("*")) {
+    const prefix = routeParts.slice(0, -1);
+    return callParts.length >= prefix.length && prefix.every((part, index) => part === "*" || callParts[index] === "*" || part === callParts[index]);
+  }
+  return routeParts.length === callParts.length && routeParts.every((part, index) => part === "*" || callParts[index] === "*" || part === callParts[index]);
+}
+const orphan = [...honoRoutes.keys()].filter((r) => !r.endsWith("*") && ![...consumed].some((p) => callCoversRoute(p, r)));
 if (shadowed.length) console.log(`\nSHADOWED ROUTES — registered, but never reached:\n${shadowed.sort().join("\n")}`);
 else console.log("\nNo shadowed routes.");
 // A route with no client caller is only dead if a client is the only thing that
@@ -254,6 +278,7 @@ else console.log("\nNo shadowed routes.");
 // the deploy health check all arrive from outside a browser.
 const MACHINE = (r) =>
   r.startsWith("/api/internal/") ||
+  r === "/api/meetup/calendar/*" || // calendar clients fetch the signed iCalendar URL
   r.endsWith("/webhook") ||
   r === "/api/health" ||
   /^\/api\/auth\/[^/]+\/callback$/.test(r);

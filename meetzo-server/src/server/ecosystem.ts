@@ -4,6 +4,8 @@ import { getDB, checkRateLimit, type AppVariables } from "./env.js";
 import { sendTransactionalEmail } from "./mailer.js";
 import { notifyMessageRetentionChanged, revokeLiveSessions } from "./chat.js";
 import { countryFromLocation, nowIso } from "../shared/common.js";
+import { recordGamificationActivity } from "./gamification.js";
+import { createNotification } from "./notifications.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 type Role = "owner" | "admin" | "manager" | "viewer";
@@ -375,6 +377,8 @@ async function handleEventCheckin(c: Ctx): Promise<Response> {
   const updated = await db.prepare("UPDATE event_rsvps SET status='checked_in',checked_in_at=?,updated_at=? WHERE event_id=? AND uid=? AND status='going'")
     .bind(nowIso(), nowIso(), id, auth.uid).run();
   if (Number(updated.meta?.changes ?? 0) !== 1) return fail(c, "A confirmed RSVP is required to check in.", 409);
+  await recordGamificationActivity(auth.uid, "event_checkin", id)
+    .catch((error) => console.error("gamification event check-in update failed:", error));
   return json(c, { ok: true, checkedInAt: nowIso() });
 }
 
@@ -1073,7 +1077,54 @@ async function enqueueEventCancelNotices(eventId: string, title: string): Promis
       .bind(crypto.randomUUID(), JSON.stringify({ uid, kind: "event", title: "Event cancelled", body: `“${clipped}” was cancelled.`, url: "/events" }), now, now, now));
   if (!rows.length) return 0;
   await db.batch(rows);
+  // Push is transient. The durable inbox row is what an attendee still sees
+  // tomorrow, and it must exist even when every provider is down.
+  await Promise.all((recipients.results || []).map(({ uid }) =>
+    createNotification({
+      uid,
+      category: "event",
+      kind: "event_cancelled",
+      title: "Event cancelled",
+      body: `“${clipped}” was cancelled by the host.`,
+      url: "/events",
+      entityType: "event",
+      entityId: eventId,
+      dedupeKey: `event-cancel:${eventId}:${uid}`,
+      priority: 4,
+      push: false,
+    })
+  )).catch(() => {});
   return rows.length;
+}
+
+/** Inbox cards for a material change to an event a member is attending. */
+async function notifyEventUpdated(eventId: string, title: string, changedColumns: string[]): Promise<number> {
+  const db = getDB();
+  const recipients = await db.prepare(
+    "SELECT uid FROM event_rsvps WHERE event_id=? AND status IN ('going','waitlisted','checked_in') LIMIT 500"
+  ).bind(eventId).all<{ uid: string }>();
+  const clipped = cleanText(title, 100);
+  const minute = nowIso().slice(0, 16);
+  const parts: string[] = [];
+  if (changedColumns.includes("starts_at") || changedColumns.includes("ends_at")) parts.push("the time");
+  if (changedColumns.includes("venue_label") || changedColumns.includes("venue_url")) parts.push("the place");
+  if (changedColumns.includes("title")) parts.push("the title");
+  const detail = parts.length ? parts.join(" and ") : "the details";
+  await Promise.all((recipients.results || []).map(({ uid }) =>
+    createNotification({
+      uid,
+      category: "event",
+      kind: "event_updated",
+      title: "Event updated",
+      body: `The host changed ${detail} for “${clipped}”. Review the latest plan.`,
+      url: "/events",
+      entityType: "event",
+      entityId: eventId,
+      dedupeKey: `event-update:${eventId}:${uid}:${minute}`,
+      priority: 3,
+    })
+  )).catch(() => {});
+  return (recipients.results || []).length;
 }
 
 async function handleCircleUpdate(c: Ctx): Promise<Response> {
@@ -1221,6 +1272,11 @@ async function handleEventUpdate(c: Ctx): Promise<Response> {
   sets.push("updated_at=?");
   values.push(nowIso(), id);
   await db.prepare(`UPDATE community_events SET ${sets.join(", ")} WHERE id=?`).bind(...values).run();
+  const changedColumns = sets.map((entry) => entry.slice(0, entry.indexOf("=")));
+  if (changedColumns.some((column) => ["title", "starts_at", "ends_at", "venue_label", "venue_url"].includes(column))) {
+    const updatedTitle = "title" in body ? cleanText(body.title, 120) || event.title : event.title;
+    await notifyEventUpdated(id, updatedTitle, changedColumns);
+  }
   // Growing the room frees seats: promote the longest-waiting people off the
   // waitlist, in order, until the event is full again.
   let promoted = 0;

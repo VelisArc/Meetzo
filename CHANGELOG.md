@@ -2,11 +2,19 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.31.5 — Web and mobile ecosystem expansion (2026-11-25)
+
+- Add integrated meetup planning on web and mobile with availability overlap, venue search and favorites, private feedback, calendar feeds, reminder/expiry workers, and conflict-safe plan transitions.
+- Add a durable notification center, per-channel preferences, quiet-hour delivery, and an accessible control center with shared runtime settings on both clients.
+- Connect rewards to confirmed likes, messages, matches, and event check-ins; add daily bonuses, challenges, streaks, achievements, levels, leaderboards, and a coin shop.
+- Extend account export and deletion for meetup, notification, accessibility, and rewards data; add migration-backed storage and API parity coverage.
+- Make version tags build signed Android App Bundles in CI and cap web-export memory so production builds complete reliably on an 8 GB workstation.
+- Align Android version code 65, iOS build 25, and all app/API version metadata at 2.31.5.
+
 ## 2.31.4 — Data integrity and privacy cleanup (2026-11-25)
 
 - Fix the full-text search index to use SQLite integer rowids, repair existing FTS data during migration, and keep inserts, edits and deletions synchronized so SQLite integrity checks and database backups work.
 - Extend both member-requested and internal account deletion to remove data from the new AI, chat, video, safety, accessibility, analytics, integration, gamification and performance tables, including child records before their parent messages.
-
 ## 2.31.3 — Ecosystem reliability and safety (2026-11-25)
 
 - Fix the admin member drawer, directory and CSV to display the API's country field with the city formatter, preventing duplicate city/country labels and false bad-location warnings. The stored country remains the canonical country value.

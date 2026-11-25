@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import SettingsSheet from "@/components/SettingsSheet";
 import { useAuth } from "@/components/AuthProvider";
 import { isPremiumActive } from "@/lib/plans";
+import NotificationBell from "@/components/NotificationBell";
 
 const navItems = [
   { href: "/" as const, icon: Flame, labelKey: "discover" },
@@ -93,6 +94,7 @@ export default function Navigation() {
 
           {/* Right: Actions — Classic, Clean, Premium */}
           <div className="flex items-center gap-1 sm:gap-2">
+            <NotificationBell />
             {/* Likes Quota — opens the like-actions popup (Super Like, likes, premium) */}
             <div className="relative">
               <button

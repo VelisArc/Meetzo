@@ -6,6 +6,7 @@ import { PLANS_BY_ID, isValidPlanId } from "../shared/billingPlans.js";
 import { calculateDiscountedAmount } from "../shared/coupons.js";
 import { FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, nowIso } from "../shared/common.js";
 import { getSettingsSection, validateCouponFromDb, type BusinessSettings } from "./adminEcosystem.js";
+import { createNotification } from "./notifications.js";
 
 // ---------------------------------------------------------------------------
 // Razorpay billing on the VM.
@@ -233,6 +234,19 @@ async function applyPlan(uid: string, planId: string, _paymentId: string): Promi
 
     params.push(uid);
     await db.prepare(`UPDATE profiles SET ${sets.join(", ")} WHERE uid = ?`).bind(...params).run();
+    void createNotification({
+      uid,
+      category: "billing",
+      kind: "purchase",
+      title: "Your pack is ready",
+      body: `${plan.label} has been added to your account.`,
+      url: "/purchases",
+      entityType: "plan",
+      entityId: planId,
+      dedupeKey: `billing:${_paymentId}:${planId}`,
+      priority: 3,
+      metadata: { planId, type: plan.type },
+    }).catch(() => {});
     return { expiresAt: now };
   }
 
@@ -266,6 +280,19 @@ async function applyPlan(uid: string, planId: string, _paymentId: string): Promi
     .prepare("SELECT premium_expires_at FROM profiles WHERE uid = ?")
     .bind(uid)
     .first<{ premium_expires_at: string }>();
+  void createNotification({
+    uid,
+    category: "billing",
+    kind: "subscription_active",
+    title: "Premium is active",
+    body: `${plan.label} is now active on your account.`,
+    url: "/premium",
+    entityType: "plan",
+    entityId: planId,
+    dedupeKey: `billing:${_paymentId}:${planId}`,
+    priority: 3,
+    metadata: { planId, type: plan.type, expiresAt: row?.premium_expires_at || "" },
+  }).catch(() => {});
   return { expiresAt: row?.premium_expires_at || "" };
 }
 

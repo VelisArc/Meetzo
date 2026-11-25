@@ -7,6 +7,11 @@ Disallow: /*/chat
 Disallow: /*/matches
 Disallow: /*/profile
 Disallow: /*/activity
+Disallow: /*/gamification
+Disallow: /*/accessibility
+Disallow: /*/dates
+Disallow: /*/meetups
+Disallow: /*/notifications
 Disallow: /*/purchases
 Disallow: /*/events
 Disallow: /*/privacy/controls

@@ -1300,159 +1300,159 @@
       }
     ],
     "cookiesTitle": "Cookie Policy",
-    "cookiesIntro": "Meetzo uses cookies and similar technologies to keep the app secure, remember your preferences, and understand how the app is used. This Cookie Policy explains what cookies are, which ones we use, and how you can control them.",
+    "cookiesIntro": "يستخدم Meetzo ملفات تعريف الارتباط والتقنيات المماثلة للحفاظ على أمان التطبيق وتذكر تفضيلاتك وفهم كيفية استخدام التطبيق. توضح سياسة ملفات تعريف الارتباط هذه ما هي ملفات تعريف الارتباط، وأيها نستخدم، وكيف يمكنك التحكم فيها.",
     "cookiesSections": [
       {
         "id": "whatAreCookies",
-        "title": "1. What Are Cookies",
-        "content": "Cookies are small text files stored on your device when you visit a website or use an app. They allow the service to remember your actions and preferences over a period of time, so you do not have to re-enter them each time you return."
+        "title": "1.ما هي ملفات تعريف الارتباط؟",
+        "content": "ملفات تعريف الارتباط هي ملفات نصية صغيرة يتم تخزينها على جهازك عند زيارة موقع ويب أو استخدام تطبيق. وهي تتيح للخدمة تذكّر إجراءاتك وتفضيلاتك على مدار فترة زمنية، بحيث لا تضطر إلى إعادة إدخالها في كل مرة تعود فيها."
       },
       {
         "id": "howWeUse",
-        "title": "2. How We Use Cookies",
-        "content": "We use cookies and local storage for:\n• Essential functions — keeping you signed in and protecting your account\n• Preferences — remembering language and display settings\n• Analytics — understanding how the app is used so we can improve it\n• Security — detecting abuse, fraud, and unauthorized access"
+        "title": "2. كيفية استخدامنا لملفات تعريف الارتباط",
+        "content": "نستخدم ملفات تعريف الارتباط والتخزين المحلي من أجل:\n• الوظائف الأساسية — إبقائك مسجلاً الدخول وحماية حسابك\n• التفضيلات — تذكر إعدادات اللغة والعرض\n• التحليلات — فهم كيفية استخدام التطبيق حتى نتمكن من تحسينه\n• الأمان — اكتشاف إساءة الاستخدام والاحتيال والوصول غير المصرح به"
       },
       {
         "id": "types",
-        "title": "3. Types of Cookies We Use",
-        "content": "• Essential cookies: required for the app to work, such as authentication sessions. These cannot be disabled.\n• Preference cookies: remember your settings and choices.\n• Analytics cookies: help us measure usage patterns (anonymized where possible).\n• We do not use advertising or third-party tracking cookies."
+        "title": "3. أنواع ملفات تعريف الارتباط التي نستخدمها",
+        "content": "• ملفات تعريف الارتباط الأساسية: مطلوبة لعمل التطبيق، مثل جلسات المصادقة. لا يمكن تعطيل هذه الملفات.\n• ملفات تعريف الارتباط الخاصة بالتفضيلات: تتذكر إعداداتك وخياراتك.\n• ملفات تعريف الارتباط الخاصة بالتحليلات: تساعدنا في قياس أنماط الاستخدام (مجهولة المصدر قدر الإمكان).\n• لا نستخدم ملفات تعريف الارتباط الخاصة بالإعلانات أو ملفات تعريف الارتباط الخاصة بالتتبع من جهات خارجية."
       },
       {
         "id": "yourChoices",
         "title": "4. Your Choices",
-        "content": "You can control cookies through your browser or device settings. Most browsers allow you to block or delete cookies. Please note that blocking essential cookies may prevent the app from working correctly, and you may need to sign in again."
+        "content": "يمكنك التحكم في ملفات تعريف الارتباط من خلال إعدادات المتصفح أو الجهاز. تتيح لك معظم المتصفحات إمكانية حظر ملفات تعريف الارتباط أو حذفها. يرجى ملاحظة أن حظر ملفات تعريف الارتباط الأساسية قد يمنع التطبيق من العمل بشكل صحيح، وقد تحتاج إلى تسجيل الدخول مرة أخرى."
       },
       {
         "id": "consent",
         "title": "5. Consent",
-        "content": "By using Meetzo, you consent to our use of cookies and local storage as described in this policy. If you do not agree, you can stop using the app or adjust your browser settings."
+        "content": "باستخدام Meetzo، فإنك توافق على استخدامنا لملفات تعريف الارتباط والتخزين المحلي كما هو موضح في هذه السياسة. إذا كنت لا توافق، فيمكنك التوقف عن استخدام التطبيق أو تعديل إعدادات متصفحك."
       },
       {
         "id": "changes",
-        "title": "6. Changes to This Policy",
-        "content": "We may update this Cookie Policy from time to time. Material changes will be announced in the app. Continued use of Meetzo after changes take effect means you accept the updated policy."
+        "title": "6- التغييرات في هذه السياسة",
+        "content": "قد نقوم بتحديث سياسة ملفات تعريف الارتباط هذه من وقت لآخر. سيتم الإعلان عن التغييرات الجوهرية في التطبيق. يعني استمرار استخدام Meetzo بعد سريان التغييرات أنك تقبل السياسة المحدثة."
       },
       {
         "id": "contact",
         "title": "7. Contact Us",
-        "content": "Questions about cookies? Contact us at privacy@meetzo.online."
+        "content": "هل لديك أسئلة حول ملفات تعريف الارتباط؟ اتصل بنا على privacy@meetzo.online."
       }
     ],
     "guidelinesTitle": "Community Guidelines",
-    "guidelinesIntro": "Meetzo is a community built on respect, authenticity, and consent. These Community Guidelines explain what we expect from every member — and what happens when those expectations are not met.",
+    "guidelinesIntro": "Meetzo مجتمع قائم على الاحترام والأصالة والموافقة. تشرح إرشادات المجتمع هذه ما نتوقعه من كل عضو — وما يحدث عندما لا يتم تلبية هذه التوقعات.",
     "guidelinesSections": [
       {
         "id": "respect",
         "title": "1. Be Respectful",
-        "content": "Treat every member with kindness and respect. Harassment, hate speech, discrimination, and bullying are never allowed. Disagreement is fine; abuse is not."
+        "content": "عامل كل عضو بلطف واحترام. لا يُسمح أبدًا بالتحرش وخطاب الكراهية والتمييز والتنمر. لا بأس بالاختلاف في الرأي؛ ولكن الإساءة غير مقبولة."
       },
       {
         "id": "authenticity",
         "title": "2. Be Authentic",
-        "content": "Use your real name, real photos, and accurate information. Do not impersonate others, create fake profiles, or misrepresent your age, identity, or intentions."
+        "content": "استخدم اسمك الحقيقي وصورك الحقيقية ومعلوماتك الدقيقة. لا تنتحل شخصية الآخرين، أو تنشئ ملفات تعريف مزيفة، أو تُقدِّم معلومات خاطئة عن عمرك أو هويتك أو نواياك."
       },
       {
         "id": "consent",
-        "title": "3. Consent & Boundaries",
-        "content": "Always obtain clear consent before sharing private information or photos, and respect the answer when someone says no. Do not pressure, threaten, or coerce other members."
+        "title": "3. الموافقة والحدود",
+        "content": "احصل دائمًا على موافقة واضحة قبل مشاركة المعلومات أو الصور الخاصة، واحترم الإجابة عندما يقول شخص ما لا. لا تضغط على الأعضاء الآخرين أو تهددهم أو تجبرهم."
       },
       {
         "id": "noExplicit",
-        "title": "4. No Inappropriate Content",
-        "content": "Do not post sexually explicit content, nudity, or any content that exploits or harms others — especially minors. Meetzo has a zero-tolerance policy for any sexual content involving people under 18."
+        "title": "4. عدم وجود محتوى غير لائق",
+        "content": "لا تنشر محتوى جنسيًا صريحًا أو عُريًا أو أي محتوى يستغل الآخرين أو يؤذيهم — خاصة القُصّر. تتبع Meetzo سياسة عدم التسامح مطلقًا مع أي محتوى جنسي يتضمن أشخاصًا تقل أعمارهم عن 18 عامًا."
       },
       {
         "id": "conduct",
-        "title": "5. No Spam or Scams",
-        "content": "Do not spam, advertise, solicit, or attempt to defraud other members. Financial requests, phishing links, and impersonation of staff are grounds for immediate removal."
+        "title": "5. لا للرسائل غير المرغوب فيها أو عمليات الاحتيال",
+        "content": "لا ترسل رسائل غير مرغوب فيها أو تعلن أو تطلب أو تحاول الاحتيال على الأعضاء الآخرين. تشكّل الطلبات المالية وروابط التصيد الاحتيالي وانتحال شخصية الموظفين أسبابًا للترحيل الفوري."
       },
       {
         "id": "safety",
-        "title": "6. Report & Protect Yourself",
-        "content": "Meet the community safely: meet in public places, tell someone where you are going, and never send money to someone you have not met. If something feels wrong, stop and report."
+        "title": "6. الإبلاغ وحماية نفسك",
+        "content": "تعرّف على المجتمع بأمان: التقِ بالآخرين في الأماكن العامة، وأخبر شخصًا ما بالمكان الذي ستذهب إليه، ولا ترسل أبدًا أموالًا إلى شخص لم تلتقِ به. إذا شعرت أن هناك خطبًا ما، فتوقف وأبلغ عن الأمر."
       },
       {
         "id": "reporting",
         "title": "7. Reporting",
-        "content": "If you see a violation, report it using the in-app report feature or contact us at safety@meetzo.online. Reports are reviewed by real people."
+        "content": "إذا لاحظت حدوث انتهاك، فأبلغ عنه باستخدام ميزة الإبلاغ داخل التطبيق أو اتصل بنا على safety@meetzo.online. يتم مراجعة البلاغات من قبل أشخاص حقيقيين."
       },
       {
         "id": "enforcement",
         "title": "8. Enforcement",
-        "content": "Violations may result in a warning, removal of content, temporary suspension, or permanent ban — depending on severity. We may escalate serious violations to law enforcement."
+        "content": "قد تؤدي الانتهاكات إلى توجيه تحذير أو إزالة المحتوى أو التعليق المؤقت أو الحظر الدائم — اعتمادًا على مدى الخطورة. قد نقوم بتصعيد الانتهاكات الخطيرة إلى جهات إنفاذ القانون."
       },
       {
         "id": "changes",
-        "title": "9. Changes to These Guidelines",
-        "content": "We may update these guidelines to keep our community safe. Continued use of Meetzo means you accept the latest version."
+        "title": "9. التغييرات التي تطرأ على هذه الإرشادات",
+        "content": "قد نقوم بتحديث هذه الإرشادات للحفاظ على سلامة مجتمعنا. يعني استمرارك في استخدام Meetzo أنك تقبل أحدث إصدار."
       }
     ],
     "dataDeletionTitle": "Data Deletion Policy",
-    "dataDeletionIntro": "You are in control of your data. This policy explains how to permanently delete your Meetzo account and the data associated with it.",
+    "dataDeletionIntro": "أنت تتحكم في بياناتك. تشرح هذه السياسة كيفية حذف حسابك على Meetzo والبيانات المرتبطة به نهائيًا.",
     "dataDeletionSections": [
       {
         "id": "whatWeStore",
-        "title": "1. What Data We Store",
-        "content": "We store the information you provide during sign-up and onboarding (name, age, photos, preferences), your profile information, swipes, matches, messages, and billing records where applicable."
+        "title": "1. البيانات التي نخزنها",
+        "content": "نقوم بتخزين المعلومات التي تقدمها أثناء التسجيل والبدء (الاسم والعمر والصور والتفضيلات)، ومعلومات ملفك الشخصي، وعمليات السحب، والمطابقات، والرسائل، وسجلات الفوترة عند الاقتضاء."
       },
       {
         "id": "howToDelete",
-        "title": "2. How to Delete Your Account",
-        "content": "Account deletion is available in-app:\n• Open Profile → Settings → Delete Account\n• Confirm the deletion\nYour profile, photos, swipes, likes, matches, and messages are permanently removed. This action cannot be undone."
+        "title": "2. كيفية حذف حسابك",
+        "content": "يتوفر حذف الحساب داخل التطبيق:\n• افتح الملف الشخصي → الإعدادات → حذف الحساب\n• أكّد الحذف\nستتم إزالة ملفك الشخصي وصورك وعمليات التمرير والإعجابات والمطابقات والرسائل نهائيًا. لا يمكن التراجع عن هذا الإجراء."
       },
       {
         "id": "whatGetsDeleted",
-        "title": "3. What Gets Deleted",
-        "content": "Deletion removes your profile, photos, public key, swipes, likes, matches, messages, and reports. Other members will no longer see you in discovery."
+        "title": "3. ما الذي يتم حذفه",
+        "content": "يؤدي الحذف إلى إزالة ملفك الشخصي وصورك ومفتاحك العام وعمليات التمرير والإعجابات والمطابقات والرسائل والتقارير. لن يراك الأعضاء الآخرون بعد الآن في قسم الاكتشاف."
       },
       {
         "id": "retention",
         "title": "4. What Remains",
-        "content": "For legal, security, and billing purposes, we may retain limited records (such as payment transaction logs and fraud-prevention data) for the period required by applicable law. This data is not used for marketing."
+        "content": "لأغراض قانونية وأغراض تتعلق بالأمان والفوترة، يجوز لنا الاحتفاظ بسجلات محدودة (مثل سجلات معاملات الدفع وبيانات منع الاحتيال) للفترة التي يقتضيها القانون المعمول به. لا تُستخدم هذه البيانات لأغراض التسويق."
       },
       {
         "id": "backups",
-        "title": "5. Backups & Processing Time",
+        "title": "5. النسخ الاحتياطي ووقت المعالجة",
         "content": "يُنفَّذ الحذف في اللحظة التي تؤكد فيها عليه: تُزال في الطلب نفسه بيانات ملفك الشخصي وملفات الوسائط والصفوف التي تصفك، ولا يمكن التراجع عن هذا الإجراء. تُحفظ النسخ الاحتياطية الليلية لقاعدة البيانات ومجلد الصور على الخادم نفسه لمدة 14 يوماً، لذلك يختفي الحساب المحذوف من آخر نسخة احتياطية خلال تلك المهلة. أما سجل تسجيل الدخول الذي يحتفظ به مزوّد الهوية فهو منفصل عن قاعدة بياناتنا، ويتم مسحه عند تنظيف الحسابات المهجورة على الخادم."
       },
       {
         "id": "contact",
         "title": "6. Contact Us",
-        "content": "If you cannot delete your account in-app or need help, contact us at privacy@meetzo.online and we will assist within 30 days."
+        "content": "إذا لم تتمكن من حذف حسابك داخل التطبيق أو كنت بحاجة إلى مساعدة، فاتصل بنا على privacy@meetzo.online وسنساعدك في غضون 30 يومًا."
       }
     ],
     "refundTitle": "Refund Policy",
-    "refundIntro": "Meetzo offers free and premium features. This Refund Policy explains when you may be eligible for a refund on premium purchases.",
+    "refundIntro": "يقدم Meetzo ميزات مجانية ومميزة. توضح سياسة رد الأموال هذه متى قد تكون مؤهلاً للحصول على رد للأموال مقابل عمليات الشراء المميزة.",
     "refundSections": [
       {
         "id": "eligibility",
         "title": "1. Eligibility",
-        "content": "You may request a refund within 14 days of purchase if:\n• You did not receive the premium features you paid for\n• The purchase was made in error or unauthorized\n• A technical issue prevented the service from working"
+        "content": "يمكنك طلب استرداد المبلغ المدفوع في غضون 14 يومًا من تاريخ الشراء إذا:\n• لم تتلق الميزات المميزة التي دفعت مقابلها\n• تم إجراء عملية الشراء عن طريق الخطأ أو دون إذن\n• حالت مشكلة فنية دون عمل الخدمة"
       },
       {
         "id": "howToRequest",
-        "title": "2. How to Request a Refund",
-        "content": "Contact our support team at support@meetzo.online with:\n• Your account email\n• The order/transaction ID\n• The date of purchase\n• A short explanation\nWe respond to refund requests within 7 business days."
+        "title": "2. كيفية طلب رد المبلغ المدفوع",
+        "content": "اتصل بفريق الدعم لدينا على support@meetzo.online مع ذكر:\n• البريد الإلكتروني لحسابك\n• مُعرِّف الطلب/المعاملة\n• تاريخ الشراء\n• شرح موجز\nنرد على طلبات رد الأموال في غضون 7 أيام عمل."
       },
       {
         "id": "processing",
         "title": "3. Processing Time",
-        "content": "Approved refunds are returned to the original payment method. Depending on your bank or payment provider, the refund may take 5–10 business days to appear."
+        "content": "يتم رد المبالغ المعتمدة إلى طريقة الدفع الأصلية. اعتمادًا على البنك أو مزود خدمة الدفع الذي تتعامل معه، قد يستغرق ظهور المبلغ المسترد من 5 إلى 10 أيام عمل."
       },
       {
         "id": "nonRefundable",
         "title": "4. Non-Refundable Cases",
-        "content": "Refunds are not granted for:\n• Purchases made more than 14 days ago\n• Accounts banned for violating our Terms or Community Guidelines\n• Features already fully consumed (e.g., boost periods that have ended)"
+        "content": "لا يتم منح المبالغ المستردة مقابل ما يلي:\n• عمليات الشراء التي تمت قبل أكثر من 14 يومًا\n• الحسابات المحظورة بسبب انتهاك شروطنا أو إرشادات مجتمعنا\n• الميزات التي تم استهلاكها بالكامل بالفعل (على سبيل المثال، فترات التعزيز التي انتهت)"
       },
       {
         "id": "changes",
-        "title": "5. Changes to This Policy",
-        "content": "We may update this Refund Policy from time to time. The version in effect at the time of your purchase applies."
+        "title": "التغييرات على هذه السياسة",
+        "content": "قد نقوم بتحديث سياسة رد الأموال هذه من وقت لآخر. وينطبق الإصدار الساري في وقت شرائك."
       },
       {
         "id": "contact",
         "title": "6. Contact Us",
-        "content": "For refund or billing questions: support@meetzo.online."
+        "content": "للاستفسارات المتعلقة برد الأموال أو الفوترة: support@meetzo.online."
       }
     ],
     "cookies": "ملفات تعريف الارتباط",
@@ -1739,7 +1739,8 @@
     "quietHoursSave": "حفظ الأوقات",
     "quietHoursInvalid": "اختر وقتي بداية ونهاية مختلفين.",
     "myPurchases": "مشترياتي",
-    "myPurchasesDesc": "الخطط والباقات والاستردادات"
+    "myPurchasesDesc": "الخطط والباقات والاستردادات",
+    "rewardsHub": "المكافآت"
   },
   "error": {
     "title": "حدث خطأ ما",
@@ -2251,5 +2252,245 @@
     "accept": "قبول الدعوة",
     "expired": "لم تعد هذه الدعوة متاحة.",
     "error": "تعذر قبول الدعوة."
+  },
+  "gamification": {
+    "title": "المكافآت",
+    "subtitle": "تقدمك ومكافآتك",
+    "level": "المستوى",
+    "xp": "XP",
+    "nextLevel": "تبقّى {xp} XP للمستوى التالي",
+    "coins": "العملات",
+    "gems": "الأحجار الكريمة",
+    "dailyBonus": "مكافأة يومية",
+    "dailyBonusBody": "سلسلة المكافآت اليومية: {streak} أيام",
+    "claimBonus": "احصل على المكافأة",
+    "bonusClaimed": "تم الحصول على مكافأة اليوم",
+    "bonusSuccess": "أُضيفت العملات اليومية إلى رصيدك.",
+    "challenges": "التحديات",
+    "challengeProgress": "{progress} من {target}",
+    "claimReward": "احصل على المكافأة",
+    "claimed": "تم الحصول عليها",
+    "challengeSuccess": "تم الحصول على مكافأة التحدي.",
+    "challengeLike": "أرسل ثلاثة إعجابات",
+    "challengeMessage": "أرسل ثلاث رسائل إلى الأشخاص الذين تطابقوا معك",
+    "challengeEvent": "سجّل حضورك في فعالية Meetzo",
+    "streaks": "سلاسل النشاط",
+    "swipes": "الإعجابات",
+    "chats": "الرسائل",
+    "matches": "التطابقات",
+    "events": "الفعاليات",
+    "days": "أيام",
+    "achievements": "الإنجازات",
+    "earnedCount": "تم إنجاز {earned} من {total}",
+    "earned": "تم الإنجاز",
+    "achievementFirstLike": "أول شرارة",
+    "achievementFirstMessage": "قل مرحبًا",
+    "achievementFirstMatch": "شرارة متبادلة",
+    "achievementFirstEvent": "الحضور في فعالية",
+    "leaderboard": "لوحة ترتيب المجتمع",
+    "yourRank": "ترتيبك: {rank}",
+    "noChallenges": "لا توجد تحديات نشطة الآن.",
+    "noAchievements": "ستظهر إنجازاتك هنا.",
+    "noLeaderboard": "ستظهر لوحة الترتيب هنا.",
+    "loadFailed": "تعذّر تحميل تقدمك.",
+    "actionFailed": "تعذّر إكمال هذا الإجراء.",
+    "season": "الموسم",
+    "tier": "المستوى {tier}",
+    "giftInventory": "مخزون الهدايا",
+    "coinsShort": "عملات",
+    "shop": "متجر المكافآت",
+    "shopDescription": "استخدم العملات التي كسبتها لتعزيز ملفك الشخصي.",
+    "boostTwoHours": "تعزيز الملف الشخصي لساعتين",
+    "boostTwoHoursDescription": "ارفع ترتيب ملفك في الاكتشاف لمدة ساعتين.",
+    "boostSixHours": "تعزيز الملف الشخصي لست ساعات",
+    "boostSixHoursDescription": "ارفع ترتيب ملفك في الاكتشاف لمدة ست ساعات.",
+    "purchaseSuccess": "تم تفعيل التعزيز وإنفاق العملات.",
+    "allTime": "كل الوقت",
+    "weekly": "هذا الأسبوع",
+    "monthly": "هذا الشهر",
+    "walletHistory": "نشاط المحفظة",
+    "badgeTitle": "شارات الملف الشخصي",
+    "badgeDescription": "اختر ما يصل إلى ست شارات حصلت عليها لعرضها في ملفك.",
+    "badgesSaved": "تم حفظ شارات ملفك الشخصي.",
+    "rewardClaimed": "تم استلام المكافأة.",
+    "seasonPass": "بطاقة الموسم المميزة",
+    "seasonPassPrice": "افتح مكافآت الموسم المميزة مقابل {price} جوهرة.",
+    "buyPass": "شراء البطاقة",
+    "passOwned": "البطاقة مفعلة"
+  },
+  "accessibilityCenter": {
+    "eyebrow": "إمكانية الوصول",
+    "title": "إعدادات إمكانية الوصول",
+    "intro": "تُحفظ تفضيلات العرض والحركة والقراءة في حسابك وتُطبّق على الويب والهاتف.",
+    "presets": "إعدادات سريعة",
+    "presetDescription": "طبّق إعدادًا مسبقًا ثم عدّل الخيارات أدناه.",
+    "presetHighContrast": "تباين عالٍ",
+    "presetMotionComfort": "حركة أقل",
+    "presetReadingMode": "وضع القراءة",
+    "visualComfort": "العرض والقراءة",
+    "highContrast": "تباين عالٍ",
+    "reducedMotion": "تقليل الحركة",
+    "reducedTransparency": "تقليل الشفافية",
+    "readingMode": "وضع القراءة",
+    "textSize": "حجم النص",
+    "focusIndicator": "مؤشر التركيز",
+    "focusDefault": "قياسي",
+    "focusThick": "عريض",
+    "changesSavedAutomatically": "تُحفظ التغييرات تلقائيًا في حساب Meetzo.",
+    "saved": "تم حفظ الإعدادات.",
+    "saveFailed": "تعذّر حفظ هذا الإعداد. حاول مرة أخرى.",
+    "presetApplied": "تم تطبيق إعداد إمكانية الوصول.",
+    "presetFailed": "تعذّر تطبيق هذا الإعداد. حاول مرة أخرى.",
+    "nativeAssistiveTechnology": "تعمل هذه الإعدادات مع قارئ الشاشة والتحكم بالمفاتيح والصوت المدمج في جهازك.",
+    "loadFailed": "تعذّر تحميل إعدادات إمكانية الوصول. حاول مرة أخرى."
+  },
+  "notificationsCenter": {
+    "title": "الإشعارات",
+    "intro": "التحديثات والتنبيهات وتفضيلات التسليم في مكان واحد.",
+    "inbox": "الوارد",
+    "preferences": "التفضيلات",
+    "loadFailed": "تعذّر تحميل الإشعارات. حاول مرة أخرى.",
+    "empty": "أنت على اطلاع بكل جديد.",
+    "categoryFilter": "الفئة",
+    "allCategories": "كل الفئات",
+    "unreadOnly": "غير المقروء فقط",
+    "markAllRead": "تحديد الكل كمقروء",
+    "markRead": "تحديد كمقروء",
+    "archive": "أرشفة",
+    "delete": "حذف",
+    "loadMore": "تحميل المزيد",
+    "updated": "تم حفظ التغييرات.",
+    "actionFailed": "تعذّر تنفيذ الإجراء. حاول مرة أخرى.",
+    "channelPreferences": "تفضيلات التسليم",
+    "lockedCategories": "إشعارات الأمان والفوترة مفعّلة دائمًا.",
+    "channelInApp": "داخل التطبيق",
+    "channelPush": "إشعارات فورية",
+    "channelEmail": "البريد الإلكتروني",
+    "required": "مطلوب",
+    "digest": "ملخص البريد الإلكتروني",
+    "digestOff": "إيقاف",
+    "digestDaily": "يومي",
+    "digestWeekly": "أسبوعي",
+    "markedAll": "تحديد الكل كمقروء",
+    "showArchived": "إظهار المؤرشفة"
+  },
+  "meetupHub": {
+    "eyebrow": "لقاءات",
+    "title": "أفكار للقاء",
+    "venuesTab": "الأماكن",
+    "proposalsTab": "مقترحاتك",
+    "searchPlaceholder": "ابحث عن مكان",
+    "cityPlaceholder": "المدينة",
+    "allCategories": "كل الأنواع",
+    "loading": "جار التحميل…",
+    "emptyVenues": "لا توجد أماكن",
+    "emptyProposals": "لا توجد مقترحات",
+    "upcoming": "قادمة",
+    "pending": "قيد الانتظار",
+    "history": "السجل",
+    "all": "الكل",
+    "with": "مع",
+    "verified": "موثّق",
+    "mapsLink": "الخريطة",
+    "save": "حفظ",
+    "saved": "محفوظ",
+    "error": "تعذّر التحميل. حاول مرة أخرى.",
+    "planned": "مخطط",
+    "accepted": "مقبول",
+    "declined": "مرفوض",
+    "cancelled": "ملغي",
+    "completed": "مكتمل",
+    "expired": "منتهي",
+    "no_show": "لم يحضر"
+  },
+  "meetupConcierge": {
+    "eyebrow": "لقاءات",
+    "title": "أفكار للقاء",
+    "intro": "أنشئ خطة وشاركها مع شخص تثق به.",
+    "plans": "مقترحاتك",
+    "venues": "الأماكن",
+    "availability": "Availability",
+    "calendar": "Calendar",
+    "loadFailed": "تعذّر التحميل. حاول مرة أخرى.",
+    "actionFailed": "حدث خطأ. حاول مرة أخرى.",
+    "chooseVenue": "Use this place",
+    "counterTitle": "اقترح خطة مختلفة",
+    "chooseMatch": "اختر أحد الأشخاص المتطابقين معك",
+    "noMatches": "لا توجد تطابقات بعد",
+    "openMatches": "التطابقات",
+    "match": "مع",
+    "suggestedTimes": "الأوقات المناسبة لـ {name}",
+    "availabilityHint": "أضِف أوقات توافرك الأسبوعية للعثور على الأوقات المناسبة لكليكما.",
+    "dateTime": "التاريخ والوقت",
+    "duration": "Duration",
+    "activity": "Activity",
+    "venue": "مكان اللقاء (اختياري)",
+    "venuePlaceholder": "مقهى عام أو مكان لقاء",
+    "browse": "بحث",
+    "address": "Address",
+    "note": "Note",
+    "send": "إرسال",
+    "statusPending": "قيد الانتظار",
+    "statusAccepted": "مقبول",
+    "statusDeclined": "مرفوض",
+    "statusCancelled": "ملغي",
+    "statusCompleted": "مكتمل",
+    "statusNoShow": "لم يحضر",
+    "statusExpired": "منتهي",
+    "all": "الكل",
+    "pending": "قيد الانتظار",
+    "upcoming": "قادمة",
+    "history": "السجل",
+    "emptyPlans": "لا توجد مقترحات",
+    "accept": "Accept",
+    "decline": "مرفوض",
+    "counter": "Suggest another time",
+    "cancelPlan": "إلغاء الخطة",
+    "safetyPlan": "مشاركة الخطة",
+    "complete": "تم",
+    "safetyPlanReady": "تم",
+    "submitFeedback": "Send private feedback",
+    "rating": "Rating",
+    "privateFeedback": "Private note (optional)",
+    "wouldMeetAgain": "Would meet again",
+    "searchVenues": "ابحث عن مكان",
+    "city": "المدينة",
+    "verified": "موثّق",
+    "newVenue": "Not rated yet",
+    "favorite": "حفظ",
+    "unfavorite": "محفوظ",
+    "newVenueLabel": "Place",
+    "priceLevel": "Price level {count}",
+    "suggestVenue": "Suggest a place",
+    "suggestionInfo": "تتم مراجعة الاقتراحات قبل ظهورها في الدليل.",
+    "venueName": "Place name",
+    "country": "Country",
+    "description": "Description",
+    "submitSuggestion": "Send suggestion",
+    "suggestionSent": "تم إرسال اقتراح المكان للمراجعة.",
+    "start": "Start",
+    "end": "End",
+    "invalidWindow": "اختر وقت انتهاء بعد وقت البدء.",
+    "addWindow": "Add time",
+    "emptyAvailability": "لم يتم حفظ أي أوقات متاحة أسبوعيًا.",
+    "saveAvailability": "Save availability",
+    "availabilityInfo": "تظل فتراتك الأسبوعية المتاحة سرية. يتم استخدامها فقط للعثور على تداخل مع مطابقاتك النشطة.",
+    "matchOverlaps": "الأوقات التي تتداخل مع {name}",
+    "calendarInfo": "أنشئ موجز تقويم خاص للقاءاتك المقبولة. يستطيع أي شخص لديه الرابط الاطِّلاع على وقت الحدث ومكانه؛ ويمكنك تغيير الرابط أو إلغاؤه في أي وقت.",
+    "calendarEnabled": "تم تفعيل موجز التقويم",
+    "calendarDisabled": "موجز التقويم متوقف",
+    "enableCalendar": "Create calendar link",
+    "regenerateCalendar": "Rotate calendar link",
+    "revokeCalendar": "Revoke link",
+    "calendarRevoked": "Calendar link revoked.",
+    "calendarCreated": "تم إنشاء رابط تقويم خاص جديد.",
+    "copyCalendarUrl": "نسخ رابط التقويم الخاص هذا",
+    "planSent": "Meetup proposal sent.",
+    "updated": "تم حفظ التغييرات.",
+    "emptyVenues": "لا توجد أماكن",
+    "createPlan": "خططي",
+    "statsTitle": "أفكار للقاء",
+    "favoritePlaces": "محفوظ",
+    "ratingReceived": "Rating from matches"
   }
 }

@@ -3,6 +3,8 @@ import { getDB } from "./env.js";
 import { deliverScheduledMessage, purgeExpiredMessages } from "./chat.js";
 import { sendTransactionalEmail } from "./mailer.js";
 import { dispatchPush } from "./pushDispatch.js";
+import { processNotificationBroadcasts, processNotificationDigests, processNotificationRetention } from "./notifications.js";
+import { processMeetupExpiry, processMeetupReminders } from "./meetupConcierge.js";
 import { nowIso } from "../shared/common.js";
 
 const POLL_MS = 30_000;
@@ -191,9 +193,23 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
   await db.prepare("INSERT INTO ecosystem_job_runs(id,worker,started_at,status,processed,error_code) VALUES(?,'ecosystem',?,'running',0,'')")
     .bind(id, started).run();
   try {
-    const [messages, checkins, retention, pushNotify] = await Promise.all([processDueMessages(now), processMissedCheckins(now), purgeExpiredMessages(now), processPushNotifyJobs(now)]);
-    const processed = messages.count + checkins.count + retention.count + pushNotify.count;
-    const status = messages.degraded || checkins.degraded || retention.degraded || pushNotify.degraded ? "degraded" : "ok";
+    const [messages, checkins, retention, pushNotify, broadcasts, digests, notificationRetention, meetupReminders, meetupExpiry] = await Promise.all([
+      processDueMessages(now),
+      processMissedCheckins(now),
+      purgeExpiredMessages(now),
+      processPushNotifyJobs(now),
+      processNotificationBroadcasts(now),
+      processNotificationDigests(now),
+      processNotificationRetention(now),
+      processMeetupReminders(now),
+      processMeetupExpiry(now),
+    ]);
+    const processed =
+      messages.count + checkins.count + retention.count + pushNotify.count + broadcasts.count + digests.count + notificationRetention.count + meetupReminders.count + meetupExpiry.count;
+    const status =
+      messages.degraded || checkins.degraded || retention.degraded || pushNotify.degraded || broadcasts.degraded || digests.degraded || notificationRetention.degraded || meetupReminders.degraded || meetupExpiry.degraded
+        ? "degraded"
+        : "ok";
     await db.prepare("UPDATE ecosystem_job_runs SET finished_at=?,status=?,processed=? WHERE id=?")
       .bind(nowIso(), status, processed, id).run();
     return { processed, status };

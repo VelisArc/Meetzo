@@ -7,6 +7,228 @@ import { nowIso } from "../shared/common.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
+type ActivityAction = "like_sent" | "message_sent" | "match_made" | "event_checkin";
+const safeObject = (value: unknown): Record<string, unknown> => {
+  try {
+    const parsed: unknown = JSON.parse(String(value || "{}"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+  } catch {
+    return {};
+  }
+};
+const safeArray = (value: unknown): unknown[] => {
+  try {
+    const parsed: unknown = JSON.parse(String(value || "[]"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Record only server-confirmed actions. The event ledger arbitrates socket and
+ * HTTP retries; its attempt id gates the streak and challenge writes in the
+ * same database batch, so replayed requests cannot advance progress twice.
+ */
+export async function recordGamificationActivity(uid: string, action: ActivityAction, sourceId: string): Promise<void> {
+  if (!uid || !sourceId || sourceId.length > 160) return;
+  const db = getDB();
+  const stamp = nowIso();
+  const today = stamp.slice(0, 10);
+  const yesterday = new Date(Date.parse(`${today}T00:00:00.000Z`) - 86400000).toISOString().slice(0, 10);
+  const attemptId = crypto.randomUUID();
+  const eventId = crypto.randomUUID();
+  const active = await db.prepare(
+    "SELECT id, criteria_json FROM challenges WHERE is_active = 1 AND starts_at <= ? AND ends_at >= ?"
+  ).bind(stamp, stamp).all<{ id: string; criteria_json: string }>();
+  const matchingChallenges = (active.results || []).filter((challenge) => safeObject(challenge.criteria_json).action === action);
+
+  const streakType = action === "like_sent" ? "swipe" : action === "message_sent" ? "chat" : action === "match_made" ? "match" : "event";
+  const streakField = `${streakType}_streak`;
+  const bestField = `${streakType}_streak_best`;
+  const lastField = `last_${streakType}_date`;
+  const statements = [db.prepare(
+    `INSERT OR IGNORE INTO gamification_activity_events (id, attempt_id, uid, action, source_id, occurred_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).bind(eventId, attemptId, uid, action, sourceId, stamp)];
+
+  for (const challenge of matchingChallenges) {
+    statements.push(db.prepare(
+      `INSERT OR IGNORE INTO user_challenge_progress (uid, challenge_id, progress, completions, claimed_rewards_json, started_at, updated_at)
+       SELECT ?, ?, 0, 0, '[]', ?, ?
+       WHERE EXISTS (SELECT 1 FROM gamification_activity_events WHERE attempt_id = ?)`
+    ).bind(uid, challenge.id, stamp, stamp, attemptId));
+    statements.push(db.prepare(
+      `UPDATE user_challenge_progress SET progress = progress + 1, updated_at = ?
+       WHERE uid = ? AND challenge_id = ?
+         AND EXISTS (SELECT 1 FROM gamification_activity_events WHERE attempt_id = ?)`
+    ).bind(stamp, uid, challenge.id, attemptId));
+  }
+
+  statements.push(db.prepare(
+    `INSERT OR IGNORE INTO user_streaks (uid, updated_at)
+     SELECT ?, ? WHERE EXISTS (SELECT 1 FROM gamification_activity_events WHERE attempt_id = ?)`
+  ).bind(uid, stamp, attemptId));
+  statements.push(db.prepare(
+    `UPDATE user_streaks SET
+       ${streakField} = CASE WHEN ${lastField} = ? THEN ${streakField} WHEN ${lastField} = ? THEN ${streakField} + 1 ELSE 1 END,
+       ${bestField} = MAX(${bestField}, CASE WHEN ${lastField} = ? THEN ${streakField} WHEN ${lastField} = ? THEN ${streakField} + 1 ELSE 1 END),
+       ${lastField} = CASE WHEN ${lastField} = ? THEN ${lastField} ELSE ? END,
+       updated_at = ?
+     WHERE uid = ? AND EXISTS (SELECT 1 FROM gamification_activity_events WHERE attempt_id = ?)`
+  ).bind(today, yesterday, today, yesterday, today, today, stamp, uid, attemptId));
+
+  const results = await db.batch(statements);
+  if (Number(results[0]?.meta?.changes ?? 0) === 0) return;
+
+  const streaks = await db.prepare(`SELECT ${streakField} AS current_streak FROM user_streaks WHERE uid = ?`)
+    .bind(uid).first<{ current_streak: number }>();
+  if (streaks) await checkStreakAchievements(uid, streakType, Number(streaks.current_streak || 0));
+
+  const earned = await db.prepare("SELECT id, criteria_json, xp_reward, coin_reward FROM achievements")
+    .all<{ id: string; criteria_json: string; xp_reward: number; coin_reward: number }>();
+  const matchingAchievements = (earned.results || []).filter((achievement) => safeObject(achievement.criteria_json).action === action);
+  for (const achievement of matchingAchievements) {
+    const required = Math.max(1, Math.floor(Number(safeObject(achievement.criteria_json).count || 1)));
+    const count = await db.prepare("SELECT COUNT(*) AS total FROM gamification_activity_events WHERE uid = ? AND action = ?")
+      .bind(uid, action).first<{ total: number }>();
+    if (Number(count?.total || 0) < required) continue;
+    const inserted = await db.prepare(
+      "INSERT OR IGNORE INTO user_achievements (uid, achievement_id, earned_at, progress_json) VALUES (?, ?, ?, ?)")
+      .bind(uid, achievement.id, stamp, JSON.stringify({ source: "confirmed_activity" })).run();
+    if (Number(inserted.meta?.changes ?? 0) === 0) continue;
+    if (Number(achievement.xp_reward) > 0) await grantXP(uid, Number(achievement.xp_reward));
+    if (Number(achievement.coin_reward) > 0) await grantCoins(uid, Number(achievement.coin_reward), `achievement:${achievement.id}`);
+  }
+}
+
+export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const now = nowIso();
+  const today = now.slice(0, 10);
+  await Promise.all([ensureUserWallet(auth.uid), ensureUserStreaks(auth.uid)]);
+
+  const [wallet, streaks, challengeRows, achievementRows, transactionRows, giftRows, seasonRow, leaderboardRows, shopRows] = await Promise.all([
+    db.prepare("SELECT * FROM user_wallets WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM user_streaks WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM challenges WHERE is_active = 1 AND starts_at <= ? AND ends_at >= ? ORDER BY type, starts_at").bind(now, now).all<Record<string, unknown>>(),
+    db.prepare(`SELECT a.*, ua.earned_at, ua.progress_json AS earned_progress
+      FROM achievements a LEFT JOIN user_achievements ua ON ua.achievement_id = a.id AND ua.uid = ?
+      WHERE a.is_hidden = 0 ORDER BY a.category, a.tier, a.name`).bind(auth.uid).all<Record<string, unknown>>(),
+    db.prepare("SELECT id, type, currency, amount, balance_after, description, created_at FROM wallet_transactions WHERE uid = ? ORDER BY created_at DESC LIMIT 8").bind(auth.uid).all<Record<string, unknown>>(),
+    db.prepare(`SELECT gi.gift_id, gi.quantity, vg.name, vg.emoji, vg.rarity
+      FROM user_virtual_gift_inventory gi LEFT JOIN virtual_gifts vg ON vg.id = gi.gift_id
+      WHERE gi.uid = ? AND gi.quantity > 0 ORDER BY gi.updated_at DESC LIMIT 12`).bind(auth.uid).all<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM seasons WHERE is_active = 1 AND starts_at <= ? AND ends_at >= ? ORDER BY starts_at DESC LIMIT 1").bind(now, now).first<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM leaderboards WHERE is_active = 1 AND metric = 'xp' AND period = 'all_time' ORDER BY created_at LIMIT 1").all<Record<string, unknown>>(),
+    db.prepare(`SELECT si.id, si.key, si.category, si.icon, si.coin_price, si.gem_price, si.max_per_user,
+        COALESCE(SUM(CASE WHEN up.status = 'completed' THEN up.quantity ELSE 0 END), 0) AS purchased_quantity
+      FROM shop_items si
+      LEFT JOIN user_purchases up ON up.shop_item_id = si.id AND up.uid = ?
+      WHERE si.is_active = 1
+      GROUP BY si.id
+      ORDER BY si.category, si.sort_order, si.coin_price`)
+      .bind(auth.uid).all<Record<string, unknown>>(),
+  ]);
+
+  const challengeIds = (challengeRows.results || []).map((row) => row.id);
+  const progressRows = challengeIds.length
+    ? await db.prepare(`SELECT challenge_id, progress, completions, claimed_rewards_json FROM user_challenge_progress
+        WHERE uid = ? AND challenge_id IN (${challengeIds.map(() => "?").join(",")})`).bind(auth.uid, ...challengeIds).all<Record<string, unknown>>()
+    : { results: [] as Record<string, unknown>[] };
+  const progressById = new Map((progressRows.results || []).map((row) => [String(row.challenge_id), row]));
+  const challenges = (challengeRows.results || []).map((row) => ({
+    id: row.id,
+    key: row.key,
+    type: row.type,
+    name: row.name,
+    description: row.description,
+    criteria: safeObject(row.criteria_json),
+    reward: safeObject(row.reward_json),
+    xp_reward: Number(row.xp_reward || 0),
+    coin_reward: Number(row.coin_reward || 0),
+    max_completions: Number(row.max_completions || 1),
+    progress: progressById.get(String(row.id)) || { progress: 0, completions: 0, claimed_rewards_json: "[]" },
+  }));
+  const achievements = (achievementRows.results || []).map((row) => ({
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    description: row.description,
+    category: row.category,
+    tier: row.tier,
+    icon: row.icon,
+    earnedAt: row.earned_at || null,
+    xpReward: Number(row.xp_reward || 0),
+    coinReward: Number(row.coin_reward || 0),
+  }));
+
+  let leaderboard: Record<string, unknown> | null = null;
+  const definition = leaderboardRows.results?.[0];
+  if (definition) {
+    const entries = await db.prepare(`SELECT s.uid, s.level, s.total_xp, p.full_name, p.photos, p.verified
+      FROM user_streaks s JOIN profiles p ON p.uid = s.uid
+      WHERE p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
+      ORDER BY s.level DESC, s.total_xp DESC, s.uid ASC LIMIT 20`).all<Record<string, unknown>>();
+    const rows = entries.results || [];
+    const rankRow = await db.prepare(`SELECT COUNT(*) + 1 AS rank FROM user_streaks s JOIN profiles p ON p.uid = s.uid
+      WHERE p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
+        AND (s.level > ? OR (s.level = ? AND (s.total_xp > ? OR (s.total_xp = ? AND s.uid < ?))))`)
+      .bind(Number(streaks?.level || 1), Number(streaks?.level || 1), Number(streaks?.total_xp || 0), Number(streaks?.total_xp || 0), auth.uid)
+      .first<{ rank: number }>();
+    leaderboard = {
+      id: definition.id,
+      name: definition.name,
+      description: definition.description,
+      entries: rows.map((row, index) => ({ ...row, rank: index + 1, score: Number(row.level || 0) })),
+      userRank: rankRow ? { rank: Number(rankRow.rank), score: Number(streaks?.level || 1) } : null,
+    };
+  }
+
+  let season: Record<string, unknown> | null = null;
+  if (seasonRow) {
+    const progress = await db.prepare("SELECT tier, xp, has_premium_pass, claimed_tiers_json FROM user_season_progress WHERE uid = ? AND season_id = ?")
+      .bind(auth.uid, seasonRow.id).first<Record<string, unknown>>();
+    season = {
+      id: seasonRow.id,
+      name: seasonRow.name,
+      theme: seasonRow.theme,
+      description: seasonRow.description,
+      starts_at: seasonRow.starts_at,
+      ends_at: seasonRow.ends_at,
+      tiers: safeArray(seasonRow.battle_pass_tiers_json),
+      progress: progress || { tier: 0, xp: 0, has_premium_pass: 0, claimed_tiers_json: "[]" },
+    };
+  }
+
+  return json({
+    wallet: {
+      coins: Number(wallet?.coins_balance || 0),
+      gems: Number(wallet?.gems_balance || 0),
+      dailyBonusStreak: Number(wallet?.daily_bonus_streak || 0),
+      dailyBonusClaimed: String(wallet?.last_daily_bonus_at || "").slice(0, 10) === today,
+      transactions: transactionRows.results || [],
+    },
+    streaks: streaks || {},
+    challenges,
+    achievements,
+    leaderboard,
+    season,
+    giftInventory: giftRows.results || [],
+    shopItems: (shopRows.results || []).map((row) => ({
+      id: row.id,
+      key: row.key,
+      category: row.category,
+      icon: row.icon,
+      coinPrice: row.coin_price == null ? null : Number(row.coin_price),
+      gemPrice: row.gem_price == null ? null : Number(row.gem_price),
+      maxPerUser: row.max_per_user == null ? null : Number(row.max_per_user),
+      purchasedQuantity: Number(row.purchased_quantity || 0),
+    })),
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Achievements
@@ -19,13 +241,13 @@ export async function handleGetAchievements(c: Ctx): Promise<Response> {
   const category = c.req.query("category");
   const includeHidden = c.req.query("include_hidden") === "true";
 
-  let sql = "SELECT * FROM achievements WHERE is_active = 1";
+  let sql = "SELECT * FROM achievements WHERE 1 = 1";
   const params: unknown[] = [];
 
   if (category) { sql += " AND category = ?"; params.push(category); }
   if (!includeHidden) { sql += " AND is_hidden = 0"; }
 
-  sql += " ORDER BY category, tier, display_order";
+  sql += " ORDER BY category, tier, name";
 
   const achievements = await getDB().prepare(sql).bind(...params).all<Record<string, unknown>>();
 
@@ -109,38 +331,43 @@ export async function handleClaimChallengeReward(c: Ctx): Promise<Response> {
 
   const challenge = await getDB().prepare("SELECT * FROM challenges WHERE id = ? AND is_active = 1").bind(challengeId).first<Record<string, unknown>>();
   if (!challenge) return err("Challenge not found", 404);
+  const claimNow = nowIso();
+  if (String(challenge.starts_at) > claimNow || String(challenge.ends_at) < claimNow) return err("Challenge is not active", 410);
 
   const progress = await getDB().prepare("SELECT * FROM user_challenge_progress WHERE uid = ? AND challenge_id = ?").bind(auth.uid, challengeId).first<Record<string, unknown>>();
   if (!progress) return err("Challenge not started", 400);
 
-  const criteria = JSON.parse(challenge.criteria_json as string);
-  const requiredProgress = criteria.count || 1;
-  const currentProgress = progress.progress as number;
-  const completions = progress.completions as number;
-  const maxCompletions = challenge.max_completions as number || 1;
+  const criteria = safeObject(challenge.criteria_json);
+  const requiredProgress = Math.max(1, Math.floor(Number(criteria.count || 1)));
+  const currentProgress = Number(progress.progress || 0);
+  const completions = Number(progress.completions || 0);
+  const maxCompletions = Math.max(1, Number(challenge.max_completions ?? 1));
 
   if (currentProgress < requiredProgress) return err("Challenge not completed", 400);
   if (completions >= maxCompletions) return err("Challenge already claimed max times", 400);
 
-  const claimedRewards = JSON.parse(progress.claimed_rewards_json as string || '[]');
+  const claimedRewards = safeArray(progress.claimed_rewards_json).map(String);
   const rewardKey = `${completions}`;
   if (claimedRewards.includes(rewardKey)) return err("Reward already claimed", 409);
 
   // Grant rewards
   const reward = JSON.parse(challenge.reward_json as string);
-  const xpReward = challenge.xp_reward as number;
-  const coinReward = challenge.coin_reward as number;
+  const xpReward = Number(challenge.xp_reward || 0);
+  const coinReward = Number(challenge.coin_reward || 0);
+  if (![xpReward, coinReward].every((value) => Number.isSafeInteger(value) && value >= 0)) return err("Challenge reward configuration is invalid", 500);
   if (reward.virtual_gift) {
     const gift = await getDB().prepare("SELECT id FROM virtual_gifts WHERE id = ? AND is_active = 1").bind(reward.virtual_gift).first<{ id: string }>();
     if (!gift) return err("The configured challenge gift is unavailable", 503);
   }
 
   // Update progress
-  await getDB().prepare(`
+  const claim = await getDB().prepare(`
     UPDATE user_challenge_progress
     SET completions = completions + 1, last_completed_at = ?, claimed_rewards_json = ?, updated_at = ?
-    WHERE uid = ? AND challenge_id = ?
-  `).bind(nowIso(), JSON.stringify([...claimedRewards, rewardKey]), nowIso(), auth.uid, challengeId).run();
+    WHERE uid = ? AND challenge_id = ? AND progress >= ? AND completions = ? AND claimed_rewards_json = ?
+  `).bind(nowIso(), JSON.stringify([...claimedRewards, rewardKey]), nowIso(), auth.uid, challengeId,
+    requiredProgress, completions, String(progress.claimed_rewards_json || "[]")).run();
+  if (Number(claim.meta?.changes ?? 0) === 0) return err("Challenge reward was already claimed", 409);
 
   // Grant XP and coins
   if (xpReward > 0) await grantXP(auth.uid, xpReward);
@@ -163,6 +390,7 @@ export async function handleGetStreaks(c: Ctx): Promise<Response> {
   if (!auth) return err("Unauthorized", 401);
 
   const targetUid = c.req.query("uid") || auth.uid;
+  if (targetUid !== auth.uid) return err("Not found", 404);
 
   const streaks = await getDB().prepare("SELECT * FROM user_streaks WHERE uid = ?").bind(targetUid).first<Record<string, unknown>>();
 
@@ -187,6 +415,21 @@ export async function handleUpdateStreak(c: Ctx): Promise<Response> {
   const { type } = body;
 
   if (!['login', 'swipe', 'chat', 'match', 'event'].includes(type)) return err("Invalid streak type", 400);
+
+  const sourceAction: Partial<Record<typeof type, ActivityAction>> = {
+    swipe: "like_sent",
+    chat: "message_sent",
+    match: "match_made",
+    event: "event_checkin",
+  };
+  const confirmedAction = sourceAction[type];
+  if (!confirmedAction) return err("A confirmed activity is required to update this streak", 403);
+  const utcToday = new Date().toISOString().slice(0, 10);
+  const confirmed = await getDB().prepare(`SELECT 1 FROM gamification_activity_events
+    WHERE uid = ? AND action = ? AND occurred_at >= ? AND occurred_at < ? LIMIT 1`)
+    .bind(auth.uid, confirmedAction, `${utcToday}T00:00:00.000Z`, `${new Date(Date.parse(`${utcToday}T00:00:00.000Z`) + 86400000).toISOString().slice(0, 10)}T00:00:00.000Z`)
+    .first();
+  if (!confirmed) return err("A confirmed activity is required to update this streak", 403);
 
   const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
   const streakField = `${type}_streak`;
@@ -237,7 +480,7 @@ export async function handleGetBadges(c: Ctx): Promise<Response> {
 
   const category = c.req.query("category");
 
-  let sql = "SELECT * FROM badges WHERE is_active = 1";
+  let sql = "SELECT * FROM badges WHERE 1 = 1";
   const params: unknown[] = [];
 
   if (category) { sql += " AND category = ?"; params.push(category); }
@@ -267,12 +510,16 @@ export async function handleSetDisplayedBadges(c: Ctx): Promise<Response> {
   const body = await c.req.json().catch(() => ({})) as { badgeIds: string[] };
   const { badgeIds } = body;
 
-  if (!Array.isArray(badgeIds)) return err("badgeIds must be array", 400);
+  if (!Array.isArray(badgeIds) || badgeIds.some((id) => typeof id !== "string") || new Set(badgeIds).size !== badgeIds.length) return err("badgeIds must be a unique string array", 400);
   if (badgeIds.length > 6) return err("Maximum 6 badges can be displayed", 400);
 
   // Verify ownership
-  const owned = await getDB().prepare(`SELECT badge_id FROM user_badges WHERE uid = ? AND badge_id IN (${badgeIds.map(() => '?').join(',')})`).bind(auth.uid, ...badgeIds).all<{ badge_id: string }>();
-  if (owned.results?.length !== badgeIds.length) return err("Some badges not owned", 400);
+  const owned = badgeIds.length
+    ? await getDB().prepare(`SELECT ub.badge_id FROM user_badges ub JOIN badges b ON b.id = ub.badge_id
+        WHERE ub.uid = ? AND b.is_selectable = 1 AND ub.badge_id IN (${badgeIds.map(() => '?').join(',')})`)
+      .bind(auth.uid, ...badgeIds).all<{ badge_id: string }>()
+    : { results: [] as { badge_id: string }[] };
+  if (owned.results?.length !== badgeIds.length) return err("Some badges are not available to display", 400);
 
   // Update display status
   await getDB().prepare("UPDATE user_badges SET is_displayed = 0 WHERE uid = ?").bind(auth.uid).run();
@@ -294,6 +541,7 @@ export async function handleGetWallet(c: Ctx): Promise<Response> {
 
   const targetUid = c.req.query("uid") || auth.uid;
   const isOwn = targetUid === auth.uid;
+  if (!isOwn) return err("Not found", 404);
 
   let wallet = await getDB().prepare("SELECT * FROM user_wallets WHERE uid = ?").bind(targetUid).first<Record<string, unknown>>();
 
@@ -401,6 +649,8 @@ export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
   if (typeof itemId !== "string" || !itemId || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return err("Invalid item or quantity", 400);
   if (currency !== "coins" && currency !== "gems") return err("Invalid currency", 400);
 
+  await ensureUserWallet(auth.uid);
+
   const item = await getDB().prepare("SELECT * FROM shop_items WHERE id = ? AND is_active = 1").bind(itemId).first<Record<string, unknown>>();
   if (!item) return err("Item not found", 404);
 
@@ -417,6 +667,16 @@ export async function handlePurchaseShopItem(c: Ctx): Promise<Response> {
   const effect = JSON.parse(item.effect_json as string) as Record<string, unknown>;
   if (typeof effect.type === "string" && !["profile_boost", "super_likes", "premium_time"].includes(effect.type)) {
     return err("This shop item's effect is not configured", 503);
+  }
+  if (effect.type === "profile_boost") {
+    const hours = Number(effect.duration_hours ?? 24);
+    if (!Number.isSafeInteger(hours) || hours < 1 || hours * quantity > 168) return err("This shop item's boost duration is invalid", 503);
+  } else if (effect.type === "super_likes") {
+    const count = Number(effect.count ?? 1);
+    if (!Number.isSafeInteger(count) || count < 1 || count > 100) return err("This shop item's super-like amount is invalid", 503);
+  } else if (effect.type === "premium_time") {
+    const days = Number(effect.days ?? 30);
+    if (!Number.isSafeInteger(days) || days < 1 || days * quantity > 365) return err("This shop item's premium duration is invalid", 503);
   }
 
   const price = currency === 'coins' ? (item.coin_price as number) : (item.gem_price as number);
@@ -476,6 +736,29 @@ export async function handleGetLeaderboards(c: Ctx): Promise<Response> {
 
   const results = [];
   for (const lb of leaderboards.results || []) {
+    if (lb.metric === "xp" && lb.period === "all_time") {
+      const entries = await getDB().prepare(`
+        SELECT s.uid, s.level, s.total_xp, p.full_name, p.photos, p.verified
+        FROM user_streaks s JOIN profiles p ON p.uid = s.uid
+        WHERE p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
+        ORDER BY s.level DESC, s.total_xp DESC, s.uid ASC LIMIT 100
+      `).all<Record<string, unknown>>();
+      const rows = entries.results || [];
+      const own = await getDB().prepare("SELECT level, total_xp FROM user_streaks WHERE uid = ?")
+        .bind(auth.uid).first<{ level: number; total_xp: number }>();
+      const userRank = own ? await getDB().prepare(`
+        SELECT COUNT(*) + 1 AS rank FROM user_streaks s JOIN profiles p ON p.uid = s.uid
+        WHERE p.incognito = 0 AND COALESCE(p.moderation_status, 'clear') = 'clear'
+          AND (s.level > ? OR (s.level = ? AND (s.total_xp > ? OR (s.total_xp = ? AND s.uid < ?))))
+      `).bind(own.level, own.level, own.total_xp, own.total_xp, auth.uid).first<{ rank: number }>() : null;
+      results.push({
+        ...lb,
+        entries: rows.map((row, index) => ({ ...row, rank: index + 1, score: Number(row.level || 0) })),
+        userRank: userRank ? { rank: Number(userRank.rank), score: Number(own?.level || 1) } : null,
+      });
+      continue;
+    }
+
     const entries = await getDB().prepare(`
       SELECT le.*, p.full_name, p.photos, p.verified
       FROM leaderboard_entries le
@@ -695,60 +978,67 @@ export async function handlePurchaseSeasonPass(c: Ctx): Promise<Response> {
 async function grantXP(uid: string, amount: number): Promise<void> {
   if (!Number.isSafeInteger(amount) || amount <= 0) return;
   await ensureUserStreaks(uid);
-  const streaks = await getDB().prepare("SELECT total_xp, level, xp_to_next_level FROM user_streaks WHERE uid = ?").bind(uid).first<{ total_xp: number; level: number; xp_to_next_level: number }>();
-  if (!streaks) return;
-
-  let newXp = (streaks.total_xp || 0) + amount;
-  let newLevel = streaks.level || 1;
-  let xpToNext = streaks.xp_to_next_level || 1000;
-
-  // Level up logic
-  while (newXp >= xpToNext) {
-    newXp -= xpToNext;
-    newLevel++;
-    xpToNext = Math.floor(xpToNext * 1.5); // Increasing XP requirement
+  const db = getDB();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const streaks = await db.prepare("SELECT total_xp, level, xp_to_next_level FROM user_streaks WHERE uid = ?").bind(uid).first<{ total_xp: number; level: number; xp_to_next_level: number }>();
+    if (!streaks) return;
+    let newXp = (streaks.total_xp || 0) + amount;
+    let newLevel = streaks.level || 1;
+    let xpToNext = streaks.xp_to_next_level || 1000;
+    while (newXp >= xpToNext) {
+      newXp -= xpToNext;
+      newLevel++;
+      xpToNext = Math.floor(xpToNext * 1.5);
+    }
+    const updated = await db.prepare(`UPDATE user_streaks SET total_xp = ?, level = ?, xp_to_next_level = ?, updated_at = ?
+      WHERE uid = ? AND total_xp = ? AND level = ? AND xp_to_next_level = ?`)
+      .bind(newXp, newLevel, xpToNext, nowIso(), uid, streaks.total_xp, streaks.level, streaks.xp_to_next_level).run();
+    if (Number(updated.meta?.changes ?? 0) === 1) return;
   }
-
-  await getDB().prepare("UPDATE user_streaks SET total_xp = ?, level = ?, xp_to_next_level = ?, updated_at = ? WHERE uid = ?").bind(newXp, newLevel, xpToNext, nowIso(), uid).run();
+  throw new Error("Could not safely add experience after concurrent updates");
 }
 
 async function deductXP(uid: string, amount: number): Promise<void> {
   if (!Number.isSafeInteger(amount) || amount <= 0) return;
   await ensureUserStreaks(uid);
-  const streaks = await getDB().prepare("SELECT total_xp, level, xp_to_next_level FROM user_streaks WHERE uid = ?").bind(uid).first<{ total_xp: number; level: number; xp_to_next_level: number }>();
-  if (!streaks) return;
-
-  let remaining = amount;
-  let newXp = Math.max(0, Math.floor(streaks.total_xp || 0));
-  let newLevel = Math.max(1, Math.floor(streaks.level || 1));
-  let xpToNext = Math.max(1, Math.floor(streaks.xp_to_next_level || 1000));
-
-  // `total_xp` stores progress within the current level. If a deduction
-  // exceeds that progress, step down and begin from the previous level's cap.
-  while (newLevel > 1 && remaining > newXp) {
-    remaining -= newXp;
-    newLevel--;
-    xpToNext = Math.max(1, Math.floor(xpToNext / 1.5));
-    newXp = xpToNext;
+  const db = getDB();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const streaks = await db.prepare("SELECT total_xp, level, xp_to_next_level FROM user_streaks WHERE uid = ?").bind(uid).first<{ total_xp: number; level: number; xp_to_next_level: number }>();
+    if (!streaks) return;
+    let remaining = amount;
+    let newXp = Math.max(0, Math.floor(streaks.total_xp || 0));
+    let newLevel = Math.max(1, Math.floor(streaks.level || 1));
+    let xpToNext = Math.max(1, Math.floor(streaks.xp_to_next_level || 1000));
+    while (newLevel > 1 && remaining > newXp) {
+      remaining -= newXp;
+      newLevel--;
+      xpToNext = Math.max(1, Math.floor(xpToNext / 1.5));
+      newXp = xpToNext;
+    }
+    newXp = Math.max(0, newXp - remaining);
+    const updated = await db.prepare(`UPDATE user_streaks SET total_xp = ?, level = ?, xp_to_next_level = ?, updated_at = ?
+      WHERE uid = ? AND total_xp = ? AND level = ? AND xp_to_next_level = ?`)
+      .bind(newXp, newLevel, xpToNext, nowIso(), uid, streaks.total_xp, streaks.level, streaks.xp_to_next_level).run();
+    if (Number(updated.meta?.changes ?? 0) === 1) return;
   }
-  newXp = Math.max(0, newXp - remaining);
-
-  await getDB().prepare("UPDATE user_streaks SET total_xp = ?, level = ?, xp_to_next_level = ?, updated_at = ? WHERE uid = ?").bind(newXp, newLevel, xpToNext, nowIso(), uid).run();
+  throw new Error("Could not safely deduct experience after concurrent updates");
 }
 
 async function grantCoins(uid: string, amount: number, reference: string): Promise<void> {
   if (!Number.isSafeInteger(amount) || amount <= 0) return;
   await ensureUserWallet(uid);
-  const wallet = await getDB().prepare("SELECT coins_balance FROM user_wallets WHERE uid = ?").bind(uid).first<{ coins_balance: number }>();
+  const db = getDB();
+  const update = await db.prepare(`UPDATE user_wallets SET coins_balance = coins_balance + ?,
+      total_coins_earned = total_coins_earned + ?, updated_at = ? WHERE uid = ?`)
+    .bind(amount, amount, nowIso(), uid).run();
+  if (Number(update.meta?.changes ?? 0) === 0) return;
+  const wallet = await db.prepare("SELECT coins_balance FROM user_wallets WHERE uid = ?").bind(uid).first<{ coins_balance: number }>();
   if (!wallet) return;
-
-  const newBalance = (wallet.coins_balance || 0) + amount;
-  await getDB().prepare("UPDATE user_wallets SET coins_balance = ?, total_coins_earned = total_coins_earned + ?, updated_at = ? WHERE uid = ?").bind(newBalance, amount, nowIso(), uid).run();
 
   await getDB().prepare(`
     INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
     VALUES (?, ?, 'earn', 'coins', ?, ?, ?, ?, 'grant', ?)
-  `).bind(crypto.randomUUID(), uid, amount, newBalance, `Earned ${amount} coins`, reference, nowIso()).run();
+  `).bind(crypto.randomUUID(), uid, amount, wallet.coins_balance, `Earned ${amount} coins`, reference, nowIso()).run();
 }
 
 async function grantVirtualGift(uid: string, giftId: string): Promise<void> {
@@ -809,17 +1099,20 @@ async function ensureUserStreaks(uid: string): Promise<void> {
 async function applyItemEffect(uid: string, effect: Record<string, unknown>, quantity: number): Promise<void> {
   switch (effect.type) {
     case 'profile_boost':
-      // Activate boost
-      const durationHours = (effect.duration_hours as number) || 24;
-      const expiresAt = new Date(Date.now() + durationHours * 3600000).toISOString();
-      await getDB().prepare("UPDATE profiles SET boost_active = 1, boost_expires_at = ? WHERE uid = ?").bind(expiresAt, uid).run();
+      const durationHours = ((effect.duration_hours as number) || 24) * quantity;
+      if (!Number.isSafeInteger(durationHours) || durationHours < 1 || durationHours > 168) throw new Error("Invalid profile boost duration");
+      await getDB().prepare(`UPDATE profiles SET boost_active = 1,
+        boost_expires_at = datetime(MAX(COALESCE(strftime('%s', boost_expires_at), 0), strftime('%s', 'now')) + ?, 'unixepoch')
+        WHERE uid = ?`).bind(durationHours * 3600, uid).run();
       break;
     case 'super_likes':
       const count = (effect.count as number) || 1;
+      if (!Number.isSafeInteger(count) || count < 1 || count > 100) throw new Error("Invalid super-like amount");
       await getDB().prepare("UPDATE profiles SET super_likes_remaining = super_likes_remaining + ? WHERE uid = ?").bind(count * quantity, uid).run();
       break;
     case 'premium_time':
-      const days = (effect.days as number) || 30;
+      const days = ((effect.days as number) || 30) * quantity;
+      if (!Number.isSafeInteger(days) || days < 1 || days > 365) throw new Error("Invalid premium duration");
       const expires = new Date(Date.now() + days * 86400000).toISOString();
       await getDB().prepare("UPDATE profiles SET premium_status = 'active', premium_expires_at = ?, plan_tier = 'premium_monthly' WHERE uid = ?").bind(expires, uid).run();
       break;
@@ -902,6 +1195,8 @@ async function checkStreakAchievements(uid: string, type: string, streak: number
 // ---------------------------------------------------------------------------
 
 export function registerGamificationRoutes(app: any): void {
+  app.get("/api/gamification/dashboard", handleGamificationDashboard);
+
   // Achievements
   app.get("/api/gamification/achievements", handleGetAchievements);
   app.get("/api/gamification/achievements/user", handleGetUserAchievements);

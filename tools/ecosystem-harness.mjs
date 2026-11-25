@@ -357,7 +357,7 @@ function stopServer() {
   const exportProfile = exported.body?.profile;
   check("member can download a versioned data export", exported.status === 200
     && exported.body?.exportManifest?.format === "meetzo-account-export"
-    && exported.body?.exportManifest?.schemaVersion === 2
+    && exported.body?.exportManifest?.schemaVersion === 3
     && exportProfile?.uid === "user-a", `got ${exported.status} ${JSON.stringify(exported.body?.exportManifest)}`);
   check("data export omits password, push tokens, and legacy key backups", Boolean(exportProfile)
     && !("password_hash" in exportProfile) && !("push_subscription" in exportProfile)

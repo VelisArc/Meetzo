@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { verifyAccessToken } from "./jwt.js";
 import { nowIso } from "../shared/common.js";
+import { recordGamificationActivity } from "./gamification.js";
 
 // ---------------------------------------------------------------------------
 // Chat server - ports the Durable Objects logic to Node.js
@@ -671,6 +672,19 @@ function sendToUid(uid: string, event: string, payload: unknown, excludeSocketId
   return count;
 }
 
+/**
+ * Publish a non-chat realtime event to every open socket owned by a member.
+ *
+ * Feature modules (notification inbox, meetup concierge, safety) use this
+ * instead of reaching into the socket registry, so presence/authorisation
+ * rules stay in one place. Returns the number of sockets reached; zero means
+ * the member is offline and the durable row is the source of truth.
+ */
+export function publishUserEvent(uid: string, event: string, payload: unknown): number {
+  if (!uid || !event) return 0;
+  return sendToUid(uid, event, payload);
+}
+
 /** Applies retention changes to live conversation caches and asks open clients
  * to refresh from the database, which is authoritative for message expiry. */
 export async function notifyMessageRetentionChanged(uid: string): Promise<void> {
@@ -1042,6 +1056,8 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         send(socketId, "message_sent", { messageId: id, matchId });
         return;
       }
+      await recordGamificationActivity(uid, "message_sent", id)
+        .catch((error) => console.error("gamification chat update failed:", error));
       messages.push(message);
       void recordMessageTrustSignals(uid, matchId, content);
 

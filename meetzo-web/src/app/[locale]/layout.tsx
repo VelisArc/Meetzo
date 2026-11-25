@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AuthProvider } from "@/components/AuthProvider";
+import AccessibilityRuntime from "@/components/AccessibilityRuntime";
 import { OnboardingProvider } from "@/components/onboarding";
 import OnboardingModal from "@/components/onboarding/OnboardingModal";
 import OnboardingTrigger from "@/components/onboarding/OnboardingTrigger";
@@ -225,6 +226,7 @@ export default async function RootLayout({
 
         <NextIntlClientProvider>
           <AuthProvider>
+            <AccessibilityRuntime />
             <EmailVerifyGate>
               <OnboardingProvider>
                 <div className="flex h-[100dvh] w-full overflow-hidden relative z-10">

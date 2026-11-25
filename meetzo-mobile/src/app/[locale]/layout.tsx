@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AuthProvider } from "@/components/AuthProvider";
+import AccessibilityRuntime from "@/components/AccessibilityRuntime";
 import { OnboardingProvider } from "@/components/onboarding";
 import OnboardingModal from "@/components/onboarding/OnboardingModal";
 import OnboardingTrigger from "@/components/onboarding/OnboardingTrigger";
@@ -38,6 +39,7 @@ export default async function LocaleLayout({
       <LocaleHtmlAttributes locale={locale} />
       <NextIntlClientProvider>
         <AuthProvider>
+          <AccessibilityRuntime />
           <OnboardingProvider>
             <div className="flex-1 flex h-full min-h-0 w-full overflow-hidden relative z-10">
               <Navigation />

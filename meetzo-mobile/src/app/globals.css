@@ -1,5 +1,38 @@
 @import "tailwindcss";
 
+html[data-accessibility-high-contrast="true"] {
+  --color-primary: #000000;
+  --color-primary-muted: #292929;
+  --color-border: #595959;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ffffff;
+  --color-accent: #594300;
+}
+
+html[data-accessibility-focus="thick"] :focus-visible {
+  outline: 3px solid #005fcc !important;
+  outline-offset: 3px !important;
+}
+
+html[data-accessibility-reduced-motion="true"] *,
+html[data-accessibility-reduced-motion="true"] *::before,
+html[data-accessibility-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
+
+html[data-accessibility-reduced-transparency="true"] [class*="backdrop-blur"],
+html[data-accessibility-reduced-transparency="true"] [style*="backdrop-filter"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-accessibility-reading-mode="true"] :where(p, li, label) {
+  line-height: 1.7;
+}
+
 /* The app shell is a fixed-height flex column and its scroll area is the only
    scroller. A page root is a flex item there: without this rule the browser
    shrinks it to the viewport height while its content overflows, so the nav

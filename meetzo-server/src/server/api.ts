@@ -21,6 +21,8 @@ import { loadProfileStats, type ProfileStats } from "./stats.js";
 import { recordEmailBroadcast } from "./observe.js";
 import { revokeLiveSessions } from "./chat.js";
 import { dispatchOrQueuePushNotification, dispatchPush } from "./pushDispatch.js";
+import { recordGamificationActivity } from "./gamification.js";
+import { createNotification } from "./notifications.js";
 import {
   ADMIN_ROLES,
   DEFAULT_ROLE_PERMISSIONS,
@@ -94,6 +96,26 @@ function notifyLikePush(targetUid: string, fromUid: string, isSuperLike: boolean
     const code = error instanceof Error ? error.name : "unknown";
     console.warn("[like_push_unavailable]", { uid: targetUid, code });
   });
+  // The push is transient; the inbox row is what survives a dismissed banner.
+  // Push is disabled here because the call above already owns delivery.
+  void (async () => {
+    const actor = await getDB().prepare("SELECT full_name FROM profiles WHERE uid=?").bind(fromUid)
+      .first<{ full_name: string | null }>();
+    const name = actor?.full_name?.trim() || "Someone";
+    await createNotification({
+      uid: targetUid,
+      category: "social",
+      kind: isSuperLike ? "super_like" : "like",
+      title: isSuperLike ? `${name} sent you a Super Like` : `${name} liked you`,
+      body: isSuperLike ? "A Super Like puts you at the top of their deck." : "Like them back to start a conversation.",
+      url: "/likes",
+      actorUid: fromUid,
+      entityType: "like",
+      entityId: fromUid,
+      dedupeKey: `like:${fromUid}:${targetUid}`,
+      push: false,
+    });
+  })().catch(() => {});
 }
 
 /**
@@ -1755,6 +1777,39 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
           db.prepare("INSERT OR IGNORE INTO match_participants (uid, match_id) VALUES (?, ?)").bind(targetUid, matchId),
         ]);
         match = true;
+        // Both members get a durable card; only the other member gets a push
+        // because the liker already sees the match modal in this response.
+        void Promise.all([
+          createNotification({
+            uid: targetUid,
+            category: "match",
+            kind: "match_created",
+            title: "It's a match!",
+            body: "You both liked each other. Start the conversation.",
+            url: `/chat?match=${matchId}`,
+            actorUid: auth.uid,
+            entityType: "match",
+            entityId: matchId,
+            dedupeKey: `match:${matchId}:${targetUid}`,
+            priority: 4,
+            metadata: { matchId },
+          }),
+          createNotification({
+            uid: auth.uid,
+            category: "match",
+            kind: "match_created",
+            title: "It's a match!",
+            body: "You both liked each other. Start the conversation.",
+            url: `/chat?match=${matchId}`,
+            actorUid: targetUid,
+            entityType: "match",
+            entityId: matchId,
+            dedupeKey: `match:${matchId}:${auth.uid}`,
+            priority: 4,
+            push: false,
+            metadata: { matchId },
+          }),
+        ]).catch(() => {});
       }
     }
 
@@ -1771,6 +1826,14 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
     .prepare("SELECT likes_remaining, super_likes_remaining FROM profiles WHERE uid = ?")
     .bind(auth.uid)
     .first<{ likes_remaining: number | null; super_likes_remaining: number | null }>();
+
+  const progression: Promise<void>[] = [];
+  if (isNewLike) progression.push(recordGamificationActivity(auth.uid, "like_sent", `like:${targetUid}`));
+  if (match) {
+    progression.push(recordGamificationActivity(auth.uid, "match_made", matchId));
+    progression.push(recordGamificationActivity(targetUid, "match_made", matchId));
+  }
+  if (progression.length) await Promise.all(progression).catch((error) => console.error("gamification swipe update failed:", error));
 
   return c.json({
     matched: match,
@@ -2776,6 +2839,22 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM feedback WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM appeals WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM date_safety_plans WHERE owner_uid = ? OR partner_uid = ?").bind(auth.uid, auth.uid),
+      // Meetup plans and notifications are private member data. Remove the
+      // account's copies, scrub its actor identity from other inboxes and keep
+      // already-published community venues while unlinking their creator.
+      db.prepare("DELETE FROM meetup_proposal_reminders WHERE uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(auth.uid, auth.uid, auth.uid),
+      db.prepare("DELETE FROM meetup_feedback WHERE uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(auth.uid, auth.uid, auth.uid),
+      db.prepare("DELETE FROM meetup_proposal_revisions WHERE actor_uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(auth.uid, auth.uid, auth.uid),
+      db.prepare("DELETE FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM meetup_availability WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM meetup_venue_favorites WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM meetup_calendar_tokens WHERE uid = ?").bind(auth.uid),
+      db.prepare("UPDATE meetup_venues SET created_by_uid = ? WHERE created_by_uid = ? AND status = 'published'").bind(erasedUid, auth.uid),
+      db.prepare("DELETE FROM meetup_venues WHERE created_by_uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM notifications WHERE uid = ?").bind(auth.uid),
+      db.prepare("UPDATE notifications SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, auth.uid),
+      db.prepare("DELETE FROM notification_preferences WHERE uid = ?").bind(auth.uid),
+      db.prepare("UPDATE notification_broadcasts SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, auth.uid),
       db.prepare("DELETE FROM match_request_email_daily WHERE recipient_uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM referrals WHERE referrer_uid = ? OR referred_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM referral_rewards WHERE uid = ?").bind(auth.uid),
@@ -2814,6 +2893,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM ai_personality_assessments WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM ai_coaching_sessions WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM ai_match_predictions WHERE uid_a = ? OR uid_b = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM gamification_activity_events WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM advanced_match_preferences WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM discovery_feed_preferences WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM user_match_answers WHERE uid = ?").bind(auth.uid),

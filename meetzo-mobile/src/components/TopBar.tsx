@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/components/AuthProvider";
 import { isPremiumActive } from "@/lib/plans";
+import NotificationBell from "@/components/NotificationBell";
 
 export default function TopBar() {
   const { profile } = useAppStore();
@@ -78,6 +79,7 @@ export default function TopBar() {
       </Link>
       
       <div className="flex items-center gap-1 sm:gap-2">
+        <NotificationBell />
         {/* Likes Remaining Counter — opens the like-actions popup (Super Like, likes, premium) */}
         <div className="relative">
           <button

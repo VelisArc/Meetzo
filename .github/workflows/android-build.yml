@@ -3,9 +3,9 @@ name: Android APK build
 # Industry-grade mobile build: web export -> Capacitor sync -> Gradle assemble.
 # Trigger manually from the Actions tab, or automatically on version tags (v*).
 #
-# AAB (Play Store): set make_aab=true. For a signed release bundle add these
-# repo secrets first: KEYSTORE_BASE64, MEETZO_KEYSTORE_PASSWORD,
-# MEETZO_KEY_ALIAS, MEETZO_KEY_PASSWORD.
+# AAB (Play Store): version tags build a signed release bundle automatically.
+# Manual runs can opt in with make_aab=true. Configure KEYSTORE_BASE64,
+# MEETZO_KEYSTORE_PASSWORD and MEETZO_KEY_ALIAS as repository secrets.
 on:
   workflow_dispatch:
     inputs:
@@ -99,27 +99,29 @@ jobs:
           retention-days: 30
 
       - name: Prepare release keystore
-        if: ${{ inputs.make_aab }}
+        if: ${{ inputs.make_aab || startsWith(github.ref, 'refs/tags/v') }}
         run: |
-          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
-            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $RUNNER_TEMP/meetzo-release.jks
-            echo "MEETZO_KEYSTORE_FILE=$RUNNER_TEMP/meetzo-release.jks" >> $GITHUB_ENV
-          fi
+          : "${KEYSTORE_BASE64:?KEYSTORE_BASE64 secret is required for a signed release bundle}"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/meetzo-release.keystore"
+          echo "MEETZO_KEYSTORE_FILE=$RUNNER_TEMP/meetzo-release.keystore" >> "$GITHUB_ENV"
         working-directory: meetzo-mobile
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
 
       - name: Build App Bundle (.aab)
-        if: ${{ inputs.make_aab }}
-        run: |
-          TASK="${{ inputs.build_type || 'assembleDebug' }}"
-          ./gradlew ${TASK/assemble/bundle} --no-daemon
+        if: ${{ inputs.make_aab || startsWith(github.ref, 'refs/tags/v') }}
+        run: ./gradlew bundleRelease --no-daemon
         working-directory: meetzo-mobile/android
         env:
           MEETZO_KEYSTORE_PASSWORD: ${{ secrets.MEETZO_KEYSTORE_PASSWORD }}
           MEETZO_KEY_ALIAS: ${{ secrets.MEETZO_KEY_ALIAS }}
-          MEETZO_KEY_PASSWORD: ${{ secrets.MEETZO_KEY_PASSWORD }}
+          # The current upload keystore is PKCS12, which uses the store password
+          # for its private key password. A stale non-ASCII key-pass secret made
+          # bundletool reject an otherwise valid release keystore.
+          MEETZO_KEY_PASSWORD: ${{ secrets.MEETZO_KEYSTORE_PASSWORD }}
 
       - name: Upload AAB artifact
-        if: ${{ inputs.make_aab }}
+        if: ${{ inputs.make_aab || startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v4
         with:
           name: meetzo-aab-${{ github.sha }}

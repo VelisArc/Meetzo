@@ -28,10 +28,10 @@ import { saveLocale } from "@/lib/localePref";
 import { setDistanceUnit as persistDistanceUnit, useDistanceUnit, type DistanceUnit } from "@/lib/distance";
 import type { NotificationPreferences, NotificationQuietHours } from "@/types/profile";
 import {
-  X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff,
+  X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff, Accessibility,
   MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check, Sparkles,
   Heart, Star, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye, Send, Globe, Compass, SlidersHorizontal, Database, Receipt, CalendarCheck,
+  RotateCcw, Flag, UserX, Eye, Send, Globe, Compass, SlidersHorizontal, Database, Receipt, CalendarCheck, Trophy,
 } from "lucide-react";
 
 // Only the kinds the server actually sends. Boosts and promotions had switches
@@ -99,6 +99,9 @@ function RowLink({ icon: Icon, label, desc, onClick, right }: {
 
 export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("settings");
+  const ta = useTranslations("accessibilityCenter");
+  const tnc = useTranslations("notificationsCenter");
+  const tm = useTranslations("meetupConcierge");
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
   const tf = useTranslations("filters");
@@ -579,7 +582,11 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <SectionTitle icon={User}>{t("account")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
               <RowLink icon={User} label={t("editProfile")} desc={profile?.fullName || ""} onClick={() => { onClose(); router.push("/profile"); }} />
+              <RowLink icon={Trophy} label={t("rewardsHub")} onClick={() => { onClose(); router.push("/gamification"); }} />
+              <RowLink icon={CalendarCheck} label={tm("title")} desc={tm("intro")} onClick={() => { onClose(); router.push("/dates"); }} />
               <RowLink icon={Sparkles} label={t("profileCoach")} desc={t("profileCoachDesc")} onClick={() => { onClose(); router.push("/profile/coach"); }} />
+              <RowLink icon={Accessibility} label={ta("title")} desc={ta("intro")} onClick={() => { onClose(); router.push("/accessibility"); }} />
+              <RowLink icon={Bell} label={tnc("title")} desc={tnc("intro")} onClick={() => { onClose(); router.push("/notifications"); }} />
               <RowLink
                 icon={ShieldCheck}
                 label={t("verification")}

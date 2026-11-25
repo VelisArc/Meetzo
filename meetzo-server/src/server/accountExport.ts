@@ -9,9 +9,29 @@ type Collection = {
   sql: string;
   params: unknown[];
   limit?: number;
+  transform?: (rows: Record<string, unknown>[]) => unknown[];
 };
 
 const DEFAULT_COLLECTION_LIMIT = 10_000;
+const EXPORT_QUERY_BATCH_SIZE = 10;
+
+function sanitizeWebhookSubscriptions(rows: Record<string, unknown>[]): unknown[] {
+  return rows.map(({ url, ...subscription }) => {
+    let endpointOrigin: string | null = null;
+    if (typeof url === "string") {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          endpointOrigin = parsed.origin;
+        }
+      } catch {
+        // A malformed legacy endpoint is represented as configured, without
+        // copying its raw value into a portable file.
+      }
+    }
+    return { ...subscription, endpointConfigured: typeof url === "string" && url.length > 0, endpointOrigin };
+  });
+}
 
 /** Account data export used by the web and native privacy control centers. */
 export async function handleAccountExport(c: ExportContext): Promise<Response> {
@@ -93,33 +113,133 @@ export async function handleAccountExport(c: ExportContext): Promise<Response> {
     { name: "pushRegistrations", sql: "SELECT id, kind, platform, created_at, last_seen_at FROM push_devices WHERE uid = ? ORDER BY last_seen_at DESC", params: [uid] },
     { name: "knownDevices", sql: "SELECT device_id, platform, first_seen, last_seen FROM profile_devices WHERE uid = ? ORDER BY last_seen DESC", params: [uid] },
     { name: "matchRequestEmailDays", sql: "SELECT utc_day, claimed_at FROM match_request_email_daily WHERE recipient_uid = ? ORDER BY utc_day DESC", params: [uid] },
+    // Chat interaction metadata is exported by account ownership. Message
+    // bodies remain in `messages`; these collections preserve the actions and
+    // preferences around those messages without exposing another member's
+    // independent reactions, read state, or edits.
+    { name: "messageReactions", sql: "SELECT id, message_id, emoji, created_at FROM message_reactions WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "messageReplies", sql: "SELECT id, message_id, parent_message_id, match_id, created_at FROM message_replies WHERE sender_uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "messageEdits", sql: "SELECT id, message_id, previous_content, edited_at, edit_reason FROM message_edits WHERE edited_by_uid = ? ORDER BY edited_at DESC", params: [uid] },
+    { name: "messageReadReceipts", sql: "SELECT message_id, read_at FROM message_read_receipts WHERE uid = ? ORDER BY read_at DESC", params: [uid] },
+    { name: "messageMentions", sql: "SELECT id, message_id, mentioned_uid, mentioned_by_uid, created_at FROM message_mentions WHERE mentioned_uid = ? OR mentioned_by_uid = ? ORDER BY created_at DESC", params: [uid, uid] },
+    { name: "disappearingMessagePreferences", sql: "SELECT match_id, enabled, duration_seconds, enabled_by_uid, enabled_at, updated_at FROM disappearing_messages_config WHERE match_id IN (SELECT match_id FROM match_participants WHERE uid = ?) ORDER BY updated_at DESC", params: [uid] },
+    { name: "chatFolders", sql: "SELECT id, name, color, icon, sort_order, is_system, created_at, updated_at FROM chat_folders WHERE uid = ? ORDER BY sort_order, name", params: [uid] },
+    { name: "chatFolderMembers", sql: "SELECT folder_id, match_id, added_at FROM chat_folder_members WHERE folder_id IN (SELECT id FROM chat_folders WHERE uid = ?) ORDER BY added_at DESC", params: [uid] },
+    { name: "pinnedMessages", sql: "SELECT id, match_id, message_id, pinned_at, expires_at FROM pinned_messages WHERE pinned_by_uid = ? ORDER BY pinned_at DESC", params: [uid] },
+    { name: "chatThemes", sql: "SELECT id, match_id, theme_name, background_type, background_value, bubble_colors_json, font_family, font_size, is_default, created_at, updated_at FROM chat_themes WHERE uid = ? ORDER BY updated_at DESC", params: [uid] },
+    { name: "voiceMessageMetadata", sql: "SELECT vm.message_id, vm.duration_seconds, vm.waveform_data_json, vm.transcription, vm.transcription_language, vm.translation_json, vm.transcription_status, vm.processed_at FROM voice_message_metadata vm INNER JOIN messages m ON m.id = vm.message_id WHERE m.match_id IN (SELECT match_id FROM match_participants WHERE uid = ?) ORDER BY vm.processed_at DESC", params: [uid] },
+    // `file_url` is intentionally omitted because chat export links may be
+    // signed, temporary download credentials.
+    { name: "chatExportRequests", sql: "SELECT id, match_id, format, status, expires_at, requested_at, completed_at FROM chat_exports WHERE uid = ? ORDER BY requested_at DESC", params: [uid] },
+    { name: "aiProfileAnalyses", sql: "SELECT id, analysis_type, score, insights_json, recommendations_json, model_version, created_at, expires_at FROM ai_profile_analyses WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "aiPhotoAnalyses", sql: "SELECT id, photo_url, photo_index, quality_score, authenticity_score, attractiveness_score, safety_flags_json, detected_objects_json, face_analysis_json, model_version, created_at FROM ai_photo_analyses WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "aiPersonalityAssessment", sql: "SELECT big_five_json, mbti_type, attachment_style, love_language, communication_style, conflict_resolution, values_priorities_json, assessment_version, completed_at, expires_at FROM ai_personality_assessments WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "aiCoachingSessions", sql: "SELECT id, session_type, status, context_json, advice_json, user_feedback, started_at, completed_at, model_version FROM ai_coaching_sessions WHERE uid = ? ORDER BY started_at DESC", params: [uid] },
+    { name: "aiNotificationPreferences", sql: "SELECT optimal_send_times_json, preferred_channels_json, frequency_preference, quiet_hours_start, quiet_hours_end, timezone, personalized_content, updated_at FROM ai_notification_preferences WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "aiConversationStarters", sql: "SELECT id, match_id, starter_text, starter_type, context_json, ai_model, confidence_score, used_at, created_at FROM ai_conversation_starters WHERE sender_uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "aiCompatibilityScores", sql: "SELECT CASE WHEN uid_a = ? THEN uid_b ELSE uid_a END AS other_member_uid, overall_score, dimensions_json, personality_match, values_alignment, lifestyle_compatibility, communication_style_match, attraction_indicators, long_term_potential, model_version, computed_at, expires_at FROM ai_compatibility_scores WHERE uid_a = ? OR uid_b = ? ORDER BY computed_at DESC", params: [uid, uid, uid] },
+    { name: "aiMatchPredictions", sql: "SELECT CASE WHEN uid_a = ? THEN uid_b ELSE uid_a END AS other_member_uid, match_probability, conversation_quality_score, date_likelihood, long_term_potential, key_factors_json, model_version, computed_at, expires_at FROM ai_match_predictions WHERE uid_a = ? OR uid_b = ? ORDER BY computed_at DESC", params: [uid, uid, uid] },
+    { name: "advancedMatchPreferences", sql: "SELECT preferred_big_five_json, preferred_mbti_types_json, preferred_attachment_styles_json, preferred_love_languages_json, required_values_json, preferred_values_json, deal_breaker_values_json, lifestyle_compatibility_weight, preferred_communication_styles_json, conflict_resolution_preference, relationship_goals_json, relationship_timeline, min_question_match_percentage, max_enemy_percentage, require_verified, require_photo_count, min_profile_completeness, response_time_preference, chat_initiation_preference, updated_at FROM advanced_match_preferences WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "discoveryFeedPreferences", sql: "SELECT weight_mutual_intent, weight_compatibility, weight_recency, weight_distance, weight_popularity, weight_boost, diversity_enabled, diversity_strength, exploration_rate, age_range_min, age_range_max, distance_max_km, genders_json, show_only_verified, show_only_premium, hide_incomplete_profiles, auto_learn_preferences, learned_preferences_json, updated_at FROM discovery_feed_preferences WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "matchAnswers", sql: "SELECT question_id, answer_ids_json, own_importance, acceptable_answers_json, acceptable_importance, explanation, is_public, answered_at, updated_at FROM user_match_answers WHERE uid = ? ORDER BY updated_at DESC", params: [uid] },
+    { name: "personalityResults", sql: "SELECT assessment_id, answers_json, raw_scores_json, normalized_scores_json, percentile_scores_json, result_type, result_description, confidence_score, completed_at, expires_at FROM user_personality_results WHERE uid = ? ORDER BY completed_at DESC", params: [uid] },
+    { name: "questionMatchScores", sql: "SELECT CASE WHEN uid_a = ? THEN uid_b ELSE uid_a END AS other_member_uid, total_questions_compared, match_percentage, enemy_percentage, dimension_scores_json, top_aligned_questions_json, top_conflicting_questions_json, computed_at, expires_at FROM question_match_scores WHERE uid_a = ? OR uid_b = ? ORDER BY computed_at DESC", params: [uid, uid, uid] },
+    { name: "groupMatches", sql: "SELECT id, name, type, initiator_uid, member_uids_json, status, planned_activity, planned_location, planned_at, budget_per_person_cents, group_chat_match_id, created_at, updated_at FROM group_matches WHERE initiator_uid = ? OR EXISTS (SELECT 1 FROM json_each(group_matches.member_uids_json) member WHERE member.value = ?) ORDER BY created_at DESC", params: [uid, uid], limit: 2_000 },
+    { name: "groupMatchInvitations", sql: "SELECT id, group_match_id, CASE WHEN inviter_uid = ? THEN 'sent' ELSE 'received' END AS direction, inviter_uid, invitee_uid, role, status, message, invited_at, responded_at, expires_at FROM group_match_invitations WHERE inviter_uid = ? OR invitee_uid = ? ORDER BY invited_at DESC", params: [uid, uid, uid] },
+    { name: "videoSpeedDatingEventsHosted", sql: "SELECT id, title, description, category, tags_json, status, scheduled_at, registration_opens_at, registration_closes_at, started_at, ended_at, max_participants, round_duration_seconds, break_duration_seconds, is_premium_only, created_at, updated_at FROM video_speed_dating_events WHERE host_uid = ? ORDER BY scheduled_at DESC", params: [uid] },
+    { name: "videoSpeedDatingParticipation", sql: "SELECT event_id, status, check_in_at, current_round, matches_made_json, feedback_json, rating, joined_at, updated_at FROM video_speed_dating_participants WHERE uid = ? ORDER BY joined_at DESC", params: [uid] },
+    { name: "videoSpeedDatingRounds", sql: "SELECT event_id, round_number, CASE WHEN uid_a = ? THEN uid_b ELSE uid_a END AS other_member_uid, started_at, ended_at, status, CASE WHEN uid_a = ? THEN uid_a_interest ELSE uid_b_interest END AS my_interest, CASE WHEN uid_a = ? THEN uid_a_feedback ELSE uid_b_feedback END AS my_feedback FROM video_speed_dating_rounds WHERE uid_a = ? OR uid_b = ? ORDER BY started_at DESC", params: [uid, uid, uid, uid, uid] },
+    { name: "videoProfiles", sql: "SELECT id, video_url, thumbnail_url, duration_seconds, display_order, caption, status, moderation_flags_json, views_count, likes_count, created_at, updated_at, approved_at FROM video_profiles WHERE uid = ? ORDER BY display_order, created_at DESC", params: [uid] },
+    { name: "videoProfileLikes", sql: "SELECT video_id, created_at FROM video_profile_likes WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "stories", sql: "SELECT id, media_url, media_type, thumbnail_url, duration_seconds, caption, background_color, text_overlays_json, stickers_json, music_json, location_text, location_lat, location_lon, visibility, custom_viewers_json, status, created_at, expires_at, deleted_at FROM stories WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "storyViews", sql: "SELECT story_id, viewed_at FROM story_views WHERE viewer_uid = ? ORDER BY viewed_at DESC", params: [uid] },
+    { name: "storyReplies", sql: "SELECT id, story_id, message_text, message_type, media_url, match_id, created_at, read_at FROM story_replies WHERE sender_uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "storyHighlights", sql: "SELECT id, title, cover_media_url, story_ids_json, display_order, visibility, created_at, updated_at FROM story_highlights WHERE uid = ? ORDER BY display_order", params: [uid] },
+    { name: "liveStreamsHosted", sql: "SELECT id, co_host_uids_json, title, description, category, tags_json, status, playback_url, thumbnail_url, scheduled_at, started_at, ended_at, max_viewers, total_unique_viewers, chat_enabled, recording_enabled, recording_url, is_private, invited_uids_json, ticket_price_cents, created_at, updated_at FROM live_streams WHERE host_uid = ? ORDER BY scheduled_at DESC", params: [uid] },
+    { name: "liveStreamViews", sql: "SELECT stream_id, joined_at, left_at, is_host, is_moderator FROM live_stream_viewers WHERE viewer_uid = ? ORDER BY joined_at DESC", params: [uid] },
+    { name: "liveStreamMessages", sql: "SELECT id, stream_id, message, message_type, metadata_json, is_pinned, is_highlighted, created_at FROM live_stream_chat WHERE sender_uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "liveStreamGifts", sql: "SELECT id, stream_id, sender_uid, recipient_uid, gift_id, gift_name, gift_value_coins, message, created_at FROM live_stream_gifts WHERE sender_uid = ? OR recipient_uid = ? ORDER BY created_at DESC", params: [uid, uid] },
+    { name: "gamificationActivity", sql: "SELECT action, source_id, occurred_at FROM gamification_activity_events WHERE uid = ? ORDER BY occurred_at DESC", params: [uid] },
+    { name: "achievements", sql: "SELECT achievement_id, earned_at, progress_json, notified FROM user_achievements WHERE uid = ? ORDER BY earned_at DESC", params: [uid] },
+    { name: "challengeProgress", sql: "SELECT challenge_id, progress, completions, last_completed_at, claimed_rewards_json, started_at, updated_at FROM user_challenge_progress WHERE uid = ? ORDER BY updated_at DESC", params: [uid] },
+    { name: "streaksAndExperience", sql: "SELECT login_streak, login_streak_best, last_login_date, swipe_streak, swipe_streak_best, last_swipe_date, chat_streak, chat_streak_best, last_chat_date, match_streak, match_streak_best, last_match_date, event_streak, event_streak_best, last_event_date, total_xp, level, xp_to_next_level, updated_at FROM user_streaks WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "badges", sql: "SELECT badge_id, earned_at, earned_reason, is_displayed, display_order, expires_at FROM user_badges WHERE uid = ? ORDER BY earned_at DESC", params: [uid] },
+    { name: "wallet", sql: "SELECT coins_balance, gems_balance, total_coins_earned, total_coins_spent, total_gems_purchased, total_gems_spent, last_daily_bonus_at, daily_bonus_streak, updated_at FROM user_wallets WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "walletTransactions", sql: "SELECT id, type, currency, amount, balance_after, description, reference_id, reference_type, metadata_json, created_at FROM wallet_transactions WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "shopPurchases", sql: "SELECT id, shop_item_id, quantity, currency, amount_paid, status, expires_at, activated_at, created_at FROM user_purchases WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "leaderboardHistory", sql: "SELECT leaderboard_id, rank, score, previous_rank, score_breakdown_json, computed_at FROM leaderboard_entries WHERE uid = ? ORDER BY computed_at DESC", params: [uid] },
+    { name: "claimedRewards", sql: "SELECT reward_id, claimed_at, cost_paid_json FROM user_claimed_rewards WHERE uid = ? ORDER BY claimed_at DESC", params: [uid] },
+    { name: "seasonProgress", sql: "SELECT season_id, tier, xp, has_premium_pass, claimed_tiers_json, weekly_challenges_completed, updated_at FROM user_season_progress WHERE uid = ? ORDER BY updated_at DESC", params: [uid] },
+    { name: "virtualGiftInventory", sql: "SELECT gift_id, quantity, updated_at FROM user_virtual_gift_inventory WHERE uid = ? ORDER BY gift_id", params: [uid] },
+    // Safety exports contain only records owned by this member. Verification
+    // tokens, raw biometric analysis, moderator notes, and temporary media
+    // links are excluded while outcomes and user-entered safety data remain.
+    { name: "videoVerificationHistory", sql: "SELECT id, status, verification_type, scheduled_at, started_at, completed_at, result, rejection_reason, expires_at, created_at, updated_at FROM video_verifications WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "emergencyContacts", sql: "SELECT id, name, phone, email, relationship, priority, can_receive_location, can_receive_sos_alerts, is_verified, verified_at, created_at, updated_at FROM emergency_contacts WHERE uid = ? ORDER BY priority, created_at", params: [uid] },
+    { name: "sosAlerts", sql: "SELECT id, trigger_type, latitude, longitude, accuracy_meters, location_address, status, alert_level, message, responders_notified_json, emergency_services_contacted, emergency_services_reference, resolved_at, resolved_by, resolution_notes, created_at, updated_at FROM sos_alerts WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "dateLocationShares", sql: "SELECT id, date_safety_plan_id, match_id, share_type, trusted_contact_ids_json, share_start_at, share_end_at, actual_end_at, status, location_updates_json, check_in_schedule_json, missed_checkins, auto_sos_on_missed_checkins, created_at, updated_at FROM date_location_shares WHERE uid = ? ORDER BY share_start_at DESC", params: [uid] },
+    { name: "dateCheckins", sql: "SELECT id, date_safety_plan_id, scheduled_at, checkin_type, status, responded_at, location_lat, location_lon, location_accuracy, response_method, battery_level, network_type, notes, created_at FROM date_checkins WHERE uid = ? ORDER BY scheduled_at DESC", params: [uid] },
+    { name: "backgroundCheckHistory", sql: "SELECT check_type, status, result, cost_cents, requested_at, completed_at, expires_at, created_at FROM background_checks WHERE uid = ? ORDER BY requested_at DESC", params: [uid] },
+    { name: "safetyResourceInteractions", sql: "SELECT resource_id, interaction_type, time_spent_seconds, completed_at FROM user_safety_interactions WHERE uid = ? ORDER BY completed_at DESC", params: [uid] },
+    { name: "safetyScore", sql: "SELECT overall_score, verification_score, behavior_score, engagement_score, community_score, safety_training_completed, last_incident_at, incident_count, positive_feedback_count, updated_at FROM user_safety_scores WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "consentHistory", sql: "SELECT id, consent_type, status, version, granted_at, denied_at, withdrawn_at, expires_at, ip_address, user_agent, jurisdiction, metadata_json, created_at, updated_at FROM consent_records WHERE uid = ? ORDER BY updated_at DESC", params: [uid] },
+    { name: "accessibilityPreferences", sql: "SELECT high_contrast_mode, high_contrast_theme, color_blind_mode, font_scale, font_family, reduced_motion, reduced_transparency, focus_indicator_style, cursor_size, screen_reader_optimized, screen_reader_verbosity, announce_notifications, announce_live_regions, mono_audio, caption_enabled, caption_language, caption_size, caption_style, audio_description_enabled, voice_control_enabled, voice_control_language, switch_control_enabled, touch_accommodations_json, keyboard_navigation_only, sticky_keys, slow_keys, simplified_ui, reduced_content_density, reading_mode, text_to_speech_enabled, text_to_speech_voice, text_to_speech_rate, text_to_speech_pitch, distraction_free_mode, auto_play_media, sign_language_enabled, preferred_sign_language, sign_language_avatar_style, custom_css, preset_profile, updated_at FROM user_accessibility_preferences WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "contentAccessibilityMetadata", sql: "SELECT content_id, content_type, alt_text, ai_generated_alt_text, alt_text_language, alt_text_confidence, transcript, transcript_language, transcript_confidence, captions_url, captions_language, audio_description_url, audio_description_language, sign_language_video_url, sign_language_type, wcag_level, accessibility_score, issues_json, reviewed_at, status, created_at, updated_at FROM content_accessibility_metadata WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "inclusiveLanguageFeedback", sql: "SELECT id, content_type, content_id, flagged_text, rule_id, suggested_replacement, user_action, created_at FROM user_inclusive_language_feedback WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "connectedIntegrations", sql: "SELECT id, provider, provider_user_id, token_expires_at, scopes_json, sync_enabled, sync_frequency, last_sync_at, last_sync_status, is_active, data_json, created_at, updated_at FROM third_party_integrations WHERE uid = ? ORDER BY provider, created_at DESC", params: [uid] },
+    { name: "developerApiKeys", sql: "SELECT id, name, key_prefix, scopes_json, rate_limit_per_minute, rate_limit_per_day, is_active, last_used_at, expires_at, created_at, updated_at FROM api_keys WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "webhookSubscriptions", sql: "SELECT id, url, events_json, is_active, retry_policy_json, failure_count, last_failure_at, last_success_at, created_at, updated_at FROM webhook_subscriptions WHERE uid = ? ORDER BY created_at DESC", params: [uid], transform: sanitizeWebhookSubscriptions },
+    { name: "oauthAuthorizations", sql: "SELECT id, client_id, scopes_json, expires_at, refresh_expires_at, last_used_at, revoked_at, created_at FROM oauth_access_tokens WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "lifecycleHistory", sql: "SELECT id, event_type, previous_state, new_state, metadata_json, occurred_at FROM user_lifecycle_events WHERE uid = ? ORDER BY occurred_at DESC", params: [uid] },
+    { name: "analyticsEvents", sql: "SELECT event_name, category, session_id, properties_json, user_properties_json, platform, app_version, os_version, device_type, country, city, referrer, utm_source, utm_medium, utm_campaign, utm_content, utm_term, timestamp, received_at FROM analytics_events WHERE uid = ? ORDER BY timestamp DESC", params: [uid] },
+    { name: "adminDashboardLayout", sql: "SELECT layout_json, updated_at FROM admin_dashboard_layouts WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "notificationInbox", sql: "SELECT id, category, kind, title, body, url, image_url, actor_uid, entity_type, entity_id, priority, metadata_json, read_at, seen_at, archived_at, expires_at, created_at FROM notifications WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "notificationPreferences", sql: "SELECT in_app_json, push_json, email_json, digest_frequency, digest_hour, last_digest_at, created_at, updated_at FROM notification_preferences WHERE uid = ?", params: [uid], limit: 1 },
+    { name: "meetupPlans", sql: "SELECT id, match_id, proposer_uid, recipient_uid, venue_label, venue_address, venue_url, scheduled_at, duration_minutes, activity, note, status, decline_reason, safety_plan_id, version, responded_at, completed_at, cancelled_by, created_at, updated_at FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ? ORDER BY scheduled_at DESC", params: [uid, uid] },
+    { name: "meetupPlanHistory", sql: "SELECT id, proposal_id, actor_uid, action, from_status, to_status, scheduled_at, venue_id, venue_label, note, created_at FROM meetup_proposal_revisions WHERE actor_uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?) ORDER BY created_at DESC", params: [uid, uid, uid] },
+    { name: "meetupFeedback", sql: "SELECT id, proposal_id, rating, vibe_rating, safety_rating, would_meet_again, note, created_at FROM meetup_feedback WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "meetupAvailability", sql: "SELECT weekday, start_minute, end_minute, timezone, created_at, updated_at FROM meetup_availability WHERE uid = ? ORDER BY weekday, start_minute", params: [uid] },
+    { name: "meetupVenueFavorites", sql: "SELECT venue_id, created_at FROM meetup_venue_favorites WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "meetupVenueSuggestions", sql: "SELECT id, name, description, category, address, city, country, latitude, longitude, price_level, photo_url, website, tags_json, status, created_at, updated_at FROM meetup_venues WHERE created_by_uid = ? ORDER BY created_at DESC", params: [uid] },
+    { name: "meetupCalendarFeedSettings", sql: "SELECT created_at, last_used_at, revoked_at FROM meetup_calendar_tokens WHERE uid = ?", params: [uid], limit: 1 },
   ];
 
   const collectionCounts: Record<string, number> = {};
   const collectionLimits: Record<string, number> = {};
   const truncatedCollections: string[] = [];
   const collections: Record<string, unknown[]> = {};
-  for (const collection of collectionsToRead) {
-    const limit = collection.limit ?? DEFAULT_COLLECTION_LIMIT;
-    const result = await db.prepare(`${collection.sql}\nLIMIT ?`)
-      .bind(...collection.params, limit + 1).all<Record<string, unknown>>();
-    const rows = result.results || [];
-    collections[collection.name] = rows.slice(0, limit);
-    collectionCounts[collection.name] = collections[collection.name].length;
-    collectionLimits[collection.name] = limit;
-    if (rows.length > limit) truncatedCollections.push(collection.name);
+  for (let offset = 0; offset < collectionsToRead.length; offset += EXPORT_QUERY_BATCH_SIZE) {
+    const batch = collectionsToRead.slice(offset, offset + EXPORT_QUERY_BATCH_SIZE);
+    const statements = batch.map((collection) => {
+      const limit = collection.limit ?? DEFAULT_COLLECTION_LIMIT;
+      collectionLimits[collection.name] = limit;
+      return db.prepare(`${collection.sql}\nLIMIT ?`)
+        .bind(...collection.params, limit + 1);
+    });
+    const results = await db.batch<Record<string, unknown>>(statements);
+    batch.forEach((collection, index) => {
+      const limit = collectionLimits[collection.name];
+      const rows = results[index]?.results || [];
+      const selectedRows = rows.slice(0, limit);
+      collections[collection.name] = collection.transform
+        ? collection.transform(selectedRows)
+        : selectedRows;
+      collectionCounts[collection.name] = selectedRows.length;
+      if (rows.length > limit) truncatedCollections.push(collection.name);
+    });
   }
 
   const data = {
     exportManifest: {
       format: "meetzo-account-export",
-      schemaVersion: 2,
+      schemaVersion: 3,
       generatedAt: nowIso(),
       collectionCounts: { profile: 1, ...collectionCounts },
       rowLimitPerCollection: DEFAULT_COLLECTION_LIMIT,
       collectionLimits,
       truncatedCollections,
-      omittedSecrets: ["password_hash", "access and refresh tokens", "push provider tokens", "legacy chat key backup", "Telegram login and bot session state", "anti-fraud IP hashes, referral risk flags and rejection reasons", "internal safety signal details", "share and invitation token hashes"],
+      includedDataCategories: ["profile and preferences", "discovery and compatibility", "matches and chat activity", "events and communities", "video, stories and live activity", "gamification, purchases and rewards", "safety and consent", "accessibility", "connected integrations", "support and account history"],
+      omittedSecrets: ["password hashes", "Meetzo access and refresh tokens", "push provider tokens", "legacy chat key backup", "Telegram login and bot session state", "API key hashes and webhook signing secrets", "webhook endpoint paths, query strings, and embedded credentials", "OAuth access and refresh token hashes", "third-party integration access and refresh tokens", "temporary signed chat export URLs", "private safety recording URLs", "one-time and contact verification hashes", "anti-fraud IP hashes and referral risk evidence", "raw safety investigations, biometric analysis, and moderator notes"],
     },
     profile,
     ...collections,
