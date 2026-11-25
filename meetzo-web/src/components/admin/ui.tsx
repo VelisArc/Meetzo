@@ -51,17 +51,18 @@ const TONE_ICON: Record<Tone, string> = {
   violet: "text-violet-700",
 };
 
-export const CARD = "rounded-xl border border-slate-200 bg-white shadow-sm";
-export const CARD_HOVER = "transition-colors hover:border-emerald-200 hover:bg-[#fbfdfc] hover:shadow-sm";
+export const CARD = "border-y border-black bg-white";
+export const CARD_HOVER =
+  "transition-none hover:bg-[#f7f7f7]";
 
 export const inputCls =
-  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[14px] text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15";
+  "h-10 w-full rounded-none border border-[#999999] bg-white px-3 text-[14px] text-black outline-none placeholder:text-[#777777] focus:border-black focus:ring-1 focus:ring-black";
 
 export const textareaCls =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-[14px] leading-relaxed text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15";
+  "w-full rounded-none border border-[#999999] bg-white px-3 py-3 text-[14px] leading-relaxed text-black outline-none placeholder:text-[#777777] focus:border-black focus:ring-1 focus:ring-black";
 
 export const selectCls =
-  "admin-select h-10 rounded-lg border border-slate-200 bg-white pl-3 text-[14px] font-medium text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15";
+  "admin-select h-10 rounded-none border border-[#999999] bg-white pl-3 text-[14px] font-medium text-black outline-none focus:border-black focus:ring-1 focus:ring-black";
 
 export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string> = {
   compact: "py-2",
@@ -70,7 +71,7 @@ export const DENSITY_ROW: Record<"compact" | "comfortable" | "spacious", string>
 };
 
 /** The console's micro-label: every section heading uses this one class. */
-export const LABEL = "text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500";
+export const LABEL = "font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[#4d4d4d]";
 
 export function fmtNum(n: number | null | undefined): string {
   if (!n) return "0";
@@ -149,7 +150,7 @@ export function Panel({
           )}
           <div className="min-w-0 flex-1">
             <h3 className="text-[21px] leading-none tracking-[-0.02em] text-black">{title}</h3>
-            {hint && <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{hint}</p>}
+            {hint && <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#4d4d4d]">{hint}</p>}
           </div>
           {action}
         </header>
@@ -175,14 +176,14 @@ export function PageHeader({
   tabs?: ReactNode;
 }) {
   return (
-    <header className="admin-header shrink-0 border-b border-[#2b5143] bg-[#173c31] text-white">
+    <header className="admin-header shrink-0 border-b border-[#496056] bg-[#17362d] text-white">
       <div className="admin-gutter mx-auto w-full max-w-[1600px]">
         <div className="flex h-16 min-h-16 items-center gap-3">
           <div className="min-w-0 flex-1">
-            {breadcrumb && <nav aria-label="Breadcrumb" className="mb-1 truncate text-[10px] font-medium leading-tight text-white/65">{breadcrumb}</nav>}
+            {breadcrumb && <nav aria-label="Breadcrumb" className="mb-0.5 truncate font-mono text-[9px] leading-tight text-white/60">{breadcrumb}</nav>}
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <h1 className="shrink-0 text-[22px] leading-none tracking-[-0.025em] text-white">{title}</h1>
-              {description && <p className="max-w-[42ch] truncate text-[12px] leading-tight text-white/70">{description}</p>}
+              <h1 className="shrink-0 text-[22px] leading-none tracking-[-0.02em] text-white">{title}</h1>
+              {description && <p className="max-w-[32ch] truncate text-[11px] leading-tight text-white/70">{description}</p>}
               {meta}
             </div>
           </div>
@@ -233,7 +234,7 @@ export function Tabs<T extends string>({
 
 /** Filter strip that sits directly above a table inside a panel. */
 export function Toolbar({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`flex flex-wrap items-center gap-2 border-y border-slate-200 bg-[#fbfcfb] px-4 py-3 ${className}`}>{children}</div>;
+  return <div className={`flex flex-wrap items-center gap-2 border-y border-[#cfcfcf] bg-white px-4 py-3 ${className}`}>{children}</div>;
 }
 
 export function StatTile({
@@ -251,13 +252,13 @@ export function StatTile({
     <>
       <div className="flex items-start justify-between gap-3">
         <p className={LABEL}>{label}</p>
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white ${TONE_ICON[tone]}`}>
+      <span className={`flex h-7 w-7 shrink-0 items-center justify-center border border-[#cfcfcf] bg-white ${TONE_ICON[tone]}`}>
           <Icon size={15} strokeWidth={1.5} />
         </span>
       </div>
       <p className="admin-stat-value mt-3 text-[32px] leading-none tracking-[-0.03em] text-black">{value}</p>
       <div className="mt-3 flex min-h-[18px] items-center gap-1.5">
-        {hint && <p className="truncate text-[11px] text-slate-500">{hint}</p>}
+        {hint && <p className="truncate font-mono text-[10px] text-[#4d4d4d]">{hint}</p>}
         {trend}
         {onClick && (
           <span className="ml-auto hidden shrink-0 items-center gap-0.5 text-[11px] font-semibold text-slate-400 transition-colors group-hover:text-slate-900 sm:flex">
@@ -271,7 +272,7 @@ export function StatTile({
     return (
       <button
         onClick={onClick}
-        className="admin-stat-tile group w-full p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        className={`admin-stat-tile group w-full p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black`}
       >
         {inner}
       </button>
@@ -326,11 +327,11 @@ export function Avatar({
     : "h-9 w-9 text-xs";
   const edge = ring ? "ring-1 ring-slate-200 ring-offset-1 ring-offset-white" : "border border-slate-200";
   const fallbackTones = [
-      "bg-[#e3f2e9] text-[#1d6545]",
-      "bg-[#e5f2f0] text-[#23665e]",
-      "bg-amber-100 text-amber-900",
-      "bg-sky-100 text-sky-800",
-      "bg-rose-100 text-rose-800",
+    "bg-[#eaf4d3] text-[#17362d]",
+    "bg-sky-100 text-sky-800",
+    "bg-amber-100 text-amber-900",
+    "bg-rose-100 text-rose-800",
+    "bg-violet-100 text-violet-800",
   ];
   const fallbackTone = fallbackTones[(name?.charCodeAt(0) ?? 0) % fallbackTones.length];
   if (src && failedSrc !== src) {
@@ -351,19 +352,19 @@ export function Avatar({
 type BtnVariant = "primary" | "secondary" | "ghost" | "success" | "successSoft" | "dangerSoft" | "danger";
 
 const BTN_VARIANTS: Record<BtnVariant, string> = {
-  primary: "border border-[#173c31] bg-[#173c31] text-white hover:border-[#225943] hover:bg-[#225943]",
-  secondary: "border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/70 hover:text-[#173c31]",
-  ghost: "border border-transparent text-slate-700 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900",
-  success: "border border-emerald-700 bg-emerald-700 text-white hover:border-emerald-800 hover:bg-emerald-800",
-  successSoft: "border border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-300 hover:bg-emerald-100",
-  dangerSoft: "border border-rose-200 bg-rose-50 text-rose-800 hover:border-rose-300 hover:bg-rose-100",
-  danger: "border border-rose-700 bg-rose-700 text-white hover:border-rose-800 hover:bg-rose-800",
+  primary: "border border-[#17362d] bg-[#17362d] text-white hover:bg-white hover:text-[#17362d]",
+  secondary: "border border-slate-400 bg-white text-slate-900 hover:border-[#17362d] hover:bg-[#edf5df] hover:text-[#17362d]",
+  ghost: "border border-transparent text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+  success: "border border-emerald-700 bg-emerald-700 text-white hover:bg-white hover:text-emerald-800",
+  successSoft: "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100",
+  dangerSoft: "border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100",
+  danger: "border border-rose-700 bg-rose-700 text-white hover:bg-white hover:text-rose-800",
 };
 
 const BTN_SIZES = {
-  xs: "h-7 gap-1 px-2 text-[11px]",
-  sm: "h-8 gap-1.5 px-3 text-[12px]",
-  md: "h-9 gap-1.5 px-3.5 text-[13px]",
+  xs: "h-[24px] gap-1 px-2 text-[11px]",
+  sm: "h-[31px] gap-1 px-2.5 text-[12px]",
+  md: "h-[37px] gap-1.5 px-3.5 text-[13px]",
 } as const;
 
 export function Btn({
@@ -387,8 +388,8 @@ export function Btn({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={`admin-btn admin-btn-${variant} inline-flex shrink-0 items-center justify-center gap-1.5 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-50 ${
-        confirm ? "border border-slate-300 bg-slate-100 text-slate-800" : BTN_VARIANTS[variant]
+      className={`admin-btn admin-btn-${variant} inline-flex shrink-0 items-center justify-center font-medium transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-40 ${
+        confirm ? "border border-black bg-[#eeeeee] text-black" : BTN_VARIANTS[variant]
       } ${BTN_SIZES[size]} ${full ? "w-full" : ""} ${className}`}
     >
       {icon}
@@ -702,13 +703,13 @@ export function DataTable<T>({
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px] text-left text-[12px]">
         <thead>
-          <tr className="border-b border-slate-200 bg-white">
+          <tr className="border-b border-[#cfcfcf] bg-white">
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
                 style={column.width ? { width: column.width } : undefined}
-                className={`whitespace-nowrap border-b border-slate-200 px-3 py-3 text-[10px] font-semibold uppercase tracking-[0.07em] text-slate-500 ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
+                className={`whitespace-nowrap border-b border-[#cfcfcf] px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-[#43534b] ${column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : ""}`}
               >
                 {column.label}
               </th>
@@ -720,7 +721,7 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`border-b border-slate-100 align-middle ${onRowClick ? "cursor-pointer hover:bg-[#f7faf8]" : ""} ${rowClassName?.(row) || ""}`}
+              className={`border-b border-[#cfcfcf] align-middle ${onRowClick ? "cursor-pointer hover:bg-[#f5f5f5]" : ""} ${rowClassName?.(row) || ""}`}
             >
               {columns.map((column) => (
                 <td
@@ -800,27 +801,27 @@ export function Drawer({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[90] flex justify-end bg-slate-950/35 backdrop-blur-[2px]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="admin-drawer-title" className={`flex h-full w-full ${width} flex-col rounded-l-2xl border-l border-[#dfe8e3] bg-white shadow-2xl shadow-slate-900/15`}>
-        <div className="shrink-0 border-b border-slate-200 bg-white px-5 py-4 sm:px-7 sm:py-5">
+    <div className="fixed inset-0 z-[90] flex justify-end bg-black/40" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`flex h-full w-full ${width} flex-col border-l border-black bg-white`}>
+        <div className="shrink-0 border-b border-slate-100 px-5 py-4">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <div id="admin-drawer-title" className="text-[16px] font-semibold leading-tight tracking-[-0.01em] text-slate-900">{title}</div>
-              {subtitle && <div className="mt-2 text-[12px] text-slate-500">{subtitle}</div>}
+              <p className="text-[16px] font-semibold leading-tight tracking-[-0.01em] text-slate-900">{title}</p>
+              {subtitle && <div className="mt-1 text-[12px] text-slate-500">{subtitle}</div>}
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label="Close"
             >
               <X size={16} />
             </button>
           </div>
-          {header && <div className="mt-4 border-t border-slate-100 pt-3">{header}</div>}
+          {header}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#f7f9f8] px-4 py-5 sm:px-7 sm:py-6">{children}</div>
-        {footer && <div className="shrink-0 border-t border-slate-200 bg-white px-5 py-3.5">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        {footer && <div className="shrink-0 border-t border-slate-100 bg-slate-50/60 px-5 py-3.5">{footer}</div>}
       </div>
     </div>
   );
@@ -837,8 +838,8 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/15">
+    <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/45 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="w-full max-w-lg border border-black bg-white">
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
           <p className="min-w-0 flex-1 text-[16px] font-semibold text-slate-900">{title}</p>
           <button type="button" onClick={onClose} className="text-slate-400 transition-colors hover:text-slate-700" aria-label="Close">
@@ -858,9 +859,9 @@ export function Modal({
 
 export function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 border-b border-slate-100 py-3 last:border-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <div className="flex items-start justify-between gap-3 border-b border-slate-100 py-2.5 last:border-0">
       <span className={`shrink-0 ${LABEL}`}>{label}</span>
-      <span className="min-w-0 break-words text-left text-[13px] font-medium text-slate-900 sm:text-right">{value || "—"}</span>
+      <span className="min-w-0 break-words text-right text-[13px] font-medium text-slate-900">{value || "—"}</span>
     </div>
   );
 }
