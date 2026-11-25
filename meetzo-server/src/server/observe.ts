@@ -16,7 +16,7 @@
 // ---------------------------------------------------------------------------
 
 import type { Context } from "hono";
-import { getDB, type D1DatabaseAdapter } from "./env.js";
+import { getDB, type D1DatabaseAdapter, checkRateLimit, clientIp as trustedClientIp } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { refreshProfileStatsQuietly } from "./stats.js";
 import type { AppVariables } from "./env.js";
@@ -29,6 +29,7 @@ const RETENTION = {
   eventDays: 180,
   emailLogDays: 365,
 };
+const MAX_TRAFFIC_BUFFER_ROWS = 5_000;
 
 // ---------------------------------------------------------------------------
 // Request metadata
@@ -53,16 +54,7 @@ export interface LoginEventInput extends RequestMeta {
  * client and the last is our own edge — taking the last one logs the proxy.
  */
 function clientIp(c: AppContext): string {
-  // Cloudflare-set headers first: they describe the edge peer, not anything the
-  // caller could have written into an X-Forwarded-For chain.
-  const edge = c.req.header("cf-connecting-ip") || c.req.header("true-client-ip") || c.req.header("x-real-ip");
-  if (edge && edge.length <= 64) return edge;
-  const forwarded = c.req.header("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first && first.length <= 64) return first;
-  }
-  return "unknown";
+  return trustedClientIp(c);
 }
 
 /** Cloudflare sets CF-IPCountry on every request it proxies. */
@@ -166,6 +158,16 @@ export async function recordLoginEvent(
     .first<{ hit: number }>();
   if (!prior) return { logged: true, alertDue: false };
 
+  // Bound both per-account notifications and aggregate provider spend. A user
+  // rotating devices/IPs cannot create an unbounded stream of paid email sends.
+  const [accountAlertLimit, globalAlertLimit] = await Promise.all([
+    checkRateLimit(db, `new-device-alert-account:${input.uid}`, 3, 24 * 60 * 60_000, true),
+    checkRateLimit(db, "new-device-alert-global-hour", 120, 60 * 60_000, true),
+  ]);
+  if (!accountAlertLimit.allowed || !globalAlertLimit.allowed) {
+    return { logged: true, alertDue: false };
+  }
+
   void sendNewDeviceAlert(email, account?.locale || "", {
     device: input.device,
     ip: input.ip,
@@ -189,8 +191,9 @@ async function sendNewDeviceAlert(email: string, locale: string, meta: RequestMe
 
   const from = process.env.OTP_FROM_EMAIL || process.env.RESEND_FROM || "Meetzo <no-reply@meetzo.online>";
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://meetzo.online";
+  const safeLocale = /^[a-z]{2}(?:-[A-Z]{2})?$/.test(locale) ? locale : "en";
   const subject = NEW_DEVICE_SUBJECTS[locale] || "New device sign-in — Meetzo";
-  const resetLink = `${appUrl}/${locale || "en"}/auth?reset=1&email=${encodeURIComponent(email)}`;
+  const resetLink = escapeHtml(`${appUrl}/${safeLocale}/auth?reset=1&email=${encodeURIComponent(email)}`);
 
   const deviceLine = meta.device ? `<p><strong>Device:</strong> ${escapeHtml(meta.device)}</p>` : "";
   const ipLine = meta.ip ? `<p><strong>IP:</strong> ${escapeHtml(meta.ip)}</p>` : "";
@@ -258,6 +261,7 @@ function skipTraffic(path: string, method: string): boolean {
 
 /** Queues one request row. Exported so the batching is testable. */
 export function queueTraffic(row: TrafficRow): void {
+  if (buffer.length >= MAX_TRAFFIC_BUFFER_ROWS) return;
   buffer.push(row);
   if (buffer.length >= 200) {
     void flushTraffic();

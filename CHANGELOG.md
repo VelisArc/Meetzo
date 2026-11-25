@@ -2,6 +2,13 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.31.7 — Authentication and traffic hardening (2026-11-25)
+
+- Add fail-closed IP, account and global rate budgets for login, token refresh, Google sign-in, OTP verification and OTP email delivery; cap authentication request bodies and outbound provider timeouts.
+- Trust visitor IPs only after Nginx validates Cloudflare's current IPv4/IPv6 ranges, reject direct-to-origin API traffic, cap request rates and concurrent media uploads, and remove query strings from access logs.
+- Cap WebSocket connections globally and per account/IP, serialize inbound message work with bounded queues, reject message floods and close slow consumers; cap API memory, CPU and task use through systemd.
+- Bound analytics buffering and new-device alert email spend; align web/API/mobile release metadata at 2.31.7 (Android version code 67, iOS build 27). No APK/AAB was built.
+
 ## 2.31.6 — Internal deletion parity (2026-11-25)
 
 - Bring the internal account purge in line with member-requested deletion for meetup proposals, reminders, feedback, calendars, venue favorites, notifications and notification preferences; anonymize actors in retained public records.

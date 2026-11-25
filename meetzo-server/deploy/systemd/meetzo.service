@@ -23,6 +23,10 @@ ExecStart=/usr/bin/node dist/index.mjs
 Restart=always
 RestartSec=5
 LimitNOFILE=65535
+MemoryHigh=768M
+MemoryMax=900M
+CPUQuota=175%
+TasksMax=256
 # --- sandbox ---------------------------------------------------------------
 # The API only needs: the code tree (read-only), the data directory (read-write:
 # SQLite + photo uploads), the network (loopback self-calls, the API and the

@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 const CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const TRUSTED_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
 const CERT_CACHE_MS = 60 * 60 * 1000;
+const UNKNOWN_KID_REFRESH_COOLDOWN_MS = 60_000;
 
 export class NotGoogleIssuedToken extends Error {
   constructor(detail: string) {
@@ -46,20 +47,26 @@ type Jwk = { kid?: string; kty?: string; alg?: string; use?: string; n?: string;
 
 let cache: { at: number; keys: Jwk[] } | null = null;
 let inflight: Promise<Jwk[]> | null = null;
+let lastUnknownKidRefreshAt = 0;
 
 /** Exposed so the self-test can run without talking to Google. */
 export function resetCertificateCache(): void {
   cache = null;
   inflight = null;
+  lastUnknownKidRefreshAt = 0;
 }
 
 async function googleKeys(fetcher: typeof fetch, force = false): Promise<Jwk[]> {
   if (!force && cache && Date.now() - cache.at < CERT_CACHE_MS) return cache.keys;
+  if (force && cache && Date.now() - lastUnknownKidRefreshAt < UNKNOWN_KID_REFRESH_COOLDOWN_MS) {
+    return cache.keys;
+  }
   if (inflight) return inflight;
+  if (force) lastUnknownKidRefreshAt = Date.now();
   inflight = (async () => {
     let res: Awaited<ReturnType<typeof fetch>>;
     try {
-      res = await fetcher(CERTS_URL);
+      res = await fetcher(CERTS_URL, { signal: AbortSignal.timeout(5_000) });
     } catch (err) {
       throw new InvalidGoogleIssuedToken(
         `could not reach Google's certificate endpoint: ${err instanceof Error ? err.message : String(err)}`,

@@ -1,7 +1,9 @@
 import "dotenv/config";
 import net from "node:net";
+import type { Server as HttpServer } from "node:http";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
 import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { config } from "./config.js";
@@ -48,6 +50,7 @@ import {
   handleGoogleNativeExchange,
   handleDeleteOtpSend,
   handleDeleteOtpVerify,
+  authAbuseGuard,
 } from "./server/auth.js";
 import { injectInternalSecret } from "./server/env.js";
 
@@ -77,6 +80,15 @@ app.use("*", cors({
 // table used to be written only by the Cloudflare worker, so every chart on the
 // tab reported zero while the API was actually serving requests.
 app.use("*", trafficLogger);
+
+// Auth payloads only carry short credentials/metadata. Reject oversized JSON
+// before it is buffered or parsed, then apply a fail-closed source-IP budget.
+const authBodyLimit = bodyLimit({
+  maxSize: 16 * 1024,
+  onError: (c) => c.json({ error: "Authentication request body is too large." }, 413),
+});
+app.use("/api/auth/*", authBodyLimit, authAbuseGuard);
+app.use("/api/otp/*", authBodyLimit, authAbuseGuard);
 
 // Health check (public). The version must come from the environment: a
 // hard-coded string turns the endpoint that decides whether a deploy landed
@@ -302,19 +314,30 @@ app.onError((err, c) => {
 // HTTP + WebSocket server
 // ---------------------------------------------------------------------------
 
-const httpServer = createAdaptorServer({ fetch: app.fetch });
+const httpServer = createAdaptorServer({ fetch: app.fetch }) as HttpServer;
+
+// Bound slow/header-heavy HTTP requests on the small single-VM deployment.
+// WebSocket upgrades are unaffected after the HTTP handshake completes.
+httpServer.headersTimeout = 15_000;
+httpServer.requestTimeout = 120_000;
+httpServer.maxHeadersCount = 100;
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
 httpServer.on("upgrade", (req, socket, head) => {
-  const url = new URL(req.url || "/", `http://${req.headers.host}`);
-  if (url.pathname === "/chat" || url.pathname === "/api/chat") {
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit("connection", ws, req);
-    });
-  } else {
-    socket.destroy();
+  try {
+    const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    if (url.pathname === "/chat" || url.pathname === "/api/chat") {
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit("connection", ws, req);
+      });
+      return;
+    }
+  } catch {
+    // Malformed upgrade targets are untrusted input; they must not escape the
+    // EventEmitter callback and become an uncaught exception on the API host.
   }
+  socket.destroy();
 });
 
 createChatServer(wss);

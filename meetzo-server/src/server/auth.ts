@@ -2,7 +2,7 @@ import { MiddlewareHandler, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import crypto from "node:crypto";
 import { verifyAccessToken, verifyRefreshToken, createAccessToken, createRefreshToken } from "./jwt.js";
-import { getDB, corsHeaders, checkRateLimit } from "./env.js";
+import { getDB, corsHeaders, checkRateLimit, clientIp as trustedClientIp } from "./env.js";
 import { recordLogin } from "./observe.js";
 import { revokeLiveSessions } from "./chat.js";
 import { hashPassword, verifyPassword, validatePasswordStrength, burnPasswordCheck } from "./passwords.js";
@@ -18,6 +18,76 @@ export interface AuthUser {
 }
 
 type AppContext = Context<{ Variables: AppVariables }>;
+
+type AuthRatePolicy = { max: number; windowMs: number; globalMax?: number; globalWindowMs?: number };
+
+const AUTH_RATE_POLICIES: Record<string, AuthRatePolicy> = {
+  "/api/auth/email/send": { max: 20, windowMs: 15 * 60_000 },
+  "/api/auth/email/verify": { max: 60, windowMs: 15 * 60_000 },
+  "/api/auth/password/login": { max: 30, windowMs: 15 * 60_000, globalMax: 300, globalWindowMs: 60_000 },
+  "/api/auth/password/reset": { max: 30, windowMs: 15 * 60_000 },
+  "/api/auth/password/change": { max: 20, windowMs: 60 * 60_000 },
+  "/api/auth/google": { max: 30, windowMs: 60_000 },
+  "/api/auth/google/callback": { max: 30, windowMs: 60_000, globalMax: 120, globalWindowMs: 60_000 },
+  "/api/auth/google/native": { max: 60, windowMs: 60_000, globalMax: 600, globalWindowMs: 60_000 },
+  "/api/auth/google/exchange": { max: 30, windowMs: 60_000 },
+  "/api/auth/token": { max: 120, windowMs: 60_000 },
+  "/api/auth/me": { max: 120, windowMs: 60_000 },
+  "/api/auth/signout": { max: 30, windowMs: 60_000 },
+  "/api/otp/send": { max: 10, windowMs: 60 * 60_000 },
+  "/api/otp/verify": { max: 20, windowMs: 60 * 60_000 },
+};
+
+const AUTH_DEFAULT_RATE_POLICY: AuthRatePolicy = { max: 60, windowMs: 60_000 };
+
+function retryAfterHeader(resetAt: number): Record<string, string> {
+  return { "Retry-After": String(Math.max(1, Math.ceil((resetAt - Date.now()) / 1000))) };
+}
+
+/** Fail-closed network/global caps for every authentication route, before its handler parses or verifies input. */
+export const authAbuseGuard: MiddlewareHandler<{ Variables: AppVariables }> = async (c, next) => {
+  if (c.req.method === "OPTIONS") return next();
+  const policy = AUTH_RATE_POLICIES[c.req.path] || AUTH_DEFAULT_RATE_POLICY;
+  const db = getDB();
+  const ipRate = await checkRateLimit(
+    db,
+    `auth-ip:${c.req.method}:${c.req.path}:${clientIpOf(c)}`,
+    policy.max,
+    policy.windowMs,
+    true,
+  );
+  if (!ipRate.allowed) {
+    return c.json(
+      { error: "Too many authentication requests. Please wait and try again." },
+      429,
+      { ...corsHeaders(c.req.header("origin") || null), ...retryAfterHeader(ipRate.resetAt) },
+    );
+  }
+
+  if (policy.globalMax && policy.globalWindowMs) {
+    const globalRate = await checkRateLimit(
+      db,
+      `auth-global:${c.req.method}:${c.req.path}`,
+      policy.globalMax,
+      policy.globalWindowMs,
+      true,
+    );
+    if (!globalRate.allowed) {
+      return c.json(
+        { error: "Sign-in is temporarily busy. Please try again shortly." },
+        429,
+        { ...corsHeaders(c.req.header("origin") || null), ...retryAfterHeader(globalRate.resetAt) },
+      );
+    }
+  }
+
+  await next();
+};
+
+function configuredPositiveLimit(name: string, fallback: number): number {
+  const raw = Number(process.env[name]);
+  return Number.isSafeInteger(raw) && raw > 0 && raw <= 1_000_000 ? raw : fallback;
+}
 
 /** New registrations can be paused from the admin console. */
 async function registrationsOpen(): Promise<boolean> {
@@ -280,21 +350,26 @@ export const cookieAuth: MiddlewareHandler<{ Variables: AppVariables }> = async 
 export async function handleEmailSend(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
   const body = (await c.req.json().catch(() => ({}))) as { email?: string; reset?: unknown; signup?: unknown };
-  const email = (body.email || "").trim().toLowerCase();
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const isReset = body.reset === true;
   const isSignup = body.signup === true;
 
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return c.json({ error: "Invalid email" }, 400, corsHeaders(origin));
   }
 
-  // `crypto.randomInt`, not `Math.random`: the code is a 10-minute login
-  // credential and Math.random is a predictable PRNG.
-  const code = crypto.randomInt(100000, 1000000).toString();
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-  const codeHash = hashCode(code);
-
   const db = getDB();
+
+  // Charge both the source-IP budget (middleware) and mailbox budget before
+  // any account lookup. These limits fail closed if SQLite cannot enforce them.
+  const emailLimit = await checkRateLimit(db, `otp-send:${email}`, 5, 15 * 60_000, true);
+  if (!emailLimit.allowed) {
+    return c.json(
+      { error: "Too many verification codes requested. Please try again later." },
+      429,
+      { ...corsHeaders(origin), ...retryAfterHeader(emailLimit.resetAt) },
+    );
+  }
 
   // A create-account attempt for an existing email must not be allowed to
   // overwrite that account's password. Send them to sign-in (or reset) instead.
@@ -312,21 +387,27 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
     }
   }
 
-  // Public endpoint: throttle both the mailbox and the source IP so it cannot
-  // be used to spam an address or burn Resend quota. cf-connecting-ip wins
-  // over a caller-supplied x-forwarded-for (clientIpOf).
-  const ip = clientIpOf(c);
-  const [emailLimit, ipLimit] = await Promise.all([
-    checkRateLimit(db, `otp-send:${email}`, 5, 15 * 60_000),
-    checkRateLimit(db, `otp-send-ip:${ip}`, 20, 15 * 60_000),
+  // A fixed global budget caps provider spend even when an attacker rotates
+  // mailbox addresses and source IPs. The defaults suit the current single-VM
+  // service and can be raised deliberately with environment settings.
+  const [hourlyBudget, dailyBudget] = await Promise.all([
+    checkRateLimit(db, "auth-otp-global-hour", configuredPositiveLimit("AUTH_OTP_GLOBAL_PER_HOUR", 120), 60 * 60_000, true),
+    checkRateLimit(db, "auth-otp-global-day", configuredPositiveLimit("AUTH_OTP_GLOBAL_PER_DAY", 500), 24 * 60 * 60_000, true),
   ]);
-  if (!emailLimit.allowed || !ipLimit.allowed) {
+  if (!hourlyBudget.allowed || !dailyBudget.allowed) {
+    const resetAt = Math.max(hourlyBudget.resetAt, dailyBudget.resetAt);
     return c.json(
-      { error: "Too many verification codes requested. Please try again later." },
+      { error: "Verification email limit reached. Please try again later." },
       429,
-      { ...corsHeaders(origin), "Retry-After": String(Math.max(30, Math.ceil((Math.max(emailLimit.resetAt, ipLimit.resetAt) - Date.now()) / 1000))) }
+      { ...corsHeaders(origin), ...retryAfterHeader(resetAt) },
     );
   }
+
+  // `crypto.randomInt`, not `Math.random`: the code is a 10-minute login
+  // credential and Math.random is a predictable PRNG.
+  const code = crypto.randomInt(100000, 1000000).toString();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const codeHash = hashCode(code);
 
   await db
     .prepare(
@@ -352,6 +433,7 @@ export async function handleEmailSend(c: AppContext): Promise<Response> {
           Authorization: `Bearer ${RESEND_API_KEY}`,
           "Content-Type": "application/json",
         },
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           from: OTP_FROM_EMAIL,
           to: [email],
@@ -407,11 +489,11 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
     fullName?: string;
     password?: string;
   };
-  const email = (body.email || "").trim().toLowerCase();
-  const code = (body.code || "").trim();
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const code = typeof body.code === "string" ? body.code.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!email || !code || !/^\d{6}$/.test(code)) {
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
     return c.json({ error: "Invalid email or verification code" }, 400, corsHeaders(origin));
   }
 
@@ -424,6 +506,14 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
   }
 
   const db = getDB();
+  const verificationLimit = await checkRateLimit(db, `otp-verify:${email}`, 10, 15 * 60_000, true);
+  if (!verificationLimit.allowed) {
+    return c.json(
+      { error: "Too many verification attempts. Request a new code later." },
+      429,
+      { ...corsHeaders(origin), ...retryAfterHeader(verificationLimit.resetAt) },
+    );
+  }
   const otpCheck = await consumeOtp(db, email, code, "login");
   if (!otpCheck.ok) {
     return c.json({ error: otpCheck.error }, (otpCheck.status || 400) as 400 | 429, corsHeaders(origin));
@@ -437,7 +527,7 @@ export async function handleEmailVerify(c: AppContext): Promise<Response> {
     .bind(email)
     .first<Record<string, any>>();
 
-  const requestedName = (body.fullName || "").trim().slice(0, 80);
+  const requestedName = (typeof body.fullName === "string" ? body.fullName : "").trim().slice(0, 80);
 
   if (!profile) {
     if (!(await registrationsOpen())) {
@@ -520,7 +610,10 @@ export async function handlePasswordLogin(c: AppContext): Promise<Response> {
     identifier?: string;
     password?: string;
   };
-  const identifier = (body.identifier || body.email || "").trim();
+  const rawIdentifier = typeof body.identifier === "string"
+    ? body.identifier
+    : typeof body.email === "string" ? body.email : "";
+  const identifier = rawIdentifier.trim();
   const password = typeof body.password === "string" ? body.password : "";
 
   if (!identifier || !password || identifier.length > 254 || password.length > 128) {
@@ -565,11 +658,11 @@ export async function handlePasswordReset(c: AppContext): Promise<Response> {
     code?: string;
     password?: string;
   };
-  const email = (body.email || "").trim().toLowerCase();
-  const code = (body.code || "").trim();
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const code = typeof body.code === "string" ? body.code.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
     return c.json({ error: "Invalid email or verification code" }, 400, corsHeaders(origin));
   }
   const passwordError = validatePasswordStrength(password);
@@ -836,6 +929,14 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
         const db = getDB();
         const profile = await db.prepare("SELECT uid, email, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string; token_version: number | null }>();
         if (profile && Number(profile.token_version ?? 0) === refreshed.ver) {
+          const accountRate = await checkRateLimit(db, `auth-refresh-account:${profile.uid}`, 120, 60_000, true);
+          if (!accountRate.allowed) {
+            return c.json(
+              { error: "Too many session refreshes. Please retry shortly." },
+              429,
+              { ...corsHeaders(origin), ...retryAfterHeader(accountRate.resetAt) },
+            );
+          }
           const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email, ver: refreshed.ver });
           const newRefreshToken = createRefreshToken(profile.uid, refreshed.ver);
           setCookie(c, "access_token", newAccessToken, {
@@ -941,7 +1042,7 @@ export async function handleGoogle(c: AppContext): Promise<Response> {
 
 export async function handleGoogleNative(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
-  const body = (await c.req.json().catch(() => ({}))) as { idToken?: string; fullName?: string };
+  const body = (await c.req.json().catch(() => ({}))) as { idToken?: unknown; fullName?: unknown };
   const idToken = typeof body.idToken === "string" ? body.idToken : "";
 
   if (!idToken) {
@@ -960,6 +1061,14 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
   }
 
   const db = getDB();
+  const accountRate = await checkRateLimit(db, `google-native-account:${email}`, 10, 15 * 60_000, true);
+  if (!accountRate.allowed) {
+    return c.json(
+      { error: "Too many sign-in attempts for this account. Please wait and try again." },
+      429,
+      { ...corsHeaders(origin), ...retryAfterHeader(accountRate.resetAt) },
+    );
+  }
   const now = nowIso();
   let profile = await db.prepare("SELECT * FROM profiles WHERE lower(email) = ?").bind(email).first<Record<string, any>>();
 
@@ -978,7 +1087,7 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
     // already answered. Only a name the client explicitly submitted (typed in
     // the sign-up form) is stored; photos always start empty and the member
     // adds them in the photo step.
-    const name = (body.fullName || "").trim().slice(0, 80) || null;
+    const name = (typeof body.fullName === "string" ? body.fullName : "").trim().slice(0, 80) || null;
     const photos = "[]";
     await db.prepare(
       `INSERT INTO profiles (uid, email, full_name, photos, provider, created_at, updated_at, verified,
@@ -1257,6 +1366,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(10_000),
       body: params.toString(),
     });
 
@@ -1267,6 +1377,7 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     const tokenData = (await tokenRes.json()) as { access_token: string };
     const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!userRes.ok) {
@@ -1294,7 +1405,12 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
     // Emails are identifiers: compare and store them normalised, otherwise
     // "User@gmail.com" from Google and "user@gmail.com" from an OTP signup
     // would create two accounts for the same person.
-    const googleEmail = googleUser.email.trim().toLowerCase();
+    const googleEmail = (typeof googleUser.email === "string" ? googleUser.email : "").trim().toLowerCase();
+    if (!googleEmail || googleEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(googleEmail)) {
+      return fail("google_failed");
+    }
+    const accountRate = await checkRateLimit(db, `google-callback-account:${googleEmail}`, 10, 15 * 60_000, true);
+    if (!accountRate.allowed) return fail("google_failed");
     let profile = await db
       .prepare("SELECT * FROM profiles WHERE lower(email) = ?")
       .bind(googleEmail)
@@ -1406,6 +1522,14 @@ export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
     return c.json({ error: "Too many requests. Please try again later." }, 429, corsHeaders(origin));
   }
 
+  const [hourlyBudget, dailyBudget] = await Promise.all([
+    checkRateLimit(db, "auth-otp-global-hour", configuredPositiveLimit("AUTH_OTP_GLOBAL_PER_HOUR", 120), 60 * 60_000, true),
+    checkRateLimit(db, "auth-otp-global-day", configuredPositiveLimit("AUTH_OTP_GLOBAL_PER_DAY", 500), 24 * 60 * 60_000, true),
+  ]);
+  if (!hourlyBudget.allowed || !dailyBudget.allowed) {
+    return c.json({ error: "Verification email limit reached. Please try again later." }, 429, corsHeaders(origin));
+  }
+
   const code = crypto.randomInt(100000, 1000000).toString();
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   await db
@@ -1428,6 +1552,7 @@ export async function handleDeleteOtpSend(c: AppContext): Promise<Response> {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           from: OTP_FROM_EMAIL,
           to: [email],
@@ -1501,14 +1626,5 @@ export async function handleDeleteOtpVerify(c: AppContext): Promise<Response> {
 }
 
 function clientIpOf(c: AppContext): string {
-  // Cloudflare overwrites these with the real edge peer; a client cannot set
-  // them through the proxy. Prefer them over an X-Forwarded-For chain whose
-  // first entry is caller-supplied when the origin is reached directly.
-  return (
-    c.req.header("cf-connecting-ip") ||
-    c.req.header("true-client-ip") ||
-    c.req.header("x-real-ip") ||
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
+  return trustedClientIp(c);
 }

@@ -1,4 +1,6 @@
 import { Context, MiddlewareHandler } from "hono";
+import { isIP } from "node:net";
+import { createHash } from "node:crypto";
 import { createD1Database } from "../db/d1.js";
 import { createR2Bucket } from "../storage/r2.js";
 import { config } from "../config.js";
@@ -190,23 +192,24 @@ export const injectInternalSecret: MiddlewareHandler<{ Variables: AppVariables }
 };
 
 /**
- * Best-effort client IP for anonymous abuse limits. Cloudflare and most
- * reverse proxies put the original client first in `x-forwarded-for`; the VM
- * sits behind Cloudflare with self-signed TLS, so this is the only usable
- * signal. Values come from a header and must never be trusted for anything
- * security-decisive — only for grouping a rate-limit bucket.
+ * Client IP normalized by the trusted edge. Production Nginx accepts
+ * CF-Connecting-IP only from Cloudflare's published network ranges and then
+ * overwrites X-Real-IP before the request reaches this process. The validated
+ * address is used for abuse buckets and audit metadata, never authorization.
  */
 export function clientIp(c: { req: { header(name: string): string | undefined } }): string {
-  // Cloudflare overwrites these with the edge peer, so they carry the real
-  // visitor even when the origin is reachable directly. X-Forwarded-For is the
-  // fallback, and its first entry is only as trustworthy as the proxy chain —
-  // never prefer it over a Cloudflare-set header.
-  const edge = c.req.header("cf-connecting-ip") || c.req.header("true-client-ip") || c.req.header("x-real-ip");
-  if (edge && edge.length <= 64) return edge;
+  // Nginx overwrites this after validating the Cloudflare peer and rejects
+  // direct-origin requests, so a caller cannot choose this bucket.
+  const realIp = c.req.header("x-real-ip") || c.req.header("cf-connecting-ip") || c.req.header("true-client-ip");
+  if (realIp) {
+    const candidate = realIp.trim().replace(/^\[|\]$/g, "");
+    if (candidate.length <= 64 && isIP(candidate)) return candidate.toLowerCase();
+  }
   const forwarded = c.req.header("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
-    if (first && first.length <= 64) return first;
+    const candidate = first?.replace(/^\[|\]$/g, "");
+    if (candidate && candidate.length <= 64 && isIP(candidate)) return candidate.toLowerCase();
   }
   return "unknown";
 }
@@ -214,6 +217,7 @@ export function clientIp(c: { req: { header(name: string): string | undefined } 
 // Rate limit (local in-memory fallback)
 const localRl = new Map<string, { count: number; resetAt: number }>();
 let lastRlCleanup = 0;
+const MAX_LOCAL_RATE_LIMIT_KEYS = 10_000;
 
 function cleanupRl() {
   const now = Date.now();
@@ -231,7 +235,10 @@ export async function checkRateLimit(
   windowMs: number,
   failClosed = false,
 ): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
-  // Use D1 for distributed rate limit
+  // Store only a fixed-size digest. Callers sometimes include an email or UID,
+  // and rate-limit rows should neither expose those identifiers nor grow with
+  // attacker-controlled key length.
+  const storageKey = createHash("sha256").update(key).digest("hex");
   const startedAt = Date.now();
   const windowSec = Math.ceil(windowMs / 1000);
   try {
@@ -249,7 +256,7 @@ export async function checkRateLimit(
         END,
         window_seconds = ?
       RETURNING count, window_start
-    `).bind(key, startedAt, windowSec, startedAt, startedAt, startedAt, windowSec).first<{ count: number; window_start: number }>();
+    `).bind(storageKey, startedAt, windowSec, startedAt, startedAt, startedAt, windowSec).first<{ count: number; window_start: number }>();
 
     if (r) {
       const remaining = Math.max(0, max - r.count);
@@ -277,9 +284,13 @@ export async function checkRateLimit(
 
   cleanupRl();
   const now = Date.now();
-  const entry = localRl.get(key);
+  const entry = localRl.get(storageKey);
   if (!entry || entry.resetAt <= now) {
-    localRl.set(key, { count: 1, resetAt: now + windowMs });
+    if (localRl.size >= MAX_LOCAL_RATE_LIMIT_KEYS) {
+      const oldest = localRl.keys().next().value;
+      if (oldest !== undefined) localRl.delete(oldest);
+    }
+    localRl.set(storageKey, { count: 1, resetAt: now + windowMs });
     return { allowed: true, remaining: max - 1, resetAt: now + windowMs };
   }
   if (entry.count >= max) {

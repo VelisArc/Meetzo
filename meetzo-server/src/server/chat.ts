@@ -11,11 +11,17 @@ import { recordGamificationActivity } from "./gamification.js";
 // Chat server - ports the Durable Objects logic to Node.js
 // ---------------------------------------------------------------------------
 
-const MAX_SOCKETS = 20_000;
+const SOCKET_LIMIT_CONFIG = Number(process.env.CHAT_MAX_SOCKETS);
+const MAX_SOCKETS = Number.isSafeInteger(SOCKET_LIMIT_CONFIG) && SOCKET_LIMIT_CONFIG >= 100 && SOCKET_LIMIT_CONFIG <= 450
+  ? SOCKET_LIMIT_CONFIG
+  : 400;
+const MAX_SOCKETS_PER_UID = 5;
+const MAX_PENDING_WS_MESSAGES = 8;
+const MAX_WS_FRAMES_PER_MIN = 600;
 const HEARTBEAT_INTERVAL_MS = 25_000;
 const HEARTBEAT_TIMEOUT_MS = 60_000;
 const AUTH_DEADLINE_MS = 10_000;
-const MAX_AUTH_ATTEMPTS = 5;
+const MAX_AUTH_ATTEMPTS = 3;
 const AUTH_ATTEMPT_WINDOW_MS = 60_000;
 const MAX_SEND_PER_MIN = 40;
 const MATCH_ACCESS_CACHE_MS = 30_000;
@@ -98,7 +104,7 @@ const authAttempts = new Map<string, { count: number; firstAttempt: number }>();
 /** Lifetime counter per socket: an authenticated socket re-authing forever is a
  *  JWKS-fetch oracle, so only a handful of verifications are allowed per connection. */
 const authLifetimeCounts = new Map<string, number>();
-const MAX_AUTH_LIFETIME = 10;
+const MAX_AUTH_LIFETIME = 5;
 const notifyLog = new Map<string, number>();
 const notifyDaily = new Map<string, { day: string; count: number }>();
 const matchAccessCache = new Map<string, { users: string[]; at: number }>();
@@ -140,6 +146,10 @@ function json(data: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+function internalApiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, signal: init.signal || AbortSignal.timeout(10_000) });
 }
 
 function evictOldest(map: Map<string, unknown>): void {
@@ -196,7 +206,7 @@ async function hasMatchAccess(matchId: string, uid: string, targetUid = "", scop
   try {
     const query = new URLSearchParams({ matchId, uid, scope });
     if (targetUid) query.set("targetUid", targetUid);
-    const res = await fetch(`${config.internalApiUrl}/api/internal/match-access?${query}`, {
+    const res = await internalApiFetch(`${config.internalApiUrl}/api/internal/match-access?${query}`, {
       headers: { "x-internal-secret": config.internalSecret },
     });
     if (!res.ok) return false;
@@ -217,7 +227,7 @@ async function getPartners(uid: string): Promise<Set<string>> {
   const partners = new Set<string>();
   try {
     if (config.internalApiUrl) {
-      const res = await fetch(`${config.internalApiUrl}/api/internal/match-partners?uid=${encodeURIComponent(uid)}`, {
+      const res = await internalApiFetch(`${config.internalApiUrl}/api/internal/match-partners?uid=${encodeURIComponent(uid)}`, {
         headers: { "x-internal-secret": config.internalSecret },
       });
       if (res.ok) {
@@ -245,7 +255,7 @@ async function resolveTier(uid: string): Promise<string> {
     return cached.tier || "free";
   }
   try {
-    const res = await fetch(`${config.internalApiUrl}/api/internal/plan-tier/${encodeURIComponent(uid)}`, {
+    const res = await internalApiFetch(`${config.internalApiUrl}/api/internal/plan-tier/${encodeURIComponent(uid)}`, {
       headers: { "x-internal-secret": config.internalSecret },
     });
     if (!res.ok) throw new Error("plan tier fetch failed");
@@ -341,7 +351,7 @@ async function notifyTelegramChat(uid: string, senderUid: string, matchId: strin
     if (!canNotify(`cooldown:${uid}:${matchId}`)) return;
     if (!canNotifyToday(uid)) return;
 
-    const res = await fetch(`${config.internalApiUrl}/api/internal/notify-chat?uid=${encodeURIComponent(uid)}&sender=${encodeURIComponent(senderUid)}`, {
+    const res = await internalApiFetch(`${config.internalApiUrl}/api/internal/notify-chat?uid=${encodeURIComponent(uid)}&sender=${encodeURIComponent(senderUid)}`, {
       headers: { "x-internal-secret": config.internalSecret },
     });
     if (!res.ok) return;
@@ -353,7 +363,7 @@ async function notifyTelegramChat(uid: string, senderUid: string, matchId: strin
     if (preview.startsWith('{"type":"image"')) body = "sent you a photo";
     else if (preview.startsWith('{"type":"audio"')) body = "sent you a voice note";
 
-    await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    await internalApiFetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: data.chatId, text: `💬 *${who}:*\n${body}` }),
@@ -367,7 +377,7 @@ async function pushForUid(uid: string, matchId: string, fromUid: string): Promis
     if (!canNotifyToday(uid)) return;
     // Use the in-process internal endpoint. The previous public /api/push call
     // only existed on the Next.js host, which is now a static Pages export.
-    await fetch(`${config.internalApiUrl}/api/internal/push-send`, {
+    await internalApiFetch(`${config.internalApiUrl}/api/internal/push-send`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
       body: JSON.stringify({ toUid: uid, kind: "chat", fromUid, matchId }),
@@ -377,7 +387,7 @@ async function pushForUid(uid: string, matchId: string, fromUid: string): Promis
 
 async function touchMatch(matchId: string, targetUid: string, lastMessage = ""): Promise<void> {
   try {
-    await fetch(`${config.internalApiUrl}/api/internal/touch-match`, {
+    await internalApiFetch(`${config.internalApiUrl}/api/internal/touch-match`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
       body: JSON.stringify({ matchId, targetUid, lastMessage }),
@@ -387,7 +397,7 @@ async function touchMatch(matchId: string, targetUid: string, lastMessage = ""):
 
 async function updateLegacyMatchPreview(matchId: string, messageId: string, messageAt: string, lastMessage: string): Promise<void> {
   try {
-    await fetch(`${config.internalApiUrl}/api/internal/migrate-chat-preview`, {
+    await internalApiFetch(`${config.internalApiUrl}/api/internal/migrate-chat-preview`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-internal-secret": config.internalSecret },
       body: JSON.stringify({ matchId, messageId, messageAt, lastMessage }),
@@ -653,6 +663,10 @@ async function deleteMessages(matchId: string, ids: string[]): Promise<void> {
 function send(socketId: string, event: string, payload: unknown): boolean {
   const ws = getWs(socketId);
   if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  if (ws.bufferedAmount > 1024 * 1024) {
+    closeWs(ws, 1013, "slow consumer");
+    return false;
+  }
   try {
     ws.send(JSON.stringify({ event, payload }));
     return true;
@@ -918,6 +932,12 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
 
   try {
     if (event === "authenticate") {
+      // A connected session is already authenticated. Do not repeat signature
+      // and account checks on every duplicate client auth frame.
+      if (attachment?.uid) {
+        send(socketId, "authenticated", { uid: attachment.uid });
+        return;
+      }
       const { idToken } = payload || {};
       if (!idToken) return;
       const now = Date.now();
@@ -946,6 +966,11 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       if (await isBannedUid(uid)) {
         send(socketId, "auth_error", { message: "account_suspended" });
         try { ws.close(4003, "Account suspended"); } catch {}
+        return;
+      }
+      if (countSocketsForUid(uid) >= MAX_SOCKETS_PER_UID) {
+        send(socketId, "auth_error", { message: "connection_limit" });
+        closeWs(ws, 4008, "connection limit reached");
         return;
       }
       const attach = { ...attachment!, uid, authDeadline: 0 };
@@ -998,7 +1023,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
 
       // Block check
       try {
-        const res = await fetch(`${config.internalApiUrl}/api/internal/block-check?a=${encodeURIComponent(uid)}&b=${encodeURIComponent(targetUid)}`, {
+        const res = await internalApiFetch(`${config.internalApiUrl}/api/internal/block-check?a=${encodeURIComponent(uid)}&b=${encodeURIComponent(targetUid)}`, {
           headers: { "x-internal-secret": config.internalSecret },
         });
         if (!res.ok) throw new Error("block check failed");
@@ -1428,6 +1453,18 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
     return;
   }
 
+  // Nginx overwrites X-Real-IP from the verified Cloudflare peer before the
+  // request reaches Node. Rate-limit upgrades before allocating server state.
+  const forwardedIp = req.headers?.["x-real-ip"];
+  const peerIp = typeof forwardedIp === "string" && forwardedIp.length <= 64
+    ? forwardedIp
+    : String(req.socket?.remoteAddress || "unknown").slice(0, 64);
+  if (!checkLimit(`network:${peerIp}`, "ws-handshake", 20, 60_000)) {
+    ws.removeListener("message", bufferEarly);
+    closeWs(ws, 4008, "too many connection attempts");
+    return;
+  }
+
   // Capacity guard
   if (liveSockets().length >= MAX_SOCKETS) {
     ws.removeListener("message", bufferEarly);
@@ -1458,12 +1495,35 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
   // Listeners are attached synchronously, before any further await.
   const onMessageError = (err: unknown) => {
     console.error("chat message handling failed:", err);
-    try { ws.close(1011, "internal_error"); } catch { /* already closing */ }
+    closeWs(ws, 1011, "internal_error");
+  };
+  let frameWindowStarted = Date.now();
+  let frameCount = 0;
+  let pendingFrames = 0;
+  let messageQueue: Promise<void> = Promise.resolve();
+  const queueMessage = (data: string | Buffer) => {
+    const now = Date.now();
+    if (now - frameWindowStarted >= 60_000) {
+      frameWindowStarted = now;
+      frameCount = 0;
+    }
+    if (++frameCount > MAX_WS_FRAMES_PER_MIN || pendingFrames >= MAX_PENDING_WS_MESSAGES) {
+      closeWs(ws, 4008, "message rate too high");
+      return;
+    }
+    pendingFrames++;
+    const text = data.toString();
+    // Process client frames in arrival order. Concurrent async handlers used to
+    // let a cheap socket enqueue unbounded DB/network work on this small VM.
+    messageQueue = messageQueue
+      .then(async () => {
+        if (ws.readyState === WebSocket.OPEN) await handleWebSocketMessage(ws, text);
+      })
+      .catch(onMessageError)
+      .finally(() => { pendingFrames = Math.max(0, pendingFrames - 1); });
   };
   ws.removeListener("message", bufferEarly);
-  ws.on("message", (data: string | Buffer) => {
-    void handleWebSocketMessage(ws, data.toString()).catch(onMessageError);
-  });
+  ws.on("message", queueMessage);
   const handleCloseOnce = (() => {
     let handled = false;
     return () => {
@@ -1483,9 +1543,7 @@ async function onSocketConnected(ws: ChatSocket, req: any): Promise<void> {
   // Replay what arrived during authentication, in arrival order, after the
   // handshake reply so a client never sees a response out of order.
   for (const text of early) {
-    void handleWebSocketMessage(ws, text).catch((err) => {
-      console.error("chat early replay failed:", err);
-    });
+    queueMessage(text);
   }
 }
 
