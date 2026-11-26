@@ -13,8 +13,23 @@ import type { Match, Like, SwipeAction } from "@/types";
 // ---------------------------------------------------------------------------
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://api.meetzo.online").replace(/\/+$/, "");
+const API_ORIGIN = new URL(API_URL).origin;
+
+/**
+ * Resolve API paths without ever forwarding a session token to another host.
+ * Some UI helpers already return an absolute URL; accept it only when it is
+ * the configured API origin instead of concatenating two absolute URLs.
+ */
+function resolveApiRequestUrl(path: string): string {
+  const url = new URL(path, `${API_URL}/`);
+  if (url.origin !== API_ORIGIN) {
+    throw new TypeError("apiFetch only accepts URLs on the configured API origin");
+  }
+  return url.toString();
+}
 
 export async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
+  const requestUrl = resolveApiRequestUrl(path);
   const method = (init.method || "GET").toUpperCase();
   const maxNetworkRetries = ["GET", "HEAD", "PUT", "DELETE"].includes(method) ? retries : 0;
 
@@ -38,7 +53,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, retries = 5
 
       let res: Response;
       try {
-        res = await fetch(`${API_URL}${path}`, {
+        res = await fetch(requestUrl, {
           ...init,
           headers,
           credentials: "include",

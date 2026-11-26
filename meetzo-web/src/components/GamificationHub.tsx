@@ -21,15 +21,14 @@ type ShopItem = { id: string; key: string; name: string; description: string; co
 type Badge = { id: string; name: string; description?: string | null; icon?: string | null; category?: string; is_selectable?: number | boolean; owned: boolean; is_displayed?: number | boolean };
 type CatalogReward = { id: string; name: string; description?: string | null; type: string; cost_xp: number; cost_coins: number; cost_gems: number; claimed: boolean; stock?: number | null };
 type Leaderboard = { name: string; entries: RankedMember[]; userRank: { rank: number; score: number } | null };
+type WalletTransaction = { id: string; type: string; currency: string; amount: number; balance_after: number; description: string; created_at: string };
 type GamificationExtras = {
   badges: Badge[];
   rewards: CatalogReward[];
   leaderboards: Leaderboard[];
-  transactions: Array<{ id: string; type: string; currency: string; amount: number; balance_after: number; description: string; created_at: string }>;
-  userAchievements: Array<{ id: string; name: string; description: string; earned_at: string; tier?: string }>;
 };
 type Dashboard = {
-  wallet: { coins: number; gems: number; dailyBonusStreak: number; dailyBonusClaimed: boolean };
+  wallet: { coins: number; gems: number; dailyBonusStreak: number; dailyBonusClaimed: boolean; transactions: WalletTransaction[] };
   streaks: Record<string, number>;
   challenges: Challenge[];
   achievements: Achievement[];
@@ -67,7 +66,7 @@ export default function GamificationHub() {
   const t = useTranslations("gamification");
   const tc = useTranslations("common");
   const [data, setData] = useState<Dashboard | null>(null);
-  const [extras, setExtras] = useState<GamificationExtras>({ badges: [], rewards: [], leaderboards: [], transactions: [], userAchievements: [] });
+  const [extras, setExtras] = useState<GamificationExtras>({ badges: [], rewards: [], leaderboards: [] });
   const [selectedBadgeIds, setSelectedBadgeIds] = useState<string[]>([]);
   const [leaderboardPeriod, setLeaderboardPeriod] = useState("all_time");
   const [loading, setLoading] = useState(true);
@@ -81,21 +80,16 @@ export default function GamificationHub() {
     else setLoading(true);
     setFailed(false);
     try {
-      const [result, badgeResult, rewardResult, leaderboardResult, walletResult, earnedResult] = await Promise.all([
+      const [result, badgeResult, rewardResult] = await Promise.all([
         request<Dashboard>("/api/gamification/dashboard"),
         optionalRequest<{ badges: Badge[] }>("/api/gamification/badges", { badges: [] }),
         optionalRequest<{ rewards: CatalogReward[] }>("/api/gamification/rewards", { rewards: [] }),
-        optionalRequest<{ leaderboards: Leaderboard[] }>("/api/gamification/leaderboards?period=all_time", { leaderboards: [] }),
-        optionalRequest<{ wallet: { transactions?: GamificationExtras["transactions"] } }>("/api/gamification/wallet", { wallet: {} }),
-        optionalRequest<{ achievements: GamificationExtras["userAchievements"] }>("/api/gamification/achievements/user", { achievements: [] }),
       ]);
       setData(result);
       setExtras({
         badges: badgeResult.badges || [],
         rewards: rewardResult.rewards || [],
-        leaderboards: leaderboardResult.leaderboards || [],
-        transactions: walletResult.wallet?.transactions || [],
-        userAchievements: earnedResult.achievements || [],
+        leaderboards: result.leaderboard ? [result.leaderboard] : [],
       });
       setSelectedBadgeIds((badgeResult.badges || []).filter((badge) => badge.owned && Boolean(badge.is_displayed)).map((badge) => badge.id));
     } catch {
@@ -170,6 +164,10 @@ export default function GamificationHub() {
 
   const changeLeaderboardPeriod = async (period: string) => {
     setLeaderboardPeriod(period);
+    if (period === "all_time") {
+      setExtras((current) => ({ ...current, leaderboards: data?.leaderboard ? [data.leaderboard] : [] }));
+      return;
+    }
     const result = await optionalRequest<{ leaderboards: Leaderboard[] }>(`/api/gamification/leaderboards?period=${encodeURIComponent(period)}`, { leaderboards: [] });
     setExtras((current) => ({ ...current, leaderboards: result.leaderboards || [] }));
   };
@@ -298,7 +296,7 @@ export default function GamificationHub() {
 
         <article className={sectionClass}>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-lg font-bold text-gray-900"><Trophy className="text-primary" size={20} />{t("leaderboard")}</h2><select aria-label={t("leaderboard")} value={leaderboardPeriod} onChange={(event) => void changeLeaderboardPeriod(event.target.value)} className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm"><option value="all_time">{t("allTime")}</option><option value="weekly">{t("weekly")}</option><option value="monthly">{t("monthly")}</option></select></div>
-          {(() => { const board = extras.leaderboards[0] || data.leaderboard; return !board || board.entries.length === 0 ? <p className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">{t("noLeaderboard")}</p> : <>
+          {(() => { const board = extras.leaderboards[0] || (leaderboardPeriod === "all_time" ? data.leaderboard : null); return !board || board.entries.length === 0 ? <p className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">{t("noLeaderboard")}</p> : <>
             <ol className="space-y-2">{board.entries.slice(0, 5).map((member) => <li key={member.uid} className="flex items-center gap-3 rounded-xl bg-gray-50 px-3 py-2"><span className="grid h-7 w-7 place-items-center rounded-full bg-white text-xs font-bold text-primary">{member.rank}</span><span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-800">{member.full_name || tc("unknown")}</span><span className="text-xs font-bold text-primary">{t("level")} {member.level}</span></li>)}</ol>
             {board.userRank && <p className="mt-3 border-t border-gray-100 pt-3 text-xs font-semibold text-gray-500">{t("yourRank", { rank: board.userRank.rank })}</p>}
           </>; })()}
@@ -308,13 +306,13 @@ export default function GamificationHub() {
       {data.season && <section className={`${sectionClass} flex flex-wrap items-center justify-between gap-4 bg-violet-50`}><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">{t("season")}</p><h2 className="mt-1 text-lg font-bold text-gray-900">{data.season.name}</h2><p className="mt-1 text-xs text-gray-600">{String(data.season.description || "")}</p></div><div className="flex items-center gap-3"><span className="rounded-full bg-white px-4 py-2 text-sm font-bold text-violet-700">{t("tier", { tier: data.season.progress.tier || 0 })}</span><button onClick={() => void buySeasonPass()} disabled={Boolean(actionId) || Boolean(data.season.progress.has_premium_pass)} className="min-h-10 rounded-full bg-violet-700 px-4 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">{actionId === "season-pass" ? <Loader2 size={14} className="animate-spin" /> : data.season.progress.has_premium_pass ? t("bonusClaimed") : tc("apply")}</button></div></section>}
 
       <section className={sectionClass}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-gray-900">{t("achievements")}</h2><p className="mt-1 text-xs text-gray-500">{t("earnedCount", { earned: extras.userAchievements.length, total: extras.userAchievements.length })}</p></div><button onClick={() => void saveBadges()} disabled={Boolean(actionId) || extras.badges.filter((badge) => badge.owned && Boolean(badge.is_selectable)).length === 0} className="min-h-10 rounded-full bg-primary px-4 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">{actionId === "badges" ? <Loader2 size={14} className="animate-spin" /> : tc("save")}</button></div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-gray-900">{t("achievements")}</h2><p className="mt-1 text-xs text-gray-500">{t("earnedCount", { earned: earnedCount, total: data.achievements.length })}</p></div><button onClick={() => void saveBadges()} disabled={Boolean(actionId) || extras.badges.filter((badge) => badge.owned && Boolean(badge.is_selectable)).length === 0} className="min-h-10 rounded-full bg-primary px-4 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">{actionId === "badges" ? <Loader2 size={14} className="animate-spin" /> : tc("save")}</button></div>
         {extras.badges.filter((badge) => badge.owned && Boolean(badge.is_selectable)).length === 0 ? <p className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">{t("noAchievements")}</p> : <div className="grid gap-2 sm:grid-cols-2">{extras.badges.filter((badge) => badge.owned && Boolean(badge.is_selectable)).map((badge) => <label key={badge.id} className="flex cursor-pointer items-center gap-3 rounded-2xl border border-gray-100 p-3"><input type="checkbox" checked={selectedBadgeIds.includes(badge.id)} onChange={(event) => setSelectedBadgeIds((ids) => event.target.checked ? ids.length < 6 ? [...ids, badge.id] : ids : ids.filter((id) => id !== badge.id))} className="h-4 w-4 accent-primary" /><span className="text-xl">{badge.icon || "🏅"}</span><span className="min-w-0 flex-1"><strong className="block truncate text-sm text-gray-900">{badge.name}</strong><span className="block truncate text-xs text-gray-500">{badge.description}</span></span></label>)}</div>}
       </section>
 
       {extras.rewards.length > 0 && <section className={sectionClass}><h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-gray-900"><ShoppingBag className="text-violet-700" size={19} />{t("shop")}</h2><div className="grid gap-3 sm:grid-cols-2">{extras.rewards.map((reward) => <article key={reward.id} className="flex items-center gap-3 rounded-2xl border border-gray-100 p-4"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600"><Gift size={18} /></div><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold text-gray-900">{reward.name}</h3><p className="mt-1 line-clamp-2 text-xs text-gray-500">{reward.description}</p><p className="mt-2 text-[11px] font-semibold text-primary">{reward.cost_xp > 0 && `${reward.cost_xp} XP `}{reward.cost_coins > 0 && `${reward.cost_coins} ${t("coinsShort")} `}{reward.cost_gems > 0 && `${reward.cost_gems} ${t("gems")}`}</p></div><button onClick={() => void claimCatalogReward(reward)} disabled={reward.claimed || Boolean(actionId)} className="min-h-10 shrink-0 rounded-full bg-primary px-3 text-xs font-bold text-white disabled:bg-gray-200 disabled:text-gray-500">{actionId === `reward:${reward.id}` ? <Loader2 size={14} className="animate-spin" /> : reward.claimed ? t("claimed") : t("claimReward")}</button></article>)}</div></section>}
 
-      {extras.transactions.length > 0 && <section className={sectionClass}><h2 className="mb-3 text-lg font-bold text-gray-900">{t("walletHistory")}</h2><div className="divide-y divide-gray-100">{extras.transactions.slice(0, 8).map((transaction) => <div key={transaction.id} className="flex items-center gap-3 py-3"><span className={`grid h-9 w-9 place-items-center rounded-full ${transaction.amount >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{transaction.amount >= 0 ? "+" : "−"}</span><span className="min-w-0 flex-1"><strong className="block truncate text-sm text-gray-900">{transaction.description}</strong><span className="text-[11px] text-gray-500">{new Date(transaction.created_at).toLocaleDateString()}</span></span><span className="text-xs font-bold text-primary">{transaction.amount} {transaction.currency}</span></div>)}</div></section>}
+      {data.wallet.transactions.length > 0 && <section className={sectionClass}><h2 className="mb-3 text-lg font-bold text-gray-900">{t("walletHistory")}</h2><div className="divide-y divide-gray-100">{data.wallet.transactions.slice(0, 8).map((transaction) => <div key={transaction.id} className="flex items-center gap-3 py-3"><span className={`grid h-9 w-9 place-items-center rounded-full ${transaction.amount >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{transaction.amount >= 0 ? "+" : "−"}</span><span className="min-w-0 flex-1"><strong className="block truncate text-sm text-gray-900">{transaction.description}</strong><span className="text-[11px] text-gray-500">{new Date(transaction.created_at).toLocaleDateString()}</span></span><span className="text-xs font-bold text-primary">{transaction.amount} {transaction.currency}</span></div>)}</div></section>}
 
       {data.giftInventory.length > 0 && <section className={sectionClass}><h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-gray-900"><Sparkles className="text-pink-500" size={19} />{t("giftInventory")}</h2><div className="flex flex-wrap gap-2">{data.giftInventory.map((gift) => <span key={gift.gift_id} className="inline-flex items-center gap-2 rounded-full bg-pink-50 px-3 py-2 text-sm font-medium text-pink-800"><span>{gift.emoji || "🎁"}</span>{gift.name || gift.gift_id}<span className="font-bold">×{gift.quantity}</span></span>)}</div></section>}
     </main>
