@@ -23,6 +23,7 @@ export default function robots(): MetadataRoute.Robots {
         "/*/notifications",
         "/*/purchases",
         "/*/events",
+        "/*/couple",
         "/*/support",
       ],
     },

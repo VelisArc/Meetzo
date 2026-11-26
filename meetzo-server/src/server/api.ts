@@ -5,7 +5,7 @@ import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { handleAccountExport } from "./accountExport.js";
 import { config } from "../config.js";
-import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
+import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, cityFromProfileLocation, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
 import {
   handleReferralApply as referralApply,
@@ -246,7 +246,7 @@ async function purgeChatThreads(matchIds: string[]): Promise<void> {
  */
 function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
   const locationVisibility = row.privacy_location_visibility;
-  const approximateLocation = countryFromLocation(row.location);
+  const profileCountry = locationVisibility === "hidden" ? "" : countryFromLocation(row.location);
   let notificationPrefs: Record<string, unknown> | null = null;
   if (isOwnerOrAdmin && row.notification_prefs) {
     try {
@@ -264,11 +264,14 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     ageMin: row.age_min ?? null,
     ageMax: row.age_max ?? null,
     bio: row.bio ?? "",
-    location: locationVisibility === "hidden" ? "" : locationVisibility === "approximate" ? approximateLocation : row.city || row.location || "",
-    city: locationVisibility === "city" || !locationVisibility ? row.city ?? "" : "",
+    // `location` is the country field used by onboarding and the profile
+    // editor. Returning `row.city` here made the country selector reopen with
+    // the member's city selected, then silently rejected that city on save.
+    location: profileCountry,
+    city: locationVisibility === "city" || !locationVisibility ? cityFromProfileLocation(row.city, row.location) : "",
     // Country is location data too; do not return it when the member hides
     // their location. Approximate visibility intentionally exposes country only.
-    country: locationVisibility === "hidden" ? "" : countryFromLocation(row.location),
+    country: profileCountry,
     // Exact coordinates are used in the ranker for distance calculation, but
     // they are never returned in another member's profile payload.
     latitude: isOwnerOrAdmin ? row.latitude ?? null : null,
@@ -616,15 +619,14 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       if (sk === "location") {
         if (typeof v !== "string") continue;
         const value = v.trim().slice(0, 120);
-        // Accept both a bare country and the "City, Country" form the
-        // onboarding/profile pages write — the old check only allowed the
-        // exact country name, so every city-qualified location was dropped.
-        const country = value.includes(",")
-          ? value.slice(value.lastIndexOf(",") + 1).trim()
-          : value;
-        if (!COUNTRY_SET.has(country)) continue;
+        // The canonical DB contract stores country in `location` and city in
+        // `city`. Older clients may send "City, Country"; accept that legacy
+        // shape but persist only its validated country so it cannot pollute
+        // filters or reopen the editor with a city selected as a country.
+        const country = countryFromLocation(value);
+        if (!country) continue;
         updates.push(`${sk} = ?`);
-        params.push(value);
+        params.push(country);
         continue;
       }
 
@@ -4961,10 +4963,9 @@ export async function handleAdminUsers(c: AppContext): Promise<Response> {
                    OR languages IS NULL OR languages = '[]')`);
       break;
     case "badloc": {
-      // Country membership is a client-owned list; the closest server-side
-      // approximation is "location holds a comma-separated city/state" or is
-      // empty. The console narrows this with its own country Set.
-      where.push("(location IS NULL OR location = '' OR location LIKE '%,%')");
+      const countryNames = [...COUNTRY_SET];
+      where.push(`(location IS NULL OR TRIM(location) = '' OR location NOT IN (${countryNames.map(() => "?").join(",")}))`);
+      params.push(...countryNames);
       break;
     }
     default: break;

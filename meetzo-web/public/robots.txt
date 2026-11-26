@@ -14,6 +14,7 @@ Disallow: /*/meetups
 Disallow: /*/notifications
 Disallow: /*/purchases
 Disallow: /*/events
+Disallow: /*/couple
 Disallow: /*/privacy/controls
 Disallow: /*/safety/plan
 Disallow: /*/safety/trusted-contact

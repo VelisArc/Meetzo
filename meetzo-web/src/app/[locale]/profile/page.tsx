@@ -21,6 +21,7 @@ import {
   type UserProfile,
 } from "@/types/profile";
 import { countries } from "@/lib/countries";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import { isPremiumActive } from "@/lib/plans";
 import { getAccuratePosition, gpsSupported, GpsError, formatAccuracy, reverseGeocode } from "@/lib/geo";
 
@@ -214,8 +215,7 @@ function ProfileContent() {
       setForm((prev) => {
         const next = { ...prev, latitude: fix.latitude, longitude: fix.longitude };
         if (geo?.city && !prev.city) next.city = geo.city;
-        if (geo?.city && geo?.country && !prev.location) next.location = `${geo.city}, ${geo.country}`;
-        else if (geo?.country && !prev.location) next.location = geo.country;
+        if (geo?.country && !prev.location) next.location = geo.country;
         return next;
       });
     } catch (err) {
@@ -846,9 +846,9 @@ function ProfileContent() {
                     {profile.gender === "woman" && <span className="mb-1 text-[18px] text-primary/35" title={tl("woman")}>♀</span>}
                     {profile.gender === "non_binary" && <span className="mb-1 text-[18px] text-primary/35" title={tl("nonBinary")}>⚧</span>}
                   </div>
-                  {profile.location && (
+                  {formatProfileLocation(profile) && (
                     <p className="mt-1 flex items-center gap-1.5 text-[13px] text-primary-muted">
-                      <MapPin size={18} className="text-primary/40" /> {profile.location}
+                      <MapPin size={18} className="text-primary/40" /> {formatProfileLocation(profile)}
                     </p>
                   )}
                 </>

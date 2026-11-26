@@ -9,6 +9,7 @@ import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import ProfileImage from "@/components/ProfileImage";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import { Loading } from "@/components/Loading";
 import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame, Send } from "lucide-react";
 import type { UserProfile, Like } from "@/types";
@@ -438,6 +439,7 @@ export default function ActivityPage() {
               (currentItems as ViewRecord[]).map((view) => {
                 const p = view.profile;
                 if (!p) return null;
+                const locationLabel = formatProfileLocation(p);
                 return (
                   <div
                     key={`${view.uid}-${view.viewedAt}`}
@@ -486,9 +488,9 @@ export default function ActivityPage() {
                           <Crown size={12} className="text-amber-400 shrink-0" />
                         )}
                       </div>
-                      {p.location && (
+                      {locationLabel && (
                         <p className="text-[10px] sm:text-[11px] text-white/80 truncate flex items-center gap-1">
-                          <MapPin size={10} className="text-rose-400 shrink-0" /> {p.location}
+                          <MapPin size={10} className="text-rose-400 shrink-0" /> {locationLabel}
                         </p>
                       )}
                     </div>
@@ -500,6 +502,7 @@ export default function ActivityPage() {
               (currentItems as ComplimentRecord[]).map((c) => {
                 const otherUid = c.sent || (user && c.fromUid === user.uid) ? c.toUid : c.fromUid;
                 const p = complimentProfiles.get(otherUid);
+                const locationLabel = p ? formatProfileLocation(p) : "";
                 return (
                   <div
                     key={c.id}
@@ -553,9 +556,9 @@ export default function ActivityPage() {
                       <h3 className="text-sm font-extrabold truncate text-white leading-tight">
                         {p?.fullName || tc("unknown")}{p?.age ? `, ${p.age}` : ""}
                       </h3>
-                      {p?.location && (
+                      {locationLabel && (
                         <p className="text-[10px] text-white/80 truncate flex items-center gap-1 mt-0.5">
-                          <MapPin size={10} className="text-rose-400" /> {p.location}
+                          <MapPin size={10} className="text-rose-400" /> {locationLabel}
                         </p>
                       )}
                     </div>

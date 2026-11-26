@@ -25,6 +25,7 @@ export default function robots(): MetadataRoute.Robots {
         "/*/notifications",
         "/*/purchases",
         "/*/events",
+        "/*/couple",
         "/*/privacy/controls",
         "/*/safety/plan",
         "/*/safety/trusted-contact",

@@ -151,13 +151,49 @@ const COUNTRY_SET = new Set([
   "Vatican City","Venezuela","Vietnam","Yemen","Zambia","Zimbabwe",
 ]);
 
-/** Return only a validated country label from the stored "City, Country" value. */
+const COUNTRY_NAME_BY_KEY = new Map(
+  Array.from(COUNTRY_SET, (country) => [country.normalize("NFKC").trim().toLocaleLowerCase("en-US"), country] as const),
+);
+
+function canonicalCountryName(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const key = value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("en-US");
+  return COUNTRY_NAME_BY_KEY.get(key) || "";
+}
+
+/** Return only a validated, canonical country label from a stored location. */
 export function countryFromLocation(location: unknown): string {
-  const raw = typeof location === "string" ? location.trim() : "";
+  const raw = typeof location === "string" ? location.normalize("NFKC").trim() : "";
   if (!raw) return "";
   const tail = raw.includes(",") ? raw.slice(raw.lastIndexOf(",") + 1) : raw;
-  const name = tail.trim();
-  return COUNTRY_SET.has(name) ? name : "";
+  return canonicalCountryName(tail);
+}
+
+/**
+ * Read a city from the separate city/location fields, including legacy rows
+ * that stored "City, Country" in location. Country-only and duplicated city
+ * values are normalized out before they reach clients.
+ */
+export function cityFromProfileLocation(cityValue: unknown, locationValue: unknown): string {
+  for (const value of [cityValue, locationValue]) {
+    if (typeof value !== "string") continue;
+    const raw = value.normalize("NFKC").trim();
+    if (!raw) continue;
+
+    const parts = raw.split(",").map((part) => part.trim().replace(/\s+/g, " ")).filter(Boolean);
+    if (parts.length > 1 && canonicalCountryName(parts[parts.length - 1])) parts.pop();
+
+    const uniqueParts: string[] = [];
+    for (const part of parts) {
+      const previous = uniqueParts[uniqueParts.length - 1];
+      if (!previous || previous.toLocaleLowerCase("en-US") !== part.toLocaleLowerCase("en-US")) {
+        uniqueParts.push(part);
+      }
+    }
+    if (uniqueParts.length === 1 && canonicalCountryName(uniqueParts[0])) continue;
+    if (uniqueParts.length) return uniqueParts.join(", ");
+  }
+  return "";
 }
 
 /**

@@ -7,6 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { getProfile, unmatchUser } from "@/lib/database";
 import { formatMessagePreview } from "@/lib/messagePreview";
+import { formatProfileLocation } from "@/lib/profileLocation";
 import { isRecentlySeen } from "@/lib/lastSeen";
 import { isPremiumActive } from "@/lib/plans";
 import ProfileImage from "@/components/ProfileImage";
@@ -142,7 +143,7 @@ export default function MatchesPage() {
         const q = searchQuery.toLowerCase();
         const name = (partner?.fullName || "").toLowerCase();
         const bio = (partner?.bio || "").toLowerCase();
-        const location = (partner?.location || "").toLowerCase();
+        const location = formatProfileLocation(partner).toLowerCase();
         return name.includes(q) || bio.includes(q) || location.includes(q);
       }
       return true;
@@ -460,6 +461,7 @@ export default function MatchesPage() {
                   {conversations.map((match) => {
                     const partnerUid = match.users.find((uid) => uid !== user!.uid);
                     const partner = partnerUid ? matchProfiles.get(partnerUid) : null;
+                    const partnerLocation = partner ? formatProfileLocation(partner) : "";
                     const hasUnread = match.unreadBy.includes(user!.uid);
                     const unreadCount = match.unreadCount?.[user!.uid] || (hasUnread ? 1 : 0);
                     const isPinned = pinnedMatchIds.includes(match.id);
@@ -563,9 +565,9 @@ export default function MatchesPage() {
                               )}
                             </div>
 
-                            {partner?.location && (
+                            {partnerLocation && (
                               <p className="flex items-center gap-1 text-[10px] text-primary-muted/80 mt-0.5">
-                                <MapPin size={10} className="text-rose-400" /> {partner.location}
+                                <MapPin size={10} className="text-rose-400" /> {partnerLocation}
                               </p>
                             )}
                           </div>
