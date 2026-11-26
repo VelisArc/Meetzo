@@ -566,6 +566,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
               <RowLink icon={User} label={t("editProfile")} desc={profile?.fullName || ""} onClick={() => { onClose(); router.push("/profile"); }} />
               <RowLink icon={Trophy} label={t("rewardsHub")} onClick={() => { onClose(); router.push("/gamification"); }} />
+              <RowLink icon={Heart} label={t("coupleSpace")} desc={t("coupleSpaceDesc")} onClick={() => { onClose(); router.push("/couple"); }} />
               <RowLink icon={CalendarCheck} label={tm("title")} desc={tm("intro")} onClick={() => { onClose(); router.push("/dates"); }} />
               <RowLink icon={Sparkles} label="Profile coach" desc="Authenticity, profile completeness and intro media" onClick={() => { onClose(); router.push("/profile/coach"); }} />
               <RowLink icon={Accessibility} label={ta("title")} desc={ta("intro")} onClick={() => { onClose(); router.push("/accessibility"); }} />

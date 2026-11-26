@@ -1,0 +1,956 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  ArrowRight, CalendarDays, Check, CheckCircle2, Clock, Copy, Flag,
+  Heart, Link2, Loader2, Lock, Pause, Play, Plus, RefreshCw, Send,
+  Settings, Sparkles, Target, Trash2, X,
+} from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import ProfileImage from "@/components/ProfileImage";
+import { apiFetch } from "@/lib/database";
+import { getApiUrl } from "@/lib/api";
+
+type Stats = {
+  daysTogether: number;
+  memories: number;
+  milestones: number;
+  goals: number;
+  goalsDone: number;
+  checkins: number;
+  promptAnswers: number;
+  weeklyStreak: number;
+  memoriesThisMonth: number;
+  lastActivityAt: string | null;
+  nextAnniversaryOn: string | null;
+  daysUntilAnniversary: number | null;
+};
+type Partner = { uid: string; name: string; photo: string | null; city: string };
+type Space = {
+  id: string;
+  matchId: string;
+  status: "pending" | "active" | "paused" | "ended";
+  title: string;
+  theme: string;
+  timezone: string;
+  anniversaryOn: string | null;
+  requestedBy: string;
+  activatedAt: string | null;
+  endedAt: string | null;
+  endedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  myConsent: string;
+  partnerConsent: string | null;
+  partner: Partner | null;
+  stats: Stats;
+};
+type Member = { uid: string; consent: string; consentedAt: string | null; lastSeenAt: string | null; name: string; photo: string | null; isMe: boolean };
+type Activity = { id: string; actorUid: string | null; action: string; entityType: string; entityId: string; summary: string; createdAt: string; actor?: { uid: string; name: string; photo: string | null } | null };
+type Prompt = { id: string; key: string; text: string; category: string; date: string; myAnswer: string | null; partnerAnswered: boolean; partnerAnswer: string | null };
+type Checkin = { id: string; uid: string; weekKey: string; mood: string; connectionScore: number; note: string; createdAt: string; updatedAt: string };
+type Detail = {
+  space: Space;
+  members: Member[];
+  readOnly: boolean;
+  activity: Activity[];
+  upcoming: Array<{ type: "milestone" | "goal" | "anniversary"; id: string; title: string; date: string; recurring: boolean }>;
+  prompt: Prompt | null;
+  checkin: { weekKey: string; mine: Checkin | null; partner: Checkin | null };
+};
+type Memory = { id: string; title: string; body: string; memoryOn: string; mood: string; place: string; photoUrl: string | null; tags: string[]; createdByUid: string; createdAt: string };
+type Milestone = { id: string; title: string; description: string; category: string; happenedOn: string; isAnniversary: boolean; recurrence: string; createdByUid: string; createdAt: string };
+type Goal = { id: string; title: string; description: string; category: string; status: string; targetOn: string | null; completedAt: string | null; createdByUid: string; createdAt: string };
+type EligibleMatch = { matchId: string; createdAt: string; partner: Partner };
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await apiFetch(getApiUrl(path), init);
+  const body = await response.json().catch(() => ({})) as T & { error?: string };
+  if (!response.ok) throw new Error(body.error || "request_failed");
+  return body;
+}
+async function optionalRequest<T>(path: string, fallback: T): Promise<T> {
+  try { return await request<T>(path); } catch { return fallback; }
+}
+const today = () => new Date().toISOString().slice(0, 10);
+const themeGradient: Record<string, string> = {
+  rose: "from-rose-500 via-pink-500 to-fuchsia-600",
+  sunset: "from-orange-500 via-amber-500 to-rose-500",
+  ocean: "from-sky-500 via-cyan-500 to-blue-600",
+  forest: "from-emerald-500 via-green-500 to-teal-600",
+  midnight: "from-indigo-600 via-violet-600 to-slate-800",
+  lavender: "from-violet-500 via-purple-500 to-fuchsia-500",
+};
+
+export default function CoupleSpace() {
+  const t = useTranslations("couple");
+  const tc = useTranslations("common");
+  const locale = useLocale();
+  const { user, loading: authLoading } = useAuth();
+  const [spaces, setSpaces] = useState<Space[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [memories, setMemories] = useState<Memory[]>([]);
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [timeline, setTimeline] = useState<Activity[]>([]);
+  const [tab, setTab] = useState<"home" | "memories" | "milestones" | "goals" | "timeline">("home");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const detailRequestId = useRef(0);
+  const [error, setError] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [eligible, setEligible] = useState<EligibleMatch[]>([]);
+  const [eligibleLoading, setEligibleLoading] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [milestoneOpen, setMilestoneOpen] = useState(false);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarEnabled, setCalendarEnabled] = useState(false);
+  const [calendarFeedUrl, setCalendarFeedUrl] = useState("");
+  const [memoryForm, setMemoryForm] = useState({ title: "", body: "", memoryOn: today(), place: "" });
+  const [milestoneForm, setMilestoneForm] = useState({ title: "", happenedOn: today(), description: "", repeatYearly: false });
+  const [goalForm, setGoalForm] = useState({ title: "", targetOn: "" });
+  const [promptDraft, setPromptDraft] = useState("");
+  const [checkinMood, setCheckinMood] = useState("good");
+  const [checkinScore, setCheckinScore] = useState(4);
+  const [checkinNote, setCheckinNote] = useState("");
+  const [spaceTitle, setSpaceTitle] = useState("");
+  const [spaceTheme, setSpaceTheme] = useState("rose");
+  const [anniversaryOn, setAnniversaryOn] = useState("");
+
+  const selectedSpace = useMemo(
+    () => (detail?.space.id === selectedId ? detail.space : spaces.find((space) => space.id === selectedId) || null),
+    [spaces, selectedId, detail],
+  );
+
+  const loadSpaces = useCallback(async () => {
+    setError(false);
+    try {
+      const result = await request<{ spaces: Space[] }>("/api/couple/spaces");
+      const list = result.spaces || [];
+      setSpaces(list);
+      setSelectedId((current) => (current && list.some((space) => space.id === current) ? current : list[0]?.id || ""));
+      if (!list.length) {
+        setDetail(null);
+        setLoading(false);
+      }
+    } catch {
+      setError(true);
+      setLoading(false);
+    }
+  }, []);
+
+  const loadDetail = useCallback(async (spaceId: string) => {
+    const requestId = ++detailRequestId.current;
+    setLoading(true);
+    setError(false);
+    try {
+      const [result, memoryResult, milestoneResult, goalResult, timelineResult, calendarResult] = await Promise.all([
+        request<Detail>(`/api/couple/spaces/${spaceId}`),
+        optionalRequest<{ memories: Memory[] }>(`/api/couple/spaces/${spaceId}/memories?limit=100`, { memories: [] }),
+        optionalRequest<{ milestones: Milestone[] }>(`/api/couple/spaces/${spaceId}/milestones?limit=100`, { milestones: [] }),
+        optionalRequest<{ goals: Goal[] }>(`/api/couple/spaces/${spaceId}/goals`, { goals: [] }),
+        optionalRequest<{ items: Activity[] }>(`/api/couple/spaces/${spaceId}/timeline?limit=50`, { items: [] }),
+        optionalRequest<{ enabled: boolean }>("/api/couple/calendar-token", { enabled: false }),
+      ]);
+      if (requestId !== detailRequestId.current) return;
+      setDetail(result);
+      setMemories(memoryResult.memories || []);
+      setMilestones(milestoneResult.milestones || []);
+      setGoals(goalResult.goals || []);
+      setTimeline(timelineResult.items || []);
+      setCalendarEnabled(Boolean(calendarResult.enabled));
+      setPromptDraft(result.prompt?.myAnswer || "");
+      setCheckinMood(result.checkin.mine?.mood || "good");
+      setCheckinScore(result.checkin.mine?.connectionScore || 4);
+      setCheckinNote(result.checkin.mine?.note || "");
+      setSpaceTitle(result.space.title || "");
+      setSpaceTheme(result.space.theme || "rose");
+      setAnniversaryOn(result.space.anniversaryOn || "");
+    } catch {
+      if (requestId === detailRequestId.current) {
+        setDetail(null);
+        setMemories([]);
+        setMilestones([]);
+        setGoals([]);
+        setTimeline([]);
+        setError(true);
+      }
+    } finally {
+      if (requestId === detailRequestId.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void loadSpaces();
+  }, [user, loadSpaces]);
+
+  useEffect(() => {
+    if (!user || !selectedId) return;
+    void loadDetail(selectedId);
+    return () => { detailRequestId.current += 1; };
+  }, [user, selectedId, loadDetail]);
+
+  useEffect(() => {
+    if (!createOpen) return;
+    let cancelled = false;
+    setEligibleLoading(true);
+    void request<{ matches: EligibleMatch[] }>("/api/couple/eligible-matches")
+      .then((result) => { if (!cancelled) setEligible(result.matches || []); })
+      .catch(() => { if (!cancelled) setEligible([]); })
+      .finally(() => { if (!cancelled) setEligibleLoading(false); });
+    return () => { cancelled = true; };
+  }, [createOpen]);
+
+  const refresh = useCallback(async () => {
+    if (!selectedId) return;
+    await Promise.all([loadSpaces(), loadDetail(selectedId)]);
+  }, [selectedId, loadSpaces, loadDetail]);
+
+  const flash = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 2600);
+  };
+  const action = async (key: string, run: () => Promise<void>, success = tc("done")) => {
+    setBusy(key);
+    try {
+      await run();
+      flash(success);
+    } catch {
+      flash(tc("error"));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const createSpace = async (matchId: string) => {
+    await action("create", async () => {
+      const result = await request<{ space: Space }>("/api/couple/spaces", {
+        method: "POST",
+        body: JSON.stringify({ matchId }),
+      });
+      setCreateOpen(false);
+      await loadSpaces();
+      setSelectedId(result.space.id);
+    });
+  };
+
+  const respond = async (decision: "accept" | "decline") => {
+    if (!selectedId) return;
+    await action(`consent:${decision}`, async () => {
+      await request(`/api/couple/spaces/${selectedId}/consent`, {
+        method: "POST",
+        body: JSON.stringify({ decision }),
+      });
+      await refresh();
+    });
+  };
+
+  const addMemory = async () => {
+    if (!selectedId || !memoryForm.title.trim()) return;
+    await action("memory", async () => {
+      await request(`/api/couple/spaces/${selectedId}/memories`, {
+        method: "POST",
+        body: JSON.stringify(memoryForm),
+      });
+      setMemoryForm({ title: "", body: "", memoryOn: today(), place: "" });
+      setMemoryOpen(false);
+      await loadDetail(selectedId);
+    });
+  };
+
+  const addMilestone = async () => {
+    if (!selectedId || !milestoneForm.title.trim()) return;
+    await action("milestone", async () => {
+      await request(`/api/couple/spaces/${selectedId}/milestones`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: milestoneForm.title,
+          happenedOn: milestoneForm.happenedOn,
+          description: milestoneForm.description,
+          category: "other",
+          recurrence: milestoneForm.repeatYearly ? "yearly" : "none",
+          isAnniversary: milestoneForm.repeatYearly,
+        }),
+      });
+      setMilestoneForm({ title: "", happenedOn: today(), description: "", repeatYearly: false });
+      setMilestoneOpen(false);
+      await loadDetail(selectedId);
+    });
+  };
+
+  const addGoal = async () => {
+    if (!selectedId || !goalForm.title.trim()) return;
+    await action("goal", async () => {
+      await request(`/api/couple/spaces/${selectedId}/goals`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: goalForm.title,
+          targetOn: goalForm.targetOn || null,
+          category: "bucket_list",
+          status: "idea",
+        }),
+      });
+      setGoalForm({ title: "", targetOn: "" });
+      setGoalOpen(false);
+      await loadDetail(selectedId);
+    });
+  };
+
+  const updateGoal = async (goal: Goal, status: string) => {
+    if (!selectedId) return;
+    await action(`goal:${goal.id}`, async () => {
+      await request(`/api/couple/goals/${goal.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      await loadDetail(selectedId);
+    });
+  };
+
+  const removeEntity = async (kind: "memories" | "milestones" | "goals", id: string) => {
+    if (!selectedId) return;
+    if (!window.confirm(t("deleteConfirm"))) return;
+    await action(`delete:${id}`, async () => {
+      await request(`/api/couple/${kind}/${id}`, { method: "DELETE" });
+      await loadDetail(selectedId);
+    });
+  };
+
+  const savePrompt = async () => {
+    if (!selectedId || !detail?.prompt || !promptDraft.trim()) return;
+    await action("prompt", async () => {
+      await request(`/api/couple/spaces/${selectedId}/prompts/${detail.prompt!.id}/answer`, {
+        method: "POST",
+        body: JSON.stringify({ answer: promptDraft }),
+      });
+      await loadDetail(selectedId);
+    });
+  };
+
+  const saveCheckin = async () => {
+    if (!selectedId) return;
+    await action("checkin", async () => {
+      await request(`/api/couple/spaces/${selectedId}/checkins`, {
+        method: "POST",
+        body: JSON.stringify({ mood: checkinMood, connectionScore: checkinScore, note: checkinNote }),
+      });
+      await loadDetail(selectedId);
+    }, tc("done"));
+  };
+
+  const saveSettings = async () => {
+    if (!selectedId) return;
+    await action("settings", async () => {
+      await request(`/api/couple/spaces/${selectedId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: spaceTitle, theme: spaceTheme, anniversaryOn: anniversaryOn || null }),
+      });
+      setSettingsOpen(false);
+      await refresh();
+    });
+  };
+
+  const changeStatus = async (next: "pause" | "resume") => {
+    if (!selectedId) return;
+    await action(next, async () => {
+      await request(`/api/couple/spaces/${selectedId}/${next}`, { method: "POST" });
+      await refresh();
+    });
+  };
+
+  const endSpace = async () => {
+    if (!selectedId || !window.confirm(t("endConfirm"))) return;
+    await action("end", async () => {
+      await request(`/api/couple/spaces/${selectedId}`, { method: "DELETE" });
+      await refresh();
+    });
+  };
+
+  const toggleCalendar = async () => {
+    await action("calendar", async () => {
+      if (calendarEnabled) {
+        await request("/api/couple/calendar-token", { method: "DELETE" });
+        setCalendarEnabled(false);
+        setCalendarFeedUrl("");
+      } else {
+        const result = await request<{ feedUrl: string }>("/api/couple/calendar-token", { method: "POST", body: "{}" });
+        setCalendarEnabled(true);
+        setCalendarFeedUrl(result.feedUrl);
+      }
+    });
+  };
+
+  const copyCalendar = async () => {
+    if (!calendarFeedUrl) return;
+    try {
+      await navigator.clipboard.writeText(calendarFeedUrl);
+      flash(tc("copied"));
+    } catch {
+      flash(tc("error"));
+    }
+  };
+
+  const statusLabel = (status: string) => {
+    if (status === "active") return t("activeBadge");
+    if (status === "pending") return t("pendingBadge");
+    if (status === "paused") return t("pausedBadge");
+    return t("endedBadge");
+  };
+  const goalStatusLabel = (status: string) => status.replace(/_/g, " ");
+  const promptText = (prompt: Prompt) => {
+    const map: Record<string, string> = {
+      gratitude: t("prompts.gratitude"),
+      memory: t("prompts.memory"),
+      dream_trip: t("prompts.dream_trip"),
+      small_joy: t("prompts.small_joy"),
+      proud: t("prompts.proud"),
+      ideal_day: t("prompts.ideal_day"),
+      challenge: t("prompts.challenge"),
+      future: t("prompts.future"),
+    };
+    return map[prompt.key] || prompt.text;
+  };
+  const themeLabel = (theme: string) => theme.charAt(0).toUpperCase() + theme.slice(1);
+  const dateLabel = (value: string | null) => {
+    if (!value) return "";
+    const parsed = new Date(`${value.slice(0, 10)}T00:00:00`);
+    return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
+  };
+  const timeLabel = (value: string) => {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  };
+  const activityLabel = (item: Activity) => {
+    const detail = item.summary.includes(": ") ? item.summary.slice(item.summary.indexOf(": ") + 2) : "";
+    const labels: Record<string, string> = {
+      memory_added: t("memories"),
+      memory_updated: t("memories"),
+      memory_deleted: t("memories"),
+      milestone_added: t("milestones"),
+      milestone_updated: t("milestones"),
+      milestone_deleted: t("milestones"),
+      goal_added: t("goals"),
+      goal_updated: t("goals"),
+      goal_deleted: t("goals"),
+      checkin_completed: t("checkinTitle"),
+      checkin_pair_complete: t("checkinTitle"),
+      prompt_answered: t("promptTitle"),
+      space_activated: t("activeBadge"),
+      space_paused: t("pausedBadge"),
+      space_resumed: t("resume"),
+      space_ended: t("endedBadge"),
+      space_updated: t("spaceSettings"),
+      invitation_accepted: t("accept"),
+      invitation_declined: t("decline"),
+      space_ended_by_admin: t("endedBadge"),
+    };
+    const label = labels[item.action] || t("title");
+    return detail ? `${label}: ${detail}` : label;
+  };
+
+  if (authLoading) {
+    return <div className="flex h-[calc(100vh-8rem)] items-center justify-center"><Loader2 size={24} className="animate-spin text-primary" /></div>;
+  }
+  if (!user) return null;
+
+  if (loading && !detail && !spaces.length) {
+    return <div className="flex h-[calc(100vh-8rem)] items-center justify-center"><Loader2 size={26} className="animate-spin text-primary" /></div>;
+  }
+
+  if (error && !spaces.length) {
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto bg-surface">
+        <div className="max-w-3xl mx-auto px-4 py-16 text-center">
+          <Heart size={30} className="mx-auto text-rose-400" />
+          <p className="mt-3 text-sm text-primary-muted">{tc("error")}</p>
+          <button onClick={() => void loadSpaces()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white">
+            <RefreshCw size={14} /> {tc("retry")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto bg-surface pb-20 lg:pb-6">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4">
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary flex items-center gap-2">
+              <Heart size={24} className="text-rose-500" /> {t("title")}
+            </h1>
+            <p className="text-sm text-primary-muted mt-1">{t("subtitle")}</p>
+          </div>
+          <button
+            onClick={() => { setCreateOpen((open) => !open); setNotice(""); }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-rose-600"
+          >
+            <Plus size={14} /> {t("createButton")}
+          </button>
+        </div>
+
+        {notice && <div className="mb-3 rounded-xl bg-primary/5 px-3 py-2 text-xs font-medium text-primary">{notice}</div>}
+
+        {createOpen && (
+          <div className="mb-4 rounded-2xl border border-rose-100 bg-white p-4 shadow-sm">
+            <h2 className="text-sm font-semibold text-primary">{t("createTitle")}</h2>
+            <p className="mt-1 text-xs text-primary-muted">{t("createBody")}</p>
+            {eligibleLoading ? (
+              <div className="mt-4 flex items-center gap-2 text-xs text-primary-muted"><Loader2 size={14} className="animate-spin" /> {tc("loading")}</div>
+            ) : eligible.length === 0 ? (
+              <p className="mt-4 rounded-xl bg-surface px-3 py-3 text-xs text-primary-muted">{t("chooseMatch")}</p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {eligible.map((match) => (
+                  <div key={match.matchId} className="flex items-center gap-3 rounded-xl border border-primary/10 px-3 py-2.5">
+                    <ProfileImage
+                      src={match.partner.photo}
+                      alt=""
+                      width={36}
+                      height={36}
+                      className="h-9 w-9 rounded-full object-cover"
+                      fallbackText={match.partner.name}
+                      fallbackClassName="flex h-9 w-9 items-center justify-center rounded-full bg-rose-100 text-xs font-bold text-rose-600"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-primary">{match.partner.name}</p>
+                      <p className="truncate text-[11px] text-primary-muted">{match.partner.city || dateLabel(match.createdAt)}</p>
+                    </div>
+                    <button
+                      onClick={() => void createSpace(match.matchId)}
+                      disabled={busy === "create"}
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-500 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                    >
+                      {busy === "create" ? <Loader2 size={12} className="animate-spin" /> : <ArrowRight size={12} />}
+                      {t("createButton")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {spaces.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-rose-200 bg-white px-6 py-12 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-50 text-rose-500"><Heart size={24} /></div>
+            <h2 className="mt-4 text-base font-semibold text-primary">{t("emptyTitle")}</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-primary-muted">{t("emptyBody")}</p>
+            <button onClick={() => setCreateOpen(true)} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white">
+              <Plus size={16} /> {t("createButton")}
+            </button>
+          </div>
+        ) : (
+          <>
+            {spaces.length > 1 && (
+              <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+                {spaces.map((space) => (
+                  <button
+                    key={space.id}
+                    onClick={() => setSelectedId(space.id)}
+                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${space.id === selectedId ? "border-rose-500 bg-rose-500 text-white" : "border-primary/15 bg-white text-primary-muted"}`}
+                  >
+                    {space.partner?.name || t("title")}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {selectedSpace && (
+              <>
+                <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${themeGradient[selectedSpace.theme] || themeGradient.rose} p-5 text-white shadow-lg`}>
+                  <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10" />
+                  <div className="absolute -bottom-12 -left-6 h-32 w-32 rounded-full bg-white/10" />
+                  <div className="relative flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <ProfileImage
+                        src={selectedSpace.partner?.photo}
+                        alt=""
+                        width={56}
+                        height={56}
+                        className="h-14 w-14 rounded-full border-2 border-white/60 object-cover"
+                        fallbackText={selectedSpace.partner?.name || "Meetzo"}
+                        fallbackClassName="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/60 bg-white/20 text-sm font-bold"
+                      />
+                      <div>
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-white/75">{t("title")}</p>
+                        <h2 className="text-xl font-bold">{selectedSpace.title || selectedSpace.partner?.name || t("title")}</h2>
+                        <p className="text-xs text-white/80">{selectedSpace.partner?.name}</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">{statusLabel(selectedSpace.status)}</span>
+                  </div>
+                  <div className="relative mt-5 flex items-center gap-5 text-xs">
+                    <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} /> {selectedSpace.stats.daysTogether} {t("daysTogether")}</span>
+                    <span className="inline-flex items-center gap-1.5"><Sparkles size={14} /> {selectedSpace.stats.weeklyStreak} {t("weeklyStreak")}</span>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {[
+                    { icon: Heart, label: t("memories"), value: selectedSpace.stats.memories },
+                    { icon: Flag, label: t("milestones"), value: selectedSpace.stats.milestones },
+                    { icon: Target, label: t("goals"), value: `${selectedSpace.stats.goalsDone}/${selectedSpace.stats.goals}` },
+                    { icon: CheckCircle2, label: t("checkins"), value: selectedSpace.stats.checkins },
+                    { icon: Sparkles, label: t("promptTitle"), value: selectedSpace.stats.promptAnswers },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-2xl bg-white px-2.5 py-3 text-center shadow-sm">
+                      <item.icon size={16} className="mx-auto text-rose-500" />
+                      <p className="mt-1.5 text-base font-bold text-primary">{item.value}</p>
+                      <p className="truncate text-[10px] text-primary-muted">{item.label}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {selectedSpace.status === "pending" && (
+                  <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                    {selectedSpace.myConsent === "pending" ? (
+                      <>
+                        <h3 className="text-sm font-semibold text-amber-900">{t("invitePendingTitle")}</h3>
+                        <p className="mt-1 text-xs text-amber-800">{t("invitePendingBody")}</p>
+                        <div className="mt-3 flex gap-2">
+                          <button onClick={() => void respond("accept")} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                            {busy === "consent:accept" ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {t("accept")}
+                          </button>
+                          <button onClick={() => void respond("decline")} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 disabled:opacity-50">
+                            <X size={13} /> {t("decline")}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <h3 className="text-sm font-semibold text-amber-900">{t("inviteWaitingTitle")}</h3>
+                        <p className="mt-1 text-xs text-amber-800">{t("inviteWaitingBody")}</p>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {selectedSpace.status === "active" && (
+                    <button onClick={() => void changeStatus("pause")} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-3 py-1.5 text-[11px] font-semibold text-primary-muted disabled:opacity-50">
+                      <Pause size={12} /> {t("pause")}
+                    </button>
+                  )}
+                  {selectedSpace.status === "paused" && (
+                    <button onClick={() => void changeStatus("resume")} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-700 disabled:opacity-50">
+                      <Play size={12} /> {t("resume")}
+                    </button>
+                  )}
+                  {selectedSpace.status !== "ended" && (
+                    <button onClick={() => setSettingsOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-3 py-1.5 text-[11px] font-semibold text-primary-muted">
+                      <Settings size={12} /> {t("spaceSettings")}
+                    </button>
+                  )}
+                  <button onClick={() => setCalendarOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 bg-white px-3 py-1.5 text-[11px] font-semibold text-primary-muted">
+                    <CalendarDays size={12} /> {t("calendarTitle")}
+                  </button>
+                  {selectedSpace.status !== "ended" && (
+                    <button onClick={() => void endSpace()} disabled={Boolean(busy)} className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-600 disabled:opacity-50">
+                      <Lock size={12} /> {t("endSpace")}
+                    </button>
+                  )}
+                </div>
+
+                {selectedSpace.status !== "active" && selectedSpace.status !== "pending" && (
+                  <p className="mt-2 rounded-xl bg-primary/5 px-3 py-2 text-[11px] font-medium text-primary-muted">{t("readOnly")}</p>
+                )}
+
+                {settingsOpen && selectedSpace.status !== "ended" && (
+                  <div className="mt-3 rounded-2xl border border-primary/10 bg-white p-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block text-xs font-medium text-primary-muted">
+                        {t("spaceTitle")}
+                        <input value={spaceTitle} onChange={(event) => setSpaceTitle(event.target.value)} maxLength={120} className="mt-1 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                      </label>
+                      <label className="block text-xs font-medium text-primary-muted">
+                        {t("spaceTheme")}
+                        <select value={spaceTheme} onChange={(event) => setSpaceTheme(event.target.value)} className="mt-1 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400">
+                          {["rose", "sunset", "ocean", "forest", "midnight", "lavender"].map((theme) => <option key={theme} value={theme}>{themeLabel(theme)}</option>)}
+                        </select>
+                      </label>
+                      <label className="block text-xs font-medium text-primary-muted sm:col-span-2">
+                        {t("anniversary")}
+                        <input type="date" value={anniversaryOn} onChange={(event) => setAnniversaryOn(event.target.value)} className="mt-1 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                      </label>
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <button onClick={() => void saveSettings()} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                        {busy === "settings" ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {tc("save")}
+                      </button>
+                      <button onClick={() => setSettingsOpen(false)} className="rounded-xl border border-primary/15 px-3 py-2 text-xs font-semibold text-primary-muted">{tc("cancel")}</button>
+                    </div>
+                  </div>
+                )}
+
+                {calendarOpen && (
+                  <div className="mt-3 rounded-2xl border border-primary/10 bg-white p-4">
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><CalendarDays size={15} className="text-rose-500" /> {t("calendarTitle")}</h3>
+                    <p className="mt-1 text-xs text-primary-muted">{t("calendarBody")}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button onClick={() => void toggleCalendar()} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                        {busy === "calendar" ? <Loader2 size={13} className="animate-spin" /> : <Link2 size={13} />}
+                        {calendarEnabled ? t("calendarDisable") : t("calendarEnable")}
+                      </button>
+                      {calendarFeedUrl && (
+                        <button onClick={() => void copyCalendar()} className="inline-flex items-center gap-1.5 rounded-xl border border-primary/15 px-3 py-2 text-xs font-semibold text-primary">
+                          <Copy size={13} /> {tc("copy")}
+                        </button>
+                      )}
+                    </div>
+                    {calendarFeedUrl && <p className="mt-2 break-all rounded-xl bg-surface px-3 py-2 text-[11px] text-primary-muted">{calendarFeedUrl}</p>}
+                  </div>
+                )}
+
+                <div className="mt-4 flex gap-1 overflow-x-auto rounded-2xl bg-white p-1 shadow-sm">
+                  {([
+                    ["home", Heart],
+                    ["memories", Sparkles],
+                    ["milestones", Flag],
+                    ["goals", Target],
+                    ["timeline", Clock],
+                  ] as const).map(([id, Icon]) => (
+                    <button
+                      key={id}
+                      onClick={() => setTab(id)}
+                      className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-semibold ${tab === id ? "bg-rose-500 text-white" : "text-primary-muted hover:bg-rose-50"}`}
+                    >
+                      <Icon size={13} /> {t(id)}
+                    </button>
+                  ))}
+                </div>
+
+                {tab === "home" && detail && (
+                  <div className="mt-3 space-y-3">
+                    <div className="rounded-2xl bg-white p-4 shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><Sparkles size={15} className="text-rose-500" /> {t("promptTitle")}</h3>
+                          <p className="mt-1 text-sm text-primary">{detail.prompt ? promptText(detail.prompt) : t("promptWaiting")}</p>
+                        </div>
+                      </div>
+                      {detail.prompt && (
+                        <div className="mt-3">
+                          {detail.prompt.myAnswer ? (
+                            <div className="rounded-xl bg-rose-50 px-3 py-2.5">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-rose-500">{t("promptYou")}</p>
+                              <p className="mt-1 text-sm text-primary">{detail.prompt.myAnswer}</p>
+                            </div>
+                          ) : (
+                            <textarea
+                              value={promptDraft}
+                              onChange={(event) => setPromptDraft(event.target.value)}
+                              maxLength={2000}
+                              rows={3}
+                              placeholder={t("promptAnswerPlaceholder")}
+                              className="w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400"
+                            />
+                          )}
+                          {!detail.prompt.myAnswer && (
+                            <button onClick={() => void savePrompt()} disabled={Boolean(busy) || !promptDraft.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                              {busy === "prompt" ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} {tc("save")}
+                            </button>
+                          )}
+                          <div className="mt-2">
+                            {detail.prompt.partnerAnswer ? (
+                              <div className="rounded-xl bg-primary/5 px-3 py-2.5">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-primary-muted">{t("promptPartner")}</p>
+                                <p className="mt-1 text-sm text-primary">{detail.prompt.partnerAnswer}</p>
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-primary-muted">{detail.prompt.partnerAnswered ? t("promptReveal") : t("promptWaiting")}</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-2xl bg-white p-4 shadow-sm">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><CheckCircle2 size={15} className="text-rose-500" /> {t("checkinTitle")}</h3>
+                      <p className="mt-1 text-xs text-primary-muted">{t("checkinBody")}</p>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {["great", "good", "okay", "low", "hard"].map((mood) => {
+                          const emoji: Record<string, string> = { great: "😄", good: "🙂", okay: "😐", low: "😔", hard: "😞" };
+                          return (
+                            <button key={mood} onClick={() => setCheckinMood(mood)} aria-label={mood} className={`rounded-full px-3 py-1.5 text-base ${checkinMood === mood ? "bg-rose-500" : "bg-rose-50"}`}>{emoji[mood]}</button>
+                          );
+                        })}
+                      </div>
+                      <div className="mt-3 flex items-center gap-2">
+                        <span className="text-[11px] font-medium text-primary-muted">{t("checkinScore")}</span>
+                        {[1, 2, 3, 4, 5].map((score) => (
+                          <button key={score} onClick={() => setCheckinScore(score)} className={`h-7 w-7 rounded-full text-[11px] font-bold ${checkinScore === score ? "bg-rose-500 text-white" : "bg-rose-50 text-rose-600"}`}>{score}</button>
+                        ))}
+                      </div>
+                      <textarea value={checkinNote} onChange={(event) => setCheckinNote(event.target.value)} maxLength={2000} rows={2} placeholder={t("checkinNote")} className="mt-3 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                      <button onClick={() => void saveCheckin()} disabled={Boolean(busy)} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                        {busy === "checkin" ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {tc("submit")}
+                      </button>
+                      {detail.checkin.mine && <p className="mt-2 text-[11px] font-medium text-emerald-600">{tc("done")}</p>}
+                      {detail.checkin.mine && detail.checkin.partner && <p className="mt-1 text-[11px] font-medium text-emerald-600">{t("checkinBoth")}</p>}
+                    </div>
+
+                    <div className="rounded-2xl bg-white p-4 shadow-sm">
+                      <h3 className="text-sm font-semibold text-primary">{t("upcomingTitle")}</h3>
+                      {detail.upcoming.length === 0 ? (
+                        <p className="mt-2 text-xs text-primary-muted">{t("upcomingEmpty")}</p>
+                      ) : (
+                        <div className="mt-2 space-y-2">
+                          {detail.upcoming.map((item) => (
+                            <div key={`${item.type}:${item.id}`} className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                                {item.type === "goal" ? <Target size={14} /> : item.type === "anniversary" ? <Heart size={14} /> : <Flag size={14} />}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-semibold text-primary">{item.type === "anniversary" ? t("anniversary") : item.title}</p>
+                                <p className="text-[10px] text-primary-muted">{dateLabel(item.date)}</p>
+                              </div>
+                              {item.recurring && <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-primary-muted">{t("repeatYearly")}</span>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {tab === "memories" && (
+                  <div className="mt-3 space-y-3">
+                    <button onClick={() => setMemoryOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addMemory")}</button>
+                    {memoryOpen && (
+                      <div className="rounded-2xl bg-white p-4 shadow-sm">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <input value={memoryForm.title} onChange={(event) => setMemoryForm({ ...memoryForm, title: event.target.value })} maxLength={120} placeholder={t("memoryTitle")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                          <input type="date" value={memoryForm.memoryOn} onChange={(event) => setMemoryForm({ ...memoryForm, memoryOn: event.target.value })} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                          <input value={memoryForm.place} onChange={(event) => setMemoryForm({ ...memoryForm, place: event.target.value })} maxLength={160} placeholder={t("memoryPlace")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400 sm:col-span-2" />
+                          <textarea value={memoryForm.body} onChange={(event) => setMemoryForm({ ...memoryForm, body: event.target.value })} maxLength={4000} rows={3} placeholder={t("memoryStory")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400 sm:col-span-2" />
+                        </div>
+                        <button onClick={() => void addMemory()} disabled={Boolean(busy) || !memoryForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                          {busy === "memory" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tc("save")}
+                        </button>
+                      </div>
+                    )}
+                    {memories.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-primary-muted">{t("noMemories")}</p> : memories.map((memory) => (
+                      <div key={memory.id} className="rounded-2xl bg-white p-4 shadow-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-semibold text-primary">{memory.title}</h3>
+                            <p className="mt-0.5 text-[11px] text-primary-muted">{dateLabel(memory.memoryOn)}{memory.place ? ` · ${memory.place}` : ""}</p>
+                          </div>
+                          <button onClick={() => void removeEntity("memories", memory.id)} className="rounded-lg p-1.5 text-primary-muted hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
+                        </div>
+                        {memory.body && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-primary">{memory.body}</p>}
+                        {memory.tags.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{memory.tags.map((tag) => <span key={tag} className="rounded-full bg-rose-50 px-2 py-0.5 text-[9px] font-semibold text-rose-600">{tag}</span>)}</div>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tab === "milestones" && (
+                  <div className="mt-3 space-y-3">
+                    <button onClick={() => setMilestoneOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addMilestone")}</button>
+                    {milestoneOpen && (
+                      <div className="rounded-2xl bg-white p-4 shadow-sm">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <input value={milestoneForm.title} onChange={(event) => setMilestoneForm({ ...milestoneForm, title: event.target.value })} maxLength={120} placeholder={t("milestoneTitle")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                          <input type="date" value={milestoneForm.happenedOn} onChange={(event) => setMilestoneForm({ ...milestoneForm, happenedOn: event.target.value })} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                          <textarea value={milestoneForm.description} onChange={(event) => setMilestoneForm({ ...milestoneForm, description: event.target.value })} maxLength={2000} rows={2} placeholder={t("milestoneDescription")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400 sm:col-span-2" />
+                          <label className="flex items-center gap-2 text-xs font-medium text-primary-muted sm:col-span-2">
+                            <input type="checkbox" checked={milestoneForm.repeatYearly} onChange={(event) => setMilestoneForm({ ...milestoneForm, repeatYearly: event.target.checked })} className="h-4 w-4 rounded border-primary/20 text-rose-500" />
+                            {t("repeatYearly")}
+                          </label>
+                        </div>
+                        <button onClick={() => void addMilestone()} disabled={Boolean(busy) || !milestoneForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                          {busy === "milestone" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tc("save")}
+                        </button>
+                      </div>
+                    )}
+                    {milestones.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-primary-muted">{t("noMilestones")}</p> : milestones.map((milestone) => (
+                      <div key={milestone.id} className="flex items-start gap-3 rounded-2xl bg-white p-4 shadow-sm">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500"><Flag size={16} /></div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-semibold text-primary">{milestone.title}</h3>
+                          <p className="mt-0.5 text-[11px] text-primary-muted">{dateLabel(milestone.happenedOn)}{milestone.recurrence !== "none" ? ` · ${t("repeatYearly")}` : ""}</p>
+                          {milestone.description && <p className="mt-1 text-xs text-primary">{milestone.description}</p>}
+                        </div>
+                        <button onClick={() => void removeEntity("milestones", milestone.id)} className="rounded-lg p-1.5 text-primary-muted hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tab === "goals" && (
+                  <div className="mt-3 space-y-3">
+                    <button onClick={() => setGoalOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addGoal")}</button>
+                    {goalOpen && (
+                      <div className="rounded-2xl bg-white p-4 shadow-sm">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <input value={goalForm.title} onChange={(event) => setGoalForm({ ...goalForm, title: event.target.value })} maxLength={120} placeholder={t("goalTitle")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                          <input type="date" value={goalForm.targetOn} onChange={(event) => setGoalForm({ ...goalForm, targetOn: event.target.value })} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
+                        </div>
+                        <button onClick={() => void addGoal()} disabled={Boolean(busy) || !goalForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                          {busy === "goal" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tc("save")}
+                        </button>
+                      </div>
+                    )}
+                    {goals.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-primary-muted">{t("noGoals")}</p> : goals.map((goal) => (
+                      <div key={goal.id} className="rounded-2xl bg-white p-4 shadow-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className={`text-sm font-semibold ${goal.status === "done" ? "text-primary-muted line-through" : "text-primary"}`}>{goal.title}</h3>
+                            <p className="mt-0.5 text-[11px] text-primary-muted">{goal.targetOn ? dateLabel(goal.targetOn) : goalStatusLabel(goal.status)}</p>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {goal.status !== "done" && (
+                              <button onClick={() => void updateGoal(goal, "done")} className="rounded-lg bg-emerald-50 p-1.5 text-emerald-600" aria-label={tc("done")}><Check size={14} /></button>
+                            )}
+                            <button onClick={() => void removeEntity("goals", goal.id)} className="rounded-lg p-1.5 text-primary-muted hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
+                          </div>
+                        </div>
+                        <div className="mt-2 flex items-center gap-2">
+                          <select value={goal.status} onChange={(event) => void updateGoal(goal, event.target.value)} className="rounded-lg border border-primary/15 bg-white px-2 py-1 text-[11px] font-medium text-primary-muted">
+                            {["idea", "planned", "in_progress", "done", "dropped"].map((status) => <option key={status} value={status}>{goalStatusLabel(status)}</option>)}
+                          </select>
+                          <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${goal.status === "done" ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"}`}>{goalStatusLabel(goal.status)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {tab === "timeline" && (
+                  <div className="mt-3 rounded-2xl bg-white p-4 shadow-sm">
+                    {timeline.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-primary-muted">{t("timelineEmpty")}</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {timeline.map((item) => (
+                          <div key={item.id} className="flex items-start gap-3">
+                            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500">
+                              {item.entityType === "memory" ? <Sparkles size={14} /> : item.entityType === "goal" ? <Target size={14} /> : item.entityType === "milestone" ? <Flag size={14} /> : item.entityType === "checkin" ? <CheckCircle2 size={14} /> : <Heart size={14} />}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-primary">{item.actor?.name || t("title")}</p>
+                              <p className="text-[11px] text-primary-muted">{activityLabel(item)}</p>
+                            </div>
+                            <span className="shrink-0 text-[10px] text-primary-muted">{timeLabel(item.createdAt)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

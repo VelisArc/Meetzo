@@ -2,6 +2,7 @@
 # Redirect root routes to default locale (/en)
 /auth /en/auth 302
 /chat /en/chat 302
+/couple /en/couple 302
 /matches /en/matches 302
 /profile /en/profile 302
 /premium /en/premium 302

@@ -2853,6 +2853,19 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM meetup_calendar_tokens WHERE uid = ?").bind(auth.uid),
       db.prepare("UPDATE meetup_venues SET created_by_uid = ? WHERE created_by_uid = ? AND status = 'published'").bind(erasedUid, auth.uid),
       db.prepare("DELETE FROM meetup_venues WHERE created_by_uid = ?").bind(auth.uid),
+      // Couple spaces are shared with another member. Deleting the account ends
+      // and removes the shared space so no half-orphaned relationship data is
+      // left behind, including the partner's copies of its children.
+      db.prepare("DELETE FROM couple_reminders WHERE uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM couple_prompt_answers WHERE uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM couple_checkins WHERE uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM couple_goals WHERE created_by_uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM couple_memories WHERE created_by_uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM couple_milestones WHERE created_by_uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM couple_activity WHERE actor_uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM couple_spaces WHERE id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(auth.uid),
+      db.prepare("DELETE FROM couple_members WHERE uid = ? OR space_id NOT IN (SELECT id FROM couple_spaces)").bind(auth.uid),
+      db.prepare("DELETE FROM couple_calendar_tokens WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM notifications WHERE uid = ?").bind(auth.uid),
       db.prepare("UPDATE notifications SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, auth.uid),
       db.prepare("DELETE FROM notification_preferences WHERE uid = ?").bind(auth.uid),

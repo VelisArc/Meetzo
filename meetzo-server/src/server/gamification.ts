@@ -102,6 +102,31 @@ export async function recordGamificationActivity(uid: string, action: ActivityAc
   }
 }
 
+/**
+ * Award an achievement that is driven by a feature module rather than the
+ * four canonical activity actions. The unique insert makes retries safe; XP
+ * and coins are only granted by the request that actually created the row.
+ */
+export async function grantAchievementByKey(uid: string, key: string, source = "feature"): Promise<boolean> {
+  if (!uid || !key) return false;
+  const db = getDB();
+  const achievement = await db
+    .prepare("SELECT id, xp_reward, coin_reward FROM achievements WHERE key = ?")
+    .bind(key)
+    .first<{ id: string; xp_reward: number; coin_reward: number }>();
+  if (!achievement) return false;
+  const inserted = await db
+    .prepare("INSERT OR IGNORE INTO user_achievements (uid, achievement_id, earned_at, progress_json) VALUES (?, ?, ?, ?)")
+    .bind(uid, achievement.id, nowIso(), JSON.stringify({ source }))
+    .run();
+  if (Number(inserted.meta?.changes ?? 0) === 0) return false;
+  if (Number(achievement.xp_reward) > 0) await grantXP(uid, Number(achievement.xp_reward));
+  if (Number(achievement.coin_reward) > 0) {
+    await grantCoins(uid, Number(achievement.coin_reward), `achievement:${achievement.id}`);
+  }
+  return true;
+}
+
 export async function handleGamificationDashboard(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);

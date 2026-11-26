@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck, CalendarCheck, Languages, CalendarDays } from "lucide-react";
+import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck, CalendarCheck, Languages, CalendarDays, RefreshCw } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -122,6 +122,10 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const [input, setInput] = useState("");
   const [chatTools, setChatTools] = useState({ scheduled: false, translation: false, transcription: false });
   const [openersOpen, setOpenersOpen] = useState(false);
+  const [suggestedOpeners, setSuggestedOpeners] = useState<string[]>([]);
+  const [openersLoading, setOpenersLoading] = useState(false);
+  const [openersError, setOpenersError] = useState(false);
+  const openerRequestId = useRef(0);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleAt, setScheduleAt] = useState(() => { const d = new Date(Date.now() + 30 * 60_000); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); });
   const [scheduledMessages, setScheduledMessages] = useState<Array<{ id: string; content: string; deliver_at: string; status: string }>>([]);
@@ -296,16 +300,45 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     return () => { cancelled = true; };
   }, [match.id]);
 
-  const suggestedOpeners = useMemo(() => {
-    const interest = partner.interests?.[0];
-    const prompt = partner.icebreakerQuestion;
-    return [
-      prompt ? `Your prompt “${prompt}” caught my eye—what made you choose it?` : null,
-      interest ? `I noticed you’re into ${interest}. What got you started?` : null,
-      `What would make a free afternoon feel perfect for you?`,
-      `What is something you have been looking forward to lately?`,
-    ].filter((value): value is string => Boolean(value)).slice(0, 4);
-  }, [partner.interests, partner.icebreakerQuestion]);
+  const loadSuggestedOpeners = useCallback(async () => {
+    const requestId = ++openerRequestId.current;
+    setOpenersLoading(true);
+    setOpenersError(false);
+    try {
+      const response = await apiFetch("/api/ai/conversation-starters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ matchId: match.id, count: 4, types: ["shared_interest", "question", "playful", "situational"] }),
+      });
+      const data = await response.json().catch(() => ({})) as { starters?: Array<{ text?: unknown }> };
+      if (!response.ok || !Array.isArray(data.starters)) throw new Error("openers_unavailable");
+      const prompts = [...new Set(data.starters
+        .map((starter) => typeof starter?.text === "string" ? starter.text.trim() : "")
+        .filter((text) => text.length > 0 && text.length <= 500))].slice(0, 4);
+      if (!prompts.length) throw new Error("openers_empty");
+      if (requestId !== openerRequestId.current) return;
+      setSuggestedOpeners(prompts);
+    } catch {
+      if (requestId !== openerRequestId.current) return;
+      setOpenersError(true);
+    } finally {
+      if (requestId === openerRequestId.current) setOpenersLoading(false);
+    }
+  }, [match.id]);
+
+  const toggleOpeners = useCallback(() => {
+    const opening = !openersOpen;
+    setOpenersOpen(opening);
+    if (opening && suggestedOpeners.length === 0 && !openersLoading) void loadSuggestedOpeners();
+  }, [loadSuggestedOpeners, openersLoading, openersOpen, suggestedOpeners.length]);
+
+  useEffect(() => {
+    openerRequestId.current += 1;
+    setSuggestedOpeners([]);
+    setOpenersLoading(false);
+    setOpenersError(false);
+    setOpenersOpen(false);
+  }, [match.id]);
 
 
   // Live last-seen for the partner
@@ -1395,20 +1428,11 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
           {displayedMessages.length === 0 && !historyError && !isPartnerTyping && (
             <div className="flex flex-col items-center pt-1 pb-3 px-4 text-center">
               <p className="text-sm font-semibold text-gray-900 mb-1">{t("sayHello")}</p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md">
-                {suggestedOpeners.map((prompt) => (
-                  <button
-                    key={prompt}
-                    onClick={() => setInput(prompt)}
-                    className="flex items-center gap-2.5 p-3 bg-white hover:bg-primary/[0.02] rounded-2xl text-left text-xs text-primary font-medium transition-all shadow-sm border border-black/[0.04] group"
-                  >
-                    <Sparkles size={14} className="text-amber-500 shrink-0 group-hover:scale-125 transition-transform" />
-                    <span className="leading-snug">{prompt}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="mt-2 text-[10px] text-gray-500">Choose a suggestion to edit it; nothing sends automatically.</p>
+              {openersOpen && <div className="mt-3 w-full max-w-md rounded-2xl border border-amber-100 bg-amber-50/70 p-3">
+                {openersLoading ? <p className="flex items-center justify-center gap-2 py-3 text-xs text-gray-600"><Loader2 size={14} className="animate-spin" />{tc("loading")}</p> : openersError ? <div className="py-2 text-center"><p role="alert" className="text-xs text-rose-700">{t("actionFailed")}</p><button type="button" onClick={() => void loadSuggestedOpeners()} className="mt-2 rounded-full border bg-white px-3 py-1.5 text-xs font-semibold text-primary">{tc("retry")}</button></div> : <div className="grid gap-2 sm:grid-cols-2">{suggestedOpeners.map((prompt) => <button type="button" key={prompt} onClick={() => { setInput(prompt); setOpenersOpen(false); }} className="min-h-10 rounded-xl bg-white px-3 py-2 text-left text-xs font-medium text-gray-700">{prompt}</button>)}</div>}
+                {suggestedOpeners.length > 0 && !openersLoading && <button type="button" onClick={() => void loadSuggestedOpeners()} className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-white px-3 text-[10px] font-semibold text-gray-700"><RefreshCw size={12} />{t("refreshOpeners")}</button>}
+                <p className="mt-2 text-[10px] text-gray-500">{t("editBeforeSending")}</p>
+              </div>}
             </div>
           )}
 
@@ -1754,13 +1778,13 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
             </AnimatePresence>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => setOpenersOpen((value) => !value)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 text-[11px] font-semibold text-amber-900"><Sparkles size={14} />Suggested openers</button>
+                <button type="button" onClick={toggleOpeners} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 text-[11px] font-semibold text-amber-900">{openersLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}{t("suggestOpeners")}</button>
                 {chatTools.scheduled && <button type="button" onClick={() => setScheduleOpen((value) => !value)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold"><CalendarDays size={14} />Schedule message</button>}
                 {scheduledMessages.length > 0 && <span className="inline-flex items-center gap-1 text-[10px] text-gray-500"><Clock size={12} />{scheduledMessages.length} pending</span>}
               </div>
               {chatTools.translation && <label className="flex items-center gap-1 text-[10px] text-gray-500"><Languages size={13} /><select value={translationTarget} onChange={(e) => setTranslationTarget(e.target.value)} className="min-h-8 rounded-lg border bg-white px-2 text-[11px]"><option value="en">English</option><option value="hi">Hindi</option><option value="bn">Bengali</option><option value="es">Spanish</option><option value="fr">French</option><option value="ar">Arabic</option></select></label>}
             </div>
-            {openersOpen && <div className="mb-2 grid gap-2 rounded-2xl border border-amber-100 bg-amber-50/70 p-3 sm:grid-cols-2">{suggestedOpeners.map((prompt) => <button type="button" key={prompt} onClick={() => { setInput(prompt); setOpenersOpen(false); }} className="min-h-10 rounded-xl bg-white px-3 py-2 text-left text-xs font-medium text-gray-700">{prompt}</button>)}<p className="sm:col-span-2 text-[10px] text-gray-500">Choose an opener to edit it; nothing is sent until you tap Send.</p></div>}
+            {openersOpen && displayedMessages.length > 0 && <div className="mb-2 rounded-2xl border border-amber-100 bg-amber-50/70 p-3">{openersLoading ? <p className="flex items-center justify-center gap-2 py-3 text-xs text-gray-600"><Loader2 size={14} className="animate-spin" />{tc("loading")}</p> : openersError ? <div className="py-2 text-center"><p role="alert" className="text-xs text-rose-700">{t("actionFailed")}</p><button type="button" onClick={() => void loadSuggestedOpeners()} className="mt-2 rounded-full border bg-white px-3 py-1.5 text-xs font-semibold text-primary">{tc("retry")}</button></div> : <div className="grid gap-2 sm:grid-cols-2">{suggestedOpeners.map((prompt) => <button type="button" key={prompt} onClick={() => { setInput(prompt); setOpenersOpen(false); }} className="min-h-10 rounded-xl bg-white px-3 py-2 text-left text-xs font-medium text-gray-700">{prompt}</button>)}</div>}{suggestedOpeners.length > 0 && !openersLoading && <button type="button" onClick={() => void loadSuggestedOpeners()} className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-full border bg-white px-3 text-[10px] font-semibold text-gray-700"><RefreshCw size={12} />{t("refreshOpeners")}</button>}<p className="mt-2 text-[10px] text-gray-500">{t("editBeforeSending")}</p></div>}
             {scheduleOpen && chatTools.scheduled && <div className="mb-2 grid gap-2 rounded-2xl border bg-white p-3 sm:grid-cols-[1fr_auto]"><label className="text-[10px] font-semibold text-gray-500">Deliver at<input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} className="mt-1 min-h-10 w-full rounded-xl border px-3 text-xs text-gray-900" /></label><button type="button" disabled={scheduleBusy || !input.trim()} onClick={() => void scheduleCurrentMessage()} className="self-end rounded-full bg-gray-900 px-4 py-3 text-xs font-bold text-white disabled:opacity-40">{scheduleBusy ? <Loader2 size={14} className="animate-spin" /> : "Schedule plaintext message"}</button><p className="sm:col-span-2 text-[10px] leading-relaxed text-gray-500">The message is stored as plaintext and delivered to this match at the selected time. You can cancel it while it is pending.</p></div>}
             {scheduledMessages.length > 0 && <div className="mb-2 space-y-2">{scheduledMessages.slice(0, 5).map((item) => <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 px-3 py-2"><span className="min-w-0 truncate text-[10px] text-gray-600">{new Date(item.deliver_at).toLocaleString()} · {item.content}</span><button type="button" disabled={scheduleBusy} onClick={() => void cancelScheduledMessage(item.id)} className="shrink-0 rounded-full border bg-white px-2 py-1 text-[10px] font-semibold text-rose-700">Cancel</button></div>)}</div>}
             {actionError && <p role="alert" className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800">{actionError}</p>}

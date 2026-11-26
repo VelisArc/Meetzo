@@ -1092,10 +1092,11 @@ async function handleCalendarToken(c: Ctx): Promise<Response> {
 
 function icsEscape(value: string): string {
   return String(value || "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n|\r|\n/g, "\\n");
 }
 
 function icsFold(line: string): string {
@@ -1128,54 +1129,132 @@ async function handleCalendarFeed(c: Ctx): Promise<Response> {
     .bind(sha256(token))
     .first<{ uid: string }>();
   if (!record) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
-  await db.prepare("UPDATE meetup_calendar_tokens SET last_used_at=? WHERE uid=?").bind(nowIso(), record.uid).run();
+  if (!(await rate(record.uid, "calendar-feed", 120, 60_000))) {
+    return new Response("Calendar refresh limit reached. Retry shortly.", {
+      status: 429,
+      headers: { "Cache-Control": "no-store", "Retry-After": "60", "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+  // Calendar providers poll frequently. Record meaningful use at most once a day
+  // rather than turning every sync into a database write.
+  await db.prepare(`UPDATE meetup_calendar_tokens SET last_used_at=? WHERE uid=?
+    AND (last_used_at IS NULL OR julianday(last_used_at)<julianday('now','-1 day'))`)
+    .bind(nowIso(), record.uid).run();
 
   const now = Date.now();
-  const rows = await db
+  const lowerBound = new Date(now - 30 * 86_400_000).toISOString();
+  const upperBound = new Date(now + 365 * 86_400_000).toISOString();
+  const [rows, communityEvents] = await Promise.all([db
     .prepare(
-      `SELECT * FROM meetup_proposals
-       WHERE (proposer_uid=? OR recipient_uid=?) AND status='accepted'
-         AND scheduled_at>=? AND scheduled_at<=?
-       ORDER BY scheduled_at LIMIT 500`,
+      `SELECT p.* FROM meetup_proposals p
+       WHERE (p.proposer_uid=? OR p.recipient_uid=?)
+         AND (p.status='accepted' OR (p.status='cancelled' AND EXISTS (
+           SELECT 1 FROM meetup_proposal_revisions r WHERE r.proposal_id=p.id AND r.to_status='accepted'
+         )))
+         AND p.scheduled_at>=? AND p.scheduled_at<=?
+       ORDER BY p.scheduled_at LIMIT 500`,
     )
-    .bind(record.uid, record.uid, new Date(now - 30 * 86_400_000).toISOString(), new Date(now + 365 * 86_400_000).toISOString())
-    .all<ProposalRecord>();
+    .bind(record.uid, record.uid, lowerBound, upperBound)
+    .all<ProposalRecord>(),
+    db.prepare(`SELECT e.id,e.title,e.description,e.starts_at,e.ends_at,e.venue_type,e.venue_label,e.venue_url,
+        e.status AS event_status,e.updated_at,e.created_at,r.status AS rsvp_status,r.updated_at AS rsvp_updated_at,
+        c.name AS circle_name
+      FROM event_rsvps r JOIN community_events e ON e.id=r.event_id
+      LEFT JOIN circles c ON c.id=e.circle_id
+      WHERE r.uid=? AND r.status IN ('going','checked_in','cancelled')
+        AND e.status IN ('published','cancelled','completed')
+        AND e.starts_at>=? AND e.starts_at<=?
+      ORDER BY e.starts_at LIMIT 500`)
+      .bind(record.uid, lowerBound, upperBound)
+      .all<{
+        id: string; title: string; description: string; starts_at: string; ends_at: string;
+        venue_type: string; venue_label: string; venue_url: string; event_status: string;
+        updated_at: string; created_at: string; rsvp_status: string; rsvp_updated_at: string;
+        circle_name: string | null;
+      }>(),
+  ]);
 
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Meetzo//Meetup Concierge//EN",
+    "PRODID:-//Meetzo//Personal Calendar//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:Meetzo dates",
+    "X-WR-CALNAME:Meetzo calendar",
   ];
+  const entries: Array<{ start: number; lines: string[] }> = [];
   for (const row of rows.results || []) {
     const start = Date.parse(row.scheduled_at);
     if (!Number.isFinite(start)) continue;
     const end = start + Math.max(15, Number(row.duration_minutes || 90)) * 60_000;
     const description = [row.note, row.activity ? `Activity: ${row.activity}` : "", "Planned in Meetzo"].filter(Boolean).join("\n");
-    lines.push(
+    const updatedAt = Date.parse(row.updated_at) || Date.parse(row.created_at) || start;
+    const entry = [
       "BEGIN:VEVENT",
       `UID:${row.id}@meetzo.online`,
-      `DTSTAMP:${icsStamp(now)}`,
+      `DTSTAMP:${icsStamp(updatedAt)}`,
+      `LAST-MODIFIED:${icsStamp(updatedAt)}`,
       `DTSTART:${icsStamp(start)}`,
       `DTEND:${icsStamp(end)}`,
       icsFold(`SUMMARY:${icsEscape(`Meetzo date: ${row.venue_label}`)}`),
       icsFold(`DESCRIPTION:${icsEscape(description)}`),
       icsFold(`LOCATION:${icsEscape(row.venue_address || row.venue_label)}`),
-      "STATUS:CONFIRMED",
+      ...(safeHttpsUrl(row.venue_url) ? [icsFold(`URL:${icsEscape(safeHttpsUrl(row.venue_url))}`)] : []),
+      `STATUS:${row.status === "cancelled" ? "CANCELLED" : "CONFIRMED"}`,
       "END:VEVENT",
-    );
+    ];
+    entries.push({ start, lines: entry });
   }
+  for (const row of communityEvents.results || []) {
+    const start = Date.parse(row.starts_at);
+    const end = Date.parse(row.ends_at);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    const updatedAt = Math.max(Date.parse(row.updated_at) || 0, Date.parse(row.rsvp_updated_at) || 0, Date.parse(row.created_at) || start);
+    const description = [row.description, row.circle_name ? `Circle: ${row.circle_name}` : "", "Meetzo community event"]
+      .filter(Boolean).join("\n");
+    const location = row.venue_label || (row.venue_type === "online" ? "Online" : "");
+    const cancelled = row.event_status === "cancelled" || row.rsvp_status === "cancelled";
+    const eventUrl = safeHttpsUrl(row.venue_url);
+    const entry = [
+      "BEGIN:VEVENT",
+      `UID:community-${row.id}@meetzo.online`,
+      `DTSTAMP:${icsStamp(updatedAt)}`,
+      `LAST-MODIFIED:${icsStamp(updatedAt)}`,
+      `DTSTART:${icsStamp(start)}`,
+      `DTEND:${icsStamp(end)}`,
+      icsFold(`SUMMARY:${icsEscape(`Meetzo event: ${row.title}`)}`),
+      icsFold(`DESCRIPTION:${icsEscape(description)}`),
+      ...(location ? [icsFold(`LOCATION:${icsEscape(location)}`)] : []),
+      ...(eventUrl ? [icsFold(`URL:${icsEscape(eventUrl)}`)] : []),
+      `STATUS:${cancelled ? "CANCELLED" : "CONFIRMED"}`,
+      "END:VEVENT",
+    ];
+    entries.push({ start, lines: entry });
+  }
+  entries.sort((a, b) => a.start - b.start);
+  for (const entry of entries) lines.push(...entry.lines);
   lines.push("END:VCALENDAR");
-  return new Response(lines.join("\r\n"), {
+  const body = lines.join("\r\n");
+  const etag = `"${sha256(body)}"`;
+  const headers = {
+    "Content-Type": "text/calendar; charset=utf-8",
+    "Content-Disposition": 'inline; filename="meetzo-calendar.ics"',
+    // The feed URL is a bearer credential; permit local calendar apps to
+    // revalidate it, but never allow shared caches to store it.
+    "Cache-Control": "private, no-cache, max-age=0, must-revalidate",
+    "ETag": etag,
+    "X-Content-Type-Options": "nosniff",
+  };
+  const ifNoneMatch = c.req.header("if-none-match");
+  if (ifNoneMatch?.split(",").some((value) => {
+    const candidate = value.trim().replace(/^W\//, "");
+    return candidate === "*" || candidate === etag;
+  })) {
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(body, {
     status: 200,
-    headers: {
-      "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": 'inline; filename="meetzo-dates.ics"',
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+    headers,
   });
 }
 

@@ -216,6 +216,13 @@ export async function handleGenerateConversationStarters(c: Ctx): Promise<Respon
   const partnerUid = users.find(u => u !== auth.uid);
   if (!partnerUid) return err("Invalid match", 400);
 
+  // A durable match row can outlive a safety block. Do not use a blocked
+  // member's profile to build new prompts, even if the chat UI is still open.
+  const blocked = await getDB().prepare(
+    "SELECT 1 FROM blocks WHERE (blocker_uid=? AND blocked_uid=?) OR (blocker_uid=? AND blocked_uid=?) LIMIT 1",
+  ).bind(auth.uid, partnerUid, partnerUid, auth.uid).first();
+  if (blocked) return err("Conversation unavailable", 404);
+
   // Get both profiles for context
   const [myProfile, partnerProfile] = await Promise.all([
     getDB().prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>(),

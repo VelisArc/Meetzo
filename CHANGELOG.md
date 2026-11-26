@@ -2,6 +2,14 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.31.8 — 2026-11-26
+
+- Expand the private calendar subscription to include community events a member has joined, alongside accepted meetup plans; event updates, cancellations, and RSVP cancellations now sync through the same feed.
+- Add stable ETags for conditional calendar refreshes, cap feed polling, reduce token last-used writes, and harden iCalendar text escaping.
+- Update calendar-feed privacy copy across web and mobile in all 20 supported locales.
+- Connect the chat's suggested-openers UI to match-specific profile context on web and mobile, with refresh/retry states and localized copy; the API refuses suggestions for blocked matches.
+- Connect the mutual-consent Couple Space page from web and mobile settings, add its UI copy across all 20 locales and bare-route redirects, and keep detail stats current while preventing stale space-switch responses.
+
 ## 2.31.7 — Authentication and traffic hardening (2026-11-25)
 
 - Add fail-closed IP, account and global rate budgets for login, token refresh, Google sign-in, OTP verification and OTP email delivery; cap authentication request bodies and outbound provider timeouts.

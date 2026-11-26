@@ -23,6 +23,7 @@ import { registerAIFeaturesRoutes } from "./server/aiFeatures.js";
 import { registerApiIntegrationsRoutes } from "./server/apiIntegrations.js";
 import { registerGamificationRoutes } from "./server/gamification.js";
 import { registerMeetupConciergeRoutes } from "./server/meetupConcierge.js";
+import { registerCoupleSpaceRoutes, startCoupleSpaceReminders, stopCoupleSpaceReminders } from "./server/coupleSpace.js";
 import { registerNotificationRoutes } from "./server/notifications.js";
 import { registerPerformanceRoutes } from "./server/performance.js";
 import { registerSafetyEnhancementsRoutes } from "./server/safetyEnhancements.js";
@@ -288,6 +289,7 @@ registerAIFeaturesRoutes(app);
 registerApiIntegrationsRoutes(app);
 registerGamificationRoutes(app);
 registerMeetupConciergeRoutes(app);
+registerCoupleSpaceRoutes(app);
 registerNotificationRoutes(app);
 registerPerformanceRoutes(app);
 registerSafetyEnhancementsRoutes(app);
@@ -405,6 +407,7 @@ async function start(): Promise<void> {
   // photos.
   startMaintenance();
   startDateSafetyReminders();
+  startCoupleSpaceReminders();
   startEcosystemWorkers();
 
   httpServer.listen(config.port, config.host, () => {
@@ -485,6 +488,7 @@ process.on("SIGINT", async () => {
   httpServer.close();
   await stopMaintenance();
   stopDateSafetyReminders();
+  stopCoupleSpaceReminders();
   stopEcosystemWorkers();
   closeDB();
   process.exit(0);
@@ -496,6 +500,7 @@ process.on("SIGTERM", async () => {
   httpServer.close();
   await stopMaintenance();
   stopDateSafetyReminders();
+  stopCoupleSpaceReminders();
   stopEcosystemWorkers();
   closeDB();
   process.exit(0);
