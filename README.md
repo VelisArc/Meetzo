@@ -108,7 +108,7 @@ Required highlights (see `meetzo-web/.env.example` for the full contract):
 ---
 
 ## 🏷️ Versioning
-* Current Version: **v2.31.8**
+* Current Version: **v2.31.9**
 * One number, fifteen places: each `package.json` (and its lockfile), each client's `src/lib/version.ts`, `android/app/build.gradle` (`versionName`), and the iOS `MARKETING_VERSION`. They had drifted to 2.18.0 / 2.19.0 / 2.20.0 at the same time, so `/api/health`, the Play listing and the settings sheet each reported a different release. `node tools/deps-check.cjs` fails CI on any disagreement; `tools/deploy-api.sh` additionally compares the deployed API's `/api/health` against `APP_VERSION` on the host.
 * Refer to [`CHANGELOG.md`](./CHANGELOG.md) for full revision history.
 

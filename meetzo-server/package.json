@@ -1,6 +1,6 @@
 {
   "name": "meetzo-server",
-  "version": "2.31.8",
+  "version": "2.31.9",
   "private": true,
   "type": "module",
   "description": "Meetzo VM backend: REST API, realtime chat, billing, OTP and Telegram bridge on Node 22 + SQLite.",
@@ -25,6 +25,7 @@
     "test:match-rank": "tsx scripts/test-match-rank.ts",
     "test:observe": "tsx scripts/test-observe.ts",
     "test:payment-surface": "tsx scripts/test-payment-surface.ts",
+    "test:accessibility": "tsx scripts/test-accessibility-preferences.ts",
     "test:referral": "tsx scripts/test-referral-platform.ts",
     "test:account-deletion": "tsx scripts/test-account-deletion.ts",
     "test:payu": "npm run test:payment-surface"

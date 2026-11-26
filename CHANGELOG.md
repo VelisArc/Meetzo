@@ -2,6 +2,13 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.31.9 — 2026-11-26
+
+- Fix missing and malformed pagination parameters so listing routes preserve their documented default limits.
+- Reject payment/plan mismatches before applying entitlements, and allow deliberately skipped RevenueCat events to be replayed after configuration or account state is corrected.
+- Align web and mobile premium expiry parsing with the API, guard discovery against malformed success payloads, and localize photo-upload progress.
+- Fix accessibility preference and preset UPSERT bindings; add database-backed regression coverage to the server test suite and CI.
+
 ## 2.31.8 — 2026-11-26
 
 - Expand the private calendar subscription to include community events a member has joined, alongside accepted meetup plans; event updates, cancellations, and RSVP cancellations now sync through the same feed.

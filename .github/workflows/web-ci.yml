@@ -168,10 +168,8 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
-      # Pure-function suites: key-backup validation, discovery ranking,
-      # retention/observability, Google ID tokens and PayU signatures. None of
-      # them need a database or network, and each covers a boundary that has
-      # silently broken production before.
+      # Isolated behaviour suites use in-memory data only; they do not require
+      # external services or network access.
       - name: Behaviour suites
         run: |
           npm run test:e2ee-backup
@@ -180,6 +178,7 @@ jobs:
           npm run test:google-token
           npm run test:payu
           npm run test:account-deletion
+          npm run test:accessibility
 
       # The web admin console shares this formatter with the profile API
       # response. Its harness imports the real .ts file (including its tsconfig

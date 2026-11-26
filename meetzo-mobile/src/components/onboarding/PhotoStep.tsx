@@ -107,7 +107,7 @@ export default function PhotoStep() {
         {uploadingCount > 0 && (
           <div className="aspect-square rounded-xl border-2 border-primary/20 bg-primary/5 flex flex-col items-center justify-center animate-pulse">
             <Loader2 size={24} className="text-primary animate-spin mb-1" />
-            <span className="text-[9px] text-primary-muted font-medium">Uploading...</span>
+            <span className="text-[9px] text-primary-muted font-medium">{t("uploading")}</span>
           </div>
         )}
         {canAddMore && (
@@ -165,7 +165,7 @@ export default function PhotoStep() {
           {uploadingCount > 0 ? (
             <>
               <Loader2 size={16} className="animate-spin" />
-              <span>Uploading...</span>
+              <span>{t("uploading")}</span>
             </>
           ) : (
             <>

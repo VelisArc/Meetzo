@@ -607,6 +607,17 @@ export async function handleVerifyPayment(c: AppContext): Promise<Response> {
     if (!orderPlanId || !isValidPlanId(orderPlanId)) {
       throw new Error("Order is missing account/plan metadata.");
     }
+    // Reject before claiming or granting anything. Checking this after
+    // fulfilment returned a 409 for a payment that had already been captured
+    // and applied: the caller saw a failure while the plan was active, and no
+    // rollback existed.
+    if (orderPlanId !== requestedPlanId) {
+      return json(
+        { error: "Payment does not match the requested plan", planId: orderPlanId },
+        409,
+        origin
+      );
+    }
     if (order.status !== "paid") {
       throw new Error("Order has not been paid.");
     }
@@ -643,14 +654,6 @@ export async function handleVerifyPayment(c: AppContext): Promise<Response> {
       // Let a webhook retry fulfil after a transient write failure.
       await releasePayment(paymentId).catch(() => {});
       throw e;
-    }
-
-    if (orderPlanId !== requestedPlanId) {
-      return json(
-        { error: "Payment does not match the requested plan", planId: orderPlanId },
-        409,
-        origin
-      );
     }
 
     return json({ success: true }, 200, origin);
@@ -1070,6 +1073,18 @@ async function rcLedger(
     .run();
 }
 
+/**
+ * Undo the event-id claim for a delivery that is deliberately skipped without
+ * granting anything. The claim row is the only `pending` row in `payments`, so
+ * this cannot touch a completed ledger entry. Without it a later retry (after
+ * the product mapping is configured or the profile exists) is answered
+ * `already_processed` and the purchase is never fulfilled. Never call this
+ * after a partial grant — that would let a retry apply the term twice.
+ */
+async function releaseRevenueCatClaim(ledgerId: string): Promise<void> {
+  await getDB().prepare("DELETE FROM payments WHERE id = ? AND status = 'pending'").bind(ledgerId).run();
+}
+
 export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin") || null;
 
@@ -1127,6 +1142,7 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
     if (RC_GRANTING_EVENTS.has(type)) {
       if (!planId || !PLANS_BY_ID[planId]) {
         console.warn("[revenuecat] no plan mapping for product", { product, uid, type, ledgerId });
+        await releaseRevenueCatClaim(ledgerId);
         return json({ ok: true, skipped: "unmapped_product", product });
       }
       const profile = await db
@@ -1135,6 +1151,7 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
         .first<{ uid: string; premium_expires_at: string | null }>();
       if (!profile) {
         console.warn("[revenuecat] purchase for an unknown uid", { uid, product, ledgerId });
+        await releaseRevenueCatClaim(ledgerId);
         return json({ ok: true, skipped: "unknown_uid" });
       }
       const previousExpiry = profile.premium_expires_at || "";
@@ -1190,17 +1207,22 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
         .prepare("SELECT plan_tier, premium_expires_at FROM profiles WHERE uid = ?")
         .bind(uid)
         .first<{ plan_tier: string | null; premium_expires_at: string | null }>();
-      if (!profile) return json({ ok: true, skipped: "unknown_uid" });
+      if (!profile) {
+        await releaseRevenueCatClaim(ledgerId);
+        return json({ ok: true, skipped: "unknown_uid" });
+      }
 
       const expiry = rcExpiryIso(event);
       if (type === "EXPIRATION" && expiry && new Date(expiry).getTime() > Date.now()) {
         // Renewed already; this expiration event is stale.
+        await releaseRevenueCatClaim(ledgerId);
         return json({ ok: true, skipped: "expiry_in_future" });
       }
       if (profile.plan_tier !== planId) {
         // Another plan (web Razorpay or a different store subscription) is what
         // the account is actually on; this revocation belongs to a plan that is
         // no longer active. Do not wipe unrelated paid access.
+        await releaseRevenueCatClaim(ledgerId);
         return json({ ok: true, skipped: "different_active_plan", active: profile.plan_tier });
       }
       if (
@@ -1210,6 +1232,7 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
       ) {
         // The account holds a longer term than this store says it sold (for
         // example a Razorpay renewal). Leave the longer term in place.
+        await releaseRevenueCatClaim(ledgerId);
         return json({ ok: true, skipped: "longer_term_active" });
       }
 
@@ -1249,6 +1272,7 @@ export async function handleRevenueCatWebhook(c: AppContext): Promise<Response> 
       return json({ ok: true, noted: "cancellation" });
     }
 
+    await releaseRevenueCatClaim(ledgerId);
     return json({ ok: true, ignored: type });
   } catch (e) {
     console.error("[revenuecat] webhook handling failed:", e instanceof Error ? e.message : e);

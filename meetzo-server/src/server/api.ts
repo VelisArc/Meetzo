@@ -207,10 +207,16 @@ const MAX_CHAT_UPLOAD_BYTES = 10_000_000;
  * in a URL or a crawler probing `?limit=abc` answered a 500 instead of the list.
  */
 function pageParams(url: URL, defaultLimit: number, maxLimit: number): { limit: number; offset: number } {
-  const rawLimit = Number(url.searchParams.get("limit"));
-  const rawOffset = Number(url.searchParams.get("offset"));
-  const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? Math.trunc(rawLimit) : defaultLimit, 1), maxLimit);
-  const offset = Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0);
+  // Number(null) is 0, so converting before checking for a missing parameter
+  // silently overrode every default with a limit of one. An empty value ("")
+  // has the same problem — treat both as "not supplied".
+  const numericParam = (value: string | null, fallback: number): number => {
+    if (value === null || value.trim() === "") return fallback;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? Math.trunc(parsed) : fallback;
+  };
+  const limit = Math.min(Math.max(numericParam(url.searchParams.get("limit"), defaultLimit), 1), maxLimit);
+  const offset = Math.max(numericParam(url.searchParams.get("offset"), 0), 0);
   return { limit, offset };
 }
 

@@ -199,12 +199,17 @@ type PremiumLike = {
 export function isPremiumActive(profile: PremiumLike): boolean {
   if (!profile || !profile.planTier || profile.planTier === "free") return false;
   if (profile.premiumStatus !== "active") return false;
-  if (profile.premiumExpiresAt) {
-    const raw = profile.premiumExpiresAt.trim();
-    const sqlTimestamp = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(raw);
-    const expires = new Date(sqlTimestamp ? `${raw.replace(" ", "T")}Z` : raw).getTime();
-    // Match the worker: an unparseable expiry is not a valid entitlement.
-    if (!Number.isFinite(expires) || expires <= Date.now()) return false;
-  }
+  // The server requires a parseable, future expiry. A missing one used to be
+  // treated as "lifetime" here while the API silently stripped premium, so the
+  // UI advertised access the account did not actually have.
+  if (!profile.premiumExpiresAt) return false;
+  const raw = profile.premiumExpiresAt.trim();
+  if (!raw) return false;
+  const sqlTimestamp = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(raw);
+  const iso = raw.replace(" ", "T");
+  const expires = new Date(
+    sqlTimestamp ? (/:\d{2}:\d{2}(?:\.\d+)?$/.test(iso) ? `${iso}Z` : `${iso}:00Z`) : raw
+  ).getTime();
+  if (!Number.isFinite(expires) || expires <= Date.now()) return false;
   return true;
 }

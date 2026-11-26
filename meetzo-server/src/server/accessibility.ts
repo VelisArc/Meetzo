@@ -9,6 +9,41 @@ import { requireAdminAccess } from "./adminAccess.js";
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
 
+const ACCESSIBILITY_PREFERENCE_FIELDS = new Set([
+  "high_contrast_mode", "high_contrast_theme", "color_blind_mode", "font_scale", "font_family",
+  "reduced_motion", "reduced_transparency", "focus_indicator_style", "cursor_size",
+  "screen_reader_optimized", "screen_reader_verbosity", "announce_notifications", "announce_live_regions",
+  "mono_audio", "caption_enabled", "caption_language", "caption_size", "caption_style", "audio_description_enabled",
+  "voice_control_enabled", "voice_control_language", "switch_control_enabled", "touch_accommodations",
+  "keyboard_navigation_only", "sticky_keys", "slow_keys", "simplified_ui", "reduced_content_density",
+  "reading_mode", "text_to_speech_enabled", "text_to_speech_voice", "text_to_speech_rate",
+  "text_to_speech_pitch", "distraction_free_mode", "auto_play_media", "sign_language_enabled",
+  "preferred_sign_language", "sign_language_avatar_style", "custom_css", "preset_profile",
+]);
+
+/** Persist only supported preference fields using the inserted row as the source
+ * of truth for both the initial insert and subsequent updates. */
+async function saveAccessibilityPreferences(uid: string, entries: Array<[string, unknown]>): Promise<void> {
+  const columns: string[] = [];
+  const values: unknown[] = [];
+
+  for (const [field, value] of entries) {
+    if (!ACCESSIBILITY_PREFERENCE_FIELDS.has(field)) continue;
+    columns.push(field === "touch_accommodations" ? "touch_accommodations_json" : field);
+    values.push(value !== null && typeof value === "object" ? JSON.stringify(value) : value);
+  }
+
+  if (!columns.length) throw new Error("No supported accessibility preference fields");
+
+  const updateAssignments = columns.map((column) => `${column} = excluded.${column}`);
+  updateAssignments.push("updated_at = excluded.updated_at");
+  await getDB().prepare(`
+    INSERT INTO user_accessibility_preferences (uid, ${columns.join(", ")}, updated_at)
+    VALUES (?, ${columns.map(() => "?").join(", ")}, ?)
+    ON CONFLICT(uid) DO UPDATE SET ${updateAssignments.join(", ")}
+  `).bind(uid, ...values, nowIso()).run();
+}
+
 // ---------------------------------------------------------------------------
 // User Accessibility Preferences
 // ---------------------------------------------------------------------------
@@ -36,44 +71,10 @@ export async function handleUpdateAccessibilityPreferences(c: Ctx): Promise<Resp
   if (!auth) return err("Unauthorized", 401);
 
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const updatedAt = nowIso();
-
-  const updates: string[] = [];
-  const params: unknown[] = [];
-
-  const allowedFields = [
-    'high_contrast_mode', 'high_contrast_theme', 'color_blind_mode', 'font_scale', 'font_family',
-    'reduced_motion', 'reduced_transparency', 'focus_indicator_style', 'cursor_size',
-    'screen_reader_optimized', 'screen_reader_verbosity', 'announce_notifications', 'announce_live_regions',
-    'mono_audio', 'caption_enabled', 'caption_language', 'caption_size', 'caption_style', 'audio_description_enabled',
-    'voice_control_enabled', 'voice_control_language', 'switch_control_enabled', 'touch_accommodations',
-    'keyboard_navigation_only', 'sticky_keys', 'slow_keys',
-    'simplified_ui', 'reduced_content_density', 'reading_mode', 'text_to_speech_enabled',
-    'text_to_speech_voice', 'text_to_speech_rate', 'text_to_speech_pitch',
-    'distraction_free_mode', 'auto_play_media',
-    'sign_language_enabled', 'preferred_sign_language', 'sign_language_avatar_style',
-    'custom_css', 'preset_profile'
-  ];
-
-  for (const field of allowedFields) {
-    if (body[field] !== undefined) {
-      const dbField = field === 'touch_accommodations' ? 'touch_accommodations_json' : field;
-      updates.push(`${dbField} = ?`);
-      params.push(typeof body[field] === 'object' ? JSON.stringify(body[field]) : body[field]);
-    }
-  }
-
+  const updates = Object.entries(body).filter(([field]) => ACCESSIBILITY_PREFERENCE_FIELDS.has(field));
   if (updates.length === 0) return err("No valid updates", 400);
 
-  updates.push("updated_at = ?");
-  params.push(updatedAt);
-  params.push(auth.uid);
-
-  await getDB().prepare(`
-    INSERT INTO user_accessibility_preferences (uid, ${updates.slice(0, -1).map(u => u.split(' = ')[0]).join(', ')}, updated_at)
-    VALUES (?, ${updates.slice(0, -1).map(() => '?').join(', ')}, ?)
-    ON CONFLICT(uid) DO UPDATE SET ${updates.join(', ')}
-  `).bind(auth.uid, ...params).run();
+  await saveAccessibilityPreferences(auth.uid, updates);
 
   return json({ ok: true });
 }
@@ -87,29 +88,24 @@ export async function handleApplyAccessibilityPreset(c: Ctx): Promise<Response> 
   const preset = await getDB().prepare("SELECT settings_json FROM accessibility_presets WHERE key = ?").bind(presetKey).first<{ settings_json: string }>();
   if (!preset) return err("Preset not found", 404);
 
-  const settings = JSON.parse(preset.settings_json);
-  const updatedAt = nowIso();
-
-  const updates: string[] = [];
-  const params: unknown[] = [];
-
-  for (const [key, value] of Object.entries(settings)) {
-    const dbField = key === 'touch_accommodations' ? 'touch_accommodations_json' : key;
-    updates.push(`${dbField} = ?`);
-    params.push(typeof value === 'object' ? JSON.stringify(value) : value);
+  let settings: unknown;
+  try {
+    settings = JSON.parse(preset.settings_json);
+  } catch {
+    return err("Preset settings are invalid", 500);
   }
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    return err("Preset settings are invalid", 500);
+  }
+  const appliedSettings = Object.fromEntries(
+    Object.entries(settings as Record<string, unknown>)
+      .filter(([field]) => ACCESSIBILITY_PREFERENCE_FIELDS.has(field)),
+  );
+  if (!Object.keys(appliedSettings).length) return err("Preset has no supported settings", 500);
 
-  updates.push("updated_at = ?");
-  params.push(updatedAt);
-  params.push(auth.uid);
+  await saveAccessibilityPreferences(auth.uid, Object.entries(appliedSettings));
 
-  await getDB().prepare(`
-    INSERT INTO user_accessibility_preferences (uid, ${updates.slice(0, -1).map(u => u.split(' = ')[0]).join(', ')}, updated_at)
-    VALUES (?, ${updates.slice(0, -1).map(() => '?').join(', ')}, ?)
-    ON CONFLICT(uid) DO UPDATE SET ${updates.join(', ')}
-  `).bind(auth.uid, ...params).run();
-
-  return json({ ok: true, preset: presetKey, appliedSettings: settings });
+  return json({ ok: true, preset: presetKey, appliedSettings });
 }
 
 export async function handleGetAccessibilityPresets(c: Ctx): Promise<Response> {
