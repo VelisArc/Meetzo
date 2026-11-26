@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useFiltersStore, countActiveFilters } from "@/lib/filters";
 import { useAppStore } from "@/lib/store";
-import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Settings, Star, Eye, Zap } from "lucide-react";
+import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Star, Eye, Zap, Menu } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import SettingsSheet from "@/components/SettingsSheet";
+import AppFeaturesDrawer from "@/components/AppFeaturesDrawer";
 import { useAuth } from "@/components/AuthProvider";
 import { isPremiumActive } from "@/lib/plans";
 import NotificationBell from "@/components/NotificationBell";
@@ -23,17 +24,22 @@ const navItems = [
 
 export default function Navigation() {
   const t = useTranslations("nav");
+  const tnc = useTranslations("notificationsCenter");
   const pathname = usePathname();
   const filters = useFiltersStore((s) => s.filters);
   const { profile, matches } = useAppStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [notificationCount, setNotificationCount] = useState(0);
   const [likesMenuOpen, setLikesMenuOpen] = useState(false);
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const router = useRouter();
+  const closeMoreMenu = useCallback(() => setMoreOpen(false), []);
 
-  // Close the likes menu whenever the route changes.
+  // Close transient navigation surfaces whenever the route changes.
   useEffect(() => {
     setLikesMenuOpen(false);
+    setMoreOpen(false);
   }, [pathname]);
 
   if (pathname === "/auth" || pathname === "/admin" || pathname.startsWith("/admin/") || (!authLoading && (!user || needsOnboarding))) return null;
@@ -43,6 +49,10 @@ export default function Navigation() {
   const activeFilterCount = countActiveFilters(filters);
 
   const unreadMatchesCount = matches.filter((m) => (m.unreadBy || []).includes(profile?.uid || "")).length;
+  const unreadBadgeLabel = notificationCount > 99 ? "99+" : String(notificationCount);
+  const moreButtonLabel = notificationCount > 0
+    ? `${t("more")} · ${tnc("title")} (${unreadBadgeLabel})`
+    : t("more");
 
   return (
     <>
@@ -94,7 +104,7 @@ export default function Navigation() {
 
           {/* Right: Actions — Classic, Clean, Premium */}
           <div className="flex items-center gap-1 sm:gap-2">
-            <NotificationBell />
+            <NotificationBell onCountChange={setNotificationCount} />
             {/* Likes Quota — opens the like-actions popup (Super Like, likes, premium) */}
             <div className="relative">
               <button
@@ -230,18 +240,35 @@ export default function Navigation() {
               <span className="hidden xs:inline">{t("premium")}</span>
             </Link>
 
-            {/* Settings */}
+            {/* App features and navigation */}
             <button
-              onClick={() => setSettingsOpen(true)}
-              aria-label={t("settings")}
-              className="flex items-center justify-center w-8.5 h-8.5 text-primary/70 hover:text-primary hover:bg-primary/5 rounded-full transition-all duration-200 group shrink-0"
+              onClick={() => setMoreOpen(true)}
+              aria-label={moreButtonLabel}
+              aria-expanded={moreOpen}
+              aria-haspopup="dialog"
+              title={moreButtonLabel}
+              className={`relative flex items-center justify-center w-8.5 h-8.5 rounded-full transition-all duration-200 shrink-0 ${moreOpen ? "bg-primary/10 text-primary" : "text-primary/70 hover:text-primary hover:bg-primary/5"}`}
             >
-              <Settings size={14} className="group-hover:rotate-45 transition-transform duration-300" />
+              <Menu size={16} aria-hidden="true" />
+              {notificationCount > 0 && (
+                <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-4 text-white shadow-sm">
+                  {unreadBadgeLabel}
+                </span>
+              )}
             </button>
           </div>
         </div>
       </nav>
 
+      <AppFeaturesDrawer
+        open={moreOpen}
+        onClose={closeMoreMenu}
+        onUnreadCountChange={setNotificationCount}
+        onOpenSettings={() => {
+          closeMoreMenu();
+          setSettingsOpen(true);
+        }}
+      />
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {/* Mobile Bottom Tab Bar — borderless */}

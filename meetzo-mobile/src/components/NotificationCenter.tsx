@@ -1,7 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, Bell, Check, CheckCheck, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Archive, Bell, CalendarDays, Check, CheckCheck, CreditCard, Heart, Loader2,
+  Mail, MapPin, MessageCircle, RefreshCw, Settings2, Shield, Sparkles, Trash2, Trophy,
+  type LucideIcon,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -14,9 +18,27 @@ type Channel = "inApp" | "push" | "email";
 type Preferences = { inApp: Record<Category, boolean>; push: Record<Category, boolean>; email: Record<Category, boolean>; digestFrequency: "off" | "daily" | "weekly"; digestHour: number };
 type ListResponse = { items?: Notification[]; nextCursor?: string | null; unreadCount?: number };
 
-const DEFAULT_CHANNELS = Object.fromEntries(CATEGORIES.map((category) => [category, false])) as Record<Category, boolean>;
-const DEFAULT_PREFERENCES: Preferences = { inApp: { ...DEFAULT_CHANNELS }, push: { ...DEFAULT_CHANNELS }, email: { ...DEFAULT_CHANNELS }, digestFrequency: "off", digestHour: 9 };
+const DEFAULT_ENABLED = Object.fromEntries(CATEGORIES.map((category) => [category, true])) as Record<Category, boolean>;
+const DEFAULT_DISABLED = Object.fromEntries(CATEGORIES.map((category) => [category, false])) as Record<Category, boolean>;
+const DEFAULT_PREFERENCES: Preferences = {
+  inApp: { ...DEFAULT_ENABLED },
+  push: { ...DEFAULT_ENABLED },
+  email: { ...DEFAULT_DISABLED },
+  digestFrequency: "off",
+  digestHour: 9,
+};
 const LOCKED_CATEGORIES = new Set<Category>(["safety", "billing"]);
+const CATEGORY_ICONS: Record<Category, LucideIcon> = {
+  social: Heart, match: Sparkles, message: MessageCircle, event: CalendarDays, meetup: MapPin,
+  safety: Shield, billing: CreditCard, gamification: Trophy, system: Bell,
+};
+const CATEGORY_TONES: Record<Category, string> = {
+  social: "bg-rose-50 text-rose-700", match: "bg-amber-50 text-amber-800",
+  message: "bg-sky-50 text-sky-700", event: "bg-violet-50 text-violet-700",
+  meetup: "bg-emerald-50 text-emerald-700", safety: "bg-orange-50 text-orange-800",
+  billing: "bg-stone-100 text-stone-700", gamification: "bg-yellow-50 text-yellow-800",
+  system: "bg-slate-100 text-slate-700",
+};
 
 export default function NotificationCenter() {
   const t = useTranslations("notificationsCenter");
@@ -33,16 +55,27 @@ export default function NotificationCenter() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [preferencesLoading, setPreferencesLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [preferencesError, setPreferencesError] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const listRequestId = useRef(0);
 
   const categoryName = useCallback((value: Category) => value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()), []);
+  const channelName = useCallback((value: Channel) => value === "inApp" ? t("channelInApp") : value === "push" ? t("channelPush") : t("channelEmail"), [t]);
+
   const loadPage = useCallback(async (reset: boolean, requestedCursor: string | null = null) => {
-    if (reset) setRefreshing(true);
-    else setLoadingMore(true);
+    const requestId = ++listRequestId.current;
+    if (reset) {
+      setRefreshing(true);
+      setLoadFailed(false);
+    } else {
+      setLoadingMore(true);
+    }
     setError("");
     try {
       const params = new URLSearchParams({ limit: "30" });
@@ -50,43 +83,71 @@ export default function NotificationCenter() {
       if (unreadOnly) params.set("unread", "1");
       if (includeArchived) params.set("archived", "1");
       if (!reset && requestedCursor) params.set("cursor", requestedCursor);
-      const response = await apiFetch(`/api/notifications?${params.toString()}`);
+      const response = await apiFetch("/api/notifications?" + params.toString());
       const data = await response.json().catch(() => ({})) as ListResponse & { error?: string };
       if (!response.ok) throw new Error(data.error || "load_failed");
+      if (requestId !== listRequestId.current) return;
       const nextItems = Array.isArray(data.items) ? data.items : [];
-      setItems((current) => reset ? nextItems : [...current, ...nextItems.filter((item) => !current.some((existing) => existing.id === item.id))]);
+      setItems((current) => {
+        if (reset) return nextItems;
+        const seen = new Set(current.map((item) => item.id));
+        return [...current, ...nextItems.filter((item) => {
+          if (seen.has(item.id)) return false;
+          seen.add(item.id);
+          return true;
+        })];
+      });
       setCursor(data.nextCursor || null);
       setUnreadCount(Number(data.unreadCount || 0));
     } catch {
+      if (requestId !== listRequestId.current) return;
+      setLoadFailed(true);
       setError(t("loadFailed"));
     } finally {
-      setInitialLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+      if (requestId === listRequestId.current) {
+        setInitialLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
     }
   }, [category, unreadOnly, includeArchived, t]);
 
   const loadPreferences = useCallback(async () => {
+    setPreferencesLoading(true);
+    setPreferencesError("");
     try {
       const response = await apiFetch("/api/notifications/preferences");
       if (!response.ok) throw new Error("preferences_failed");
-      const data = await response.json() as Preferences;
-      setPreferences({ ...DEFAULT_PREFERENCES, ...data });
-    } catch { setError(t("loadFailed")); }
+      const data = await response.json() as Partial<Preferences>;
+      setPreferences(normalizePreferences(data));
+    } catch {
+      setPreferencesError(t("loadFailed"));
+    } finally {
+      setPreferencesLoading(false);
+    }
   }, [t]);
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user) { router.replace("/auth"); return; }
+    if (!user) {
+      router.replace("/auth");
+      return;
+    }
     void loadPage(true);
+  }, [authLoading, user, router, loadPage]);
+
+  useEffect(() => {
+    if (authLoading || !user) return;
     void loadPreferences();
-  }, [authLoading, user, user?.uid, category, unreadOnly, router, loadPage, loadPreferences]);
+  }, [authLoading, user, loadPreferences]);
 
   const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale]);
 
   async function markRead(item: Notification) {
     if (item.readAt) return;
-    setBusy(item.id); setError("");
+    setBusy(item.id);
+    setError("");
+    setNotice("");
     try {
       const response = await apiFetch(`/api/notifications/${encodeURIComponent(item.id)}/read`, { method: "POST", body: "{}" });
       const data = await response.json().catch(() => ({})) as { error?: string; unreadCount?: number };
@@ -94,12 +155,17 @@ export default function NotificationCenter() {
       setUnreadCount(Number(data.unreadCount ?? Math.max(0, unreadCount - 1)));
       setItems((current) => unreadOnly ? current.filter((row) => row.id !== item.id) : current.map((row) => row.id === item.id ? { ...row, readAt: new Date().toISOString() } : row));
       setNotice(t("updated"));
-    } catch { setError(t("actionFailed")); }
-    finally { setBusy(""); }
+    } catch {
+      setError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
   }
 
   async function openItem(item: Notification) {
-    setBusy(item.id); setError("");
+    setBusy(item.id);
+    setError("");
+    setNotice("");
     try {
       const action = item.readAt ? "seen" : "read";
       const response = await apiFetch(`/api/notifications/${encodeURIComponent(item.id)}/${action}`, { method: "POST", body: "{}" });
@@ -111,28 +177,38 @@ export default function NotificationCenter() {
       }
       const href = safeInternalHref(item.url);
       if (href) router.push(href as never);
-    } catch { setError(t("actionFailed")); }
-    finally { setBusy(""); }
+    } catch {
+      setError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
   }
 
   async function updateItem(item: Notification, action: "archive" | "delete") {
-    setBusy(`${action}:${item.id}`); setError(""); setNotice("");
+    setBusy(action + ":" + item.id);
+    setError("");
+    setNotice("");
     try {
-      const method = action === "delete" ? "DELETE" : "POST";
-      const endpoint = action === "archive" ? `/api/notifications/${encodeURIComponent(item.id)}/archive` : `/api/notifications/${encodeURIComponent(item.id)}`;
-      const response = await apiFetch(endpoint, { method, body: action === "archive" ? "{}" : undefined });
+      const response = action === "archive"
+        ? await apiFetch(`/api/notifications/${encodeURIComponent(item.id)}/archive`, { method: "POST", body: "{}" })
+        : await apiFetch(`/api/notifications/${encodeURIComponent(item.id)}`, { method: "DELETE" });
       const data = await response.json().catch(() => ({})) as { error?: string; unreadCount?: number };
       if (!response.ok) throw new Error(data.error || "update_failed");
       setItems((current) => current.filter((row) => row.id !== item.id));
       if (!item.readAt) setUnreadCount(Number(data.unreadCount ?? Math.max(0, unreadCount - 1)));
       setNotice(t("updated"));
-    } catch { setError(t("actionFailed")); }
-    finally { setBusy(""); }
+    } catch {
+      setError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
   }
 
   async function markAllRead() {
     if (busy) return;
-    setBusy("all"); setError(""); setNotice("");
+    setBusy("all");
+    setError("");
+    setNotice("");
     try {
       const response = await apiFetch("/api/notifications/read-all", { method: "POST", body: JSON.stringify(category === "all" ? {} : { category }) });
       const data = await response.json().catch(() => ({})) as { error?: string; unreadCount?: number };
@@ -140,55 +216,275 @@ export default function NotificationCenter() {
       setUnreadCount(Number(data.unreadCount || 0));
       setItems((current) => unreadOnly ? current.filter((item) => item.readAt) : current.map((item) => category === "all" || item.category === category ? { ...item, readAt: item.readAt || new Date().toISOString() } : item));
       setNotice(t("markedAll"));
-    } catch { setError(t("actionFailed")); }
-    finally { setBusy(""); }
+    } catch {
+      setError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
   }
 
   async function updatePreference(channel: Channel, categoryKey: Category, value: boolean) {
     if (busy || LOCKED_CATEGORIES.has(categoryKey)) return;
-    setBusy(`${channel}:${categoryKey}`); setError(""); setNotice("");
+    setBusy(channel + ":" + categoryKey);
+    setError("");
+    setNotice("");
+    setPreferencesError("");
     try {
       const response = await apiFetch("/api/notifications/preferences", { method: "PUT", body: JSON.stringify({ [channel]: { [categoryKey]: value } }) });
-      const data = await response.json().catch(() => ({})) as Preferences & { error?: string };
+      const data = await response.json().catch(() => ({})) as Partial<Preferences> & { error?: string };
       if (!response.ok) throw new Error(data.error || "preferences_failed");
-      setPreferences({ ...DEFAULT_PREFERENCES, ...data });
+      setPreferences(normalizePreferences(data));
       setNotice(t("updated"));
-    } catch { setError(t("actionFailed")); }
-    finally { setBusy(""); }
+    } catch {
+      setPreferencesError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
   }
 
   async function updateDigest(value: Preferences["digestFrequency"]) {
     if (busy) return;
-    setBusy("digest"); setError(""); setNotice("");
+    setBusy("digest");
+    setError("");
+    setNotice("");
+    setPreferencesError("");
     try {
       const response = await apiFetch("/api/notifications/preferences", { method: "PUT", body: JSON.stringify({ digestFrequency: value }) });
-      const data = await response.json().catch(() => ({})) as Preferences & { error?: string };
+      const data = await response.json().catch(() => ({})) as Partial<Preferences> & { error?: string };
       if (!response.ok) throw new Error(data.error || "preferences_failed");
-      setPreferences({ ...DEFAULT_PREFERENCES, ...data });
+      setPreferences(normalizePreferences(data));
       setNotice(t("updated"));
-    } catch { setError(t("actionFailed")); }
-    finally { setBusy(""); }
+    } catch {
+      setPreferencesError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
   }
 
-  if (authLoading || initialLoading) return <main className="mx-auto flex min-h-[55vh] max-w-4xl items-center justify-center px-4"><Loader2 className="animate-spin text-primary" size={26} /><span className="sr-only">{tc("loading")}</span></main>;
+  if (authLoading || initialLoading) {
+    return (
+      <main className="mx-auto min-h-[40vh] w-full max-w-6xl space-y-3 px-3 py-4 sm:px-6 lg:px-8" aria-busy="true">
+        <header className="flex items-center justify-between gap-3 border-b border-[#e8e5df] pb-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <div className="h-9 w-9 shrink-0 animate-pulse bg-[#eeece7]" />
+            <div className="min-w-0 flex-1 animate-pulse space-y-1.5">
+              <div className="h-5 w-36 bg-[#eeece7]" />
+              <div className="hidden h-3 w-56 bg-[#eeece7] sm:block" />
+            </div>
+          </div>
+          <Loader2 className="shrink-0 animate-spin text-[#9a7b2e]" size={18} aria-hidden="true" />
+          <span className="sr-only">{tc("loading")}</span>
+        </header>
+        <div className="border border-[#e8e5df] bg-white">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex animate-pulse gap-3 border-b border-[#eeece7] px-4 py-4 last:border-b-0 sm:px-5">
+              <div className="h-9 w-9 shrink-0 bg-[#f1efe9]" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-28 bg-[#eeece7]" />
+                <div className="h-4 w-2/3 bg-[#eeece7]" />
+                <div className="h-3 w-full max-w-lg bg-[#eeece7]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </main>
+    );
+  }
 
-  return <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 pb-28 sm:py-10">
-    <header className="flex items-start gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/5 text-primary"><Bell size={23} /></div><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary/60">{unreadCount}</p><h1 className="mt-1 text-3xl font-bold text-primary">{t("title")}</h1><p className="mt-2 text-sm leading-relaxed text-gray-600">{t("intro")}</p></div><button aria-label={tc("refresh")} onClick={() => void loadPage(true)} disabled={refreshing} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-white text-primary disabled:opacity-50"><RefreshCw className={refreshing ? "animate-spin" : ""} size={16} /></button></header>
-    {(notice || error) && <p role={error ? "alert" : "status"} className={`rounded-2xl px-4 py-3 text-sm ${error ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`}>{error || notice}</p>}
-    <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => setTab("inbox")} aria-pressed={tab === "inbox"} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${tab === "inbox" ? "bg-primary text-white" : "border bg-white text-primary"}`}>{t("inbox")}</button><button type="button" onClick={() => setTab("preferences")} aria-pressed={tab === "preferences"} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${tab === "preferences" ? "bg-primary text-white" : "border bg-white text-primary"}`}>{t("preferences")}</button></div>
+  return (
+    <main className="mx-auto w-full max-w-6xl space-y-3 px-3 py-3 pb-24 sm:space-y-4 sm:px-6 sm:py-4 lg:px-8">
+      <header className="flex items-center justify-between gap-2 border-b border-[#e4e0d7] pb-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center bg-[#f5eedb] text-[#80631e]" aria-hidden="true"><Bell size={16} /></span>
+          <div className="min-w-0">
+            <h1 className="font-serif text-xl leading-6 text-[#1a1a1a] sm:text-2xl">{t("title")}</h1>
+            <p className="mt-0.5 hidden max-w-xl text-xs leading-4 text-[#6c6863] sm:block">{t("intro")}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {tab === "inbox" && <button type="button" aria-label={t("markAllRead")} title={t("markAllRead")} onClick={() => void markAllRead()} disabled={Boolean(busy) || unreadCount === 0} className="grid h-9 w-9 place-items-center border border-[#dedad1] bg-white text-[#6f571b] transition-colors hover:bg-[#f5f0e2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">
+            {busy === "all" ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={15} aria-hidden="true" />}
+          </button>}
+          {tab === "inbox" && <button type="button" aria-label={tc("refresh")} title={tc("refresh")} onClick={() => void loadPage(true)} disabled={refreshing} className="grid h-9 w-9 shrink-0 place-items-center border border-[#dedad1] bg-white text-[#494641] transition-colors hover:bg-[#f7f6f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] focus-visible:ring-offset-2 disabled:opacity-50">
+            <RefreshCw className={refreshing ? "animate-spin" : ""} size={14} aria-hidden="true" />
+          </button>}
+        </div>
+      </header>
 
-    {tab === "inbox" ? <section className="rounded-3xl border border-primary/10 bg-white p-4 shadow-sm sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-3"><label className="text-xs font-semibold text-gray-600"><span className="sr-only">{t("categoryFilter")}</span><select value={category} onChange={(event) => setCategory(event.target.value as "all" | Category)} className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm"><option value="all">{t("allCategories")}</option>{CATEGORIES.map((value) => <option key={value} value={value}>{categoryName(value)}</option>)}</select></label><label className="flex min-h-10 items-center gap-2 rounded-xl border border-gray-200 px-3 text-xs font-medium text-gray-700"><input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} className="h-4 w-4 accent-primary" />{t("unreadOnly")}</label><label className="flex min-h-10 items-center gap-2 rounded-xl border border-gray-200 px-3 text-xs font-medium text-gray-700"><input type="checkbox" checked={includeArchived} onChange={(event) => setIncludeArchived(event.target.checked)} className="h-4 w-4 accent-primary" />{t("showArchived")}</label><button type="button" onClick={() => void markAllRead()} disabled={busy === "all" || unreadCount === 0} className="ml-auto inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-xs font-semibold text-primary disabled:opacity-40">{busy === "all" ? <Loader2 size={14} className="animate-spin" /> : <CheckCheck size={15} />}{t("markAllRead")}</button></div>
-      {items.length === 0 ? <div className="rounded-2xl bg-gray-50 px-4 py-10 text-center"><Bell size={24} className="mx-auto text-gray-400" /><p className="mt-3 text-sm text-gray-600">{t("empty")}</p></div> : <div className="divide-y divide-gray-100">{items.map((item) => <article key={item.id} className={`flex items-start gap-3 py-4 ${item.readAt ? "" : "bg-primary/[0.025]"}`}><span className={`mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-full ${item.readAt ? "bg-gray-100 text-gray-500" : "bg-primary/10 text-primary"}`}><Bell size={16} /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">{categoryName(item.category)}</span><time className="text-[11px] text-gray-500" dateTime={item.createdAt}>{dateFormatter.format(new Date(item.createdAt))}</time></div><button type="button" onClick={() => void openItem(item)} className="mt-2 text-left text-sm font-bold text-gray-900 hover:text-primary">{item.title}</button>{item.body && <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-gray-600">{item.body}</p>}<div className="mt-3 flex flex-wrap gap-2">{!item.readAt && <button type="button" onClick={() => void markRead(item)} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold text-gray-700 disabled:opacity-50">{busy === item.id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}{t("markRead")}</button>}<button type="button" onClick={() => void updateItem(item, "archive")} disabled={Boolean(busy)} aria-label={t("archive")} className="grid h-8 w-8 place-items-center rounded-full border text-gray-600 disabled:opacity-50"><Archive size={13} /></button><button type="button" onClick={() => void updateItem(item, "delete")} disabled={Boolean(busy)} aria-label={t("delete")} className="grid h-8 w-8 place-items-center rounded-full border text-gray-600 disabled:opacity-50"><Trash2 size={13} /></button></div></div></article>)}</div>}
-      {cursor && <div className="mt-4 text-center"><button type="button" onClick={() => void loadPage(false, cursor)} disabled={loadingMore} className="inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold disabled:opacity-50">{loadingMore && <Loader2 size={14} className="animate-spin" />}{t("loadMore")}</button></div>}
-    </section> : <section className="rounded-3xl border border-primary/10 bg-white p-4 shadow-sm sm:p-5"><h2 className="text-lg font-bold text-gray-900">{t("channelPreferences")}</h2><p className="mt-1 text-xs text-gray-500">{t("lockedCategories")}</p><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[600px] border-collapse text-left text-xs"><thead><tr><th className="p-3 font-semibold text-gray-500">{t("categoryFilter")}</th><th className="p-3 text-center font-semibold text-gray-500">{t("channelInApp")}</th><th className="p-3 text-center font-semibold text-gray-500">{t("channelPush")}</th><th className="p-3 text-center font-semibold text-gray-500">{t("channelEmail")}</th></tr></thead><tbody>{CATEGORIES.map((value) => <tr key={value} className="border-t border-gray-100"><th scope="row" className="p-3 font-medium text-gray-800">{categoryName(value)}{LOCKED_CATEGORIES.has(value) && <span className="ml-2 text-[10px] text-gray-400">{t("required")}</span>}</th>{(["inApp", "push", "email"] as const).map((channel) => <td key={channel} className="p-3 text-center"><input type="checkbox" aria-label={`${categoryName(value)} ${t(`channel${channel[0].toUpperCase()}${channel.slice(1)}`)}`} checked={preferences[channel]?.[value] !== false} disabled={Boolean(busy) || LOCKED_CATEGORIES.has(value)} onChange={(event) => void updatePreference(channel, value, event.target.checked)} className="h-4 w-4 accent-primary disabled:opacity-40" /></td>)}</tr>)}</tbody></table></div><div className="mt-5 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-4"><label className="text-xs font-semibold text-gray-600">{t("digest")}</label><select value={preferences.digestFrequency} disabled={Boolean(busy)} onChange={(event) => void updateDigest(event.target.value as Preferences["digestFrequency"])} className="min-h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm"><option value="off">{t("digestOff")}</option><option value="daily">{t("digestDaily")}</option><option value="weekly">{t("digestWeekly")}</option></select><span className="text-xs text-gray-500">{busy && <Loader2 size={13} className="inline animate-spin" />}</span></div></section>}
-  </main>;
+      {(error && !(loadFailed && items.length === 0) || notice) && (
+        <p role={error ? "alert" : "status"} className={error ? "border-l-2 border-rose-600 bg-rose-50 px-4 py-3 text-sm text-rose-800" : "border-l-2 border-emerald-700 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"}>
+          {error || notice}
+        </p>
+      )}
+
+      <div className="flex gap-4 border-b border-[#e5e1d8]">
+        <button type="button" aria-pressed={tab === "inbox"} onClick={() => setTab("inbox")} className={tab === "inbox" ? "flex min-h-9 items-center gap-1.5 border-b-2 border-[#a27c25] px-1 text-[13px] font-semibold text-[#1a1a1a]" : "flex min-h-9 items-center gap-1.5 border-b-2 border-transparent px-1 text-[13px] font-medium text-[#77716a] transition-colors hover:text-[#1a1a1a]"}>
+          <Bell size={13} aria-hidden="true" />{t("inbox")}<span className="grid h-4 min-w-4 place-items-center bg-[#f5eedb] px-1 text-[10px] font-semibold tabular-nums text-[#80631e]">{unreadCount > 99 ? "99+" : unreadCount}</span>
+        </button>
+        <button type="button" aria-pressed={tab === "preferences"} onClick={() => setTab("preferences")} className={tab === "preferences" ? "flex min-h-9 items-center gap-1.5 border-b-2 border-[#a27c25] px-1 text-[13px] font-semibold text-[#1a1a1a]" : "flex min-h-9 items-center gap-1.5 border-b-2 border-transparent px-1 text-[13px] font-medium text-[#77716a] transition-colors hover:text-[#1a1a1a]"}>
+          <Settings2 size={13} aria-hidden="true" />{t("preferences")}
+        </button>
+      </div>
+
+      {tab === "inbox" ? (
+        <section className="border border-[#e4e0d7] bg-white">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#e8e5df] bg-[#fbfaf8] p-2 sm:px-3">
+            <label className="flex min-h-8 items-center border border-[#dedad1] bg-white px-2 text-[11px] font-semibold text-[#494641]">
+              <span className="sr-only">{t("categoryFilter")}</span>
+              <select value={category} onChange={(event) => setCategory(event.target.value as "all" | Category)} className="min-h-8 max-w-full bg-transparent pr-2 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25]">
+                <option value="all">{t("allCategories")}</option>
+                {CATEGORIES.map((value) => <option key={value} value={value}>{categoryName(value)}</option>)}
+              </select>
+            </label>
+            <label className="flex min-h-8 cursor-pointer items-center gap-1.5 border border-[#dedad1] bg-white px-2 text-[11px] font-medium text-[#494641] transition-colors hover:bg-[#f7f6f2]">
+              <input type="checkbox" checked={unreadOnly} onChange={(event) => setUnreadOnly(event.target.checked)} className="h-3 w-3 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
+              {t("unreadOnly")}
+            </label>
+            <label className="flex min-h-8 cursor-pointer items-center gap-1.5 border border-[#dedad1] bg-white px-2 text-[11px] font-medium text-[#494641] transition-colors hover:bg-[#f7f6f2]">
+              <input type="checkbox" checked={includeArchived} onChange={(event) => setIncludeArchived(event.target.checked)} className="h-3 w-3 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
+              <Archive size={12} aria-hidden="true" />{t("showArchived")}
+            </label>
+          </div>
+
+          {items.length === 0 ? (
+            <div className="px-5 py-12 text-center sm:py-14">
+              <div className="mx-auto grid h-12 w-12 place-items-center border border-[#e4e0d7] bg-[#f7f6f2] text-[#9a7b2e]">
+                {loadFailed ? <RefreshCw size={21} aria-hidden="true" /> : <Bell size={21} aria-hidden="true" />}
+              </div>
+              <p className="mt-4 text-base font-semibold text-[#1a1a1a]">{loadFailed ? t("loadFailed") : t("empty")}</p>
+              {loadFailed && <button type="button" onClick={() => void loadPage(true)} className="mt-4 inline-flex min-h-10 items-center gap-2 border border-[#1a1a1a] px-4 text-sm font-semibold text-[#1a1a1a] transition-colors hover:bg-[#1a1a1a] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] focus-visible:ring-offset-2">
+                <RefreshCw size={14} aria-hidden="true" />{tc("refresh")}
+              </button>}
+            </div>
+          ) : (
+            <div>
+              {items.map((item) => {
+                const CategoryIcon = CATEGORY_ICONS[item.category] || Bell;
+                const categoryTone = CATEGORY_TONES[item.category] || CATEGORY_TONES.system;
+                const createdAt = new Date(item.createdAt);
+                const formattedDate = Number.isNaN(createdAt.getTime()) ? item.createdAt : dateFormatter.format(createdAt);
+                const rowBusy = busy === item.id || busy === "archive:" + item.id || busy === "delete:" + item.id;
+                return (
+                  <article key={item.id} className={item.readAt ? "group grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-[#eeece7] px-4 py-4 last:border-b-0 sm:gap-x-4 sm:px-5" : "group grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-l-2 border-b-[#eeece7] border-l-[#d4af37] bg-[#fcfbf8] px-4 py-4 last:border-b-0 sm:gap-x-4 sm:px-5"}>
+                    <span className={"mt-1 grid h-9 w-9 shrink-0 place-items-center " + (item.readAt ? "bg-[#f0eee9] text-[#77716a]" : "bg-[#f5eedb] text-[#80631e]")} aria-hidden="true"><CategoryIcon size={16} strokeWidth={1.8} /></span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                        <span className={"inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] " + categoryTone}><CategoryIcon size={10} aria-hidden="true" />{categoryName(item.category)}</span>
+                        <time className="text-[11px] text-[#77716a]" dateTime={item.createdAt}>{formattedDate}</time>
+                        {!item.readAt && <span className="h-1.5 w-1.5 bg-[#b18b32]" aria-label={t("unreadOnly")} title={t("unreadOnly")} />}
+                      </div>
+                      <button type="button" onClick={() => void openItem(item)} disabled={Boolean(busy)} className="mt-1.5 block max-w-full text-left text-sm font-semibold leading-5 text-[#1a1a1a] transition-colors hover:text-[#8e7025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] focus-visible:ring-offset-2 disabled:opacity-60">{item.title}</button>
+                      {item.body && <p className="mt-1 whitespace-pre-wrap text-[13px] leading-5 text-[#6c6863]">{item.body}</p>}
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {!item.readAt && <button type="button" onClick={() => void markRead(item)} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1 border border-[#dedad1] px-2.5 text-[11px] font-semibold text-[#494641] transition-colors hover:bg-[#f7f6f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] disabled:cursor-not-allowed disabled:opacity-50">
+                          {busy === item.id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}{t("markRead")}
+                        </button>}
+                        <button type="button" onClick={() => void updateItem(item, "archive")} disabled={Boolean(busy)} aria-label={t("archive")} title={t("archive")} className="grid h-8 w-8 place-items-center border border-[#dedad1] text-[#6c6863] transition-colors hover:bg-[#f7f6f2] hover:text-[#1a1a1a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] disabled:cursor-not-allowed disabled:opacity-50">
+                          {busy === "archive:" + item.id ? <Loader2 size={14} className="animate-spin" /> : <Archive size={14} />}
+                        </button>
+                        <button type="button" onClick={() => void updateItem(item, "delete")} disabled={Boolean(busy)} aria-label={t("delete")} title={t("delete")} className="grid h-8 w-8 place-items-center border border-[#dedad1] text-[#6c6863] transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-50">
+                          {busy === "delete:" + item.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                        </button>
+                      </div>
+                    </div>
+                    {rowBusy && <span className="sr-only" role="status">{tc("loading")}</span>}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {cursor && items.length > 0 && <div className="border-t border-[#eeece7] px-4 py-4 text-center">
+            <button type="button" onClick={() => void loadPage(false, cursor)} disabled={loadingMore} className="inline-flex min-h-9 items-center gap-2 border border-[#dedad1] px-4 text-sm font-semibold text-[#494641] transition-colors hover:bg-[#f7f6f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] disabled:cursor-not-allowed disabled:opacity-50">
+              {loadingMore && <Loader2 size={14} className="animate-spin" />}{t("loadMore")}
+            </button>
+          </div>}
+        </section>
+      ) : (
+        <section className="border border-[#e4e0d7] bg-white">
+          <div className="flex items-start gap-2.5 border-b border-[#e8e5df] px-4 py-3.5 sm:px-5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center bg-[#f5eedb] text-[#80631e]"><Settings2 size={16} aria-hidden="true" /></span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold leading-5 text-[#1a1a1a]">{t("channelPreferences")}</h2>
+              <p className="mt-0.5 text-xs leading-4 text-[#77716a]">{t("lockedCategories")}</p>
+            </div>
+          </div>
+
+          {preferencesError && <p role="alert" className="mt-4 border-l-2 border-rose-600 bg-rose-50 px-4 py-3 text-sm text-rose-800">{preferencesError}</p>}
+          {preferencesLoading ? (
+            <div className="flex min-h-44 items-center justify-center gap-2 text-sm text-[#77716a]" aria-live="polite">
+              <Loader2 size={17} className="animate-spin text-[#9a7b2e]" aria-hidden="true" /><span>{tc("loading")}</span>
+            </div>
+          ) : (
+            <>
+            <div className="px-3 sm:px-5">
+              <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,3.25rem)] items-end gap-1 border-b border-[#e8e5df] py-2 text-center sm:grid-cols-[minmax(0,1fr)_repeat(3,4rem)] sm:gap-2">
+                <span className="text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-[#77716a]">{t("categoryFilter")}</span>
+                {(["inApp", "push", "email"] as const).map((channel) => <span key={channel} className="break-words text-[9px] font-semibold uppercase leading-3 tracking-[0.04em] text-[#77716a]">{channelName(channel)}</span>)}
+              </div>
+                {CATEGORIES.map((value) => {
+                  const CategoryIcon = CATEGORY_ICONS[value];
+                  const locked = LOCKED_CATEGORIES.has(value);
+                  return (
+                    <div key={value} className="grid grid-cols-[minmax(0,1fr)_repeat(3,3.25rem)] items-center gap-1 border-b border-[#eeece7] py-2.5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_repeat(3,4rem)] sm:gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={"grid h-7 w-7 shrink-0 place-items-center " + CATEGORY_TONES[value]}><CategoryIcon size={14} aria-hidden="true" /></span>
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-semibold leading-4 text-[#262421]">{categoryName(value)}</p>
+                          {locked && <p className="mt-0.5 text-[9px] font-medium uppercase leading-3 tracking-[0.08em] text-[#8e7025]">{t("required")}</p>}
+                        </div>
+                      </div>
+                      {(["inApp", "push", "email"] as const).map((channel) => {
+                        const enabled = preferences[channel]?.[value] !== false;
+                        return <div key={channel} className="flex justify-center">
+                          <button type="button" role="switch" aria-checked={enabled} aria-label={categoryName(value) + " " + channelName(channel)} title={locked ? t("required") : undefined} disabled={Boolean(busy) || locked} onClick={() => void updatePreference(channel, value, !enabled)} className={"relative inline-flex h-[18px] w-8 shrink-0 items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 " + (enabled ? "bg-[#9a7824]" : "bg-[#d8d4cc]")}>
+                            <span aria-hidden="true" className={"absolute left-[2px] h-3 w-3 bg-white shadow-sm transition-transform " + (enabled ? "translate-x-4" : "")} />
+                          </button>
+                        </div>;
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-1 flex flex-col gap-2 border-t border-[#e8e5df] px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#494641]">
+                  <span aria-hidden="true" className="grid h-7 w-7 place-items-center border border-[#e4e0d7] text-[#8e7025]"><Mail size={13} /></span>
+                  <label htmlFor="notification-digest">{t("digest")}</label>
+                </div>
+                <select id="notification-digest" value={preferences.digestFrequency} disabled={Boolean(busy)} onChange={(event) => void updateDigest(event.target.value as Preferences["digestFrequency"])} className="min-h-9 w-full border border-[#dedad1] bg-white px-2.5 text-sm text-[#262421] outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] sm:ml-auto sm:w-56">
+                  <option value="off">{t("digestOff")}</option>
+                  <option value="daily">{t("digestDaily")}</option>
+                  <option value="weekly">{t("digestWeekly")}</option>
+                </select>
+                {busy === "digest" && <Loader2 size={15} className="animate-spin text-[#9a7b2e]" aria-label={tc("loading")} />}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
+
+function normalizePreferences(value: Partial<Preferences>): Preferences {
+  const digestHour = typeof value.digestHour === "number" && Number.isFinite(value.digestHour)
+    ? Math.max(0, Math.min(23, Math.trunc(value.digestHour)))
+    : DEFAULT_PREFERENCES.digestHour;
+  return {
+    inApp: { ...DEFAULT_PREFERENCES.inApp, ...(value.inApp || {}) },
+    push: { ...DEFAULT_PREFERENCES.push, ...(value.push || {}) },
+    email: { ...DEFAULT_PREFERENCES.email, ...(value.email || {}) },
+    digestFrequency: value.digestFrequency === "daily" || value.digestFrequency === "weekly" ? value.digestFrequency : "off",
+    digestHour,
+  };
 }
 
 function safeInternalHref(value: string): string | null {
   if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
   try {
     const url = new URL(value, window.location.origin);
-    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
-  } catch { return null; }
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null;
+  } catch {
+    return null;
+  }
 }

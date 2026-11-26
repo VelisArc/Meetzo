@@ -1,0 +1,425 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { useLocale, useTranslations } from "next-intl";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import { useAuth } from "@/components/AuthProvider";
+import { FeedbackModal } from "@/components/FeedbackModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { apiFetch } from "@/lib/database";
+import { disconnectSocket } from "@/lib/socket";
+import { notifyNotificationsChanged, NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notificationEvents";
+import { openExternal } from "@/lib/external";
+import { useHardwareBack } from "@/lib/hardwareBack";
+import {
+  Accessibility, ArrowRight, Bell, CalendarDays, CheckCheck, CheckCircle2, ChevronRight, Cookie,
+  CreditCard, Crown, FileText, Flag, Globe, Heart, HelpCircle, Loader2, LogOut, Menu,
+  MessageCircle, Receipt, RefreshCw, RotateCcw, Send, Settings, ShieldCheck, Sparkles,
+  Trophy, UserRound, X, type LucideIcon,
+} from "lucide-react";
+
+type FeaturePath =
+  | "/premium" | "/purchases" | "/profile" | "/gamification" | "/couple" | "/dates"
+  | "/profile/coach" | "/accessibility" | "/notifications" | "/events" | "/support"
+  | "/appeal" | "/safety" | "/guidelines" | "/child-safety" | "/terms" | "/privacy"
+  | "/cookies" | "/refund" | "/data-deletion";
+
+type MenuEntry = {
+  label: string;
+  icon: LucideIcon;
+  description?: string;
+  href?: FeaturePath;
+  onSelect?: () => void;
+};
+
+type DrawerNotification = {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  url: string;
+  readAt: string | null;
+  createdAt: string;
+};
+
+type NotificationListResponse = {
+  items?: DrawerNotification[];
+  unreadCount?: number;
+  error?: string;
+};
+
+function notificationIcon(category: string): LucideIcon {
+  if (category === "social") return Heart;
+  if (category === "match") return Sparkles;
+  if (category === "message") return MessageCircle;
+  if (category === "event" || category === "meetup") return CalendarDays;
+  if (category === "billing") return CreditCard;
+  if (category === "safety") return ShieldCheck;
+  if (category === "gamification") return Trophy;
+  return Bell;
+}
+
+function safeNotificationHref(value: string): string | null {
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch {
+    return null;
+  }
+}
+
+export default function AppFeaturesDrawer({
+  open,
+  onClose,
+  onUnreadCountChange,
+  onOpenSettings,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onUnreadCountChange: (count: number) => void;
+  onOpenSettings: () => void;
+}) {
+  const t = useTranslations("settings");
+  const tn = useTranslations("nav");
+  const tc = useTranslations("common");
+  const ta = useTranslations("accessibilityCenter");
+  const tnc = useTranslations("notificationsCenter");
+  const tm = useTranslations("meetupConcierge");
+  const tpc = useTranslations("profileCoach");
+  const te = useTranslations("eventsHub");
+  const ts = useTranslations("supportCenter");
+  const tf = useTranslations("feedback");
+  const locale = useLocale();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, signOut } = useAuth();
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const notificationRequestId = useRef(0);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [notifications, setNotifications] = useState<DrawerNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsFailed, setNotificationsFailed] = useState(false);
+  const [notificationActionError, setNotificationActionError] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState("");
+  const notificationDate = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }),
+    [locale],
+  );
+
+  useHardwareBack(open, onClose);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => element.getAttribute("aria-hidden") !== "true");
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [open, onClose]);
+
+  const navigate = useCallback((href: FeaturePath) => {
+    onClose();
+    router.push(href);
+  }, [onClose, router]);
+
+  const loadNotificationPreview = useCallback(async () => {
+    const requestId = ++notificationRequestId.current;
+    setNotificationsLoading(true);
+    setNotificationsFailed(false);
+    try {
+      const response = await apiFetch("/api/notifications?limit=5");
+      const data = await response.json().catch(() => ({})) as NotificationListResponse;
+      if (!response.ok) throw new Error(data.error || "notifications_failed");
+      if (requestId !== notificationRequestId.current) return;
+      setNotifications(Array.isArray(data.items) ? data.items.slice(0, 5) : []);
+      const nextCount = Math.max(0, Number(data.unreadCount || 0));
+      setUnreadCount(nextCount);
+      onUnreadCountChange(nextCount);
+      setNotificationActionError(false);
+    } catch {
+      if (requestId === notificationRequestId.current) setNotificationsFailed(true);
+    } finally {
+      if (requestId === notificationRequestId.current) setNotificationsLoading(false);
+    }
+  }, [onUnreadCountChange]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!user) {
+      setNotifications([]);
+      setUnreadCount(0);
+      onUnreadCountChange(0);
+      return;
+    }
+    void loadNotificationPreview();
+    const interval = window.setInterval(() => void loadNotificationPreview(), 60_000);
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, loadNotificationPreview);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, loadNotificationPreview);
+      notificationRequestId.current += 1;
+    };
+  }, [open, user, loadNotificationPreview, onUnreadCountChange]);
+
+  const markAllNotificationsRead = async () => {
+    if (notificationBusy || unreadCount === 0) return;
+    setNotificationBusy("all");
+    setNotificationActionError(false);
+    try {
+      const response = await apiFetch("/api/notifications/read-all", { method: "POST", body: "{}" });
+      const data = await response.json().catch(() => ({})) as { error?: string; unreadCount?: number };
+      if (!response.ok) throw new Error(data.error || "read_all_failed");
+      const nextCount = Math.max(0, Number(data.unreadCount || 0));
+      const readAt = new Date().toISOString();
+      setUnreadCount(nextCount);
+      onUnreadCountChange(nextCount);
+      setNotifications((current) => current.map((item) => ({ ...item, readAt: item.readAt || readAt })));
+      notifyNotificationsChanged();
+    } catch {
+      setNotificationActionError(true);
+    } finally {
+      setNotificationBusy("");
+    }
+  };
+
+  const openNotification = async (item: DrawerNotification) => {
+    if (notificationBusy) return;
+    setNotificationBusy(item.id);
+    setNotificationActionError(false);
+    try {
+      const action = item.readAt ? "seen" : "read";
+      const response = await apiFetch(`/api/notifications/${encodeURIComponent(item.id)}/${action}`, { method: "POST", body: "{}" });
+      const data = await response.json().catch(() => ({})) as { error?: string; unreadCount?: number };
+      if (!response.ok) throw new Error(data.error || "open_failed");
+      if (!item.readAt) {
+        const nextCount = Math.max(0, Number(data.unreadCount ?? unreadCount - 1));
+        setUnreadCount(nextCount);
+        onUnreadCountChange(nextCount);
+        setNotifications((current) => current.map((row) => row.id === item.id ? { ...row, readAt: new Date().toISOString() } : row));
+        notifyNotificationsChanged();
+      }
+      onClose();
+      const href = safeNotificationHref(item.url);
+      router.push((href || "/notifications") as never);
+    } catch {
+      setNotificationActionError(true);
+    } finally {
+      setNotificationBusy("");
+    }
+  };
+
+  const membershipItems: MenuEntry[] = [
+    { href: "/premium", icon: Crown, label: tn("premium"), description: t("premiumUpgradeDesc") },
+    { href: "/purchases", icon: Receipt, label: t("myPurchases"), description: t("myPurchasesDesc") },
+  ];
+
+  const featureItems: MenuEntry[] = [
+    { href: "/profile", icon: UserRound, label: t("editProfile") },
+    { href: "/profile", icon: CheckCircle2, label: t("verification") },
+    { href: "/gamification", icon: Trophy, label: t("rewardsHub") },
+    { href: "/couple", icon: Heart, label: t("coupleSpace"), description: t("coupleSpaceDesc") },
+    { href: "/dates", icon: CalendarDays, label: tm("title"), description: tm("intro") },
+    { href: "/profile/coach", icon: Sparkles, label: tpc("title"), description: tpc("intro") },
+    { href: "/accessibility", icon: Accessibility, label: ta("title"), description: ta("intro") },
+    { href: "/notifications", icon: Bell, label: tnc("title"), description: tnc("intro") },
+    { href: "/events", icon: CalendarDays, label: te("title"), description: te("intro") },
+    { icon: Menu, label: tn("filters"), description: t("filtersDesc"), onSelect: () => requestAnimationFrame(() => window.dispatchEvent(new Event("open-filters"))) },
+    { href: "/profile", icon: Heart, label: t("whoYouSee") },
+  ];
+
+  const helpItems: MenuEntry[] = [
+    { href: "/support", icon: HelpCircle, label: ts("title"), description: ts("intro") },
+    { icon: MessageCircle, label: tf("title"), onSelect: () => setFeedbackOpen(true) },
+    { href: "/appeal", icon: Flag, label: t("appeal") },
+    { icon: Send, label: t("telegramBot"), description: "@MeetzoExclusiveBot", onSelect: () => void openExternal("https://t.me/MeetzoExclusiveBot") },
+    { icon: Globe, label: t("website"), description: "meetzo.online", onSelect: () => void openExternal("https://www.meetzo.online") },
+    { href: "/safety", icon: ShieldCheck, label: t("safety") },
+    { href: "/guidelines", icon: FileText, label: t("guidelines") },
+    { href: "/child-safety", icon: ShieldCheck, label: t("childSafety") },
+    { href: "/terms", icon: FileText, label: t("terms") },
+    { href: "/privacy", icon: ShieldCheck, label: t("privacyPolicy") },
+    { href: "/cookies", icon: Cookie, label: t("cookies") },
+    { href: "/refund", icon: RotateCcw, label: t("refund") },
+    { href: "/data-deletion", icon: Flag, label: t("dataDeletion") },
+  ];
+
+  const renderItems = (items: MenuEntry[]) => items.map((item, index) => {
+    const Icon = item.icon;
+    const active = item.href ? pathname === item.href || pathname.startsWith(`${item.href}/`) : false;
+    const classes = `group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors ${active ? "bg-primary/7 text-primary" : "text-primary hover:bg-primary/5"}`;
+    const contents = (
+      <>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${active ? "bg-white text-primary shadow-xs" : "bg-primary/5 text-primary/70 group-hover:bg-white"}`}>
+          <Icon size={16} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{item.label}</span>
+          {item.description && <span className="mt-0.5 block line-clamp-2 text-[11px] leading-relaxed text-primary-muted">{item.description}</span>}
+        </span>
+        <ChevronRight size={15} className="shrink-0 text-primary/25 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </>
+    );
+    const key = `${item.href || item.label}-${index}`;
+    if (item.href) return <button key={key} type="button" onClick={() => navigate(item.href!)} className={classes} aria-current={active ? "page" : undefined}>{contents}</button>;
+    return <button key={key} type="button" onClick={() => { onClose(); item.onSelect?.(); }} className={classes}>{contents}</button>;
+  });
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      disconnectSocket();
+      await signOut();
+      onClose();
+      router.replace("/auth");
+    } catch {
+      throw new Error(tc("error"));
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  return (
+    <>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="app-features-drawer"
+            className="fixed inset-0 z-[90] flex justify-end bg-black/40"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+            role="presentation"
+          >
+            <motion.aside
+              ref={dialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="app-features-title"
+              className="flex h-full w-[min(94vw,26rem)] flex-col bg-surface shadow-2xl"
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", stiffness: 380, damping: 38 }}
+              onMouseDown={(event) => event.stopPropagation()}
+            >
+              <header className="flex shrink-0 items-center justify-between border-b border-primary/10 px-5 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary/45">Meetzo</p>
+                  <h2 id="app-features-title" className="mt-0.5 text-lg font-bold text-primary">{tn("more")}</h2>
+                </div>
+                <button ref={closeButtonRef} type="button" onClick={onClose} aria-label={tc("close")} className="rounded-full p-2 text-primary-muted transition-colors hover:bg-primary/5 hover:text-primary">
+                  <X size={20} aria-hidden="true" />
+                </button>
+              </header>
+
+              <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+                <section aria-labelledby="drawer-notifications-title" className="rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50/90 to-white p-3 shadow-sm">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-amber-700 shadow-xs"><Bell size={17} aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 id="drawer-notifications-title" className="text-sm font-bold text-primary">{tnc("title")}</h3>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {unreadCount > 0 && <span aria-label={`${tnc("title")} ${unreadCount}`} className="min-w-6 rounded-full bg-rose-500 px-2 py-0.5 text-center text-[10px] font-bold tabular-nums text-white">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+                          <button type="button" onClick={() => void markAllNotificationsRead()} disabled={notificationBusy !== "" || unreadCount === 0} aria-label={tnc("markAllRead")} title={tnc("markAllRead")} className="grid h-8 w-8 place-items-center rounded-lg text-primary/60 transition-colors hover:bg-white hover:text-primary disabled:opacity-40">
+                            {notificationBusy === "all" ? <Loader2 size={15} className="animate-spin" /> : <CheckCheck size={15} />}
+                          </button>
+                        </div>
+                      </div>
+                      <p className="mt-0.5 text-[10px] leading-relaxed text-primary-muted">{tnc("intro")}</p>
+                    </div>
+                  </div>
+
+                  {notificationActionError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-2.5 py-2 text-[11px] font-medium text-rose-700">{tnc("actionFailed")}</p>}
+                  {notificationsLoading && notifications.length === 0 ? (
+                    <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/80 px-3 py-3 text-xs text-primary-muted"><Loader2 size={14} className="animate-spin" aria-hidden="true" /> {tc("loading")}</div>
+                  ) : notificationsFailed ? (
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-white/80 px-3 py-2.5"><p role="alert" className="text-[11px] text-rose-700">{tnc("loadFailed")}</p><button type="button" onClick={() => void loadNotificationPreview()} aria-label={tc("refresh")} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-primary/60 hover:bg-primary/5 hover:text-primary"><RefreshCw size={14} aria-hidden="true" /></button></div>
+                  ) : notifications.length === 0 ? (
+                    <p className="mt-3 rounded-xl bg-white/80 px-3 py-3 text-center text-[11px] text-primary-muted">{tnc("empty")}</p>
+                  ) : (
+                    <div className="mt-3 space-y-1.5">
+                      {notifications.map((item) => {
+                        const Icon = notificationIcon(item.category);
+                        const date = Number.isFinite(Date.parse(item.createdAt)) ? notificationDate.format(new Date(item.createdAt)) : "";
+                        return (
+                          <button key={item.id} type="button" onClick={() => void openNotification(item)} disabled={notificationBusy !== ""} aria-label={`${item.title}. ${item.body}`} className={`group flex w-full items-start gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors disabled:opacity-60 ${item.readAt ? "border-primary/5 bg-white/75 hover:bg-white" : "border-amber-200/70 bg-white hover:border-amber-300"}`}>
+                            <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.readAt ? "bg-primary/5 text-primary/60" : "bg-amber-50 text-amber-700"}`}>{notificationBusy === item.id ? <Loader2 size={14} className="animate-spin" /> : <Icon size={14} aria-hidden="true" />}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-start justify-between gap-2"><span className="line-clamp-1 text-[11px] font-semibold text-primary">{item.title || tnc("title")}</span>{date && <time className="shrink-0 text-[9px] text-primary/45">{date}</time>}</span>
+                              <span className="mt-0.5 line-clamp-2 block text-[10px] leading-relaxed text-primary-muted">{item.body}</span>
+                            </span>
+                            {!item.readAt && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rose-500" aria-hidden="true" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <button type="button" onClick={() => navigate("/notifications")} className="mt-2 flex min-h-9 w-full items-center justify-between rounded-xl px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-white">{tnc("inbox")}<ArrowRight size={14} aria-hidden="true" /></button>
+                </section>
+
+                <section aria-labelledby="drawer-membership-title" className="rounded-2xl border border-primary/10 bg-white p-2 shadow-xs">
+                  <h3 id="drawer-membership-title" className="mb-1 flex items-center gap-2 border-b border-primary/5 px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-muted"><span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 text-amber-700"><Crown size={14} aria-hidden="true" /></span>{t("planBilling")}</h3>
+                  <div className="space-y-0.5">{renderItems(membershipItems)}</div>
+                </section>
+                <section aria-labelledby="drawer-features-title" className="rounded-2xl border border-primary/10 bg-white p-2 shadow-xs">
+                  <h3 id="drawer-features-title" className="mb-1 flex items-center gap-2 border-b border-primary/5 px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-muted"><span className="grid h-7 w-7 place-items-center rounded-lg bg-sky-50 text-sky-700"><UserRound size={14} aria-hidden="true" /></span>{t("account")}</h3>
+                  <div className="space-y-0.5">{renderItems(featureItems)}</div>
+                </section>
+                <section aria-labelledby="drawer-help-title" className="rounded-2xl border border-primary/10 bg-white p-2 shadow-xs">
+                  <h3 id="drawer-help-title" className="mb-1 flex items-center gap-2 border-b border-primary/5 px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-muted"><span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><ShieldCheck size={14} aria-hidden="true" /></span>{t("helpLegal")}</h3>
+                  <div className="space-y-0.5">{renderItems(helpItems)}</div>
+                </section>
+              </div>
+
+              <footer className="shrink-0 space-y-2 border-t border-primary/10 bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+                <button type="button" onClick={() => setConfirmSignOut(true)} disabled={signingOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-primary-muted transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/5 text-primary/60">{signingOut ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}</span>
+                  <span className="flex-1">{t("signOut")}</span><ChevronRight size={15} className="text-primary/25" />
+                </button>
+                <button type="button" onClick={onOpenSettings} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><Settings size={16} aria-hidden="true" />{tn("settings")}</button>
+              </footer>
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      {confirmSignOut && <ConfirmDialog title={t("signOut")} confirmLabel={t("signOut")} cancelLabel={tc("cancel")} onClose={() => setConfirmSignOut(false)} onConfirm={handleSignOut} />}
+    </>
+  );
+}

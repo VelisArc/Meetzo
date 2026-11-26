@@ -6,8 +6,9 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { apiFetch } from "@/lib/database";
+import { NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notificationEvents";
 
-export default function NotificationBell() {
+export default function NotificationBell({ onCountChange }: { onCountChange?: (count: number) => void }) {
   const t = useTranslations("notificationsCenter");
   const { user, loading } = useAuth();
   const [count, setCount] = useState(0);
@@ -16,16 +17,22 @@ export default function NotificationBell() {
       const response = await apiFetch("/api/notifications/unread-count", {}, 0);
       if (!response.ok) return;
       const data = await response.json() as { total?: number };
-      setCount(Math.max(0, Number(data.total || 0)));
+      const nextCount = Math.max(0, Number(data.total || 0));
+      setCount(nextCount);
+      onCountChange?.(nextCount);
     } catch { /* the notification page can retry when opened */ }
-  }, []);
+  }, [onCountChange]);
 
   useEffect(() => {
-    if (loading || !user) { setCount(0); return; }
+    if (loading || !user) { setCount(0); onCountChange?.(0); return; }
     void refresh();
     const interval = window.setInterval(() => void refresh(), 60_000);
-    return () => window.clearInterval(interval);
-  }, [loading, user, user?.uid, refresh]);
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, refresh);
+    };
+  }, [loading, user, user?.uid, refresh, onCountChange]);
 
   if (loading || !user) return null;
   const label = count > 0 ? `${t("title")} (${count > 99 ? "99+" : count})` : t("title");

@@ -135,7 +135,8 @@
       "seeWhoLikedDesc": "受け取ったライクとスーパーライク",
       "vip": "Meetzo VIP / Premium",
       "vipDesc": "無制限ライク、巻き戻しなど"
-    }
+    },
+    "more": "その他"
   },
   "common": {
     "back": "戻る",

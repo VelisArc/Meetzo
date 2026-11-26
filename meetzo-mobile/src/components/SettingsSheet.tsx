@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Capacitor } from "@capacitor/core";
 import { motion, AnimatePresence } from "framer-motion";
-import ConfirmDialog from "@/components/ConfirmDialog";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
@@ -17,21 +16,18 @@ import {
 import { clearPendingProfile } from "@/lib/profileBackup";
 import { clearPendingChatDeliveries } from "@/lib/chatOutbox";
 import { disconnectSocket } from "@/lib/socket";
-import { FeedbackModal } from "@/components/FeedbackModal";
 import { Loading } from "@/components/Loading";
 import { getApiUrl } from "@/lib/api";
 import { isPremiumActive } from "@/lib/plans";
 import { useHardwareBack } from "@/lib/hardwareBack";
 import { APP_VERSION } from "@/lib/version";
-import { openExternal } from "@/lib/external";
 import { saveLocale } from "@/lib/localePref";
 import { setDistanceUnit as persistDistanceUnit, useDistanceUnit, type DistanceUnit } from "@/lib/distance";
 import type { NotificationPreferences, NotificationQuietHours } from "@/types/profile";
 import {
-  X, User, ShieldCheck, KeyRound, FileDown, Trash2, LogOut, EyeOff, Accessibility,
-  MessageCircle, Crown, Ban, Bell, ChevronRight, Loader2, Mail, Languages, Check, Sparkles,
-  Heart, Star, HelpCircle, Scale, FileText, Cookie,
-  RotateCcw, Flag, UserX, Eye, Send, Globe, Compass, SlidersHorizontal, Database, Receipt, CalendarCheck, Trophy,
+  X, User, KeyRound, FileDown, Trash2, EyeOff, Ban, Bell, ChevronRight,
+  Loader2, Mail, Languages, Check, UserX, Database, SlidersHorizontal,
+  Heart, MessageCircle, Star,
 } from "lucide-react";
 
 // Only the kinds the server actually sends. Boosts and promotions had switches
@@ -99,12 +95,8 @@ function RowLink({ icon: Icon, label, desc, onClick, right }: {
 
 export default function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("settings");
-  const ta = useTranslations("accessibilityCenter");
-  const tnc = useTranslations("notificationsCenter");
-  const tm = useTranslations("meetupConcierge");
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
-  const tf = useTranslations("filters");
   const locale = useLocale();
   const pathname = usePathname();
   const router = useRouter();
@@ -155,9 +147,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
   const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // Delete account (email + OTP verification flow)
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -183,7 +172,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
       ? { ...DEFAULT_QUIET_HOURS, ...savedQuietHours, timeZone: savedQuietHours.timeZone || localTimeZone }
       : { ...DEFAULT_QUIET_HOURS, timeZone: localTimeZone });
     setNotifError(null);
-    setConfirmSignOut(false);
     setBlockedOpen(false);
   }, [open, profile?.notificationPrefs]);
 
@@ -383,17 +371,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setPwBusy(false);
   };
 
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      disconnectSocket();
-      await signOut();
-      router.push("/auth");
-    } catch {
-      setSigningOut(false);
-    }
-  };
-
   const openDeleteFlow = () => {
     setDeleteStep(1);
     setDeleteError(null);
@@ -489,13 +466,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     }
   };
 
-  const verificationLabel = profile?.verified === "verified"
-    ? t("verifiedYes")
-    : profile?.verified === "pending"
-      ? t("verifiedPending")
-      : profile?.verified === "rejected"
-        ? t("verifiedRejected")
-        : t("verifiedNo");
 
   // Every row here maps to a push the server actually sends and checks against
   // the recipient's stored preference: like, super-like, match and chat.
@@ -532,79 +502,10 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] space-y-6">
-          {/* Who these settings belong to */}
-          <div className="flex items-center gap-3 p-4 rounded-2xl bg-white shadow-xs">
-            <span className="w-11 h-11 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center text-base font-bold">
-              {profile?.fullName?.[0]?.toUpperCase() || <User size={18} />}
-            </span>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-primary truncate">{profile?.fullName || t("editProfile")}</p>
-              <p className="text-[10px] text-primary-muted truncate">{user?.email || ""}</p>
-            </div>
-            <span className={`shrink-0 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full ${isPremium ? "bg-amber-50 text-amber-600" : "bg-gray-100 text-gray-500"}`}>
-              {isPremium ? t("premiumActive") : t("freePlan")}
-            </span>
-          </div>
-
-          {/* Plan — one row instead of two banners repeating the same pitch */}
-          <section>
-            <SectionTitle icon={Crown}>{t("planBilling")}</SectionTitle>
-            <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
-              <RowLink
-                icon={Crown}
-                label={isPremium ? t("premiumActive") : t("freePlan")}
-                desc={
-                  isPremium
-                    ? profile?.premiumExpiresAt
-                      ? t("planExpires", { date: new Date(profile.premiumExpiresAt).toLocaleDateString(locale) })
-                      : t("premiumActiveDesc")
-                    : t("premiumUpgradeDesc")
-                }
-                onClick={() => { onClose(); router.push("/premium"); }}
-                right={
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 shrink-0">
-                    {isPremium ? t("manage") : t("upgrade")}
-                  </span>
-                }
-              />
-              <RowLink
-                icon={Receipt}
-                label={t("myPurchases")}
-                desc={t("myPurchasesDesc")}
-                onClick={() => { onClose(); router.push("/purchases"); }}
-                right={<ChevronRight size={14} className="text-primary/30 shrink-0" />}
-              />
-            </div>
-          </section>
-
-          {/* Account */}
+          {/* Account security */}
           <section>
             <SectionTitle icon={User}>{t("account")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
-              <RowLink icon={User} label={t("editProfile")} desc={profile?.fullName || ""} onClick={() => { onClose(); router.push("/profile"); }} />
-              <RowLink icon={Trophy} label={t("rewardsHub")} onClick={() => { onClose(); router.push("/gamification"); }} />
-              <RowLink icon={Heart} label={t("coupleSpace")} desc={t("coupleSpaceDesc")} onClick={() => { onClose(); router.push("/couple"); }} />
-              <RowLink icon={CalendarCheck} label={tm("title")} desc={tm("intro")} onClick={() => { onClose(); router.push("/dates"); }} />
-              <RowLink icon={Sparkles} label={t("profileCoach")} desc={t("profileCoachDesc")} onClick={() => { onClose(); router.push("/profile/coach"); }} />
-              <RowLink icon={Accessibility} label={ta("title")} desc={ta("intro")} onClick={() => { onClose(); router.push("/accessibility"); }} />
-              <RowLink icon={Bell} label={tnc("title")} desc={tnc("intro")} onClick={() => { onClose(); router.push("/notifications"); }} />
-              <RowLink
-                icon={ShieldCheck}
-                label={t("verification")}
-                desc={verificationLabel}
-                right={
-                  <span className={`px-2 py-0.5 text-[9px] font-bold rounded-full shrink-0 ${profile?.verified === "verified" ? "bg-blue-50 text-blue-600" : profile?.verified === "pending" ? "bg-amber-50 text-amber-600" : "bg-gray-100 text-gray-500"}`}>
-                    {profile?.verified === "verified" ? t("verified") : profile?.verified === "pending" ? t("pending") : profile?.verified === "rejected" ? t("rejected") : t("unverified")}
-                  </span>
-                }
-                onClick={() => { onClose(); router.push("/profile"); }}
-              />
-              <RowLink
-                icon={Mail}
-                label={t("emailAddress")}
-                desc={user?.email || undefined}
-                right={<span className="max-w-[55%] truncate text-[10px] font-medium text-primary-muted shrink-0">{user?.email || "—"}</span>}
-              />
               <RowLink
                 icon={KeyRound}
                 label={hasPasswordProvider ? t("changePassword") : t("setPassword")}
@@ -634,46 +535,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
                   </button>
                 </div>
               )}
-              <RowLink
-                icon={LogOut}
-                label={t("signOut")}
-                onClick={() => setConfirmSignOut(true)}
-                right={signingOut
-                  ? <Loader2 size={14} className="animate-spin text-primary/50 shrink-0" />
-                  : confirmSignOut
-                    ? <span className="text-[10px] font-bold text-rose-600 shrink-0">{t("confirm")}</span>
-                    : <ChevronRight size={14} className="text-primary/30 shrink-0" />}
-              />
-            </div>
-          </section>
-
-          {/* Discovery */}
-          <section>
-            <SectionTitle icon={Compass}>{t("discovery")}</SectionTitle>
-            <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
-              <RowLink
-                icon={SlidersHorizontal}
-                label={tn("filters")}
-                desc={t("filtersDesc")}
-                onClick={() => {
-                  onClose();
-                  requestAnimationFrame(() => window.dispatchEvent(new Event("open-filters")));
-                }}
-              />
-              <RowLink
-                icon={Heart}
-                label={t("whoYouSee")}
-                desc={`${profile?.lookingFor === "woman" ? tf("women") : profile?.lookingFor === "man" ? tf("men") : tf("everyone")} · ${profile?.ageMin ?? 18}–${profile?.ageMax ?? 60}`}
-                onClick={() => { onClose(); router.push("/profile"); }}
-              />
-              <RowLink icon={CalendarCheck} label={t("circlesEvents")} desc={t("circlesEventsDesc")} onClick={() => { onClose(); router.push("/events"); }} />
-              <div className="flex items-center justify-between py-3">
-                <div className="min-w-0 pr-3">
-                  <h4 className="text-xs font-semibold text-primary">{t("ghostMode")}</h4>
-                  <p className="text-[10px] text-primary-muted">{t("ghostModeDesc")}</p>
-                </div>
-                <Toggle on={isIncognito} onChange={handleIncognito} label={t("ghostMode")} />
-              </div>
             </div>
           </section>
 
@@ -715,6 +576,13 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
           <section>
             <SectionTitle icon={EyeOff}>{t("privacy")}</SectionTitle>
             <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
+              <div className="flex items-center justify-between py-3 border-b border-primary/5">
+                <div className="min-w-0 pr-3">
+                  <h4 className="text-xs font-semibold text-primary">{t("ghostMode")}</h4>
+                  <p className="text-[10px] text-primary-muted">{t("ghostModeDesc")}</p>
+                </div>
+                <Toggle on={isIncognito} onChange={handleIncognito} label={t("ghostMode")} />
+              </div>
               <RowLink icon={EyeOff} label={t("privacyControls")} desc={t("privacyControlsDesc")} onClick={() => { onClose(); router.push("/privacy/controls"); }} />
               <div className="flex items-center justify-between py-3 border-b border-primary/5">
                 <div className="min-w-0 pr-3">
@@ -850,30 +718,9 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
             </div>
           </section>
 
-          {/* Help & Legal */}
-          <section>
-            <SectionTitle icon={HelpCircle}>{t("helpLegal")}</SectionTitle>
-            <div className="bg-white rounded-2xl px-3 py-1 shadow-xs">
-              <RowLink icon={HelpCircle} label={t("supportCenter")} desc={t("supportCenterDesc")} onClick={() => { onClose(); router.push("/support"); }} />
-              <RowLink icon={MessageCircle} label={t("feedback")} onClick={() => setFeedbackOpen(true)} />
-              <RowLink icon={Scale} label={t("appeal")} onClick={() => { onClose(); router.push("/appeal"); }} />
-              <RowLink icon={Send} label={t("telegramBot")} desc="@MeetzoExclusiveBot" onClick={() => { onClose(); void openExternal("https://t.me/MeetzoExclusiveBot"); }} />
-              <RowLink icon={Globe} label={t("website")} desc="meetzo.online" onClick={() => { onClose(); void openExternal("https://www.meetzo.online"); }} />
-              <RowLink icon={ShieldCheck} label={t("safety")} onClick={() => { onClose(); router.push("/safety"); }} />
-              <RowLink icon={FileText} label={t("guidelines")} onClick={() => { onClose(); router.push("/guidelines"); }} />
-              <RowLink icon={ShieldCheck} label={t("childSafety")} onClick={() => { onClose(); router.push("/child-safety"); }} />
-              <RowLink icon={FileText} label={t("terms")} onClick={() => { onClose(); router.push("/terms"); }} />
-              <RowLink icon={Eye} label={t("privacyPolicy")} onClick={() => { onClose(); router.push("/privacy"); }} />
-              <RowLink icon={Cookie} label={t("cookies")} onClick={() => { onClose(); router.push("/cookies"); }} />
-              <RowLink icon={RotateCcw} label={t("refund")} onClick={() => { onClose(); router.push("/refund"); }} />
-              <RowLink icon={Flag} label={t("dataDeletion")} onClick={() => { onClose(); router.push("/data-deletion"); }} />
-            </div>
-          </section>
-
           <p className="text-center text-[10px] text-primary/30 pb-4">Meetzo · v{APP_VERSION}</p>
         </div>
 
-        <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
           </motion.div>
         </div>
       )}
@@ -1015,7 +862,6 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
         </div>
       )}
 
-      {confirmSignOut && <ConfirmDialog title={t("signOut")} confirmLabel={t("signOut")} cancelLabel={tc("cancel")} onClose={() => setConfirmSignOut(false)} onConfirm={handleSignOut} />}
     </>
   );
 }

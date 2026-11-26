@@ -2,15 +2,16 @@
 
 import { useAppStore } from "@/lib/store";
 import { Link, useRouter, usePathname } from "@/i18n/navigation";
-import { Flame, Settings, SlidersHorizontal, Crown, Star, Eye, Zap } from "lucide-react";
+import { Flame, Menu, SlidersHorizontal, Crown, Star, Eye, Zap } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFiltersStore, countActiveFilters } from "@/lib/filters";
 import { useTranslations } from "next-intl";
 
 import { useAuth } from "@/components/AuthProvider";
 import { isPremiumActive } from "@/lib/plans";
 import NotificationBell from "@/components/NotificationBell";
+import AppFeaturesDrawer from "@/components/AppFeaturesDrawer";
 
 export default function TopBar() {
   const { profile } = useAppStore();
@@ -18,14 +19,23 @@ export default function TopBar() {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("nav");
+  const tnc = useTranslations("notificationsCenter");
   const { user, loading: authLoading, needsOnboarding } = useAuth();
   const [likesMenuOpen, setLikesMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [notificationCount, setNotificationCount] = useState(0);
   const activeMatch = useAppStore((s) => s.activeMatch);
   const activeMatchId = useAppStore((s) => s.activeMatchId);
+  const closeMoreDrawer = useCallback(() => setMoreOpen(false), []);
+  const openSettingsFromDrawer = useCallback(() => {
+    closeMoreDrawer();
+    window.setTimeout(() => window.dispatchEvent(new Event("open-settings")), 180);
+  }, [closeMoreDrawer]);
 
   // Close the likes menu whenever the route changes.
   useEffect(() => {
     setLikesMenuOpen(false);
+    setMoreOpen(false);
   }, [pathname]);
 
   const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/") || pathname.endsWith("/chat");
@@ -79,7 +89,7 @@ export default function TopBar() {
       </Link>
       
       <div className="flex items-center gap-1 sm:gap-2">
-        <NotificationBell />
+        <NotificationBell onCountChange={setNotificationCount} />
         {/* Likes Remaining Counter — opens the like-actions popup (Super Like, likes, premium) */}
         <div className="relative">
           <button
@@ -204,15 +214,25 @@ export default function TopBar() {
           <Crown size={20} strokeWidth={2.5} />
         </button>
         
-        {/* Settings */}
+        {/* More features and notifications */}
         <button
-          onClick={() => window.dispatchEvent(new Event("open-settings"))}
-          className="w-10 h-10 flex items-center justify-center text-primary/70 hover:text-primary hover:bg-primary/5 rounded-full transition-colors"
-          aria-label={t("settings")}
+          onClick={() => setMoreOpen(true)}
+          className={`relative w-10 h-10 flex items-center justify-center rounded-full transition-colors ${moreOpen ? "bg-primary/10 text-primary" : "text-primary/70 hover:text-primary hover:bg-primary/5"}`}
+          aria-label={notificationCount > 0 ? `${t("more")} · ${tnc("title")} (${notificationCount > 99 ? "99+" : notificationCount})` : t("more")}
+          aria-expanded={moreOpen}
+          aria-haspopup="dialog"
+          title={t("more")}
         >
-          <Settings size={20} strokeWidth={2.5} />
+          <Menu size={20} strokeWidth={2.25} />
+          {notificationCount > 0 && <span aria-hidden="true" className="absolute right-0 top-0 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-4 text-white">{notificationCount > 99 ? "99+" : notificationCount}</span>}
         </button>
       </div>
+      <AppFeaturesDrawer
+        open={moreOpen}
+        onClose={closeMoreDrawer}
+        onUnreadCountChange={setNotificationCount}
+        onOpenSettings={openSettingsFromDrawer}
+      />
     </div>
   );
 }

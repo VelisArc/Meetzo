@@ -2,6 +2,12 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.32.0 — 2026-11-26
+
+- Compact the notifications header, tabs and filters on web and mobile; move mark-all-read and refresh into the small header action row and show unread count beside Inbox.
+- Preserve the shared app-features drawer, dashboard notification updates, and notification preference controls across web and mobile.
+- Advance the Android release to version code 70 and keep monorepo, API, web and mobile version metadata aligned.
+
 ## 2.31.9 — 2026-11-26
 
 - Fix missing and malformed pagination parameters so listing routes preserve their documented default limits.
