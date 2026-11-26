@@ -5,7 +5,8 @@
  *
  * Digital goods sold inside the Android/iOS shell must use the store's own
  * billing, not Razorpay. The SDK is configured with the Firebase uid as the
- * RevenueCat app user id, so the existing `/api/billing/revenuecat` webhook can
+ * RevenueCat app user id, so the existing `/api/billing/revenuecat/webhook`
+ * can
  * grant premium server-side. Until the store keys and products are configured
  * the helpers report `unavailable`, and the premium page keeps its existing
  * web checkout.

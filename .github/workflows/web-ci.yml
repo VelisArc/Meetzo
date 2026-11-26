@@ -181,6 +181,14 @@ jobs:
           npm run test:payu
           npm run test:account-deletion
 
+      # The web admin console shares this formatter with the profile API
+      # response. Its harness imports the real .ts file (including its tsconfig
+      # path aliases), so a broken alias or a dedupe regression fails here
+      # rather than only in somebody's local run.
+      - name: Profile location formatting
+        working-directory: .
+        run: npm run test:profile-location
+
       - name: Build
         run: npm run build
 

@@ -108,6 +108,23 @@ Required highlights (see `meetzo-web/.env.example` for the full contract):
 ---
 
 ## 🏷️ Versioning
-* Current Version: **v2.20.0**
-* One number, fourteen places: each `package.json` (and its lockfile), each client's `src/lib/version.ts`, `android/app/build.gradle` (`versionName`), and the iOS `MARKETING_VERSION`. They had drifted to 2.18.0 / 2.19.0 / 2.20.0 at the same time, so `/api/health`, the Play listing and the settings sheet each reported a different release. `node tools/deps-check.cjs` fails CI on any disagreement; `tools/deploy-api.sh` additionally compares the deployed API's `/api/health` against `APP_VERSION` on the host.
+* Current Version: **v2.31.8**
+* One number, fifteen places: each `package.json` (and its lockfile), each client's `src/lib/version.ts`, `android/app/build.gradle` (`versionName`), and the iOS `MARKETING_VERSION`. They had drifted to 2.18.0 / 2.19.0 / 2.20.0 at the same time, so `/api/health`, the Play listing and the settings sheet each reported a different release. `node tools/deps-check.cjs` fails CI on any disagreement; `tools/deploy-api.sh` additionally compares the deployed API's `/api/health` against `APP_VERSION` on the host.
 * Refer to [`CHANGELOG.md`](./CHANGELOG.md) for full revision history.
+
+---
+
+## ✅ Verification
+
+Run the whole ecosystem check from the repository root:
+
+```bash
+npm run verify
+```
+
+It chains the three type checks, both linters, the full repository audit
+(route/schema/contract/env/dependency/i18n parity), and all runtime harnesses
+(`test:profile-location`, `test:quota`, `test:ecosystem`). The deployable
+artifacts are checked separately with `npm run web:build:static` and
+`npm run mobile:build` — the static export is what actually ships, so a
+passing SSR-only build is not enough.

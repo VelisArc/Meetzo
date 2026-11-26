@@ -33,7 +33,7 @@
     "audit": "node tools/api-parity.cjs && node tools/schema-audit.cjs && node tools/contract-audit.cjs && node tools/auth-contract.cjs && node tools/chat-contract.cjs && node tools/env-drift.cjs && node tools/deps-check.cjs && node tools/wiring-audit.cjs && node tools/idor-audit.cjs --strict && node tools/redirect-audit.cjs && node tools/locale-parity.cjs && node tools/check-urls.cjs && node tools/untranslated-copy.cjs --strict",
     "test:quota": "npm run server:build && node tools/quota-harness.mjs",
     "test:ecosystem": "npm run server:build && node tools/ecosystem-harness.mjs",
-    "test:profile-location": "node --experimental-strip-types tools/profile-location-harness.mjs",
+    "test:profile-location": "npm --prefix meetzo-server exec -- tsx --tsconfig meetzo-web/tsconfig.json tools/profile-location-harness.mjs",
     "ops:scan-bots": "cd meetzo-web && node scripts/scan-bots.mjs",
     "ops:cleanup-bots": "cd meetzo-web && node scripts/cleanup-bots.mjs",
     "ops:cleanup-storage": "node meetzo-web/scripts/cleanup-storage.mjs",
@@ -41,7 +41,10 @@
     "ops:vapid": "node meetzo-web/scripts/generate-vapid.mjs",
     "build:pages": "npm --prefix meetzo-web install && npm --prefix meetzo-web run build:static",
     "audit:deps": "node tools/deps-check.cjs",
-    "audit:copy": "node tools/untranslated-copy.cjs --strict"
+    "audit:copy": "node tools/untranslated-copy.cjs --strict",
+    "typecheck": "npm run web:typecheck && npm run mobile:typecheck && npm run server:typecheck",
+    "test": "npm run test:profile-location && npm run test:quota && npm run test:ecosystem",
+    "verify": "npm run typecheck && npm run lint && npm run audit && npm test"
   },
   "optionalDependencies": {
     "@tailwindcss/oxide-linux-x64-gnu": "4.3.0",

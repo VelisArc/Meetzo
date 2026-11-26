@@ -194,6 +194,11 @@ const CLIENT_SHAPES = [
   // inside the helper loses every concrete endpoint passed by its callers.
   { re: /\brequest\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s]*)/g, verb: null },
   { re: /\boptionalRequest\s*(?:<[^>]*>)?\(\s*[`"'](\/api\/[^`"'\s]*)/g, verb: null },
+  // GamificationHub passes the endpoint as the SECOND argument of its local
+  // runAction(key, path, …) helper, which then POSTs via request(path). Without
+  // this shape both daily-bonus and challenge-claim are reported as server
+  // routes no client can reach. The helper is POST-only, so seed that verb.
+  { re: /\brunAction\s*(?:<[^>]*>)?\(\s*[^,()]+,\s*[`"'](\/api\/[^`"'\s]*)/g, verb: "POST" },
 ];
 
 function inferMethod(src, index, fallback) {
