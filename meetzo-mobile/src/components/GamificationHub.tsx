@@ -72,6 +72,7 @@ export default function GamificationHub() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [actionId, setActionId] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -79,6 +80,7 @@ export default function GamificationHub() {
     if (quiet) setRefreshing(true);
     else setLoading(true);
     setFailed(false);
+    setRefreshFailed(false);
     try {
       const [result, badgeResult, rewardResult] = await Promise.all([
         request<Dashboard>("/api/gamification/dashboard"),
@@ -93,7 +95,8 @@ export default function GamificationHub() {
       });
       setSelectedBadgeIds((badgeResult.badges || []).filter((badge) => badge.owned && Boolean(badge.is_displayed)).map((badge) => badge.id));
     } catch {
-      setFailed(true);
+      if (quiet) setRefreshFailed(true);
+      else setFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -211,6 +214,8 @@ export default function GamificationHub() {
       </header>
 
       {notice && <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{notice}</p>}
+
+      {refreshFailed && <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span>{t("loadFailed")}</span><button onClick={() => void load(true)} disabled={refreshing} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-white px-3 font-semibold text-amber-900 disabled:opacity-50"><RefreshCw size={14} />{tc("retry")}</button></div>}
 
       <section className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
         <article className={`${sectionClass} bg-gradient-to-br from-primary to-[#744281] text-white`}>

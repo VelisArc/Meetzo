@@ -30,10 +30,26 @@ function resolveApiRequestUrl(path: string): string {
   return url.toString();
 }
 
+function isTransientApiStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 524);
+}
+
+function retryDelayMs(retryAfter: string | null, retryNumber: number): number {
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const serverDelay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - Date.now();
+    if (Number.isFinite(serverDelay)) return Math.max(0, Math.min(5000, serverDelay));
+  }
+  return Math.min(1600, 300 * 2 ** Math.max(0, retryNumber - 1) + Math.floor(Math.random() * 150));
+}
+
 export async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
   const requestUrl = resolveApiRequestUrl(path);
   const method = (init.method || "GET").toUpperCase();
-  const maxNetworkRetries = ["GET", "HEAD", "PUT", "DELETE"].includes(method) ? retries : 0;
+  // Only retry safe reads: a timed-out mutation may already have committed.
+  const maxRetries = ["GET", "HEAD"].includes(method) ? Math.max(0, retries) : 0;
+  const maxTransientRetries = Math.min(2, maxRetries);
+  let transientRetries = 0;
 
   let authRetried = false;
 
@@ -73,6 +89,14 @@ export async function apiFetch(path: string, init: RequestInit = {}, retries = 5
         if (timeoutId) clearTimeout(timeoutId);
       }
 
+      // Recover from brief origin/edge outages without replaying writes or
+      // turning a short 502/503/504 window into a failed page load.
+      if (isTransientApiStatus(res.status) && transientRetries < maxTransientRetries && attempt < maxRetries) {
+        transientRetries += 1;
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs(res.headers.get("retry-after"), transientRetries)));
+        continue;
+      }
+
       // A stored access token can expire mid-session (15 min). Swap it for a
       // fresh one and replay the request once instead of failing silently.
       if (res.status === 401 && !authRetried) {
@@ -85,8 +109,8 @@ export async function apiFetch(path: string, init: RequestInit = {}, retries = 5
     } catch (err: unknown) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
       if (aborted) break;
-      if (attempt < maxNetworkRetries) {
-        await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+      if (attempt < maxRetries) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs(null, attempt + 1)));
         continue;
       }
       throw err;
