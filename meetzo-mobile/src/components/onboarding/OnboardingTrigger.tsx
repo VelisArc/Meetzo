@@ -62,7 +62,8 @@ export default function OnboardingTrigger() {
       completingRef.current = true;
       try {
         const currentData = dataRef.current;
-        const age = currentData.age ? parseInt(currentData.age, 10) : NaN;
+        const ageText = currentData.age.trim();
+        const age = ageText ? Number(ageText) : NaN;
         const fullName = (currentData.fullName || "").trim();
         const gender = currentData.gender;
         const location = (currentData.location || "").trim();
@@ -73,7 +74,7 @@ export default function OnboardingTrigger() {
         if (!fullName) {
           throw new Error("Please enter your name.");
         }
-        if (!Number.isFinite(age) || age < 18 || age > 99) {
+        if (!Number.isInteger(age) || age < 18 || age > 99) {
           throw new Error("Please enter a valid age (18 or older).");
         }
         if (!gender) {
@@ -107,7 +108,13 @@ export default function OnboardingTrigger() {
         if (currentData.ageMin == null || currentData.ageMax == null) {
           throw new Error("Please set both the minimum and maximum age you are open to.");
         }
-        if (currentData.ageMin > currentData.ageMax) {
+        if (
+          !Number.isInteger(currentData.ageMin) ||
+          !Number.isInteger(currentData.ageMax) ||
+          currentData.ageMin < 18 ||
+          currentData.ageMax > 99 ||
+          currentData.ageMin > currentData.ageMax
+        ) {
           throw new Error("Your age range is reversed — set a minimum below the maximum.");
         }
 

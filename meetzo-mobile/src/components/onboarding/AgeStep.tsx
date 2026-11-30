@@ -8,8 +8,8 @@ export default function AgeStep() {
   const t = useTranslations("onboarding");
   const { data, updateData, nextStep, prevStep } = useOnboarding();
 
-  const age = parseInt(data.age);
-  const isValidAge = !isNaN(age) && age >= 18 && age <= 99;
+  const age = Number(data.age.trim());
+  const isValidAge = Number.isInteger(age) && age >= 18 && age <= 99;
 
   const handleSubmit = () => {
     if (isValidAge) {

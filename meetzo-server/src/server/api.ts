@@ -537,13 +537,32 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     if (!rl.allowed) return err("Too many profile updates", 429, origin);
 
     const existingCodeRow = await db.prepare(
-      "SELECT referral_code, plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?"
+      "SELECT referral_code, plan_tier, premium_status, premium_expires_at, age_min, age_max FROM profiles WHERE uid = ?"
     ).bind(auth.uid).first<{
       referral_code: string | null;
       plan_tier: string | null;
       premium_status: string | null;
       premium_expires_at: string | null;
+      age_min: number | null;
+      age_max: number | null;
     }>();
+
+    const submitted = new Map(
+      Object.entries(body).map(([key, value]) => [key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`), value]),
+    );
+    for (const field of ["age", "age_min", "age_max"] as const) {
+      const value = submitted.get(field);
+      if (value === undefined || value === null) continue;
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 18 || value > 120) {
+        const label = field === "age" ? "Age" : "Age preferences";
+        return err(`${label} must be an integer between 18 and 120`, 400, origin);
+      }
+    }
+    const nextAgeMin = submitted.get("age_min") ?? existingCodeRow?.age_min ?? null;
+    const nextAgeMax = submitted.get("age_max") ?? existingCodeRow?.age_max ?? null;
+    if (typeof nextAgeMin === "number" && typeof nextAgeMax === "number" && nextAgeMin > nextAgeMax) {
+      return err("Minimum age cannot be greater than maximum age", 400, origin);
+    }
 
     const updates: string[] = [];
     const params: unknown[] = [];
@@ -1183,6 +1202,7 @@ function buildDiscoverFilters(url: URL, me: DiscoverViewer, uid: string): {
 } {
   const conditions: string[] = [
     "p.uid != ?",
+    "p.age >= 18",
     "p.incognito = 0",
     "p.moderation_status = 'clear'",
     "COALESCE((SELECT discoverable FROM user_privacy_preferences WHERE uid = p.uid), 1) = 1",

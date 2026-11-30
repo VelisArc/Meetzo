@@ -51,6 +51,7 @@ function ProfileContent() {
   const searchParams = useSearchParams();
   const targetUid = searchParams.get("uid");
   const t = useTranslations("profile");
+  const ton = useTranslations("onboarding");
   const tp = useTranslations("premium");
   const tl = useTranslations("labels");
   const tc = useTranslations("common");
@@ -176,7 +177,23 @@ function ProfileContent() {
     // valid age range must be set before the profile can be saved.
     const ageMin = form.ageMin ?? null;
     const ageMax = form.ageMax ?? null;
-    if (!form.lookingFor || ageMin == null || ageMax == null || ageMin < 18 || ageMax > 99 || ageMin > ageMax) {
+    const age = form.age;
+    if (typeof age !== "number" || !Number.isInteger(age) || age < 18 || age > 99) {
+      setSaveError(ton("mustBe18"));
+      return;
+    }
+    if (
+      !form.lookingFor ||
+      ageMin == null ||
+      ageMax == null ||
+      !Number.isInteger(ageMin) ||
+      !Number.isInteger(ageMax) ||
+      ageMin < 18 ||
+      ageMin > 99 ||
+      ageMax < 18 ||
+      ageMax > 99 ||
+      ageMin > ageMax
+    ) {
       setSaveError(t("lookingForRequired"));
       return;
     }
@@ -752,7 +769,7 @@ function ProfileContent() {
                   <div className="flex gap-6">
                     <div className="flex-1">
                       <label className="mb-1.5 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{t("age")}</label>
-                      <input type="number" value={form.age || ""} onChange={(e) => setForm({ ...form, age: Number(e.target.value) || null })} className="w-full rounded-lg border border-black/[0.09] bg-surface px-3 py-2.5 text-[15px] font-medium text-primary outline-none transition-colors focus:border-primary/40" />
+                      <input type="number" min={18} max={99} step={1} value={form.age || ""} onChange={(e) => setForm({ ...form, age: Number(e.target.value) || null })} className="w-full rounded-lg border border-black/[0.09] bg-surface px-3 py-2.5 text-[15px] font-medium text-primary outline-none transition-colors focus:border-primary/40" />
                     </div>
                    <div className="flex-[2]">
                        <label className="mb-1.5 block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-primary-muted">{t("location")}</label>
