@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS rate_limit_usage (
   identifier TEXT NOT NULL,
   window_start TEXT NOT NULL,
   requests INTEGER DEFAULT 0,
-  limit INTEGER NOT NULL,
+  limit_value INTEGER NOT NULL,
   remaining INTEGER DEFAULT 0,
   last_reset TEXT,
   created_at TEXT DEFAULT (datetime('now')),
