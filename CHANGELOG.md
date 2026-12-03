@@ -14,6 +14,7 @@ All notable changes to the Meetzo platform across Web, Mobile, and Edge are docu
 - Turn webhook subscriptions into a user-scoped event platform with profile, mutual-match and chat lifecycle events; chat payloads never include message content.
 - Queue deliveries durably outside request handling, retry with leased worker claims and bounded backoff, support signed timestamps and delivery deduplication, and add test, secret rotation and dead-letter replay controls.
 - Add public event schemas, per-account subscription limits, bounded delivery history, export/deletion coverage and webhook integration documentation.
+- Ensure account deletion and the internal purge remove private-album items and detach prompt-report identities.
 
 ## 2.32.0 — 2026-11-26
 

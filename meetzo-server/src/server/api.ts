@@ -3003,10 +3003,11 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       // Relationship-depth data contains member-authored prompts, access
       // grants, impressions, and private-media audit rows. Remove identifiable
       // actor records first, then the account-owned parent rows.
-      db.prepare("UPDATE prompt_answer_flags SET reporter_uid=NULL WHERE reporter_uid=?").bind(auth.uid),
+      db.prepare("UPDATE prompt_answer_flags SET reporter_uid = ? WHERE reporter_uid = ?").bind(null, auth.uid),
       db.prepare("DELETE FROM profile_prompt_answers WHERE uid=?").bind(auth.uid),
       db.prepare("DELETE FROM photo_album_access_log WHERE actor_uid=? OR album_id IN (SELECT id FROM photo_albums WHERE uid=?)").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM photo_album_grants WHERE owner_uid=? OR grantee_uid=? OR album_id IN (SELECT id FROM photo_albums WHERE uid=?)").bind(auth.uid, auth.uid, auth.uid),
+      db.prepare("DELETE FROM photo_album_items WHERE uid=?").bind(auth.uid),
       db.prepare("DELETE FROM photo_albums WHERE uid=?").bind(auth.uid),
       db.prepare("DELETE FROM icebreaker_uses WHERE uid=?").bind(auth.uid),
       db.prepare("DELETE FROM icebreaker_feedback WHERE uid=?").bind(auth.uid),
