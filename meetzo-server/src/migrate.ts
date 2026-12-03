@@ -53,7 +53,9 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
         // (SQLite DDL is transactional) and record it only on full success.
         const apply = db.transaction(() => {
           db.exec(sql);
-          db.prepare("INSERT INTO _cf_migrations (name) VALUES (?)").run(file);
+          // Some older SQL files record their own migration name. Keep the
+          // runner compatible with both styles without failing on a duplicate.
+          db.prepare("INSERT OR IGNORE INTO _cf_migrations (name) VALUES (?)").run(file);
         });
         apply();
         applied.push(file);
