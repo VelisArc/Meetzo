@@ -425,7 +425,7 @@ export async function handleGetEvents(c: Ctx): Promise<Response> {
 
   let sql = `
     SELECT e.*, COUNT(DISTINCT ec.uid) as rsvp_count
-    FROM events e
+    FROM ecosystem_events e
     LEFT JOIN event_checkins ec ON ec.event_id = e.id
     WHERE e.is_active = 1 AND e.starts_at > ?
   `;
@@ -462,7 +462,7 @@ export async function handleEventCheckin(c: Ctx): Promise<Response> {
 
   // Verify event exists and is active
   const event = await db.prepare(`
-    SELECT id, starts_at, ends_at, is_active FROM events WHERE id = ?
+    SELECT id, starts_at, ends_at, is_active FROM ecosystem_events WHERE id = ?
   `).bind(eventId).first<Record<string, unknown>>();
 
   if (!event || !event.is_active || new Date(event.starts_at as string).getTime() > Date.now() || new Date(event.ends_at as string).getTime() < Date.now()) {
@@ -488,9 +488,9 @@ export async function handleEventCheckin(c: Ctx): Promise<Response> {
   await grantXP(auth.uid, 10);
 
   // Create notification for host if event has limited capacity
-  const capacityCheck = await db.prepare("SELECT max_attendees FROM events WHERE id = ?").bind(eventId).first<{ max_attendees: number | null }>();
+  const capacityCheck = await db.prepare("SELECT max_attendees FROM ecosystem_events WHERE id = ?").bind(eventId).first<{ max_attendees: number | null }>();
   if (capacityCheck?.max_attendees) {
-    const eventOwner = await db.prepare("SELECT uid FROM events WHERE id = ?").bind(eventId).first<{ uid: string }>();
+    const eventOwner = await db.prepare("SELECT uid FROM ecosystem_events WHERE id = ?").bind(eventId).first<{ uid: string }>();
     if (eventOwner?.uid !== auth.uid) {
       await db.prepare(`
         INSERT INTO notifications (id, uid, category, kind, title, body, created_at)

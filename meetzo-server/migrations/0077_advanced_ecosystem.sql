@@ -1,10 +1,11 @@
 -- Advanced Ecosystem Expansion Migration
--- New tables for advanced features: events, gifts, enhanced analytics, data exports
+-- New tables for advanced features: ecosystem events, gifts, enhanced analytics, data exports
 
--- Event System
-CREATE TABLE IF NOT EXISTS events (
+-- `events` is the legacy analytics table from 0001_init.sql. Keep member-created
+-- events in a dedicated table so this migration works on both old and fresh DBs.
+CREATE TABLE IF NOT EXISTS ecosystem_events (
   id TEXT PRIMARY KEY,
-  creator_uid TEXT NOT NULL,
+  uid TEXT NOT NULL,
   title TEXT NOT NULL,
   description TEXT,
   category TEXT,
@@ -21,10 +22,10 @@ CREATE TABLE IF NOT EXISTS events (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_events_active ON events (is_active);
-CREATE INDEX IF NOT EXISTS idx_events_starts_at ON events (starts_at);
-CREATE INDEX IF NOT EXISTS idx_events_category ON events (category);
-CREATE INDEX IF NOT EXISTS idx_events_creator ON events (creator_uid);
+CREATE INDEX IF NOT EXISTS idx_ecosystem_events_active ON ecosystem_events (is_active);
+CREATE INDEX IF NOT EXISTS idx_ecosystem_events_starts_at ON ecosystem_events (starts_at);
+CREATE INDEX IF NOT EXISTS idx_ecosystem_events_category ON ecosystem_events (category);
+CREATE INDEX IF NOT EXISTS idx_ecosystem_events_creator ON ecosystem_events (uid);
 
 -- Event Check-ins
 CREATE TABLE IF NOT EXISTS event_checkins (
@@ -55,7 +56,6 @@ CREATE TABLE IF NOT EXISTS virtual_gifts (
 
 CREATE INDEX IF NOT EXISTS idx_virtual_gifts_active ON virtual_gifts (is_active);
 CREATE INDEX IF NOT EXISTS idx_virtual_gifts_category ON virtual_gifts (category);
-CREATE INDEX IF NOT EXISTS idx_virtual_gifts_sort ON virtual_gifts (sort_order);
 
 -- User Virtual Gift Inventory
 CREATE TABLE IF NOT EXISTS user_virtual_gift_inventory (
