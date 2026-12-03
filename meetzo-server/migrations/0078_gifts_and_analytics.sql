@@ -37,7 +37,7 @@ INSERT OR IGNORE INTO gift_catalog (id, name, description, icon, category, rarit
 ('gift_doves', 'Doves Flying', 'Peaceful doves flying together for romantic moments', '🕊️🕊️', 'romantic', 'rare', 60, 'doves_flying', NULL),
 ('gift_stars', 'Starlight', 'A constellation of stars in their honor', '⭐⭐⭐', 'thoughtful', 'uncommon', 40, 'stars_twinkle', NULL),
 ('gift_heart_handshake', 'Heart Handshake', 'A symbolic heart handshake for connections', '🤝❤️', 'celebration', 'uncommon', 45, NULL, NULL),
-('gift_smile', 'Big Smile', 'A cheerful grin to brighten someone's day', '😄', 'humorous', 'common', 15, NULL, NULL),
+('gift_smile', 'Big Smile', 'A cheerful grin to brighten your day', '😄', 'humorous', 'common', 15, NULL, NULL),
 ('gift_thumbs_up', 'Thumbs Up', 'Show appreciation with this classic', '👍', 'thoughtful', 'common', 5, NULL, NULL),
 ('gift_1up', 'Extra Life', 'A digital extra life for good luck', '🍀', 'special', 'uncommon', 60, NULL, NULL);
 
@@ -188,44 +188,44 @@ CREATE TABLE IF NOT EXISTS user_wellness_progress (
 );
 
 -- Create indexes for performance
-CREATE INDEX IF NOT EXISTS idx_gift_inventory_uid 
+CREATE INDEX IF NOT EXISTS idx_gift_catalog_inventory_uid
   ON gift_inventory(uid, updated_at DESC);
-CREATE INDEX IF NOT EXISTS idx_gift_inventory_gift_id 
+CREATE INDEX IF NOT EXISTS idx_gift_inventory_gift_id
   ON gift_inventory(gift_id);
 
-CREATE INDEX IF NOT EXISTS idx_gift_transactions_from_uid 
-  ON gift_transactions(from_uid, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_gift_transactions_to_uid 
-  ON gift_transactions(to_uid, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_gift_transactions_match_id 
+CREATE INDEX IF NOT EXISTS idx_gift_transactions_sender
+  ON gift_transactions(sender_uid, sent_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gift_transactions_recipient
+  ON gift_transactions(recipient_uid, sent_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gift_transactions_match_id
   ON gift_transactions(match_id);
-CREATE INDEX IF NOT EXISTS idx_gift_transactions_status 
-  ON gift_transactions(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gift_transactions_gift
+  ON gift_transactions(gift_id, sent_at DESC);
 
-CREATE INDEX IF NOT EXISTS idx_user_activity_uid_created 
+CREATE INDEX IF NOT EXISTS idx_user_activity_uid_created
   ON user_activity_log(uid, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_user_activity_type_created 
-  ON user_activity_log(event_type, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_user_activity_reference 
-  ON user_activity_log(reference_id);
+CREATE INDEX IF NOT EXISTS idx_user_activity_type_created
+  ON user_activity_log(action, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_activity_reference
+  ON user_activity_log(entity_id);
 
-CREATE INDEX IF NOT EXISTS idx_user_matching_preferences_uid 
+CREATE INDEX IF NOT EXISTS idx_user_matching_preferences_uid
   ON user_matching_preferences(uid);
 
-CREATE INDEX IF NOT EXISTS idx_matching_experiments_active 
+CREATE INDEX IF NOT EXISTS idx_matching_experiments_active
   ON matching_experiments(is_active, created_at DESC);
 
-CREATE INDEX IF NOT EXISTS idx_user_matching_exp_uid 
+CREATE INDEX IF NOT EXISTS idx_user_matching_exp_uid
   ON user_matching_experiments(uid);
 
-CREATE INDEX IF NOT EXISTS idx_date_safety_plans_uid 
-  ON date_safety_plans(uid, status);
-CREATE INDEX IF NOT EXISTS idx_date_safety_plans_share 
-  ON date_safety_plans(share_token);
+CREATE INDEX IF NOT EXISTS idx_date_safety_plans_uid
+  ON date_safety_plans(owner_uid, status);
+CREATE INDEX IF NOT EXISTS idx_date_safety_plans_share
+  ON date_safety_plans(share_token_hash);
 
-CREATE INDEX IF NOT EXISTS idx_relationship_health_uid 
+CREATE INDEX IF NOT EXISTS idx_relationship_health_uid
   ON relationship_health(uid);
-CREATE INDEX IF NOT EXISTS idx_relationship_health_updated 
+CREATE INDEX IF NOT EXISTS idx_relationship_health_updated
   ON relationship_health(updated_at DESC);
 
 -- Add gift_credits column to profiles if not exists

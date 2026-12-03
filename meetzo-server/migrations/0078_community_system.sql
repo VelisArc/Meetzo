@@ -33,16 +33,32 @@ CREATE TABLE IF NOT EXISTS community_members (
 -- Community Posts Table
 CREATE TABLE IF NOT EXISTS community_posts (
     id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    community_id TEXT NOT NULL,
+    community_id TEXT,
     author_uid TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
     content TEXT NOT NULL,
+    tags TEXT NOT NULL DEFAULT '[]',
     likes INTEGER NOT NULL DEFAULT 0,
+    comments INTEGER NOT NULL DEFAULT 0,
+    shares INTEGER NOT NULL DEFAULT 0,
     replies INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    active INTEGER NOT NULL DEFAULT 1,
     is_highlighted INTEGER NOT NULL DEFAULT 0,
     expires_at TEXT,
     FOREIGN KEY (community_id) REFERENCES communities(id) ON DELETE CASCADE,
     FOREIGN KEY (author_uid) REFERENCES profiles(uid) ON DELETE CASCADE
+);
+
+-- The social community feed tracks likes separately from group-post counters.
+CREATE TABLE IF NOT EXISTS community_post_likes (
+    uid TEXT NOT NULL,
+    post_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (uid, post_id),
+    FOREIGN KEY (uid) REFERENCES profiles(uid) ON DELETE CASCADE,
+    FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE
 );
 
 -- Community Post Reactions Table
@@ -79,13 +95,18 @@ CREATE INDEX IF NOT EXISTS idx_community_posts_community ON community_posts(comm
 CREATE INDEX IF NOT EXISTS idx_community_posts_author ON community_posts(author_uid);
 CREATE INDEX IF NOT EXISTS idx_community_posts_created ON community_posts(created_at DESC);
 
--- Insert default communities for interest-based groups
-INSERT OR IGNORE INTO communities (id, name, description, category, is_moderated, created_at, created_by) VALUES
-    ('travel_001', 'Adventure Seekers', 'Share your travel stories, tips, and dream destinations with fellow explorers.', 'Travel', 1, '2024-01-15', 'system_admin'),
-    ('photos_001', 'Candid Moments', 'A sanctuary for nature photographers and candid moment chasers.', 'Photography', 1, '2024-02-03', 'system_admin'),
-    ('music_001', 'Soundtrack of Life', 'From indie gems to classical symphonies, share the music that defines you.', 'Music', 0, '2024-01-28', 'system_admin'),
-    ('gaming_001', 'Level Up Community', 'For gamers who love to discuss, share, and connect over their passion.', 'Gaming', 1, '2024-03-12', 'system_admin'),
-    ('food_001', 'Flavor Explorers', 'Discover new cuisines, recipes, and restaurants with fellow food enthusiasts.', 'Food', 0, '2024-02-20', 'system_admin'),
-    ('books_001', 'Literary Lounge', 'Discuss books, authors, and literary adventures with fellow readers.', 'Books', 0, '2024-02-10', 'system_admin'),
-    ('fitness_001', 'Fit & Fabulous', 'Share your fitness journey, ask for advice, and stay motivated.', 'Fitness', 0, '2024-02-15', 'system_admin'),
-    ('arts_001', 'Creative Canvas', 'Showcase your art, get inspired, and connect with creative souls.', 'Arts', 0, '2024-02-25', 'system_admin');
+-- Seed defaults only when the reserved system profile exists. Some deployed
+-- installations have no such profile, and the FK must never abort migration.
+INSERT OR IGNORE INTO communities (id, name, description, category, is_moderated, created_at, created_by)
+SELECT seed.id, seed.name, seed.description, seed.category, seed.is_moderated, seed.created_at, 'system_admin'
+FROM (
+    SELECT 'travel_001' AS id, 'Adventure Seekers' AS name, 'Share your travel stories, tips, and dream destinations with fellow explorers.' AS description, 'Travel' AS category, 1 AS is_moderated, '2024-01-15' AS created_at
+    UNION ALL SELECT 'photos_001', 'Candid Moments', 'A sanctuary for nature photographers and candid moment chasers.', 'Photography', 1, '2024-02-03'
+    UNION ALL SELECT 'music_001', 'Soundtrack of Life', 'From indie gems to classical symphonies, share the music that defines you.', 'Music', 0, '2024-01-28'
+    UNION ALL SELECT 'gaming_001', 'Level Up Community', 'For gamers who love to discuss, share, and connect over their passion.', 'Gaming', 1, '2024-03-12'
+    UNION ALL SELECT 'food_001', 'Flavor Explorers', 'Discover new cuisines, recipes, and restaurants with fellow enthusiasts.', 'Food', 0, '2024-02-20'
+    UNION ALL SELECT 'books_001', 'Literary Lounge', 'Discuss books, authors, and literary adventures with fellow readers.', 'Books', 0, '2024-02-10'
+    UNION ALL SELECT 'fitness_001', 'Fit & Fabulous', 'Share your fitness journey, ask for advice, and stay motivated.', 'Fitness', 0, '2024-02-15'
+    UNION ALL SELECT 'arts_001', 'Creative Canvas', 'Showcase your art, get inspired, and connect with creative souls.', 'Arts', 1, '2024-02-25'
+) AS seed
+WHERE EXISTS (SELECT 1 FROM profiles WHERE uid = 'system_admin');

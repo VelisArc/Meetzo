@@ -2188,6 +2188,12 @@ export async function handleSwipeRewind(c: AppContext): Promise<Response> {
       WHERE swipe_rewind_usage.last_swipe_id <> excluded.last_swipe_id
         ${freeUpsertGuard}
     `).bind(...usageBindings),
+    db.prepare(`
+      INSERT OR IGNORE INTO swipe_rewind_usage_log
+        (id, uid, source_uid, source_swipe_id, reason, is_premium, consumed, created_at)
+      SELECT ?, ?, ?, ?, 'manual', ?, 1, ?
+      WHERE NOT EXISTS (SELECT 1 FROM swipes WHERE id = ?)
+    `).bind(crypto.randomUUID(), auth.uid, targetUid, String(latest.id), premium ? 1 : 0, now, latest.id),
   ]);
   const removed = Number(results[0]?.meta?.changes || 0);
   const claimed = Number(results[1]?.meta?.changes || 0);

@@ -165,7 +165,12 @@ CREATE INDEX IF NOT EXISTS idx_community_metrics_circle ON community_metrics(cir
 CREATE INDEX IF NOT EXISTS idx_community_metrics_type ON community_metrics(metric_type, recorded_at);
 
 -- Gift tradability tracking
-ALTER TABLE IF NOT EXISTS user_virtual_gift_inventory ADD COLUMN tradable_count INTEGER DEFAULT 0;
+-- SQLite has no ALTER TABLE ... ADD COLUMN IF NOT EXISTS. This is a one-time
+-- migration and the inventory table is created by migration 0055.
+ALTER TABLE user_virtual_gift_inventory ADD COLUMN created_at TEXT;
+UPDATE user_virtual_gift_inventory
+  SET created_at = COALESCE(created_at, updated_at, datetime('now'));
+ALTER TABLE user_virtual_gift_inventory ADD COLUMN tradable_count INTEGER NOT NULL DEFAULT 0;
 
 -- Match improvement suggestions log
 CREATE TABLE IF NOT EXISTS match_improvement_logs (

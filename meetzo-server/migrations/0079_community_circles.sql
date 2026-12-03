@@ -108,6 +108,26 @@ CREATE TABLE IF NOT EXISTS circle_event_rsvps (
     FOREIGN KEY (uid) REFERENCES profiles(uid) ON DELETE CASCADE
 );
 
+-- Earlier circle migrations created the base tables with fewer columns.
+-- Extend them additively for the current circle API before creating indexes.
+ALTER TABLE circles ADD COLUMN type TEXT NOT NULL DEFAULT 'interest';
+ALTER TABLE circles ADD COLUMN location TEXT;
+ALTER TABLE circles ADD COLUMN rules TEXT;
+ALTER TABLE circles ADD COLUMN avatar_url TEXT;
+ALTER TABLE circles ADD COLUMN banner_url TEXT;
+ALTER TABLE circle_members ADD COLUMN notifications_enabled INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE circle_members ADD COLUMN last_activity_at TEXT;
+ALTER TABLE circle_posts ADD COLUMN content_type TEXT NOT NULL DEFAULT 'text';
+ALTER TABLE circle_posts ADD COLUMN poll_options TEXT;
+ALTER TABLE circle_posts ADD COLUMN media_url TEXT;
+ALTER TABLE circle_posts ADD COLUMN media_mime_type TEXT;
+ALTER TABLE circle_posts ADD COLUMN parent_post_id TEXT;
+ALTER TABLE circle_posts ADD COLUMN like_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE circle_posts ADD COLUMN comment_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE circle_posts ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
+UPDATE circle_members SET last_activity_at = COALESCE(last_activity_at, updated_at);
+UPDATE circle_posts SET like_count = likes_count, comment_count = replies_count;
+
 CREATE INDEX IF NOT EXISTS idx_circles_owner_uid ON circles(owner_uid);
 CREATE INDEX IF NOT EXISTS idx_circles_status ON circles(status);
 CREATE INDEX IF NOT EXISTS idx_circles_type ON circles(type);

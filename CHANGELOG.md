@@ -2,6 +2,13 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.33.0 — 2026-12-03 · Ecosystem expansion and release fixes
+
+- Add support tools, in-app admin broadcasts, data export, activity and rate-limit views, saved profiles, loyalty, wellness, community and expanded analytics surfaces.
+- Expand story editing and video support, refine mobile navigation/safe areas, and keep free story visibility country-limited while global visibility stays Premium.
+- Make the release migrations compatible with existing analytics, feature-flag and swipe-rewind schemas; record detailed rewind history separately.
+- Align Android, iOS, web and API version metadata at 2.33.0 and route mobile web components through the declared `react-native-web` package.
+
 ## 2.32.2 — 2026-12-03 · Story editing, mobile navigation and ecosystem tools
 
 - Add a server-backed swipe rewind: recover the latest pass from either client for 15 minutes, with one free rewind per UTC day and unlimited Premium use. The operation is concurrency-safe, never changes likes or matches, and respects current moderation, incognito, and block state.

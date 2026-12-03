@@ -89,13 +89,13 @@ CREATE TABLE IF NOT EXISTS event_types (
 INSERT OR IGNORE INTO event_types
   (key, name, description, category, payload_schema_json, is_public, is_internal, version, deprecated, created_at, updated_at)
 VALUES
-  ('device.registered', 'Device registered', 'A mobile device was registered for push notifications.', 'device',
+  ('device.registered', 'Device registered', 'A mobile device was registered for push notifications.', 'system',
    '{"type":"object","required":["deviceId","uid","platform"],"properties":{"deviceId":{"type":"string"},"uid":{"type":"string"},"platform":{"type":"string"}}}',
    0, 1, '1.0', 0, datetime('now'), datetime('now')),
-  ('device.unregistered', 'Device unregistered', 'A mobile device was unregistered.', 'device',
+  ('device.unregistered', 'Device unregistered', 'A mobile device was unregistered.', 'system',
    '{"type":"object","required":["deviceId","uid"],"properties":{"deviceId":{"type":"string"},"uid":{"type":"string"}}}',
    0, 1, '1.0', 0, datetime('now'), datetime('now')),
-  ('account.activity', 'Account activity logged', 'An account action was logged.', 'account',
+  ('account.activity', 'Account activity logged', 'An account action was logged.', 'system',
    '{"type":"object","required":["uid","type","timestamp"],"properties":{"uid":{"type":"string"},"type":{"type":"string"},"timestamp":{"type":"string","format":"date-time"}}}',
    0, 1, '1.0', 0, datetime('now'), datetime('now'));
 

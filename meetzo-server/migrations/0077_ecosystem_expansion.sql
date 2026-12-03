@@ -1,5 +1,5 @@
 -- Ecosystem Expansion v2.33.0: Advanced Features, Analytics, and Infrastructure
--- 
+--
 -- This migration adds:
 -- 1. Enhanced activity log for user transparency
 -- 2. Advanced analytics event tracking
@@ -26,9 +26,9 @@ CREATE TABLE IF NOT EXISTS user_activity_log (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_user_activity_uid_created 
+CREATE INDEX IF NOT EXISTS idx_user_activity_uid_created
   ON user_activity_log(uid, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_user_activity_entity 
+CREATE INDEX IF NOT EXISTS idx_user_activity_entity
   ON user_activity_log(entity_type, entity_id);
 
 --------------------------------------------------------------------------------
@@ -42,9 +42,9 @@ CREATE TABLE IF NOT EXISTS analytics_event_properties (
   created_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_analytics_props_event 
+CREATE INDEX IF NOT EXISTS idx_analytics_props_event
   ON analytics_event_properties(event_id);
-CREATE INDEX IF NOT EXISTS idx_analytics_props_key 
+CREATE INDEX IF NOT EXISTS idx_analytics_props_key
   ON analytics_event_properties(property_key);
 
 --------------------------------------------------------------------------------
@@ -65,9 +65,9 @@ CREATE TABLE IF NOT EXISTS rate_limit_usage (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_rate_limit_uid_scope 
+CREATE INDEX IF NOT EXISTS idx_rate_limit_uid_scope
   ON rate_limit_usage(uid, scope);
-CREATE INDEX IF NOT EXISTS idx_rate_limit_window 
+CREATE INDEX IF NOT EXISTS idx_rate_limit_window
   ON rate_limit_usage(window_start, scope);
 
 --------------------------------------------------------------------------------
@@ -87,19 +87,20 @@ CREATE TABLE IF NOT EXISTS data_export_requests (
   updated_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_export_uid_status 
+CREATE INDEX IF NOT EXISTS idx_export_uid_status
   ON data_export_requests(uid, status);
-CREATE INDEX IF NOT EXISTS idx_export_created 
+CREATE INDEX IF NOT EXISTS idx_export_created
   ON data_export_requests(created_at);
 
 --------------------------------------------------------------------------------
 -- Enhanced Swipe Rewind Tracking
 -- Detailed tracking of rewind usage with context
 --------------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS swipe_rewind_usage (
+CREATE TABLE IF NOT EXISTS swipe_rewind_usage_log (
   id TEXT PRIMARY KEY,
   uid TEXT NOT NULL,
   source_uid TEXT NOT NULL,
+  source_swipe_id TEXT NOT NULL UNIQUE,
   match_id TEXT,
   reason TEXT DEFAULT 'manual',
   is_premium INTEGER DEFAULT 0,
@@ -107,10 +108,10 @@ CREATE TABLE IF NOT EXISTS swipe_rewind_usage (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_rewind_uid_created 
-  ON swipe_rewind_usage(uid, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_rewind_source 
-  ON swipe_rewind_usage(source_uid, created_at);
+CREATE INDEX IF NOT EXISTS idx_rewind_log_uid_created
+  ON swipe_rewind_usage_log(uid, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rewind_log_source
+  ON swipe_rewind_usage_log(source_uid, created_at);
 
 --------------------------------------------------------------------------------
 -- Spotlight Audience Analytics
@@ -126,11 +127,11 @@ CREATE TABLE IF NOT EXISTS spotlight_analytics (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_spotlight_spotlight 
+CREATE INDEX IF NOT EXISTS idx_spotlight_spotlight
   ON spotlight_analytics(spotlight_id);
-CREATE INDEX IF NOT EXISTS idx_spotlight_profile 
+CREATE INDEX IF NOT EXISTS idx_spotlight_profile
   ON spotlight_analytics(profile_uid);
-CREATE INDEX IF NOT EXISTS idx_spotlight_action 
+CREATE INDEX IF NOT EXISTS idx_spotlight_action
   ON spotlight_analytics(action, created_at);
 
 --------------------------------------------------------------------------------
@@ -152,11 +153,11 @@ CREATE TABLE IF NOT EXISTS album_access_audit (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_album_audit_album 
+CREATE INDEX IF NOT EXISTS idx_album_audit_album
   ON album_access_audit(album_id, accessed_at);
-CREATE INDEX IF NOT EXISTS idx_album_audit_owner 
+CREATE INDEX IF NOT EXISTS idx_album_audit_owner
   ON album_access_audit(owner_uid, created_at);
-CREATE INDEX IF NOT EXISTS idx_album_audit_accessor 
+CREATE INDEX IF NOT EXISTS idx_album_audit_accessor
   ON album_access_audit(accessor_uid, accessed_at);
 
 --------------------------------------------------------------------------------
@@ -177,11 +178,11 @@ CREATE TABLE IF NOT EXISTS api_health_metrics (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_api_health_endpoint 
+CREATE INDEX IF NOT EXISTS idx_api_health_endpoint
   ON api_health_metrics(endpoint, method, created_at);
-CREATE INDEX IF NOT EXISTS idx_api_health_status 
+CREATE INDEX IF NOT EXISTS idx_api_health_status
   ON api_health_metrics(status_code, created_at);
-CREATE INDEX IF NOT EXISTS idx_api_health_errors 
+CREATE INDEX IF NOT EXISTS idx_api_health_errors
   ON api_health_metrics(error_message IS NOT NULL, created_at);
 
 --------------------------------------------------------------------------------
@@ -199,9 +200,9 @@ CREATE TABLE IF NOT EXISTS feature_flag_evaluation_log (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_ff_eval_uid 
+CREATE INDEX IF NOT EXISTS idx_ff_eval_uid
   ON feature_flag_evaluation_log(uid, created_at);
-CREATE INDEX IF NOT EXISTS idx_ff_eval_flag 
+CREATE INDEX IF NOT EXISTS idx_ff_eval_flag
   ON feature_flag_evaluation_log(flag_key, created_at);
 
 --------------------------------------------------------------------------------
@@ -223,9 +224,9 @@ CREATE TABLE IF NOT EXISTS api_integrations (
   updated_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_integrations_provider 
+CREATE INDEX IF NOT EXISTS idx_integrations_provider
   ON api_integrations(provider, active);
-CREATE INDEX IF NOT EXISTS idx_integrations_name 
+CREATE INDEX IF NOT EXISTS idx_integrations_name
   ON api_integrations(name);
 
 --------------------------------------------------------------------------------
@@ -246,30 +247,19 @@ CREATE TABLE IF NOT EXISTS virtual_gift_transactions (
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_gift_sender 
+CREATE INDEX IF NOT EXISTS idx_gift_sender
   ON virtual_gift_transactions(sender_uid, created_at);
-CREATE INDEX IF NOT EXISTS idx_gift_recipient 
+CREATE INDEX IF NOT EXISTS idx_gift_recipient
   ON virtual_gift_transactions(recipient_uid, delivered_at);
-CREATE INDEX IF NOT EXISTS idx_gift_match 
+CREATE INDEX IF NOT EXISTS idx_gift_match
   ON virtual_gift_transactions(match_id);
 
 --------------------------------------------------------------------------------
--- Accessibility Presets (Predefined configurations)
--- Pre-built accessibility settings for quick application
+-- Accessibility presets already have a canonical schema from migration 0058.
+-- Keep that schema and add an index using its existing columns.
 --------------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS accessibility_presets (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  description TEXT,
-  config_json TEXT NOT NULL,
-  is_public INTEGER DEFAULT 0,
-  created_by TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_presets_public 
-  ON accessibility_presets(is_public, name);
+CREATE INDEX IF NOT EXISTS idx_presets_category_default
+  ON accessibility_presets(category, is_default, name);
 
 --------------------------------------------------------------------------------
 -- Community Moderation Queue
@@ -291,11 +281,11 @@ CREATE TABLE IF NOT EXISTS community_moderation_queue (
   updated_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_cm_queue_circle_status 
+CREATE INDEX IF NOT EXISTS idx_cm_queue_circle_status
   ON community_moderation_queue(circle_id, status, assigned_at);
-CREATE INDEX IF NOT EXISTS idx_cm_queue_moderator 
+CREATE INDEX IF NOT EXISTS idx_cm_queue_moderator
   ON community_moderation_queue(moderator_uid, status);
-CREATE INDEX IF NOT EXISTS idx_cm_queue_target 
+CREATE INDEX IF NOT EXISTS idx_cm_queue_target
   ON community_moderation_queue(target_type, target_id);
 
 --------------------------------------------------------------------------------
@@ -315,14 +305,14 @@ CREATE TABLE IF NOT EXISTS internal_api_keys (
   updated_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_api_keys_active 
+CREATE INDEX IF NOT EXISTS idx_api_keys_active
   ON internal_api_keys(active, name);
-CREATE INDEX IF NOT EXISTS idx_api_keys_expires 
+CREATE INDEX IF NOT EXISTS idx_api_keys_expires
   ON internal_api_keys(expires_at);
 
 --------------------------------------------------------------------------------
 -- Migration Version Tracking
 -- Mark this migration as applied
 --------------------------------------------------------------------------------
-INSERT OR IGNORE INTO _cf_migrations (name, applied_at) 
+INSERT OR IGNORE INTO _cf_migrations (name, applied_at)
 VALUES ('0077_ecosystem_expansion.sql', datetime('now'));

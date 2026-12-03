@@ -67,11 +67,11 @@ export async function findAvailableMentors(
     FROM profiles p
     LEFT JOIN mentor_profiles mp ON mp.uid = p.uid
     WHERE mp.active = 1 AND mp.available = 1
-      AND ${specialty ? "json_exists(mp.specialties, ?) AND " : ""}mp.rating >= 4.0
+      AND ${specialty ? "EXISTS (SELECT 1 FROM json_each(mp.specialties) AS specialty_tag WHERE specialty_tag.value = ?) AND " : ""}mp.rating >= 4.0
     ORDER BY mp.rating DESC, p.last_seen_at DESC
     LIMIT ?
   `)
-  .bind(specialty ? `\"${specialty}\"` : "", limit)
+  .bind(...(specialty ? [specialty, limit] : [limit]))
   .all<{ uid: string; full_name: string | null; avatar: string | null; verified: string | null; specialties: string | null; rating: number | null; reviews: number | null; available: number | null; responseTimeHours: number | null; hourlyRate: number | null; languages: string | null; certifications: string | null; bio: string | null }>();
   
   return (mentors.results || []).map(m => ({
@@ -335,8 +335,8 @@ export async function listCommunityPosts(
   const params: unknown[] = [];
   
   if (tag) {
-    query += ` AND json_exists(p.tags, ?) ORDER BY p.created_at DESC LIMIT ? OFFSET ?`;
-    params.push(`\"${tag}\"`, limit, offset);
+    query += ` AND EXISTS (SELECT 1 FROM json_each(p.tags) AS post_tag WHERE post_tag.value = ?) ORDER BY p.created_at DESC LIMIT ? OFFSET ?`;
+    params.push(tag, limit, offset);
   } else {
     query += ` ORDER BY p.created_at DESC LIMIT ? OFFSET ?`;
     params.push(limit, offset);

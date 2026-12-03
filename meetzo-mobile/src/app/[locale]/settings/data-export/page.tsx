@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDataExportManifest, formatExportSize } from "@/hooks/useDataExport";
 import { requestDataExport } from "@/lib/api";
-import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-native-web";
 import { ArrowLeft, FileDown, Download, Clock, CheckCircle, AlertCircle } from "lucide-react";
 
 export default function DataExportScreen() {

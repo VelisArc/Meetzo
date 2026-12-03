@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useActivityLog, getActivityActionLabel, getActivityActionIcon } from "@/hooks/useActivityLog";
 import { X, Search } from "lucide-react";
+import { ScrollView, View, Text, TextInput, Pressable } from "react-native-web";
 
 interface ActivityLogSheetProps {
   visible: boolean;
@@ -125,5 +126,3 @@ function ActivitySkeleton() {
     </>
   );
 }
-
-import { ScrollView, View, Text, TextInput, Pressable } from "react-native";

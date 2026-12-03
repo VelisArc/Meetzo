@@ -1,5 +1,5 @@
 import { useUserRateLimits, getRateLimitScopeLabel, getRateLimitColor, getRateLimitStatus } from "@/hooks/useRateLimits";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native-web";
 import { AlertCircle, Shield, Clock, Image, MessageCircle, Users, TrendingUp } from "lucide-react";
 
 const SCOPE_PRIORITY: string[] = [
