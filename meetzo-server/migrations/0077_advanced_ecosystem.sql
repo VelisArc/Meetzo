@@ -272,7 +272,9 @@ CREATE TABLE IF NOT EXISTS feature_flags (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_feature_key ON feature_flags (feature_key);
+-- The existing feature_flags schema uses `key`; `feature_key` belongs to
+-- platform_experiments and would fail against databases initialized before this migration.
+CREATE INDEX IF NOT EXISTS idx_feature_key ON feature_flags (key);
 
 -- User Preferences (extended)
 CREATE TABLE IF NOT EXISTS user_preferences (
