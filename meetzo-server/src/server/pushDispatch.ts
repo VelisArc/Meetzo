@@ -84,7 +84,8 @@ export function buildPushNotification(
   const safeName = (name || "Someone").slice(0, 40);
   const prefix = locale && SUPPORTED_LOCALES.has(locale) ? `/${locale}` : "";
   if (kind === "match") {
-    return { title: "It's a match! 💕", body: `${safeName} liked you too. Say hi now!`, data: { url: `${prefix}/matches` } };
+    const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}` : `${prefix}/chat`;
+    return { title: "It's a match! 💕", body: `${safeName} liked you too. Say hi now!`, data: { url } };
   }
   if (kind === "superlike") {
     return { title: "Someone super liked you", body: `${safeName} sent you a Super Like.`, data: { url: `${prefix}/activity` } };
@@ -93,7 +94,7 @@ export function buildPushNotification(
     return { title: "New like", body: `${safeName} liked your profile.`, data: { url: `${prefix}/activity` } };
   }
   if (kind === "safety_checkin") {
-    const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}&safetyPlan=1` : `${prefix}/matches`;
+    const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}&safetyPlan=1` : `${prefix}/chat`;
     return { title: "Date safety check-in", body: "Let someone you trust know you are safe.", data: { url } };
   }
   if (kind === "event") {

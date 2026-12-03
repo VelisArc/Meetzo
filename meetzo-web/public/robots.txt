@@ -4,6 +4,7 @@ Disallow: /admin
 Disallow: /api/
 Disallow: /*/admin
 Disallow: /*/chat
+Disallow: /*/moments
 Disallow: /*/matches
 Disallow: /*/profile
 Disallow: /*/activity
@@ -15,6 +16,7 @@ Disallow: /*/notifications
 Disallow: /*/purchases
 Disallow: /*/events
 Disallow: /*/couple
+Disallow: /*/relationship
 Disallow: /*/privacy/controls
 Disallow: /*/safety/plan
 Disallow: /*/safety/trusted-contact

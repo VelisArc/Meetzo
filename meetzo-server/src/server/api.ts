@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDB, getPhotos, json, err, corsHeaders, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { handleAccountExport } from "./accountExport.js";
+import { loadPublicPromptAnswers } from "./profilePromptAnswers.js";
 import { config } from "../config.js";
 import { nowIso, monthStartIso, parseDbTimestamp, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, countryFromLocation, cityFromProfileLocation, isPremiumActive, FREE_DAILY_LIKES, PREMIUM_WEEKLY_SUPER_LIKES, DAILY_RESET_MS, WEEKLY_RESET_MS, verifyOtpProof } from "../shared/common.js";
 import { handleE2eeKeyBackup } from "./e2eeBackup.js";
@@ -23,6 +24,7 @@ import { revokeLiveSessions } from "./chat.js";
 import { dispatchOrQueuePushNotification, dispatchPush } from "./pushDispatch.js";
 import { recordGamificationActivity } from "./gamification.js";
 import { createNotification } from "./notifications.js";
+import { emitWebhookEvent } from "./webhookDeliveries.js";
 import {
   ADMIN_ROLES,
   DEFAULT_ROLE_PERMISSIONS,
@@ -50,6 +52,7 @@ import {
 } from "./adminEcosystem.js";
 import { PLANS_BY_ID } from "../shared/billingPlans.js";
 import { sendTransactionalEmail } from "./mailer.js";
+import { recordSpotlightImpressions, recordSpotlightTap } from "./relationshipDepth.js";
 import {
   createRazorpayRefund,
   fetchLiveRefundedTotal,
@@ -330,6 +333,13 @@ function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
     notificationPrefs,
     icebreakerQuestion: row.icebreaker_question ?? null,
     icebreakerAnswer: row.icebreaker_answer ?? null,
+    // Derived field, not a column: the published prompt answers for this
+    // profile, loaded by the caller through `loadPublicPromptAnswers` and folded
+    // onto the row before it reaches the mapper. It is read-only by contract —
+    // answers are written through PUT /api/profile/prompts, never through the
+    // profile save route — which the type-contract audit documents as
+    // server-owned.
+    promptAnswers: Array.isArray(row.promptAnswers) ? row.promptAnswers : [],
     createdAt: row.created_at ?? null,
     updatedAt: row.updated_at ?? null,
   };
@@ -475,7 +485,15 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       for (const field of [
         "latitude", "longitude", "lastSeenAt", "createdAt", "updatedAt",
       ]) delete shape[field];
-      return json(shape, 200, origin);
+      const promptAnswers = (await loadPublicPromptAnswers([targetUid])).get(targetUid) || [];
+      // Folded onto the row so the mapper emits it; the spread below is kept
+      // for compatibility with callers that read `promptAnswers` directly.
+      (row as Record<string, unknown>).promptAnswers = promptAnswers;
+      const mapped = mapProfileRow(row, false);
+      for (const field of [
+        "latitude", "longitude", "lastSeenAt", "createdAt", "updatedAt",
+      ]) delete mapped[field];
+      return json({ ...mapped, promptAnswers }, 200, origin);
     }
 
     // Refill daily likes (free) / weekly Super Likes (Premium) once per window.
@@ -501,7 +519,9 @@ export async function handleProfile(c: AppContext): Promise<Response> {
       `).bind(auth.uid, effectiveUid, effectiveUid, auth.uid).first();
       if (blocked) return err("Profile not found", 404, origin);
     }
-    return json(mapProfileRow(row, isOwner), 200, origin);
+    const promptAnswers = (await loadPublicPromptAnswers([effectiveUid])).get(effectiveUid) || [];
+    (row as Record<string, unknown>).promptAnswers = promptAnswers;
+    return json({ ...mapProfileRow(row, isOwner), promptAnswers }, 200, origin);
   }
 
   if (method === "POST") {
@@ -716,11 +736,22 @@ export async function handleProfile(c: AppContext): Promise<Response> {
     params.push(nowIso());
     params.push(auth.uid);
 
+    const changedFields = [...new Set(updates
+      .map((statement) => statement.split(" = ")[0])
+      .filter((field) => field !== "updated_at" && !VOLATILE_PROFILE_FIELDS.has(field)))];
     if (updates.length > 1) {
       await db.prepare(`UPDATE profiles SET ${updates.join(", ")} WHERE uid = ?`).bind(...params).run();
     }
 
     const saved = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first();
+    if (saved && changedFields.length) {
+      await emitWebhookEvent("profile.updated", {
+        uid: auth.uid,
+        fields: changedFields,
+        updatedAt: String(saved.updated_at || nowIso()),
+      }, [auth.uid], `profile.updated:${auth.uid}:${String(saved.updated_at || "")}:${changedFields.join(",")}`)
+        .catch((error) => console.warn("profile webhook could not be queued:", error instanceof Error ? error.name : "unknown"));
+    }
     // Finishing the profile is the invitee's half of a referral. Re-run the
     // rules here so a pending invite moves to qualified (and may unlock the
     // referrer's month) without waiting for either side to reopen the card.
@@ -1366,6 +1397,7 @@ function mapDiscoverRow(row: Record<string, unknown>, me: DiscoverViewer) {
   // still has to reach the client, which shows the badge and the "boosted"
   // hint in the deck.
   profile.boostActive = boostIsActive(row);
+  profile.spotlightActive = Number(row.spotlight_active || 0) === 1;
   profile.incognito = false;
   const lat = row.latitude as number | null;
   const lon = row.longitude as number | null;
@@ -1516,6 +1548,28 @@ async function buildRankedPool(
     });
   }
 
+  // Tag currently active Spotlight sessions before ranking so the ranker can
+  // place them in its disclosed reserved slot. Discovery must not reorder its
+  // output after ranking, or the ranker’s one-slot limit and diversity rules
+  // are silently bypassed.
+  const candidateUids = [...new Set(candidates.map((row) => String(row.uid || "")).filter(Boolean))];
+  if (candidateUids.length) {
+    try {
+      const activeSpotlights = await db.prepare(`
+        SELECT id, uid FROM spotlight_sessions
+        WHERE status='active' AND ends_at>? AND uid IN (${candidateUids.map(() => "?").join(",")})
+        ORDER BY started_at, id
+      `).bind(new Date().toISOString(), ...candidateUids).all<{ id: string; uid: string }>();
+      const sessions = new Map((activeSpotlights.results || []).map((row) => [row.uid, row.id]));
+      candidates = candidates.map((row) => {
+        const sessionId = sessions.get(String(row.uid || ""));
+        return sessionId ? { ...row, spotlight_active: 1, spotlight_session_id: sessionId } : row;
+      });
+    } catch {
+      // An unapplied relationship migration must not block the discovery deck.
+    }
+  }
+
   // Each input is optional in the worst case. A missing profile_stats table —
   // migration not applied yet, or a read that fails — must degrade the deck to
   // neutral priors, not turn every discovery request into a 500. The old
@@ -1558,6 +1612,24 @@ async function buildRankedPool(
     // the normal matching model rather than failing discovery.
   }
 
+  // Public profile answers are a small, consented fit signal. Fetch the
+  // viewer and candidate answers in one batch so this never becomes an N+1
+  // query as the discovery pool grows.
+  const promptAnswers = await loadPublicPromptAnswers([uid, ...candidateUids]);
+  viewerProfile.profileAnswers = (promptAnswers.get(uid) || []).map((answer) => ({
+    promptId: answer.promptId,
+    answer: answer.answerText,
+    weight: answer.weight,
+  }));
+  candidates = candidates.map((row) => ({
+    ...row,
+    _profile_prompt_answers: (promptAnswers.get(String(row.uid || "")) || []).map((answer) => ({
+      promptId: answer.promptId,
+      answer: answer.answerText,
+      weight: answer.weight,
+    })),
+  }));
+
   const ranked = rankCandidates({
     viewer: viewerProfile,
     viewerStats: stats.get(uid) ?? null,
@@ -1595,11 +1667,17 @@ export async function handleDiscover(c: AppContext): Promise<Response> {
   if (!me) return c.json([], 200, corsHeaders(origin));
 
   const { conditions, params, maxDistanceKm } = buildDiscoverFilters(url, me, auth.uid);
-  const { ranked, alpha, pool } = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
+  const rankedPool = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
+  const ranked = rankedPool.ranked;
+  const { alpha, pool } = rankedPool;
 
   // The clients read this endpoint as a bare array (`as UserProfile[]`).
+  const page = ranked.slice(offset, offset + limit);
+  const profiles = page.map((item) => mapDiscoverRow(item.row, me));
+  const promptAnswers = await loadPublicPromptAnswers(profiles.map((profile) => profile.uid));
+  await recordSpotlightImpressions(page, auth.uid);
   return c.json(
-    ranked.slice(offset, offset + limit).map((item) => mapDiscoverRow(item.row, me)),
+    profiles.map((profile) => ({ ...profile, promptAnswers: promptAnswers.get(profile.uid) || [] })),
     200,
     { ...corsHeaders(origin), ...rankHeader({ alpha, pool }) },
   );
@@ -1626,7 +1704,9 @@ export async function handleDailyPicks(c: AppContext): Promise<Response> {
   if (!me) return c.json({ date, picks: [] }, 200, corsHeaders(origin));
 
   const { conditions, params, maxDistanceKm } = buildDiscoverFilters(url, me, auth.uid);
-  const { ranked, alpha, pool } = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
+  const rankedPool = await buildRankedPool(me, auth.uid, conditions, params, maxDistanceKm);
+  const ranked = rankedPool.ranked;
+  const { alpha, pool } = rankedPool;
 
   // Liked-me pinning and the reserved boost slots are the ranker's job now, so
   // the daily slate is simply the head of the same list — the two surfaces
@@ -1634,7 +1714,10 @@ export async function handleDailyPicks(c: AppContext): Promise<Response> {
   // hole the old version had: daily-picks built its SQL from the same filter
   // conditions but never applied the `maxDistanceKm` bound in JS, so a viewer
   // with a distance limit got picks from anywhere on the planet.
-  const picks = ranked.slice(0, limit).map((item) => mapDiscoverRow(item.row, me));
+  const profiles = ranked.slice(0, limit).map((item) => mapDiscoverRow(item.row, me));
+  const promptAnswers = await loadPublicPromptAnswers(profiles.map((profile) => profile.uid));
+  const picks = profiles.map((profile) => ({ ...profile, promptAnswers: promptAnswers.get(profile.uid) || [] }));
+  await recordSpotlightImpressions(ranked.slice(0, limit), auth.uid);
 
   return c.json({ date, picks }, 200, { ...corsHeaders(origin), ...rankHeader({ alpha, pool }) });
 }
@@ -1780,6 +1863,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
 
   let match = false;
   let matchId = "";
+  let mutualMatch = false;
   const spentSuperLike = chargedSuperLike;
 
   if (action === "like" || isSuperLike) {
@@ -1793,6 +1877,7 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
 
     // Check for mutual like
     const mutual = await db.prepare("SELECT 1 FROM likes WHERE from_uid = ? AND to_uid = ? LIMIT 1").bind(targetUid, auth.uid).first();
+    mutualMatch = Boolean(mutual);
     if (mutual) {
       // Create match
       const uids = [auth.uid, targetUid].sort();
@@ -1860,6 +1945,12 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
   if (match) {
     progression.push(recordGamificationActivity(auth.uid, "match_made", matchId));
     progression.push(recordGamificationActivity(targetUid, "match_made", matchId));
+  }
+  if (mutualMatch) {
+    // A retried swipe also heals an event enqueue interrupted after the match
+    // commit; source_event_id makes the fan-out idempotent per subscription.
+    await emitWebhookEvent("match.created", { matchId, userIds: [auth.uid, targetUid].sort(), createdAt: now }, [auth.uid, targetUid], `match.created:${matchId}`)
+      .catch((error) => console.warn("match webhook could not be queued:", error instanceof Error ? error.name : "unknown"));
   }
   if (progression.length) await Promise.all(progression).catch((error) => console.error("gamification swipe update failed:", error));
 
@@ -2337,6 +2428,10 @@ export async function handleProfileView(c: AppContext): Promise<Response> {
     VALUES (?, ?, ?)
   `).bind(auth.uid, targetUid, nowIso()).run();
 
+  // Only a real profile open counts as a spotlight tap; deck refreshes and
+  // repeated fetches are collapsed to one tap per viewer/session/day.
+  void recordSpotlightTap(targetUid, auth.uid).catch(() => {});
+
   return c.json({ ok: true }, 200, corsHeaders(origin));
 }
 
@@ -2804,13 +2899,17 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
   // erase the objects (not just the DB pointers) — chat media included.
   const storage = getPhotos();
   const keys = new Set(photos.map(photoKeyFromRef).filter(Boolean));
-  for (const prefix of [`${auth.uid}/`, `chat/${auth.uid}/`]) {
+  for (const prefix of [`${auth.uid}/`, `chat/${auth.uid}/`, `private-albums/${auth.uid}/`]) {
     try {
-      const listed = await storage.list({ prefix, limit: 1000 });
-      for (const obj of listed.objects || []) {
-        const key = typeof obj?.key === "string" ? obj.key : "";
-        if (key) keys.add(key);
-      }
+      let cursor: string | undefined;
+      do {
+        const listed = await storage.list({ prefix, limit: 1000, cursor });
+        for (const obj of listed.objects || []) {
+          const key = typeof obj?.key === "string" ? obj.key : "";
+          if (key) keys.add(key);
+        }
+        cursor = listed.truncated ? listed.cursor : undefined;
+      } while (cursor);
     } catch {
       /* prefix scan unavailable: the explicit keys above are still removed */
     }
@@ -2901,6 +3000,20 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM referral_rewards WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM profile_devices WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM push_devices WHERE uid = ?").bind(auth.uid),
+      // Relationship-depth data contains member-authored prompts, access
+      // grants, impressions, and private-media audit rows. Remove identifiable
+      // actor records first, then the account-owned parent rows.
+      db.prepare("UPDATE prompt_answer_flags SET reporter_uid=NULL WHERE reporter_uid=?").bind(auth.uid),
+      db.prepare("DELETE FROM profile_prompt_answers WHERE uid=?").bind(auth.uid),
+      db.prepare("DELETE FROM photo_album_access_log WHERE actor_uid=? OR album_id IN (SELECT id FROM photo_albums WHERE uid=?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM photo_album_grants WHERE owner_uid=? OR grantee_uid=? OR album_id IN (SELECT id FROM photo_albums WHERE uid=?)").bind(auth.uid, auth.uid, auth.uid),
+      db.prepare("DELETE FROM photo_albums WHERE uid=?").bind(auth.uid),
+      db.prepare("DELETE FROM icebreaker_uses WHERE uid=?").bind(auth.uid),
+      db.prepare("DELETE FROM icebreaker_feedback WHERE uid=?").bind(auth.uid),
+      db.prepare("DELETE FROM spotlight_exposures WHERE viewer_uid=? OR session_id IN (SELECT id FROM spotlight_sessions WHERE uid=?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM spotlight_taps WHERE viewer_uid=? OR session_id IN (SELECT id FROM spotlight_sessions WHERE uid=?)").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM spotlight_daily WHERE uid=?").bind(auth.uid),
+      db.prepare("DELETE FROM spotlight_sessions WHERE uid=?").bind(auth.uid),
       // Ecosystem and privacy tables added in 2.31. Every one of them that
       // stores a Meetzo uid has to go (or become unlinkable) with the account;
       // otherwise deleting the profile leaves a trail behind. Support messages
@@ -2973,6 +3086,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM safety_pattern_alerts WHERE target_uid = ? OR source_uid = ? OR assigned_moderator_uid = ?").bind(auth.uid, auth.uid, auth.uid),
       db.prepare("DELETE FROM video_verifications WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM api_keys WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM webhook_deliveries WHERE subscription_id IN (SELECT id FROM webhook_subscriptions WHERE uid = ?)").bind(auth.uid),
       db.prepare("DELETE FROM webhook_subscriptions WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM third_party_integrations WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM oauth_authorization_codes WHERE uid = ?").bind(auth.uid),

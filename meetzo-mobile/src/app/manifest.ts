@@ -84,9 +84,9 @@ export default function manifest(): MetadataRoute.Manifest {
         icons: [{ src: "/icon-192.png", sizes: "192x192" }],
       },
       {
-        name: "Matches",
-        short_name: "Matches",
-        url: "/matches",
+        name: "Moments",
+        short_name: "Moments",
+        url: "/moments",
         icons: [{ src: "/icon-192.png", sizes: "192x192" }],
       },
       {

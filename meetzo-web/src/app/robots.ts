@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         // "/admin" rule does not cover the locale-prefixed variants.
         "/*/admin",
         "/*/chat",
+        "/*/moments",
         "/*/matches",
         "/*/profile",
         "/*/activity",
@@ -26,6 +27,10 @@ export default function robots(): MetadataRoute.Robots {
         "/*/purchases",
         "/*/events",
         "/*/couple",
+        // Signed-in surface: prompt answers, private albums and Spotlight. The
+        // page renders a sign-in gate for anonymous visitors, so there is
+        // nothing for a crawler to index.
+        "/*/relationship",
         "/*/privacy/controls",
         "/*/safety/plan",
         "/*/safety/trusted-contact",

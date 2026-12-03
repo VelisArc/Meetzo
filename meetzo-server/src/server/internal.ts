@@ -1202,6 +1202,17 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM experiment_assignments WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM experiment_events WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM profile_verification_requests WHERE uid = ?").bind(uid),
+    db.prepare("UPDATE prompt_answer_flags SET reporter_uid=NULL WHERE reporter_uid=?").bind(uid),
+    db.prepare("DELETE FROM profile_prompt_answers WHERE uid=?").bind(uid),
+    db.prepare("DELETE FROM photo_album_access_log WHERE actor_uid=? OR album_id IN (SELECT id FROM photo_albums WHERE uid=?)").bind(uid, uid),
+    db.prepare("DELETE FROM photo_album_grants WHERE owner_uid=? OR grantee_uid=? OR album_id IN (SELECT id FROM photo_albums WHERE uid=?)").bind(uid, uid, uid),
+    db.prepare("DELETE FROM photo_albums WHERE uid=?").bind(uid),
+    db.prepare("DELETE FROM icebreaker_uses WHERE uid=?").bind(uid),
+    db.prepare("DELETE FROM icebreaker_feedback WHERE uid=?").bind(uid),
+    db.prepare("DELETE FROM spotlight_exposures WHERE viewer_uid=? OR session_id IN (SELECT id FROM spotlight_sessions WHERE uid=?)").bind(uid, uid),
+    db.prepare("DELETE FROM spotlight_taps WHERE viewer_uid=? OR session_id IN (SELECT id FROM spotlight_sessions WHERE uid=?)").bind(uid, uid),
+    db.prepare("DELETE FROM spotlight_daily WHERE uid=?").bind(uid),
+    db.prepare("DELETE FROM spotlight_sessions WHERE uid=?").bind(uid),
     db.prepare("DELETE FROM scheduled_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM user_privacy_preferences WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM trusted_contacts WHERE owner_uid = ?").bind(uid),
@@ -1258,6 +1269,7 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM safety_pattern_alerts WHERE target_uid = ? OR source_uid = ? OR assigned_moderator_uid = ?").bind(uid, uid, uid),
     db.prepare("DELETE FROM video_verifications WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM api_keys WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM webhook_deliveries WHERE subscription_id IN (SELECT id FROM webhook_subscriptions WHERE uid = ?)").bind(uid),
     db.prepare("DELETE FROM webhook_subscriptions WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM third_party_integrations WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM oauth_authorization_codes WHERE uid = ?").bind(uid),
@@ -1327,9 +1339,13 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
   // R2 photo cleanup (best effort)
   try {
     const photos = getPhotos();
-    const listed = await photos.list({ prefix: `${uid}/` });
-    if (listed.objects.length) {
-      await photos.delete(listed.objects.map((o) => o.key));
+    for (const prefix of [`${uid}/`, `private-albums/${uid}/`]) {
+      let cursor: string | undefined;
+      do {
+        const listed = await photos.list({ prefix, limit: 1000, cursor });
+        if (listed.objects.length) await photos.delete(listed.objects.map((o) => o.key));
+        cursor = listed.truncated ? listed.cursor : undefined;
+      } while (cursor);
     }
   } catch {
     // ignore

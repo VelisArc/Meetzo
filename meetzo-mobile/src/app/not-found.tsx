@@ -6,6 +6,7 @@ import Link from "next/link";
 const KNOWN_ROUTES = [
   "auth",
   "chat",
+  "moments",
   "matches",
   "profile",
   "premium",

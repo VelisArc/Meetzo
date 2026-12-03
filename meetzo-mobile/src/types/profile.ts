@@ -107,6 +107,7 @@ export interface UserProfile {
   notificationPrefs?: NotificationPreferences | null;
   icebreakerQuestion?: string | null;
   icebreakerAnswer?: string | null;
+  promptAnswers?: ProfilePromptAnswer[];
   voiceIntroUrl?: string | null;
   voiceIntroMime?: string | null;
   /** Telegram link created through the bot. The API only sends these to the
@@ -116,6 +117,16 @@ export interface UserProfile {
   telegramVisible?: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProfilePromptAnswer {
+  promptId: string;
+  promptText: string;
+  answerText: string;
+  category: string;
+  displayOrder: number;
+  status?: "published" | "hidden" | "flagged";
+  updatedAt?: string;
 }
 
 export interface NotificationQuietHours {

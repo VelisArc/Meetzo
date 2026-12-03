@@ -1,0 +1,187 @@
+import { apiFetch } from "@/lib/database";
+
+export type MomentVisibility = "matches" | "public";
+
+export interface MomentStory {
+  id: string;
+  uid: string;
+  media_url: string;
+  media_type: "image" | "video";
+  thumbnail_url: string | null;
+  duration_seconds: number | null;
+  caption: string;
+  visibility: MomentVisibility;
+  view_count: number;
+  reply_count: number;
+  created_at: string;
+  expires_at: string;
+  user_name: string;
+  user_photos: string | string[] | null;
+  viewed: boolean;
+}
+
+export interface MomentReplyResult {
+  matchId: string | null;
+}
+
+export interface MomentReceivedReply {
+  id: string;
+  sender_name: string;
+  message_text: string;
+  message_type: "text" | "emoji";
+  created_at: string;
+  matchId: string | null;
+}
+
+export class MomentsApiError extends Error {
+  constructor(public readonly status?: number) {
+    super("Moment request failed");
+    this.name = "MomentsApiError";
+  }
+}
+
+function stringValue(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function numberValue(value: unknown): number {
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+
+function normalizeStory(value: unknown): MomentStory | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const id = stringValue(row.id);
+  const uid = stringValue(row.uid);
+  const mediaUrl = stringValue(row.media_url);
+  if (!id || !uid || !mediaUrl) return null;
+
+  const rawPhotos = row.user_photos;
+  const userPhotos = Array.isArray(rawPhotos)
+    ? rawPhotos.filter((photo): photo is string => typeof photo === "string")
+    : typeof rawPhotos === "string"
+      ? rawPhotos
+      : null;
+
+  return {
+    id,
+    uid,
+    media_url: mediaUrl,
+    media_type: row.media_type === "video" ? "video" : "image",
+    thumbnail_url: stringValue(row.thumbnail_url) || null,
+    duration_seconds: row.duration_seconds == null ? null : numberValue(row.duration_seconds),
+    caption: stringValue(row.caption),
+    visibility: row.visibility === "public" ? "public" : "matches",
+    view_count: numberValue(row.view_count),
+    reply_count: numberValue(row.reply_count),
+    created_at: stringValue(row.created_at),
+    expires_at: stringValue(row.expires_at),
+    user_name: stringValue(row.user_name),
+    user_photos: userPhotos,
+    viewed: row.viewed === true || row.viewed === 1,
+  };
+}
+
+/** Profile photos have existed as both a JSON string and a native array. */
+export function parseMomentPhotos(value: MomentStory["user_photos"]): string[] {
+  if (Array.isArray(value)) return value.filter((photo) => Boolean(photo.trim()));
+  if (!value) return [];
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((photo): photo is string => typeof photo === "string" && Boolean(photo.trim()));
+    }
+    if (typeof parsed === "string" && parsed.trim()) return [parsed];
+  } catch {
+    // Older profiles occasionally stored one plain URL instead of a JSON array.
+  }
+  return /^https?:\/\//i.test(trimmed) || trimmed.startsWith("data:image/") || trimmed.startsWith("blob:")
+    ? [trimmed]
+    : [];
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    const response = await apiFetch(path, init);
+    if (!response.ok) throw new MomentsApiError(response.status);
+    return response;
+  } catch (error) {
+    if (error instanceof MomentsApiError) throw error;
+    throw new MomentsApiError();
+  }
+}
+
+export async function getMomentStories(signal?: AbortSignal): Promise<MomentStory[]> {
+  const response = await request("/api/stories", { signal });
+  const data: unknown = await response.json().catch(() => null);
+  if (!data || typeof data !== "object" || !Array.isArray((data as { stories?: unknown }).stories)) {
+    throw new MomentsApiError(response.status);
+  }
+  return (data as { stories: unknown[] }).stories
+    .map(normalizeStory)
+    .filter((story): story is MomentStory => story !== null);
+}
+
+export async function createMomentStory(input: {
+  mediaUrl: string;
+  caption: string;
+  visibility: MomentVisibility;
+}): Promise<void> {
+  await request("/api/stories", {
+    method: "POST",
+    body: JSON.stringify({ ...input, mediaType: "image" }),
+  });
+}
+
+export async function markMomentStoryViewed(storyId: string): Promise<void> {
+  await request(`/api/stories/${encodeURIComponent(storyId)}/view`, {
+    method: "POST",
+    body: "{}",
+  });
+}
+
+export async function replyToMomentStory(
+  storyId: string,
+  messageText: string,
+  messageType: "text" | "emoji",
+): Promise<MomentReplyResult> {
+  const response = await request(`/api/stories/${encodeURIComponent(storyId)}/reply`, {
+    method: "POST",
+    body: JSON.stringify({ messageText, messageType }),
+  });
+  const data: unknown = await response.json().catch(() => null);
+  const reply = data && typeof data === "object" ? (data as { reply?: unknown }).reply : null;
+  const matchId = reply && typeof reply === "object"
+    ? stringValue((reply as { matchId?: unknown }).matchId) || null
+    : null;
+  return { matchId };
+}
+
+export async function getMomentStoryReplies(storyId: string, signal?: AbortSignal): Promise<MomentReceivedReply[]> {
+  const response = await request(`/api/stories/${encodeURIComponent(storyId)}/replies`, { signal });
+  const data: unknown = await response.json().catch(() => null);
+  if (!data || typeof data !== "object" || !Array.isArray((data as { replies?: unknown }).replies)) {
+    throw new MomentsApiError(response.status);
+  }
+  return (data as { replies: unknown[] }).replies.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const row = value as Record<string, unknown>;
+    const id = stringValue(row.id);
+    if (!id) return [];
+    return [{
+      id,
+      sender_name: stringValue(row.sender_name),
+      message_text: stringValue(row.message_text),
+      message_type: row.message_type === "emoji" ? "emoji" as const : "text" as const,
+      created_at: stringValue(row.created_at),
+      matchId: stringValue(row.match_id) || null,
+    }];
+  });
+}
+
+export async function deleteMomentStory(storyId: string): Promise<void> {
+  await request(`/api/stories/${encodeURIComponent(storyId)}`, { method: "DELETE" });
+}

@@ -67,6 +67,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 export default function WelcomePage() {
   const t = useTranslations("welcome");
+  const tn = useTranslations("nav");
   const legal = useTranslations("legal");
   const premium = useTranslations("premium");
   const [langOpen, setLangOpen] = useState(false);
@@ -195,10 +196,10 @@ export default function WelcomePage() {
                 <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
               </Link>
               <Link
-                href={loggedIn ? "/matches" : "/auth"}
+                href={loggedIn ? "/chat" : "/auth"}
                 className="inline-flex items-center justify-center border border-black/[0.14] px-7 py-3.5 text-[14px] font-medium text-primary transition-colors hover:border-black/40 hover:bg-surface-muted"
               >
-                {loggedIn ? t("navMatches") : t("heroSecondary")}
+                {loggedIn ? tn("chat") : t("heroSecondary")}
               </Link>
             </div>
 
@@ -424,10 +425,10 @@ export default function WelcomePage() {
               <ArrowRight size={16} />
             </Link>
             <Link
-              href="/auth"
+              href={loggedIn ? "/chat" : "/auth"}
               className="inline-flex items-center justify-center border border-white/25 px-7 py-3.5 text-[14px] font-medium text-white/85 transition-colors hover:border-white/60 hover:text-white"
             >
-              {loggedIn ? t("navMatches") : t("ctaSecondary")}
+              {loggedIn ? tn("chat") : t("ctaSecondary")}
             </Link>
           </div>
         </div>

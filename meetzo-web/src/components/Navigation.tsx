@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useFiltersStore, countActiveFilters } from "@/lib/filters";
 import { useAppStore } from "@/lib/store";
-import { Flame, Activity, Heart, MessageCircle, User, Crown, SlidersHorizontal, Star, Eye, Zap, Menu } from "lucide-react";
+import { Flame, Activity, Camera, MessageCircle, User, Crown, SlidersHorizontal, Star, Eye, Zap, Menu } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import SettingsSheet from "@/components/SettingsSheet";
 import AppFeaturesDrawer from "@/components/AppFeaturesDrawer";
@@ -17,7 +17,7 @@ import NotificationBell from "@/components/NotificationBell";
 const navItems = [
   { href: "/" as const, icon: Flame, labelKey: "discover" },
   { href: "/activity" as const, icon: Activity, labelKey: "activity" },
-  { href: "/matches" as const, icon: Heart, labelKey: "matches" },
+  { href: "/moments" as const, icon: Camera, labelKey: "moments" },
   { href: "/chat" as const, icon: MessageCircle, labelKey: "chat" },
   { href: "/profile" as const, icon: User, labelKey: "profile" },
 ];
@@ -80,7 +80,7 @@ export default function Navigation() {
               const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
               const Icon = item.icon;
               const label = t(item.labelKey);
-              const hasBadge = (item.href === "/chat" || item.href === "/matches") && unreadMatchesCount > 0;
+              const hasBadge = item.href === "/chat" && unreadMatchesCount > 0;
 
               return (
                 <Link
@@ -278,7 +278,7 @@ export default function Navigation() {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href + "/"));
             const Icon = item.icon;
             const label = t(item.labelKey);
-            const hasBadge = (item.href === "/chat" || item.href === "/matches") && unreadMatchesCount > 0;
+            const hasBadge = item.href === "/chat" && unreadMatchesCount > 0;
 
             return (
               <Link

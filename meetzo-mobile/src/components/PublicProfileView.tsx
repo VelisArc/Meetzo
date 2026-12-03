@@ -349,6 +349,17 @@ export default function PublicProfileView({ targetUid, onBack }: PublicProfileVi
           </div>
         )}
 
+        {profile.promptAnswers && profile.promptAnswers.length > 0 && (
+          <div className="mt-3 grid gap-3">
+            {profile.promptAnswers.filter((answer) => answer.status !== "flagged" && answer.status !== "hidden").map((answer) => (
+              <article key={answer.promptId} className="rounded-2xl border border-primary/10 bg-white p-5 shadow-xs">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-primary/45">{answer.promptText}</h3>
+                <p className="mt-2 whitespace-pre-wrap break-words text-sm font-medium leading-relaxed text-primary">{answer.answerText}</p>
+              </article>
+            ))}
+          </div>
+        )}
+
         {/* Interests */}
         {profile.interests && profile.interests.length > 0 && (
           <div className="mt-4 p-5 rounded-2xl bg-white border border-black/5 shadow-xs">

@@ -3,75 +3,12 @@
 
 import type { Context } from "hono";
 import crypto from "node:crypto";
-import https from "node:https";
-import { lookup as dnsLookup } from "node:dns/promises";
-import { isIP } from "node:net";
-import { getDB, checkRateLimit, json, err, requireInternal, type AppVariables } from "./env.js";
-import { nowIso, safeEqual } from "../shared/common.js";
+import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { nowIso } from "../shared/common.js";
+import { parseWebhookUrl } from "./webhookDeliveries.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
-
-function parseWebhookUrl(raw: unknown): URL | null {
-  if (typeof raw !== "string") return null;
-  try {
-    const url = new URL(raw);
-    const hostname = url.hostname.toLowerCase();
-    if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")
-      || isIP(hostname) !== 0 || hostname.startsWith("[") || !hostname.includes(".")
-      || hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local")
-      || hostname.endsWith(".internal") || hostname.endsWith(".lan") || hostname.endsWith(".home")) return null;
-    return url;
-  } catch {
-    return null;
-  }
-}
-
-function isPublicIpv4(address: string): boolean {
-  const parts = address.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
-  const [a, b, c] = parts;
-  if (a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127)
-    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-    || (a === 192 && (b === 0 || b === 168 || (b === 88 && c === 99) || (b === 0 && c === 2)))
-    || (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100)))
-    || (a === 203 && b === 0 && c === 113)) return false;
-  return true;
-}
-
-async function postWebhook(url: URL, payload: string, headers: Record<string, string>): Promise<{ status: number; body: string }> {
-  const records = await dnsLookup(url.hostname, { family: 4, all: true, verbatim: true });
-  if (records.length === 0 || records.some((record) => !isPublicIpv4(record.address))) throw new Error("Webhook host resolves to a non-public address");
-  const address = records[0].address;
-  return await new Promise((resolve, reject) => {
-    const request = https.request({
-      hostname: address,
-      servername: url.hostname,
-      port: 443,
-      path: `${url.pathname}${url.search}`,
-      method: "POST",
-      headers: { ...headers, Host: url.host },
-      timeout: 10_000,
-    }, (response) => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      response.on("data", (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > 64 * 1024) {
-          request.destroy(new Error("Webhook response exceeded 64 KB"));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      response.once("aborted", () => reject(new Error("Webhook response was interrupted")));
-      response.once("error", reject);
-      response.once("end", () => resolve({ status: response.statusCode || 0, body: Buffer.concat(chunks).toString("utf8") }));
-    });
-    request.once("timeout", () => request.destroy(new Error("Webhook request timed out")));
-    request.once("error", reject);
-    request.end(payload);
-  });
-}
 
 function normalizeRetryPolicy(value: unknown): { max_retries: number; backoff_multiplier: number; initial_delay_ms: number } | null {
   if (value === undefined || value === null) return { max_retries: 5, backoff_multiplier: 2, initial_delay_ms: 1000 };
@@ -128,6 +65,8 @@ export async function handleCreateWebhookSubscription(c: Ctx): Promise<Response>
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
 
+  const limited = await checkRateLimit(getDB(), `webhook:create:${auth.uid}`, 20, 60 * 60_000);
+  if (!limited.allowed) return err("Too many webhook changes. Try again later.", 429);
   const body = await c.req.json().catch(() => ({})) as { url?: string; events?: string[]; retryPolicy?: Record<string, unknown> };
   const { url, events, retryPolicy } = body;
 
@@ -145,26 +84,30 @@ export async function handleCreateWebhookSubscription(c: Ctx): Promise<Response>
   const id = crypto.randomUUID();
   const createdAt = nowIso();
 
-  await getDB().prepare(`
+  const created = await getDB().prepare(`
     INSERT INTO webhook_subscriptions (id, uid, url, secret, events_json, retry_policy_json, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).bind(id, auth.uid, parsedUrl.toString(), secret, JSON.stringify(events), JSON.stringify(safeRetryPolicy), createdAt, createdAt).run();
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?
+    WHERE (SELECT COUNT(*) FROM webhook_subscriptions WHERE uid = ?) < 20
+  `).bind(id, auth.uid, parsedUrl.toString(), secret, JSON.stringify(events), JSON.stringify(safeRetryPolicy), createdAt, createdAt, auth.uid).run();
+  if (Number(created.meta?.changes ?? 0) !== 1) return err("A maximum of 20 webhook subscriptions is allowed", 409);
 
-  return json({ webhook: { id, url: parsedUrl.toString(), secret, events, createdAt } });
+  return json({ webhook: { id, url: parsedUrl.toString(), secret, events, createdAt } }, 201);
 }
 
 export async function handleGetWebhookSubscriptions(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
 
-  const subscriptions = await getDB().prepare("SELECT id, url, events_json, is_active, failure_count, last_failure_at, last_success_at, created_at FROM webhook_subscriptions WHERE uid = ? ORDER BY created_at DESC").bind(auth.uid).all<Record<string, unknown>>();
+  const subscriptions = await getDB().prepare("SELECT id, url, events_json, retry_policy_json, is_active, failure_count, last_failure_at, last_success_at, created_at FROM webhook_subscriptions WHERE uid = ? ORDER BY created_at DESC").bind(auth.uid).all<Record<string, unknown>>();
 
-  return json({ subscriptions: (subscriptions.results || []).map(s => ({ ...s, events: JSON.parse(s.events_json as string) })) });
+  return json({ subscriptions: (subscriptions.results || []).map(s => ({ ...s, events: JSON.parse(s.events_json as string), retryPolicy: JSON.parse(s.retry_policy_json as string) })) });
 }
 
 export async function handleUpdateWebhookSubscription(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
+  const limited = await checkRateLimit(getDB(), `webhook:update:${auth.uid}`, 60, 60 * 60_000);
+  if (!limited.allowed) return err("Too many webhook changes. Try again later.", 429);
 
   const subscriptionId = c.req.param("subscriptionId");
   const body = await c.req.json().catch(() => ({})) as { url?: string; events?: string[]; isActive?: boolean; retryPolicy?: Record<string, unknown> };
@@ -202,6 +145,12 @@ export async function handleUpdateWebhookSubscription(c: Ctx): Promise<Response>
 
   const result = await getDB().prepare(`UPDATE webhook_subscriptions SET ${updates.join(", ")} WHERE id = ? AND uid = ?`).bind(...params).run();
   if (Number(result.meta?.changes ?? 0) === 0) return err("Subscription not found", 404);
+  if (body.isActive === false) {
+    await getDB().prepare(`
+      UPDATE webhook_deliveries SET status = 'abandoned', last_error = 'Subscription disabled', next_retry_at = NULL
+      WHERE subscription_id = ? AND status IN ('pending','retrying') AND claimed_at IS NULL
+    `).bind(subscriptionId).run();
+  }
 
   return json({ ok: true });
 }
@@ -212,7 +161,11 @@ export async function handleDeleteWebhookSubscription(c: Ctx): Promise<Response>
 
   const subscriptionId = c.req.param("subscriptionId");
 
-  const result = await getDB().prepare("DELETE FROM webhook_subscriptions WHERE id = ? AND uid = ?").bind(subscriptionId, auth.uid).run();
+  const db = getDB();
+  const result = await db.batch([
+    db.prepare("DELETE FROM webhook_deliveries WHERE subscription_id IN (SELECT id FROM webhook_subscriptions WHERE id = ? AND uid = ?)").bind(subscriptionId, auth.uid),
+    db.prepare("DELETE FROM webhook_subscriptions WHERE id = ? AND uid = ?").bind(subscriptionId, auth.uid),
+  ]).then((rows) => rows[1]);
   if (Number(result.meta?.changes ?? 0) === 0) return err("Subscription not found", 404);
 
   return json({ ok: true });
@@ -223,21 +176,102 @@ export async function handleGetWebhookDeliveries(c: Ctx): Promise<Response> {
   if (!auth) return err("Unauthorized", 401);
 
   const subscriptionId = c.req.query("subscription_id");
-  const limit = parseInt(c.req.query("limit") || "50");
+  const requestedLimit = Number(c.req.query("limit") || 50);
+  const limit = Number.isInteger(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
   const status = c.req.query("status");
+  const eventType = c.req.query("event_type");
+  const before = c.req.query("before");
+  if (status && !["pending", "delivered", "failed", "retrying", "abandoned"].includes(status)) return err("Invalid delivery status", 400);
 
-  let sql = "SELECT * FROM webhook_deliveries WHERE subscription_id IN (SELECT id FROM webhook_subscriptions WHERE uid = ?)";
+  let sql = `SELECT id, subscription_id, event_type, payload_json, response_status, response_body, attempt,
+    status, next_retry_at, delivered_at, created_at, last_error
+    FROM webhook_deliveries WHERE subscription_id IN (SELECT id FROM webhook_subscriptions WHERE uid = ?)`;
   const params: unknown[] = [auth.uid];
 
   if (subscriptionId) { sql += " AND subscription_id = ?"; params.push(subscriptionId); }
   if (status) { sql += " AND status = ?"; params.push(status); }
+  if (eventType) { sql += " AND event_type = ?"; params.push(eventType); }
+  if (before) {
+    const cursor = await getDB().prepare(`
+      SELECT d.created_at, d.id FROM webhook_deliveries d
+      JOIN webhook_subscriptions s ON s.id = d.subscription_id
+      WHERE d.id = ? AND s.uid = ?
+    `).bind(before, auth.uid).first<{ created_at: string; id: string }>();
+    if (!cursor) return err("Invalid delivery cursor", 400);
+    sql += " AND (created_at < ? OR (created_at = ? AND id < ?))";
+    params.push(cursor.created_at, cursor.created_at, cursor.id);
+  }
 
-  sql += " ORDER BY created_at DESC LIMIT ?";
-  params.push(limit);
+  sql += " ORDER BY created_at DESC, id DESC LIMIT ?";
+  params.push(limit + 1);
 
   const deliveries = await getDB().prepare(sql).bind(...params).all<Record<string, unknown>>();
+  const rows = deliveries.results || [];
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit);
+  return json({
+    deliveries: page.map(d => ({ ...d, payload: JSON.parse(d.payload_json as string) })),
+    nextCursor: hasMore && page.length ? page[page.length - 1].id : null,
+  });
+}
 
-  return json({ deliveries: (deliveries.results || []).map(d => ({ ...d, payload: JSON.parse(d.payload_json as string) })) });
+export async function handleRetryWebhookDelivery(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const deliveryId = c.req.param("deliveryId");
+  const limited = await checkRateLimit(getDB(), `webhook:retry:${auth.uid}`, 30, 60 * 60_000);
+  if (!limited.allowed) return err("Too many webhook retry requests. Try again later.", 429);
+  const row = await getDB().prepare(`
+    SELECT d.status, s.id AS subscription_id, s.is_active
+    FROM webhook_deliveries d JOIN webhook_subscriptions s ON s.id = d.subscription_id
+    WHERE d.id = ? AND s.uid = ?
+  `).bind(deliveryId, auth.uid).first<{ status: string; subscription_id: string; is_active: number }>();
+  if (!row) return err("Delivery not found", 404);
+  if (!row.is_active) return err("Enable the webhook subscription before retrying", 409);
+  if (row.status !== "abandoned" && row.status !== "failed") return err("Only abandoned deliveries can be retried", 409);
+  const queuedAt = nowIso();
+  const result = await getDB().prepare(`
+    UPDATE webhook_deliveries SET status = 'pending', attempt = 0, next_retry_at = ?, delivered_at = NULL,
+      response_status = NULL, response_body = NULL, last_error = NULL, claimed_at = NULL, claim_token = NULL
+    WHERE id = ? AND subscription_id = ? AND status IN ('abandoned','failed')
+  `).bind(queuedAt, deliveryId, row.subscription_id).run();
+  if (Number(result.meta?.changes ?? 0) !== 1) return err("Delivery changed before it could be retried", 409);
+  return c.json({ ok: true, deliveryId, status: "pending" }, 202);
+}
+
+export async function handleRotateWebhookSecret(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const subscriptionId = c.req.param("subscriptionId");
+  const limited = await checkRateLimit(getDB(), `webhook:rotate:${auth.uid}`, 5, 24 * 60 * 60_000);
+  if (!limited.allowed) return err("Secret rotation limit reached. Try again tomorrow.", 429);
+  const secret = crypto.randomBytes(32).toString("hex");
+  const result = await getDB().prepare("UPDATE webhook_subscriptions SET secret = ?, updated_at = ? WHERE id = ? AND uid = ?")
+    .bind(secret, nowIso(), subscriptionId, auth.uid).run();
+  if (Number(result.meta?.changes ?? 0) === 0) return err("Subscription not found", 404);
+  return json({ id: subscriptionId, secret, rotatedAt: nowIso() });
+}
+
+export async function handleTestWebhookSubscription(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const subscriptionId = c.req.param("subscriptionId");
+  const limited = await checkRateLimit(getDB(), `webhook:test:${auth.uid}`, 10, 60 * 60_000);
+  if (!limited.allowed) return err("Too many webhook test deliveries. Try again later.", 429);
+  const subscription = await getDB().prepare("SELECT id, is_active FROM webhook_subscriptions WHERE id = ? AND uid = ?")
+    .bind(subscriptionId, auth.uid).first<{ id: string; is_active: number }>();
+  if (!subscription) return err("Subscription not found", 404);
+  if (!subscription.is_active) return err("Enable the webhook subscription before testing it", 409);
+
+  const id = crypto.randomUUID();
+  const createdAt = nowIso();
+  const payload = { id, type: "webhook.test", createdAt, data: { subscriptionId } };
+  await getDB().prepare(`
+    INSERT INTO webhook_deliveries
+      (id, subscription_id, event_type, payload_json, attempt, status, next_retry_at, created_at, source_event_id)
+    VALUES (?, ?, 'webhook.test', ?, 0, 'pending', ?, ?, ?)
+  `).bind(id, subscriptionId, JSON.stringify(payload), createdAt, createdAt, `webhook.test:${id}`).run();
+  return c.json({ ok: true, deliveryId: id, status: "pending" }, 202);
 }
 
 // ---------------------------------------------------------------------------
@@ -394,90 +428,6 @@ export async function handleGetSdkReleases(c: Ctx): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
-// Internal: Webhook Delivery (called by system)
-// ---------------------------------------------------------------------------
-
-export async function deliverWebhook(subscriptionId: string, eventType: string, payload: Record<string, unknown>): Promise<void> {
-  const subscription = await getDB().prepare("SELECT * FROM webhook_subscriptions WHERE id = ? AND is_active = 1").bind(subscriptionId).first<Record<string, unknown>>();
-  if (!subscription) return;
-
-  const events = JSON.parse(subscription.events_json as string);
-  if (!events.includes(eventType)) return;
-
-  const deliveryId = crypto.randomUUID();
-  const createdAt = nowIso();
-  const retryPolicy = JSON.parse(subscription.retry_policy_json as string);
-
-  await getDB().prepare(`
-    INSERT INTO webhook_deliveries (id, subscription_id, event_type, payload_json, attempt, status, created_at)
-    VALUES (?, ?, ?, ?, 1, 'pending', ?)
-  `).bind(deliveryId, subscriptionId, eventType, JSON.stringify(payload), createdAt).run();
-
-  // Attempt delivery
-  await attemptWebhookDelivery(deliveryId, subscription.url as string, subscription.secret as string, payload, retryPolicy);
-}
-
-async function attemptWebhookDelivery(deliveryId: string, url: string, secret: string, payload: Record<string, unknown>, retryPolicy: Record<string, unknown>): Promise<void> {
-  const target = parseWebhookUrl(url);
-  const safeRetryPolicy = normalizeRetryPolicy(retryPolicy);
-  if (!target || !safeRetryPolicy) {
-    await getDB().prepare("UPDATE webhook_deliveries SET status = 'abandoned', last_error = ? WHERE id = ?").bind("Invalid webhook endpoint or retry policy", deliveryId).run();
-    await getDB().prepare("UPDATE webhook_subscriptions SET failure_count = failure_count + 1, last_failure_at = ? WHERE id = (SELECT subscription_id FROM webhook_deliveries WHERE id = ?)").bind(nowIso(), deliveryId).run();
-    return;
-  }
-  const { max_retries: maxRetries, backoff_multiplier: backoffMultiplier, initial_delay_ms: initialDelay } = safeRetryPolicy;
-
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      // Generate signature
-      const payloadStr = JSON.stringify(payload);
-      const signature = crypto.createHmac('sha256', secret).update(payloadStr).digest('hex');
-
-      const response = await postWebhook(target, payloadStr, {
-          'Content-Type': 'application/json',
-          'X-Meetzo-Signature': signature,
-          'X-Meetzo-Delivery': deliveryId,
-          'User-Agent': 'Meetzo-Webhook/1.0'
-      });
-
-      if (response.status >= 200 && response.status < 300) {
-        await getDB().prepare("UPDATE webhook_deliveries SET status = 'delivered', response_status = ?, response_body = ?, delivered_at = ? WHERE id = ?").bind(response.status, response.body, nowIso(), deliveryId).run();
-        await getDB().prepare("UPDATE webhook_subscriptions SET last_success_at = ?, failure_count = 0 WHERE id = (SELECT subscription_id FROM webhook_deliveries WHERE id = ?)").bind(nowIso(), deliveryId).run();
-        return;
-      } else {
-        throw new Error(`HTTP ${response.status}: ${response.body}`);
-      }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-
-      if (attempt === maxRetries) {
-        await getDB().prepare("UPDATE webhook_deliveries SET status = 'abandoned', response_body = ?, last_error = ? WHERE id = ?").bind(errorMessage, errorMessage, deliveryId).run();
-        await getDB().prepare("UPDATE webhook_subscriptions SET failure_count = failure_count + 1, last_failure_at = ? WHERE id = (SELECT subscription_id FROM webhook_deliveries WHERE id = ?)").bind(nowIso(), deliveryId).run();
-      } else {
-        await getDB().prepare("UPDATE webhook_deliveries SET status = 'retrying', response_body = ?, last_error = ?, attempt = ? WHERE id = ?").bind(errorMessage, errorMessage, attempt + 1, deliveryId).run();
-
-        // Wait before retry
-        const delay = Math.min(30_000, initialDelay * Math.pow(backoffMultiplier, attempt - 1));
-        await new Promise(resolve => setTimeout(resolve, delay));
-      }
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Internal: Event Emission (called by other modules)
-// ---------------------------------------------------------------------------
-
-export async function emitEvent(eventType: string, payload: Record<string, unknown>): Promise<void> {
-  // Get all active subscriptions for this event
-  const subscriptions = await getDB().prepare("SELECT id FROM webhook_subscriptions WHERE is_active = 1 AND json_extract(events_json, '$') LIKE ?").bind(`%${eventType}%`).all<{ id: string }>();
-
-  for (const sub of subscriptions.results || []) {
-    await deliverWebhook(sub.id, eventType, payload);
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Register Routes
 // ---------------------------------------------------------------------------
 
@@ -490,9 +440,12 @@ export function registerApiIntegrationsRoutes(app: any): void {
   // Webhooks
   app.post("/api/integrations/webhooks", handleCreateWebhookSubscription);
   app.get("/api/integrations/webhooks", handleGetWebhookSubscriptions);
+  app.post("/api/integrations/webhooks/:subscriptionId/test", handleTestWebhookSubscription);
+  app.post("/api/integrations/webhooks/:subscriptionId/rotate-secret", handleRotateWebhookSecret);
   app.put("/api/integrations/webhooks/:subscriptionId", handleUpdateWebhookSubscription);
   app.delete("/api/integrations/webhooks/:subscriptionId", handleDeleteWebhookSubscription);
   app.get("/api/integrations/webhooks/deliveries", handleGetWebhookDeliveries);
+  app.post("/api/integrations/webhooks/deliveries/:deliveryId/retry", handleRetryWebhookDelivery);
 
   // Event Types
   app.get("/api/integrations/events", handleGetEventTypes);

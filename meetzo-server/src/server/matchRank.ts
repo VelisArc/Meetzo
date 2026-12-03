@@ -60,6 +60,10 @@ const BOOST_MULTIPLIER = 1.8;
 /** Boosted profiles get reserved slots inside the first N results. */
 const BOOST_SLOT_WINDOW = 6;
 const BOOST_MAX_SLOTS = 3;
+/** One paid Spotlight placement is reserved in the first ten unpinned cards. */
+const SPOTLIGHT_SLOT_WINDOW = 10;
+const SPOTLIGHT_MAX_SLOTS = 1;
+const SPOTLIGHT_MULTIPLIER = 1.35;
 /** Liked-me profiles are pinned; the multiplier only breaks ties inside the pin. */
 const LIKED_ME_MULTIPLIER = 2.5;
 const SUPER_LIKED_ME_MULTIPLIER = 3.5;
@@ -102,6 +106,8 @@ export interface ViewerProfile {
   kids: string;
   politics: string;
   religion: string;
+  /** Published prompt answers are an optional cold-start fit signal. */
+  profileAnswers?: Array<{ promptId: string; answer: string; weight?: number }>;
 }
 
 export interface RankCandidate {
@@ -133,6 +139,7 @@ export interface RankedCandidate {
   mutual: number;
   pinned: "liked-me" | "super-liked-me" | null;
   boosted: boolean;
+  spotlighted?: boolean;
 }
 
 // -------------------------------------------------------------------------
@@ -191,6 +198,40 @@ const jaccard = (a: string[], b: string[]): number => {
   let shared = 0;
   for (const item of setA) if (setB.has(item)) shared++;
   return union.size ? shared / union.size : 0;
+};
+
+const PROMPT_STOP_WORDS = new Set([
+  "about", "after", "again", "also", "and", "are", "because", "been", "but", "can",
+  "could", "did", "does", "for", "from", "have", "her", "here", "his", "how", "into",
+  "just", "like", "more", "most", "not", "our", "out", "over", "she", "some", "than",
+  "that", "the", "their", "them", "then", "there", "they", "this", "those", "through",
+  "too", "very", "was", "were", "what", "when", "where", "which", "who", "with", "would",
+  "you", "your",
+]);
+
+/**
+ * Compares answers only when both members answered the same prompt. Token
+ * overlap is a small, explainable fit hint; it is deliberately not presented
+ * as AI or as a personality diagnosis, and missing answers stay neutral.
+ */
+const promptAnswerAlignment = (viewer: ViewerProfile, target: Record<string, unknown>): number => {
+  const own = viewer.profileAnswers || [];
+  const theirs = Array.isArray(target._profile_prompt_answers)
+    ? target._profile_prompt_answers as Array<{ promptId?: unknown; answer?: unknown; weight?: unknown }>
+    : [];
+  if (!own.length || !theirs.length) return 0.5;
+  const byPrompt = new Map(theirs.map((answer) => [String(answer.promptId || ""), answer]));
+  const common = own.flatMap((answer) => {
+    const other = byPrompt.get(answer.promptId);
+    if (!other || typeof other.answer !== "string") return [];
+    const tokens = (value: string) => [...new Set(value.normalize("NFKC").toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])]
+      .filter((token) => !PROMPT_STOP_WORDS.has(token));
+    return [{ a: tokens(answer.answer), b: tokens(other.answer), weight: Math.max(1, Math.min(10, Number(answer.weight || other.weight || 5))) }];
+  });
+  if (!common.length) return 0.5;
+  const totalWeight = common.reduce((sum, item) => sum + item.weight, 0);
+  const overlap = common.reduce((sum, item) => sum + item.weight * jaccard(item.a, item.b), 0) / totalWeight;
+  return 0.35 + overlap * 0.65;
 };
 
 const LIFESTYLE_FIELDS = [
@@ -331,6 +372,7 @@ function probabilityViewerLikesTarget(
     [0.8, completenessOfRow(target)],
     [0.7, jaccard(viewer.interests, parseArray(target.interests))],
     [0.5, (lifestyleAlignment(viewer, target) + 1) / 2],
+    [0.45, promptAnswerAlignment(viewer, target)],
     [0.4, str(target.verified) === "verified" ? 1 : 0],
     [0.9, recency(str(target.last_seen_at), nowMs)],
     [0.5, newness(str(target.created_at), nowMs)],
@@ -362,6 +404,7 @@ function probabilityViewerLikesTarget(
  */
 function probabilityTargetLikesViewer(
   viewer: ViewerProfile,
+  target: Record<string, unknown>,
   viewerStats: ProfileStats | null,
   viewerBand: number,
   targetStats: ProfileStats | null,
@@ -373,6 +416,7 @@ function probabilityTargetLikesViewer(
     [1.4, clamp01(targetStats?.likeRate ?? 0.5)],
     [1.2, clamp01(viewerStats?.desirability ?? 0.5)],
     [0.8, completenessOfViewer(viewer)],
+    [0.3, promptAnswerAlignment(viewer, target)],
     [0.6, recency(str(targetStats?.lastActivityAt ?? ""), nowMs)],
     [0.8, clamp01(targetStats?.retentionRate ?? 0.5)],
     [-1.6, bandGap],
@@ -541,21 +585,23 @@ export function rankCandidates(input: RankInput): RankedCandidate[] {
   const scored = input.candidates.map((candidate) => {
     const { row: target, stats } = candidate;
     const pViewerLikes = probabilityViewerLikesTarget(viewer, viewerBand, target, stats, nowMs);
-    const pTargetLikes = probabilityTargetLikesViewer(viewer, viewerStats, viewerBand, stats, nowMs);
+    const pTargetLikes = probabilityTargetLikesViewer(viewer, target, viewerStats, viewerBand, stats, nowMs);
     const mutual = clamp01(pViewerLikes * pTargetLikes);
 
     const uid = String(target.uid ?? "");
     const boosted = boostIsActive(target, nowMs);
+    const spotlighted = Number(target.spotlight_active ?? target._spotlighted) === 1 || target.spotlight_active === true || target._spotlighted === true;
     const pinned: RankedCandidate["pinned"] = input.superLikedMe.has(uid)
       ? "super-liked-me"
       : input.likedMe.has(uid) ? "liked-me" : null;
 
     let score = mutual;
     if (boosted) score *= BOOST_MULTIPLIER;
+    if (spotlighted) score *= SPOTLIGHT_MULTIPLIER;
     if (pinned === "liked-me") score *= LIKED_ME_MULTIPLIER;
     if (pinned === "super-liked-me") score *= SUPER_LIKED_ME_MULTIPLIER;
 
-    return { uid, row: target, mutual, score, pinned, boosted };
+    return { uid, row: target, mutual, score, pinned, boosted, spotlighted };
   });
 
   // Baseline = the ordering the deck had before this existed, normalised by
@@ -589,19 +635,27 @@ export function rankCandidates(input: RankInput): RankedCandidate[] {
   // an opinion no swipe has ever supported.
   const diversified = alpha > 0 ? diversifyRanked(rest) : rest;
 
-  // Boosted profiles then get reserved slots inside the first six, taken in
-  // rank order so the multiplier still decides which boost wins.
-  const boostedPool = diversified.filter((c) => c.boosted).slice(0, BOOST_MAX_SLOTS);
+  // A Spotlight gets one disclosed placement, then profile boosts use their
+  // existing three reserved placements. A member cannot buy multiple cards in
+  // one deck from a single paid window.
+  const spotlightPool = diversified.filter((c) => c.spotlighted).slice(0, SPOTLIGHT_MAX_SLOTS);
+  const spotlightUids = new Set(spotlightPool.map((c) => c.uid));
+  const boostedPool = diversified.filter((c) => c.boosted && !spotlightUids.has(c.uid)).slice(0, BOOST_MAX_SLOTS);
   const boostedUids = new Set(boostedPool.map((c) => c.uid));
-  const ordinary = diversified.filter((c) => !boostedUids.has(c.uid));
+  const ordinary = diversified.filter((c) => !boostedUids.has(c.uid) && !spotlightUids.has(c.uid));
 
   const out: RankedCandidate[] = [...pinnedList];
+  let spotlightIndex = 0;
   let boostIndex = 0;
   let ordinaryIndex = 0;
-  while (boostIndex < boostedPool.length || ordinaryIndex < ordinary.length) {
-    const slotIsReserved = out.length < BOOST_SLOT_WINDOW && boostIndex < boostedPool.length;
-    if (slotIsReserved) out.push(boostedPool[boostIndex++]);
-    else out.push(ordinary[ordinaryIndex++] ?? boostedPool[boostIndex++]);
+  while (spotlightIndex < spotlightPool.length || boostIndex < boostedPool.length || ordinaryIndex < ordinary.length) {
+    const spotlightSlot = out.length < SPOTLIGHT_SLOT_WINDOW && spotlightIndex < spotlightPool.length;
+    const boostSlot = out.length < BOOST_SLOT_WINDOW && boostIndex < boostedPool.length;
+    if (spotlightSlot) out.push(spotlightPool[spotlightIndex++]);
+    else if (boostSlot) out.push(boostedPool[boostIndex++]);
+    else if (ordinaryIndex < ordinary.length) out.push(ordinary[ordinaryIndex++]);
+    else if (boostIndex < boostedPool.length) out.push(boostedPool[boostIndex++]);
+    else out.push(spotlightPool[spotlightIndex++]);
   }
 
   return out;

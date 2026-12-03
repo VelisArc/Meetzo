@@ -44,7 +44,7 @@ export default function NotFound() {
           <div className="flex flex-wrap justify-center gap-3">
             {[
               { label: "Discover", href: "/" },
-              { label: "Matches", href: "/matches" },
+              { label: "Moments", href: "/moments" },
               { label: "Premium", href: "/premium" },
               { label: "Profile", href: "/profile" },
             ].map((link) => (

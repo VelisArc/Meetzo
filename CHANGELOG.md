@@ -2,6 +2,19 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.32.1 — 2026-12-03 · Relationship depth, discovery economics and webhooks
+
+- Add prompted profile answers: a server-curated bank of 23 questions across six categories, three published answers per member, and a public read of any member's answers folded into /api/profile and /api/discover through one batched loader rather than a query per card. Answers live in their own tables and are written through PUT /api/profile/prompts, so a profile save cannot resurrect an answer the member removed, and a flag queue plus admin moderation routes share the same review path as every other piece of member content.
+- Add curated conversation starters (/api/relationship/icebreakers) that are ordered by measured reply rate rather than editorial taste, scoped to the interests two matches share and gated by how far that conversation has actually gone. The chat composer on web and mobile picks one in a tap; every use is logged, because that is the only signal that can later tell an opener that worked from one that did not.
+- Add private photo albums with consent: members keep albums locked until the *owner* approves a specific match, grants expire automatically, either side may end access, every unlock and refusal lands in an append-only audit trail, and album photos are served as authorised blob URLs rather than public object keys.
+- Add Spotlight, a paid time-boxed lift in the discovery deck that is measurable: one active window per member, reserved deck slots, per-session impressions and profile opens, a prorated early-cancellation refund, and an admin economics view reporting tap rate.
+- Close windows nobody was watching: the ecosystem worker now sweeps expired spotlight sessions and expired album grants every 30 seconds, so a discounted spotlight stops counting and an expired grant stops granting even while the member's phone is off.
+- Localise the whole surface across all 20 supported locales for both clients, add the /relationship route with its bare-URL redirects, and keep the mobile pinned-match read from being a storage key nothing writes.
+- Add database-backed coverage for the three-answer ceiling, owner-only album consent with immediate revoke, and Spotlight expiry with the prorated refund.
+- Turn webhook subscriptions into a user-scoped event platform with profile, mutual-match and chat lifecycle events; chat payloads never include message content.
+- Queue deliveries durably outside request handling, retry with leased worker claims and bounded backoff, support signed timestamps and delivery deduplication, and add test, secret rotation and dead-letter replay controls.
+- Add public event schemas, per-account subscription limits, bounded delivery history, export/deletion coverage and webhook integration documentation.
+
 ## 2.32.0 — 2026-11-26
 
 - Compact the notifications header, tabs and filters on web and mobile; move mark-all-read and refresh into the small header action row and show unread count beside Inbox.

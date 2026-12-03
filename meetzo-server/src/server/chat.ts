@@ -6,6 +6,7 @@ import { verifyGoogleIdToken } from "../firebase/firebaseAdmin.js";
 import { verifyAccessToken } from "./jwt.js";
 import { nowIso } from "../shared/common.js";
 import { recordGamificationActivity } from "./gamification.js";
+import { emitWebhookEvent } from "./webhookDeliveries.js";
 
 // ---------------------------------------------------------------------------
 // Chat server - ports the Durable Objects logic to Node.js
@@ -310,6 +311,12 @@ export async function deliverScheduledMessage(input: {
     const persisted = await persistNewMessage(matchId, message);
     if (persisted === "failed") return "retry";
     if (persisted === "conflict") return "rejected";
+    const eventTimestamp = persisted === "inserted"
+      ? timestamp
+      : (await getDB().prepare("SELECT timestamp FROM messages WHERE id = ?").bind(messageId).first<{ timestamp: string }>())?.timestamp || timestamp;
+    await emitWebhookEvent("chat.message.created", { id: messageId, matchId, senderUid, timestamp: eventTimestamp },
+      [senderUid, recipientUid], `chat.message.created:${messageId}`)
+      .catch((error) => console.warn("chat webhook could not be queued:", error instanceof Error ? error.name : "unknown"));
     if (persisted === "inserted") {
       const messages = await loadConversation(matchId);
       if (!messages.some((row) => row.id === messageId)) messages.push(message);
@@ -1075,6 +1082,12 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
         send(socketId, "message_error", { messageId: id, matchId, error: "id_conflict" });
         return;
       }
+      const eventTimestamp = persisted === "inserted"
+        ? timestamp
+        : (await getDB().prepare("SELECT timestamp FROM messages WHERE id = ?").bind(id).first<{ timestamp: string }>())?.timestamp || timestamp;
+      await emitWebhookEvent("chat.message.created", { id, matchId, senderUid: uid, timestamp: eventTimestamp },
+        [uid, targetUid], `chat.message.created:${id}`)
+        .catch((error) => console.warn("chat webhook could not be queued:", error instanceof Error ? error.name : "unknown"));
       if (persisted === "duplicate") {
         // The original send may have committed immediately before a socket
         // drop. Acknowledge its retry; history reconciliation supplies the row.

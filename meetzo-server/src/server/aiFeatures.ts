@@ -191,6 +191,7 @@ export interface ConversationStarterRequest {
   matchId: string;
   count?: number;
   types?: Array<'question' | 'compliment' | 'shared_interest' | 'playful' | 'deep' | 'situational'>;
+  excludeStarterIds?: string[];
 }
 
 export async function handleGenerateConversationStarters(c: Ctx): Promise<Response> {
@@ -231,10 +232,96 @@ export async function handleGenerateConversationStarters(c: Ctx): Promise<Respon
 
   if (!myProfile || !partnerProfile) return err("Profile not found", 404);
 
-  // Generate contextual starters
-  const starters = generateContextualStarters(myProfile, partnerProfile, types, count);
+  // Use member-authored profile prompts as the strongest signal. The content
+  // is already public on a match's profile and is treated as plain text only.
+  const [myAnswers, partnerAnswers] = await Promise.all([
+    getDB().prepare(`SELECT a.prompt_id, p.prompt_text, p.category, a.answer_text
+                     FROM profile_prompt_answers a
+                     JOIN profile_prompts p ON p.id = a.prompt_id
+                     WHERE a.uid = ? AND a.status = 'published' AND p.active = 1
+                     ORDER BY a.display_order, a.updated_at DESC LIMIT 3`).bind(auth.uid).all<PromptAnswerRow>().catch(() => ({ results: [] })),
+    getDB().prepare(`SELECT a.prompt_id, p.prompt_text, p.category, a.answer_text
+                     FROM profile_prompt_answers a
+                     JOIN profile_prompts p ON p.id = a.prompt_id
+                     WHERE a.uid = ? AND a.status = 'published' AND p.active = 1
+                     ORDER BY a.display_order, a.updated_at DESC LIMIT 3`).bind(partnerUid).all<PromptAnswerRow>().catch(() => ({ results: [] })),
+  ]);
+  const promptStarters = generatePromptAnswerStarters(
+    myAnswers.results || [], partnerAnswers.results || [], types,
+  );
 
-  const modelVersion = "meetzo-contextual-templates-v1";
+  // The seeded library is intentionally a template catalogue rather than an
+  // LLM dependency: recommendations remain available during provider/network
+  // outages, and member feedback can suppress openers they disliked.
+  const intimacy = await getDB().prepare("SELECT COUNT(*) AS count FROM messages WHERE match_id = ?")
+    .bind(matchId).first<{ count: number }>().then((row) => Math.min(3, Math.floor(Number(row?.count || 0) / 5))).catch(() => 0);
+  const categoryByType: Record<string, string[]> = {
+    shared_interest: ["shared"], question: ["curious"], playful: ["light"],
+    compliment: ["direct"], deep: ["deep"], situational: ["shared"],
+  };
+  const categories = [...new Set(types.flatMap((type) => categoryByType[type] || []))];
+  const excludedStarterIds = Array.isArray(body.excludeStarterIds)
+    ? body.excludeStarterIds.filter((id): id is string => typeof id === "string" && id.length <= 80).slice(0, 20)
+    : [];
+  const excludedTexts = new Set<string>();
+  const excludedIcebreakerIds = new Set<string>();
+  if (excludedStarterIds.length) {
+    // The client sends suggestion IDs from the previous response. Resolve them
+    // only inside this member's match so a caller cannot suppress another
+    // member's suggestions or turn this into a cross-match lookup.
+    const previous = await getDB().prepare(`
+      SELECT starter_text, context_json
+      FROM ai_conversation_starters
+      WHERE id IN (${excludedStarterIds.map(() => "?").join(",")})
+        AND match_id = ? AND sender_uid = ?
+    `).bind(...excludedStarterIds, matchId, auth.uid).all<{ starter_text: string; context_json: string }>();
+    for (const row of previous.results || []) {
+      excludedTexts.add(row.starter_text.trim());
+      try {
+        const context = JSON.parse(row.context_json) as Record<string, unknown>;
+        if (context.source === "icebreaker_library" && typeof context.icebreakerId === "string") {
+          excludedIcebreakerIds.add(context.icebreakerId);
+        }
+      } catch {
+        // A malformed historical context only disables text de-duplication.
+      }
+    }
+  }
+  const freshPromptStarters = promptStarters.filter((starter) => !excludedTexts.has(starter.text.trim()));
+  const libraryStarters = categories.length
+    ? await getDB().prepare(`
+        SELECT i.id, i.category, i.vibe, i.template_text, i.needs_context, i.weight
+        FROM icebreakers i
+        WHERE i.active = 1 AND i.category IN (${categories.map(() => "?").join(",")})
+          AND i.min_intimacy <= ?
+          AND NOT EXISTS (
+            SELECT 1 FROM icebreaker_feedback f
+            WHERE f.uid = ? AND f.icebreaker_id = i.id AND f.verdict = 'bad'
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM icebreaker_uses u
+            WHERE u.uid = ? AND u.icebreaker_id = i.id
+              AND datetime(u.created_at) >= datetime('now', '-7 days')
+          )
+      `).bind(...categories, intimacy, auth.uid, auth.uid).all<IcebreakerRow>().catch(() => ({ results: [] }))
+    : { results: [] };
+  const seededStarters = weightedStarters(
+    (libraryStarters.results || []).filter((row) => !excludedIcebreakerIds.has(row.id)),
+    count,
+    new Set(),
+    partnerProfile,
+  ).filter((starter) => !excludedTexts.has(starter.text.trim()));
+
+  const baseStarters = generateContextualStarters(
+    myProfile, partnerProfile, types, Math.max(0, count - freshPromptStarters.length - seededStarters.length),
+  ).filter((starter) => !excludedTexts.has(starter.text.trim()));
+  const starters = [
+    ...freshPromptStarters,
+    ...seededStarters,
+    ...baseStarters,
+  ].slice(0, count);
+
+  const modelVersion = "meetzo-relationship-depth-v2";
   const createdAt = nowIso();
   const results = [];
 
@@ -249,6 +336,119 @@ export async function handleGenerateConversationStarters(c: Ctx): Promise<Respon
   }
 
   return json({ starters: results });
+}
+
+interface PromptAnswerRow {
+  prompt_id: string;
+  prompt_text: string;
+  category: string;
+  answer_text: string;
+}
+
+interface IcebreakerRow {
+  id: string;
+  category: string;
+  vibe: string;
+  template_text: string;
+  needs_context: number;
+  weight: number;
+}
+
+type Starter = { text: string; type: string; context: Record<string, unknown>; confidence: number };
+
+function generatePromptAnswerStarters(
+  ownAnswers: PromptAnswerRow[], partnerAnswers: PromptAnswerRow[], types: string[],
+): Starter[] {
+  if (!types.includes("question") && !types.includes("shared_interest") && !types.includes("deep")) return [];
+  const ownByPrompt = new Set(ownAnswers.map((answer) => answer.prompt_id));
+  const starters: Starter[] = [];
+  for (const answer of partnerAnswers) {
+    const prompt = answer.prompt_text.trim().slice(0, 120);
+    const text = ownByPrompt.has(answer.prompt_id)
+      ? `We both answered “${prompt}” — what part of your answer feels most important to you?`
+      : `Your answer to “${prompt}” caught my attention — what is the story behind it?`;
+    starters.push({
+      text: text.slice(0, 300),
+      type: ownByPrompt.has(answer.prompt_id) ? "shared_interest" : "question",
+      context: { source: "profile_prompt", promptId: answer.prompt_id },
+      confidence: ownByPrompt.has(answer.prompt_id) ? 0.96 : 0.93,
+    });
+  }
+  return starters.slice(0, 2);
+}
+
+function weightedStarters(
+  rows: IcebreakerRow[], count: number, excludedIds: Set<string>, partnerProfile: Record<string, unknown>,
+): Starter[] {
+  const available = rows.filter((row) => !excludedIds.has(row.id));
+  const selected: Starter[] = [];
+  while (available.length && selected.length < Math.min(count, 3)) {
+    const total = available.reduce((sum, row) => sum + Math.max(1, Number(row.weight) || 1), 0);
+    let needle = Math.random() * total;
+    let index = available.findIndex((row) => (needle -= Math.max(1, Number(row.weight) || 1)) < 0);
+    if (index < 0) index = 0;
+    const [row] = available.splice(index, 1);
+    const type = row.category === "shared" ? "shared_interest"
+      : row.category === "curious" ? "question"
+        : row.category === "light" ? "playful"
+          : row.category === "direct" ? "compliment" : "deep";
+    const partnerInterests = parseStringArray(partnerProfile.interests);
+    const text = row.needs_context && partnerInterests.length
+      ? row.template_text.replace(/^Your interests caught my eye/i, `Your interest in ${partnerInterests[0]} caught my eye`)
+      : row.template_text;
+    selected.push({
+      text: text.trim().slice(0, 300),
+      type,
+      context: { source: "icebreaker_library", icebreakerId: row.id, category: row.category, vibe: row.vibe },
+      confidence: Math.min(0.99, Math.max(0.5, (Number(row.weight) || 5) / 10)),
+    });
+    excludedIds.add(row.id);
+  }
+  return selected;
+}
+
+/** Record an opener choice once; retries cannot inflate usage metrics. */
+export async function handleUseConversationStarter(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const body = await c.req.json().catch(() => ({})) as { matchId?: unknown; starterId?: unknown };
+  if (typeof body.matchId !== "string" || body.matchId.length > 120 || typeof body.starterId !== "string" || body.starterId.length > 80) {
+    return err("matchId and starterId are required", 400);
+  }
+  const db = getDB();
+  const starter = await db.prepare(`
+    SELECT s.id, s.context_json
+    FROM ai_conversation_starters s
+    JOIN matches m ON m.id = s.match_id
+    WHERE s.id = ? AND s.match_id = ? AND s.sender_uid = ?
+      AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END) WHERE value = ?)
+  `).bind(body.starterId, body.matchId, auth.uid, auth.uid).first<{ id: string; context_json: string }>();
+  if (!starter) return err("Suggested opener not found", 404);
+  const blocked = await db.prepare(
+    "SELECT 1 FROM matches m JOIN json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END) p ON 1=1 JOIN blocks b ON ((b.blocker_uid = ? AND b.blocked_uid = p.value) OR (b.blocker_uid = p.value AND b.blocked_uid = ?)) WHERE m.id = ? LIMIT 1",
+  ).bind(auth.uid, auth.uid, body.matchId).first();
+  if (blocked) return err("Conversation unavailable", 404);
+
+  const updated = await db.prepare(`UPDATE ai_conversation_starters
+                                    SET used_at = COALESCE(used_at, ?)
+                                    WHERE id = ? AND sender_uid = ? AND match_id = ? AND used_at IS NULL`)
+    .bind(nowIso(), starter.id, auth.uid, body.matchId).run();
+  if (Number(updated.meta?.changes || 0) > 0) {
+    try {
+      const context = JSON.parse(starter.context_json) as Record<string, unknown>;
+      const icebreakerId = context.source === "icebreaker_library" && typeof context.icebreakerId === "string"
+        ? context.icebreakerId : null;
+      if (icebreakerId) {
+        await db.prepare(`INSERT INTO icebreaker_uses (uid, icebreaker_id, match_id, created_at)
+                          VALUES (?, ?, ?, ?)`)
+          .bind(auth.uid, icebreakerId, body.matchId, nowIso()).run();
+      }
+    } catch {
+      // The durable starter choice remains recorded even if an older database
+      // is still rolling out the optional library telemetry tables.
+    }
+  }
+  return json({ ok: true });
 }
 
 function generateContextualStarters(
@@ -613,6 +813,7 @@ export async function handleUpdateNotificationPreferences(c: Ctx): Promise<Respo
 export function registerAIFeaturesRoutes(app: any): void {
   app.post("/api/ai/analyze-profile", handleAnalyzeProfile);
   app.post("/api/ai/conversation-starters", handleGenerateConversationStarters);
+  app.post("/api/ai/conversation-starters/use", handleUseConversationStarter);
   app.get("/api/ai/compatibility", handleGetCompatibility);
   app.post("/api/ai/moderate", handleModerateContent);
   app.get("/api/ai/notification-preferences", handleGetNotificationPreferences);

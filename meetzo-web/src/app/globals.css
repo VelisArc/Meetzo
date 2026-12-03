@@ -611,3 +611,17 @@ html .admin-ui {
   background: #808080;
   background-clip: content-box;
 }
+
+@keyframes moment-progress-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+.moment-progress {
+  width: 100%;
+  animation: moment-progress-fill 7s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moment-progress { animation: none !important; }
+}

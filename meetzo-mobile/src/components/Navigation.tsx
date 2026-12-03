@@ -4,13 +4,13 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useAppStore } from "@/lib/store";
-import { Flame, Activity, Heart, MessageCircle, User } from "lucide-react";
+import { Flame, Activity, Camera, MessageCircle, User } from "lucide-react";
 import SettingsSheet from "@/components/SettingsSheet";
 
 const navItems = [
   { href: "/" as const, icon: Flame, labelKey: "discover" },
   { href: "/activity" as const, icon: Activity, labelKey: "activity" },
-  { href: "/matches" as const, icon: Heart, labelKey: "matches" },
+  { href: "/moments" as const, icon: Camera, labelKey: "moments" },
   { href: "/chat" as const, icon: MessageCircle, labelKey: "chat" },
   { href: "/profile" as const, icon: User, labelKey: "profile" },
 ];
@@ -97,7 +97,7 @@ function NavigationInner() {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             const Icon = item.icon;
             const label = t(item.labelKey);
-            const hasBadge = (item.href === "/chat" || item.href === "/matches") && unreadMatchesCount > 0;
+            const hasBadge = item.href === "/chat" && unreadMatchesCount > 0;
 
             return (
               <Link

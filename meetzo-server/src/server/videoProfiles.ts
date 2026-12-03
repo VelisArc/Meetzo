@@ -4,6 +4,7 @@
 import type { Context } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { createNotification } from "./notifications.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
@@ -36,7 +37,10 @@ async function canViewStory(uid: string, story: StoryAccessRecord): Promise<bool
   return false;
 }
 
-async function findSharedMatchId(uid: string, otherUid: string): Promise<string | null> {
+/** The match id shared by two members, or null. Reads like a relationship guard
+ *  and is reused by every module that must refuse a stranger — stories, live
+ *  rooms, private albums and the icebreaker shelf all ask the same question. */
+export async function findSharedMatchId(uid: string, otherUid: string): Promise<string | null> {
   const match = await getDB().prepare(`
     SELECT viewer.match_id
     FROM match_participants AS viewer
@@ -345,8 +349,32 @@ export async function handleReplyToStory(c: Ctx): Promise<Response> {
   // Increment reply count
   await getDB().prepare("UPDATE stories SET reply_count = reply_count + 1 WHERE id = ?").bind(storyId).run();
 
-  // If no match exists, this could create a match request or send a notification
-  // For now, just return the reply
+  // Keep story replies visible in the durable inbox even when the owner is
+  // offline. The notification stays in-app so reply text is not exposed in a
+  // lock-screen push preview.
+  void (async () => {
+    const sender = await getDB().prepare("SELECT full_name FROM profiles WHERE uid = ?")
+      .bind(auth.uid)
+      .first<{ full_name: string | null }>();
+    const senderName = sender?.full_name?.trim() || "Someone";
+    await createNotification({
+      uid: story.uid,
+      category: "social",
+      kind: "story_reply",
+      title: senderName + " replied to your story",
+      body: "Open Moments to see the reply.",
+      url: "/moments",
+      actorUid: auth.uid,
+      entityType: "story",
+      entityId: storyId,
+      dedupeKey: "story_reply:" + id,
+      expiresAt: story.expires_at,
+      push: false,
+    });
+  })().catch((error) => {
+    const code = error instanceof Error ? error.name : "unknown";
+    console.warn("[story_reply_notification_failed]", { code });
+  });
 
   return json({ reply: { id, storyId, messageText, messageType, matchId, createdAt } });
 }

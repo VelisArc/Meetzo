@@ -1,127 +1,123 @@
 "use client";
 
-import { useState, useEffect, Suspense, useCallback, useRef } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { MessageCircle, Sparkles } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { useAppStore } from "@/lib/store";
-import { getProfile, markMessagesRead } from "@/lib/database";
-import { formatMessagePreview } from "@/lib/messagePreview";
-import { getChatSocket } from "@/lib/socket";
-import { isRecentlySeen } from "@/lib/lastSeen";
 import ChatWindow from "@/components/ChatWindow";
-import ProfileImage from "@/components/ProfileImage";
 import { Loading } from "@/components/Loading";
-import { MessageCircle, Search, Crown, Sparkles, ShieldCheck } from "lucide-react";
+import MatchInbox from "@/components/MatchInbox";
+import { getProfile, markMessagesRead } from "@/lib/database";
+import { getChatSocket } from "@/lib/socket";
+import { useAppStore } from "@/lib/store";
 import type { UserProfile } from "@/types";
-
-function formatMessageTime(isoString: string | null | undefined, labels: { justNow: string; yesterday: string }): string {
-  if (!isoString) return "";
-  try {
-    const d = new Date(isoString);
-    if (isNaN(d.getTime())) return "";
-    const now = new Date();
-    const diffMs = now.getTime() - d.getTime();
-    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-    if (diffMs < 60 * 1000) {
-      return labels.justNow;
-    }
-    if (d.toDateString() === now.toDateString()) {
-      return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    }
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    if (d.toDateString() === yesterday.toDateString()) {
-      return labels.yesterday;
-    }
-    if (diffDays < 7) {
-      return d.toLocaleDateString([], { weekday: "short" });
-    }
-    return d.toLocaleDateString([], { month: "short", day: "numeric" });
-  } catch {
-    return "";
-  }
-}
 
 function ChatContent() {
   const t = useTranslations("chat");
-  const tc = useTranslations("common");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
-  const { matches, setActiveMatch, addMessage, messages } = useAppStore();
+  const { matches, setActiveMatch, addMessage } = useAppStore();
+  const currentUid = user?.uid;
   const [partnerProfiles, setPartnerProfiles] = useState<Map<string, UserProfile>>(new Map());
   const [onlineMap, setOnlineMap] = useState<Record<string, boolean>>({});
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(searchParams.get("match"));
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
   const [typingMatchIds, setTypingMatchIds] = useState<Record<string, boolean>>({});
   const typingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const profileRequestRef = useRef(0);
+
+  // Message activity updates match rows frequently. Fetch profiles only when
+  // the actual participant set changes, and share the result with inbox + chat.
+  const partnerUidsKey = useMemo(() => {
+    if (!currentUid) return "";
+    return Array.from(new Set(
+      matches
+        .filter((match) => !match.hiddenBy?.includes(currentUid))
+        .map((match) => match.users.find((uid) => uid !== currentUid))
+        .filter((uid): uid is string => Boolean(uid)),
+    )).sort().join(",");
+  }, [matches, currentUid]);
 
   const loadPartnerProfiles = useCallback(async (showLoading = false) => {
-    if (!user || matches.length === 0) { setLoading(false); return; }
+    const requestId = ++profileRequestRef.current;
+    if (!currentUid || !partnerUidsKey) {
+      setPartnerProfiles(new Map());
+      setLoading(false);
+      return;
+    }
     if (showLoading) setLoading(true);
-    const partnerUids = Array.from(
-      new Set(
-        matches
-          .map((m) => m.users.find((uid) => uid !== user.uid))
-          .filter((uid): uid is string => Boolean(uid))
-      )
+    const partnerUids = partnerUidsKey.split(",");
+    const profiles = await Promise.all(
+      partnerUids.map((uid) => getProfile(uid, true).catch(() => null)),
     );
-    const profiles = await Promise.all(partnerUids.map((uid) => getProfile(uid, true)));
+    if (requestId !== profileRequestRef.current) return;
     const map = new Map<string, UserProfile>();
     partnerUids.forEach((uid, index) => {
-      const p = profiles[index];
-      if (p) map.set(uid, p);
+      const profile = profiles[index];
+      if (profile) map.set(uid, profile);
     });
     setPartnerProfiles(map);
     setLoading(false);
-  }, [user, matches]);
+  }, [currentUid, partnerUidsKey]);
 
-  useEffect(() => { if (!authLoading && !user) router.push("/auth"); }, [authLoading, user, router]);
-  useEffect(() => { loadPartnerProfiles(); }, [loadPartnerProfiles]);
-
-  // Keep last-seen times fresh in the conversation list (heartbeats land in
-  // profiles.last_seen_at; refresh is cheap and re-renders the online dots).
   useEffect(() => {
-    if (!user || matches.length === 0) return;
-    const interval = setInterval(() => { loadPartnerProfiles(); }, 60_000);
+    if (!authLoading && !user) router.push("/auth");
+  }, [authLoading, user, router]);
+
+  useEffect(() => {
+    void loadPartnerProfiles(true);
+    return () => { profileRequestRef.current += 1; };
+  }, [loadPartnerProfiles]);
+
+  // Keep heartbeat-based presence fresh without refetching on every message.
+  useEffect(() => {
+    if (!currentUid || !partnerUidsKey) return;
+    const interval = setInterval(() => { void loadPartnerProfiles(); }, 60_000);
     return () => clearInterval(interval);
-  }, [user, matches.length, loadPartnerProfiles]);
+  }, [currentUid, partnerUidsKey, loadPartnerProfiles]);
 
-  // Live online/offline for the conversation list, backed by the chat
-  // worker's socket connections (globally connected from AuthProvider).
+  // Live online/offline and typing state for every row in the merged inbox.
   useEffect(() => {
-    if (!user || matches.length === 0) return;
+    if (!currentUid || !partnerUidsKey) return;
     const socket = getChatSocket();
-    const partnerUids = matches
-      .map((m) => m.users.find((uid) => uid !== user.uid))
-      .filter((uid): uid is string => Boolean(uid));
-    if (partnerUids.length === 0) return;
+    const partnerUids = partnerUidsKey.split(",");
 
     const refresh = () => {
-      socket.checkPresence(partnerUids).then((online: Record<string, boolean>) => setOnlineMap((prev) => ({ ...prev, ...online }))).catch(() => {});
+      socket.checkPresence(partnerUids)
+        .then((online: Record<string, boolean>) => setOnlineMap((previous) => ({ ...previous, ...online })))
+        .catch(() => {});
     };
     const handleUpdate = (payload: unknown) => {
       const data = payload as { uid?: string; online?: boolean };
       if (typeof data?.uid !== "string" || typeof data.online !== "boolean") return;
-      setOnlineMap((prev) => ({ ...prev, [data.uid as string]: data.online as boolean }));
+      setOnlineMap((previous) => ({ ...previous, [data.uid as string]: data.online as boolean }));
     };
     const stopTyping = (matchId: string) => {
       if (typingTimersRef.current[matchId]) {
         clearTimeout(typingTimersRef.current[matchId]);
         delete typingTimersRef.current[matchId];
       }
-      setTypingMatchIds((prev) => { const next = { ...prev }; delete next[matchId]; return next; });
+      setTypingMatchIds((previous) => {
+        const next = { ...previous };
+        delete next[matchId];
+        return next;
+      });
     };
     const handleTyping = (payload: unknown) => {
-      const data = payload as { matchId?: string };
-      if (typeof data?.matchId !== "string" || !data.matchId) return;
-      setTypingMatchIds((prev) => ({ ...prev, [data.matchId as string]: true }));
-      if (typingTimersRef.current[data.matchId]) clearTimeout(typingTimersRef.current[data.matchId]);
-      typingTimersRef.current[data.matchId] = setTimeout(() => stopTyping(data.matchId as string), 5_000);
+      const data = payload as { matchId?: string; fromUid?: string };
+      if (typeof data?.matchId !== "string" || !data.matchId || data.fromUid === currentUid) return;
+      if (data.fromUid) {
+        const match = useAppStore.getState().matches.find((item) => item.id === data.matchId);
+        const partnerUid = match?.users.find((uid) => uid !== currentUid);
+        if (partnerUid !== data.fromUid) return;
+      }
+      const matchId = data.matchId;
+      setTypingMatchIds((previous) => ({ ...previous, [matchId]: true }));
+      if (typingTimersRef.current[matchId]) clearTimeout(typingTimersRef.current[matchId]);
+      typingTimersRef.current[matchId] = setTimeout(() => stopTyping(matchId), 5_000);
     };
     const handleStopTyping = (payload: unknown) => {
       const data = payload as { matchId?: string };
@@ -143,236 +139,123 @@ function ChatContent() {
       socket.off("partner_stop_typing", handleStopTyping);
       Object.values(typingTimersRef.current).forEach((timer) => clearTimeout(timer));
       typingTimersRef.current = {};
+      setTypingMatchIds({});
     };
-  }, [user, matches]);
+  }, [currentUid, partnerUidsKey]);
 
   useEffect(() => {
-    if (selectedMatchId && user) {
-      const match = useAppStore.getState().matches.find((m) => m.id === selectedMatchId) || null;
-      setActiveMatch(match);
-      // Immediately clear unread status for this match in store
-      useAppStore.setState((state) => ({
-        matches: state.matches.map((m) =>
-          m.id === selectedMatchId
-            ? { ...m, unreadBy: (m.unreadBy || []).filter((u) => u !== user.uid) }
-            : m
-        ),
-      }));
-      void markMessagesRead(selectedMatchId, user.uid);
+    if (selectedMatchId && currentUid) {
+      const match = useAppStore.getState().matches.find((item) => item.id === selectedMatchId) || null;
+      const isVisible = Boolean(match && !match.hiddenBy?.includes(currentUid));
+      setActiveMatch(isVisible ? match : null);
+
+      // Selecting an already-read row must not rewrite its state or issue a
+      // redundant mark-read request. Fresh matches without messages are not unread.
+      const hasUnread = Boolean(isVisible && match?.lastMessageAt && (
+        (match.unreadBy || []).includes(currentUid) || (match.unreadCount?.[currentUid] || 0) > 0
+      ));
+      if (match && hasUnread) {
+        useAppStore.setState((state) => ({
+          matches: state.matches.map((item) => {
+            if (item.id !== selectedMatchId) return item;
+            const itemUnread = Boolean(item.lastMessageAt) && (
+              (item.unreadBy || []).includes(currentUid) || (item.unreadCount?.[currentUid] || 0) > 0
+            );
+            if (!itemUnread) return item;
+            return {
+              ...item,
+              unreadBy: (item.unreadBy || []).filter((uid) => uid !== currentUid),
+              unreadCount: item.unreadCount ? { ...item.unreadCount, [currentUid]: 0 } : item.unreadCount,
+            };
+          }),
+        }));
+        void markMessagesRead(selectedMatchId, currentUid);
+      }
     } else {
       setActiveMatch(null);
     }
-  }, [selectedMatchId, user, setActiveMatch]);
+  }, [selectedMatchId, currentUid, setActiveMatch]);
 
-  // Leaving /chat must close the "currently reading" thread; otherwise the
-  // global listener keeps treating new messages there as read (no unread
-  // badge, no toast, no push) until a full reload.
-  useEffect(() => {
-    return () => setActiveMatch(null);
-  }, [setActiveMatch]);
+  // Leaving /chat must close the currently-read thread for global unread handling.
+  useEffect(() => () => setActiveMatch(null), [setActiveMatch]);
 
-  // Deep links via ?match= open directly.
   const deepLinkMatch = searchParams.get("match");
   useEffect(() => {
-    if (deepLinkMatch) {
-      setSelectedMatchId(deepLinkMatch);
-    }
+    if (deepLinkMatch) setSelectedMatchId(deepLinkMatch);
   }, [deepLinkMatch]);
 
+  // A deleted, hidden, or invalid deep-linked thread always returns to the inbox.
+  useEffect(() => {
+    if (authLoading || loading || !selectedMatchId || !currentUid) return;
+    const match = matches.find((item) => item.id === selectedMatchId);
+    if (!match || match.hiddenBy?.includes(currentUid)) setSelectedMatchId(null);
+  }, [authLoading, loading, selectedMatchId, currentUid, matches]);
+
+  const handleUnmatch = useCallback((matchId: string) => {
+    const state = useAppStore.getState();
+    state.setMatches(state.matches.filter((match) => match.id !== matchId));
+    setSelectedMatchId((selected) => selected === matchId ? null : selected);
+  }, []);
+
   if (authLoading || loading) {
-    return <div className="flex-1 flex items-center justify-center"><Loading label={t("loadingConversations")} size="lg" /></div>;
+    return <div className="flex flex-1 items-center justify-center"><Loading label={t("loadingConversations")} size="lg" /></div>;
   }
   if (!user) return null;
 
-  const currentMatch = selectedMatchId ? matches.find((m) => m.id === selectedMatchId) : null;
-  const currentPartnerUid = currentMatch?.users.find((uid) => uid !== user!.uid);
+  const currentMatch = selectedMatchId
+    ? matches.find((match) => match.id === selectedMatchId && !match.hiddenBy?.includes(user.uid)) || null
+    : null;
+  const currentPartnerUid = currentMatch?.users.find((uid) => uid !== user.uid);
   const currentPartnerProfile = currentPartnerUid ? partnerProfiles.get(currentPartnerUid) : null;
   const currentPartner = currentPartnerProfile
     ? currentPartnerProfile
     : currentPartnerUid
       ? { uid: currentPartnerUid, fullName: t("userUnavailable"), photos: [] } as unknown as UserProfile
       : null;
-  const isCurrentPartnerUnavailable = !!currentMatch && !!currentPartnerUid && !currentPartnerProfile;
-
-  // Conversations hidden by this user (delete-for-me) never show again.
-  const filteredMatches = matches.filter((match) => {
-    if (match.hiddenBy?.includes(user!.uid)) return false;
-    if (!searchQuery) return true;
-    const partnerUid = match.users.find((uid) => uid !== user!.uid);
-    const partner = partnerUid ? partnerProfiles.get(partnerUid) : null;
-    return partner?.fullName?.toLowerCase().includes(searchQuery.toLowerCase());
-  });
+  const isCurrentPartnerUnavailable = Boolean(currentMatch && currentPartnerUid && !currentPartnerProfile);
 
   return (
-    <div className="flex-1 min-h-0 relative">
-    <div className="absolute inset-0 flex overflow-hidden">
-      {/* Sidebar */}
-      <div className={`w-full shrink-0 bg-white border-r border-gray-100 md:w-80 lg:w-96 flex flex-col min-h-0 ${selectedMatchId ? "hidden md:flex" : "flex"}`}>
-        <div className="shrink-0 px-4 py-3 border-b border-gray-100">
-          <h2 className="text-lg font-bold text-gray-900 mb-2">{t("title")}</h2>
-          <div className="relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder={t("searchPlaceholder")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-gray-100 rounded-xl py-2 pl-9 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+    <div className="relative min-h-0 flex-1">
+      <div className="absolute inset-0 flex overflow-hidden">
+        <aside className={`h-full min-h-0 w-full min-w-0 shrink-0 overflow-hidden border-r border-gray-100 bg-surface md:flex md:w-80 lg:w-96 ${selectedMatchId ? "hidden" : "flex"}`}>
+          <MatchInbox
+            matches={matches}
+            partnerProfiles={partnerProfiles}
+            currentUid={user.uid}
+            selectedMatchId={selectedMatchId}
+            onlineMap={onlineMap}
+            typingMatchIds={typingMatchIds}
+            onSelectMatch={setSelectedMatchId}
+            onUnmatch={handleUnmatch}
+          />
+        </aside>
+
+        <div className={`h-full min-h-0 min-w-0 flex-1 flex-col ${selectedMatchId ? "flex" : "hidden md:flex"}`}>
+          {currentMatch && currentPartner ? (
+            <ChatWindow
+              key={currentMatch.id}
+              match={currentMatch}
+              currentUid={user.uid}
+              partner={currentPartner}
+              isUnavailable={isCurrentPartnerUnavailable}
+              onBack={() => setSelectedMatchId(null)}
+              onNewMessage={(message) => addMessage(currentMatch.id, message)}
             />
-          </div>
-        </div>
-        <div className="flex-1 overflow-y-auto min-h-0">
-          {filteredMatches.length === 0 ? (
-            <div className="flex flex-col items-center py-16 px-4 text-center">
-              <MessageCircle size={28} className="text-gray-300 mb-3" />
-              <p className="text-sm text-gray-400">{matches.length === 0 ? t("noConversations") : t("noResults")}</p>
-            </div>
           ) : (
-            filteredMatches.map((match) => {
-              const partnerUid = match.users.find((uid) => uid !== user!.uid);
-              const partner = partnerUid ? partnerProfiles.get(partnerUid) : null;
-              const isActive = match.id === selectedMatchId;
-              const hasUnread = (match.unreadBy || []).includes(user!.uid);
-              const isOnline = partnerUid
-                ? onlineMap[partnerUid] === true || isRecentlySeen(partner?.lastSeenAt)
-                : false;
-              const storedMsgs = messages.get(match.id) || [];
-              const calculatedUnread = storedMsgs.filter((m) => m.senderUid !== user!.uid && !m.read).length;
-              const unreadCount = calculatedUnread > 0 ? calculatedUnread : (hasUnread ? 1 : 0);
-
-              return (
-                <button
-                  key={match.id}
-                  onClick={() => setSelectedMatchId(match.id)}
-                  className={`w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-all duration-150 border-b border-gray-100/80 hover:bg-gray-50/80 active:bg-gray-100/70 ${
-                    isActive
-                      ? "bg-rose-50/50 border-l-4 border-l-rose-500 pl-3"
-                      : hasUnread
-                        ? "bg-rose-50/30 border-l-4 border-l-rose-400 pl-3"
-                        : ""
-                  }`}
-                >
-                  {/* Avatar with Online/Offline Indicator */}
-                  <div className="relative shrink-0">
-                    <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-white shadow-xs bg-gray-100 flex items-center justify-center">
-                      {partner?.photos[0] ? (
-                        <ProfileImage
-                          src={partner.photos[0]}
-                          alt={partner?.fullName || "User"}
-                          width={48}
-                          height={48}
-                          className="w-full h-full object-cover"
-                          fallbackText={partner?.fullName}
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-lg font-bold text-gray-400 bg-gradient-to-br from-gray-100 to-gray-200">
-                          {partner?.fullName?.[0] || "?"}
-                        </div>
-                      )}
-                    </div>
-                    {isOnline && (
-                      <span className="absolute bottom-0 right-0 flex h-3.5 w-3.5">
-                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-                        <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white" />
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Details */}
-                  <div className="min-w-0 flex-1">
-                    {/* Row 1: Name + Age + Badges on Left, Message Timestamp on Right */}
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className={`text-[15px] leading-tight truncate ${hasUnread ? "font-bold text-gray-900" : "font-semibold text-gray-800"}`}>
-                          {partner?.fullName || t("userUnavailable")}
-                        </span>
-                        {partner?.age && (
-                          <span className="text-[13px] font-medium text-gray-400 shrink-0">
-                            {partner.age}
-                          </span>
-                        )}
-                        {partner?.planTier && partner.planTier !== "free" && (
-                          <Crown size={12} className="text-amber-500 fill-amber-500 shrink-0" />
-                        )}
-                        {partner?.verified === "verified" && (
-                          <ShieldCheck size={13} className="text-blue-500 fill-blue-100 shrink-0" />
-                        )}
-                      </div>
-                      {match.lastMessageAt && (
-                        <span className={`text-[11px] font-medium shrink-0 tracking-tight ${hasUnread ? "text-rose-500 font-semibold" : "text-gray-400"}`}>
-                          {formatMessageTime(match.lastMessageAt, { justNow: tc("justNow"), yesterday: tc("yesterday") })}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Row 2: Message preview on Left, Unread badge on Right */}
-                    <div className="flex items-center justify-between gap-2">
-                      {typingMatchIds[match.id] ? (
-                        <p className="text-xs truncate text-primary font-medium flex items-center gap-1.5">
-                          <span className="flex gap-0.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "0ms" }} />
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "150ms" }} />
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-bounce" style={{ animationDelay: "300ms" }} />
-                          </span>
-                          {t("typing")}
-                        </p>
-                      ) : match.lastMessage ? (
-                        <p className={`text-xs truncate ${hasUnread ? "text-gray-900 font-semibold" : "text-gray-500"}`}>
-                          {formatMessagePreview(match.lastMessage)}
-                        </p>
-                      ) : hasUnread ? (
-                        <p className="text-xs truncate text-rose-600 font-semibold flex items-center gap-1">
-                          New message received
-                        </p>
-                      ) : (
-                        <p className="text-xs truncate text-primary/80 font-medium flex items-center gap-1">
-                          <Sparkles size={11} className="text-primary shrink-0" />
-                          {t("newMatch")}
-                        </p>
-                      )}
-
-                      {/* Unread count pill badge */}
-                      {hasUnread && unreadCount > 0 && (
-                        <span className="shrink-0 min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[11px] font-bold text-white bg-gradient-to-r from-rose-500 to-pink-500 rounded-full shadow-xs">
-                          {unreadCount > 99 ? "99+" : unreadCount}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              );
-            })
+            <div className="hidden flex-1 select-none flex-col items-center justify-center bg-gradient-to-b from-gray-50/60 to-gray-100/40 p-8 text-center md:flex">
+              <div className="relative mb-6">
+                <div className="flex h-24 w-24 items-center justify-center rounded-3xl border border-primary/15 bg-gradient-to-tr from-rose-500/10 via-primary/10 to-amber-500/10 shadow-inner">
+                  <MessageCircle size={38} className="text-primary" />
+                </div>
+                <div className="absolute -right-1 -top-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-primary shadow-md">
+                  <Sparkles size={14} />
+                </div>
+              </div>
+              <h3 className="text-xl font-bold tracking-tight text-gray-900">{t("selectConversation")}</h3>
+              <p className="mt-2 max-w-sm text-sm leading-relaxed text-gray-500">{t("selectHint")}</p>
+            </div>
           )}
         </div>
-      </div>
-
-      {/* Chat Area */}
-      <div className={`flex-1 min-w-0 min-h-0 flex flex-col h-full ${!selectedMatchId ? "hidden md:flex" : "flex"}`}>
-        {currentMatch && currentPartner ? (
-          <ChatWindow
-            key={currentMatch.id}
-            match={currentMatch}
-            currentUid={user.uid}
-            partner={currentPartner}
-            isUnavailable={isCurrentPartnerUnavailable}
-            onBack={() => setSelectedMatchId(null)}
-            onNewMessage={(msg) => addMessage(currentMatch.id, msg)}
-          />
-        ) : (
-          <div className="hidden md:flex flex-1 flex-col items-center justify-center bg-gradient-to-b from-gray-50/60 to-gray-100/40 p-8 text-center select-none">
-            <div className="relative mb-6">
-              <div className="w-24 h-24 rounded-3xl bg-gradient-to-tr from-rose-500/10 via-primary/10 to-amber-500/10 border border-primary/15 flex items-center justify-center shadow-inner">
-                <MessageCircle size={38} className="text-primary" />
-              </div>
-              <div className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-white shadow-md flex items-center justify-center text-primary">
-                <Sparkles size={14} />
-              </div>
-            </div>
-            <h3 className="text-xl font-bold text-gray-900 tracking-tight">{t("selectConversation")}</h3>
-            <p className="mt-2 text-sm text-gray-500 max-w-sm leading-relaxed">{t("selectHint")}</p>
-          </div>
-        )}
-      </div>
       </div>
     </div>
   );
@@ -380,7 +263,7 @@ function ChatContent() {
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={<div className="flex-1 flex items-center justify-center"><Loading /></div>}>
+    <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Loading /></div>}>
       <ChatContent />
     </Suspense>
   );

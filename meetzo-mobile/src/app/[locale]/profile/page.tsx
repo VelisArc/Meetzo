@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import ProfileImage from "@/components/ProfileImage";
+import ProfilePromptAnswersEditor from "@/components/ProfilePromptAnswersEditor";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { labelKey } from "@/lib/labelKeys";
@@ -1118,6 +1119,17 @@ function ProfileContent() {
                 </div>
               )}
             </div>
+
+            {editing && <ProfilePromptAnswersEditor onSaved={(answers) => updateStore({ promptAnswers: answers })} />}
+            {editing && (
+              <button
+                type="button"
+                onClick={() => router.push("/relationship")}
+                className="w-full rounded-full border border-black/[0.1] px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:border-primary/40"
+              >
+                {t("relationshipHubLink")}
+              </button>
+            )}
 
             {/* Favorites Section */}
             <div>

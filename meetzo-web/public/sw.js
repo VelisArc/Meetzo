@@ -113,6 +113,7 @@ function isRscRequest(request, url) {
 
 const PRIVATE_PAGE_PREFIXES = [
   "/chat",
+  "/moments",
   "/matches",
   "/profile",
   "/activity",

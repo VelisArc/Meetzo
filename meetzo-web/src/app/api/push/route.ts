@@ -90,7 +90,8 @@ function buildNotification(
   const safeName = (name || "Someone").slice(0, 40);
   const prefix = locale && SUPPORTED_LOCALES.has(locale) ? `/${locale}` : "";
   if (kind === "match") {
-    return { title: "It's a match! 💕", body: `${safeName} liked you too. Say hi now!`, data: { url: `${prefix}/matches` } };
+    const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}` : `${prefix}/chat`;
+    return { title: "It's a match! 💕", body: `${safeName} liked you too. Say hi now!`, data: { url } };
   }
   const url = matchId ? `${prefix}/chat?match=${encodeURIComponent(matchId)}` : `${prefix}/chat`;
   return { title: "Meetzo", body: `${safeName} sent you a message.`, data: { url } };

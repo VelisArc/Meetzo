@@ -7,6 +7,7 @@ const KNOWN_ROUTES = [
   "welcome",
   "auth",
   "chat",
+  "moments",
   "matches",
   "profile",
   "premium",
