@@ -71,6 +71,7 @@ export async function handleAccountExport(c: ExportContext): Promise<Response> {
     { name: "telegramMessages", sql: "SELECT id, match_id, sender_uid, sender_name, recipient_uid, text, has_photo, delivered, created_at FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ? ORDER BY created_at DESC", params: [uid, uid], limit: 2_000 },
     { name: "likes", sql: "SELECT * FROM likes WHERE from_uid = ? OR to_uid = ? ORDER BY created_at DESC", params: [uid, uid] },
     { name: "swipes", sql: "SELECT * FROM swipes WHERE swiper_uid = ? OR target_uid = ? ORDER BY created_at DESC", params: [uid, uid] },
+    { name: "swipeRewindUsage", sql: "SELECT utc_day, rewinds, updated_at FROM swipe_rewind_usage WHERE uid = ?", params: [uid], limit: 1 },
     { name: "blocks", sql: "SELECT * FROM blocks WHERE blocker_uid = ? OR blocked_uid = ? ORDER BY created_at DESC", params: [uid, uid] },
     { name: "reports", sql: "SELECT id, reporter_uid, reported_uid, reason, details, status, created_at, resolved_at FROM reports WHERE reporter_uid = ? ORDER BY created_at DESC", params: [uid] },
     // Reports can contain another member's private narrative. Include the

@@ -1964,6 +1964,189 @@ export async function handleSwipe(c: AppContext): Promise<Response> {
   }, 200, corsHeaders(origin));
 }
 
+const SWIPE_REWIND_WINDOW_MS = 15 * 60_000;
+const FREE_DAILY_REWINDS = 1;
+
+type RecentSwipe = { id: number; target_uid: string; action: string; created_at: string };
+
+async function latestSwipe(uid: string): Promise<RecentSwipe | null> {
+  return getDB().prepare(
+    "SELECT id, target_uid, action, created_at FROM swipes WHERE swiper_uid=? ORDER BY created_at DESC, target_uid DESC LIMIT 1",
+  ).bind(uid).first<RecentSwipe>();
+}
+
+function isRecentSwipe(row: RecentSwipe | null): row is RecentSwipe {
+  if (!row) return false;
+  const age = Date.now() - parseDbTimestamp(row.created_at);
+  return Number.isFinite(age) && age >= 0 && age <= SWIPE_REWIND_WINDOW_MS;
+}
+
+async function canRewindTarget(uid: string, targetUid: string): Promise<boolean> {
+  const row = await getDB().prepare(`
+    SELECT 1
+    FROM profiles owner
+    JOIN profiles target ON target.uid=?
+    WHERE owner.uid=? AND owner.moderation_status='clear'
+      AND target.incognito=0 AND target.moderation_status='clear'
+      AND NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE (b.blocker_uid=? AND b.blocked_uid=target.uid)
+           OR (b.blocker_uid=target.uid AND b.blocked_uid=?)
+      )
+    LIMIT 1
+  `).bind(targetUid, uid, uid, uid).first();
+  return Boolean(row);
+}
+
+async function dailyRewindsUsed(uid: string, utcDay: string): Promise<number> {
+  const row = await getDB().prepare(
+    "SELECT rewinds FROM swipe_rewind_usage WHERE uid=? AND utc_day=?",
+  ).bind(uid, utcDay).first<{ rewinds: number }>();
+  return Math.max(0, Number(row?.rewinds || 0));
+}
+
+/** Share rewind availability across sessions and devices without exposing other swipe history. */
+export async function handleSwipeRewindState(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized", code: "unauthorized" }, 401);
+
+  const db = getDB();
+  const rate = await checkRateLimit(db, `swipe-rewind-state:${auth.uid}`, 120, 60_000, true);
+  if (!rate.allowed) return c.json({ error: "Too many requests", code: "rewind_rate_limited" }, 429, { "Cache-Control": "no-store" });
+
+  const account = await db.prepare(
+    "SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid=? AND moderation_status='clear'",
+  ).bind(auth.uid).first<QuotaRow>();
+  const premium = isPremiumActive(account);
+  const utcDay = new Date().toISOString().slice(0, 10);
+  const [latest, used] = await Promise.all([
+    latestSwipe(auth.uid),
+    dailyRewindsUsed(auth.uid, utcDay),
+  ]);
+  const recentPass = latest?.action === "pass" && isRecentSwipe(latest);
+  const targetAvailable = recentPass && await canRewindTarget(auth.uid, latest.target_uid);
+  const canRewind = Boolean(account && targetAvailable && (premium || used < FREE_DAILY_REWINDS));
+  const expiresAt = recentPass
+    ? new Date(parseDbTimestamp(latest.created_at) + SWIPE_REWIND_WINDOW_MS).toISOString()
+    : null;
+  return c.json({
+    canRewind,
+    targetUid: canRewind && latest ? latest.target_uid : null,
+    expiresAt,
+    remaining: premium ? null : canRewind ? FREE_DAILY_REWINDS - used : 0,
+    premium,
+  }, 200, { "Cache-Control": "no-store" });
+}
+
+/** Undo the viewer's most recent pass without touching likes or match state. */
+export async function handleSwipeRewind(c: AppContext): Promise<Response> {
+  const auth = getAuthUser(c);
+  if (!auth) return c.json({ error: "Unauthorized", code: "unauthorized" }, 401);
+
+  const origin = c.req.header("origin");
+  const db = getDB();
+  const abuseLimit = await checkRateLimit(db, `swipe-rewind:${auth.uid}`, 40, 60 * 60_000, true);
+  if (!abuseLimit.allowed) {
+    return c.json({ error: "Too many rewind requests. Try again later.", code: "rewind_rate_limited" }, 429, {
+      ...corsHeaders(origin),
+      "Retry-After": String(Math.max(1, Math.ceil((abuseLimit.resetAt - Date.now()) / 1000))),
+    });
+  }
+
+  const body = await c.req.json().catch(() => ({})) as { targetUid?: unknown };
+  const targetUid = typeof body.targetUid === "string" ? body.targetUid.trim() : "";
+  if (!targetUid || targetUid.length > 128 || targetUid === auth.uid) {
+    return c.json({ error: "Invalid profile.", code: "invalid_target" }, 400, corsHeaders(origin));
+  }
+
+  const latest = await latestSwipe(auth.uid);
+  if (!latest || latest.target_uid !== targetUid || latest.action !== "pass" || !isRecentSwipe(latest)) {
+    return c.json({ error: "Only a recent pass can be undone.", code: "rewind_not_latest_pass" }, 409, corsHeaders(origin));
+  }
+
+  const target = await db.prepare(
+    "SELECT uid FROM profiles WHERE uid=? AND incognito=0 AND moderation_status='clear'"
+  ).bind(targetUid).first();
+  if (!target) return c.json({ error: "This profile is no longer available.", code: "rewind_profile_unavailable" }, 409, corsHeaders(origin));
+
+  const blocked = await db.prepare(
+    "SELECT 1 FROM blocks WHERE (blocker_uid=? AND blocked_uid=?) OR (blocker_uid=? AND blocked_uid=?) LIMIT 1"
+  ).bind(auth.uid, targetUid, targetUid, auth.uid).first();
+  if (blocked) return c.json({ error: "This profile is no longer available.", code: "rewind_profile_unavailable" }, 409, corsHeaders(origin));
+
+  const account = await db.prepare(
+    "SELECT plan_tier, premium_status, premium_expires_at, moderation_status FROM profiles WHERE uid=?"
+  ).bind(auth.uid).first<QuotaRow & { moderation_status: string | null }>();
+  if (!account || (account.moderation_status ?? "clear") !== "clear") {
+    return c.json({ error: "Your account cannot rewind swipes right now.", code: "rewind_account_unavailable" }, 403, corsHeaders(origin));
+  }
+
+  // The daily limit uses an account row rather than a rate-limit attempt:
+  // declined or stale requests never consume the member's free rewind.
+  const premium = isPremiumActive(account);
+  const now = nowIso();
+  const utcDay = now.slice(0, 10);
+  if (!premium && await dailyRewindsUsed(auth.uid, utcDay) >= FREE_DAILY_REWINDS) {
+    return c.json({
+      error: "Free rewind is unavailable. Premium includes unlimited rewinds.",
+      code: "rewind_limit_reached",
+    }, 429, corsHeaders(origin));
+  }
+
+  // Delete the latest pass and claim its allowance in the same transaction.
+  // Requiring the exact swipe id makes retries/concurrent devices idempotent.
+  const freeDeleteGuard = premium ? "" : `
+    AND NOT EXISTS (SELECT 1 FROM swipe_rewind_usage WHERE uid=? AND utc_day=? AND rewinds>=?)
+  `;
+  const deleteBindings: unknown[] = [
+    latest.id, auth.uid, targetUid, auth.uid, auth.uid, targetUid,
+    auth.uid, targetUid, targetUid, auth.uid,
+  ];
+  if (!premium) deleteBindings.push(auth.uid, utcDay, FREE_DAILY_REWINDS);
+  const freeUpsertGuard = premium ? "" : `
+        AND (swipe_rewind_usage.utc_day <> excluded.utc_day OR swipe_rewind_usage.rewinds < ?)
+  `;
+  const usageBindings: unknown[] = [auth.uid, utcDay, latest.id, now, auth.uid, latest.id];
+  if (!premium) usageBindings.push(FREE_DAILY_REWINDS);
+
+  const results = await db.batch([
+    db.prepare(`
+      DELETE FROM swipes
+      WHERE id=? AND swiper_uid=? AND target_uid=? AND action='pass'
+        AND id=(SELECT current.id FROM swipes current WHERE current.swiper_uid=? ORDER BY current.created_at DESC, current.target_uid DESC LIMIT 1)
+        AND julianday(swipes.created_at)>=julianday('now','-15 minutes')
+        AND EXISTS (SELECT 1 FROM profiles owner WHERE owner.uid=? AND owner.moderation_status='clear')
+        AND EXISTS (SELECT 1 FROM profiles target WHERE target.uid=? AND target.incognito=0 AND target.moderation_status='clear')
+        AND NOT EXISTS (SELECT 1 FROM blocks WHERE (blocker_uid=? AND blocked_uid=?) OR (blocker_uid=? AND blocked_uid=?))
+        ${freeDeleteGuard}
+    `).bind(...deleteBindings),
+    db.prepare(`
+      INSERT INTO swipe_rewind_usage (uid, utc_day, rewinds, last_swipe_id, updated_at)
+      SELECT ?, ?, 1, ?, ?
+      WHERE EXISTS (SELECT 1 FROM profiles WHERE uid=?)
+        AND NOT EXISTS (SELECT 1 FROM swipes WHERE id=?)
+      ON CONFLICT(uid) DO UPDATE SET
+        utc_day=excluded.utc_day,
+        rewinds=CASE WHEN swipe_rewind_usage.utc_day=excluded.utc_day THEN swipe_rewind_usage.rewinds+1 ELSE 1 END,
+        last_swipe_id=excluded.last_swipe_id,
+        updated_at=excluded.updated_at
+      WHERE swipe_rewind_usage.last_swipe_id <> excluded.last_swipe_id
+        ${freeUpsertGuard}
+    `).bind(...usageBindings),
+  ]);
+  const removed = Number(results[0]?.meta?.changes || 0);
+  const claimed = Number(results[1]?.meta?.changes || 0);
+  if (removed !== 1 || claimed !== 1) {
+    const used = await dailyRewindsUsed(auth.uid, utcDay);
+    if (!premium && used >= FREE_DAILY_REWINDS) {
+      return c.json({ error: "Free rewind is unavailable. Premium includes unlimited rewinds.", code: "rewind_limit_reached" }, 429, corsHeaders(origin));
+    }
+    return c.json({ error: "Only a recent pass can be undone.", code: "rewind_not_latest_pass" }, 409, corsHeaders(origin));
+  }
+
+  return c.json({ ok: true, targetUid }, 200, { ...corsHeaders(origin), "Cache-Control": "no-store" });
+}
+
 // ---------------------------------------------------------------------------
 // /api/compliment (POST)
 // ---------------------------------------------------------------------------
@@ -2955,6 +3138,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM match_participants WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM matches WHERE users LIKE ?").bind(likePattern),
       db.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(auth.uid, auth.uid),
+      db.prepare("DELETE FROM swipe_rewind_usage WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM reports WHERE reporter_uid = ? OR reported_uid = ?").bind(auth.uid, auth.uid),
@@ -5724,6 +5908,8 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/discover", handleDiscover);
   app.get("/api/discover/daily-picks", handleDailyPicks);
   app.post("/api/swipe", handleSwipe);
+  app.get("/api/swipe/rewind-state", handleSwipeRewindState);
+  app.post("/api/swipe/rewind", handleSwipeRewind);
   app.post("/api/compliment", handleCompliment);
   app.get("/api/compliments", handleGetCompliments);
   app.get("/api/compliment", handleGetCompliments);

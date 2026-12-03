@@ -2,6 +2,23 @@ import { apiFetch } from "@/lib/database";
 
 export type MomentVisibility = "matches" | "public";
 
+export interface MomentTextOverlay {
+  text: string;
+  x: number;
+  y: number;
+  color: string;
+  font?: string;
+  animation?: string;
+}
+
+export interface MomentSticker {
+  stickerId: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+}
+
 export interface MomentStory {
   id: string;
   uid: string;
@@ -10,6 +27,8 @@ export interface MomentStory {
   thumbnail_url: string | null;
   duration_seconds: number | null;
   caption: string;
+  text_overlays: MomentTextOverlay[];
+  stickers: MomentSticker[];
   visibility: MomentVisibility;
   view_count: number;
   reply_count: number;
@@ -49,6 +68,52 @@ function numberValue(value: unknown): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
 
+function parseArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function normalizeTextOverlays(value: unknown): MomentTextOverlay[] {
+  return parseArray(value).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as Record<string, unknown>;
+    const text = stringValue(row.text).trim();
+    if (!text || text.length > 160) return [];
+    return [{
+      text,
+      x: Math.min(100, Math.max(0, numberValue(row.x))),
+      y: Math.min(100, Math.max(0, numberValue(row.y))),
+      color: /^#[\da-f]{6}$/i.test(stringValue(row.color)) ? stringValue(row.color) : "#ffffff",
+      font: stringValue(row.font) || "sans",
+      animation: stringValue(row.animation) || "none",
+    }];
+  }).slice(0, 5);
+}
+
+function normalizeStickers(value: unknown): MomentSticker[] {
+  return parseArray(value).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as Record<string, unknown>;
+    const stickerId = stringValue(row.stickerId);
+    if (!stickerId || stickerId.length > 24) return [];
+    const scale = typeof row.scale === "number" ? row.scale : Number(row.scale);
+    const rotation = typeof row.rotation === "number" ? row.rotation : Number(row.rotation);
+    return [{
+      stickerId,
+      x: Math.min(100, Math.max(0, numberValue(row.x))),
+      y: Math.min(100, Math.max(0, numberValue(row.y))),
+      scale: Number.isFinite(scale) ? Math.min(3, Math.max(0.5, scale)) : 1,
+      rotation: Number.isFinite(rotation) ? Math.min(180, Math.max(-180, rotation)) : 0,
+    }];
+  }).slice(0, 8);
+}
+
 function normalizeStory(value: unknown): MomentStory | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
@@ -72,6 +137,8 @@ function normalizeStory(value: unknown): MomentStory | null {
     thumbnail_url: stringValue(row.thumbnail_url) || null,
     duration_seconds: row.duration_seconds == null ? null : numberValue(row.duration_seconds),
     caption: stringValue(row.caption),
+    text_overlays: normalizeTextOverlays(row.textOverlays ?? row.text_overlays_json),
+    stickers: normalizeStickers(row.stickers ?? row.stickers_json),
     visibility: row.visibility === "public" ? "public" : "matches",
     view_count: numberValue(row.view_count),
     reply_count: numberValue(row.reply_count),
@@ -129,10 +196,25 @@ export async function createMomentStory(input: {
   mediaUrl: string;
   caption: string;
   visibility: MomentVisibility;
+  textOverlays?: MomentTextOverlay[];
+  stickers?: MomentSticker[];
 }): Promise<void> {
   await request("/api/stories", {
     method: "POST",
     body: JSON.stringify({ ...input, mediaType: "image" }),
+  });
+}
+
+export async function updateMomentStory(storyId: string, input: {
+  mediaUrl?: string;
+  caption: string;
+  visibility: MomentVisibility;
+  textOverlays: MomentTextOverlay[];
+  stickers: MomentSticker[];
+}): Promise<void> {
+  await request(`/api/stories/${encodeURIComponent(storyId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
   });
 }
 

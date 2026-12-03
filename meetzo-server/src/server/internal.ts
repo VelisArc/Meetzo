@@ -1169,6 +1169,7 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM pinned_messages WHERE pinned_by_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
     db.prepare("DELETE FROM messages WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
     db.prepare("DELETE FROM swipes WHERE swiper_uid = ? OR target_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM swipe_rewind_usage WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM likes WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM compliments WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM blocks WHERE blocker_uid = ? OR blocked_uid = ?").bind(uid, uid),

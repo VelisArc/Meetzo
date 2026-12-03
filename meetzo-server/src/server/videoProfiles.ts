@@ -166,6 +166,34 @@ export async function handleUnlikeVideoProfile(c: Ctx): Promise<Response> {
 // Stories
 // ---------------------------------------------------------------------------
 
+type StoryTextOverlayInput = { text: string; x: number; y: number; color: string; font?: string; animation?: string };
+type StoryStickerInput = { stickerId: string; x: number; y: number; scale: number; rotation: number };
+
+function isStoryTextOverlays(value: unknown): value is StoryTextOverlayInput[] {
+  return Array.isArray(value) && value.length <= 5 && value.every((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const overlay = item as Record<string, unknown>;
+    return typeof overlay.text === "string" && overlay.text.trim().length > 0 && overlay.text.length <= 160
+      && typeof overlay.x === "number" && Number.isFinite(overlay.x) && overlay.x >= 0 && overlay.x <= 100
+      && typeof overlay.y === "number" && Number.isFinite(overlay.y) && overlay.y >= 0 && overlay.y <= 100
+      && typeof overlay.color === "string" && /^#[\da-f]{6}$/i.test(overlay.color)
+      && (overlay.font === undefined || (typeof overlay.font === "string" && overlay.font.length <= 24))
+      && (overlay.animation === undefined || (typeof overlay.animation === "string" && overlay.animation.length <= 24));
+  });
+}
+
+function isStoryStickers(value: unknown): value is StoryStickerInput[] {
+  return Array.isArray(value) && value.length <= 8 && value.every((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const sticker = item as Record<string, unknown>;
+    return typeof sticker.stickerId === "string" && sticker.stickerId.length > 0 && sticker.stickerId.length <= 24
+      && typeof sticker.x === "number" && Number.isFinite(sticker.x) && sticker.x >= 0 && sticker.x <= 100
+      && typeof sticker.y === "number" && Number.isFinite(sticker.y) && sticker.y >= 0 && sticker.y <= 100
+      && typeof sticker.scale === "number" && Number.isFinite(sticker.scale) && sticker.scale >= 0.5 && sticker.scale <= 3
+      && typeof sticker.rotation === "number" && Number.isFinite(sticker.rotation) && sticker.rotation >= -180 && sticker.rotation <= 180;
+  });
+}
+
 export async function handleCreateStory(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
@@ -205,6 +233,9 @@ export async function handleCreateStory(c: Ctx): Promise<Response> {
     return err("customViewers must contain at most 500 valid user IDs", 400);
   }
   if (typeof caption !== "string" || caption.length > 2000) return err("Story caption must be 2000 characters or fewer", 400);
+  if (!isStoryTextOverlays(textOverlays)) return err("Story text overlays are invalid", 400);
+  if (!isStoryStickers(stickers)) return err("Story stickers are invalid", 400);
+  if (backgroundColor !== undefined && backgroundColor !== null && (typeof backgroundColor !== "string" || !/^#[\da-f]{6}$/i.test(backgroundColor))) return err("Story background color is invalid", 400);
 
   const id = crypto.randomUUID();
   const createdAt = nowIso();
@@ -221,6 +252,64 @@ export async function handleCreateStory(c: Ctx): Promise<Response> {
   ).run();
 
   return json({ story: { id, mediaUrl, mediaType, caption, visibility, createdAt, expiresAt } });
+}
+
+export async function handleUpdateStory(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+
+  const storyId = c.req.param("storyId");
+  const story = await getDB().prepare("SELECT id, expires_at FROM stories WHERE id = ? AND uid = ? AND status = 'active'")
+    .bind(storyId, auth.uid)
+    .first<{ id: string; expires_at: string }>();
+  if (!story) return err("Story not found", 404);
+  if (new Date(story.expires_at).getTime() <= Date.now()) return err("Story expired", 410);
+
+  const rl = await checkRateLimit(getDB(), `story:update:${auth.uid}`, 60, 3600_000);
+  if (!rl.allowed) return err("Too many story updates. Try again later.", 429);
+
+  const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
+  if (!body || typeof body !== "object" || Array.isArray(body)) return err("A valid story update is required", 400);
+
+  const updates: string[] = [];
+  const values: unknown[] = [];
+  if (Object.prototype.hasOwnProperty.call(body, "mediaUrl")) {
+    if (typeof body.mediaUrl !== "string" || !body.mediaUrl.trim() || body.mediaUrl.length > 2048) return err("A valid mediaUrl is required", 400);
+    updates.push("media_url = ?", "media_type = 'image'", "thumbnail_url = NULL", "duration_seconds = NULL");
+    values.push(body.mediaUrl.trim());
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "caption")) {
+    if (typeof body.caption !== "string" || body.caption.length > 2000) return err("Story caption must be 2000 characters or fewer", 400);
+    updates.push("caption = ?");
+    values.push(body.caption);
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "visibility")) {
+    if (body.visibility !== "public" && body.visibility !== "matches") return err("Story visibility must be public or matches", 400);
+    updates.push("visibility = ?");
+    values.push(body.visibility);
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "textOverlays")) {
+    if (!isStoryTextOverlays(body.textOverlays)) return err("Story text overlays are invalid", 400);
+    updates.push("text_overlays_json = ?");
+    values.push(JSON.stringify(body.textOverlays));
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "stickers")) {
+    if (!isStoryStickers(body.stickers)) return err("Story stickers are invalid", 400);
+    updates.push("stickers_json = ?");
+    values.push(JSON.stringify(body.stickers));
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "backgroundColor")) {
+    if (body.backgroundColor !== null && (typeof body.backgroundColor !== "string" || !/^#[\da-f]{6}$/i.test(body.backgroundColor))) return err("Story background color is invalid", 400);
+    updates.push("background_color = ?");
+    values.push(body.backgroundColor);
+  }
+  if (updates.length === 0) return err("No editable story fields were provided", 400);
+
+  const result = await getDB().prepare(`UPDATE stories SET ${updates.join(", ")} WHERE id = ? AND uid = ? AND status = 'active' AND expires_at > ?`)
+    .bind(...values, storyId, auth.uid, nowIso())
+    .run();
+  if (Number(result.meta?.changes ?? 0) === 0) return err("Story not found or expired", 404);
+  return json({ ok: true, storyId });
 }
 
 export async function handleGetStories(c: Ctx): Promise<Response> {
@@ -818,6 +907,7 @@ export function registerVideoProfilesRoutes(app: any): void {
 
   // Stories
   app.post("/api/stories", handleCreateStory);
+  app.patch("/api/stories/:storyId", handleUpdateStory);
   app.get("/api/stories", handleGetStories);
   app.post("/api/stories/:storyId/view", handleViewStory);
   app.post("/api/stories/:storyId/reply", handleReplyToStory);

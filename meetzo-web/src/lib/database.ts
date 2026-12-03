@@ -452,6 +452,49 @@ export async function recordSwipe(
   return { success: false, matched: false, match: false, limited: false };
 }
 
+export async function rewindSwipe(targetUid: string): Promise<{ success: boolean; code?: string }> {
+  try {
+    const res = await apiFetch("/api/swipe/rewind", {
+      method: "POST",
+      body: JSON.stringify({ targetUid }),
+    });
+    if (res.ok) {
+      track("swipe_rewind", {});
+      return { success: true };
+    }
+    const body = await res.json().catch(() => ({})) as { code?: unknown };
+    return { success: false, code: typeof body.code === "string" ? body.code : "rewind_failed" };
+  } catch (error) {
+    console.error("rewindSwipe API failed:", error);
+    return { success: false, code: "network_error" };
+  }
+}
+
+export async function getSwipeRewindState(): Promise<{
+  canRewind: boolean;
+  targetUid: string | null;
+  expiresAt: string | null;
+  remaining: number | null;
+  premium: boolean;
+} | null> {
+  try {
+    const res = await apiFetch("/api/swipe/rewind-state", { cache: "no-store" });
+    if (!res.ok) return null;
+    const value = await res.json() as Record<string, unknown>;
+    if (typeof value.canRewind !== "boolean") return null;
+    return {
+      canRewind: value.canRewind,
+      targetUid: typeof value.targetUid === "string" ? value.targetUid : null,
+      expiresAt: typeof value.expiresAt === "string" ? value.expiresAt : null,
+      remaining: typeof value.remaining === "number" ? value.remaining : null,
+      premium: value.premium === true,
+    };
+  } catch (error) {
+    console.error("getSwipeRewindState API failed:", error);
+    return null;
+  }
+}
+
 export async function getMatches(_uid?: string): Promise<Match[]> {
   try {
     const res = await apiFetch("/api/matches");

@@ -91,8 +91,8 @@ function NavigationInner() {
       <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       {/* Mobile Bottom Tab Bar — Material 3 Native Android Style */}
-      <nav className={`fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-black/5 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-4px_24px_rgba(0,0,0,0.02)] ${(isChatWindow || keyboardOpen) ? "hidden" : "lg:hidden"}`}>
-        <div className="flex items-center justify-around px-2 max-w-md mx-auto">
+      <nav className={`fixed bottom-0 left-0 right-0 z-50 box-border bg-surface border-t border-black/5 pb-[max(env(safe-area-inset-bottom,0px),0.25rem)] pt-1.5 shadow-[0_-4px_24px_rgba(0,0,0,0.02)] ${(isChatWindow || keyboardOpen) ? "hidden" : "lg:hidden"}`}>
+        <div className="mx-auto grid w-full max-w-md grid-cols-5 items-center px-1">
           {navItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             const Icon = item.icon;
@@ -105,10 +105,10 @@ function NavigationInner() {
                 href={item.href}
                 prefetch={false}
                 scroll={false}
-                className="relative flex flex-col items-center justify-center w-16 h-14 group"
+                className="group relative flex h-14 min-w-0 w-full flex-col items-center justify-center"
               >
                 <div 
-                  className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-all duration-300 ${
+                  className={`relative flex h-8 w-12 max-w-full items-center justify-center rounded-full transition-all duration-300 ${
                     isActive ? "bg-primary/10 text-primary" : "text-primary-muted group-hover:text-primary"
                   }`}
                 >
@@ -118,7 +118,7 @@ function NavigationInner() {
                   )}
                 </div>
                 <span 
-                  className={`text-[10px] mt-1 tracking-tight transition-all duration-300 ${
+                  className={`mt-1 max-w-full truncate text-[10px] tracking-tight transition-all duration-300 ${
                     isActive ? "text-primary font-bold opacity-100" : "text-primary-muted font-medium opacity-80"
                   }`}
                 >

@@ -24,6 +24,7 @@ function ChatContent() {
   const [partnerProfiles, setPartnerProfiles] = useState<Map<string, UserProfile>>(new Map());
   const [onlineMap, setOnlineMap] = useState<Record<string, boolean>>({});
   const [selectedMatchId, setSelectedMatchIdState] = useState<string | null>(searchParams.get("match"));
+  const routeMatchParamRef = useRef<string | null>(searchParams.get("match"));
   const [loading, setLoading] = useState(true);
   const [typingMatchIds, setTypingMatchIds] = useState<Record<string, boolean>>({});
   const typingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -76,12 +77,10 @@ function ChatContent() {
 
   useEffect(() => {
     const matchParam = searchParams.get("match");
-    if (matchParam && matchParam !== selectedMatchId) {
-      setSelectedMatchId(matchParam);
-    } else if (matchParam) {
-      setActiveMatchId(matchParam);
-    }
-  }, [searchParams, selectedMatchId, setSelectedMatchId, setActiveMatchId]);
+    if (routeMatchParamRef.current === matchParam) return;
+    routeMatchParamRef.current = matchParam;
+    setSelectedMatchId(matchParam);
+  }, [searchParams, setSelectedMatchId]);
 
   useEffect(() => {
     if (!user || matches.length === 0) return;

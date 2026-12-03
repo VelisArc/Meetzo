@@ -13,10 +13,12 @@ import {
   ImagePlus,
   LoaderCircle,
   MessageCircle,
+  Pencil,
   Plus,
   Send,
   ShieldCheck,
   Sparkles,
+  Type,
   Trash2,
   Users,
   X,
@@ -36,14 +38,32 @@ import {
   markMomentStoryViewed,
   parseMomentPhotos,
   replyToMomentStory,
+  updateMomentStory,
+  type MomentSticker,
   type MomentReceivedReply,
   type MomentStory,
+  type MomentTextOverlay,
   type MomentVisibility,
 } from "@/lib/moments";
 
 interface StoryGroup {
   uid: string;
   stories: MomentStory[];
+}
+
+const storyStickerOptions = [
+  { id: "heart", glyph: "❤️" },
+  { id: "sparkles", glyph: "✨" },
+  { id: "star", glyph: "⭐" },
+  { id: "laugh", glyph: "😂" },
+  { id: "fire", glyph: "🔥" },
+  { id: "clap", glyph: "👏" },
+  { id: "flower", glyph: "🌸" },
+  { id: "party", glyph: "🎉" },
+];
+
+function storyStickerGlyph(stickerId: string): string {
+  return storyStickerOptions.find((sticker) => sticker.id === stickerId)?.glyph || stickerId;
 }
 
 function storyPhoto(story: MomentStory): string | null {
@@ -87,10 +107,15 @@ export default function MomentsHub() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [visibility, setVisibility] = useState<MomentVisibility>("matches");
+  const [textOverlays, setTextOverlays] = useState<MomentTextOverlay[]>([]);
+  const [stickers, setStickers] = useState<MomentSticker[]>([]);
+  const [overlayColor, setOverlayColor] = useState("#ffffff");
   const [posting, setPosting] = useState(false);
   const [activeGroupUid, setActiveGroupUid] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -213,8 +238,13 @@ export default function MomentsHub() {
 
   const setPhoto = (file: File | undefined) => {
     if (!file) return;
+    setPhotoError(null);
     if (!file.type.startsWith("image/")) {
-      setNotice({ text: t("imageRequired"), error: true });
+      setPhotoError(t("imageRequired"));
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setPhotoError(t("imageTooLarge"));
       return;
     }
     const nextUrl = URL.createObjectURL(file);
@@ -229,24 +259,80 @@ export default function MomentsHub() {
     if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
     setSelectedFile(null);
+    setPhotoError(null);
+    setEditingStoryId(null);
     setCaption("");
     setVisibility("matches");
+    setTextOverlays([]);
+    setStickers([]);
+    setOverlayColor("#ffffff");
     setComposerOpen(false);
   };
 
+  const openComposer = () => {
+    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    setSelectedFile(null);
+    setPhotoError(null);
+    setEditingStoryId(null);
+    setCaption("");
+    setVisibility("matches");
+    setTextOverlays([]);
+    setStickers([]);
+    setOverlayColor("#ffffff");
+    setComposerOpen(true);
+  };
+
+  const openStoryEditor = (story: MomentStory) => {
+    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(null);
+    setPreviewUrl(story.media_url);
+    setPhotoError(null);
+    setEditingStoryId(story.id);
+    setCaption(story.caption);
+    setVisibility(story.visibility);
+    setTextOverlays(story.text_overlays);
+    setStickers(story.stickers);
+    setOverlayColor(story.text_overlays[0]?.color || "#ffffff");
+    setComposerOpen(true);
+  };
+
+  const addTextOverlay = () => {
+    setTextOverlays((previous) => previous.length >= 5 ? previous : [...previous, {
+      text: "",
+      x: 50,
+      y: Math.min(72, 24 + previous.length * 12),
+      color: overlayColor,
+      font: "sans",
+      animation: "none",
+    }]);
+  };
+
   const postStory = async () => {
-    if (!user || !selectedFile || posting) return;
+    if (!user || posting || (!selectedFile && !(editingStoryId && previewUrl))) return;
     setPosting(true);
     setNotice(null);
     try {
-      const mediaUrl = await uploadPhoto(user.uid, selectedFile);
+      const mediaUrl = selectedFile ? await uploadPhoto(user.uid, selectedFile) : previewUrl;
       if (!mediaUrl) throw new Error("upload_failed");
-      await createMomentStory({ mediaUrl, caption: caption.trim(), visibility });
+      const cleanOverlays = textOverlays.filter((overlay) => overlay.text.trim());
+      const wasEditing = Boolean(editingStoryId);
+      if (editingStoryId) {
+        await updateMomentStory(editingStoryId, {
+          ...(selectedFile ? { mediaUrl } : {}),
+          caption: caption.trim(),
+          visibility,
+          textOverlays: cleanOverlays,
+          stickers,
+        });
+      } else {
+        await createMomentStory({ mediaUrl, caption: caption.trim(), visibility, textOverlays: cleanOverlays, stickers });
+      }
       closeComposer();
       await loadStories(undefined, true);
-      setNotice({ text: t("posted") });
+      setNotice({ text: t(wasEditing ? "storyUpdated" : "posted") });
     } catch {
-      setNotice({ text: t("postFailed"), error: true });
+      setNotice({ text: t(editingStoryId ? "storyUpdateFailed" : "postFailed"), error: true });
     } finally {
       setPosting(false);
     }
@@ -302,7 +388,7 @@ export default function MomentsHub() {
   }, [previewUrl]);
 
   useHardwareBack(Boolean(deleteTarget), () => setDeleteTarget(null));
-  useHardwareBack(composerOpen && !deleteTarget, closeComposer);
+  useHardwareBack(composerOpen && !deleteTarget && !posting, closeComposer);
   useHardwareBack(Boolean(activeStory) && !deleteTarget && !composerOpen, closeViewer);
 
   if (authLoading || !user || (loading && !stories.length)) {
@@ -317,7 +403,7 @@ export default function MomentsHub() {
           <h1 className="text-2xl font-black tracking-tight text-primary sm:text-3xl">{t("title")}</h1>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-primary-muted">{t("subtitle")}</p>
         </div>
-        <button type="button" onClick={() => setComposerOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 transition hover:brightness-105 active:scale-[.98]">
+        <button type="button" onClick={openComposer} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 transition hover:brightness-105 active:scale-[.98]">
           <Plus size={17} /> <span className="hidden sm:inline">{t("addStory")}</span><span className="sm:hidden">{t("addPhoto")}</span>
         </button>
       </header>
@@ -330,7 +416,7 @@ export default function MomentsHub() {
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary-muted"><Clock3 size={13} />{t("expiresIn24")}</span>
         </div>
         <div className="flex gap-4 overflow-x-auto pb-1">
-          <button type="button" onClick={() => ownGroup ? openGroup(ownGroup) : setComposerOpen(true)} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center">
+          <button type="button" onClick={() => ownGroup ? openGroup(ownGroup) : openComposer()} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center">
             <span className={`relative grid h-[66px] w-[66px] place-items-center rounded-full p-[3px] ${ownGroup ? "bg-gradient-to-tr from-amber-400 via-rose-500 to-fuchsia-600" : "border-2 border-dashed border-primary/25 bg-primary/5"}`}>
               <span className="grid h-full w-full place-items-center overflow-hidden rounded-full border-[3px] border-white bg-white">
                 {ownGroup?.stories.length ? <ProfileImage src={storyPhoto(ownGroup.stories[ownGroup.stories.length - 1]) || profile?.photos?.[0]} alt={profile?.fullName || t("yourStory")} width={60} height={60} className="h-full w-full rounded-full object-cover" fallbackText={profile?.fullName} /> : profile?.photos?.[0] ? <ProfileImage src={profile.photos[0]} alt={profile.fullName || t("yourStory")} width={60} height={60} className="h-full w-full rounded-full object-cover" fallbackText={profile.fullName} /> : <Camera size={21} className="text-primary/50" />}
@@ -349,7 +435,7 @@ export default function MomentsHub() {
               <span className="w-full truncate text-[11px] font-semibold text-primary">{latest.user_name || t("storyOwner")}</span>
             </button>;
           })}
-          {!otherGroups.length && <button type="button" onClick={() => setComposerOpen(true)} className="flex min-w-40 items-center gap-2 rounded-2xl border border-dashed border-primary/15 px-3 py-2 text-left text-xs text-primary-muted"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-500"><ImagePlus size={17} /></span>{t("firstStoryHint")}</button>}
+          {!otherGroups.length && <button type="button" onClick={openComposer} className="flex min-w-40 items-center gap-2 rounded-2xl border border-dashed border-primary/15 px-3 py-2 text-left text-xs text-primary-muted"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-500"><ImagePlus size={17} /></span>{t("firstStoryHint")}</button>}
         </div>
       </section>
 
@@ -381,27 +467,50 @@ export default function MomentsHub() {
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-500"><Camera size={25} /></span>
           <h3 className="mt-3 text-base font-bold text-primary">{t("emptyTitle")}</h3>
           <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-primary-muted">{t("emptyBody")}</p>
-          <button type="button" onClick={() => setComposerOpen(true)} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white"><Plus size={15} />{t("addStory")}</button>
+          <button type="button" onClick={openComposer} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white"><Plus size={15} />{t("addStory")}</button>
         </div>}
       </section>
 
-      {composerOpen && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={closeComposer}>
-        <section role="dialog" aria-modal="true" aria-labelledby="moment-compose-title" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl sm:rounded-[28px]" onClick={(event) => event.stopPropagation()}>
-          <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="moment-compose-title" className="text-lg font-black text-primary">{t("composeTitle")}</h2><p className="mt-0.5 text-xs text-primary-muted">{t("expiresIn24")}</p></div><button type="button" onClick={closeComposer} aria-label={tc("close")} className="grid h-10 w-10 place-items-center rounded-full bg-gray-100 text-gray-600"><X size={18} /></button></div>
-          <label className="relative flex aspect-[.95] max-h-[46vh] cursor-pointer items-center justify-center overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-br from-rose-50 to-amber-50 text-center">
-            {previewUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={previewUrl} alt={t("selectedPhoto")} className="absolute inset-0 h-full w-full object-cover" />
-            ) : <span className="flex flex-col items-center gap-2 p-6 text-primary-muted"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-rose-500 shadow-sm"><ImagePlus size={25} /></span><span className="text-sm font-bold text-primary">{t("choosePhoto")}</span><span className="text-xs">{t("imageOnly")}</span></span>}
-            <input type="file" accept="image/*" className="sr-only" onChange={(event) => setPhoto(event.target.files?.[0])} />
-            {previewUrl && <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1.5 text-xs font-bold text-white"><ImagePlus size={13} className="mr-1 inline" />{t("changePhoto")}</span>}
-          </label>
-          <label className="mt-4 block text-xs font-bold text-primary">{t("captionLabel")}<textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={240} rows={2} placeholder={t("captionPlaceholder")} className="mt-1.5 w-full resize-none rounded-2xl border border-primary/10 bg-gray-50 px-3.5 py-3 text-sm font-normal outline-none focus:border-primary/40" /></label>
-          <div className="mt-4"><p className="mb-2 text-xs font-bold text-primary">{t("audienceLabel")}</p><div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setVisibility("matches")} aria-pressed={visibility === "matches"} className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "matches" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={16} />{t("matchesOnly")}{visibility === "matches" && <Check size={14} className="ml-auto" />}</button>
-            <button type="button" onClick={() => setVisibility("public")} aria-pressed={visibility === "public"} className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "public" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Sparkles size={16} />{t("publicAudience")}{visibility === "public" && <Check size={14} className="ml-auto" />}</button>
-          </div><p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-primary-muted"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-emerald-600" />{visibility === "matches" ? t("matchesPrivacy") : t("publicPrivacy")}</p></div>
-          <button type="button" disabled={!selectedFile || posting} onClick={() => void postStory()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 disabled:cursor-not-allowed disabled:opacity-50">{posting ? <><LoaderCircle size={17} className="animate-spin" />{t("posting")}</> : <><Plus size={17} />{t("postStory")}</>}</button>
+      {composerOpen && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => { if (!posting) closeComposer(); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="moment-compose-title" className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]" onClick={(event) => event.stopPropagation()}>
+          <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-5"><div><h2 id="moment-compose-title" className="text-lg font-black text-primary">{editingStoryId ? t("editStory") : t("composeTitle")}</h2><p className="mt-0.5 text-xs text-primary-muted">{t("expiresIn24")}</p></div><button type="button" onClick={closeComposer} disabled={posting} aria-label={tc("close")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-600 disabled:opacity-50"><X size={18} /></button></div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-4">
+            <label className="relative flex aspect-[.95] min-h-[180px] max-h-[34dvh] cursor-pointer items-center justify-center overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-br from-rose-50 to-amber-50 text-center">
+              {previewUrl && editingStoryId && !selectedFile && stories.find((story) => story.id === editingStoryId)?.media_type === "video"
+                ? <video src={previewUrl} autoPlay muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+                : previewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={previewUrl} alt={t("selectedPhoto")} className="absolute inset-0 h-full w-full object-cover" />
+                ) : <span className="flex flex-col items-center gap-2 p-6 text-primary-muted"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-rose-500 shadow-sm"><ImagePlus size={25} /></span><span className="text-sm font-bold text-primary">{t("choosePhoto")}</span><span className="text-xs">{t("imageOnly")}</span></span>}
+              {previewUrl && <span className="pointer-events-none absolute inset-0">
+                {textOverlays.filter((overlay) => overlay.text.trim()).map((overlay, index) => <span key={"preview-text-" + index} onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) return; const bounds = event.currentTarget.parentElement?.getBoundingClientRect(); if (!bounds?.width || !bounds.height) return; const x = Math.max(4, Math.min(96, ((event.clientX - bounds.left) / bounds.width) * 100)); const y = Math.max(6, Math.min(94, ((event.clientY - bounds.top) / bounds.height) * 100)); setTextOverlays((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, x, y } : item)); }} onPointerUp={(event) => { event.preventDefault(); event.stopPropagation(); if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }} onClick={(event) => { event.preventDefault(); event.stopPropagation(); }} className="pointer-events-auto absolute max-w-[88%] touch-none -translate-x-1/2 -translate-y-1/2 cursor-move whitespace-pre-wrap text-center text-lg font-black drop-shadow-[0_2px_5px_rgba(0,0,0,0.8)]" style={{ left: overlay.x + "%", top: overlay.y + "%", color: overlay.color }}>{overlay.text}</span>)}
+                {stickers.map((sticker, index) => <span key={"preview-sticker-" + index} onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) return; const bounds = event.currentTarget.parentElement?.getBoundingClientRect(); if (!bounds?.width || !bounds.height) return; const x = Math.max(4, Math.min(96, ((event.clientX - bounds.left) / bounds.width) * 100)); const y = Math.max(6, Math.min(94, ((event.clientY - bounds.top) / bounds.height) * 100)); setStickers((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, x, y } : item)); }} onPointerUp={(event) => { event.preventDefault(); event.stopPropagation(); if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }} onClick={(event) => { event.preventDefault(); event.stopPropagation(); }} className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none cursor-move text-4xl drop-shadow-lg" style={{ left: sticker.x + "%", top: sticker.y + "%", transform: "translate(-50%, -50%) scale(" + sticker.scale + ") rotate(" + sticker.rotation + "deg)" }}>{storyStickerGlyph(sticker.stickerId)}</span>)}
+              </span>}
+              <input type="file" accept="image/*" aria-label={t("choosePhoto")} className="sr-only" onChange={(event) => { setPhoto(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+              {previewUrl && <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1.5 text-xs font-bold text-white"><ImagePlus size={13} className="mr-1 inline" />{t("changePhoto")}</span>}
+            </label>
+            {photoError && <p role="alert" className="-mt-2 text-xs font-medium text-rose-700">{photoError}</p>}
+            <label className="block text-xs font-bold text-primary">{t("captionLabel")}<textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={240} rows={2} placeholder={t("captionPlaceholder")} className="mt-1.5 w-full resize-none rounded-2xl border border-primary/10 bg-gray-50 px-3.5 py-3 text-sm font-normal outline-none focus:border-primary/40" /><span className="mt-1 block text-right text-[10px] font-medium text-primary-muted">{caption.length}/240</span></label>
+            <div className="rounded-2xl border border-primary/10 p-3">
+              <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-primary">{t("textOverlaysLabel")}</p><button type="button" disabled={textOverlays.length >= 5} onClick={addTextOverlay} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary/5 px-3 text-xs font-bold text-primary disabled:opacity-40"><Type size={14} />{t("addTextOverlay")}</button></div>
+              {previewUrl && <p className="mt-2 text-[11px] text-primary-muted">{t("dragOverlayHint")}</p>}
+              <label className="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-primary">{t("textColor")}<select value={overlayColor} onChange={(event) => setOverlayColor(event.target.value)} className="min-h-9 rounded-xl border border-primary/10 bg-white px-2 text-xs"><option value="#ffffff">{t("colorWhite")}</option><option value="#ffd166">{t("colorYellow")}</option><option value="#f472b6">{t("colorPink")}</option></select></label>
+              {textOverlays.length ? <div className="mt-3 space-y-2">{textOverlays.map((overlay, index) => <div key={"text-editor-" + index} className="flex items-start gap-2"><textarea aria-label={t("textOverlayLabel", { index: index + 1 })} value={overlay.text} onChange={(event) => setTextOverlays((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, text: event.target.value } : item))} maxLength={160} rows={1} placeholder={t("textOverlayPlaceholder")} className="min-h-10 min-w-0 flex-1 resize-y rounded-xl border border-primary/10 bg-gray-50 px-3 py-2.5 text-sm outline-none focus:border-primary/40" /><button type="button" onClick={() => setTextOverlays((previous) => previous.filter((_, itemIndex) => itemIndex !== index))} aria-label={t("removeOverlay", { index: index + 1 })} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gray-100 text-gray-600"><X size={16} /></button></div>)}</div> : <p className="mt-2 text-[11px] text-primary-muted">{t("overlayHint")}</p>}
+            </div>
+            <div className="rounded-2xl border border-primary/10 p-3">
+              <p className="text-xs font-bold text-primary">{t("stickersLabel")}</p>
+              <div className="mt-2 flex flex-wrap gap-2">{storyStickerOptions.map((sticker) => <button key={sticker.id} type="button" disabled={stickers.length >= 8} onClick={() => setStickers((previous) => previous.length >= 8 ? previous : [...previous, { stickerId: sticker.id, x: 24 + previous.length * 8, y: 68, scale: 1, rotation: 0 }])} aria-label={t("addSticker", { sticker: sticker.glyph })} className="grid h-10 w-10 place-items-center rounded-xl bg-gray-50 text-xl transition active:scale-95 disabled:opacity-40">{sticker.glyph}</button>)}</div>
+              {stickers.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{stickers.map((sticker, index) => <button key={"sticker-chip-" + index} type="button" onClick={() => setStickers((previous) => previous.filter((_, itemIndex) => itemIndex !== index))} aria-label={t("removeSticker", { sticker: storyStickerGlyph(sticker.stickerId) })} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-rose-50 px-2.5 text-xs text-rose-800">{storyStickerGlyph(sticker.stickerId)}<X size={12} /></button>)}</div>}
+              <p className="mt-2 text-[11px] text-primary-muted">{t("stickerHint")}</p>
+            </div>
+            <div><p className="mb-2 text-xs font-bold text-primary">{t("audienceLabel")}</p><div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setVisibility("matches")} aria-pressed={visibility === "matches"} className={["flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold", visibility === "matches" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"].join(" ")}><Users size={16} />{t("matchesOnly")}{visibility === "matches" && <Check size={14} className="ml-auto" />}</button>
+              <button type="button" onClick={() => setVisibility("public")} aria-pressed={visibility === "public"} className={["flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold", visibility === "public" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"].join(" ")}><Sparkles size={16} />{t("publicAudience")}{visibility === "public" && <Check size={14} className="ml-auto" />}</button>
+            </div><p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-primary-muted"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-emerald-600" />{visibility === "matches" ? t("matchesPrivacy") : t("publicPrivacy")}</p></div>
+          </div>
+          <div className="shrink-0 border-t border-gray-100 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-3 sm:pb-5">
+            <button type="button" disabled={(!selectedFile && !(editingStoryId && previewUrl)) || posting} onClick={() => void postStory()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 disabled:cursor-not-allowed disabled:opacity-50">{posting ? <><LoaderCircle size={17} className="animate-spin" />{t("savingStory")}</> : editingStoryId ? <><Check size={17} />{t("saveStoryChanges")}</> : <><Plus size={17} />{t("postStory")}</>}</button>
+          </div>
         </section>
       </div>}
 
@@ -409,9 +518,13 @@ export default function MomentsHub() {
         <div className="relative flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-[#17141a] sm:h-[min(820px,92dvh)] sm:rounded-[28px] sm:ring-1 sm:ring-white/15">
           <div className="absolute inset-0"><MomentImage story={activeStory} alt={activeStory.caption || t("storyPreview", { name: activeStory.user_name || t("storyOwner") })} priority /></div>
           <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/65" />
+          <div className="pointer-events-none absolute inset-0 z-10">
+            {activeStory.text_overlays.map((overlay, index) => <span key={"overlay-" + index} className="absolute max-w-[88%] -translate-x-1/2 -translate-y-1/2 whitespace-pre-wrap text-center text-lg font-black drop-shadow-[0_2px_5px_rgba(0,0,0,0.8)]" style={{ left: overlay.x + "%", top: overlay.y + "%", color: overlay.color }}>{overlay.text}</span>)}
+            {activeStory.stickers.map((sticker, index) => <span key={"sticker-" + index} className="absolute -translate-x-1/2 -translate-y-1/2 text-4xl drop-shadow-lg" style={{ left: sticker.x + "%", top: sticker.y + "%", transform: "translate(-50%, -50%) scale(" + sticker.scale + ") rotate(" + sticker.rotation + "deg)" }}>{storyStickerGlyph(sticker.stickerId)}</span>)}
+          </div>
           <div className="relative z-20 p-3 pt-[max(12px,env(safe-area-inset-top))]">
             <div className="mb-3 flex gap-1">{activeGroup.stories.map((story, index) => <span key={story.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/35"><span className={`block h-full rounded-full ${index < activeIndex ? "w-full bg-white" : index === activeIndex ? `bg-white ${viewerPaused ? "" : "moment-progress"}` : "w-0"}`} /></span>)}</div>
-            <div className="flex items-center gap-2.5"><span className="h-10 w-10 overflow-hidden rounded-full border border-white/70 bg-white/20"><ProfileImage src={storyPhoto(activeStory) || undefined} alt={activeStory.user_name || t("storyOwner")} width={40} height={40} className="h-full w-full rounded-full object-cover" fallbackText={activeStory.user_name} fallbackClassName="flex h-full w-full items-center justify-center bg-white/20 text-sm font-bold text-white" /></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{activeStory.user_name || t("storyOwner")}</strong><span className="text-[11px] text-white/75">{new Date(activeStory.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></span>{isOwnStory && <button type="button" onClick={() => setRepliesOpen((open) => !open)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/25 px-3 text-xs font-semibold backdrop-blur"><MessageCircle size={14} />{activeStory.reply_count}</button>}{isOwnStory && <button type="button" onClick={() => setDeleteTarget(activeStory)} aria-label={t("deleteStory")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><Trash2 size={15} /></button>}<button type="button" onClick={closeViewer} aria-label={tc("close")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><X size={18} /></button></div>
+            <div className="flex items-center gap-2.5"><span className="h-10 w-10 overflow-hidden rounded-full border border-white/70 bg-white/20"><ProfileImage src={storyPhoto(activeStory) || undefined} alt={activeStory.user_name || t("storyOwner")} width={40} height={40} className="h-full w-full rounded-full object-cover" fallbackText={activeStory.user_name} fallbackClassName="flex h-full w-full items-center justify-center bg-white/20 text-sm font-bold text-white" /></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{activeStory.user_name || t("storyOwner")}</strong><span className="text-[11px] text-white/75">{new Date(activeStory.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></span>{isOwnStory && <button type="button" onClick={() => setRepliesOpen((open) => !open)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/25 px-3 text-xs font-semibold backdrop-blur"><MessageCircle size={14} />{activeStory.reply_count}</button>}{isOwnStory && <button type="button" onClick={() => { closeViewer(); openStoryEditor(activeStory); }} aria-label={t("editStory")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><Pencil size={15} /></button>}{isOwnStory && <button type="button" onClick={() => setDeleteTarget(activeStory)} aria-label={t("deleteStory")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><Trash2 size={15} /></button>}<button type="button" onClick={closeViewer} aria-label={tc("close")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><X size={18} /></button></div>
           </div>
           <button type="button" aria-label={t("previousStory")} onClick={() => moveStory(-1)} className="absolute bottom-24 left-0 top-20 z-10 w-[28%]" />
           <button type="button" aria-label={t("nextStory")} onClick={() => moveStory(1)} className="absolute bottom-24 right-0 top-20 z-10 w-[28%]" />

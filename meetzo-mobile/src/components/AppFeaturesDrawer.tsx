@@ -16,12 +16,12 @@ import {
   Accessibility, ArrowRight, Bell, CalendarDays, CheckCheck, CheckCircle2, ChevronRight, Cookie,
   CreditCard, Crown, FileText, Flag, Globe, Heart, HelpCircle, Loader2, LogOut, Menu,
   MessageCircle, Receipt, RefreshCw, RotateCcw, Send, Settings, ShieldCheck, Sparkles,
-  Trophy, UserRound, X, type LucideIcon,
+  Trophy, UserRound, X, Webhook, type LucideIcon,
 } from "lucide-react";
 
 type FeaturePath =
   | "/premium" | "/purchases" | "/profile" | "/gamification" | "/couple" | "/dates"
-  | "/profile/coach" | "/accessibility" | "/notifications" | "/events" | "/support"
+  | "/profile/coach" | "/accessibility" | "/notifications" | "/events" | "/integrations" | "/support"
   | "/appeal" | "/safety" | "/guidelines" | "/child-safety" | "/terms" | "/privacy"
   | "/cookies" | "/refund" | "/data-deletion";
 
@@ -89,6 +89,7 @@ export default function AppFeaturesDrawer({
   const tm = useTranslations("meetupConcierge");
   const tpc = useTranslations("profileCoach");
   const te = useTranslations("eventsHub");
+  const tw = useTranslations("webhookConsole");
   const ts = useTranslations("supportCenter");
   const tf = useTranslations("feedback");
   const locale = useLocale();
@@ -256,6 +257,7 @@ export default function AppFeaturesDrawer({
     { href: "/accessibility", icon: Accessibility, label: ta("title"), description: ta("intro") },
     { href: "/notifications", icon: Bell, label: tnc("title"), description: tnc("intro") },
     { href: "/events", icon: CalendarDays, label: te("title"), description: te("intro") },
+    { href: "/integrations", icon: Webhook, label: tw("title"), description: tw("intro") },
     { icon: Menu, label: tn("filters"), description: t("filtersDesc"), onSelect: () => requestAnimationFrame(() => window.dispatchEvent(new Event("open-filters"))) },
     { href: "/profile", icon: Heart, label: t("whoYouSee") },
   ];

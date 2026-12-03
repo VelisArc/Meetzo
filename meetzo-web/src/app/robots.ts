@@ -26,6 +26,7 @@ export default function robots(): MetadataRoute.Robots {
         "/*/notifications",
         "/*/purchases",
         "/*/events",
+        "/*/integrations",
         "/*/couple",
         // Signed-in surface: prompt answers, private albums and Spotlight. The
         // page renders a sign-in gate for anonymous visitors, so there is

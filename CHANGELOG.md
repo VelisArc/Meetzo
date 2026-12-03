@@ -2,6 +2,14 @@
 
 All notable changes to the Meetzo platform across Web, Mobile, and Edge are documented here.
 
+## 2.32.2 — 2026-12-03 · Story editing, mobile navigation and ecosystem tools
+
+- Add a server-backed swipe rewind: recover the latest pass from either client for 15 minutes, with one free rewind per UTC day and unlimited Premium use. The operation is concurrency-safe, never changes likes or matches, and respects current moderation, incognito, and block state.
+- Restore an eligible rewind after reopening the app, refresh the deck through its active server filters, and include rewind accounting in account export and deletion.
+- Bring the webhook platform to web and mobile with a localized owner console for endpoint setup, event selection, configurable retry policy, pause/resume, test delivery, one-time secret rotation, filtered delivery history and dead-letter retry.
+- Add a photo-story editor for replacing media, editing captions and audience, placing colored text and stickers, plus owner-only updates for active stories.
+- Fix Android safe-area overlap in the story composer, narrow-screen tab-bar sizing and the chat back action that needed a second tap.
+
 ## 2.32.1 — 2026-12-03 · Relationship depth, discovery economics and webhooks
 
 - Add prompted profile answers: a server-curated bank of 23 questions across six categories, three published answers per member, and a public read of any member's answers folded into /api/profile and /api/discover through one batched loader rather than a query per card. Answers live in their own tables and are written through PUT /api/profile/prompts, so a profile save cannot resurrect an answer the member removed, and a flag queue plus admin moderation routes share the same review path as every other piece of member content.

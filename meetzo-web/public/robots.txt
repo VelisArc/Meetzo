@@ -15,6 +15,7 @@ Disallow: /*/meetups
 Disallow: /*/notifications
 Disallow: /*/purchases
 Disallow: /*/events
+Disallow: /*/integrations
 Disallow: /*/couple
 Disallow: /*/relationship
 Disallow: /*/privacy/controls

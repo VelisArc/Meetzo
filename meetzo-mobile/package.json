@@ -1,6 +1,6 @@
 {
   "name": "meetzo-mobile",
-  "version": "2.32.1",
+  "version": "2.32.2",
   "private": true,
   "engines": {
     "node": "22.x"

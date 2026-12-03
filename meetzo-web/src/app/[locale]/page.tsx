@@ -7,7 +7,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { useFiltersStore, FILTER_HEIGHT_MIN, FILTER_HEIGHT_MAX } from "@/lib/filters";
-import { discoverProfiles, getLastDiscoverError, recordSwipe, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
+import { discoverProfiles, getLastDiscoverError, recordSwipe, rewindSwipe, getSwipeRewindState, getMatches, sendCompliment, ensureDailyLikesReset, ensureSuperLikesReset, getProfile } from "@/lib/database";
 import { playSound } from "@/lib/sound";
 import { isPremiumActive } from "@/lib/plans";
 import { getApiUrl } from "@/lib/api";
@@ -29,6 +29,9 @@ export default function DiscoverPage() {
   const { filters, adoptSession } = useFiltersStore();
   const { profile: storeProfile, matches: storeMatches, setMatches, updateProfile: updateStoreProfile } = useAppStore();
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  const [lastPassedProfile, setLastPassedProfile] = useState<UserProfile | null>(null);
+  const [rewinding, setRewinding] = useState(false);
+  const swipeGeneration = useRef(0);
   // Incremented whenever a swipe is refused so the animated card can snap back
   // into the stack instead of leaving an empty-looking deck.
   const [swipeReset, setSwipeReset] = useState(0);
@@ -59,6 +62,19 @@ export default function DiscoverPage() {
   const [limitOpen, setLimitOpen] = useState(false);
   const [swipeError, setSwipeError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
+  useEffect(() => { swipeGeneration.current += 1; setLastPassedProfile(null); }, [user?.uid]);
+  useEffect(() => {
+    let active = true;
+    const generation = swipeGeneration.current;
+    if (!user?.uid) return () => { active = false; };
+    void (async () => {
+      const state = await getSwipeRewindState();
+      if (!active || !state?.canRewind || !state.targetUid) return;
+      const profile = await getProfile(state.targetUid, true);
+      if (active && swipeGeneration.current === generation && profile?.uid === state.targetUid) setLastPassedProfile(profile);
+    })();
+    return () => { active = false; };
+  }, [user?.uid]);
 
   // Shared-profile popup: /?profile=<uid> opens the shared profile as a popup
   // on top of the deck. Every share button now produces this URL, and old
@@ -322,6 +338,8 @@ export default function DiscoverPage() {
 
       applyQuotaCounters(result);
 
+      swipeGeneration.current += 1;
+      setLastPassedProfile(null);
       if (result.match) {
         playSound("match");
         void user.getIdToken().then((idToken) =>
@@ -421,6 +439,7 @@ export default function DiscoverPage() {
 
       applyQuotaCounters(result);
 
+      setLastPassedProfile(null);
       if (result.match) {
         playSound("match");
         void user.getIdToken().then((idToken) =>
@@ -448,11 +467,36 @@ export default function DiscoverPage() {
       return;
     }
 
+    swipeGeneration.current += 1;
+    setLastPassedProfile(action === "pass" ? target : null);
     setProfiles((prev) => prev.filter((p) => p.uid !== target.uid));
     setDetailProfile(null);
     setComplimentOpen(false);
     setComplimentText("");
   }, [user, setMatches, updateStoreProfile, storeProfile, showSwipeError, applyQuotaCounters, refreshQuota, resetSwipeCard]);
+
+  const undoLastPass = useCallback(async () => {
+    if (!user || !lastPassedProfile || rewinding) return;
+    setRewinding(true);
+    const result = await rewindSwipe(lastPassedProfile.uid);
+    if (!result.success) {
+      if (["rewind_not_latest_pass", "rewind_profile_unavailable", "rewind_account_unavailable", "unauthorized", "invalid_target"].includes(result.code || "")) {
+        setLastPassedProfile(null);
+      }
+      showSwipeError(result.code === "rewind_limit_reached" ? t("rewindLimit") : t("rewindFailed"));
+      setRewinding(false);
+      return;
+    }
+    swipeGeneration.current += 1;
+    setLastPassedProfile(null);
+    setDetailProfile(null);
+    setComplimentOpen(false);
+    setComplimentText("");
+    setLoadError(false);
+    await loadProfiles(true);
+    if (getLastDiscoverError()) setProfiles((current) => [...current.filter((profile) => profile.uid !== lastPassedProfile.uid), lastPassedProfile]);
+    setRewinding(false);
+  }, [user, lastPassedProfile, rewinding, showSwipeError, t, loadProfiles]);
 
   const handleSwipe = useCallback(async (action: "like" | "pass" | "super_like", _note?: string) => {
     if (!user || profiles.length === 0) return;
@@ -646,48 +690,61 @@ export default function DiscoverPage() {
         </div>
       )}
 
-      {profiles.length > 0 && (
+      {(profiles.length > 0 || lastPassedProfile) && (
         <div className="shrink-0 flex items-center justify-center gap-3 sm:gap-4 py-2 pb-2.5 sm:pb-3 max-w-sm mx-auto w-full">
-          {/* Pass */}
-          <ActionButton
-            icon={<X size={20} strokeWidth={2.5} />}
-            label={t("actionPass")}
-            onClick={() => handleSwipe("pass")}
-            className="bg-white text-rose-500 shadow-md shadow-rose-500/10 hover:bg-rose-50 hover:border-rose-300 border border-gray-100"
-          />
+          {lastPassedProfile && (
+            <ActionButton
+              icon={<RotateCcw size={18} strokeWidth={2.3} />}
+              label={t("rewindAction")}
+              onClick={() => void undoLastPass()}
+              disabled={rewinding}
+              className="bg-white text-violet-600 shadow-md shadow-violet-500/10 hover:bg-violet-50 hover:border-violet-300 border border-gray-100"
+            />
+          )}
+          {profiles.length > 0 && (
+            <>
+              {/* Pass */}
+              <ActionButton
+                icon={<X size={20} strokeWidth={2.5} />}
+                label={t("actionPass")}
+                onClick={() => handleSwipe("pass")}
+                className="bg-white text-rose-500 shadow-md shadow-rose-500/10 hover:bg-rose-50 hover:border-rose-300 border border-gray-100"
+              />
 
-          {/* Compliment / Direct Message */}
-          <ActionButton
-            icon={<MessageSquareHeart size={18} strokeWidth={2.2} />}
-            label={t("compliment")}
-            onClick={() => profiles[profiles.length - 1] && handleOpenCompliment(profiles[profiles.length - 1])}
-            className="bg-white text-purple-600 shadow-md shadow-purple-500/10 hover:bg-purple-50 hover:border-purple-300 border border-gray-100"
-          />
+              {/* Compliment / Direct Message */}
+              <ActionButton
+                icon={<MessageSquareHeart size={18} strokeWidth={2.2} />}
+                label={t("compliment")}
+                onClick={() => profiles[profiles.length - 1] && handleOpenCompliment(profiles[profiles.length - 1])}
+                className="bg-white text-purple-600 shadow-md shadow-purple-500/10 hover:bg-purple-50 hover:border-purple-300 border border-gray-100"
+              />
 
-          {/* Super Like */}
-          <ActionButton
-            icon={<Star size={18} strokeWidth={2.5} />}
-            label={t("actionSuperLike")}
-            onClick={() => handleSwipe("super_like")}
-            className="bg-white text-blue-500 shadow-md shadow-blue-500/10 hover:bg-blue-50 hover:border-blue-300 border border-gray-100"
-          />
+              {/* Super Like */}
+              <ActionButton
+                icon={<Star size={18} strokeWidth={2.5} />}
+                label={t("actionSuperLike")}
+                onClick={() => handleSwipe("super_like")}
+                className="bg-white text-blue-500 shadow-md shadow-blue-500/10 hover:bg-blue-50 hover:border-blue-300 border border-gray-100"
+              />
 
-          {/* Like */}
-          <ActionButton
-            big
-            icon={<Heart size={24} strokeWidth={2.5} fill="currentColor" />}
-            label={t("like")}
-            onClick={() => handleSwipe("like")}
-            className="bg-gradient-to-br from-emerald-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30 hover:from-emerald-500 hover:to-emerald-600"
-          />
+              {/* Like */}
+              <ActionButton
+                big
+                icon={<Heart size={24} strokeWidth={2.5} fill="currentColor" />}
+                label={t("like")}
+                onClick={() => handleSwipe("like")}
+                className="bg-gradient-to-br from-emerald-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30 hover:from-emerald-500 hover:to-emerald-600"
+              />
 
-          {/* Boost */}
-          <ActionButton
-            icon={<Zap size={18} strokeWidth={2.5} />}
-            label={t("actionBoost")}
-            onClick={() => router.push("/premium")}
-            className="bg-white text-amber-500 shadow-md shadow-amber-500/10 hover:bg-amber-50 hover:border-amber-300 border border-gray-100"
-          />
+              {/* Boost */}
+              <ActionButton
+                icon={<Zap size={18} strokeWidth={2.5} />}
+                label={t("actionBoost")}
+                onClick={() => router.push("/premium")}
+                className="bg-white text-amber-500 shadow-md shadow-amber-500/10 hover:bg-amber-50 hover:border-amber-300 border border-gray-100"
+              />
+            </>
+          )}
         </div>
       )}
 

@@ -14,7 +14,7 @@ import {
   Accessibility, ArrowRight, Bell, CalendarDays, CheckCheck, CheckCircle2, ChevronRight, Cookie,
   CreditCard, Crown, Download, FileText, Flag, Globe, Heart, HelpCircle,
   Loader2, LogOut, MessageCircle, Receipt, RefreshCw, RotateCcw, Settings, ShieldCheck,
-  Sparkles, Trophy, UserRound, X, Send,
+  Sparkles, Trophy, UserRound, X, Send, Webhook,
   type LucideIcon,
 } from "lucide-react";
 
@@ -29,6 +29,7 @@ type FeaturePath =
   | "/accessibility"
   | "/notifications"
   | "/events"
+  | "/integrations"
   | "/support"
   | "/appeal"
   | "/safety"
@@ -105,6 +106,7 @@ export default function AppFeaturesDrawer({
   const tm = useTranslations("meetupConcierge");
   const tpc = useTranslations("profileCoach");
   const te = useTranslations("eventsHub");
+  const tw = useTranslations("webhookConsole");
   const ts = useTranslations("supportCenter");
   const tf = useTranslations("feedback");
   const locale = useLocale();
@@ -265,6 +267,7 @@ export default function AppFeaturesDrawer({
     { href: "/profile/coach", icon: Sparkles, label: tpc("title"), description: tpc("intro") },
     { href: "/accessibility", icon: Accessibility, label: ta("title"), description: ta("intro") },
     { href: "/events", icon: CalendarDays, label: te("title"), description: te("intro") },
+    { href: "/integrations", icon: Webhook, label: tw("title"), description: tw("intro") },
   ];
 
   const helpItems: MenuEntry[] = [
