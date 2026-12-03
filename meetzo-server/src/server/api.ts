@@ -3367,7 +3367,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM user_inclusive_language_feedback WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM accessibility_training_records WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM query_performance_logs WHERE uid = ?").bind(auth.uid),
-      db.prepare("UPDATE feature_flags SET owner_uid = ? WHERE owner_uid = ?").bind(erasedUid, auth.uid),
+      db.prepare("UPDATE admin_feature_flags SET owner_uid = ? WHERE owner_uid = ?").bind(erasedUid, auth.uid),
       // Communities, events and speed-date sessions outlive the host: keeping
       // them is better than deleting other members' history, so the owner is
       // replaced by the same unlinkable stand-in used for the ledgers.

@@ -545,7 +545,7 @@ export async function handleGetFeatureFlags(c: Ctx): Promise<Response> {
   const category = c.req.query("category");
   const includeArchived = c.req.query("include_archived") === "true";
 
-  let sql = "SELECT * FROM feature_flags WHERE is_active = 1";
+  let sql = "SELECT * FROM admin_feature_flags WHERE is_active = 1";
   const params: unknown[] = [];
 
   if (category) { sql += " AND category = ?"; params.push(category); }
@@ -590,7 +590,7 @@ export async function handleCreateFeatureFlag(c: Ctx): Promise<Response> {
   const createdAt = nowIso();
 
   await getDB().prepare(`
-    INSERT INTO feature_flags (key, name, description, category, type, default_value_json, targeting_rules_json, variants_json, dependencies_json, conflicts_json, is_active, is_archived, owner_uid, created_at, updated_at)
+    INSERT INTO admin_feature_flags (key, name, description, category, type, default_value_json, targeting_rules_json, variants_json, dependencies_json, conflicts_json, is_active, is_archived, owner_uid, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?)
   `).bind(key, name, description || '', category, type, JSON.stringify(defaultValue), JSON.stringify(targetingRules), JSON.stringify(variants), JSON.stringify(dependencies), JSON.stringify(conflicts), admin.uid, createdAt, createdAt).run();
 
@@ -626,7 +626,7 @@ export async function handleUpdateFeatureFlag(c: Ctx): Promise<Response> {
   params.push(nowIso());
   params.push(flagKey);
 
-  const result = await getDB().prepare(`UPDATE feature_flags SET ${updates.join(", ")} WHERE key = ?`).bind(...params).run();
+  const result = await getDB().prepare(`UPDATE admin_feature_flags SET ${updates.join(", ")} WHERE key = ?`).bind(...params).run();
   if (Number(result.meta?.changes ?? 0) === 0) return err("Feature flag not found", 404);
 
   return json({ ok: true });
@@ -639,7 +639,7 @@ export async function handleEvaluateFeatureFlag(c: Ctx): Promise<Response> {
   const flagKey = c.req.param("flagKey");
   const context = await c.req.json().catch(() => ({})) as Record<string, unknown>;
 
-  const flag = await getDB().prepare("SELECT * FROM feature_flags WHERE key = ? AND is_active = 1 AND is_archived = 0").bind(flagKey).first<Record<string, unknown>>();
+  const flag = await getDB().prepare("SELECT * FROM admin_feature_flags WHERE key = ? AND is_active = 1 AND is_archived = 0").bind(flagKey).first<Record<string, unknown>>();
   if (!flag) return err("Feature flag not found", 404);
 
   const defaultValue = JSON.parse(flag.default_value_json as string);

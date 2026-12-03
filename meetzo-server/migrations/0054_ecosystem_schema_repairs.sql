@@ -14,16 +14,9 @@ CREATE INDEX IF NOT EXISTS idx_job_executions_due
 
 ALTER TABLE sos_alerts ADD COLUMN acknowledged_at TEXT;
 
--- Migration 0038 created the shared platform experiment table with a `variant`
--- column. Migration 0051's CREATE TABLE IF NOT EXISTS cannot replace it, while
--- the analytics experiment API needs the richer assignment columns.
-ALTER TABLE experiment_assignments
-  ADD COLUMN variant_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE experiment_assignments
-  ADD COLUMN exposure_event_logged INTEGER NOT NULL DEFAULT 0 CHECK(exposure_event_logged IN (0, 1));
-UPDATE experiment_assignments SET variant_id = variant WHERE variant_id = '';
-CREATE INDEX IF NOT EXISTS idx_experiment_assignments_variant_id
-  ON experiment_assignments(experiment_id, variant_id);
+-- Platform experiments now use platform_experiment_assignments. The admin A/B
+-- assignments were already created by migration 0018 with variant_id and
+-- exposure_event_logged, so re-adding those columns breaks clean installs.
 
 -- Existing global themes use NULL match_id, so normalize it in the unique
 -- index to make the upsert treat NULL and the global scope consistently.

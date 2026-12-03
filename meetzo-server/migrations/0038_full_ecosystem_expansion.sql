@@ -192,14 +192,16 @@ CREATE TABLE IF NOT EXISTS platform_experiments (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS experiment_assignments (
+CREATE TABLE IF NOT EXISTS platform_experiment_assignments (
   experiment_id TEXT NOT NULL,
   uid TEXT NOT NULL,
   variant TEXT NOT NULL,
   assigned_at TEXT NOT NULL,
-  PRIMARY KEY(experiment_id, uid)
+  PRIMARY KEY(experiment_id, uid),
+  FOREIGN KEY (experiment_id) REFERENCES platform_experiments(id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_experiment_assignments_variant ON experiment_assignments(experiment_id, variant);
+CREATE INDEX IF NOT EXISTS idx_platform_experiment_assignments_variant
+  ON platform_experiment_assignments(experiment_id, variant);
 
 CREATE TABLE IF NOT EXISTS moderation_signals (
   id TEXT PRIMARY KEY,

@@ -53,6 +53,57 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
         // (SQLite DDL is transactional) and record it only on full success.
         const apply = db.transaction(() => {
           db.exec(sql);
+          // Preserve platform assignments written by releases that shared
+          // the admin A/B table. Clean installs have no legacy `variant`
+          // column, so they simply start with the separate platform table.
+          if (file === "0082_platform_experiment_assignments.sql") {
+            const columns = db.pragma("table_info(experiment_assignments)") as Array<{ name: string }>;
+            if (columns.some((column) => column.name === "variant")) {
+              db.exec(`
+                INSERT OR IGNORE INTO platform_experiment_assignments (experiment_id, uid, variant, assigned_at)
+                SELECT old.experiment_id, old.uid, old.variant, old.assigned_at
+                FROM experiment_assignments AS old
+                JOIN platform_experiments AS experiment ON experiment.id = old.experiment_id
+                WHERE old.variant IS NOT NULL AND trim(old.variant) <> '';
+              `);
+            }
+          }
+          if (file === "0081_admin_feature_flags.sql") {
+            const columns = db.pragma("table_info(feature_flags)") as Array<{ name: string }>;
+            if (columns.some((column) => column.name === "key")) {
+              const rows = db.prepare("SELECT * FROM feature_flags").all() as Array<Record<string, unknown>>;
+              const insert = db.prepare(`
+                INSERT OR IGNORE INTO admin_feature_flags (
+                  key, name, description, category, type, default_value_json,
+                  targeting_rules_json, variants_json, dependencies_json, conflicts_json,
+                  is_active, is_archived, owner_uid, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `);
+              for (const row of rows) {
+                const key = String(row.key || row.feature_key || row.id || "").trim();
+                if (!key) continue;
+                const enabled = Number(row.enabled ?? 1) ? 1 : 0;
+                const rollout = Number(row.rollout_percent ?? row.rollout_percentage ?? 100);
+                insert.run(
+                  key,
+                  String(row.name || key),
+                  row.description == null ? null : String(row.description),
+                  String(row.category || "experimental"),
+                  String(row.type || "boolean"),
+                  String(row.default_value_json ?? JSON.stringify(Boolean(enabled))),
+                  String(row.targeting_rules_json || row.rules_json || JSON.stringify({ rollout_percent: rollout })),
+                  String(row.variants_json || "[]"),
+                  String(row.dependencies_json || "[]"),
+                  String(row.conflicts_json || "[]"),
+                  Number(row.is_active ?? enabled) ? 1 : 0,
+                  Number(row.is_archived ?? 0) ? 1 : 0,
+                  row.owner_uid == null ? null : String(row.owner_uid),
+                  String(row.created_at || new Date().toISOString()),
+                  String(row.updated_at || new Date().toISOString()),
+                );
+              }
+            }
+          }
           // Some older SQL files record their own migration name. Keep the
           // runner compatible with both styles without failing on a duplicate.
           db.prepare("INSERT OR IGNORE INTO _cf_migrations (name) VALUES (?)").run(file);

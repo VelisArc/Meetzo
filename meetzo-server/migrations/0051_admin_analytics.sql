@@ -163,8 +163,9 @@ CREATE TABLE IF NOT EXISTS experiment_results (
 );
 CREATE INDEX IF NOT EXISTS idx_experiment_results_exp ON experiment_results(experiment_id, metric_key);
 
--- Feature Flags (enhanced from platform_feature_flags)
-CREATE TABLE IF NOT EXISTS feature_flags (
+-- Keep the admin's typed feature-flag configuration separate from the legacy
+-- simple rollout flags created by migration 0018.
+CREATE TABLE IF NOT EXISTS admin_feature_flags (
   key TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   description TEXT,
@@ -181,7 +182,8 @@ CREATE TABLE IF NOT EXISTS feature_flags (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_feature_flags_category ON feature_flags(category, is_active, is_archived);
+CREATE INDEX IF NOT EXISTS idx_admin_feature_flags_category
+  ON admin_feature_flags(category, is_active, is_archived);
 
 -- Feature Flag Evaluations (audit log)
 CREATE TABLE IF NOT EXISTS feature_flag_evaluations (

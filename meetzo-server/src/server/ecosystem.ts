@@ -757,7 +757,7 @@ async function handleExperiments(c: Ctx): Promise<Response> {
       if (!(await featureEnabled(String(row.feature_key || ""), auth.uid))) continue;
       const variants = safeJson<Array<{ name?: string; weight?: number }>>(row.variants_json, []);
       if (!variants.length || variants.some((v) => !v.name || typeof v.weight !== "number" || v.weight <= 0)) continue;
-      const existing = await getDB().prepare("SELECT variant FROM experiment_assignments WHERE experiment_id=? AND uid=?").bind(row.id, auth.uid).first<{ variant: string }>();
+      const existing = await getDB().prepare("SELECT variant FROM platform_experiment_assignments WHERE experiment_id=? AND uid=?").bind(row.id, auth.uid).first<{ variant: string }>();
       let variant = existing?.variant;
       if (!variant) {
         const digest = crypto.createHash("sha256").update(`${row.id}:${auth.uid}`).digest();
@@ -765,7 +765,7 @@ async function handleExperiments(c: Ctx): Promise<Response> {
         let cursor = 0;
         variant = variants.find((v) => { cursor += Number(v.weight); return position < cursor; })?.name;
         if (!variant) continue;
-        await getDB().prepare("INSERT OR IGNORE INTO experiment_assignments(experiment_id,uid,variant,assigned_at) VALUES(?,?,?,?)")
+        await getDB().prepare("INSERT OR IGNORE INTO platform_experiment_assignments(experiment_id,uid,variant,assigned_at) VALUES(?,?,?,?)")
           .bind(row.id, auth.uid, variant, nowIso()).run();
       }
       assignments.push({ experimentId: row.id, featureKey: row.feature_key, variant });
@@ -777,7 +777,7 @@ async function handleExperiments(c: Ctx): Promise<Response> {
     if (!admin) return fail(c, "Admin access required.", 403);
     const [experiments, metrics] = await Promise.all([
       getDB().prepare(`SELECT e.id,e.name,e.feature_key,e.variants_json,e.primary_metric,e.status,e.starts_at,e.ends_at,e.created_at,
-        (SELECT COUNT(*) FROM experiment_assignments a WHERE a.experiment_id=e.id) AS assigned,
+        (SELECT COUNT(*) FROM platform_experiment_assignments a WHERE a.experiment_id=e.id) AS assigned,
         (SELECT COUNT(*) FROM experiment_events x WHERE x.experiment_id=e.id AND x.event_key=e.primary_metric) AS primary_events
         FROM platform_experiments e ORDER BY e.created_at DESC LIMIT 100`).all<Record<string, unknown>>(),
       getDB().prepare(`SELECT experiment_id,variant,event_key,COUNT(*) AS count FROM experiment_events
@@ -1067,7 +1067,7 @@ async function handleExperimentEvent(c: Ctx): Promise<Response> {
   const experimentId = cleanText(body.experimentId, 128), eventKey = cleanText(body.eventKey, 80);
   const allowedEvents = new Set(["profile_view", "first_reply", "meaningful_conversation", "report_submitted", "event_rsvp", "speed_date_opt_in", "compatibility_feedback"]);
   if (!ID_RE.test(experimentId) || !allowedEvents.has(eventKey)) return fail(c, "Invalid product event.");
-  const assignment = await getDB().prepare("SELECT a.variant FROM experiment_assignments a JOIN platform_experiments e ON e.id=a.experiment_id WHERE a.experiment_id=? AND a.uid=? AND e.status='running'")
+  const assignment = await getDB().prepare("SELECT a.variant FROM platform_experiment_assignments a JOIN platform_experiments e ON e.id=a.experiment_id WHERE a.experiment_id=? AND a.uid=? AND e.status='running'")
     .bind(experimentId, auth.uid).first<{ variant: string }>();
   if (!assignment) return fail(c, "No active experiment assignment.", 404);
   await getDB().prepare("INSERT INTO experiment_events(id,experiment_id,uid,event_key,variant,created_at) VALUES(?,?,?,?,?,?)")
