@@ -1,6 +1,12 @@
 import { apiFetch } from "@/lib/database";
 
-export type MomentVisibility = "matches" | "public";
+export type MomentVisibility = "matches" | "public" | "country" | "global" | "close_friends";
+
+export interface MomentCloseFriendCandidate {
+  uid: string;
+  fullName: string;
+  photos: string | null;
+}
 
 export interface MomentTextOverlay {
   text: string;
@@ -139,7 +145,7 @@ function normalizeStory(value: unknown): MomentStory | null {
     caption: stringValue(row.caption),
     text_overlays: normalizeTextOverlays(row.textOverlays ?? row.text_overlays_json),
     stickers: normalizeStickers(row.stickers ?? row.stickers_json),
-    visibility: row.visibility === "public" ? "public" : "matches",
+    visibility: row.visibility === "global" ? "global" : row.visibility === "country" || row.visibility === "public" ? "country" : row.visibility === "close_friends" ? "close_friends" : "matches",
     view_count: numberValue(row.view_count),
     reply_count: numberValue(row.reply_count),
     created_at: stringValue(row.created_at),
@@ -148,6 +154,37 @@ function normalizeStory(value: unknown): MomentStory | null {
     user_photos: userPhotos,
     viewed: row.viewed === true || row.viewed === 1,
   };
+}
+
+export async function getMomentCloseFriends(signal?: AbortSignal): Promise<{
+  candidates: MomentCloseFriendCandidate[];
+  friendUids: string[];
+  maxFriends: number;
+}> {
+  const response = await request("/api/stories/close-friends", { signal });
+  const data: unknown = await response.json().catch(() => null);
+  if (!data || typeof data !== "object") throw new MomentsApiError(response.status);
+  const value = data as { candidates?: unknown; friendUids?: unknown; maxFriends?: unknown };
+  const candidates = Array.isArray(value.candidates) ? value.candidates.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as Record<string, unknown>;
+    if (typeof row.uid !== "string" || !row.uid) return [];
+    return [{ uid: row.uid, fullName: stringValue(row.fullName), photos: typeof row.photos === "string" ? row.photos : null }];
+  }) : [];
+  const friendUids = Array.isArray(value.friendUids) ? value.friendUids.filter((uid): uid is string => typeof uid === "string") : [];
+  return { candidates, friendUids, maxFriends: numberValue(value.maxFriends) || 100 };
+}
+
+export async function saveMomentCloseFriends(friendUids: string[]): Promise<string[]> {
+  const response = await request("/api/stories/close-friends", {
+    method: "PUT",
+    body: JSON.stringify({ friendUids }),
+  });
+  const data: unknown = await response.json().catch(() => null);
+  if (!data || typeof data !== "object" || !Array.isArray((data as { friendUids?: unknown }).friendUids)) {
+    throw new MomentsApiError(response.status);
+  }
+  return (data as { friendUids: unknown[] }).friendUids.filter((uid): uid is string => typeof uid === "string");
 }
 
 /** Profile photos have existed as both a JSON string and a native array. */
@@ -170,9 +207,9 @@ export function parseMomentPhotos(value: MomentStory["user_photos"]): string[] {
     : [];
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<Response> {
+async function request(path: string, init: RequestInit = {}, timeoutMs = 25_000): Promise<Response> {
   try {
-    const response = await apiFetch(path, init);
+    const response = await apiFetch(path, init, 5, timeoutMs);
     if (!response.ok) throw new MomentsApiError(response.status);
     return response;
   } catch (error) {
@@ -192,8 +229,18 @@ export async function getMomentStories(signal?: AbortSignal): Promise<MomentStor
     .filter((story): story is MomentStory => story !== null);
 }
 
+export async function getMomentStoryMediaBlob(storyId: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await request(`/api/stories/${encodeURIComponent(storyId)}/media`, { signal });
+  const blob = await response.blob();
+  if (blob.size === 0) throw new MomentsApiError(response.status);
+  return blob;
+}
+
 export async function createMomentStory(input: {
   mediaUrl: string;
+  mediaType: "image" | "video";
+  durationSeconds?: number | null;
+  thumbnailUrl?: string | null;
   caption: string;
   visibility: MomentVisibility;
   textOverlays?: MomentTextOverlay[];
@@ -201,12 +248,42 @@ export async function createMomentStory(input: {
 }): Promise<void> {
   await request("/api/stories", {
     method: "POST",
-    body: JSON.stringify({ ...input, mediaType: "image" }),
+    body: JSON.stringify(input),
   });
+}
+
+export async function uploadMomentVideo(file: File): Promise<string> {
+  const mimeType = file.type.toLowerCase().startsWith("video/quicktime") ? "video/quicktime" : "video/mp4";
+  const response = await request("/api/story-media", {
+    method: "POST",
+    headers: { "Content-Type": mimeType },
+    body: file,
+  }, 120_000);
+  const data: unknown = await response.json().catch(() => null);
+  const url = data && typeof data === "object" ? stringValue((data as { url?: unknown }).url) : "";
+  if (!url) throw new MomentsApiError(response.status);
+  return url;
+}
+
+export async function uploadMomentStoryPhoto(file: File): Promise<string> {
+  const mimeType = file.type.toLowerCase().split(";")[0];
+  if (mimeType !== "image/jpeg" && mimeType !== "image/png" && mimeType !== "image/webp" && mimeType !== "image/gif") throw new MomentsApiError(415);
+  const response = await request("/api/story-media", {
+    method: "POST",
+    headers: { "Content-Type": mimeType },
+    body: file,
+  });
+  const data: unknown = await response.json().catch(() => null);
+  const url = data && typeof data === "object" ? stringValue((data as { url?: unknown }).url) : "";
+  if (!url) throw new MomentsApiError(response.status);
+  return url;
 }
 
 export async function updateMomentStory(storyId: string, input: {
   mediaUrl?: string;
+  mediaType?: "image" | "video";
+  durationSeconds?: number | null;
+  thumbnailUrl?: string | null;
   caption: string;
   visibility: MomentVisibility;
   textOverlays: MomentTextOverlay[];

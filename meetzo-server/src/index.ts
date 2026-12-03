@@ -19,6 +19,8 @@ import { registerAccessibilityRoutes } from "./server/accessibility.js";
 import { registerAdminAnalyticsRoutes } from "./server/adminAnalytics.js";
 import { registerAdvancedChatRoutes } from "./server/advancedChat.js";
 import { registerAdvancedMatchingRoutes } from "./server/advancedMatching.js";
+import { registerAIMatchingRoutes } from "./server/aiMatching.js";
+import { registerAIConversationRoutes } from "./server/aiConversation.js";
 import { registerAIFeaturesRoutes } from "./server/aiFeatures.js";
 import { registerRelationshipDepthRoutes } from "./server/relationshipDepth.js";
 import { registerProfilePromptRoutes } from "./server/profilePromptAnswers.js";
@@ -28,15 +30,27 @@ import { registerGamificationRoutes } from "./server/gamification.js";
 import { registerMeetupConciergeRoutes } from "./server/meetupConcierge.js";
 import { registerCoupleSpaceRoutes, startCoupleSpaceReminders, stopCoupleSpaceReminders } from "./server/coupleSpace.js";
 import { registerNotificationRoutes } from "./server/notifications.js";
+import { registerSavedProfileRoutes } from "./server/savedProfiles.js";
 import { registerPerformanceRoutes } from "./server/performance.js";
 import { registerSafetyEnhancementsRoutes } from "./server/safetyEnhancements.js";
 import { registerVideoProfilesRoutes } from "./server/videoProfiles.js";
 import { startEcosystemWorkers, stopEcosystemWorkers } from "./server/ecosystemWorkers.js";
 import { registerBillingRoutes } from "./server/billing.js";
+import { registerIntegratedFeaturesRoutes } from "./server/integratedFeatures.js";
 import { registerPushRoutes } from "./server/push.js";
 import { registerTelegramRoutes } from "./server/telegram.js";
 import { isTurnRelayConfigured, registerCallRoutes } from "./server/calls.js";
 import { createChatServer, handleChatInternalStats, handleChatInternalPurge } from "./server/chat.js";
+import { registerEcosystemExpansionRoutes } from "./server/ecosystemExpansion.js";
+import { registerMobileEcosystemRoutes } from "./server/mobileEcosystem.js";
+import { registerAdvancedEcosystemRoutes } from "./server/advancedEcosystem.js";
+import { registerInsightsRoutes } from "./server/insightsEngine.js";
+import { registerVirtualGiftsRoutes } from "./server/virtualGifts.js";
+import { registerAdvancedAnalyticsRoutes } from "./server/advancedAnalytics.js";
+import { registerCommunitySystemRoutes } from "./server/communitySystem.js";
+import { registerCommunityEngagementRoutes } from "./server/communityEngagement.js";
+import { registerWellnessRoutes } from "./server/wellness.js";
+import { registerMentorshipRoutes, registerCommunityRoutes } from "./server/mentorship.js";
 import {
   requireUser,
   optionalUser,
@@ -280,6 +294,9 @@ registerBillingRoutes(app);
 registerPushRoutes(app);
 registerTelegramRoutes(app);
 registerCallRoutes(app);
+registerVirtualGiftsRoutes(app);
+registerAIMatchingRoutes(app);
+registerInsightsRoutes(app);
 // These routes were implemented but never mounted, so clients received 404s
 // despite the handlers and migrations being present. Register feature routes
 // before the generic ecosystem and API handlers to keep their specific paths
@@ -297,15 +314,39 @@ registerGamificationRoutes(app);
 registerMeetupConciergeRoutes(app);
 registerCoupleSpaceRoutes(app);
 registerNotificationRoutes(app);
+registerSavedProfileRoutes(app);
 registerPerformanceRoutes(app);
 registerSafetyEnhancementsRoutes(app);
 registerVideoProfilesRoutes(app);
-// Ecosystem routes register before the generic API action routes: Hono matches
+registerIntegratedFeaturesRoutes(app);
+  
+  // Advanced Analytics System - NEW MODULE
+  registerAdvancedAnalyticsRoutes(app);
+  
+  // AI Conversation Engine - NEW MODULE
+  registerAIConversationRoutes(app);
+  
+  // Community & Groups System - NEW MODULE
+  registerCommunitySystemRoutes(app);
+  
+  // Advanced Community Engagement - NEW MODULE
+  registerCommunityEngagementRoutes(app);
+  
+  // Mentorship System - connections with expert mentors
+  registerMentorshipRoutes(app);
+  registerCommunityRoutes(app);
+  
+  // Mobile ecosystem routes - device management, account activity, profile export
+  registerMobileEcosystemRoutes(app);
+  // Advanced ecosystem features: discovery, analytics, events, gifts, social
+  registerAdvancedEcosystemRoutes(app);
+  // Ecosystem routes register before the generic API action routes: Hono matches
 // the first pattern that fits, so the specific
 // /api/safety/date-plans/:id/share-contact route must precede the generic
 // /api/safety/date-plans/:id/:action handler or it can never be reached.
 registerEcosystemRoutes(app);
 registerApiRoutes(app);
+registerEcosystemExpansionRoutes(app);
 
 // ---------------------------------------------------------------------------
 // 404 handler
@@ -515,4 +556,4 @@ process.on("SIGTERM", async () => {
 start().catch((e) => {
   console.error("Failed to start:", e);
   process.exit(1);
-});
+})

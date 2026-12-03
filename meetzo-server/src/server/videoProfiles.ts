@@ -2,8 +2,8 @@
 // Video profiles, stories, live streaming, video dating events
 
 import type { Context } from "hono";
-import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
-import { nowIso } from "../shared/common.js";
+import { getDB, getPhotos, checkRateLimit, json, err, corsHeaders, type AppVariables } from "./env.js";
+import { countryFromLocation, isPremiumActive, nowIso } from "../shared/common.js";
 import { createNotification } from "./notifications.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
@@ -11,8 +11,75 @@ const user = (c: Ctx) => c.get("user") || null;
 
 type StoryAccessRecord = { uid: string; visibility: string; custom_viewers_json: string };
 
+async function ownedStoryPhotoKey(
+  uid: string,
+  reference: unknown,
+  requestUrl: string,
+  expectedKind?: "story-private-image" | "story-video",
+): Promise<string | null> {
+  if (typeof reference !== "string" || !reference.trim()) return null;
+  try {
+    const url = new URL(reference, requestUrl);
+    if (url.origin !== new URL(requestUrl).origin || !url.pathname.startsWith("/photos/")) return null;
+    const key = decodeURIComponent(url.pathname.slice("/photos/".length));
+    if (!key.startsWith(`${uid}/`) || key.includes("..") || key.includes("\\")) return null;
+    const object = await getPhotos().get(key);
+    return object?.customMetadata?.uid === uid
+      && (!expectedKind || object.customMetadata.mediaKind === expectedKind)
+      ? key
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function isStoryBucketMedia(uid: string, reference: unknown, requestUrl: string): boolean {
+  if (typeof reference !== "string" || !reference.trim()) return false;
+  try {
+    const url = new URL(reference, requestUrl);
+    if (url.origin !== new URL(requestUrl).origin || !url.pathname.startsWith("/photos/")) return false;
+    const key = decodeURIComponent(url.pathname.slice("/photos/".length));
+    return key.startsWith(`${uid}/stories/`) && !key.includes("..") && !key.includes("\\");
+  } catch {
+    return false;
+  }
+}
+
+async function storyProfileAccess(uid: string) {
+  return getDB().prepare("SELECT location,plan_tier,premium_status,premium_expires_at FROM profiles WHERE uid=?")
+    .bind(uid)
+    .first<{ location: string | null; plan_tier: string | null; premium_status: string | null; premium_expires_at: string | null }>();
+}
+
+async function activeStoryCloseFriendCount(ownerUid: string): Promise<number> {
+  const result = await getDB().prepare(`
+    SELECT COUNT(DISTINCT cf.friend_uid) AS count
+    FROM story_close_friends AS cf
+    JOIN match_participants AS viewer ON viewer.uid = cf.friend_uid
+    JOIN match_participants AS owner ON owner.match_id = viewer.match_id AND owner.uid = cf.owner_uid
+    JOIN matches AS m ON m.id = owner.match_id
+    JOIN profiles AS friend ON friend.uid = cf.friend_uid
+    WHERE cf.owner_uid = ?
+      AND friend.moderation_status = 'clear' AND COALESCE(friend.incognito, 0) = 0
+      AND NOT EXISTS (
+        SELECT 1 FROM blocks AS b
+        WHERE (b.blocker_uid = cf.owner_uid AND b.blocked_uid = cf.friend_uid)
+           OR (b.blocker_uid = cf.friend_uid AND b.blocked_uid = cf.owner_uid)
+      )
+  `).bind(ownerUid).first<{ count: number }>();
+  return Number(result?.count || 0);
+}
+
 async function canViewStory(uid: string, story: StoryAccessRecord): Promise<boolean> {
-  if (story.uid === uid || story.visibility === "public") return true;
+  if (story.uid === uid) return true;
+  const blocked = await getDB().prepare(`
+    SELECT 1 AS blocked
+    FROM blocks AS b
+    WHERE (b.blocker_uid = ? AND b.blocked_uid = ?)
+       OR (b.blocker_uid = ? AND b.blocked_uid = ?)
+    LIMIT 1
+  `).bind(story.uid, uid, uid, story.uid).first<{ blocked: number }>();
+  if (blocked) return false;
   if (story.visibility === "matches") {
     const match = await getDB().prepare(`
       SELECT 1 AS allowed
@@ -24,6 +91,25 @@ async function canViewStory(uid: string, story: StoryAccessRecord): Promise<bool
     `).bind(uid, story.uid).first<{ allowed: number }>();
     return Boolean(match);
   }
+  if (story.visibility === "close_friends") {
+    const friendship = await getDB().prepare(`
+      SELECT 1 AS allowed
+      FROM story_close_friends AS cf
+      JOIN match_participants AS viewer ON viewer.uid = cf.friend_uid
+      JOIN match_participants AS owner ON owner.match_id = viewer.match_id AND owner.uid = cf.owner_uid
+      JOIN matches AS m ON m.id = owner.match_id
+      JOIN profiles AS friend ON friend.uid = cf.friend_uid
+      WHERE cf.owner_uid = ? AND cf.friend_uid = ?
+        AND friend.moderation_status = 'clear' AND COALESCE(friend.incognito, 0) = 0
+        AND NOT EXISTS (
+          SELECT 1 FROM blocks AS b
+          WHERE (b.blocker_uid = cf.owner_uid AND b.blocked_uid = cf.friend_uid)
+             OR (b.blocker_uid = cf.friend_uid AND b.blocked_uid = cf.owner_uid)
+        )
+      LIMIT 1
+    `).bind(story.uid, uid).first<{ allowed: number }>();
+    return Boolean(friendship);
+  }
   if (story.visibility === "custom") {
     try {
       const viewers: unknown = JSON.parse(story.custom_viewers_json || "[]");
@@ -32,9 +118,116 @@ async function canViewStory(uid: string, story: StoryAccessRecord): Promise<bool
       return false;
     }
   }
-  // Close-friends lists are not modeled yet. Fail closed until that access
-  // relationship has a real table and management routes.
+  if (["country", "global", "public"].includes(story.visibility)) {
+    const [owner, viewer] = await Promise.all([storyProfileAccess(story.uid), storyProfileAccess(uid)]);
+    const ownerIsPremium = isPremiumActive(owner);
+    if (story.visibility === "global" || (story.visibility === "public" && ownerIsPremium)) return ownerIsPremium;
+    const ownerCountry = countryFromLocation(owner?.location);
+    const viewerCountry = countryFromLocation(viewer?.location);
+    return Boolean(ownerCountry && viewerCountry && ownerCountry === viewerCountry);
+  }
+  // Unknown or unconfigured visibility values fail closed.
   return false;
+}
+
+/** Return current mutual matches with private membership flags. */
+export async function handleStoryCloseFriends(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const method = c.req.method;
+
+  if (method === "GET") {
+    const limited = await checkRateLimit(db, `story:close-friends:read:${auth.uid}`, 120, 60_000);
+    if (!limited.allowed) return err("Too many requests. Try again shortly.", 429);
+    const [candidates, selected] = await Promise.all([
+      db.prepare(`
+        SELECT DISTINCT p.uid, p.full_name, p.photos
+        FROM match_participants AS mine
+        JOIN match_participants AS theirs ON theirs.match_id = mine.match_id AND theirs.uid != mine.uid
+        JOIN matches AS m ON m.id = mine.match_id
+        JOIN profiles AS p ON p.uid = theirs.uid
+        WHERE mine.uid = ? AND p.moderation_status = 'clear'
+          AND COALESCE(p.incognito, 0) = 0
+          AND NOT EXISTS (
+            SELECT 1 FROM blocks AS b
+            WHERE (b.blocker_uid = mine.uid AND b.blocked_uid = theirs.uid)
+               OR (b.blocker_uid = theirs.uid AND b.blocked_uid = mine.uid)
+          )
+        ORDER BY p.full_name COLLATE NOCASE, p.uid
+        LIMIT 100
+      `).bind(auth.uid).all<{ uid: string; full_name: string | null; photos: string | null }>(),
+      db.prepare(`
+        SELECT DISTINCT cf.friend_uid, cf.created_at
+        FROM story_close_friends AS cf
+        JOIN match_participants AS viewer ON viewer.uid = cf.friend_uid
+        JOIN match_participants AS owner ON owner.match_id = viewer.match_id AND owner.uid = cf.owner_uid
+        JOIN matches AS m ON m.id = owner.match_id
+        JOIN profiles AS friend ON friend.uid = cf.friend_uid
+        WHERE cf.owner_uid = ? AND friend.moderation_status = 'clear' AND COALESCE(friend.incognito, 0) = 0
+          AND NOT EXISTS (
+            SELECT 1 FROM blocks AS b
+            WHERE (b.blocker_uid = cf.owner_uid AND b.blocked_uid = cf.friend_uid)
+               OR (b.blocker_uid = cf.friend_uid AND b.blocked_uid = cf.owner_uid)
+          )
+        ORDER BY cf.created_at, cf.friend_uid
+      `)
+        .bind(auth.uid).all<{ friend_uid: string }>(),
+    ]);
+    return json({
+      candidates: (candidates.results || []).map((row) => ({ uid: row.uid, fullName: row.full_name || "", photos: row.photos || null })),
+      friendUids: (selected.results || []).map((row) => row.friend_uid),
+      maxFriends: 100,
+    });
+  }
+
+  if (method !== "PUT") return err("Method not allowed", 405);
+  const limited = await checkRateLimit(db, `story:close-friends:${auth.uid}`, 20, 60 * 60_000);
+  if (!limited.allowed) return err("Too many close friends updates. Try again later.", 429);
+
+  const body = await c.req.json().catch(() => null) as { friendUids?: unknown } | null;
+  if (!body || !Array.isArray(body.friendUids) || body.friendUids.length > 100
+    || body.friendUids.some((uid) => typeof uid !== "string" || uid.length < 1 || uid.length > 200)) {
+    return err("friendUids must be an array of at most 100 member IDs", 400);
+  }
+  const friendUids = [...new Set(body.friendUids as string[])];
+  if (friendUids.length !== body.friendUids.length) return err("Duplicate close friends are not allowed", 400);
+  if (friendUids.some((uid) => uid === auth.uid)) return err("You cannot add yourself", 400);
+
+  if (friendUids.length) {
+    const eligible = await db.prepare(`
+      SELECT DISTINCT theirs.uid
+      FROM match_participants AS mine
+      JOIN match_participants AS theirs ON theirs.match_id = mine.match_id AND theirs.uid != mine.uid
+      JOIN matches AS m ON m.id = mine.match_id
+      JOIN profiles AS p ON p.uid = theirs.uid
+      WHERE mine.uid = ? AND EXISTS (
+        SELECT 1 FROM json_each(?) AS requested WHERE requested.type = 'text' AND requested.value = theirs.uid
+      )
+        AND p.moderation_status = 'clear' AND COALESCE(p.incognito, 0) = 0
+        AND NOT EXISTS (
+          SELECT 1 FROM blocks AS b
+          WHERE (b.blocker_uid = mine.uid AND b.blocked_uid = theirs.uid)
+             OR (b.blocker_uid = theirs.uid AND b.blocked_uid = mine.uid)
+        )
+    `).bind(auth.uid, JSON.stringify(friendUids)).all<{ uid: string }>();
+    const eligibleUids = new Set((eligible.results || []).map((row) => row.uid));
+    if (friendUids.some((uid) => !eligibleUids.has(uid))) {
+      return err("Close friends must be clear, unblocked members you have matched with", 400);
+    }
+  }
+
+  const stamp = nowIso();
+  const statements = [db.prepare("DELETE FROM story_close_friends WHERE owner_uid = ?").bind(auth.uid)];
+  if (friendUids.length) {
+    statements.push(db.prepare(`
+      INSERT INTO story_close_friends(owner_uid, friend_uid, created_at)
+      SELECT ?, requested.value, ? FROM json_each(?) AS requested
+      WHERE requested.type = 'text'
+    `).bind(auth.uid, stamp, JSON.stringify(friendUids)));
+  }
+  await db.batch(statements);
+  return json({ ok: true, friendUids, updatedAt: stamp });
 }
 
 /** The match id shared by two members, or null. Reads like a relationship guard
@@ -214,7 +407,7 @@ export async function handleCreateStory(c: Ctx): Promise<Response> {
     locationText?: string;
     locationLat?: number;
     locationLon?: number;
-    visibility?: 'public' | 'matches' | 'close_friends' | 'custom';
+    visibility?: 'public' | 'matches' | 'country' | 'global' | 'close_friends' | 'custom';
     customViewers?: string[];
   };
 
@@ -222,13 +415,29 @@ export async function handleCreateStory(c: Ctx): Promise<Response> {
     mediaUrl, mediaType, thumbnailUrl, durationSeconds, caption = '',
     backgroundColor, textOverlays = [], stickers = [], music,
     locationText, locationLat, locationLon,
-    visibility = 'matches', customViewers = []
+    visibility: requestedVisibility = 'matches', customViewers = []
   } = body;
+
+  const ownerProfile = await storyProfileAccess(auth.uid);
+  const ownerIsPremium = isPremiumActive(ownerProfile);
+  // Keep older clients working, but scope their "public" stories by plan.
+  const visibility = requestedVisibility === "public"
+    ? (ownerIsPremium ? "global" : "country")
+    : requestedVisibility;
 
   if (typeof mediaUrl !== "string" || !mediaUrl.trim() || mediaUrl.length > 2048 || (mediaType !== "image" && mediaType !== "video")) return err("A valid mediaUrl and mediaType are required", 400);
   if (mediaType === 'video' && (!Number.isFinite(durationSeconds) || Number(durationSeconds) < 3 || Number(durationSeconds) > 60)) return err("Video duration must be between 3 and 60 seconds", 400);
-  if (!['public', 'matches', 'close_friends', 'custom'].includes(visibility)) return err("Invalid story visibility", 400);
-  if (visibility === "close_friends") return err("Close-friends story visibility is not configured yet", 503);
+  if (!['country', 'global', 'matches', 'close_friends', 'custom'].includes(visibility)) return err("Invalid story visibility", 400);
+  if (visibility === "global" && !ownerIsPremium) return err("Global stories require an active Premium subscription", 403);
+  if (visibility === "country" && !countryFromLocation(ownerProfile?.location)) return err("Add your country to your profile before sharing a country-wide story", 400);
+  if (visibility === "close_friends") {
+    if (await activeStoryCloseFriendCount(auth.uid) === 0) return err("Add at least one active close friend before sharing to this audience", 400);
+    const mediaKind = mediaType === "video" ? "story-video" : "story-private-image";
+    if (!(await ownedStoryPhotoKey(auth.uid, mediaUrl, c.req.url, mediaKind))) {
+      return err("Close-friends stories must use media uploaded to your Meetzo account", 400);
+    }
+    if (thumbnailUrl && !(await ownedStoryPhotoKey(auth.uid, thumbnailUrl, c.req.url, "story-private-image"))) return err("Close-friends story thumbnails must be uploaded to your Meetzo account", 400);
+  }
   if (!Array.isArray(customViewers) || customViewers.length > 500 || customViewers.some((viewer) => typeof viewer !== "string" || !viewer || viewer.length > 200)) {
     return err("customViewers must contain at most 500 valid user IDs", 400);
   }
@@ -259,9 +468,9 @@ export async function handleUpdateStory(c: Ctx): Promise<Response> {
   if (!auth) return err("Unauthorized", 401);
 
   const storyId = c.req.param("storyId");
-  const story = await getDB().prepare("SELECT id, expires_at FROM stories WHERE id = ? AND uid = ? AND status = 'active'")
+  const story = await getDB().prepare("SELECT id, expires_at, visibility, media_url, media_type, thumbnail_url FROM stories WHERE id = ? AND uid = ? AND status = 'active'")
     .bind(storyId, auth.uid)
-    .first<{ id: string; expires_at: string }>();
+    .first<{ id: string; expires_at: string; visibility: string; media_url: string; media_type: "image" | "video"; thumbnail_url: string | null }>();
   if (!story) return err("Story not found", 404);
   if (new Date(story.expires_at).getTime() <= Date.now()) return err("Story expired", 410);
 
@@ -271,12 +480,40 @@ export async function handleUpdateStory(c: Ctx): Promise<Response> {
   const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
   if (!body || typeof body !== "object" || Array.isArray(body)) return err("A valid story update is required", 400);
 
+  if (story.visibility === "close_friends" && body.visibility !== undefined && body.visibility !== "close_friends"
+    && story.media_type === "image" && !Object.prototype.hasOwnProperty.call(body, "mediaUrl")) {
+    return err("Re-upload this image before sharing it with a wider audience", 400);
+  }
+
+  const switchesToCloseFriends = body.visibility === "close_friends";
+  const updatesCloseFriendsMedia = story.visibility === "close_friends" && Object.prototype.hasOwnProperty.call(body, "mediaUrl");
+  const remainsCloseFriends = body.visibility === undefined && story.visibility === "close_friends";
+  const updatesCloseFriendsThumbnail = remainsCloseFriends && Object.prototype.hasOwnProperty.call(body, "thumbnailUrl");
+  if (switchesToCloseFriends || updatesCloseFriendsMedia || updatesCloseFriendsThumbnail) {
+    const nextMediaUrl = Object.prototype.hasOwnProperty.call(body, "mediaUrl") ? body.mediaUrl : story.media_url;
+    const nextThumbnailUrl = Object.prototype.hasOwnProperty.call(body, "thumbnailUrl")
+      ? body.thumbnailUrl
+      : Object.prototype.hasOwnProperty.call(body, "mediaUrl") ? null : story.thumbnail_url;
+    const nextMediaType = body.mediaType === "video" || body.mediaType === "image" ? body.mediaType : story.media_type;
+    const expectedKind = nextMediaType === "video" ? "story-video" : "story-private-image";
+    if (!(await ownedStoryPhotoKey(auth.uid, nextMediaUrl, c.req.url, expectedKind))) {
+      return err("Close-friends stories must use media uploaded to your Meetzo account", 400);
+    }
+    if (nextThumbnailUrl && !(await ownedStoryPhotoKey(auth.uid, nextThumbnailUrl, c.req.url, "story-private-image"))) {
+      return err("Close-friends story thumbnails must be uploaded to your Meetzo account", 400);
+    }
+  }
+
   const updates: string[] = [];
   const values: unknown[] = [];
   if (Object.prototype.hasOwnProperty.call(body, "mediaUrl")) {
     if (typeof body.mediaUrl !== "string" || !body.mediaUrl.trim() || body.mediaUrl.length > 2048) return err("A valid mediaUrl is required", 400);
-    updates.push("media_url = ?", "media_type = 'image'", "thumbnail_url = NULL", "duration_seconds = NULL");
-    values.push(body.mediaUrl.trim());
+    const mediaType = body.mediaType === undefined ? "image" : body.mediaType;
+    if (mediaType !== "image" && mediaType !== "video") return err("Story media type is invalid", 400);
+    const durationSeconds = body.durationSeconds;
+    if (mediaType === "video" && (typeof durationSeconds !== "number" || !Number.isFinite(durationSeconds) || durationSeconds < 3 || durationSeconds > 60)) return err("Video duration must be between 3 and 60 seconds", 400);
+    updates.push("media_url = ?", "media_type = ?", "thumbnail_url = ?", "duration_seconds = ?");
+    values.push(body.mediaUrl.trim(), mediaType, typeof body.thumbnailUrl === "string" && body.thumbnailUrl.trim() ? body.thumbnailUrl.trim().slice(0, 2048) : null, mediaType === "video" ? durationSeconds : null);
   }
   if (Object.prototype.hasOwnProperty.call(body, "caption")) {
     if (typeof body.caption !== "string" || body.caption.length > 2000) return err("Story caption must be 2000 characters or fewer", 400);
@@ -284,9 +521,17 @@ export async function handleUpdateStory(c: Ctx): Promise<Response> {
     values.push(body.caption);
   }
   if (Object.prototype.hasOwnProperty.call(body, "visibility")) {
-    if (body.visibility !== "public" && body.visibility !== "matches") return err("Story visibility must be public or matches", 400);
+    if (body.visibility !== "public" && body.visibility !== "matches" && body.visibility !== "country" && body.visibility !== "global" && body.visibility !== "close_friends") return err("Story visibility is invalid", 400);
+    const ownerProfile = await storyProfileAccess(auth.uid);
+    const ownerIsPremium = isPremiumActive(ownerProfile);
+    const visibility = body.visibility === "public" ? (ownerIsPremium ? "global" : "country") : body.visibility;
+    if (visibility === "global" && !ownerIsPremium) return err("Global stories require an active Premium subscription", 403);
+    if (visibility === "country" && !countryFromLocation(ownerProfile?.location)) return err("Add your country to your profile before sharing a country-wide story", 400);
+    if (visibility === "close_friends") {
+      if (await activeStoryCloseFriendCount(auth.uid) === 0) return err("Add at least one active close friend before sharing to this audience", 400);
+    }
     updates.push("visibility = ?");
-    values.push(body.visibility);
+    values.push(visibility);
   }
   if (Object.prototype.hasOwnProperty.call(body, "textOverlays")) {
     if (!isStoryTextOverlays(body.textOverlays)) return err("Story text overlays are invalid", 400);
@@ -321,7 +566,9 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
   if (includeExpired && targetUid !== auth.uid) return err("Expired stories are only available to their owner", 403);
 
   let sql = `
-    SELECT s.*, p.full_name as user_name, p.photos as user_photos
+    SELECT s.*, p.full_name as user_name, p.photos as user_photos, p.location AS story_owner_location,
+      p.plan_tier AS story_owner_plan_tier, p.premium_status AS story_owner_premium_status,
+      p.premium_expires_at AS story_owner_premium_expires_at
     FROM stories s
     JOIN profiles p ON p.uid = s.uid
     WHERE s.status = 'active'
@@ -337,13 +584,38 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
   }
   sql += ` AND (
     s.uid = ?
+    OR NOT EXISTS (
+      SELECT 1 FROM blocks AS b
+      WHERE (b.blocker_uid = s.uid AND b.blocked_uid = ?)
+         OR (b.blocker_uid = ? AND b.blocked_uid = s.uid)
+    )
+  )`;
+  params.push(auth.uid, auth.uid, auth.uid);
+  sql += ` AND (
+    s.uid = ?
     OR s.visibility = 'public'
+    OR s.visibility IN ('country','global')
     OR (s.visibility = 'matches' AND EXISTS (
       SELECT 1
       FROM match_participants AS viewer
       JOIN match_participants AS owner ON owner.match_id = viewer.match_id
       JOIN matches AS m ON m.id = viewer.match_id
       WHERE viewer.uid = ? AND owner.uid = s.uid
+    ))
+    OR (s.visibility = 'close_friends' AND EXISTS (
+      SELECT 1
+      FROM story_close_friends AS cf
+      JOIN match_participants AS viewer ON viewer.uid = cf.friend_uid
+      JOIN match_participants AS owner ON owner.match_id = viewer.match_id AND owner.uid = cf.owner_uid
+      JOIN matches AS m ON m.id = owner.match_id
+      JOIN profiles AS eligible_friend ON eligible_friend.uid = cf.friend_uid
+      WHERE cf.owner_uid = s.uid AND cf.friend_uid = ?
+        AND eligible_friend.moderation_status = 'clear' AND COALESCE(eligible_friend.incognito, 0) = 0
+        AND NOT EXISTS (
+          SELECT 1 FROM blocks AS b
+          WHERE (b.blocker_uid = cf.owner_uid AND b.blocked_uid = cf.friend_uid)
+             OR (b.blocker_uid = cf.friend_uid AND b.blocked_uid = cf.owner_uid)
+        )
     ))
     OR (s.visibility = 'custom'
       AND json_type(CASE WHEN json_valid(s.custom_viewers_json) THEN s.custom_viewers_json ELSE '[]' END) = 'array'
@@ -354,22 +626,45 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
       )
     )
   )`;
-  params.push(auth.uid, auth.uid, auth.uid);
+  params.push(auth.uid, auth.uid, auth.uid, auth.uid);
 
   sql += " ORDER BY s.created_at DESC LIMIT 100";
 
   const stories = await getDB().prepare(sql).bind(...params).all<Record<string, unknown>>();
+  const candidates = stories.results || [];
+  const viewerCountry = countryFromLocation((await storyProfileAccess(auth.uid))?.location);
+  const visibleStories = candidates.filter((story) => {
+    if (String(story.uid) === auth.uid) return true;
+    if (!["country", "global", "public"].includes(String(story.visibility))) return true;
+    const ownerIsPremium = isPremiumActive({
+      plan_tier: String(story.story_owner_plan_tier || ""),
+      premium_status: String(story.story_owner_premium_status || ""),
+      premium_expires_at: typeof story.story_owner_premium_expires_at === "string" ? story.story_owner_premium_expires_at : null,
+    });
+    if (story.visibility === "global" || (story.visibility === "public" && ownerIsPremium)) return ownerIsPremium;
+    const ownerCountry = countryFromLocation(story.story_owner_location);
+    return Boolean(viewerCountry && ownerCountry && viewerCountry === ownerCountry);
+  });
 
   // Add view status for current user
-  const storyIds = (stories.results || []).map(s => s.id);
+  const storyIds = visibleStories.map(s => s.id);
   let views = new Set<string>();
   if (storyIds.length > 0) {
     const viewResults = await getDB().prepare(`SELECT story_id FROM story_views WHERE story_id IN (${storyIds.map(() => '?').join(',')}) AND viewer_uid = ?`).bind(...storyIds, auth.uid).all<{ story_id: string }>();
     views = new Set(viewResults.results?.map(v => v.story_id) || []);
   }
 
-  const enrichedStories = (stories.results || []).map(({ custom_viewers_json: _customViewers, ...s }) => ({
+  const enrichedStories = visibleStories.map(({ custom_viewers_json: _customViewers, story_owner_location: _ownerLocation, story_owner_plan_tier: ownerPlanTier, story_owner_premium_status: ownerPremiumStatus, story_owner_premium_expires_at: ownerPremiumExpiresAt, ...s }) => ({
     ...s,
+    ...(s.visibility === "close_friends" || s.media_type === "video" || isStoryBucketMedia(String(s.uid), s.media_url, c.req.url) ? {
+      media_url: `/api/stories/${encodeURIComponent(String(s.id))}/media`,
+    } : {}),
+    ...(s.visibility === "close_friends" ? {
+      thumbnail_url: s.thumbnail_url ? `/api/stories/${encodeURIComponent(String(s.id))}/media?variant=thumbnail` : null,
+    } : {}),
+    visibility: s.visibility === "public"
+      ? (isPremiumActive({ plan_tier: String(ownerPlanTier || ""), premium_status: String(ownerPremiumStatus || ""), premium_expires_at: typeof ownerPremiumExpiresAt === "string" ? ownerPremiumExpiresAt : null }) ? "global" : "country")
+      : s.visibility,
     textOverlays: JSON.parse(s.text_overlays_json as string || '[]'),
     stickers: JSON.parse(s.stickers_json as string || '[]'),
     music: s.music_json ? JSON.parse(s.music_json as string) : null,
@@ -377,6 +672,37 @@ export async function handleGetStories(c: Ctx): Promise<Response> {
   }));
 
   return json({ stories: enrichedStories });
+}
+
+/** Private story media is streamed only after the same live audience check as
+ * the story listing. Public `/photos/*` URLs are never returned for this mode. */
+export async function handleStoryMedia(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const storyId = c.req.param("storyId");
+  const variant = c.req.query("variant") === "thumbnail" ? "thumbnail_url" : "media_url";
+  const story = await getDB().prepare(`
+    SELECT id, uid, visibility, media_type, custom_viewers_json,
+      COALESCE(${variant}, media_url) AS media_ref, expires_at
+    FROM stories WHERE id = ? AND status = 'active'
+  `).bind(storyId).first<StoryAccessRecord & { id: string; media_type: "image" | "video"; media_ref: string; expires_at: string }>();
+  if (!story || (story.visibility !== "close_friends" && story.media_type !== "video" && !isStoryBucketMedia(story.uid, story.media_ref, c.req.url))) return err("Story media not found", 404);
+  if (Date.parse(story.expires_at) <= Date.now()) return err("Story expired", 410);
+  if (!(await canViewStory(auth.uid, story))) return err("Story media not found", 404);
+  const expectedKind = variant === "thumbnail_url" || story.media_type !== "video" ? "story-private-image" : "story-video";
+  const key = await ownedStoryPhotoKey(story.uid, story.media_ref, c.req.url, expectedKind);
+  if (!key) return err("Story media not found", 404);
+  const object = await getPhotos().get(key);
+  if (!object) return err("Story media not found", 404);
+  const headers: Record<string, string> = {
+    ...corsHeaders(c.req.header("origin")),
+    "Cache-Control": "private, no-store, max-age=0",
+    "Content-Type": object.httpMetadata?.contentType || "application/octet-stream",
+    "Cross-Origin-Resource-Policy": "same-site",
+    "X-Content-Type-Options": "nosniff",
+  };
+  if (typeof object.size === "number") headers["Content-Length"] = String(object.size);
+  return new Response(object.body, { status: 200, headers });
 }
 
 export async function handleViewStory(c: Ctx): Promise<Response> {
@@ -906,9 +1232,12 @@ export function registerVideoProfilesRoutes(app: any): void {
   app.delete("/api/video-profiles/:videoId/like", handleUnlikeVideoProfile);
 
   // Stories
+  app.get("/api/stories/close-friends", handleStoryCloseFriends);
+  app.put("/api/stories/close-friends", handleStoryCloseFriends);
   app.post("/api/stories", handleCreateStory);
   app.patch("/api/stories/:storyId", handleUpdateStory);
   app.get("/api/stories", handleGetStories);
+  app.get("/api/stories/:storyId/media", handleStoryMedia);
   app.post("/api/stories/:storyId/view", handleViewStory);
   app.post("/api/stories/:storyId/reply", handleReplyToStory);
   app.get("/api/stories/:storyId/replies", handleGetStoryReplies);

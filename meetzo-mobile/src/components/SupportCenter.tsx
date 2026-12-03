@@ -22,6 +22,7 @@ export default function SupportCenter() {
   const [subject, setSubject] = useState("");
   const [draft, setDraft] = useState("");
   const [reply, setReply] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,18 @@ export default function SupportCenter() {
     finally { setBusy(false); }
   }
 
+  async function createGuestRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await apiFetch("/api/feedback", { method: "POST", body: JSON.stringify({ category, subject: `Support: ${subject.trim()}`, email: guestEmail.trim(), message: draft.trim() }) });
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(data.error || t("createFailed"));
+      setSubject(""); setDraft(""); setNotice(t("guestSuccess"));
+    } catch (e) { setError(e instanceof Error ? e.message : t("createFailed")); }
+    finally { setBusy(false); }
+  }
+
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!selected || busy || !reply.trim()) return;
     setBusy(true); setError("");
@@ -104,7 +117,7 @@ export default function SupportCenter() {
     closed: t("statusClosed"),
   } as Record<string, string>)[value] || value.replaceAll("_", " ");
 
-  if (!user) return <main className="mx-auto max-w-3xl px-5 py-16 text-center"><h1 className="text-2xl font-black">{t("title")}</h1><p className="mt-3 text-sm text-gray-600">{t("signedOutBody")}</p><Link href={`/auth?returnUrl=${encodeURIComponent(`/${locale}/support`)}`} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-bold text-white">{t("signIn")}</Link></main>;
+  if (!user) return <main className="mx-auto max-w-2xl px-5 py-10 sm:py-16"><div className="rounded-3xl border bg-white p-5 shadow-sm sm:p-7"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/5 text-primary"><LifeBuoy size={21} /></span><div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-primary-muted">{t("eyebrow")}</p><h1 className="text-2xl font-black">{t("title")}</h1></div></div><p className="mt-3 text-sm leading-relaxed text-gray-600">{t("guestPrompt")}</p><div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">{t("emergency")}</div>{(error || notice) && <p role={error ? "alert" : "status"} className={`mt-4 rounded-xl p-3 text-sm ${error ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`}>{error || notice}</p>}<form onSubmit={(event) => void createGuestRequest(event)} className="mt-5 space-y-3"><label className="block text-xs font-semibold">{t("topic")}<select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border px-3 text-sm"><option value="account">{t("categoryAccount")}</option><option value="billing">{t("categoryBilling")}</option><option value="safety">{t("categorySafety")}</option><option value="bug">{t("categoryBug")}</option><option value="other">{t("categoryOther")}</option></select></label><label className="block text-xs font-semibold">{t("guestEmail")}<input type="email" required maxLength={254} autoComplete="email" value={guestEmail} onChange={(event) => setGuestEmail(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border px-3 text-sm" /></label><label className="block text-xs font-semibold">{t("subject")}<input required minLength={3} maxLength={160} value={subject} onChange={(event) => setSubject(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border px-3 text-sm" /></label><label className="block text-xs font-semibold">{t("happened")}<textarea required maxLength={5000} rows={6} value={draft} onChange={(event) => setDraft(event.target.value)} className="mt-1 w-full rounded-xl border p-3 text-sm" /></label><button disabled={busy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-bold text-white disabled:opacity-50">{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}{t("guestSubmit")}</button></form><p className="mt-4 text-center text-xs text-gray-500">{t("signedOutBody")} <Link href={`/auth?returnUrl=${encodeURIComponent(`/${locale}/support`)}`} className="font-semibold text-primary underline underline-offset-2">{t("signIn")}</Link></p></div></main>;
   return <main className="min-h-full bg-surface-muted px-4 pt-6 pb-4 sm:px-6"><div className="mx-auto max-w-3xl">
     <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/5 text-primary"><LifeBuoy /></span><div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">{t("eyebrow")}</p><h1 className="text-2xl font-black">{t("title")}</h1></div></div>
     <p className="mt-3 text-sm leading-relaxed text-gray-600">{t("intro")}</p>

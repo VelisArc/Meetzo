@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { UserProfile } from "@/types/profile";
-import type { Match, ChatMessage } from "@/types";
+import type { Match, ChatMessage, LoyaltyBalance, PointTransaction } from "@/types";
 
 interface AppState {
   profile: UserProfile | null;
@@ -13,6 +13,8 @@ interface AppState {
   isAuthenticated: boolean;
   isLoading: boolean;
   idToken: string | null;
+  loyaltyBalance: LoyaltyBalance | null;
+  loyaltyTransactions: PointTransaction[];
 
   setProfile: (profile: UserProfile | null) => void;
   updateProfile: (updates: Partial<UserProfile>) => void;
@@ -28,6 +30,8 @@ interface AppState {
   setAuthenticated: (val: boolean) => void;
   setLoading: (val: boolean) => void;
   setIdToken: (token: string | null) => void;
+  setLoyaltyBalance: (balance: LoyaltyBalance | null) => void;
+  setLoyaltyTransactions: (transactions: PointTransaction[]) => void;
   reset: () => void;
 }
 
@@ -42,6 +46,8 @@ export const useAppStore = create<AppState>((set) => ({
   isAuthenticated: false,
   isLoading: true,
   idToken: null,
+  loyaltyBalance: null,
+  loyaltyTransactions: [],
 
   setProfile: (profile) => set({ profile }),
   updateProfile: (updates) =>
@@ -77,6 +83,8 @@ export const useAppStore = create<AppState>((set) => ({
   setAuthenticated: (val) => set({ isAuthenticated: val }),
   setLoading: (val) => set({ isLoading: val }),
   setIdToken: (token) => set({ idToken: token }),
+  setLoyaltyBalance: (loyaltyBalance) => set({ loyaltyBalance }),
+  setLoyaltyTransactions: (loyaltyTransactions) => set({ loyaltyTransactions }),
   reset: () =>
     set({
       profile: null,
@@ -89,5 +97,7 @@ export const useAppStore = create<AppState>((set) => ({
       isAuthenticated: false,
       isLoading: false,
       idToken: null,
+      loyaltyBalance: null,
+      loyaltyTransactions: [],
     }),
 }));

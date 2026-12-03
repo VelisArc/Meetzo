@@ -22,7 +22,7 @@ import crypto from "node:crypto";
 import type { Context } from "hono";
 import { getDB, checkRateLimit, type AppVariables } from "./env.js";
 import { publishUserEvent } from "./chat.js";
-import { dispatchOrQueuePushNotification } from "./pushDispatch.js";
+import { dispatchOrQueuePushNotification, enqueuePushNotification } from "./pushDispatch.js";
 import { requireAdminAccess } from "./adminAccess.js";
 import { nowIso } from "../shared/common.js";
 
@@ -736,6 +736,7 @@ export async function processNotificationBroadcasts(now = Date.now()): Promise<{
   const stamp = nowIso();
   const category = isCategory(broadcast.category) ? broadcast.category : "system";
   let inserted = 0;
+  const insertedUids: string[] = [];
   const statements: ReturnType<typeof db.prepare>[] = [];
   for (const row of recipients.results || []) {
     statements.push(
@@ -750,7 +751,13 @@ export async function processNotificationBroadcasts(now = Date.now()): Promise<{
   }
   if (statements.length) {
     const results = await db.batch(statements);
-    inserted = results.reduce((total, result) => total + Number(result.meta?.changes ?? 0), 0);
+    results.forEach((result, index) => {
+      if (Number(result.meta?.changes ?? 0) > 0) {
+        inserted++;
+        const uid = recipients.results?.[index]?.uid;
+        if (uid) insertedUids.push(uid);
+      }
+    });
   }
 
   const remaining = await db
@@ -771,13 +778,21 @@ export async function processNotificationBroadcasts(now = Date.now()): Promise<{
 
   // Nudge open sockets so the inbox badge moves without a refresh.
   if (inserted > 0) {
-    for (const row of recipients.results || []) {
+    for (const uid of insertedUids) {
       try {
-        publishUserEvent(row.uid, "notification_created", { broadcastId: broadcast.id, unread: true });
+        publishUserEvent(uid, "notification_created", { broadcastId: broadcast.id, unread: true });
       } catch {
         // best-effort
       }
     }
+    const pushKind = PUSH_KIND[category];
+    await Promise.allSettled(insertedUids.map((uid) => enqueuePushNotification({
+      toUid: uid,
+      kind: pushKind,
+      title: broadcast.title,
+      body: broadcast.body,
+      url: broadcast.url,
+    })));
   }
 
   return { count: inserted, degraded: false };

@@ -7,10 +7,10 @@ import {
   X, MapPin, Briefcase, CheckCircle, Heart, Star, MessageCircle,
   ChevronLeft, ChevronRight, Crown, GraduationCap, Flag, Loader2,
   Ruler, Wine, Cigarette, Dumbbell, Moon, Baby, Vote, Church, Globe,
-  Sparkles, Languages as LanguagesIcon, Calendar, Ban, Share2, Check, ThumbsDown, ThumbsUp,
+  Sparkles, Languages as LanguagesIcon, Calendar, Ban, Share2, Check, ThumbsDown, ThumbsUp, Bookmark, BookmarkCheck,
 } from "lucide-react";
 import type { UserProfile } from "@/types/profile";
-import { apiFetch, submitReport, recordProfileView, blockUser, unblockUser, getBlockedUsers, getLikeState } from "@/lib/database";
+import { apiFetch, submitReport, recordProfileView, blockUser, unblockUser, getBlockedUsers, getLikeState, getSavedProfileStatus, setSavedProfile, removeSavedProfile } from "@/lib/database";
 import { recordProductMetric } from "@/lib/productMetrics";
 import { useAppStore } from "@/lib/store";
 import { useHardwareBack } from "@/lib/hardwareBack";
@@ -72,6 +72,9 @@ export default function ProfileDetailSheet({
   const [likeState, setLikeState] = useState<{ iLiked: boolean; likedMe: boolean } | null>(null);
   const [compatibilityFeedback, setCompatibilityFeedback] = useState<"useful" | "not_useful" | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
+  const [savingProfileUid, setSavingProfileUid] = useState("");
+  const [saveProfileError, setSaveProfileError] = useState("");
   const sheetRef = useRef<HTMLDivElement>(null);
   const startY = useRef(0);
   const currentY = useRef(0);
@@ -79,10 +82,43 @@ export default function ProfileDetailSheet({
   useHardwareBack(isOpen, onClose);
   const locale = useLocale();
   const td = useTranslations("profileDetail");
+  const ta = useTranslations("activity");
   const tl = useTranslations("labels");
   const tr = useTranslations("report");
   const tc = useTranslations("common");
   const distanceUnit = useDistanceUnit();
+  const memberUid = currentUid || myProfile?.uid || "";
+  const profileUidRef = useRef(profile.uid);
+  profileUidRef.current = profile.uid;
+
+  useEffect(() => {
+    let active = true;
+    setProfileSaved(false);
+    setSaveProfileError("");
+    if (!isOpen || !memberUid || memberUid === profile.uid) return () => { active = false; };
+    void getSavedProfileStatus(profile.uid).then((saved) => {
+      if (active) setProfileSaved(saved);
+    }).catch(() => { /* The user can still save; the PUT is idempotent. */ });
+    return () => { active = false; };
+  }, [isOpen, memberUid, profile.uid]);
+
+  const toggleSavedProfile = async () => {
+    const targetUid = profile.uid;
+    if (savingProfileUid === targetUid || !memberUid || memberUid === targetUid) return;
+    const next = !profileSaved;
+    setSavingProfileUid(targetUid);
+    setSaveProfileError("");
+    try {
+      if (next) await setSavedProfile(targetUid);
+      else await removeSavedProfile(targetUid);
+      if (profileUidRef.current === targetUid) setProfileSaved(next);
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("meetzo:saved-profiles-changed", { detail: { uid: targetUid, saved: next } }));
+    } catch (error) {
+      if (profileUidRef.current === targetUid) setSaveProfileError(error instanceof Error ? error.message : tc("retry"));
+    } finally {
+      setSavingProfileUid((current) => current === targetUid ? "" : current);
+    }
+  };
 
   const handleShareProfile = async () => {
     if (!profile) return;
@@ -716,6 +752,19 @@ export default function ProfileDetailSheet({
             {/* Fixed Action Buttons */}
             <div className="shrink-0 bg-white/95 backdrop-blur-lg px-5 pt-3 pb-[calc(10px+env(safe-area-inset-bottom))] border-t border-black/5">
               <div className="flex items-center justify-center gap-4 max-w-sm mx-auto">
+                {memberUid && memberUid !== profile.uid && (
+                  <button
+                    type="button"
+                    onClick={() => void toggleSavedProfile()}
+                    disabled={savingProfileUid === profile.uid}
+                    aria-label={profileSaved ? ta("removeSavedProfile") : tc("save")}
+                    aria-pressed={profileSaved}
+                    title={profileSaved ? ta("removeSavedProfile") : tc("save")}
+                    className={`flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md transition-all duration-200 disabled:opacity-50 ${profileSaved ? "text-amber-600 shadow-amber-500/15" : "text-gray-500 shadow-gray-500/10 hover:bg-amber-50 hover:text-amber-600"}`}
+                  >
+                    {savingProfileUid === profile.uid ? <Loader2 size={17} className="animate-spin" /> : profileSaved ? <BookmarkCheck size={19} strokeWidth={2.2} /> : <Bookmark size={19} strokeWidth={2} />}
+                  </button>
+                )}
                 {matched ? (
                   <>
                     <div className="flex items-center gap-1.5 px-4 py-2 bg-emerald-50 text-emerald-600 text-xs font-semibold rounded-full">
@@ -813,6 +862,7 @@ export default function ProfileDetailSheet({
                   </>
                 )}
               </div>
+              {saveProfileError && <p role="status" className="mx-auto mt-2 max-w-sm text-center text-[11px] text-rose-600">{saveProfileError}</p>}
             </div>
           </motion.div>
         </>

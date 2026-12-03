@@ -25,6 +25,7 @@ function ChatContent() {
   const [onlineMap, setOnlineMap] = useState<Record<string, boolean>>({});
   const [selectedMatchId, setSelectedMatchIdState] = useState<string | null>(searchParams.get("match"));
   const routeMatchParamRef = useRef<string | null>(searchParams.get("match"));
+  const backingToInboxRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [typingMatchIds, setTypingMatchIds] = useState<Record<string, boolean>>({});
   const typingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -77,6 +78,11 @@ function ChatContent() {
 
   useEffect(() => {
     const matchParam = searchParams.get("match");
+    // Ignore the previous query value while replace() is in flight. Without
+    // this guard, the stale URL can reselect the conversation after the first
+    // back tap, making the user tap the arrow again.
+    if (backingToInboxRef.current && matchParam) return;
+    if (backingToInboxRef.current && !matchParam) backingToInboxRef.current = false;
     if (routeMatchParamRef.current === matchParam) return;
     routeMatchParamRef.current = matchParam;
     setSelectedMatchId(matchParam);
@@ -188,11 +194,13 @@ function ChatContent() {
   }, [setActiveMatch, setActiveMatchId]);
 
   const handleBackToConversations = useCallback(() => {
+    backingToInboxRef.current = true;
     setSelectedMatchId(null);
     router.replace("/chat");
   }, [router, setSelectedMatchId]);
 
   const handleSelectMatch = useCallback((matchId: string | null) => {
+    backingToInboxRef.current = false;
     setSelectedMatchId(matchId);
     router.replace(matchId ? `/chat?match=${encodeURIComponent(matchId)}` : "/chat");
   }, [router, setSelectedMatchId]);

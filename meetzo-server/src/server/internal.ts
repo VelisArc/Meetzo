@@ -1188,6 +1188,10 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM referral_rewards WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM profile_devices WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM push_devices WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM mobile_devices WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM account_activity WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM profile_exports WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_sessions WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM google_oauth_handoffs WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM unmatch_events WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM telegram_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
@@ -1218,6 +1222,7 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM scheduled_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM user_privacy_preferences WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM trusted_contacts WHERE owner_uid = ?").bind(uid),
+    db.prepare("DELETE FROM saved_profiles WHERE uid = ? OR target_uid = ?").bind(uid, uid),
     // Feature tables keep user-owned content, safety data, credentials and
     // analytics. Remove it with the account; remove children before owners.
     db.prepare("DELETE FROM chat_folder_members WHERE folder_id IN (SELECT id FROM chat_folders WHERE uid = ?) OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
@@ -1272,6 +1277,7 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM video_verifications WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM api_keys WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM webhook_deliveries WHERE subscription_id IN (SELECT id FROM webhook_subscriptions WHERE uid = ?)").bind(uid),
+    db.prepare("DELETE FROM story_close_friends WHERE owner_uid = ? OR friend_uid = ?").bind(uid, uid),
     db.prepare("DELETE FROM webhook_subscriptions WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM third_party_integrations WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM oauth_authorization_codes WHERE uid = ?").bind(uid),

@@ -7,6 +7,7 @@ import {
   CheckCircle,
   Crown,
   Flame,
+  LifeBuoy,
   MapPin,
   MessageCircle,
   MoreVertical,
@@ -61,6 +62,7 @@ export default function MatchInbox({
   const tm = useTranslations("matches");
   const t = useTranslations("chat");
   const tc = useTranslations("common");
+  const ts = useTranslations("supportCenter");
   const { messages, profile, setMatches } = useAppStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [category, setCategory] = useState<InboxCategory>("all");
@@ -275,8 +277,8 @@ export default function MatchInbox({
             </div>
             <p className="mt-0.5 truncate text-xs text-primary-muted">{tm("subtitle")}</p>
           </div>
-          {visibleMatches.length > 0 && (
-            <div className="relative shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
+            {visibleMatches.length > 0 && <div className="relative">
               <select
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value as InboxSort)}
@@ -288,8 +290,9 @@ export default function MatchInbox({
                 <option value="alpha">{tm("sortName")}</option>
               </select>
               <ArrowUpDown size={12} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-primary-muted" />
-            </div>
-          )}
+            </div>}
+            <button type="button" onClick={() => router.push("/support")} aria-label={ts("title")} title={ts("title")} className="grid h-10 w-10 place-items-center rounded-xl border border-primary/10 bg-white text-primary-muted transition hover:bg-primary/5 hover:text-primary"><LifeBuoy size={17} /></button>
+          </div>
         </div>
 
         {isFreePlan && (

@@ -297,6 +297,14 @@ export function Chip({
   );
 }
 
+export function Badge({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500">
+      <Icon size={14} aria-hidden="true" />
+    </span>
+  );
+}
+
 export function StatusChip({ status }: { status: string }) {
   const s = (status || "").toLowerCase();
   const tone: Tone =

@@ -10,7 +10,7 @@ import { saveLocale } from "@/lib/localePref";
 import { SUBSCRIPTION_PLANS, CONSUMABLE_PACKS } from "@/lib/plans";
 import {
   ArrowRight, BadgeCheck, CalendarDays, Check, ChevronDown, Globe, Heart,
-  Lock, MessageCircle, ShieldCheck, SlidersHorizontal, Sparkles, Star, Zap,
+  LifeBuoy, Lock, MessageCircle, ShieldCheck, SlidersHorizontal, Sparkles, Star, Zap,
 } from "lucide-react";
 
 // The locale list is the app's real routing config, not a marketing wish: every
@@ -68,6 +68,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 export default function WelcomePage() {
   const t = useTranslations("welcome");
   const tn = useTranslations("nav");
+  const support = useTranslations("supportCenter");
   const legal = useTranslations("legal");
   const premium = useTranslations("premium");
   const [langOpen, setLangOpen] = useState(false);
@@ -149,6 +150,9 @@ export default function WelcomePage() {
                   </div>
                 )}
               </div>
+              <Link href="/support" aria-label={support("title")} title={support("title")} className="grid h-9 w-9 place-items-center border border-black/[0.12] text-primary-muted transition-colors hover:border-black/40 hover:text-primary sm:flex sm:w-auto sm:gap-1.5 sm:px-3">
+                <LifeBuoy size={15} /><span className="hidden text-[11px] font-medium sm:inline">{support("title")}</span>
+              </Link>
               <Link href="/auth" className="whitespace-nowrap text-[13px] text-primary-muted transition-colors hover:text-primary">
                 {t("navSignIn")}
               </Link>

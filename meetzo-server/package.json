@@ -1,9 +1,9 @@
 {
   "name": "meetzo-server",
-  "version": "2.32.2",
+  "version": "2.33.0",
   "private": true,
   "type": "module",
-  "description": "Meetzo VM backend: REST API, realtime chat, billing, OTP and Telegram bridge on Node 22 + SQLite.",
+  "description": "Meetzo VM backend: REST API, realtime chat, billing, OTP and Telegram bridge on Node 22 + SQLite. Ecosystem Expansion v2.33.0: Activity log, data export, rate limit dashboard, analytics, webhook platform.",
   "engines": {
     "node": "22.x"
   },

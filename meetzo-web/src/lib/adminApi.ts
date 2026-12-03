@@ -9,6 +9,8 @@ import type {
   AdminSettingsPayload,
   AdminTeamMember,
   AdminUsersPayload,
+  AccessibilityAudit,
+  AccessibilityIssue,
   AppealRow,
   AuditPayload,
   EmailTemplate,
@@ -453,6 +455,71 @@ export function getAdminAudit(query: {
   })}`);
 }
 
+/* ── Accessibility reviews ─────────────────────────────────────────────────── */
+
+export function getAdminAccessibilityAudits(limit = 50): Promise<{ audits: AccessibilityAudit[] }> {
+  return request(`/api/admin/accessibility/audits${qs({ limit })}`);
+}
+
+export function getAdminAccessibilityIssues(query: {
+  auditId: string;
+  limit?: number;
+  offset?: number;
+  status?: AccessibilityIssue["status"];
+  severity?: AccessibilityIssue["severity"];
+}): Promise<{ issues: AccessibilityIssue[] }> {
+  return request(`/api/admin/accessibility/issues${qs({
+    audit_id: query.auditId,
+    limit: query.limit,
+    offset: query.offset,
+    status: query.status,
+    severity: query.severity,
+  })}`);
+}
+
+export interface AccessibilityAuditDraft {
+  scope: string;
+  featureArea?: string;
+  wcagVersion: string;
+  targetLevel: string;
+  totalPagesTested?: number | null;
+  passedCriteria: number;
+  failedCriteria: number;
+  inapplicableCriteria: number;
+  reportUrl?: string;
+  notes?: string;
+  issues: Array<{
+    wcagCriterion: string;
+    wcagLevel: string;
+    severity: string;
+    title: string;
+    description: string;
+    pageUrl?: string;
+    componentName?: string;
+    platform?: string;
+    recommendedFix?: string;
+    userImpact?: string;
+  }>;
+}
+
+export function createAdminAccessibilityAudit(body: AccessibilityAuditDraft): Promise<{
+  ok: boolean;
+  auditId: string;
+  issueCount: number;
+}> {
+  return request("/api/admin/accessibility/audits", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateAdminAccessibilityIssue(
+  issueId: string,
+  body: { status?: AccessibilityIssue["status"]; verificationStatus?: AccessibilityIssue["verification_status"] },
+): Promise<{ ok: boolean }> {
+  return request(`/api/admin/accessibility/issues/${encodeURIComponent(issueId)}`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
 export function getAdminCoupons(): Promise<{ coupons: AdminCoupon[] }> {
   return request("/api/admin/coupons");
 }
@@ -507,4 +574,37 @@ export function sendAdminBroadcast(body: {
   message: string;
 }): Promise<{ ok: boolean; sent: number; total: number; failed?: number; error?: string }> {
   return request("/api/admin/email", { method: "POST", body: JSON.stringify(body) });
+}
+
+export interface AdminNotificationBroadcast {
+  id: string;
+  actor_uid: string;
+  title: string;
+  body: string;
+  url: string;
+  category: string;
+  audience: string;
+  status: "queued" | "sending" | "sent" | "cancelled" | string;
+  recipient_count: number;
+  delivered_count: number;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export function getAdminNotificationBroadcasts(): Promise<{ items: AdminNotificationBroadcast[] }> {
+  return request("/api/admin/notifications/broadcasts");
+}
+
+export function createAdminNotificationBroadcast(body: {
+  title: string;
+  body: string;
+  url?: string;
+  category: string;
+  audience: string;
+}): Promise<{ id: string; status: string; recipientCount: number; audience: string; category: string }> {
+  return request("/api/admin/notifications/broadcast", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function cancelAdminNotificationBroadcast(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/notifications/broadcasts/${encodeURIComponent(id)}/cancel`, { method: "POST", body: "{}" });
 }

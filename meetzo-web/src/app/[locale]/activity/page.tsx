@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { getProfile, getWhoLikedMe, getSentLikes, recordSwipe, getMatches, getProfileViews, clearProfileViews, getCompliments, type ComplimentRecord } from "@/lib/database";
 import { useAppStore } from "@/lib/store";
@@ -11,7 +11,7 @@ import ProfileDetailSheet from "@/components/ProfileDetailSheet";
 import ProfileImage from "@/components/ProfileImage";
 import { formatProfileLocation } from "@/lib/profileLocation";
 import { Loading } from "@/components/Loading";
-import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame, Send } from "lucide-react";
+import { Eye, Heart, Star, MapPin, CheckCircle, Crown, Clock, Trash2, Loader2, MessageSquareHeart, Lock, X, Flame, Send, Bookmark } from "lucide-react";
 import type { UserProfile, Like } from "@/types";
 
 type ActivityTab = "likes" | "super_likes" | "sent" | "views" | "compliments";
@@ -290,17 +290,23 @@ export default function ActivityPage() {
             </p>
           </div>
 
-          <button
-            onClick={() => setFilterVerifiedOnly((v) => !v)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all shrink-0 ${
-              filterVerifiedOnly
-                ? "bg-blue-50 border-blue-200 text-blue-600 shadow-xs"
-                : "bg-white border-primary/10 text-primary-muted hover:border-primary/20"
-            }`}
-          >
-            <CheckCircle size={13} className={filterVerifiedOnly ? "text-blue-500" : "text-gray-400"} />
-            <span>{t("verifiedOnly")}</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href="/saved" aria-label={t("savedProfiles")} title={t("savedProfiles")} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/10 bg-white px-3 text-xs font-bold text-primary-muted transition hover:border-amber-300 hover:text-amber-700">
+              <Bookmark size={14} />
+              <span className="hidden sm:inline">{t("savedProfiles")}</span>
+            </Link>
+            <button
+              onClick={() => setFilterVerifiedOnly((v) => !v)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                filterVerifiedOnly
+                  ? "bg-blue-50 border-blue-200 text-blue-600 shadow-xs"
+                  : "bg-white border-primary/10 text-primary-muted hover:border-primary/20"
+              }`}
+            >
+              <CheckCircle size={13} className={filterVerifiedOnly ? "text-blue-500" : "text-gray-400"} />
+              <span>{t("verifiedOnly")}</span>
+            </button>
+          </div>
         </div>
 
         {/* 5 Activity Tabs — Segmented Control */}

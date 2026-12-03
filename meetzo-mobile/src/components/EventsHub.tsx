@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Users, MapPin, Loader2, Plus, Heart, MessageCircle, Video, Ticket, QrCode, Check, X, Send, Shield, RefreshCw, Compass } from "lucide-react";
+import { CalendarDays, Users, MapPin, Loader2, Plus, Heart, MessageCircle, Video, Ticket, QrCode, Check, X, Send, Shield, RefreshCw, Compass, Search } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { apiFetch } from "@/lib/database";
 import { describeApiFailure } from "@/lib/apiErrors";
@@ -19,6 +19,7 @@ type EventRow = {
   timezone: string; venue_type: string; venue_label: string; venue_url: string; ticket_url: string; capacity: number; speed_session_status?: string | null;
   going_count: number; my_rsvp: string | null; circle_name?: string; speed_session_id?: string | null; my_waitlist_position?: number | null;
 };
+type EventPage = { items: EventRow[]; total: number; hasMore: boolean; nextCursor: string | null };
 type Attendee = { uid: string; full_name: string; age: number | null; city: string; location?: string; verified: string; photos: string[]; interests: string[] };
 type ChatLine = { id: string; sender_uid: string; content: string; created_at: string; full_name?: string };
 type Round = { round_no: number; uid_a: string; uid_b: string; starts_at: string; ends_at: string; call_match_id: string; name_a?: string; name_b?: string; photos_a?: string; photos_b?: string };
@@ -66,6 +67,16 @@ export default function EventsHub() {
   const [error, setError] = useState("");
   const [circleLoadError, setCircleLoadError] = useState("");
   const [eventLoadError, setEventLoadError] = useState("");
+  const [eventQuery, setEventQuery] = useState("");
+  const [eventMode, setEventMode] = useState("all");
+  const [eventCircle, setEventCircle] = useState("all");
+  const [eventCursor, setEventCursor] = useState<string | null>(null);
+  const [eventTotal, setEventTotal] = useState(0);
+  const [hasMoreEvents, setHasMoreEvents] = useState(false);
+  const [eventLoading, setEventLoading] = useState(true);
+  const [loadingMoreEvents, setLoadingMoreEvents] = useState(false);
+  const eventFilters = useRef({ query: "", mode: "all", circle: "" });
+  const eventRequestId = useRef(0);
   const [showCircleForm, setShowCircleForm] = useState(false);
   const [showEventForm, setShowEventForm] = useState(false);
   const [circleForm, setCircleForm] = useState({ name: "", topic: "", description: "", visibility: "public" });
@@ -76,25 +87,48 @@ export default function EventsHub() {
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventDraft, setEventDraft] = useState({ title: "", startsAt: "", endsAt: "", venueLabel: "", venueUrl: "", ticketUrl: "", capacity: 50 });
 
+  const loadEvents = useCallback(async (query: string, mode: string, circle: string) => {
+    const requestId = ++eventRequestId.current;
+    eventFilters.current = { query, mode, circle };
+    setEventLoading(true);
+    setLoadingMoreEvents(false);
+    setEventLoadError("");
+    const params = new URLSearchParams({ limit: "20", mode });
+    if (query.trim()) params.set("q", query.trim());
+    if (circle) params.set("circle", circle);
+    try {
+      const response = await apiFetch(`/api/community/events/discover?${params.toString()}`);
+      const page = await response.json().catch(() => null) as EventPage | null;
+      if (!response.ok) throw new Error(page && "error" in page ? String(page.error) : t("eventLoadFailed"));
+      if (!page || !Array.isArray(page.items) || typeof page.hasMore !== "boolean") throw new Error(t("eventReadFailed"));
+      if (requestId !== eventRequestId.current) return;
+      setEvents(page.items);
+      setEventTotal(Number(page.total) || 0);
+      setEventCursor(page.nextCursor || null);
+      setHasMoreEvents(page.hasMore);
+    } catch (error) {
+      if (requestId === eventRequestId.current) setEventLoadError(error instanceof Error ? error.message : t("eventLoadFailed"));
+    } finally {
+      if (requestId === eventRequestId.current) setEventLoading(false);
+    }
+  }, [t]);
+
   const load = useCallback(async (quiet = false) => {
     if (!uid) return;
     if (!quiet) setLoading(true);
     setCircleLoadError("");
-    setEventLoadError("");
-    const [communityResult, eventsResult] = await Promise.allSettled([apiFetch("/api/communities"), apiFetch("/api/community/events")]);
+    const [communityResult] = await Promise.allSettled([
+      apiFetch("/api/communities"),
+      loadEvents(eventFilters.current.query, eventFilters.current.mode, eventFilters.current.circle),
+    ] as const);
     if (communityResult.status === "fulfilled" && communityResult.value.ok) {
       const communityData = await communityResult.value.json().catch(() => null) as Circle[] | null;
       if (Array.isArray(communityData)) setCircles(communityData);
       else setCircleLoadError(t("circleReadFailed"));
     } else setCircleLoadError(describeApiFailure(communityResult.status === "fulfilled" ? communityResult.value.status : undefined, t("circleLoadFailed")));
-    if (eventsResult.status === "fulfilled" && eventsResult.value.ok) {
-      const eventData = await eventsResult.value.json().catch(() => null) as EventRow[] | null;
-      if (Array.isArray(eventData)) setEvents(eventData);
-      else setEventLoadError(t("eventReadFailed"));
-    } else setEventLoadError(describeApiFailure(eventsResult.status === "fulfilled" ? eventsResult.value.status : undefined, t("eventLoadFailed")));
     setError("");
     if (!quiet) setLoading(false);
-  }, [uid, t]);
+  }, [uid, t, loadEvents]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -116,6 +150,47 @@ export default function EventsHub() {
     const res = await apiFetch(path, init);
     if (!res.ok) throw new Error(await errorText(res, t("requestFailed")));
     return res.status === 204 ? null : res.json();
+  }
+
+  async function searchEvents(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await loadEvents(eventQuery.trim().slice(0, 80), eventMode, eventCircle === "all" ? "" : eventCircle);
+  }
+
+  async function clearEventSearch() {
+    setEventQuery("");
+    setEventMode("all");
+    setEventCircle("all");
+    await loadEvents("", "all", "");
+  }
+
+  async function loadMoreEvents() {
+    const cursor = eventCursor;
+    if (!cursor || loadingMoreEvents || !hasMoreEvents) return;
+    const requestId = eventRequestId.current;
+    setLoadingMoreEvents(true);
+    setEventLoadError("");
+    const params = new URLSearchParams({ limit: "20", mode: eventFilters.current.mode, cursor });
+    if (eventFilters.current.query) params.set("q", eventFilters.current.query);
+    if (eventFilters.current.circle) params.set("circle", eventFilters.current.circle);
+    try {
+      const response = await apiFetch(`/api/community/events/discover?${params.toString()}`);
+      const page = await response.json().catch(() => null) as EventPage | null;
+      if (!response.ok) throw new Error(page && "error" in page ? String(page.error) : t("eventLoadFailed"));
+      if (!page || !Array.isArray(page.items) || typeof page.hasMore !== "boolean") throw new Error(t("eventReadFailed"));
+      if (requestId !== eventRequestId.current) return;
+      setEvents((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        return [...current, ...page.items.filter((item) => !seen.has(item.id))];
+      });
+      setEventTotal(Number(page.total) || 0);
+      setEventCursor(page.nextCursor || null);
+      setHasMoreEvents(page.hasMore);
+    } catch (error) {
+      if (requestId === eventRequestId.current) setEventLoadError(error instanceof Error ? error.message : t("eventLoadFailed"));
+    } finally {
+      if (requestId === eventRequestId.current) setLoadingMoreEvents(false);
+    }
   }
 
   async function createCircle(event: FormEvent<HTMLFormElement>) {
@@ -383,9 +458,16 @@ export default function EventsHub() {
         </section>
 
         <section className="mt-9">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-xl font-extrabold">{t("upcoming")}</h2><span className="text-xs text-gray-500">{loading || eventLoadError ? "—" : orderedEvents.length}</span></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-xl font-extrabold">{t("upcoming")}</h2><span className="text-xs text-gray-500">{loading || eventLoadError ? "—" : `${orderedEvents.length} / ${eventTotal}`}</span></div>
+          <form onSubmit={(event) => void searchEvents(event)} className="mb-4 grid gap-2 rounded-2xl border bg-white p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]">
+            <label className="relative block"><span className="sr-only">{t("searchEvents")}</span><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={eventQuery} onChange={(event) => setEventQuery(event.target.value)} maxLength={80} placeholder={t("searchPlaceholder")} className="min-h-10 w-full rounded-xl border py-2 pl-9 pr-3 text-sm outline-none focus:border-primary" /></label>
+            <label><span className="sr-only">{t("format")}</span><select value={eventMode} onChange={(event) => setEventMode(event.target.value)} className="min-h-10 w-full rounded-xl border bg-white px-3 text-sm"><option value="all">{t("allFormats")}</option><option value="in_person">{t("inPerson")}</option><option value="online">{t("online")}</option></select></label>
+            <label><span className="sr-only">{t("filterByCircle")}</span><select value={eventCircle} onChange={(event) => setEventCircle(event.target.value)} className="min-h-10 w-full rounded-xl border bg-white px-3 text-sm"><option value="all">{t("allCircles")}</option>{circles.filter((circle) => circle.visibility === "public" || circle.my_status === "active").map((circle) => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select></label>
+            <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white"><Search size={15} />{t("searchEvents")}</button>
+            <button type="button" onClick={() => void clearEventSearch()} className="min-h-10 rounded-xl border px-4 text-sm font-semibold text-gray-600">{t("clearSearch")}</button>
+          </form>
           {eventLoadError && <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><span>{eventLoadError}</span><button type="button" onClick={() => void load()} className="min-h-9 rounded-full border border-rose-300 bg-white px-4 text-xs font-semibold">{tc("retry")}</button></div>}
-          {loading ? <div className="flex justify-center py-12" role="status" aria-label={t("loadingEvents")}><Loader2 className="animate-spin text-primary" /></div> : !eventLoadError && orderedEvents.length === 0 ? <p className="rounded-2xl border border-dashed bg-white p-5 text-sm text-gray-500">{t("noEvents")}</p> : !eventLoadError &&
+          {eventLoading && orderedEvents.length === 0 ? <div className="flex justify-center py-12" role="status" aria-label={t("loadingEvents")}><Loader2 className="animate-spin text-primary" /></div> : orderedEvents.length === 0 ? (!eventLoadError ? <p className="rounded-2xl border border-dashed bg-white p-5 text-sm text-gray-500">{eventFilters.current.query || eventFilters.current.mode !== "all" || eventFilters.current.circle ? t("noMatchingEvents") : t("noEvents")}</p> : null) :
             <div className="space-y-4">{orderedEvents.map((event) => {
               const joined = event.my_rsvp === "going" || event.my_rsvp === "checked_in";
               const userRounds = event.speed_session_id ? speed[event.speed_session_id]?.rounds.filter((r) => r.uid_a === uid || r.uid_b === uid) || [] : [];
@@ -429,6 +511,7 @@ export default function EventsHub() {
                 {expanded === `${event.id}:chat` && <div className="border-t bg-gray-50 p-4"><h4 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-gray-500"><Shield size={14} />{t("chatHeading")}</h4><div className="max-h-60 space-y-2 overflow-y-auto">{(chats[event.id] || []).map((line) => <div key={line.id} className="rounded-xl bg-white p-3"><p className="text-[10px] font-bold text-gray-500">{line.sender_uid === uid ? t("you") : line.full_name || t("memberName")}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{line.content}</p></div>)}</div><form onSubmit={(e) => void sendChat(event.id, e)} className="mt-3 flex gap-2"><input maxLength={4000} value={chatDrafts[event.id] || ""} onChange={(e) => setChatDrafts({ ...chatDrafts, [event.id]: e.target.value })} placeholder={t("chatPlaceholder")} className="min-w-0 flex-1 rounded-full border bg-white px-4 py-3 text-sm" /><button disabled={busy} className="rounded-full bg-gray-900 p-3 text-white" aria-label={tc("send")}><Send size={16} /></button></form></div>}
               </article>;
             })}</div>}
+          {hasMoreEvents && !eventLoadError && <button type="button" disabled={loadingMoreEvents} onClick={() => void loadMoreEvents()} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-primary/20 bg-white px-5 text-sm font-bold text-primary disabled:opacity-60">{loadingMoreEvents ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}{t("loadMore")}</button>}
         </section>
       </div>
       {qr && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setQr(null); }}><section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-3xl bg-white p-5 text-center"><button onClick={() => setQr(null)} className="ml-auto block rounded-full p-2 text-gray-500" aria-label={tc("close")}><X size={18} /></button><h2 className="text-lg font-bold">{t("qrTitle")}</h2><p className="mt-1 text-xs text-gray-500">{t("qrDesc")}</p><div className="mx-auto mt-4 inline-block rounded-2xl border p-3"><QRCodeSVG value={qr.url} size={220} level="Q" includeMargin /></div><button onClick={() => navigator.clipboard?.writeText(qr.url).then(() => setNotice(t("linkCopied")))} className="mt-4 min-h-11 w-full rounded-full bg-gray-900 text-sm font-bold text-white">{t("copyLink")}</button></section></div>}

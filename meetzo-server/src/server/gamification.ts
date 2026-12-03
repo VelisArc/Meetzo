@@ -7,7 +7,7 @@ import { nowIso } from "../shared/common.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
-type ActivityAction = "like_sent" | "message_sent" | "match_made" | "event_checkin";
+type ActivityAction = "like_sent" | "message_sent" | "match_made" | "event_checkin" | "gift_sent";
 const safeObject = (value: unknown): Record<string, unknown> => {
   try {
     const parsed: unknown = JSON.parse(String(value || "{}"));
@@ -43,10 +43,7 @@ export async function recordGamificationActivity(uid: string, action: ActivityAc
   ).bind(stamp, stamp).all<{ id: string; criteria_json: string }>();
   const matchingChallenges = (active.results || []).filter((challenge) => safeObject(challenge.criteria_json).action === action);
 
-  const streakType = action === "like_sent" ? "swipe" : action === "message_sent" ? "chat" : action === "match_made" ? "match" : "event";
-  const streakField = `${streakType}_streak`;
-  const bestField = `${streakType}_streak_best`;
-  const lastField = `last_${streakType}_date`;
+  const streakType = action === "gift_sent" ? null : action === "like_sent" ? "swipe" : action === "message_sent" ? "chat" : action === "match_made" ? "match" : "event";
   const statements = [db.prepare(
     `INSERT OR IGNORE INTO gamification_activity_events (id, attempt_id, uid, action, source_id, occurred_at)
      VALUES (?, ?, ?, ?, ?, ?)`
@@ -65,25 +62,33 @@ export async function recordGamificationActivity(uid: string, action: ActivityAc
     ).bind(stamp, uid, challenge.id, attemptId));
   }
 
-  statements.push(db.prepare(
-    `INSERT OR IGNORE INTO user_streaks (uid, updated_at)
-     SELECT ?, ? WHERE EXISTS (SELECT 1 FROM gamification_activity_events WHERE attempt_id = ?)`
-  ).bind(uid, stamp, attemptId));
-  statements.push(db.prepare(
-    `UPDATE user_streaks SET
-       ${streakField} = CASE WHEN ${lastField} = ? THEN ${streakField} WHEN ${lastField} = ? THEN ${streakField} + 1 ELSE 1 END,
-       ${bestField} = MAX(${bestField}, CASE WHEN ${lastField} = ? THEN ${streakField} WHEN ${lastField} = ? THEN ${streakField} + 1 ELSE 1 END),
-       ${lastField} = CASE WHEN ${lastField} = ? THEN ${lastField} ELSE ? END,
-       updated_at = ?
-     WHERE uid = ? AND EXISTS (SELECT 1 FROM gamification_activity_events WHERE attempt_id = ?)`
-  ).bind(today, yesterday, today, yesterday, today, today, stamp, uid, attemptId));
+  if (streakType) {
+    const streakField = `${streakType}_streak`;
+    const bestField = `${streakType}_streak_best`;
+    const lastField = `last_${streakType}_date`;
+    statements.push(db.prepare(
+      `INSERT OR IGNORE INTO user_streaks (uid, updated_at)
+       SELECT ?, ? WHERE EXISTS (SELECT 1 FROM gamification_activity_events WHERE attempt_id = ?)`
+    ).bind(uid, stamp, attemptId));
+    statements.push(db.prepare(
+      `UPDATE user_streaks SET
+         ${streakField} = CASE WHEN ${lastField} = ? THEN ${streakField} WHEN ${lastField} = ? THEN ${streakField} + 1 ELSE 1 END,
+         ${bestField} = MAX(${bestField}, CASE WHEN ${lastField} = ? THEN ${streakField} WHEN ${lastField} = ? THEN ${streakField} + 1 ELSE 1 END),
+         ${lastField} = CASE WHEN ${lastField} = ? THEN ${lastField} ELSE ? END,
+         updated_at = ?
+       WHERE uid = ? AND EXISTS (SELECT 1 FROM gamification_activity_events WHERE attempt_id = ?)`
+    ).bind(today, yesterday, today, yesterday, today, today, stamp, uid, attemptId));
+  }
 
   const results = await db.batch(statements);
   if (Number(results[0]?.meta?.changes ?? 0) === 0) return;
 
-  const streaks = await db.prepare(`SELECT ${streakField} AS current_streak FROM user_streaks WHERE uid = ?`)
-    .bind(uid).first<{ current_streak: number }>();
-  if (streaks) await checkStreakAchievements(uid, streakType, Number(streaks.current_streak || 0));
+  if (streakType) {
+    const streakField = `${streakType}_streak`;
+    const streaks = await db.prepare(`SELECT ${streakField} AS current_streak FROM user_streaks WHERE uid = ?`)
+      .bind(uid).first<{ current_streak: number }>();
+    if (streaks) await checkStreakAchievements(uid, streakType, Number(streaks.current_streak || 0));
+  }
 
   const earned = await db.prepare("SELECT id, criteria_json, xp_reward, coin_reward FROM achievements")
     .all<{ id: string; criteria_json: string; xp_reward: number; coin_reward: number }>();

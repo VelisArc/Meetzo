@@ -17,6 +17,7 @@ Disallow: /*/purchases
 Disallow: /*/events
 Disallow: /*/integrations
 Disallow: /*/couple
+Disallow: /*/saved
 Disallow: /*/relationship
 Disallow: /*/privacy/controls
 Disallow: /*/safety/plan

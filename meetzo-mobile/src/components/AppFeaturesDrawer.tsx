@@ -281,17 +281,16 @@ export default function AppFeaturesDrawer({
   const renderItems = (items: MenuEntry[]) => items.map((item, index) => {
     const Icon = item.icon;
     const active = item.href ? pathname === item.href || pathname.startsWith(`${item.href}/`) : false;
-    const classes = `group flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors ${active ? "bg-primary/7 text-primary" : "text-primary hover:bg-primary/5"}`;
+    const classes = `group flex min-h-10 w-full items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 text-left transition-colors ${active ? "border-primary/10 bg-primary/7 text-primary" : "text-primary hover:border-primary/5 hover:bg-primary/5"}`;
     const contents = (
       <>
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${active ? "bg-white text-primary shadow-xs" : "bg-primary/5 text-primary/70 group-hover:bg-white"}`}>
-          <Icon size={16} aria-hidden="true" />
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${active ? "bg-white text-primary shadow-xs" : "bg-primary/5 text-primary/70 group-hover:bg-white"}`}>
+          <Icon size={14} aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{item.label}</span>
-          {item.description && <span className="mt-0.5 block line-clamp-2 text-[11px] leading-relaxed text-primary-muted">{item.description}</span>}
+          <span title={item.description} className="block truncate text-[12px] font-semibold leading-tight">{item.label}</span>
         </span>
-        <ChevronRight size={15} className="shrink-0 text-primary/25 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        <ChevronRight size={13} className="shrink-0 text-primary/25 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
       </>
     );
     const key = `${item.href || item.label}-${index}`;
@@ -397,15 +396,15 @@ export default function AppFeaturesDrawer({
 
                 <section aria-labelledby="drawer-membership-title" className="rounded-2xl border border-primary/10 bg-white p-2 shadow-xs">
                   <h3 id="drawer-membership-title" className="mb-1 flex items-center gap-2 border-b border-primary/5 px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-muted"><span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 text-amber-700"><Crown size={14} aria-hidden="true" /></span>{t("planBilling")}</h3>
-                  <div className="space-y-0.5">{renderItems(membershipItems)}</div>
+                  <div className="grid grid-cols-2 gap-1">{renderItems(membershipItems)}</div>
                 </section>
                 <section aria-labelledby="drawer-features-title" className="rounded-2xl border border-primary/10 bg-white p-2 shadow-xs">
                   <h3 id="drawer-features-title" className="mb-1 flex items-center gap-2 border-b border-primary/5 px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-muted"><span className="grid h-7 w-7 place-items-center rounded-lg bg-sky-50 text-sky-700"><UserRound size={14} aria-hidden="true" /></span>{t("account")}</h3>
-                  <div className="space-y-0.5">{renderItems(featureItems)}</div>
+                  <div className="grid grid-cols-2 gap-1">{renderItems(featureItems)}</div>
                 </section>
                 <section aria-labelledby="drawer-help-title" className="rounded-2xl border border-primary/10 bg-white p-2 shadow-xs">
                   <h3 id="drawer-help-title" className="mb-1 flex items-center gap-2 border-b border-primary/5 px-2 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary-muted"><span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><ShieldCheck size={14} aria-hidden="true" /></span>{t("helpLegal")}</h3>
-                  <div className="space-y-0.5">{renderItems(helpItems)}</div>
+                  <div className="grid grid-cols-2 gap-1">{renderItems(helpItems)}</div>
                 </section>
               </div>
 

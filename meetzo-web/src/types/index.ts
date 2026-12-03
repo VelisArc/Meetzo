@@ -1,4 +1,7 @@
 export * from "./profile";
+export * from "./loyalty";
+export * from "./wellness";
+export * from "./community";
 
 export interface Match {
   id: string;

@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import type { Context } from "hono";
-import { getDB, checkRateLimit, type AppVariables } from "./env.js";
+import { getDB, checkRateLimit, err, type AppVariables } from "./env.js";
 import { sendTransactionalEmail } from "./mailer.js";
 import { notifyMessageRetentionChanged, revokeLiveSessions } from "./chat.js";
 import { countryFromLocation, nowIso } from "../shared/common.js";
 import { recordGamificationActivity } from "./gamification.js";
 import { createNotification } from "./notifications.js";
+import { LOYALTY_TIERS, getLoyaltyStatus, getLoyaltyTransactions, processDailyLogin, claimAchievementBonus, processAnniversaryGift, awardLoyaltyPoints } from "./loyaltyProgram.js";
+import { submitMoodCheckin, getMoodAnalytics, getWellnessInsights, acknowledgeInsight, getDailyMoodStats } from "./moodDetection.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 type Role = "owner" | "admin" | "manager" | "viewer";
@@ -243,6 +245,93 @@ async function handleEvents(c: Ctx): Promise<Response> {
   await db.prepare("INSERT OR IGNORE INTO event_rsvps(event_id,uid,status,created_at,updated_at) VALUES(?,?,'going',?,?)")
     .bind(id, auth.uid, stamp, stamp).run();
   return json(c, { id, title, description, starts_at: new Date(startMs).toISOString(), ends_at: new Date(endMs).toISOString(), venue_type: venueType, venue_label: venueLabel, venue_url: venueUrl, ticket_url: ticketUrl, capacity, status: "published", going_count: 1 }, 201);
+}
+
+type EventDiscoveryCursor = { startsAt: string; id: string };
+
+function decodeEventDiscoveryCursor(raw: string): EventDiscoveryCursor | null {
+  if (!raw || raw.length > 512) return null;
+  try {
+    const value = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<EventDiscoveryCursor>;
+    if (typeof value.startsAt !== "string" || typeof value.id !== "string" || !ID_RE.test(value.id)) return null;
+    const timestamp = Date.parse(value.startsAt);
+    if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== value.startsAt) return null;
+    return { startsAt: value.startsAt, id: value.id };
+  } catch {
+    return null;
+  }
+}
+
+async function handleEventDiscovery(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  if (!(await featureEnabled("circles_events", auth.uid))) return fail(c, "Events are not available for this account yet.", 404);
+  if (!(await rate(auth.uid, "event-discovery", 120, 60_000))) return fail(c, "Please wait before searching events again.", 429);
+
+  const url = new URL(c.req.url);
+  const query = cleanText(url.searchParams.get("q"), 80).toLowerCase();
+  const mode = url.searchParams.get("mode") || "all";
+  if (!["all", "online", "in_person"].includes(mode)) return fail(c, "Choose a valid event format.");
+  const circleId = cleanText(url.searchParams.get("circle"), 128);
+  if (circleId && !ID_RE.test(circleId)) return fail(c, "Choose a valid community circle.");
+  const requestedLimit = Number(url.searchParams.get("limit") || 20);
+  const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(50, Math.trunc(requestedLimit))) : 20;
+  const rawCursor = url.searchParams.get("cursor") || "";
+  const cursor = rawCursor ? decodeEventDiscoveryCursor(rawCursor) : null;
+  if (rawCursor && !cursor) return fail(c, "The event list changed. Refresh and try again.");
+
+  const where = [
+    "e.status='published'",
+    "e.ends_at > ?",
+    "(?='' OR e.circle_id=?)",
+    `(e.circle_id IS NULL OR c.visibility='public' OR e.host_uid=? OR EXISTS (
+      SELECT 1 FROM circle_members cm WHERE cm.circle_id=e.circle_id AND cm.uid=? AND cm.status='active'
+    ))`,
+  ];
+  const params: unknown[] = [nowIso(), circleId, circleId, auth.uid, auth.uid];
+  if (mode !== "all") {
+    where.push("e.venue_type=?");
+    params.push(mode === "online" ? "online" : "public_place");
+  }
+  if (query) {
+    const escaped = `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+    where.push(`(LOWER(e.title) LIKE ? ESCAPE char(92)
+      OR LOWER(COALESCE(e.description,'')) LIKE ? ESCAPE char(92)
+      OR LOWER(COALESCE(e.venue_label,'')) LIKE ? ESCAPE char(92)
+      OR LOWER(COALESCE(c.name,'')) LIKE ? ESCAPE char(92))`);
+    params.push(escaped, escaped, escaped, escaped);
+  }
+
+  const db = getDB();
+  const baseWhere = where.join(" AND ");
+  const totalRow = await db.prepare(`SELECT COUNT(*) AS total FROM community_events e LEFT JOIN circles c ON c.id=e.circle_id WHERE ${baseWhere}`)
+    .bind(...params).first<{ total: number }>();
+  const pageWhere = [...where];
+  const pageParams = [...params];
+  if (cursor) {
+    pageWhere.push("(e.starts_at>? OR (e.starts_at=? AND e.id>?))");
+    pageParams.push(cursor.startsAt, cursor.startsAt, cursor.id);
+  }
+  const rows = await db.prepare(`SELECT e.id,e.circle_id,e.host_uid,e.title,e.description,e.starts_at,e.ends_at,e.timezone,e.venue_type,e.venue_label,e.venue_url,e.ticket_url,e.capacity,e.status,e.created_at,
+      c.name AS circle_name,(SELECT COUNT(*) FROM event_rsvps r WHERE r.event_id=e.id AND r.status IN ('going','checked_in')) AS going_count,
+      (SELECT status FROM event_rsvps me WHERE me.event_id=e.id AND me.uid=?) AS my_rsvp,
+      (SELECT CASE WHEN (SELECT status FROM event_rsvps me2 WHERE me2.event_id=e.id AND me2.uid=?)='waitlisted'
+         THEN (SELECT COUNT(*)+1 FROM event_rsvps wr WHERE wr.event_id=e.id AND wr.status='waitlisted'
+               AND wr.created_at < (SELECT me3.created_at FROM event_rsvps me3 WHERE me3.event_id=e.id AND me3.uid=?))
+         ELSE NULL END) AS my_waitlist_position,
+      (SELECT id FROM speed_date_sessions sd WHERE sd.event_id=e.id) AS speed_session_id,
+      (SELECT status FROM speed_date_sessions sd WHERE sd.event_id=e.id) AS speed_session_status
+      FROM community_events e LEFT JOIN circles c ON c.id=e.circle_id
+      WHERE ${pageWhere.join(" AND ")}
+      ORDER BY e.starts_at ASC,e.id ASC LIMIT ?`).bind(auth.uid, auth.uid, auth.uid, ...pageParams, limit + 1)
+    .all<Record<string, unknown>>();
+  const hasMore = (rows.results || []).length > limit;
+  const items = (rows.results || []).slice(0, limit);
+  const last = items.at(-1);
+  const nextCursor = hasMore && last
+    ? Buffer.from(JSON.stringify({ startsAt: last.starts_at, id: last.id })).toString("base64url")
+    : null;
+  return json(c, { items, total: Number(totalRow?.total || 0), limit, hasMore, nextCursor });
 }
 
 async function handleEventAttendees(c: Ctx): Promise<Response> {
@@ -1322,7 +1411,437 @@ async function handleEventCancel(c: Ctx): Promise<Response> {
   return json(c, { ok: true, status: "cancelled", notified });
 }
 
+// ---------------------------------------------------------------------------
+// Loyalty Program HTTP Handlers
+// ---------------------------------------------------------------------------
+
+async function handleLoyaltyStatus(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const status = await getLoyaltyStatus(auth.uid);
+  if (!status) return json(c, { points: 0, tier: "bronze", tierProgress: 0, nextTierPoints: 0, totalLifetimePoints: 0, anniversaryStreak: 0, monthlyEarnings: 0, features: [], nextTierName: "Bronze" });
+  return json(c, status);
+}
+
+async function handleLoyaltyTransactions(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "20")), 100);
+  const offset = Math.max(0, parseInt(c.req.query("offset") || "0"));
+  const result = await getLoyaltyTransactions(auth.uid, limit, offset);
+  return json(c, result);
+}
+
+async function handleDailyLogin(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const result = await processDailyLogin(auth.uid);
+  return json(c, result);
+}
+
+async function handleClaimAchievement(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const body = await c.req.json().catch(() => ({})) as { achievement?: string };
+  if (!body.achievement || typeof body.achievement !== "string") return err("achievement is required", 400);
+  const result = await claimAchievementBonus(auth.uid, body.achievement);
+  return json(c, result);
+}
+
+async function handleAnniversaryGift(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const result = await processAnniversaryGift(auth.uid);
+  if (!result) return err("No anniversary gift available.", 404);
+  return json(c, result);
+}
+
+// ---------------------------------------------------------------------------
+// Wellness & Mood Tracking HTTP Handlers
+// ---------------------------------------------------------------------------
+
+async function handleMoodCheckin(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const rl = await checkRateLimit(db, `mood:${auth.uid}`, 3, 3600);
+  if (!rl.allowed) return err("Too many checkins. Try again later.", 429);
+
+  const body = await c.req.json().catch(() => ({})) as { mood?: string; intensity?: number; category?: string; note?: string; triggers?: string[] };
+  const validMoods = ["happy", "sad", "anxious", "energetic", "tired", "neutral", "excited", "stressed", "relaxed"];
+  const validCategories: WellnessCategory[] = ["emotional", "physical", "social", "career", "relationships", "personal_growth", "stress", "sleep", "diet", "exercise", "mindfulness"];
+
+  if (!validMoods.includes(body.mood || "")) return err("Invalid mood", 400);
+  if (!validCategories.includes(body.category as WellnessCategory)) return err("Invalid category", 400);
+  if (!body.intensity || body.intensity < 1 || body.intensity > 10) return err("Invalid intensity (1-10)", 400);
+
+  const category = body.category as WellnessCategory;
+
+  const id = `mood_${crypto.randomUUID()}`;
+  const stamp = nowIso();
+
+  await db.prepare(`
+    INSERT INTO mood_checkins (id, uid, mood, intensity, category, note, triggers, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(id, auth.uid, body.mood, body.intensity, category, body.note || null, body.triggers ? JSON.stringify(body.triggers) : null, stamp).run();
+
+  const insight = await generateMoodInsight(auth.uid, { ...body, category });
+
+  if (insight) {
+    await db.prepare(`
+      INSERT INTO wellness_insights (id, uid, category, insight_type, title, description, priority, actionable, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(insight.id, auth.uid, insight.category, insight.type, insight.title, insight.description, insight.priority, insight.actionable, stamp).run();
+  }
+
+  const moodEmojis: Record<string, { color: string; emoji: string }> = {
+    happy: { color: "#22c55e", emoji: "😊" }, sad: { color: "#6366f1", emoji: "😢" }, anxious: { color: "#f97316", emoji: "😰" },
+    energetic: { color: "#eab308", emoji: "⚡" }, tired: { color: "#8b5cf6", emoji: "😪" }, neutral: { color: "#9ca3af", emoji: "😐" },
+    excited: { color: "#ec4899", emoji: "🎉" }, stressed: { color: "#ef4444", emoji: "😣" }, relaxed: { color: "#10b981", emoji: "🧘" },
+  };
+
+  return json(c, { ok: true, id, mood: moodEmojis[body.mood || "neutral"] });
+}
+
+type WellnessCategory = "emotional" | "physical" | "social" | "career" | "relationships" | "personal_growth" | "stress" | "sleep" | "diet" | "exercise" | "mindfulness";
+
+interface MoodInsight {
+  id: string;
+  category: WellnessCategory;
+  type: "pattern" | "suggestion" | "achievement" | "concern";
+  title: string;
+  description: string;
+  priority: "high" | "medium" | "low";
+  actionable: boolean;
+}
+
+async function generateMoodInsight(uid: string, currentCheckin: { mood?: string; category?: WellnessCategory }): Promise<MoodInsight | null> {
+  const db = getDB();
+  const category: WellnessCategory = currentCheckin.category || "emotional";
+
+  const recent = await db.prepare(`
+    SELECT mood, intensity, created_at FROM mood_checkins 
+    WHERE uid = ? AND category = ? AND created_at > datetime('now', '-7 days')
+    ORDER BY created_at ASC
+  `).bind(uid, category).all<Record<string, unknown>>();
+
+  const count = (recent.results?.length || 0);
+
+  if (count >= 3) {
+    const moods = (recent.results || []).map(r => r.mood as string);
+    const moodCounts: Record<string, number> = {};
+    for (const m of moods) {
+      moodCounts[m] = (moodCounts[m] || 0) + 1;
+    }
+    const topMood = Object.entries(moodCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+
+    if (topMood === "sad" && currentCheckin.mood === "sad") {
+      return {
+        id: `insight_${crypto.randomUUID()}`,
+        category,
+        type: "suggestion",
+        title: "Take a moment for yourself",
+        description: "You've noted feeling sad multiple times this week. Would you like to explore some self-care activities?",
+        priority: "medium",
+        actionable: true,
+      };
+    }
+  }
+
+  if (category === "sleep" && currentCheckin.mood === "tired") {
+    return {
+      id: `insight_${crypto.randomUUID()}`,
+      category,
+      type: "suggestion",
+      title: "Better sleep strategies",
+      description: "Consider establishing a consistent bedtime routine. Try reducing screen time 1 hour before bed.",
+      priority: "medium",
+      actionable: true,
+    };
+  }
+
+  if (category === "stress" && currentCheckin.mood === "stressed") {
+    return {
+      id: `insight_${crypto.randomUUID()}`,
+      category,
+      type: "suggestion",
+      title: "Stress relief techniques",
+      description: "Try deep breathing exercises or meditation. Even 5 minutes can make a difference.",
+      priority: "high",
+      actionable: true,
+    };
+  }
+
+  return null;
+}
+
+async function handleMoodAnalytics(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const period = c.req.query("period") || "weekly";
+  const cutoff = period === "monthly" ? "datetime('now', '-30 days')" : "datetime('now', '-21 days')";
+
+  const result = await db.prepare(`
+    SELECT COUNT(*) as total, 
+           SUM(CASE WHEN mood = 'happy' THEN 1 ELSE 0 END) as happy,
+           SUM(CASE WHEN mood = 'sad' THEN 1 ELSE 0 END) as sad,
+           SUM(CASE WHEN mood = 'anxious' THEN 1 ELSE 0 END) as anxious,
+           SUM(CASE WHEN mood = 'energetic' THEN 1 ELSE 0 END) as energetic,
+           SUM(CASE WHEN mood = 'tired' THEN 1 ELSE 0 END) as tired,
+           SUM(CASE WHEN mood = 'neutral' THEN 1 ELSE 0 END) as neutral,
+           SUM(CASE WHEN mood = 'excited' THEN 1 ELSE 0 END) as excited,
+           SUM(CASE WHEN mood = 'stressed' THEN 1 ELSE 0 END) as stressed,
+           SUM(CASE WHEN mood = 'relaxed' THEN 1 ELSE 0 END) as relaxed,
+           AVG(intensity) as avg_intensity,
+           (SELECT last_login_date FROM loyalty_balances WHERE uid = ?) as last_checkin
+    FROM (
+      SELECT mood, intensity, created_at FROM mood_checkins 
+      WHERE uid = ? AND created_at > ${cutoff}
+    ) all_checkins
+  `).bind(auth.uid, auth.uid).first<Record<string, unknown>>();
+
+  const totalCheckins = Number(result?.total || 0);
+  const streakResult = await db.prepare(`
+    SELECT COUNT(*) as streak FROM (
+      SELECT DATE(created_at) as day FROM mood_checkins 
+      WHERE uid = ? AND created_at > datetime('now', '-7 days')
+      GROUP BY day HAVING COUNT(*) >= 1
+      ORDER BY day DESC LIMIT 7
+    )
+  `).bind(auth.uid).all<Record<string, unknown>>();
+  const streak = streakResult.results?.length || 0;
+
+  let trend: "improving" | "declining" | "stable" = "stable";
+  const moods = ["happy", "excited", "energetic", "relaxed"];
+  const negMoods = ["sad", "anxious", "stressed", "tired"];
+  let posCount = 0, negCount = 0;
+  if (result) {
+    for (const mood of moods) posCount += Number(result[mood] || 0);
+    for (const mood of negMoods) negCount += Number(result[mood] || 0);
+  }
+  if (posCount - negCount > 2) trend = "improving";
+  else if (negCount - posCount > 2) trend = "declining";
+
+  const moodDistribution: Record<string, number> = {
+    happy: Number(result?.happy || 0), sad: Number(result?.sad || 0), anxious: Number(result?.anxious || 0),
+    energetic: Number(result?.energetic || 0), tired: Number(result?.tired || 0), neutral: Number(result?.neutral || 0),
+    excited: Number(result?.excited || 0), stressed: Number(result?.stressed || 0), relaxed: Number(result?.relaxed || 0),
+  };
+
+  return json(c, {
+    totalCheckins, moodDistribution, avgIntensity: Number(result?.avg_intensity || 5),
+    trend, streak, lastCheckin: result?.last_checkin || null,
+  });
+}
+
+async function handleWellnessInsights(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const includeAcknowledged = c.req.query("includeAcknowledged") === "true";
+
+  let sql = "SELECT * FROM wellness_insights WHERE uid = ?";
+  const params: unknown[] = [auth.uid];
+  if (!includeAcknowledged) sql += " AND acknowledged = 0";
+  sql += " ORDER BY priority DESC, created_at DESC LIMIT 50";
+
+  const result = await db.prepare(sql).bind(...params).all<Record<string, unknown>>();
+  const insights = (result.results || []).map(row => ({
+    id: row.id as string, uid: row.uid as string, category: row.category as WellnessCategory,
+    insightType: row.insight_type as "pattern" | "suggestion" | "achievement" | "concern",
+    title: row.title as string, description: row.description as string,
+    priority: row.priority as "high" | "medium" | "low", actionable: Boolean(row.actionable),
+    createdAt: row.created_at as string, acknowledged: Boolean(row.acknowledged),
+  }));
+
+  return json(c, { insights });
+}
+
+async function handleAcknowledgeInsight(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const id = c.req.param("id");
+  const db = getDB();
+  await db.prepare("UPDATE wellness_insights SET acknowledged = 1 WHERE uid = ? AND id = ?").bind(auth.uid, id).run();
+  return json(c, { ok: true });
+}
+
+async function handleDailyMoodStats(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const days = parseInt(c.req.query("days") || "30");
+  const limit = Math.min(Math.max(1, days), 90);
+
+  const result = await db.prepare(`
+    SELECT DATE(created_at) as date, mood, intensity, category, note
+    FROM mood_checkins WHERE uid = ? ORDER BY created_at DESC LIMIT ?
+  `).bind(auth.uid, limit * 2).all<Record<string, unknown>>();
+
+  const dailyMap: Record<string, { date: string; checkins: unknown[] }> = {};
+  for (const row of result.results || []) {
+    const date = row.date as string;
+    if (!dailyMap[date]) dailyMap[date] = { date, checkins: [] };
+    (dailyMap[date].checkins as unknown[]).push({ mood: row.mood, intensity: Number(row.intensity), category: row.category, note: row.note });
+  }
+
+  const dailyStats = Object.values(dailyMap).sort((a, b) => (b.date as string).localeCompare(a.date as string));
+  return json(c, { dailyStats });
+}
+
+// ---------------------------------------------------------------------------
+// Community Circles Extended Handlers
+// ---------------------------------------------------------------------------
+
+async function getCircleMembers(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+
+  const db = getDB();
+  const circleId = c.req.query("circleId") || c.req.param("circleId");
+  const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "50")), 200);
+
+  const result = await db.prepare(`
+    SELECT cm.circle_id, cm.uid, cm.role, cm.status, cm.joined_at, cm.updated_at, cm.notifications_enabled,
+           p.full_name, p.age, p.bio, p.interests, p.photos, p.verified, p.plan_tier,
+           COALESCE(pl.likes_remaining, 0) as online
+    FROM circle_members cm
+    LEFT JOIN profiles p ON cm.uid = p.uid
+    LEFT JOIN (SELECT uid, last_seen_at FROM profiles) pl ON cm.uid = pl.uid
+    WHERE cm.circle_id = ? AND cm.status = 'active'
+    ORDER BY cm.joined_at ASC LIMIT ?
+  `).bind(circleId, auth.uid, limit).all<Record<string, unknown>>();
+
+  const members = (result.results || []).map(row => ({
+    circleId: row.circle_id as string, uid: row.uid as string, role: row.role as string, status: row.status as string,
+    joinedAt: row.joined_at as string, notificationsEnabled: Boolean(row.notifications_enabled),
+    profile: { fullName: row.full_name as string, age: row.age as number | null, bio: row.bio as string,
+               interests: JSON.parse(row.interests as string || "[]"), photos: JSON.parse(row.photos as string || "[]"),
+               verified: row.verified as string, planTier: row.plan_tier as string },
+  }));
+
+  return json(c, { members });
+}
+
+async function createCirclePost(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const circleId = c.req.query("circleId") || c.req.param("circleId");
+
+  const membership = await db.prepare(`SELECT status FROM circle_members WHERE circle_id = ? AND uid = ?`).bind(circleId, auth.uid).first<{ status: string }>();
+  if (!membership || membership.status !== "active") return err("You must be an active member to post.", 403);
+
+  const body = await c.req.json().catch(() => ({})) as { content?: string; contentType?: string; pollOptions?: string[]; mediaUrl?: string };
+  const content = body.content?.trim().slice(0, 10000) || "";
+  const contentType = body.contentType || "text";
+
+  if (!content && contentType === "text") return err("Content is required.", 400);
+  if (contentType === "poll" && (!body.pollOptions || body.pollOptions.length < 2)) return err("Poll requires at least 2 options.", 400);
+
+  const id = `post_${crypto.randomUUID()}`;
+  const stamp = nowIso();
+
+  await db.prepare(`
+    INSERT INTO circle_posts (id, circle_id, author_uid, content, content_type, poll_options, media_url, like_count, comment_count, created_at, updated_at, deleted)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 0)
+  `).bind(id, circleId, auth.uid, contentType === "poll" ? content : content, contentType,
+          body.pollOptions ? JSON.stringify(body.pollOptions) : null, body.mediaUrl || null, stamp, stamp).run();
+
+  return json(c, { post: { id, circleId, authorUid: auth.uid, content, contentType, createdAt: stamp } }, 201);
+}
+
+async function getCirclePosts(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const circleId = c.req.query("circleId") || c.req.param("circleId");
+  const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "20")), 100);
+  const postId = c.req.query("after") || null;
+
+  let sql = `SELECT id, circle_id, author_uid, content, content_type, poll_options, media_url, media_mime_type,
+             parent_post_id, like_count, comment_count, created_at, updated_at, deleted FROM circle_posts WHERE circle_id = ? AND deleted = 0`;
+  const params: unknown[] = [circleId];
+  if (postId) { sql += " AND id > ? AND created_at < (SELECT created_at FROM circle_posts WHERE id = ?)"; params.push(postId, postId); }
+  sql += " ORDER BY created_at DESC LIMIT ?";
+  params.push(limit);
+
+  const result = await db.prepare(sql).bind(...params).all<Record<string, unknown>>();
+  const posts = (result.results || []).map(row => ({
+    id: row.id as string, circleId: row.circle_id as string, authorUid: row.author_uid as string, content: row.content as string,
+    contentType: row.content_type as string, pollOptions: row.poll_options ? JSON.parse(row.poll_options as string) : null,
+    mediaUrl: row.media_url as string | null, likeCount: Number(row.like_count), commentCount: Number(row.comment_count), createdAt: row.created_at as string,
+  }));
+  return json(c, { posts });
+}
+
+async function createCircleEvent(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const circleId = c.req.query("circleId") || c.req.param("circleId");
+
+  const membership = await db.prepare(`SELECT status, role FROM circle_members WHERE circle_id = ? AND uid = ?`).bind(circleId, auth.uid).first<{ status: string; role: string }>();
+  if (!membership || membership.status !== "active") return err("You must be an active member to create events.", 403);
+  if (membership.role !== "owner" && membership.role !== "moderator") return err("Only moderators can create events.", 403);
+
+  const body = await c.req.json().catch(() => ({})) as { title?: string; description?: string; startsAt?: string; endsAt?: string; location?: string; capacity?: number };
+  const title = body.title?.trim().slice(0, 120) || "";
+  const startMs = Date.parse(body.startsAt || "");
+  const endMs = Date.parse(body.endsAt || "");
+  const capacity = Math.max(2, Math.min(5000, body.capacity || 50));
+
+  if (!title) return err("Event title is required.", 400);
+  if (!Number.isFinite(startMs) || startMs < Date.now() + 60000 || endMs <= startMs || endMs > startMs + 86400000 * 36) return err("Event must be 1 min to 36 hours.", 400);
+
+  const id = `event_${crypto.randomUUID()}`;
+  const stamp = nowIso();
+
+  await db.prepare(`
+    INSERT INTO circle_events (id, circle_id, host_uid, title, description, starts_at, ends_at, location, capacity, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?)
+  `).bind(id, circleId, auth.uid, title, body.description || "", new Date(startMs).toISOString(), new Date(endMs).toISOString(), body.location, capacity, stamp, stamp).run();
+
+  await db.prepare(`INSERT INTO circle_event_rsvps (event_id, uid, status, created_at, updated_at) VALUES (?, ?, 'going', ?, ?)`).bind(id, auth.uid, stamp, stamp).run();
+  return json(c, { event: { id, circleId, hostUid: auth.uid, title, description: body.description || "", startsAt: new Date(startMs).toISOString(), endsAt: new Date(endMs).toISOString(), location: body.location || null, capacity, status: "published", rsvpStatus: { [auth.uid]: "going" }, createdAt: stamp } }, 201);
+}
+
+async function rsvpToEvent(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const eventId = c.req.param("id");
+  const body = await c.req.json().catch(() => ({})) as { status?: string };
+  const rsvpStatus = ["going", "interested", "not_going"].includes(body.status || "") ? body.status : "interested";
+
+  await db.prepare(`INSERT INTO circle_event_rsvps (event_id, uid, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(event_id, uid) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`).bind(eventId, auth.uid, rsvpStatus, nowIso(), nowIso()).run();
+  return json(c, { ok: true, status: rsvpStatus });
+}
+
 export function registerEcosystemRoutes(app: any): void {
+  // Loyalty Program Routes
+  app.get("/api/loyalty/status", handleLoyaltyStatus);
+  app.get("/api/loyalty/transactions", handleLoyaltyTransactions);
+  app.post("/api/loyalty/daily-login", handleDailyLogin);
+  app.post("/api/loyalty/achievements", handleClaimAchievement);
+  app.post("/api/loyalty/anniversary-gift", handleAnniversaryGift);
+
+  // Wellness & Mood Tracking Routes
+  app.post("/api/wellness/mood", handleMoodCheckin);
+  app.get("/api/wellness/mood/analytics", handleMoodAnalytics);
+  app.get("/api/wellness/insights", handleWellnessInsights);
+  app.post("/api/wellness/insights/:id/acknowledge", handleAcknowledgeInsight);
+  app.get("/api/wellness/mood/daily", handleDailyMoodStats);
+
+  // Community Circles Routes (extended)
+  app.get("/api/circles/:id/members", getCircleMembers);
+  app.post("/api/circles/:id/posts", createCirclePost);
+  app.get("/api/circles/:id/posts", getCirclePosts);
+  app.post("/api/circles/:id/events", createCircleEvent);
+  app.post("/api/circles/events/:id/rsvp", rsvpToEvent);
+
+  // Existing ecosystem routes
   app.get("/api/feature-flags", handleFlags);
   app.patch("/api/communities/:id", handleCircleUpdate);
   app.delete("/api/communities/:id", handleCircleArchive);
@@ -1331,7 +1850,7 @@ export function registerEcosystemRoutes(app: any): void {
   app.post("/api/communities/:id/join", handleCircleMembership);
   app.post("/api/communities/:id/leave", handleCircleMembership);
   app.post("/api/communities/:id/members/:uid", moderateCircleMembership);
-  app.get("/api/communities/:id/members", handleCircleMembers);
+  app.get("/api/community/events/discover", handleEventDiscovery);
   app.get("/api/community/events", handleEvents);
   app.post("/api/community/events", handleEvents);
   app.patch("/api/community/events/:id", handleEventUpdate);

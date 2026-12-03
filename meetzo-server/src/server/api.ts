@@ -253,7 +253,7 @@ async function purgeChatThreads(matchIds: string[]): Promise<void> {
  * console admin) — other users get the public profile only, so an unauthenticated
  * share link can never leak email, push tokens, Telegram link or moderation state.
  */
-function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
+export function mapProfileRow(row: Record<string, any>, isOwnerOrAdmin: boolean) {
   const locationVisibility = row.privacy_location_visibility;
   const profileCountry = locationVisibility === "hidden" ? "" : countryFromLocation(row.location);
   let notificationPrefs: Record<string, unknown> | null = null;
@@ -992,7 +992,9 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
     if (!key) return err("key required", 400, origin);
 
     const object = await photos.get(key);
-    if (!object) return err("Photo not found", 404, origin);
+    if (!object || object.customMetadata?.mediaKind === "story-video" || object.customMetadata?.mediaKind === "story-private-image") {
+      return err("Photo not found", 404, origin);
+    }
 
     return new Response(object.body, {
       headers: {
@@ -1017,6 +1019,56 @@ export async function handlePhoto(c: AppContext): Promise<Response> {
   }
 
   return c.json({ error: "Method not allowed" }, 405);
+}
+
+/** Story media is separated from public profile photos so story images and
+ * videos can only be read through the audience checked proxy. */
+export async function handleStoryVideoUpload(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const auth = getAuthUser(c);
+  if (!auth) return err("Unauthorized", 401, origin);
+
+  const db = getDB();
+  const limited = await checkRateLimit(db, `story-video:${auth.uid}`, 20, 60 * 60_000);
+  if (!limited.allowed) return err("Too many story video uploads. Try again later.", 429, origin);
+
+  const mime = (c.req.header("content-type") || "").split(";")[0].trim().toLowerCase();
+  const isVideo = mime === "video/mp4" || mime === "video/quicktime";
+  const isPrivateImage = mime === "image/jpeg" || mime === "image/png" || mime === "image/webp" || mime === "image/gif";
+  if (!isVideo && !isPrivateImage) {
+    return err("Upload an MP4 or QuickTime video, or a JPEG, PNG, WebP, or GIF story image.", 415, origin);
+  }
+  const bytes = Buffer.from(await c.req.arrayBuffer());
+  if (bytes.length < 12) return err(isVideo ? "The video file is empty or incomplete." : "The image file is empty or incomplete.", 400, origin);
+  if (bytes.length > (isVideo ? 45_000_000 : 15_000_000)) return err(isVideo ? "Story videos must be 45 MB or smaller." : "Story images must be 15 MB or smaller.", 413, origin);
+
+  let extension: string;
+  let contentType: string;
+  if (isVideo) {
+    if (bytes.toString("ascii", 4, 8) !== "ftyp") return err("The video file format is not supported.", 415, origin);
+    extension = mime === "video/quicktime" ? "mov" : "mp4";
+    contentType = mime;
+  } else if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    extension = "jpg";
+    contentType = "image/jpeg";
+  } else if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    extension = "png";
+    contentType = "image/png";
+  } else if (bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
+    extension = "webp";
+    contentType = "image/webp";
+  } else if (bytes.toString("ascii", 0, 6) === "GIF87a" || bytes.toString("ascii", 0, 6) === "GIF89a") {
+    extension = "gif";
+    contentType = "image/gif";
+  } else {
+    return err("The image file format is not supported.", 415, origin);
+  }
+  const key = `${auth.uid}/stories/${Date.now()}_${crypto.randomBytes(16).toString("hex")}.${extension}`;
+  await getPhotos().put(key, bytes, {
+    httpMetadata: { contentType },
+    customMetadata: { uid: auth.uid, mediaKind: isVideo ? "story-video" : "story-private-image", uploadedAt: nowIso() },
+  });
+  return json({ ok: true, url: photoUrlFor(key), key, mimeType: contentType }, 201, origin);
 }
 
 /** Public voice/video introductions are opt-in profile media, stored apart
@@ -1087,13 +1139,16 @@ export async function handlePhotoServe(c: AppContext): Promise<Response> {
     size?: number;
     httpEtag?: string;
     httpMetadata?: { contentType?: string };
+    customMetadata?: Record<string, string>;
   } | null = null;
   try {
     object = await getPhotos().get(key);
   } catch {
     return err("Photo not found", 404, origin);
   }
-  if (!object) return err("Photo not found", 404, origin);
+  if (!object || object.customMetadata?.mediaKind === "story-video" || object.customMetadata?.mediaKind === "story-private-image") {
+    return err("Photo not found", 404, origin);
+  }
 
   const etag = object.httpEtag ? `"${String(object.httpEtag).replace(/^"|"$/g, "")}"` : undefined;
   if (etag && c.req.header("if-none-match") === etag) {
@@ -2389,6 +2444,8 @@ export async function handleUnmatch(c: AppContext): Promise<Response> {
     db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
     db.prepare("DELETE FROM messages WHERE match_id = ?").bind(matchId),
   ]);
+  await db.prepare("DELETE FROM story_close_friends WHERE (owner_uid = ? AND friend_uid = ?) OR (owner_uid = ? AND friend_uid = ?)")
+    .bind(auth.uid, otherUid, otherUid, auth.uid).run().catch(() => {});
   await db.prepare(
     "UPDATE date_safety_plans SET status = CASE WHEN status = 'planned' THEN 'cancelled' ELSE status END, share_token_hash = NULL, updated_at = ? WHERE match_id = ? AND status != 'cancelled'"
   ).bind(nowIso(), matchId).run().catch(() => {});
@@ -2437,6 +2494,8 @@ export async function handleBlock(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM match_participants WHERE match_id = ?").bind(matchId),
       db.prepare("DELETE FROM messages WHERE match_id = ?").bind(matchId),
     ]);
+    await db.prepare("DELETE FROM story_close_friends WHERE (owner_uid = ? AND friend_uid = ?) OR (owner_uid = ? AND friend_uid = ?)")
+      .bind(auth.uid, targetUid, targetUid, auth.uid).run().catch(() => {});
     await db.prepare(
       "UPDATE date_safety_plans SET status = CASE WHEN status = 'planned' THEN 'cancelled' ELSE status END, share_token_hash = NULL, updated_at = ? WHERE match_id = ? AND status != 'cancelled'"
     ).bind(nowIso(), matchId).run().catch(() => {});
@@ -3019,13 +3078,22 @@ export async function handleFeedback(c: AppContext): Promise<Response> {
     message?: string;
     imageUrl?: string;
     category?: string;
+    email?: string;
   };
   if (!body.message || !body.message.trim()) return c.json({ error: "Message required" }, 400, corsHeaders(origin));
+
+  const contactEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  if (contactEmail.length > 254 || (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail))) {
+    return c.json({ error: "Enter a valid email address." }, 400, corsHeaders(origin));
+  }
+  const subject = (body.subject || body.category || "Feedback").trim().slice(0, 200);
+  if (!auth && subject.toLowerCase().startsWith("support:") && !contactEmail) {
+    return c.json({ error: "Enter an email address so support can reply." }, 400, corsHeaders(origin));
+  }
 
   const limited = await enforceLimit("feedback", auth?.uid || clientIp(c), 10, 24 * 3600_000, origin, "Too many messages today. Please try again tomorrow.");
   if (limited) return limited;
 
-  const subject = (body.subject || body.category || "Feedback").trim().slice(0, 200);
   const db = getDB();
   await db.prepare(`
     INSERT INTO feedback (id, uid, email, subject, message, image_url, status, created_at, updated_at)
@@ -3033,7 +3101,7 @@ export async function handleFeedback(c: AppContext): Promise<Response> {
   `).bind(
     crypto.randomUUID(),
     auth?.uid || "anonymous",
-    auth?.email ?? null,
+    auth?.email || contactEmail || null,
     subject,
     body.message.trim().slice(0, 5000),
     body.imageUrl?.slice(0, 2000) || null,
@@ -3184,6 +3252,10 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM referral_rewards WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM profile_devices WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM push_devices WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM mobile_devices WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM account_activity WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM profile_exports WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM user_sessions WHERE uid = ?").bind(auth.uid),
       // Relationship-depth data contains member-authored prompts, access
       // grants, impressions, and private-media audit rows. Remove identifiable
       // actor records first, then the account-owned parent rows.
@@ -3217,6 +3289,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM profile_verification_requests WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM scheduled_messages WHERE sender_uid = ? OR recipient_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM user_privacy_preferences WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM saved_profiles WHERE uid = ? OR target_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM trusted_contacts WHERE owner_uid = ?").bind(auth.uid),
       // Feature tables keep user-owned content, safety data, credentials and
       // analytics. Remove it with the account; remove children before owners.
@@ -3245,6 +3318,7 @@ export async function handleAccountDelete(c: AppContext): Promise<Response> {
       db.prepare("DELETE FROM story_replies WHERE sender_uid = ? OR story_id IN (SELECT id FROM stories WHERE uid = ?)").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM story_highlights WHERE uid = ?").bind(auth.uid),
       db.prepare("DELETE FROM stories WHERE uid = ?").bind(auth.uid),
+      db.prepare("DELETE FROM story_close_friends WHERE owner_uid = ? OR friend_uid = ?").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM live_stream_chat WHERE sender_uid = ? OR stream_id IN (SELECT id FROM live_streams WHERE host_uid = ?)").bind(auth.uid, auth.uid),
       db.prepare("DELETE FROM live_stream_gifts WHERE sender_uid = ? OR recipient_uid = ? OR stream_id IN (SELECT id FROM live_streams WHERE host_uid = ?)").bind(auth.uid, auth.uid, auth.uid),
       db.prepare("DELETE FROM live_stream_viewers WHERE viewer_uid = ? OR stream_id IN (SELECT id FROM live_streams WHERE host_uid = ?)").bind(auth.uid, auth.uid),
@@ -5903,6 +5977,7 @@ export function registerApiRoutes(app: any): void {
   // key generation or backup-upload path.
   app.get("/api/profile/e2ee-key-backup", handleE2eeKeyBackup);
   app.post("/api/photo", handlePhoto);
+  app.post("/api/story-media", handleStoryVideoUpload);
   app.get("/api/photo", handlePhoto);
   app.delete("/api/photo", handlePhoto);
   app.get("/api/discover", handleDiscover);
@@ -5914,6 +5989,7 @@ export function registerApiRoutes(app: any): void {
   app.get("/api/compliments", handleGetCompliments);
   app.get("/api/compliment", handleGetCompliments);
   app.get("/api/matches", handleMatches);
+  // Private shortlist actions are mounted in savedProfiles.ts.
   app.post("/api/messages/read", handleMessagesRead);
   app.post("/api/match/:id/read", handleMessagesRead);
   app.delete("/api/account", handleAccountDelete);

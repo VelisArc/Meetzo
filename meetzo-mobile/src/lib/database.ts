@@ -43,7 +43,7 @@ function retryDelayMs(retryAfter: string | null, retryNumber: number): number {
   return Math.min(1600, 300 * 2 ** Math.max(0, retryNumber - 1) + Math.floor(Math.random() * 150));
 }
 
-export async function apiFetch(path: string, init: RequestInit = {}, retries = 5): Promise<Response> {
+export async function apiFetch(path: string, init: RequestInit = {}, retries = 5, timeoutMs = 25_000): Promise<Response> {
   const requestUrl = resolveApiRequestUrl(path);
   const method = (init.method || "GET").toUpperCase();
   // Only retry safe reads: a timed-out mutation may already have committed.
@@ -75,7 +75,7 @@ export async function apiFetch(path: string, init: RequestInit = {}, retries = 5
 
     try {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timeoutId = controller ? setTimeout(() => controller.abort(), 25000) : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), Math.max(1_000, timeoutMs)) : null;
 
       let res: Response;
       try {
@@ -637,6 +637,48 @@ export async function getDailyPicks(): Promise<{ date: string; picks: UserProfil
 // ---------------------------------------------------------------------------
 // Likes / Activity
 // ---------------------------------------------------------------------------
+
+export interface SavedProfileEntry {
+  savedAt: string;
+  profile: UserProfile;
+}
+
+export interface SavedProfilesPage {
+  items: SavedProfileEntry[];
+  total: number;
+  nextOffset: number | null;
+}
+
+export async function getSavedProfiles(offset = 0, limit = 40): Promise<SavedProfilesPage> {
+  const params = new URLSearchParams({ offset: String(Math.max(0, Math.trunc(offset))), limit: String(Math.max(1, Math.min(100, Math.trunc(limit)))) });
+  const response = await apiFetch(`/api/saved-profiles?${params}`, { cache: "no-store" });
+  const data = await response.json().catch(() => ({})) as Partial<SavedProfilesPage> & { error?: string };
+  if (!response.ok) throw new Error(data.error || "Could not load saved profiles.");
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    total: Number.isFinite(data.total) ? Number(data.total) : 0,
+    nextOffset: Number.isInteger(data.nextOffset) ? Number(data.nextOffset) : null,
+  };
+}
+
+export async function getSavedProfileStatus(targetUid: string): Promise<boolean> {
+  const response = await apiFetch(`/api/saved-profiles/status?targetUid=${encodeURIComponent(targetUid)}`, { cache: "no-store" });
+  const data = await response.json().catch(() => ({})) as { saved?: boolean; error?: string };
+  if (!response.ok) throw new Error(data.error || "Could not load saved profile status.");
+  return data.saved === true;
+}
+
+export async function setSavedProfile(targetUid: string): Promise<void> {
+  const response = await apiFetch("/api/saved-profiles", { method: "PUT", body: JSON.stringify({ targetUid }) });
+  const data = await response.json().catch(() => ({})) as { error?: string };
+  if (!response.ok) throw new Error(data.error || "Could not save profile.");
+}
+
+export async function removeSavedProfile(targetUid: string): Promise<void> {
+  const response = await apiFetch(`/api/saved-profiles/${encodeURIComponent(targetUid)}`, { method: "DELETE" });
+  const data = await response.json().catch(() => ({})) as { error?: string };
+  if (!response.ok) throw new Error(data.error || "Could not remove saved profile.");
+}
 
 export async function getWhoLikedMe(_uid?: string): Promise<Like[]> {
   try {

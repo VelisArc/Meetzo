@@ -1,7 +1,8 @@
 {
   "name": "meetzo-monorepo",
   "private": true,
-  "version": "2.32.2",
+  "version": "2.33.0",
+  "description": "Meetzo Ecosystem - Web, Mobile, and Backend - v2.33.0: Activity Log, Data Export, API Health, Rate Limits, Spotlight Analytics, Ecosystem Expansion",
   "scripts": {
     "web:dev": "npm --prefix meetzo-web run dev",
     "web:build": "npm --prefix meetzo-web run build",

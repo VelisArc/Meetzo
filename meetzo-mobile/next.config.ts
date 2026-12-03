@@ -20,6 +20,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
+  webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "react-native$": "react-native-web",
+    };
+    return config;
+  },
   images: {
     unoptimized: true,
     formats: ['image/webp', 'image/avif'],

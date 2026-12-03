@@ -2,12 +2,17 @@
 // Screen reader support, high contrast, font scaling, voice control, sign language, color blind modes, cognitive accessibility
 
 import type { Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import crypto from "node:crypto";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { requireAdminAccess } from "./adminAccess.js";
+import { recordAudit } from "./adminEcosystem.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
+type AccessibilityIssueStatus = "open" | "in_progress" | "fixed" | "wont_fix" | "false_positive" | "deferred";
 const user = (c: Ctx) => c.get("user") || null;
+class AuditInputError extends Error {}
 
 const ACCESSIBILITY_PREFERENCE_FIELDS = new Set([
   "high_contrast_mode", "high_contrast_theme", "color_blind_mode", "font_scale", "font_family",
@@ -234,15 +239,146 @@ export async function handleGetAccessibilityAudits(c: Ctx): Promise<Response> {
   const admin = await requireAdminAuth(c);
   if (!admin) return err("Admin access required", 403);
 
-  const audits = await getDB().prepare("SELECT * FROM accessibility_audits ORDER BY started_at DESC LIMIT 50").all<Record<string, unknown>>();
+  const limitParam = Number(c.req.query("limit"));
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(100, Math.trunc(limitParam)) : 50;
+  const audits = await getDB().prepare("SELECT * FROM accessibility_audits ORDER BY started_at DESC LIMIT ?")
+    .bind(limit).all<Record<string, unknown>>();
 
-  return json({ audits: (audits.results || []).map(a => ({ ...a, summary: JSON.parse(a.summary_json as string) })) });
+  return json({ audits: (audits.results || []).map(a => {
+    let summary: unknown = {};
+    try { summary = JSON.parse(String(a.summary_json || "{}")); } catch { /* tolerate legacy malformed rows */ }
+    return { ...a, summary };
+  }) });
 }
 
 export async function handleCreateAccessibilityAudit(c: Ctx): Promise<Response> {
   const admin = await requireAdminAuth(c);
   if (!admin) return err("Admin access required", 403);
-  return err("Accessibility audits require a configured audit runner or a recorded manual review", 503);
+
+  const rate = await checkRateLimit(getDB(), `accessibility-audit-create:${admin.uid}`, 10, 60_000, true);
+  if (!rate.allowed) return err("Too many audit records. Please try again shortly.", 429);
+
+  const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
+  if (!body || Array.isArray(body)) return err("A valid audit record is required", 400);
+
+  const scopes = new Set(["full_platform", "web_app", "mobile_app", "api", "specific_feature", "user_flow"]);
+  const levels = new Set(["A", "AA", "AAA"]);
+  const severities = new Set(["critical", "serious", "moderate", "minor"]);
+  const platforms = new Set(["web", "ios", "android", "both"]);
+  const scope = typeof body.scope === "string" ? body.scope : "";
+  const targetLevel = typeof body.targetLevel === "string" ? body.targetLevel : "AA";
+  const wcagVersion = typeof body.wcagVersion === "string" ? body.wcagVersion : "2.2";
+  if (!scopes.has(scope)) return err("Choose a supported audit scope", 400);
+  if (!levels.has(targetLevel)) return err("Choose a valid WCAG target level", 400);
+  if (!/^2\.[012]$/.test(wcagVersion)) return err("WCAG version must be 2.0, 2.1, or 2.2", 400);
+
+  const optionalText = (value: unknown, max: number): string | null =>
+    typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+  const countField = (value: unknown, label: string, max = 100_000): number | null => {
+    if (value === undefined || value === null || value === "") return null;
+    const number = Number(value);
+    if (!Number.isSafeInteger(number) || number < 0 || number > max) throw new AuditInputError(`${label} must be a whole number between 0 and ${max}`);
+    return number;
+  };
+  const optionalUrl = (value: unknown, label: string): string | null => {
+    const text = optionalText(value, 2048);
+    if (!text) return null;
+    try {
+      const parsed = new URL(text);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new AuditInputError(`${label} must be an HTTP or HTTPS URL`);
+      return parsed.toString();
+    } catch {
+      throw new AuditInputError(`${label} must be an HTTP or HTTPS URL`);
+    }
+  };
+
+  const rawIssues = body.issues === undefined ? [] : body.issues;
+  if (!Array.isArray(rawIssues) || rawIssues.length > 100) return err("An audit can include up to 100 findings", 400);
+  const issues: Array<{
+    wcagCriterion: string; wcagLevel: string; severity: string; title: string; description: string;
+    elementSelector: string | null; pageUrl: string | null; componentName: string | null; platform: string | null;
+    codeSnippet: string | null; recommendedFix: string | null; userImpact: string | null;
+  }> = [];
+  try {
+    for (const [index, raw] of rawIssues.entries()) {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new AuditInputError(`Finding ${index + 1} is invalid`);
+      const issue = raw as Record<string, unknown>;
+      const wcagCriterion = optionalText(issue.wcagCriterion, 16);
+      const wcagLevel = typeof issue.wcagLevel === "string" ? issue.wcagLevel : "A";
+      const severity = typeof issue.severity === "string" ? issue.severity : "moderate";
+      const title = optionalText(issue.title, 180);
+      const description = optionalText(issue.description, 4000);
+      const platform = optionalText(issue.platform, 16);
+      if (!wcagCriterion || !/^[1-4]\.\d+\.\d+$/.test(wcagCriterion)) throw new AuditInputError(`Finding ${index + 1} needs a valid WCAG success criterion`);
+      if (!levels.has(wcagLevel)) throw new AuditInputError(`Finding ${index + 1} needs a valid WCAG level`);
+      if (!severities.has(severity)) throw new AuditInputError(`Finding ${index + 1} needs a valid severity`);
+      if (platform && !platforms.has(platform)) throw new AuditInputError(`Finding ${index + 1} has an invalid platform`);
+      if (!title || !description) throw new AuditInputError(`Finding ${index + 1} needs a title and description`);
+      issues.push({
+        wcagCriterion, wcagLevel, severity, title, description,
+        elementSelector: optionalText(issue.elementSelector, 500),
+        pageUrl: optionalUrl(issue.pageUrl, `Finding ${index + 1} page URL`),
+        componentName: optionalText(issue.componentName, 120), platform,
+        codeSnippet: optionalText(issue.codeSnippet, 4000),
+        recommendedFix: optionalText(issue.recommendedFix, 4000),
+        userImpact: optionalText(issue.userImpact, 2000),
+      });
+    }
+    const reportUrl = optionalUrl(body.reportUrl, "Report URL");
+    const totalPagesTested = countField(body.totalPagesTested, "Pages tested");
+    const passedCriteria = countField(body.passedCriteria, "Passed criteria") ?? 0;
+    const failedCriteria = countField(body.failedCriteria, "Failed criteria") ?? issues.length;
+    const inapplicableCriteria = countField(body.inapplicableCriteria, "Inapplicable criteria") ?? 0;
+    const failedCriterionCount = new Set(issues.map((issue) => issue.wcagCriterion)).size;
+    if (failedCriteria < failedCriterionCount) {
+      throw new AuditInputError(`Failed criteria cannot be lower than the ${failedCriterionCount} distinct criterion findings`);
+    }
+    const now = nowIso();
+    const auditId = crypto.randomUUID();
+    const counts = {
+      critical: issues.filter((issue) => issue.severity === "critical").length,
+      serious: issues.filter((issue) => issue.severity === "serious").length,
+      moderate: issues.filter((issue) => issue.severity === "moderate").length,
+      minor: issues.filter((issue) => issue.severity === "minor").length,
+    };
+    const db = getDB();
+    const statements = [db.prepare(`
+      INSERT INTO accessibility_audits (
+        id, audit_type, scope, feature_area, wcag_version, target_level, total_pages_tested,
+        total_issues_found, critical_issues, serious_issues, moderate_issues, minor_issues,
+        passed_criteria, failed_criteria, inapplicable_criteria, report_url, summary_json,
+        conducted_by_uid, started_at, completed_at, status, created_at
+      ) VALUES (?, 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?)
+    `).bind(
+      auditId, scope, optionalText(body.featureArea, 120), wcagVersion, targetLevel, totalPagesTested,
+      issues.length, counts.critical, counts.serious, counts.moderate, counts.minor,
+      passedCriteria, failedCriteria, inapplicableCriteria, reportUrl,
+      JSON.stringify({ notes: optionalText(body.notes, 4000) }), admin.uid, now, now, now,
+    ), ...issues.map((issue) => db.prepare(`
+      INSERT INTO accessibility_issues (
+        id, audit_id, wcag_criterion, wcag_level, severity, title, description, element_selector,
+        page_url, component_name, platform, code_snippet, recommended_fix, user_impact,
+        status, verification_status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', 'pending', ?, ?)
+    `).bind(
+      crypto.randomUUID(), auditId, issue.wcagCriterion, issue.wcagLevel, issue.severity,
+      issue.title, issue.description, issue.elementSelector, issue.pageUrl, issue.componentName,
+      issue.platform, issue.codeSnippet, issue.recommendedFix, issue.userImpact, now, now,
+    ))];
+    await db.batch(statements);
+    await recordAudit(db, {
+      actorUid: admin.uid, actorRole: admin.role, action: "accessibility.audit.create",
+      targetType: "accessibility_audit", targetId: auditId,
+      detail: `Recorded manual ${scope} audit with ${issues.length} finding(s)`,
+    });
+    return json({ ok: true, auditId, issueCount: issues.length });
+  } catch (error) {
+    if (error instanceof AuditInputError) {
+      return err(error.message, 400);
+    }
+    console.error("[accessibility] manual audit creation failed", error instanceof Error ? error.message : error);
+    return err("The audit could not be saved. No partial audit was recorded.", 500);
+  }
 }
 
 export async function handleGetAccessibilityIssues(c: Ctx): Promise<Response> {
@@ -253,6 +389,18 @@ export async function handleGetAccessibilityIssues(c: Ctx): Promise<Response> {
   const status = c.req.query("status");
   const severity = c.req.query("severity");
 
+  if (status && !["open", "in_progress", "fixed", "wont_fix", "false_positive", "deferred"].includes(status)) {
+    return err("Invalid issue status", 400);
+  }
+  if (severity && !["critical", "serious", "moderate", "minor"].includes(severity)) {
+    return err("Invalid issue severity", 400);
+  }
+
+  const limitParam = Number(c.req.query("limit"));
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(500, Math.trunc(limitParam)) : 100;
+  const offsetParam = Number(c.req.query("offset"));
+  const offset = Number.isFinite(offsetParam) && offsetParam > 0 ? Math.min(100_000, Math.trunc(offsetParam)) : 0;
+
   let sql = "SELECT * FROM accessibility_issues WHERE 1=1";
   const params: unknown[] = [];
 
@@ -260,7 +408,8 @@ export async function handleGetAccessibilityIssues(c: Ctx): Promise<Response> {
   if (status) { sql += " AND status = ?"; params.push(status); }
   if (severity) { sql += " AND severity = ?"; params.push(severity); }
 
-  sql += " ORDER BY severity, created_at";
+  sql += " ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'serious' THEN 1 WHEN 'moderate' THEN 2 ELSE 3 END, created_at LIMIT ? OFFSET ?";
+  params.push(limit, offset);
 
   const issues = await getDB().prepare(sql).bind(...params).all<Record<string, unknown>>();
 
@@ -272,7 +421,26 @@ export async function handleUpdateAccessibilityIssue(c: Ctx): Promise<Response> 
   if (!admin) return err("Admin access required", 403);
 
   const issueId = c.req.param("issueId");
-  const body = await c.req.json().catch(() => ({})) as { status?: 'open' | 'in_progress' | 'fixed' | 'wont_fix' | 'false_positive' | 'deferred'; assignedToUid?: string; verificationStatus?: 'pending' | 'verified' | 'failed' };
+  const parsed = await c.req.json().catch(() => null);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return err("A valid issue update is required", 400);
+  const body = parsed as { status?: AccessibilityIssueStatus; assignedToUid?: string | null; verificationStatus?: 'pending' | 'verified' | 'failed' };
+
+  const statuses = new Set(["open", "in_progress", "fixed", "wont_fix", "false_positive", "deferred"]);
+  const verificationStatuses = new Set(["pending", "verified", "failed"]);
+  if (body.status !== undefined && !statuses.has(body.status)) return err("Invalid issue status", 400);
+  if (body.verificationStatus !== undefined && !verificationStatuses.has(body.verificationStatus)) return err("Invalid verification status", 400);
+  if (body.assignedToUid !== undefined && body.assignedToUid !== null && (typeof body.assignedToUid !== "string" || body.assignedToUid.length > 128)) {
+    return err("Invalid assignee", 400);
+  }
+
+  const db = getDB();
+  const before = await db.prepare("SELECT status, verification_status FROM accessibility_issues WHERE id = ?")
+    .bind(issueId).first<{ status: AccessibilityIssueStatus; verification_status: string | null }>();
+  if (!before) return err("Issue not found", 404);
+  const nextStatus = body.status ?? before.status;
+  if (body.verificationStatus === "verified" && nextStatus !== "fixed") {
+    return err("Only fixed findings can be marked verified", 409);
+  }
 
   const updates: string[] = [];
   const params: unknown[] = [];
@@ -280,7 +448,13 @@ export async function handleUpdateAccessibilityIssue(c: Ctx): Promise<Response> 
   if (body.status !== undefined) { updates.push("status = ?"); params.push(body.status); }
   if (body.assignedToUid !== undefined) { updates.push("assigned_to_uid = ?"); params.push(body.assignedToUid); }
   if (body.verificationStatus !== undefined) { updates.push("verification_status = ?"); params.push(body.verificationStatus); }
-  if (body.status === 'fixed') { updates.push("fixed_at = ?"); params.push(nowIso()); updates.push("fixed_by_uid = ?"); params.push(admin.uid); }
+  if (body.status === "fixed" && before.status !== "fixed") {
+    updates.push("fixed_at = ?"); params.push(nowIso());
+    updates.push("fixed_by_uid = ?"); params.push(admin.uid);
+  } else if (body.status !== undefined && body.status !== "fixed" && before.status === "fixed") {
+    updates.push("fixed_at = NULL", "fixed_by_uid = NULL");
+    if (body.verificationStatus === undefined) { updates.push("verification_status = 'pending'"); }
+  }
 
   if (updates.length === 0) return err("No updates provided", 400);
 
@@ -288,8 +462,18 @@ export async function handleUpdateAccessibilityIssue(c: Ctx): Promise<Response> 
   params.push(nowIso());
   params.push(issueId);
 
-  const result = await getDB().prepare(`UPDATE accessibility_issues SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
+  const result = await db.prepare(`UPDATE accessibility_issues SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
   if (Number(result.meta?.changes ?? 0) === 0) return err("Issue not found", 404);
+
+  const changed = [
+    body.status !== undefined ? `status ${before.status} → ${body.status}` : "",
+    body.verificationStatus !== undefined ? `verification ${before.verification_status || "pending"} → ${body.verificationStatus}` : "",
+    body.assignedToUid !== undefined ? "assignee updated" : "",
+  ].filter(Boolean).join(", ");
+  await recordAudit(db, {
+    actorUid: admin.uid, actorRole: admin.role, action: "accessibility.issue.update",
+    targetType: "accessibility_issue", targetId: issueId, detail: changed,
+  });
 
   return json({ ok: true });
 }
@@ -555,7 +739,10 @@ export function registerAccessibilityRoutes(app: any): void {
 
   // Audits (Admin)
   app.get("/api/admin/accessibility/audits", handleGetAccessibilityAudits);
-  app.post("/api/admin/accessibility/audits", handleCreateAccessibilityAudit);
+  app.post("/api/admin/accessibility/audits", bodyLimit({
+    maxSize: 8 * 1024 * 1024,
+    onError: (c) => c.json({ error: "Accessibility audit request is too large." }, 413),
+  }), handleCreateAccessibilityAudit);
   app.get("/api/admin/accessibility/issues", handleGetAccessibilityIssues);
   app.put("/api/admin/accessibility/issues/:issueId", handleUpdateAccessibilityIssue);
 

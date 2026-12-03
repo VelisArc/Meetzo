@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, ArrowLeft, Loader2, ImagePlus, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck, CalendarCheck, Languages, CalendarDays, RefreshCw } from "lucide-react";
+import { Send, ArrowLeft, Loader2, ImagePlus, LifeBuoy, User, UserX, Check, CheckCheck, Clock, AlertCircle, X, Copy, Pencil, Trash2, EyeOff, MoreVertical, Images, Sparkles, Reply, Flag, Ban, Search, Mic, MicOff, Eraser, Maximize2, ExternalLink, Phone, Video, PhoneCall, ShieldCheck, CalendarCheck, Languages, CalendarDays, RefreshCw } from "lucide-react";
 import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -11,6 +11,7 @@ import { apiFetch, uploadChatImage, subscribeToProfile, getProfile, blockUser, u
 import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import { useAuth } from "@/components/AuthProvider";
+import { useRouter } from "@/i18n/navigation";
 import { usePresence } from "@/lib/usePresence";
 import { formatLastSeenParts, isRecentlySeen } from "@/lib/lastSeen";
 import { formatMessagePreview } from "@/lib/messagePreview";
@@ -120,6 +121,8 @@ function StatusTicks({ status, read }: { status: MessageDeliveryStatus | undefin
 export default function ChatWindow({ match, currentUid, partner, isUnavailable = false, onBack, onNewMessage }: ChatWindowProps) {
   const t = useTranslations("chat");
   const tc = useTranslations("common");
+  const ts = useTranslations("supportCenter");
+  const router = useRouter();
   const locale = useLocale();
   const [input, setInput] = useState("");
   const [chatTools, setChatTools] = useState({ scheduled: false, translation: false, transcription: false });
@@ -1217,7 +1220,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       {/* Native Top App Bar */}
       <div className="relative z-30 flex items-center justify-between gap-3 px-3 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 shrink-0 bg-surface border-b border-black/5 shadow-xs">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <button onClick={onBack} className="p-2 -ml-1 text-primary hover:bg-primary/5 rounded-full shrink-0" aria-label={tc("back")}>
+          <button type="button" onClick={onBack} className="p-2 -ml-1 text-primary hover:bg-primary/5 rounded-full shrink-0" aria-label={tc("back")}>
             <ArrowLeft size={22} aria-hidden="true" />
           </button>
           <button
@@ -1263,6 +1266,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
         {/* Header Action Buttons */}
         <div className="flex items-center gap-1 shrink-0" ref={partnerMenuRef}>
+          <button type="button" onClick={() => router.push("/support")} className="grid h-9 w-9 place-items-center rounded-full text-gray-500 transition-colors hover:bg-black/5 hover:text-primary" title={ts("title")} aria-label={ts("title")}><LifeBuoy size={17} /></button>
           {!isUnavailable && (
             <>
               <button

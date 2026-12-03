@@ -1,6 +1,8 @@
 import {
+  Accessibility,
   Activity,
   BarChart3,
+  Bell,
   Flag,
   Gavel,
   Gift,
@@ -377,6 +379,52 @@ export interface AuditPayload {
   actions: string[];
 }
 
+export interface AccessibilityAudit {
+  id: string;
+  audit_type: "automated" | "manual" | "user_reported" | "third_party" | "wcag_audit";
+  scope: string;
+  feature_area: string | null;
+  wcag_version: string;
+  target_level: "A" | "AA" | "AAA";
+  total_pages_tested: number | null;
+  total_issues_found: number;
+  critical_issues: number;
+  serious_issues: number;
+  moderate_issues: number;
+  minor_issues: number;
+  passed_criteria: number;
+  failed_criteria: number;
+  inapplicable_criteria: number;
+  report_url: string | null;
+  summary: { notes?: string };
+  conducted_by_uid: string | null;
+  started_at: string;
+  completed_at: string | null;
+  status: "in_progress" | "completed" | "failed" | "cancelled";
+}
+
+export interface AccessibilityIssue {
+  id: string;
+  audit_id: string;
+  wcag_criterion: string;
+  wcag_level: "A" | "AA" | "AAA";
+  severity: "critical" | "serious" | "moderate" | "minor";
+  title: string;
+  description: string;
+  element_selector: string | null;
+  page_url: string | null;
+  component_name: string | null;
+  platform: "web" | "ios" | "android" | "both" | null;
+  code_snippet: string | null;
+  recommended_fix: string | null;
+  user_impact: string | null;
+  status: "open" | "in_progress" | "fixed" | "wont_fix" | "false_positive" | "deferred";
+  assigned_to_uid: string | null;
+  verification_status: "pending" | "verified" | "failed" | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AdminTeamMember {
   uid: string;
   role: "admin" | "manager" | "viewer";
@@ -406,6 +454,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "overview", label: "Overview", href: "/admin", icon: LayoutDashboard, permission: "overview.view", blurb: "Everything moving across the community right now.", group: "Overview" },
   { id: "analytics", label: "Analytics", href: "/admin/analytics", icon: BarChart3, permission: "analytics.view", blurb: "Traffic, engagement, storage and live connection health.", group: "Overview" },
   { id: "ecosystem", label: "Ecosystem ops", href: "/admin/ecosystem", icon: Activity, permission: "overview.view", blurb: "Trust cases, staged releases, experiments and background worker health.", group: "Operations" },
+  { id: "accessibility", label: "Accessibility reviews", href: "/admin/accessibility", icon: Accessibility, permission: "audit.view", blurb: "Record WCAG reviews, track findings and verify fixes.", group: "Operations" },
   { id: "verifications", label: "Verifications", href: "/admin/verifications", icon: ShieldCheck, permission: "verifications.view", blurb: "Photo identity checks waiting for a call.", group: "Moderation", countKey: "verifications" },
   { id: "reports", label: "Reports", href: "/admin/reports", icon: Flag, permission: "reports.view", blurb: "Behaviour reports filed by members.", group: "Moderation", countKey: "reports" },
   { id: "appeals", label: "Appeals", href: "/admin/appeals", icon: Gavel, permission: "appeals.view", blurb: "Members asking for a moderation decision to be revisited.", group: "Moderation", countKey: "appeals" },
@@ -415,6 +464,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "payments", label: "Payments", href: "/admin/payments", icon: Wallet, permission: "payments.view", blurb: "Revenue, subscriptions and payment attempts.", group: "Operations" },
   { id: "refund-requests", label: "Refund requests", href: "/admin/refund-requests", icon: Undo2, permission: "payments.view", blurb: "Members asking for money back — one click refunds and claws back the purchase.", group: "Operations", countKey: "refundRequests" },
   { id: "email", label: "Broadcasts", href: "/admin/email", icon: Mail, permission: "email.send", blurb: "Audience builder, templates and delivery history.", group: "Operations" },
+  { id: "notifications", label: "App notifications", href: "/admin/notifications", icon: Bell, permission: "email.send", blurb: "Send inbox updates and mobile push alerts without email.", group: "Operations" },
   { id: "audit", label: "Audit log", href: "/admin/audit", icon: ScrollText, permission: "audit.view", blurb: "Every action taken inside this console.", group: "Operations" },
   { id: "settings", label: "Settings", href: "/admin/settings", icon: Settings, permission: "settings.view", blurb: "Business rules, branding, plans and coupons.", group: "Configuration" },
   { id: "team", label: "Team & access", href: "/admin/team", icon: UserCog, permission: "team.view", blurb: "Who can open this console and what they can do.", group: "Configuration" },

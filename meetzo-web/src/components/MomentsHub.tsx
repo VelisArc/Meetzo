@@ -9,14 +9,17 @@ import {
   Camera,
   Check,
   Clock3,
+  Crown,
   Eye,
   ImagePlus,
   LoaderCircle,
   MessageCircle,
   Plus,
+  Pencil,
   Send,
   ShieldCheck,
   Sparkles,
+  Type,
   Trash2,
   Users,
   X,
@@ -27,17 +30,26 @@ import { useAuth } from "@/components/AuthProvider";
 import { Loading } from "@/components/Loading";
 import ProfileImage from "@/components/ProfileImage";
 import { useAppStore } from "@/lib/store";
-import { uploadPhoto } from "@/lib/database";
+import { isPremiumActive } from "@/lib/plans";
 import {
   createMomentStory,
   deleteMomentStory,
+  getMomentCloseFriends,
+  getMomentStoryMediaBlob,
   getMomentStories,
   getMomentStoryReplies,
   markMomentStoryViewed,
   parseMomentPhotos,
   replyToMomentStory,
+  saveMomentCloseFriends,
+  updateMomentStory,
+  uploadMomentStoryPhoto,
+  uploadMomentVideo,
+  type MomentSticker,
+  type MomentCloseFriendCandidate,
   type MomentReceivedReply,
   type MomentStory,
+  type MomentTextOverlay,
   type MomentVisibility,
 } from "@/lib/moments";
 
@@ -50,11 +62,43 @@ function storyPhoto(story: MomentStory): string | null {
   return parseMomentPhotos(story.user_photos)[0] || null;
 }
 
+const storyStickerOptions = [
+  { id: "heart", glyph: "❤️" }, { id: "sparkles", glyph: "✨" }, { id: "star", glyph: "⭐" },
+  { id: "laugh", glyph: "😂" }, { id: "fire", glyph: "🔥" }, { id: "clap", glyph: "👏" },
+  { id: "flower", glyph: "🌸" }, { id: "party", glyph: "🎉" },
+];
+
+function storyStickerGlyph(stickerId: string): string {
+  return storyStickerOptions.find((sticker) => sticker.id === stickerId)?.glyph || stickerId;
+}
+
 function MomentImage({ story, alt, priority = false }: { story: MomentStory; alt: string; priority?: boolean }) {
+  const requiresProtectedMedia = story.media_url.startsWith("/api/stories/");
+  const [protectedMedia, setProtectedMedia] = useState<{ storyId: string; url: string } | null>(null);
+  const protectedUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!requiresProtectedMedia) return;
+    const controller = new AbortController();
+    setProtectedMedia(null);
+    void getMomentStoryMediaBlob(story.id, controller.signal).then((blob) => {
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      protectedUrlRef.current = url;
+      setProtectedMedia({ storyId: story.id, url });
+    }).catch(() => {});
+    return () => {
+      controller.abort();
+      if (protectedUrlRef.current) URL.revokeObjectURL(protectedUrlRef.current);
+      protectedUrlRef.current = null;
+    };
+  }, [requiresProtectedMedia, story.id]);
+  const protectedUrl = protectedMedia?.storyId === story.id ? protectedMedia.url : null;
+  if (requiresProtectedMedia && !protectedUrl) return <div role="img" aria-label={alt} className="absolute inset-0 bg-[#17141a]" />;
+  const src = protectedUrl || story.media_url;
   if (story.media_type === "video") {
-    return <video src={story.media_url} poster={story.thumbnail_url || storyPhoto(story) || undefined} autoPlay={priority} muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />;
+    return <video src={src} poster={requiresProtectedMedia ? undefined : story.thumbnail_url || storyPhoto(story) || undefined} autoPlay={priority} muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />;
   }
-  return <Image src={story.media_url} alt={alt} fill unoptimized priority={priority} className="object-cover" />;
+  return <Image src={src} alt={alt} fill unoptimized priority={priority} className="object-cover" />;
 }
 
 function groupStories(stories: MomentStory[], ownUid: string): StoryGroup[] {
@@ -82,15 +126,28 @@ export default function MomentsHub() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const profile = useAppStore((state) => state.profile);
+  const premiumActive = isPremiumActive(profile);
   const [stories, setStories] = useState<MomentStory[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
+  const [closeFriendsOpen, setCloseFriendsOpen] = useState(false);
+  const [closeFriendsLoading, setCloseFriendsLoading] = useState(false);
+  const [closeFriendsSaving, setCloseFriendsSaving] = useState(false);
+  const [closeFriendsError, setCloseFriendsError] = useState(false);
+  const [closeFriendCandidates, setCloseFriendCandidates] = useState<MomentCloseFriendCandidate[]>([]);
+  const [closeFriendUids, setCloseFriendUids] = useState<string[]>([]);
+  const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedMediaType, setSelectedMediaType] = useState<"image" | "video" | null>(null);
+  const [durationSeconds, setDurationSeconds] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [visibility, setVisibility] = useState<MomentVisibility>("matches");
+  const [textOverlays, setTextOverlays] = useState<MomentTextOverlay[]>([]);
+  const [stickers, setStickers] = useState<MomentSticker[]>([]);
   const [posting, setPosting] = useState(false);
   const [activeGroupUid, setActiveGroupUid] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -181,9 +238,9 @@ export default function MomentsHub() {
 
   useEffect(() => {
     if (!activeStoryId || viewerPaused) return;
-    const timer = window.setTimeout(() => moveStory(1), 7000);
+    const timer = window.setTimeout(() => moveStory(1), activeStory?.media_type === "video" ? Math.min(60, Math.max(3, activeStory.duration_seconds || 60)) * 1000 : 7000);
     return () => window.clearTimeout(timer);
-  }, [activeStoryId, viewerPaused, moveStory]);
+  }, [activeStoryId, activeStory?.media_type, activeStory?.duration_seconds, viewerPaused, moveStory]);
 
   useEffect(() => {
     if (!repliesOpen || !activeStoryId || !isOwnStory) return;
@@ -211,44 +268,186 @@ export default function MomentsHub() {
 
 
 
-  const setPhoto = (file: File | undefined) => {
+  const setMediaFile = (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setNotice({ text: t("imageRequired"), error: true });
+    setMediaError(null);
+    const isVideo = file.type.startsWith("video/");
+    if (!isVideo && !file.type.startsWith("image/")) {
+      setMediaError(t("imageRequired"));
+      return;
+    }
+    if (isVideo && !["video/mp4", "video/quicktime"].includes(file.type.toLowerCase())) {
+      setMediaError(t("videoUnsupported"));
+      return;
+    }
+    if (isVideo && file.size > 45_000_000) {
+      setMediaError(t("videoTooLarge"));
+      return;
+    }
+    if (!isVideo && file.size > 14 * 1024 * 1024) {
+      setMediaError(t("imageTooLarge"));
       return;
     }
     const nextUrl = URL.createObjectURL(file);
+    if (isVideo) {
+      const probe = document.createElement("video");
+      probe.preload = "metadata";
+      probe.onloadedmetadata = () => {
+        const seconds = probe.duration;
+        probe.removeAttribute("src");
+        probe.load();
+        if (!Number.isFinite(seconds) || seconds < 3 || seconds > 60) {
+          URL.revokeObjectURL(nextUrl);
+          setMediaError(t("videoTooLong"));
+          return;
+        }
+        setPreviewUrl((previous) => {
+          if (previous?.startsWith("blob:")) URL.revokeObjectURL(previous);
+          return nextUrl;
+        });
+        setSelectedFile(file);
+        setSelectedMediaType("video");
+        setDurationSeconds(Math.ceil(seconds));
+      };
+      probe.onerror = () => { URL.revokeObjectURL(nextUrl); setMediaError(t("videoUnsupported")); };
+      probe.src = nextUrl;
+      return;
+    }
     setPreviewUrl((previous) => {
       if (previous?.startsWith("blob:")) URL.revokeObjectURL(previous);
       return nextUrl;
     });
     setSelectedFile(file);
+    setSelectedMediaType("image");
+    setDurationSeconds(null);
   };
 
   const closeComposer = () => {
     if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
     setSelectedFile(null);
+    setSelectedMediaType(null);
+    setDurationSeconds(null);
+    setEditingStoryId(null);
+    setMediaError(null);
     setCaption("");
     setVisibility("matches");
+    setTextOverlays([]);
+    setStickers([]);
     setComposerOpen(false);
   };
 
+  const openStoryEditor = async (story: MomentStory) => {
+    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+    let nextPreview = story.media_url;
+    if (story.media_url.startsWith("/api/stories/")) {
+      try { nextPreview = URL.createObjectURL(await getMomentStoryMediaBlob(story.id)); }
+      catch { setNotice({ text: t("storyUpdateFailed"), error: true }); return; }
+    }
+    setSelectedFile(null);
+    setSelectedMediaType(story.media_type);
+    setDurationSeconds(story.duration_seconds);
+    setPreviewUrl(nextPreview);
+    setMediaError(null);
+    setEditingStoryId(story.id);
+    setCaption(story.caption);
+    setVisibility(story.visibility);
+    setTextOverlays(story.text_overlays);
+    setStickers(story.stickers);
+    setComposerOpen(true);
+  };
+
+  const openComposer = () => {
+    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    setSelectedFile(null);
+    setSelectedMediaType(null);
+    setDurationSeconds(null);
+    setEditingStoryId(null);
+    setMediaError(null);
+    setCaption("");
+    setVisibility("matches");
+    setTextOverlays([]);
+    setStickers([]);
+    setComposerOpen(true);
+  };
+
+  const addTextOverlay = () => setTextOverlays((previous) => previous.length >= 5 ? previous : [...previous, {
+    text: "", x: 50, y: Math.min(72, 24 + previous.length * 12), color: "#ffffff", font: "sans", animation: "none",
+  }]);
+
   const postStory = async () => {
-    if (!user || !selectedFile || posting) return;
+    if (!user || posting || (!selectedFile && !(editingStoryId && previewUrl)) || (visibility === "close_friends" && closeFriendUids.length === 0)) return;
+    if (editingStoryId && visibility === "close_friends" && !selectedFile) {
+      const existingStory = stories.find((story) => story.id === editingStoryId);
+      if (existingStory?.media_type === "image" && !existingStory.media_url.startsWith("/api/stories/")) {
+        setMediaError(t("imageRequired"));
+        return;
+      }
+    }
+    if (editingStoryId && visibility !== "close_friends" && !selectedFile) {
+      const existingStory = stories.find((story) => story.id === editingStoryId);
+      if (existingStory?.visibility === "close_friends" && existingStory.media_type === "image") {
+        setMediaError(t("reuploadForAudience"));
+        return;
+      }
+    }
     setPosting(true);
     setNotice(null);
     try {
-      const mediaUrl = await uploadPhoto(user.uid, selectedFile);
+      const mediaUrl = selectedFile
+        ? selectedMediaType === "video" ? await uploadMomentVideo(selectedFile) : await uploadMomentStoryPhoto(selectedFile)
+        : previewUrl;
       if (!mediaUrl) throw new Error("upload_failed");
-      await createMomentStory({ mediaUrl, caption: caption.trim(), visibility });
+      const cleanOverlays = textOverlays.filter((overlay) => overlay.text.trim());
+      const wasEditing = Boolean(editingStoryId);
+      if (editingStoryId) {
+        await updateMomentStory(editingStoryId, {
+          ...(selectedFile ? { mediaUrl, mediaType: selectedMediaType || "image", durationSeconds: selectedMediaType === "video" ? durationSeconds : null } : {}),
+          caption: caption.trim(), visibility, textOverlays: cleanOverlays, stickers,
+        });
+      } else {
+        await createMomentStory({ mediaUrl, mediaType: selectedMediaType || "image", durationSeconds: selectedMediaType === "video" ? durationSeconds : undefined, caption: caption.trim(), visibility, textOverlays: cleanOverlays, stickers });
+      }
       closeComposer();
       await loadStories(undefined, true);
-      setNotice({ text: t("posted") });
+      setNotice({ text: t(wasEditing ? "storyUpdated" : "posted") });
     } catch {
-      setNotice({ text: t("postFailed"), error: true });
+      setNotice({ text: t(editingStoryId ? "storyUpdateFailed" : "postFailed"), error: true });
     } finally {
       setPosting(false);
+    }
+  };
+
+  const openCloseFriends = async () => {
+    setCloseFriendsOpen(true);
+    setCloseFriendsLoading(true);
+    setCloseFriendsError(false);
+    try {
+      const data = await getMomentCloseFriends();
+      const eligible = new Set(data.candidates.map((candidate) => candidate.uid));
+      setCloseFriendCandidates(data.candidates);
+      setCloseFriendUids(data.friendUids.filter((uid) => eligible.has(uid)));
+    } catch {
+      setCloseFriendsError(true);
+    } finally {
+      setCloseFriendsLoading(false);
+    }
+  };
+
+  const saveCloseFriends = async () => {
+    if (closeFriendsSaving) return;
+    setCloseFriendsSaving(true);
+    setCloseFriendsError(false);
+    try {
+      const saved = await saveMomentCloseFriends(closeFriendUids);
+      setCloseFriendUids(saved);
+      setCloseFriendsOpen(false);
+      setNotice({ text: t("closeFriendsSaved") });
+    } catch {
+      setCloseFriendsError(true);
+    } finally {
+      setCloseFriendsSaving(false);
     }
   };
 
@@ -317,7 +516,7 @@ export default function MomentsHub() {
           <h1 className="text-2xl font-black tracking-tight text-primary sm:text-3xl">{t("title")}</h1>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-primary-muted">{t("subtitle")}</p>
         </div>
-        <button type="button" onClick={() => setComposerOpen(true)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 transition hover:brightness-105 active:scale-[.98]">
+        <button type="button" onClick={openComposer} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 transition hover:brightness-105 active:scale-[.98]">
           <Plus size={17} /> <span className="hidden sm:inline">{t("addStory")}</span><span className="sm:hidden">{t("addPhoto")}</span>
         </button>
       </header>
@@ -349,7 +548,7 @@ export default function MomentsHub() {
               <span className="w-full truncate text-[11px] font-semibold text-primary">{latest.user_name || t("storyOwner")}</span>
             </button>;
           })}
-          {!otherGroups.length && <button type="button" onClick={() => setComposerOpen(true)} className="flex min-w-40 items-center gap-2 rounded-2xl border border-dashed border-primary/15 px-3 py-2 text-left text-xs text-primary-muted"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-500"><ImagePlus size={17} /></span>{t("firstStoryHint")}</button>}
+          {!otherGroups.length && <button type="button" onClick={openComposer} className="flex min-w-40 items-center gap-2 rounded-2xl border border-dashed border-primary/15 px-3 py-2 text-left text-xs text-primary-muted"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-500"><ImagePlus size={17} /></span>{t("firstStoryHint")}</button>}
         </div>
       </section>
 
@@ -381,27 +580,32 @@ export default function MomentsHub() {
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-500"><Camera size={25} /></span>
           <h3 className="mt-3 text-base font-bold text-primary">{t("emptyTitle")}</h3>
           <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-primary-muted">{t("emptyBody")}</p>
-          <button type="button" onClick={() => setComposerOpen(true)} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white"><Plus size={15} />{t("addStory")}</button>
+          <button type="button" onClick={openComposer} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white"><Plus size={15} />{t("addStory")}</button>
         </div>}
       </section>
 
-      {composerOpen && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={closeComposer}>
-        <section role="dialog" aria-modal="true" aria-labelledby="moment-compose-title" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl sm:rounded-[28px]" onClick={(event) => event.stopPropagation()}>
-          <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="moment-compose-title" className="text-lg font-black text-primary">{t("composeTitle")}</h2><p className="mt-0.5 text-xs text-primary-muted">{t("expiresIn24")}</p></div><button type="button" onClick={closeComposer} aria-label={tc("close")} className="grid h-10 w-10 place-items-center rounded-full bg-gray-100 text-gray-600"><X size={18} /></button></div>
+      {composerOpen && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => { if (!posting) closeComposer(); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="moment-compose-title" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-white p-5 pb-[max(4.5rem,calc(1.25rem+env(safe-area-inset-bottom,0px)))] shadow-2xl sm:rounded-[28px] sm:pb-5" onClick={(event) => event.stopPropagation()}>
+          <div className="mb-4 flex items-center justify-between gap-3"><div><h2 id="moment-compose-title" className="text-lg font-black text-primary">{editingStoryId ? t("editStory") : t("composeTitle")}</h2><p className="mt-0.5 text-xs text-primary-muted">{t("expiresIn24")}</p></div><button type="button" onClick={closeComposer} disabled={posting} aria-label={tc("close")} className="grid h-10 w-10 place-items-center rounded-full bg-gray-100 text-gray-600 disabled:opacity-50"><X size={18} /></button></div>
           <label className="relative flex aspect-[.95] max-h-[46vh] cursor-pointer items-center justify-center overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-br from-rose-50 to-amber-50 text-center">
-            {previewUrl ? (
+            {previewUrl && selectedMediaType === "video" ? <video src={previewUrl} autoPlay muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" /> : previewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={previewUrl} alt={t("selectedPhoto")} className="absolute inset-0 h-full w-full object-cover" />
-            ) : <span className="flex flex-col items-center gap-2 p-6 text-primary-muted"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-rose-500 shadow-sm"><ImagePlus size={25} /></span><span className="text-sm font-bold text-primary">{t("choosePhoto")}</span><span className="text-xs">{t("imageOnly")}</span></span>}
-            <input type="file" accept="image/*" className="sr-only" onChange={(event) => setPhoto(event.target.files?.[0])} />
+            ) : <span className="flex flex-col items-center gap-2 p-6 text-primary-muted"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-rose-500 shadow-sm"><ImagePlus size={25} /></span><span className="text-sm font-bold text-primary">{t("choosePhoto")}</span><span className="text-xs">{t("storyMediaHint")}</span></span>}
+            {previewUrl && <span className="pointer-events-none absolute inset-0">{textOverlays.filter((overlay) => overlay.text.trim()).map((overlay, index) => <span key={`edit-overlay-${index}`} className="absolute max-w-[88%] -translate-x-1/2 -translate-y-1/2 whitespace-pre-wrap text-center text-lg font-black drop-shadow-lg" style={{ left: `${overlay.x}%`, top: `${overlay.y}%`, color: overlay.color }}>{overlay.text}</span>)}{stickers.map((sticker, index) => <span key={`edit-sticker-${index}`} className="absolute -translate-x-1/2 -translate-y-1/2 text-3xl drop-shadow-lg" style={{ left: `${sticker.x}%`, top: `${sticker.y}%`, transform: `translate(-50%,-50%) scale(${sticker.scale}) rotate(${sticker.rotation}deg)` }}>{storyStickerGlyph(sticker.stickerId)}</span>)}</span>}
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime" className="sr-only" onChange={(event) => { setMediaFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />
             {previewUrl && <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1.5 text-xs font-bold text-white"><ImagePlus size={13} className="mr-1 inline" />{t("changePhoto")}</span>}
           </label>
+          {mediaError && <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{mediaError}</p>}
           <label className="mt-4 block text-xs font-bold text-primary">{t("captionLabel")}<textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={240} rows={2} placeholder={t("captionPlaceholder")} className="mt-1.5 w-full resize-none rounded-2xl border border-primary/10 bg-gray-50 px-3.5 py-3 text-sm font-normal outline-none focus:border-primary/40" /></label>
+          <div className="mt-4 rounded-2xl border border-primary/10 p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-primary">{t("textOverlaysLabel")}</p><button type="button" disabled={textOverlays.length >= 5} onClick={addTextOverlay} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-primary/5 px-3 text-xs font-bold text-primary disabled:opacity-40"><Type size={14} />{t("addTextOverlay")}</button></div>{textOverlays.length ? <div className="mt-3 space-y-2">{textOverlays.map((overlay, index) => <div key={`overlay-field-${index}`} className="flex items-start gap-2"><textarea aria-label={t("textOverlayLabel", { index: index + 1 })} value={overlay.text} onChange={(event) => setTextOverlays((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, text: event.target.value } : item))} maxLength={160} rows={1} placeholder={t("textOverlayPlaceholder")} className="min-h-10 min-w-0 flex-1 resize-y rounded-xl border border-primary/10 bg-gray-50 px-3 py-2.5 text-sm outline-none" /><button type="button" onClick={() => setTextOverlays((previous) => previous.filter((_, itemIndex) => itemIndex !== index))} aria-label={t("removeOverlay", { index: index + 1 })} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gray-100 text-gray-600"><X size={16} /></button></div>)}</div> : <p className="mt-2 text-[11px] text-primary-muted">{t("overlayHint")}</p>}<p className="mt-3 text-xs font-bold text-primary">{t("stickersLabel")}</p><div className="mt-2 flex flex-wrap gap-2">{storyStickerOptions.map((sticker) => <button key={sticker.id} type="button" disabled={stickers.length >= 8} onClick={() => setStickers((previous) => previous.length >= 8 ? previous : [...previous, { stickerId: sticker.id, x: 24 + previous.length * 8, y: 68, scale: 1, rotation: 0 }])} aria-label={t("addSticker", { sticker: sticker.glyph })} className="grid h-9 w-9 place-items-center rounded-xl bg-gray-50 text-lg disabled:opacity-40">{sticker.glyph}</button>)}</div>{stickers.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{stickers.map((sticker, index) => <button key={`sticker-chip-${index}`} type="button" onClick={() => setStickers((previous) => previous.filter((_, itemIndex) => itemIndex !== index))} aria-label={t("removeSticker", { sticker: storyStickerGlyph(sticker.stickerId) })} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-rose-50 px-2.5 text-xs text-rose-800">{storyStickerGlyph(sticker.stickerId)}<X size={12} /></button>)}</div>}</div>
           <div className="mt-4"><p className="mb-2 text-xs font-bold text-primary">{t("audienceLabel")}</p><div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setVisibility("matches")} aria-pressed={visibility === "matches"} className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "matches" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={16} />{t("matchesOnly")}{visibility === "matches" && <Check size={14} className="ml-auto" />}</button>
-            <button type="button" onClick={() => setVisibility("public")} aria-pressed={visibility === "public"} className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "public" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Sparkles size={16} />{t("publicAudience")}{visibility === "public" && <Check size={14} className="ml-auto" />}</button>
-          </div><p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-primary-muted"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-emerald-600" />{visibility === "matches" ? t("matchesPrivacy") : t("publicPrivacy")}</p></div>
-          <button type="button" disabled={!selectedFile || posting} onClick={() => void postStory()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 disabled:cursor-not-allowed disabled:opacity-50">{posting ? <><LoaderCircle size={17} className="animate-spin" />{t("posting")}</> : <><Plus size={17} />{t("postStory")}</>}</button>
+            <button type="button" onClick={() => setVisibility("country")} aria-pressed={visibility === "country"} className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "country" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Sparkles size={16} />{t("countryAudience")}{visibility === "country" && <Check size={14} className="ml-auto" />}</button>
+            <button type="button" onClick={() => premiumActive ? setVisibility("global") : router.push("/premium")} aria-pressed={visibility === "global"} className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "global" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Crown size={16} />{t("globalAudience")}{!premiumActive && <Crown size={13} className="ml-auto text-amber-500" />}{visibility === "global" && <Check size={14} className="ml-auto" />}</button>
+            <button type="button" onClick={() => { setVisibility("close_friends"); void openCloseFriends(); }} aria-pressed={visibility === "close_friends"} className={`col-span-2 flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "close_friends" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={16} />{t("closeFriends")}{visibility === "close_friends" && <Check size={14} className="ml-auto" />}</button>
+          </div><p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-primary-muted"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-emerald-600" />{visibility === "matches" ? t("matchesPrivacy") : visibility === "country" ? t("countryPrivacy") : visibility === "global" ? t("globalPrivacy") : t("closeFriendsPrivacy")}</p></div>
+          <button type="button" disabled={(!selectedFile && !(editingStoryId && previewUrl)) || posting || Boolean(mediaError) || (visibility === "close_friends" && closeFriendUids.length === 0)} onClick={() => void postStory()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 disabled:cursor-not-allowed disabled:opacity-50">{posting ? <><LoaderCircle size={17} className="animate-spin" />{editingStoryId ? t("savingStory") : t("posting")}</> : editingStoryId ? <><Check size={17} />{t("saveStoryChanges")}</> : <><Plus size={17} />{t("postStory")}</>}</button>
         </section>
       </div>}
 
@@ -409,13 +613,14 @@ export default function MomentsHub() {
         <div className="relative flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-[#17141a] sm:h-[min(820px,92dvh)] sm:rounded-[28px] sm:ring-1 sm:ring-white/15">
           <div className="absolute inset-0"><MomentImage story={activeStory} alt={activeStory.caption || t("storyPreview", { name: activeStory.user_name || t("storyOwner") })} priority /></div>
           <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/65" />
+          <div className="pointer-events-none absolute inset-0 z-10">{activeStory.text_overlays.map((overlay, index) => <span key={`story-overlay-${index}`} className="absolute max-w-[88%] -translate-x-1/2 -translate-y-1/2 whitespace-pre-wrap text-center text-lg font-black drop-shadow-lg" style={{ left: `${overlay.x}%`, top: `${overlay.y}%`, color: overlay.color }}>{overlay.text}</span>)}{activeStory.stickers.map((sticker, index) => <span key={`story-sticker-${index}`} className="absolute -translate-x-1/2 -translate-y-1/2 text-4xl drop-shadow-lg" style={{ left: `${sticker.x}%`, top: `${sticker.y}%`, transform: `translate(-50%,-50%) scale(${sticker.scale}) rotate(${sticker.rotation}deg)` }}>{storyStickerGlyph(sticker.stickerId)}</span>)}</div>
           <div className="relative z-20 p-3 pt-[max(12px,env(safe-area-inset-top))]">
             <div className="mb-3 flex gap-1">{activeGroup.stories.map((story, index) => <span key={story.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/35"><span className={`block h-full rounded-full ${index < activeIndex ? "w-full bg-white" : index === activeIndex ? `bg-white ${viewerPaused ? "" : "moment-progress"}` : "w-0"}`} /></span>)}</div>
-            <div className="flex items-center gap-2.5"><span className="h-10 w-10 overflow-hidden rounded-full border border-white/70 bg-white/20"><ProfileImage src={storyPhoto(activeStory) || undefined} alt={activeStory.user_name || t("storyOwner")} width={40} height={40} className="h-full w-full rounded-full object-cover" fallbackText={activeStory.user_name} fallbackClassName="flex h-full w-full items-center justify-center bg-white/20 text-sm font-bold text-white" /></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{activeStory.user_name || t("storyOwner")}</strong><span className="text-[11px] text-white/75">{new Date(activeStory.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></span>{isOwnStory && <button type="button" onClick={() => setRepliesOpen((open) => !open)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/25 px-3 text-xs font-semibold backdrop-blur"><MessageCircle size={14} />{activeStory.reply_count}</button>}{isOwnStory && <button type="button" onClick={() => setDeleteTarget(activeStory)} aria-label={t("deleteStory")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><Trash2 size={15} /></button>}<button type="button" onClick={closeViewer} aria-label={tc("close")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><X size={18} /></button></div>
+            <div className="flex items-center gap-2.5"><button type="button" onClick={() => { closeViewer(); router.push(`/?profile=${encodeURIComponent(activeStory.uid)}`); }} aria-label={t("openStoryProfile", { name: activeStory.user_name || t("storyOwner") })} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left"><span className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/70 bg-white/20"><ProfileImage src={storyPhoto(activeStory) || undefined} alt={activeStory.user_name || t("storyOwner")} width={40} height={40} className="h-full w-full rounded-full object-cover" fallbackText={activeStory.user_name} fallbackClassName="flex h-full w-full items-center justify-center bg-white/20 text-sm font-bold text-white" /></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{activeStory.user_name || t("storyOwner")}</strong><span className="text-[11px] text-white/75">{new Date(activeStory.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></span></button>{isOwnStory && <button type="button" onClick={() => setRepliesOpen((open) => !open)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/25 px-3 text-xs font-semibold backdrop-blur"><MessageCircle size={14} />{activeStory.reply_count}</button>}{isOwnStory && <button type="button" onClick={() => { closeViewer(); void openStoryEditor(activeStory); }} aria-label={t("editStory")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><Pencil size={15} /></button>}{isOwnStory && <button type="button" onClick={() => setDeleteTarget(activeStory)} aria-label={t("deleteStory")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><Trash2 size={15} /></button>}<button type="button" onClick={closeViewer} aria-label={tc("close")} className="grid h-9 w-9 place-items-center rounded-full bg-black/25 text-white backdrop-blur"><X size={18} /></button></div>
           </div>
           <button type="button" aria-label={t("previousStory")} onClick={() => moveStory(-1)} className="absolute bottom-24 left-0 top-20 z-10 w-[28%]" />
           <button type="button" aria-label={t("nextStory")} onClick={() => moveStory(1)} className="absolute bottom-24 right-0 top-20 z-10 w-[28%]" />
-          <div className="pointer-events-none relative z-20 mt-auto px-5 pb-5">
+          <div className="pointer-events-none relative z-20 mt-auto max-h-[48dvh] overflow-y-auto overscroll-contain px-5 pb-[max(4.5rem,calc(env(safe-area-inset-bottom,0px)+4.5rem))] sm:max-h-[55dvh] sm:pb-5">
             {activeStory.caption && <p className="mb-4 max-h-28 overflow-y-auto whitespace-pre-wrap text-center text-base font-semibold leading-relaxed drop-shadow-lg">{activeStory.caption}</p>}
             {repliesOpen && isOwnStory ? <div className="pointer-events-auto mb-3 max-h-52 overflow-y-auto rounded-2xl bg-black/55 p-3 backdrop-blur">
               <h3 className="mb-2 text-xs font-bold">{t("storyReplies")}</h3>
@@ -432,6 +637,7 @@ export default function MomentsHub() {
         </div>
       </div>}
 
+      {closeFriendsOpen && <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 p-4" role="presentation" onClick={() => { if (!closeFriendsSaving) setCloseFriendsOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="moment-close-friends-title" className="flex max-h-[min(680px,90dvh)] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><header className="flex items-start justify-between gap-3 border-b border-gray-100 p-5"><div><h2 id="moment-close-friends-title" className="text-base font-bold text-primary">{t("closeFriendsTitle")}</h2><p className="mt-1 text-xs leading-relaxed text-primary-muted">{t("closeFriendsHelp")}</p></div><button type="button" onClick={() => setCloseFriendsOpen(false)} disabled={closeFriendsSaving} aria-label={tc("close")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-600"><X size={17} /></button></header><div className="min-h-0 flex-1 overflow-y-auto p-4">{closeFriendsLoading ? <div className="flex items-center justify-center gap-2 py-10 text-sm text-primary-muted"><LoaderCircle size={17} className="animate-spin" />{tc("loading")}</div> : closeFriendsError ? <div className="py-8 text-center"><p role="alert" className="text-sm text-rose-700">{t("closeFriendsError")}</p><button type="button" onClick={() => void openCloseFriends()} className="mt-3 min-h-10 rounded-full border px-4 text-sm font-semibold">{t("closeFriendsRetry")}</button></div> : closeFriendCandidates.length ? <div className="space-y-2">{closeFriendCandidates.map((friend) => { const selected = closeFriendUids.includes(friend.uid); return <label key={friend.uid} className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-gray-100 px-3 py-2 hover:bg-rose-50/50"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-100 text-sm font-bold text-rose-700">{friend.fullName.trim().slice(0, 1).toLocaleUpperCase() || "?"}</span><span className="min-w-0 flex-1 truncate text-sm font-semibold text-primary">{friend.fullName || t("storyOwner")}</span><input type="checkbox" checked={selected} disabled={!selected && closeFriendUids.length >= 100} onChange={() => setCloseFriendUids((previous) => selected ? previous.filter((uid) => uid !== friend.uid) : previous.length < 100 ? [...previous, friend.uid] : previous)} className="h-5 w-5 accent-rose-600" aria-label={`${friend.fullName}: ${selected ? t("closeFriendRemove") : t("closeFriendAdd")}`} /></label>; })}</div> : <p className="rounded-2xl bg-gray-50 px-4 py-8 text-center text-sm text-primary-muted">{t("closeFriendsEmpty")}</p>}</div><footer className="flex items-center justify-between gap-3 border-t border-gray-100 p-4"><span className="text-xs font-medium text-primary-muted">{t("closeFriendsCount", { count: closeFriendUids.length })}</span><div className="flex gap-2"><button type="button" onClick={() => setCloseFriendsOpen(false)} disabled={closeFriendsSaving} className="min-h-10 rounded-full bg-gray-100 px-4 text-sm font-semibold text-gray-700">{tc("cancel")}</button><button type="button" onClick={() => void saveCloseFriends()} disabled={closeFriendsLoading || closeFriendsSaving || closeFriendsError} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white disabled:opacity-50">{closeFriendsSaving && <LoaderCircle size={15} className="animate-spin" />}{closeFriendsSaving ? t("closeFriendsSaving") : t("closeFriendsSave")}</button></div></footer></section></div>}
       {deleteTarget && <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/60 p-4" role="presentation" onClick={() => setDeleteTarget(null)}><section role="dialog" aria-modal="true" aria-labelledby="moment-delete-title" className="w-full max-w-sm rounded-3xl bg-white p-5 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-600"><Trash2 size={21} /></span><h2 id="moment-delete-title" className="mt-3 text-base font-bold text-primary">{t("deleteConfirmTitle")}</h2><p className="mt-1 text-sm text-primary-muted">{t("deleteConfirmBody")}</p><div className="mt-5 flex gap-2"><button type="button" onClick={() => setDeleteTarget(null)} className="min-h-10 flex-1 rounded-full bg-gray-100 text-sm font-semibold text-gray-700">{tc("cancel")}</button><button type="button" onClick={() => void removeStory()} disabled={deleting} className="min-h-10 flex-1 rounded-full bg-rose-600 text-sm font-bold text-white disabled:opacity-50">{deleting ? t("deleting") : tc("delete")}</button></div></section></div>}
     </main>
   );
