@@ -52,7 +52,38 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
         // re-ran it and died at the same statement. Roll the whole file back
         // (SQLite DDL is transactional) and record it only on full success.
         const apply = db.transaction(() => {
-          db.exec(sql);
+          if (file === "0083_saved_search_filters.sql") {
+            // This repair migration runs against databases created by several
+            // schema generations. SQLite has no ADD COLUMN IF NOT EXISTS, so
+            // skip only ALTERs whose column is already present in that live
+            // schema; all missing fields and other statements still run.
+            for (const rawStatement of sql.split(";")) {
+              const statement = rawStatement.trim();
+              if (!statement) continue;
+              const normalized = statement
+                .replace(/^\s*--.*$/gm, "")
+                .trim();
+              if (!normalized) continue;
+
+              const addColumn = normalized.match(
+                /^ALTER\s+TABLE\s+([A-Za-z_][A-Za-z0-9_]*)\s+ADD\s+COLUMN\s+([A-Za-z_][A-Za-z0-9_]*)/i,
+              );
+              if (addColumn) {
+                const [, table, column] = addColumn;
+                const columns = db.pragma(`table_info("${table}")`) as Array<{ name: string }>;
+                if (columns.some((item) => item.name === column)) continue;
+              }
+
+              if (/^UPDATE\s+experiment_results\s+SET\s+mean\s*=\s*value\b/i.test(normalized)) {
+                const columns = db.pragma("table_info(experiment_results)") as Array<{ name: string }>;
+                if (!columns.some((item) => item.name === "value")) continue;
+              }
+
+              db.exec(`${statement};`);
+            }
+          } else {
+            db.exec(sql);
+          }
           // Preserve platform assignments written by releases that shared
           // the admin A/B table. Clean installs have no legacy `variant`
           // column, so they simply start with the separate platform table.
