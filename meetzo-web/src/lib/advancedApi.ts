@@ -398,7 +398,7 @@ export async function getLeaderboards(period: 'daily' | 'weekly' | 'monthly' | '
   
   if (!response.ok) throw new Error("Failed to fetch leaderboards");
   const data = await response.json();
-  return data.leaderboards as unknown[];
+  return data.leaderboards;
 }
 
 // Rewards
@@ -422,7 +422,7 @@ export async function getRewards(): Promise<Array<{
   
   if (!response.ok) throw new Error("Failed to fetch rewards");
   const data = await response.json();
-  return data.rewards as unknown[];
+  return data.rewards;
 }
 
 export async function claimReward(rewardId: string): Promise<{ ok: boolean; reward: unknown }> {
@@ -470,7 +470,7 @@ export async function getUserBehaviorInsights(): Promise<{
   
   if (!response.ok) return null;
   const data = await response.json();
-  return data as unknown;
+  return data;
 }
 
 // Premium Features Check
@@ -492,7 +492,7 @@ export async function getPremiumFeatures(): Promise<Array<{
   
   if (!response.ok) throw new Error("Failed to fetch premium features");
   const data = await response.json();
-  return data.features as unknown[];
+  return data.features;
 }
 
 // Scheduled Messages
@@ -515,7 +515,7 @@ export async function getScheduledMessages(): Promise<Array<{
   
   if (!response.ok) return null;
   const data = await response.json();
-  return data.messages as unknown[];
+  return data.messages;
 }
 
 export async function scheduleMessage(
@@ -573,7 +573,7 @@ export async function getProfileEnhancement(): Promise<{
   
   if (!response.ok) return null;
   const data = await response.json();
-  return data as unknown;
+  return data;
 }
 
 // Social Connection Requests

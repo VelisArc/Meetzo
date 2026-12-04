@@ -128,32 +128,47 @@ export function relTime(msOrIso: number | string | null | undefined): string {
    ──────────────────────────────────────────────────────────────────────────── */
 
 export function Panel({
-  title, icon: Icon, hint, action, bodyClassName, children,
+  title, icon: Icon, hint, action, bodyClassName, className = "", onClick, children,
 }: {
-  title: string;
+  title?: string;
   icon?: LucideIcon;
   hint?: ReactNode;
   action?: ReactNode;
   bodyClassName?: string;
+  className?: string;
+  onClick?: () => void;
   tone?: Tone;
   children: ReactNode;
 }) {
   const denseLayout = bodyClassName?.split(/\s+/).includes("p-0") ? "admin-panel--dense" : "";
   return (
-    <section className={`admin-panel bg-white ${denseLayout}`}>
+    <section
+      className={`admin-panel bg-white ${denseLayout} ${className}`}
+      onClick={onClick}
+      onKeyDown={onClick ? (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick();
+        }
+      } : undefined}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+    >
       <div className="admin-panel-layout">
-        <header className="admin-panel-heading">
-          {Icon && (
-            <span className="admin-panel-heading-icon">
-              <Icon size={16} strokeWidth={1.5} />
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <h3 className="text-[21px] leading-none tracking-[-0.02em] text-black">{title}</h3>
-            {hint && <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#4d4d4d]">{hint}</p>}
-          </div>
-          {action}
-        </header>
+        {(title || Icon || hint || action) && (
+          <header className="admin-panel-heading">
+            {Icon && (
+              <span className="admin-panel-heading-icon">
+                <Icon size={16} strokeWidth={1.5} />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              {title && <h3 className="text-[21px] leading-none tracking-[-0.02em] text-black">{title}</h3>}
+              {hint && <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#4d4d4d]">{hint}</p>}
+            </div>
+            {action}
+          </header>
+        )}
         <div className={`admin-panel-body ${bodyClassName ?? "p-5"}`}>{children}</div>
       </div>
     </section>
@@ -238,9 +253,10 @@ export function Toolbar({ children, className = "" }: { children: ReactNode; cla
 }
 
 export function StatTile({
-  label, value, icon: Icon, tone = "neutral", hint, onClick, trend,
+  label, title, value, icon: Icon, tone = "neutral", hint, onClick, trend,
 }: {
-  label: string;
+  label?: string;
+  title?: string;
   value: ReactNode;
   icon: LucideIcon;
   tone?: Tone;
@@ -251,7 +267,7 @@ export function StatTile({
   const inner = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <p className={LABEL}>{label}</p>
+        <p className={LABEL}>{label ?? title ?? ""}</p>
       <span className={`flex h-7 w-7 shrink-0 items-center justify-center border border-[#cfcfcf] bg-white ${TONE_ICON[tone]}`}>
           <Icon size={15} strokeWidth={1.5} />
         </span>
@@ -282,17 +298,22 @@ export function StatTile({
 }
 
 export function Chip({
-  tone = "neutral", children, dot = false, title,
+  tone = "neutral", variant, size = "md", label, children, dot = false, title,
 }: {
   tone?: Tone;
-  children: ReactNode;
+  variant?: "outline" | "success" | "warning" | "danger" | "error";
+  size?: "sm" | "md";
+  label?: ReactNode;
+  children?: ReactNode;
   dot?: boolean;
   title?: string;
 }) {
+  const resolvedTone: Tone = variant === "success" ? "ok" : variant === "warning" ? "warn" : variant === "danger" || variant === "error" ? "danger" : variant === "outline" ? "neutral" : tone;
+  const content = label ?? children;
   return (
-    <span title={title} className={`admin-chip inline-flex items-center gap-1 border px-2 py-[3px] font-mono text-[10px] font-medium tracking-[0.04em] ${TONE_CLASS[tone]}`}>
-      {dot && <span className={`h-[5px] w-[5px] shrink-0 rounded-full ${TONE_DOT[tone]}`} />}
-      {children}
+    <span title={title} className={`admin-chip inline-flex items-center gap-1 border ${size === "sm" ? "px-1.5 py-[2px] text-[9px]" : "px-2 py-[3px] text-[10px]"} font-mono font-medium tracking-[0.04em] ${TONE_CLASS[resolvedTone]}`}>
+      {dot && <span className={`h-[5px] w-[5px] shrink-0 rounded-full ${TONE_DOT[resolvedTone]}`} />}
+      {content}
     </span>
   );
 }
@@ -357,12 +378,13 @@ export function Avatar({
    Buttons
    ──────────────────────────────────────────────────────────────────────────── */
 
-type BtnVariant = "primary" | "secondary" | "ghost" | "success" | "successSoft" | "dangerSoft" | "danger";
+type BtnVariant = "primary" | "secondary" | "ghost" | "outline" | "success" | "successSoft" | "dangerSoft" | "danger";
 
 const BTN_VARIANTS: Record<BtnVariant, string> = {
   primary: "border border-[#17362d] bg-[#17362d] text-white hover:bg-white hover:text-[#17362d]",
   secondary: "border border-slate-400 bg-white text-slate-900 hover:border-[#17362d] hover:bg-[#edf5df] hover:text-[#17362d]",
   ghost: "border border-transparent text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+  outline: "border border-slate-300 bg-white text-slate-800 hover:border-slate-500 hover:bg-slate-50",
   success: "border border-emerald-700 bg-emerald-700 text-white hover:bg-white hover:text-emerald-800",
   successSoft: "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100",
   dangerSoft: "border border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100",

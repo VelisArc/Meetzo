@@ -602,13 +602,21 @@ export async function handleCommunityMetrics(c: Ctx): Promise<Response> {
 
   const circleId = c.req.query("circleId") || c.req.param("id");
   const db = getDB();
+  const circle = await db.prepare("SELECT visibility,status FROM circles WHERE id = ?")
+    .bind(circleId).first<{ visibility: string; status: string }>();
+  if (!circle || circle.status !== "active") return err("Circle not found", 404);
+  if (circle.visibility !== "public") {
+    const membership = await db.prepare("SELECT status FROM circle_members WHERE circle_id = ? AND uid = ?")
+      .bind(circleId, auth.uid).first<{ status: string }>();
+    if (membership?.status !== "active") return err("Circle not found", 404);
+  }
 
   const metrics = await db.prepare(`
     SELECT 
       (SELECT COUNT(*) FROM circle_members WHERE circle_id = ? AND status = 'active') AS active_members,
-      (SELECT COUNT(*) FROM community_events WHERE circle_id = ? AND status = 'published' AND starts_at > ?) AS upcoming_events,
+      (SELECT COUNT(*) FROM circle_events WHERE circle_id = ? AND status = 'published' AND starts_at > ?) AS upcoming_events,
       (SELECT COUNT(*) FROM circle_posts WHERE circle_id = ? AND created_at > ?) AS recent_posts,
-      (SELECT COUNT(*) FROM event_rsvps WHERE event_id IN (SELECT id FROM community_events WHERE circle_id = ? AND status = 'published') AND status = 'going') AS event_attendance
+      (SELECT COUNT(*) FROM circle_event_rsvps WHERE event_id IN (SELECT id FROM circle_events WHERE circle_id = ? AND status = 'published') AND status = 'going') AS event_attendance
     FROM circles
     WHERE id = ?
   `).bind(circleId, circleId, nowIso(), circleId, nowIso(), circleId, circleId).first();

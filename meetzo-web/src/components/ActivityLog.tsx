@@ -9,11 +9,10 @@ interface ActivityLogProps {
 
 export function ActivityLog({ title = "Activity Log", limit = 50 }: ActivityLogProps) {
   const [actionFilter, setActionFilter] = useState<string | null>(null);
-  const { data, isLoading, error } = useActivityLog(actionFilter || undefined, true, limit);
+  const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useActivityLog(actionFilter || undefined, true, limit);
 
   const activities = data?.pages?.flatMap(page => page.activities) || [];
-  const hasMore = data?.pages?.some(page => page.hasMore) || false;
-  const fetchNextPage = data?.fetchNextPage;
+  const hasMore = hasNextPage ?? false;
 
   const uniqueActions = Array.from(new Set(activities.map(a => a.action)));
 
@@ -134,10 +133,11 @@ export function ActivityLog({ title = "Activity Log", limit = 50 }: ActivityLogP
       {/* Load More */}
       {hasMore && (
         <button
-          onClick={() => fetchNextPage?.()}
+          onClick={() => { void fetchNextPage(); }}
+          disabled={isFetchingNextPage}
           className="mt-4 w-full py-2 text-blue-600 hover:text-blue-700 font-medium"
         >
-          Load More
+          {isFetchingNextPage ? "Loading…" : "Load More"}
         </button>
       )}
     </div>

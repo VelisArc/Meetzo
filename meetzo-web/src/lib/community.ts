@@ -106,7 +106,7 @@ export async function getCircles(options?: {
  * Get a specific circle
  */
 export async function getCircle(id: string): Promise<Circle | null> {
-  const res = await fetch(getApiUrl(`/api/communities/${id}`), {
+  const res = await fetch(getApiUrl(`/api/communities/${encodeURIComponent(id)}`), {
     method: "GET",
     credentials: "include"
   });
@@ -154,12 +154,14 @@ export async function leaveCircle(circleId: string): Promise<boolean> {
  * Get circle members
  */
 export async function getCircleMembers(circleId: string, limit = 50): Promise<CircleMember[]> {
-  const res = await fetch(getApiUrl(`/api/circles/${circleId}/members?limit=${limit}`), {
+  const pageSize = Number.isFinite(limit) ? Math.max(1, Math.min(200, Math.trunc(limit))) : 50;
+  const params = new URLSearchParams({ limit: String(pageSize) });
+  const res = await fetch(getApiUrl(`/api/circles/${encodeURIComponent(circleId)}/members?${params.toString()}`), {
     method: "GET",
     credentials: "include"
   });
   if (!res.ok) return [];
-  const data = await res.json() as Promise<{ members: CircleMember[] }>;
+  const data = await res.json() as { members: CircleMember[] };
   return data.members || [];
 }
 
@@ -175,7 +177,7 @@ export async function getCirclePosts(circleId: string, limit = 20, after?: strin
     credentials: "include"
   });
   if (!res.ok) return [];
-  const data = await res.json() as Promise<{ posts: CirclePost[] }>;
+  const data = await res.json() as { posts: CirclePost[] };
   return data.posts || [];
 }
 

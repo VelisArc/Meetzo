@@ -11,6 +11,7 @@ import {
   Check as CheckIcon,
   Clock as ClockIcon,
   Gavel,
+  Timer,
 } from "lucide-react";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import {
@@ -107,7 +108,6 @@ export default function ModerationDashboardPage() {
   const [reports, setReports] = useState<ViolationReport[]>([]);
   const [actions, setActions] = useState<ModerationAction[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"overview" | "reports" | "actions">("overview");
   const [filter, setFilter] = useState<"all" | "pending" | "reviewing" | "action" | "dismissed">("pending");
 
@@ -192,7 +192,8 @@ export default function ModerationDashboardPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   const filteredReports = useMemo(() => {
     if (filter === "all") return reports;
@@ -327,13 +328,17 @@ export default function ModerationDashboardPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold">Violation Reports</h3>
-            <Segmented value={filter} onChange={setFilter}>
-              <button value="all" className={filter === "all" ? "bg-purple-50 text-purple-600" : ""}>All</button>
-              <button value="pending" className={filter === "pending" ? "bg-purple-50 text-purple-600" : ""}>Pending</button>
-              <button value="reviewing" className={filter === "reviewing" ? "bg-purple-50 text-purple-600" : ""}> Reviewing</button>
-              <button value="action" className={filter === "action" ? "bg-purple-50 text-purple-600" : ""}>Action Taken</button>
-              <button value="dismissed" className={filter === "dismissed" ? "bg-purple-50 text-purple-600" : ""}>Dismissed</button>
-            </Segmented>
+            <Segmented
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { id: "all", label: "All" },
+                { id: "pending", label: "Pending" },
+                { id: "reviewing", label: "Reviewing" },
+                { id: "action", label: "Action Taken" },
+                { id: "dismissed", label: "Dismissed" },
+              ]}
+            />
           </div>
           
           <div className="space-y-3">

@@ -85,7 +85,6 @@ function ResourceUsageChart({ usage }: { usage: ResourceUsage[] }) {
 export default function PerformanceOptimizerPage() {
   const [data, setData] = useState<PerformanceAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"overview" | "metrics" | "suggestions">("overview");
 
   const fetchData = useCallback(async () => {
@@ -210,7 +209,8 @@ export default function PerformanceOptimizerPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   const healthStats = useMemo(() => {
     if (!data) return { good: 0, warning: 0, critical: 0 };
@@ -377,7 +377,7 @@ export default function PerformanceOptimizerPage() {
           </div>
           
           <div className="space-y-3">
-            {data.suggestions.map((suggestion) => (
+            {(data?.suggestions ?? []).map((suggestion) => (
               <Panel key={suggestion.id} className="p-4">
                 <div className="flex items-start justify-between">
                   <div className="flex-1">

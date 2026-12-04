@@ -105,7 +105,6 @@ export default function CommunityGroupsPage() {
   const [communities, setCommunities] = useState<Community[]>([]);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"overview" | "communities" | "members">("overview");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -212,7 +211,8 @@ export default function CommunityGroupsPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   const filteredCommunities = useMemo(() => {
     if (!searchQuery) return communities;

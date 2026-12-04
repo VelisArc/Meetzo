@@ -7,6 +7,7 @@ import {
   Clock,
   Lightbulb,
   MessageSquare,
+  Square,
   Send,
   Sparkles,
   Tag,
@@ -119,7 +120,6 @@ export default function AIInsightsPage() {
   const [suggestions, setSuggestions] = useState<AISuggestion[]>([]);
   const [templates, setTemplates] = useState<ConversationTemplate[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"overview" | "suggestions" | "templates">("overview");
 
   const fetchData = useCallback(async () => {
@@ -182,7 +182,8 @@ export default function AIInsightsPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   const handleAcceptSuggestion = (id: string) => {
     setSuggestions(prev => prev.filter(s => s.id !== id));

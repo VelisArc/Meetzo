@@ -34,7 +34,8 @@ export function useActivityLog(action?: string, enabled = true, limit = 50) {
   const pageSize = Math.max(1, Math.min(100, Math.floor(limit)));
   return useInfiniteQuery({
     queryKey: ["activity-log", action, pageSize],
-    queryFn: async ({ pageParam = 0 }) => fetchActivityLog(action, pageSize, pageParam),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => fetchActivityLog(action, pageSize, pageParam),
     getNextPageParam: (lastPage, pages) => {
       if (!lastPage.hasMore) return undefined;
       return pages.length * pageSize;

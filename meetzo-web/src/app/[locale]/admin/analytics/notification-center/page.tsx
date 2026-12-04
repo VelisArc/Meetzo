@@ -98,7 +98,6 @@ export default function NotificationCenterPage() {
   const [data, setData] = useState<NotificationAnalytics | null>(null);
   const [rules, setRules] = useState<NotificationRule[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"overview" | "rules" | "templates">("overview");
 
   const fetchData = useCallback(async () => {
@@ -173,7 +172,8 @@ export default function NotificationCenterPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   if (loading) {
     return <SkeletonPage />;

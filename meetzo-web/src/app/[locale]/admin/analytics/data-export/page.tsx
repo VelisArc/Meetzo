@@ -13,6 +13,8 @@ import {
   FileSpreadsheet,
   FileText,
   CloudDownload,
+  User,
+  Check as CheckIcon,
   Settings,
   History as HistoryIcon,
 } from "lucide-react";
@@ -124,7 +126,6 @@ export default function DataExportPage() {
   const [formats, setFormats] = useState<ExportFormat[]>([]);
   const [jobs, setJobs] = useState<ExportJob[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"formats" | "history" | "categories">("formats");
 
   const fetchData = useCallback(async () => {
@@ -212,7 +213,8 @@ export default function DataExportPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   const handleDownload = (jobId: string) => {
     // In a real implementation, this would trigger the download

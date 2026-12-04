@@ -134,21 +134,66 @@ async function handleFlags(c: Ctx): Promise<Response> {
   return json(c, { flags, evaluatedAt: nowIso() });
 }
 
+function mapCircleRow(row: Record<string, unknown>) {
+  return {
+    id: String(row.id || ""),
+    slug: String(row.slug || ""),
+    name: String(row.name || ""),
+    description: String(row.description || ""),
+    topic: String(row.topic || ""),
+    tags: safeJson<string[]>(row.tags, []),
+    ownerUid: String(row.owner_uid || ""),
+    visibility: String(row.visibility || "public"),
+    status: String(row.status || "active"),
+    type: String(row.type || "interest"),
+    location: row.location == null ? undefined : String(row.location),
+    rules: row.rules == null ? undefined : String(row.rules),
+    avatarUrl: row.avatar_url == null ? undefined : String(row.avatar_url),
+    bannerUrl: row.banner_url == null ? undefined : String(row.banner_url),
+    memberCount: Number(row.member_count || 0),
+    memberLimit: Number(row.member_limit || 0),
+    createdAt: String(row.created_at || ""),
+    updatedAt: String(row.updated_at || ""),
+    myStatus: row.my_status == null ? null : String(row.my_status),
+    myRole: row.my_role == null ? null : String(row.my_role),
+  };
+}
+
 async function handleCircles(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return fail(c, "Unauthorized", 401);
   if (!(await featureEnabled("circles_events", auth.uid))) return fail(c, "Communities are not available for this account yet.", 404);
   const db = getDB();
   if (c.req.method === "GET") {
-    const rows = await db.prepare(`SELECT c.id,c.slug,c.name,c.description,c.topic,c.tags,c.owner_uid,c.visibility,c.member_limit,c.created_at,
+    const rawLimit = Number(c.req.query("limit") || 20);
+    const rawOffset = Number(c.req.query("offset") || 0);
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, Math.trunc(rawLimit))) : 20;
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.min(1_000_000, Math.trunc(rawOffset))) : 0;
+    const search = cleanText(c.req.query("search") || c.req.query("q"), 80).toLowerCase();
+    const type = c.req.query("type") || "";
+    const visibility = c.req.query("visibility") || "";
+    if (type && !["interest", "professional", "hobby", "support", "local"].includes(type)) return fail(c, "Choose a valid circle type.");
+    if (visibility && !["public", "private", "hidden"].includes(visibility)) return fail(c, "Choose a valid visibility.");
+
+    let sql = `SELECT c.id,c.slug,c.name,c.description,c.topic,c.tags,c.owner_uid,c.visibility,c.status,c.type,c.location,c.rules,c.avatar_url,c.banner_url,c.member_limit,c.created_at,c.updated_at,
       (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id=c.id AND m.status='active') AS member_count,
       (SELECT status FROM circle_members mine WHERE mine.circle_id=c.id AND mine.uid=?) AS my_status,
       (SELECT role FROM circle_members mine WHERE mine.circle_id=c.id AND mine.uid=?) AS my_role
       FROM circles c WHERE c.status='active' AND (c.visibility='public' OR c.owner_uid=? OR EXISTS
-        (SELECT 1 FROM circle_members mine WHERE mine.circle_id=c.id AND mine.uid=? AND mine.status IN ('active','pending')))
-      ORDER BY member_count DESC,c.created_at DESC LIMIT 100`)
-      .bind(auth.uid, auth.uid, auth.uid, auth.uid).all<Record<string, unknown>>();
-    return json(c, rows.results || []);
+        (SELECT 1 FROM circle_members mine WHERE mine.circle_id=c.id AND mine.uid=? AND mine.status IN ('active','pending'))) `;
+    const params: unknown[] = [auth.uid, auth.uid, auth.uid, auth.uid];
+    if (type) { sql += " AND c.type=?"; params.push(type); }
+    if (visibility) { sql += " AND c.visibility=?"; params.push(visibility); }
+    if (search) {
+      const pattern = `%${search.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+      sql += " AND (LOWER(c.name) LIKE ? ESCAPE char(92) OR LOWER(c.topic) LIKE ? ESCAPE char(92) OR LOWER(COALESCE(c.description,'')) LIKE ? ESCAPE char(92))";
+      params.push(pattern, pattern, pattern);
+    }
+    sql += " ORDER BY member_count DESC,c.created_at DESC LIMIT ? OFFSET ?";
+    params.push(limit + 1, offset);
+    const rows = await db.prepare(sql).bind(...params).all<Record<string, unknown>>();
+    const found = rows.results || [];
+    return json(c, { circles: found.slice(0, limit).map(mapCircleRow), hasMore: found.length > limit });
   }
   if (c.req.method !== "POST") return fail(c, "Method not allowed", 405);
   if (!(await rate(auth.uid, "circle-create", 5, 86_400_000))) return fail(c, "Circle creation limit reached. Try again tomorrow.", 429);
@@ -158,15 +203,40 @@ async function handleCircles(c: Ctx): Promise<Response> {
   const slug = `${name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 52) || "circle"}-${crypto.randomBytes(3).toString("hex")}`;
   const id = crypto.randomUUID(), stamp = nowIso();
   const visibility = body.visibility === "private" ? "private" : "public";
+  const type = typeof body.type === "string" && ["interest", "professional", "hobby", "support", "local"].includes(body.type) ? body.type : "interest";
   const memberLimit = Math.max(2, Math.min(5000, Number.isInteger(body.memberLimit) ? Number(body.memberLimit) : 500));
   const tags = Array.isArray(body.tags) ? JSON.stringify(body.tags.filter((x): x is string => typeof x === "string").map((x) => cleanText(x, 30)).filter(Boolean).slice(0, 12)) : "[]";
+  const location = cleanText(body.location, 120);
+  const rules = cleanText(body.rules, 2000);
+  const safeImageUrl = (value: unknown) => {
+    if (typeof value !== "string" || !value.trim()) return null;
+    try { const url = new URL(value); return url.protocol === "https:" ? url.toString().slice(0, 1000) : null; } catch { return null; }
+  };
+  const avatarUrl = safeImageUrl(body.avatarUrl), bannerUrl = safeImageUrl(body.bannerUrl);
   await db.batch([
-    db.prepare("INSERT INTO circles (id,slug,name,description,topic,tags,owner_uid,visibility,status,member_limit,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,'active',?,?,?)")
-      .bind(id, slug, name, description, topic, tags, auth.uid, visibility, memberLimit, stamp, stamp),
+    db.prepare("INSERT INTO circles (id,slug,name,description,topic,tags,owner_uid,visibility,status,type,location,rules,avatar_url,banner_url,member_limit,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,'active',?,?,?,?,?,?,?,?)")
+      .bind(id, slug, name, description, topic, tags, auth.uid, visibility, type, location || null, rules || null, avatarUrl, bannerUrl, memberLimit, stamp, stamp),
     db.prepare("INSERT INTO circle_members (circle_id,uid,role,status,joined_at,updated_at) VALUES (?,?,'owner','active',?,?)")
       .bind(id, auth.uid, stamp, stamp),
   ]);
-  return json(c, { id, slug, name, description, topic, tags: safeJson<string[]>(tags, []), owner_uid: auth.uid, visibility, member_count: 1, my_status: "active" }, 201);
+  return json(c, { id, slug, name, description, topic, tags: safeJson<string[]>(tags, []), ownerUid: auth.uid, visibility, status: "active", type, location: location || undefined, rules: rules || undefined, avatarUrl: avatarUrl || undefined, bannerUrl: bannerUrl || undefined, memberCount: 1, memberLimit, createdAt: stamp, updatedAt: stamp, myStatus: "active", myRole: "owner" }, 201);
+}
+
+async function handleCircleDetail(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  if (!(await featureEnabled("circles_events", auth.uid))) return fail(c, "Communities are not available for this account yet.", 404);
+  const id = c.req.param("id");
+  if (!ID_RE.test(id)) return fail(c, "Circle not found.", 404);
+  const row = await getDB().prepare(`SELECT c.id,c.slug,c.name,c.description,c.topic,c.tags,c.owner_uid,c.visibility,c.status,c.type,c.location,c.rules,c.avatar_url,c.banner_url,c.member_limit,c.created_at,c.updated_at,
+      (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id=c.id AND m.status='active') AS member_count,
+      (SELECT status FROM circle_members mine WHERE mine.circle_id=c.id AND mine.uid=?) AS my_status,
+      (SELECT role FROM circle_members mine WHERE mine.circle_id=c.id AND mine.uid=?) AS my_role
+    FROM circles c WHERE c.id=? AND c.status='active' AND (c.visibility='public' OR c.owner_uid=? OR EXISTS (
+      SELECT 1 FROM circle_members mine WHERE mine.circle_id=c.id AND mine.uid=? AND mine.status IN ('active','pending')
+    ))`).bind(auth.uid, auth.uid, id, auth.uid, auth.uid).first<Record<string, unknown>>();
+  if (!row) return fail(c, "Circle not found.", 404);
+  return json(c, mapCircleRow(row));
 }
 
 async function handleCircleMembership(c: Ctx): Promise<Response> {
@@ -1700,18 +1770,26 @@ async function getCircleMembers(c: Ctx): Promise<Response> {
 
   const db = getDB();
   const circleId = c.req.query("circleId") || c.req.param("circleId");
+  const circle = await db.prepare("SELECT visibility,status FROM circles WHERE id=?").bind(circleId)
+    .first<{ visibility: string; status: string }>();
+  if (!circle || circle.status !== "active") return fail(c, "Circle not found.", 404);
+  if (circle.visibility !== "public") {
+    const membership = await circleMember(circleId, auth.uid);
+    if (!membership || membership.status !== "active") return fail(c, "Circle not found.", 404);
+  }
   const limit = Math.min(Math.max(1, parseInt(c.req.query("limit") || "50")), 200);
 
   const result = await db.prepare(`
     SELECT cm.circle_id, cm.uid, cm.role, cm.status, cm.joined_at, cm.updated_at, cm.notifications_enabled,
            p.full_name, p.age, p.bio, p.interests, p.photos, p.verified, p.plan_tier,
-           COALESCE(pl.likes_remaining, 0) as online
+           CASE WHEN p.last_seen_at >= datetime('now', '-5 minutes') THEN 1 ELSE 0 END AS online
     FROM circle_members cm
     LEFT JOIN profiles p ON cm.uid = p.uid
-    LEFT JOIN (SELECT uid, last_seen_at FROM profiles) pl ON cm.uid = pl.uid
     WHERE cm.circle_id = ? AND cm.status = 'active'
+      AND COALESCE(p.incognito,0)=0 AND COALESCE(p.moderation_status,'clear')='clear'
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_uid=? AND b.blocked_uid=cm.uid) OR (b.blocker_uid=cm.uid AND b.blocked_uid=?))
     ORDER BY cm.joined_at ASC LIMIT ?
-  `).bind(circleId, auth.uid, limit).all<Record<string, unknown>>();
+  `).bind(circleId, auth.uid, auth.uid, limit).all<Record<string, unknown>>();
 
   const members = (result.results || []).map(row => ({
     circleId: row.circle_id as string, uid: row.uid as string, role: row.role as string, status: row.status as string,
@@ -1835,6 +1913,8 @@ export function registerEcosystemRoutes(app: any): void {
   app.get("/api/wellness/mood/daily", handleDailyMoodStats);
 
   // Community Circles Routes (extended)
+  app.get("/api/communities/:id", handleCircleDetail);
+  app.get("/api/communities/:id/members", handleCircleMembers);
   app.get("/api/circles/:id/members", getCircleMembers);
   app.post("/api/circles/:id/posts", createCirclePost);
   app.get("/api/circles/:id/posts", getCirclePosts);

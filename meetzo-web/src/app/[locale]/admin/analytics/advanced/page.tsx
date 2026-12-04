@@ -104,7 +104,6 @@ export default function AdvancedAnalyticsPage() {
   const [data, setData] = useState<AdminAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [timeRange, setTimeRange] = useState<"24h" | "7d" | "30d" | "90d">("7d");
-  const [refreshSignal] = useAdminRefreshSignal();
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -120,7 +119,8 @@ export default function AdvancedAnalyticsPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, timeRange, refreshSignal]);
+  }, [fetchData, timeRange]);
+  useAdminRefreshSignal(fetchData);
 
   const advancedMetrics: AdvancedMetric[] = useMemo(() => {
     if (!data) return [];
@@ -207,12 +207,16 @@ export default function AdvancedAnalyticsPage() {
           <p className="text-gray-500">Deep insights into user behavior and platform health</p>
         </div>
         <div className="flex gap-2">
-          <Segmented value={timeRange} onChange={setTimeRange}>
-            <button value="24h" className={timeRange === "24h" ? "bg-blue-50 text-blue-600" : ""}>24H</button>
-            <button value="7d" className={timeRange === "7d" ? "bg-blue-50 text-blue-600" : ""}>7D</button>
-            <button value="30d" className={timeRange === "30d" ? "bg-blue-50 text-blue-600" : ""}>30D</button>
-            <button value="90d" className={timeRange === "90d" ? "bg-blue-50 text-blue-600" : ""}>90D</button>
-          </Segmented>
+          <Segmented
+            value={timeRange}
+            onChange={setTimeRange}
+            options={[
+              { id: "24h", label: "24H" },
+              { id: "7d", label: "7D" },
+              { id: "30d", label: "30D" },
+              { id: "90d", label: "90D" },
+            ]}
+          />
           <Btn variant="outline" onClick={fetchData}>
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh

@@ -20,6 +20,7 @@ import {
   Layers,
   Network,
   GitBranch,
+  CreditCard,
 } from "lucide-react";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import { Badge, Btn, Chip, Panel, SkeletonPage, StatTile } from "@/components/admin/ui";
@@ -103,7 +104,6 @@ export default function EcosystemHubPage() {
   const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
   const [deployments, setDeployments] = useState<DeploymentStatus[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"modules" | "integrations" | "deployments">("modules");
 
   const fetchData = useCallback(async () => {
@@ -280,7 +280,8 @@ export default function EcosystemHubPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   const activeModules = modules.filter(m => m.status === "active");
 

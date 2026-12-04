@@ -18,6 +18,7 @@ import {
   Star,
   Shield,
   Rocket as RocketIcon,
+  Headphones,
 } from "lucide-react";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import { Btn, Chip, Panel, SkeletonPage, StatTile } from "@/components/admin/ui";
@@ -126,7 +127,6 @@ export default function PremiumSuperFeaturesPage() {
   const [data, setData] = useState<PremiumAnalytics | null>(null);
   const [users, setUsers] = useState<PremiumUser[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"overview" | "features" | "users">("overview");
 
   const fetchData = useCallback(async () => {
@@ -173,7 +173,8 @@ export default function PremiumSuperFeaturesPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   const premiumFeatures: PremiumFeature[] = [
     {
@@ -254,7 +255,7 @@ export default function PremiumSuperFeaturesPage() {
       usageCount: 1234,
       limit: 0,
       unit: "requests",
-      icon: Support,
+      icon: Headphones,
     },
   ];
 
@@ -335,7 +336,7 @@ export default function PremiumSuperFeaturesPage() {
             />
             <StatTile
               title="Avg Revenue/User"
-              value={`$${data.arpa.toFixed(2)}`}
+              value={`$${data.arpu.toFixed(2)}`}
               icon={TrendingUp}
             />
             <StatTile
@@ -382,7 +383,7 @@ export default function PremiumSuperFeaturesPage() {
               <PremiumFeatureCard
                 key={feature.id}
                 feature={feature}
-                onToggle={handleToggleFeature}
+                onToggle={(enabled) => handleToggleFeature(feature.id, enabled)}
               />
             ))}
           </div>

@@ -94,7 +94,6 @@ export default function MediaProcessingPage() {
   const [data, setData] = useState<MediaAnalytics | null>(null);
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshSignal] = useAdminRefreshSignal();
   const [activeTab, setActiveTab] = useState<"overview" | "assets" | "jobs">("overview");
   const [filter, setFilter] = useState<"all" | "pending" | "processed" | "failed">("all");
 
@@ -166,11 +165,14 @@ export default function MediaProcessingPage() {
 
   useEffect(() => {
     fetchData();
-  }, [fetchData, refreshSignal]);
+  }, [fetchData]);
+  useAdminRefreshSignal(fetchData);
 
   const filteredAssets = useMemo(() => {
     if (filter === "all") return assets;
-    return assets.filter(a => a.status === filter);
+    if (filter === "processed") return assets.filter((asset) => asset.status === "completed");
+    if (filter === "pending") return assets.filter((asset) => asset.status === "pending" || asset.status === "processing");
+    return assets.filter((asset) => asset.status === "failed");
   }, [assets, filter]);
 
   const handleProcessAsset = (id: string) => {
@@ -241,12 +243,12 @@ export default function MediaProcessingPage() {
             <StatTile
               title="Total Assets"
               value={data.totalAssets.toString()}
-              icon={Image}
+              icon={ImageIcon}
             />
             <StatTile
               title="Images"
               value={data.images.toString()}
-              icon={Image}
+              icon={ImageIcon}
             />
             <StatTile
               title="Videos"
@@ -299,12 +301,16 @@ export default function MediaProcessingPage() {
       {activeTab === "assets" && (
         <div className="space-y-4">
           <div className="flex gap-2 mb-4">
-            <Segmented value={filter} onChange={setFilter}>
-              <button value="all" className={filter === "all" ? "bg-green-50 text-green-600" : ""}>All</button>
-              <button value="pending" className={filter === "pending" ? "bg-green-50 text-green-600" : ""}>Pending</button>
-              <button value="completed" className={filter === "completed" ? "bg-green-50 text-green-600" : ""}>Completed</button>
-              <button value="failed" className={filter === "failed" ? "bg-green-50 text-green-600" : ""}>Failed</button>
-            </Segmented>
+            <Segmented
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { id: "all", label: "All" },
+                { id: "pending", label: "Pending" },
+                { id: "processed", label: "Completed" },
+                { id: "failed", label: "Failed" },
+              ]}
+            />
             <Btn>Add Filter</Btn>
           </div>
           

@@ -83,7 +83,7 @@ export async function submitMoodCheckin(checkin: MoodCheckin): Promise<{ success
     credentials: "include"
   });
   if (!res.ok) return { success: false };
-  const data = await res.json() as Promise<{ ok: boolean; id?: string; mood?: { color: string; emoji: string } }>;
+  const data = await res.json() as { ok: boolean; id?: string; mood?: { color: string; emoji: string } };
   return { success: data.ok, id: data.id };
 }
 
@@ -108,7 +108,7 @@ export async function getWellnessInsights(includeAcknowledged = false): Promise<
     credentials: "include"
   });
   if (!res.ok) return [];
-  const data = await res.json() as Promise<{ insights: MoodInsight[] }>;
+  const data = await res.json() as { insights: MoodInsight[] };
   return data.insights || [];
 }
 

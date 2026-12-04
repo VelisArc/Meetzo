@@ -114,8 +114,8 @@ export function SpotlightAnalytics({ spotlightId }: SpotlightAnalyticsProps) {
         <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
           <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Match Rate</h4>
           <p className="text-2xl font-bold text-gray-900 dark:text-white">
-            {stats.impressions > 0
-              ? ((stats.matchesGenerated / stats.impressions) * 100).toFixed(1)
+            {stats.totalImpressions > 0
+              ? ((stats.matchesGenerated / stats.totalImpressions) * 100).toFixed(1)
               : "0.0"}
             %
           </p>
