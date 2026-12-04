@@ -2,6 +2,7 @@
 // Video profiles, stories, live streaming, video dating events
 
 import type { Context } from "hono";
+import { config } from "../config.js";
 import { getDB, getPhotos, checkRateLimit, json, err, corsHeaders, type AppVariables } from "./env.js";
 import { countryFromLocation, isPremiumActive, nowIso } from "../shared/common.js";
 import { createNotification } from "./notifications.js";
@@ -10,6 +11,20 @@ type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
 
 type StoryAccessRecord = { uid: string; visibility: string; custom_viewers_json: string };
+
+function isAllowedStoryMediaOrigin(url: URL, requestUrl: string): boolean {
+  if (!url.pathname.startsWith("/photos/")) return false;
+  try {
+    if (url.origin === new URL(requestUrl).origin) return true;
+  } catch { /* ignore */ }
+  try {
+    const pub = new URL(config.publicApiUrl);
+    if (url.origin === pub.origin) return true;
+    // Behind TLS-terminating reverse proxies, Hono sees http:// while public URL is https://
+    if (url.hostname === pub.hostname) return true;
+  } catch { /* ignore */ }
+  return false;
+}
 
 async function ownedStoryPhotoKey(
   uid: string,
@@ -20,7 +35,7 @@ async function ownedStoryPhotoKey(
   if (typeof reference !== "string" || !reference.trim()) return null;
   try {
     const url = new URL(reference, requestUrl);
-    if (url.origin !== new URL(requestUrl).origin || !url.pathname.startsWith("/photos/")) return null;
+    if (!isAllowedStoryMediaOrigin(url, requestUrl)) return null;
     const key = decodeURIComponent(url.pathname.slice("/photos/".length));
     if (!key.startsWith(`${uid}/`) || key.includes("..") || key.includes("\\")) return null;
     const object = await getPhotos().get(key);
@@ -37,7 +52,7 @@ function isStoryBucketMedia(uid: string, reference: unknown, requestUrl: string)
   if (typeof reference !== "string" || !reference.trim()) return false;
   try {
     const url = new URL(reference, requestUrl);
-    if (url.origin !== new URL(requestUrl).origin || !url.pathname.startsWith("/photos/")) return false;
+    if (!isAllowedStoryMediaOrigin(url, requestUrl)) return false;
     const key = decodeURIComponent(url.pathname.slice("/photos/".length));
     return key.startsWith(`${uid}/stories/`) && !key.includes("..") && !key.includes("\\");
   } catch {
@@ -426,7 +441,7 @@ export async function handleCreateStory(c: Ctx): Promise<Response> {
     : requestedVisibility;
 
   if (typeof mediaUrl !== "string" || !mediaUrl.trim() || mediaUrl.length > 2048 || (mediaType !== "image" && mediaType !== "video")) return err("A valid mediaUrl and mediaType are required", 400);
-  if (mediaType === 'video' && (!Number.isFinite(durationSeconds) || Number(durationSeconds) < 3 || Number(durationSeconds) > 60)) return err("Video duration must be between 3 and 60 seconds", 400);
+  if (mediaType === 'video' && (!Number.isFinite(durationSeconds) || Number(durationSeconds) < 1 || Number(durationSeconds) > 65)) return err("Video duration must be between 1 and 65 seconds", 400);
   if (!['country', 'global', 'matches', 'close_friends', 'custom'].includes(visibility)) return err("Invalid story visibility", 400);
   if (visibility === "global" && !ownerIsPremium) return err("Global stories require an active Premium subscription", 403);
   if (visibility === "country" && !countryFromLocation(ownerProfile?.location)) return err("Add your country to your profile before sharing a country-wide story", 400);

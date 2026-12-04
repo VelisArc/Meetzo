@@ -619,7 +619,11 @@ html .admin-ui {
 
 .moment-progress {
   width: 100%;
-  animation: moment-progress-fill 7s linear forwards;
+  animation: moment-progress-fill var(--story-duration, 7s) linear forwards;
+}
+
+.moment-progress-paused {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

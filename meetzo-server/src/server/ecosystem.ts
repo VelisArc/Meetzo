@@ -18,6 +18,24 @@ const safeJson = <T>(value: unknown, fallback: T): T => {
 };
 const sha256 = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
 const cleanText = (value: unknown, max: number) => typeof value === "string" ? value.normalize("NFC").trim().slice(0, max) : "";
+function cleanSupportAttachments(value: unknown, uid: string): string[] {
+  if (!Array.isArray(value) || !uid) return [];
+  const results: string[] = [];
+  for (const item of value) {
+    if (results.length >= 4) break;
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim().slice(0, 2048);
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed, "https://api.meetzo.online");
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+      const decodedPath = decodeURIComponent(parsed.pathname);
+      if (decodedPath.includes("..") || !decodedPath.startsWith(`/photos/${uid}/`)) continue;
+      results.push(trimmed);
+    } catch { /* skip malformed URL */ }
+  }
+  return [...new Set(results)];
+}
 const user = (c: Ctx) => c.get("user") || null;
 const json = (c: Ctx, value: unknown, status = 200) => c.json(value, status as never, { "Cache-Control": "no-store" });
 const fail = (c: Ctx, error: string, status = 400) => json(c, { error }, status);
@@ -748,8 +766,19 @@ async function handleTickets(c: Ctx): Promise<Response> {
     if (ticketId) {
       const ticket = await db.prepare("SELECT id,category,subject,status,priority,created_at,updated_at,resolved_at FROM support_tickets WHERE id=? AND uid=?").bind(ticketId, auth.uid).first<Record<string, unknown>>();
       if (!ticket) return fail(c, "Ticket not found.", 404);
-      const messages = await db.prepare("SELECT author_role,message,created_at FROM support_ticket_messages WHERE ticket_id=? ORDER BY created_at ASC LIMIT 200").bind(ticketId).all<Record<string, unknown>>();
-      return json(c, { ticket, messages: messages.results || [] });
+      const rows = await db.prepare("SELECT author_role,message,attachments_json,created_at FROM support_ticket_messages WHERE ticket_id=? ORDER BY created_at ASC LIMIT 200").bind(ticketId).all<{
+        author_role: string;
+        message: string;
+        attachments_json?: string;
+        created_at: string;
+      }>();
+      const messages = (rows.results || []).map((row) => ({
+        author_role: row.author_role,
+        message: row.message,
+        created_at: row.created_at,
+        attachments: safeJson<string[]>(row.attachments_json, []).filter((url) => typeof url === "string" && url.length > 0),
+      }));
+      return json(c, { ticket, messages });
     }
     const rows = await db.prepare("SELECT id,category,subject,status,priority,created_at,updated_at,resolved_at FROM support_tickets WHERE uid=? ORDER BY updated_at DESC LIMIT 100")
       .bind(auth.uid).all<Record<string, unknown>>();
@@ -773,11 +802,13 @@ async function handleTickets(c: Ctx): Promise<Response> {
   }
   const message = cleanText(body.message, 8000);
   if (!message) return fail(c, "Add a message to your ticket.");
+  const attachments = cleanSupportAttachments(body.attachments, auth.uid);
+  const attachmentsJson = JSON.stringify(attachments);
   if (ticketId) {
     const ticket = await db.prepare("SELECT status FROM support_tickets WHERE id=? AND uid=?").bind(ticketId, auth.uid).first<{ status: string }>();
     if (!ticket || ["closed", "resolved"].includes(ticket.status)) return fail(c, "This ticket is closed. Open a new ticket if you still need help.", 409);
     await db.batch([
-      db.prepare("INSERT INTO support_ticket_messages(id,ticket_id,author_uid,author_role,message,created_at) VALUES(?,?,?,'member',?,?)").bind(crypto.randomUUID(), ticketId, auth.uid, message, nowIso()),
+      db.prepare("INSERT INTO support_ticket_messages(id,ticket_id,author_uid,author_role,message,attachments_json,created_at) VALUES(?,?,?,'member',?,?,?)").bind(crypto.randomUUID(), ticketId, auth.uid, message, attachmentsJson, nowIso()),
       db.prepare("UPDATE support_tickets SET status='waiting_support',updated_at=? WHERE id=? AND uid=?").bind(nowIso(), ticketId, auth.uid),
     ]);
     return json(c, { ok: true });
@@ -789,7 +820,7 @@ async function handleTickets(c: Ctx): Promise<Response> {
   const id = crypto.randomUUID(), stamp = nowIso();
   await db.batch([
     db.prepare("INSERT INTO support_tickets(id,uid,category,subject,status,priority,created_at,updated_at) VALUES(?,?,?,?,'open','normal',?,?)").bind(id, auth.uid, category, subject, stamp, stamp),
-    db.prepare("INSERT INTO support_ticket_messages(id,ticket_id,author_uid,author_role,message,created_at) VALUES(?,?,?,'member',?,?)").bind(crypto.randomUUID(), id, auth.uid, message, stamp),
+    db.prepare("INSERT INTO support_ticket_messages(id,ticket_id,author_uid,author_role,message,attachments_json,created_at) VALUES(?,?,?,'member',?,?,?)").bind(crypto.randomUUID(), id, auth.uid, message, attachmentsJson, stamp),
   ]);
   return json(c, { id, category, subject, status: "open", priority: "normal", created_at: stamp }, 201);
 }

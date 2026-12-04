@@ -392,6 +392,33 @@ function stopServer() {
   check("nobody else can close a member's ticket", closeOther.status === 404, `got ${closeOther.status}`);
   const replyAfterClose = await api("POST", `/api/support/tickets/${ticketId}`, { token: b, body: { message: "one more thing" } });
   check("a closed ticket refuses new replies", replyAfterClose.status === 409, `got ${replyAfterClose.status}`);
+  const photoTicket = await api("POST", "/api/support/tickets", {
+    token: b,
+    body: {
+      category: "bug",
+      subject: "Screen glitch with photo",
+      message: "Attached screenshot of the crash.",
+      attachments: ["https://api.meetzo.online/photos/user-b/bug.jpg", "https://api.meetzo.online/photos/user-c/other.jpg"],
+    },
+  });
+  const photoTicketView = await api("GET", `/api/support/tickets/${photoTicket.body?.id || ""}`, { token: b });
+  const savedAttachments = photoTicketView.body?.messages?.[0]?.attachments || [];
+  check("support ticket persists own photo attachments and strips foreign URLs",
+    photoTicket.status === 201 && savedAttachments.length === 1 && savedAttachments[0].includes("/photos/user-b/bug.jpg"),
+    `got ${photoTicketView.status} ${JSON.stringify(savedAttachments)}`);
+  // --- Notifications bulk select-delete & delete-all --------------------------
+  for (const nid of ["notif-bulk-1", "notif-bulk-2", "notif-bulk-3"]) {
+    db.prepare("INSERT OR REPLACE INTO notifications (id, uid, category, kind, title, body, url, data_json, created_at) VALUES (?, 'user-b', 'system', 'test', 'Notice', 'Body', '/home', '{}', ?)").run(nid, new Date().toISOString());
+  }
+  const bulkDel = await api("POST", "/api/notifications/delete-selected", { token: b, body: { ids: ["notif-bulk-1", "notif-bulk-2"] } });
+  check("notifications delete-selected deletes only targeted ids", bulkDel.status === 200 && bulkDel.body?.deleted === 2, `got ${bulkDel.status} ${JSON.stringify(bulkDel.body)}`);
+  const allDel = await api("POST", "/api/notifications/delete-all", { token: b, body: {} });
+  const remainingNotifs = db.prepare("SELECT COUNT(*) AS count FROM notifications WHERE uid='user-b' AND archived_at IS NULL").get();
+  check("notifications delete-all clears inbox notifications", allDel.status === 200 && Number(remainingNotifs?.count || 0) === 0, `got ${allDel.status} count=${remainingNotifs?.count}`);
+  // --- History + language-aware AI conversation starters -----------------------
+  db.prepare("INSERT INTO messages (id, match_id, sender_uid, recipient_uid, encrypted_content, content_type, created_at) VALUES (?, 'qa-couple-match', 'user-a', 'user-b', 'Haan bilkul! Weekend pe coffee pe milte hain kya?', 'text', ?)").run("msg-hinglish-1", new Date().toISOString());
+  const hinglishStarters = await api("POST", "/api/ai/conversation-starters", { token: a, body: { matchId: "qa-couple-match", count: 3 } });
+  check("AI starters detect Hinglish history language", hinglishStarters.status === 200 && hinglishStarters.body?.detectedLanguage === "hinglish" && Array.isArray(hinglishStarters.body?.starters) && hinglishStarters.body.starters.length > 0, `got ${hinglishStarters.status} ${JSON.stringify(hinglishStarters.body)}`);
   // --- Circle archive ----------------------------------------------------------
   const archived = await api("DELETE", `/api/communities/${circleId}`, { token: a, body: { confirm: true } });
   check("owner can archive a circle", archived.status === 200 && archived.body?.archived === true, `got ${archived.status} ${JSON.stringify(archived.body)}`);

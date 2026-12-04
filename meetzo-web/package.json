@@ -1,6 +1,6 @@
 {
   "name": "meetzo-web",
-  "version": "2.33.1",
+  "version": "2.33.2",
   "private": true,
   "description": "Meetzo Web App (Next.js Static Export) - v2.33.0: Activity Log, Data Export Dashboard, API Health Monitor, Rate Limit Visualizer, Spotlight Analytics",
   "overrides": {

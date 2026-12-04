@@ -1217,18 +1217,23 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
       if (!checkLimit(uid, "read", 60, 60_000)) return;
       const { matchId, targetUid, messageIds } = payload || {};
       if (!matchId || !(await hasMatchAccess(matchId, uid, targetUid || ""))) return;
+      const resolvedTargetUid = targetUid || matchAccessCache.get(matchId)?.users.find((u) => u !== uid) || "";
       const ids = Array.isArray(messageIds) ? messageIds.filter((x) => typeof x === "string").slice(0, 500) : [];
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
       const messages = await loadConversation(matchId);
+      const changed: string[] = [];
       for (const msg of messages) {
-        if (ids.includes(msg.id) && !msg.readBy.includes(uid)) {
+        if (idSet.has(msg.id) && msg.senderUid !== uid && !msg.readBy.includes(uid)) {
           msg.readBy.push(uid);
           msg.read = true;
+          changed.push(msg.id);
           await persistMessage(matchId, msg);
         }
       }
-      if (targetUid) {
-        const receipt = { matchId, byUid: uid, messageIds: ids };
-        sendToUid(targetUid, "messages_read", receipt);
+      if (resolvedTargetUid) {
+        const receipt = { matchId, byUid: uid, messageIds: changed.length ? changed : ids };
+        sendToUid(resolvedTargetUid, "messages_read", receipt);
         sendToUid(uid, "messages_read", receipt, socketId);
       }
       return;

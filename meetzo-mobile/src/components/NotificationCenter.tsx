@@ -63,6 +63,7 @@ export default function NotificationCenter() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const listRequestId = useRef(0);
 
   const categoryName = useCallback((value: Category) => value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()), []);
@@ -88,6 +89,7 @@ export default function NotificationCenter() {
       if (!response.ok) throw new Error(data.error || "load_failed");
       if (requestId !== listRequestId.current) return;
       const nextItems = Array.isArray(data.items) ? data.items : [];
+      if (reset) setSelectedIds(new Set());
       setItems((current) => {
         if (reset) return nextItems;
         const seen = new Set(current.map((item) => item.id));
@@ -195,6 +197,12 @@ export default function NotificationCenter() {
       const data = await response.json().catch(() => ({})) as { error?: string; unreadCount?: number };
       if (!response.ok) throw new Error(data.error || "update_failed");
       setItems((current) => current.filter((row) => row.id !== item.id));
+      setSelectedIds((prev) => {
+        if (!prev.has(item.id)) return prev;
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
       if (!item.readAt) setUnreadCount(Number(data.unreadCount ?? Math.max(0, unreadCount - 1)));
       setNotice(t("updated"));
     } catch {
@@ -216,6 +224,89 @@ export default function NotificationCenter() {
       setUnreadCount(Number(data.unreadCount || 0));
       setItems((current) => unreadOnly ? current.filter((item) => item.readAt) : current.map((item) => category === "all" || item.category === category ? { ...item, readAt: item.readAt || new Date().toISOString() } : item));
       setNotice(t("markedAll"));
+    } catch {
+      setError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const selectedVisibleCount = useMemo(
+    () => items.reduce((count, item) => count + (selectedIds.has(item.id) ? 1 : 0), 0),
+    [items, selectedIds],
+  );
+  const allSelected = items.length > 0 && selectedVisibleCount === items.length;
+
+  function toggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds(new Set());
+      return;
+    }
+    setSelectedIds(new Set(items.map((item) => item.id)));
+  }
+
+  function toggleSelectItem(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function deleteSelected() {
+    const ids = items.filter((item) => selectedIds.has(item.id)).map((item) => item.id);
+    if (busy || ids.length === 0) return;
+    setBusy("delete_selected");
+    setError("");
+    setNotice("");
+    try {
+      let totalDeleted = 0;
+      let latestUnread = unreadCount;
+      for (let i = 0; i < ids.length; i += 100) {
+        const chunk = ids.slice(i, i + 100);
+        const response = await apiFetch("/api/notifications/delete-selected", {
+          method: "POST",
+          body: JSON.stringify({ ids: chunk }),
+        });
+        const data = await response.json().catch(() => ({})) as { error?: string; deleted?: number; unreadCount?: number };
+        if (!response.ok) throw new Error(data.error || "delete_selected_failed");
+        totalDeleted += Number(data.deleted ?? chunk.length);
+        if (typeof data.unreadCount === "number") latestUnread = data.unreadCount;
+      }
+      const deletedSet = new Set(ids);
+      setItems((current) => current.filter((row) => !deletedSet.has(row.id)));
+      setSelectedIds(new Set());
+      setUnreadCount(latestUnread);
+      setNotice(t("deletedSelected", { count: totalDeleted }));
+    } catch {
+      setError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function deleteAllNotifications() {
+    if (busy || items.length === 0) return;
+    setBusy("delete_all");
+    setError("");
+    setNotice("");
+    try {
+      const payload: Record<string, unknown> = {};
+      if (category !== "all") payload.category = category;
+      if (unreadOnly) payload.unread = true;
+      if (includeArchived) payload.archived = true;
+      const response = await apiFetch("/api/notifications/delete-all", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({})) as { error?: string; unreadCount?: number };
+      if (!response.ok) throw new Error(data.error || "delete_all_failed");
+      setItems([]);
+      setCursor(null);
+      setSelectedIds(new Set());
+      setUnreadCount(Number(data.unreadCount ?? 0));
+      setNotice(t("deletedAll"));
     } catch {
       setError(t("actionFailed"));
     } finally {
@@ -345,6 +436,29 @@ export default function NotificationCenter() {
               <Archive size={12} aria-hidden="true" />{t("showArchived")}
             </label>
           </div>
+          {items.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e8e5df] bg-[#f7f5ef] px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex min-h-8 cursor-pointer items-center gap-1.5 border border-[#dedad1] bg-white px-2.5 text-[11px] font-semibold text-[#1a1a1a] transition-colors hover:bg-[#fbfaf8]">
+                  <input type="checkbox" checked={allSelected} onChange={toggleSelectAll} disabled={Boolean(busy)} className="h-3.5 w-3.5 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
+                  <span>{allSelected ? t("clearSelection") : t("selectAll")}</span>
+                </label>
+                {selectedVisibleCount > 0 && (
+                  <>
+                    <span className="text-[11px] font-semibold text-[#80631e]">{t("selectedCount", { count: selectedVisibleCount })}</span>
+                    <button type="button" onClick={() => void deleteSelected()} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1.5 bg-rose-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50">
+                      {busy === "delete_selected" ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                      {t("deleteSelected")}
+                    </button>
+                  </>
+                )}
+              </div>
+              <button type="button" onClick={() => void deleteAllNotifications()} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1.5 border border-rose-200 bg-white px-2.5 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 disabled:cursor-not-allowed disabled:opacity-50">
+                {busy === "delete_all" ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                {t("deleteAll")}
+              </button>
+            </div>
+          )}
 
           {items.length === 0 ? (
             <div className="px-5 py-12 text-center sm:py-14">
@@ -363,9 +477,13 @@ export default function NotificationCenter() {
                 const categoryTone = CATEGORY_TONES[item.category] || CATEGORY_TONES.system;
                 const createdAt = new Date(item.createdAt);
                 const formattedDate = Number.isNaN(createdAt.getTime()) ? item.createdAt : dateFormatter.format(createdAt);
-                const rowBusy = busy === item.id || busy === "archive:" + item.id || busy === "delete:" + item.id;
+                const rowBusy = busy === item.id || busy === "archive:" + item.id || busy === "delete:" + item.id || busy === "delete_selected" || busy === "delete_all";
+                const isSelected = selectedIds.has(item.id);
                 return (
-                  <article key={item.id} className={item.readAt ? "group grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-[#eeece7] px-4 py-4 last:border-b-0 sm:gap-x-4 sm:px-5" : "group grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-l-2 border-b-[#eeece7] border-l-[#d4af37] bg-[#fcfbf8] px-4 py-4 last:border-b-0 sm:gap-x-4 sm:px-5"}>
+                  <article key={item.id} className={(item.readAt ? "group grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2.5 border-b border-[#eeece7] px-3 py-4 last:border-b-0 sm:gap-x-3.5 sm:px-5 " : "group grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-2.5 border-b border-l-2 border-b-[#eeece7] border-l-[#d4af37] bg-[#fcfbf8] px-3 py-4 last:border-b-0 sm:gap-x-3.5 sm:px-5 ") + (isSelected ? "bg-[#f8f3e3]" : "")}>
+                    <label className="mt-2.5 flex h-5 w-5 cursor-pointer items-center justify-center">
+                      <input type="checkbox" checked={isSelected} onChange={() => toggleSelectItem(item.id)} disabled={Boolean(busy)} aria-label={item.title} className="h-3.5 w-3.5 accent-[#9a7824] focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
+                    </label>
                     <span className={"mt-1 grid h-9 w-9 shrink-0 place-items-center " + (item.readAt ? "bg-[#f0eee9] text-[#77716a]" : "bg-[#f5eedb] text-[#80631e]")} aria-hidden="true"><CategoryIcon size={16} strokeWidth={1.8} /></span>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">

@@ -8,8 +8,6 @@ import { connectSocket, getChatSocket, type HistoryRow } from "@/lib/socket";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { apiFetch, uploadChatImage, subscribeToProfile, getProfile, blockUser, unmatchMatch, submitReport, decodeLegacyMessageContent } from "@/lib/database";
-import { useAppStore } from "@/lib/store";
-import { isPremiumActive } from "@/lib/plans";
 import { useAuth } from "@/components/AuthProvider";
 import { useRouter } from "@/i18n/navigation";
 import { usePresence } from "@/lib/usePresence";
@@ -106,11 +104,11 @@ function formatDuration(seconds: number): string {
   return `${mm}:${String(ss).padStart(2, "0")}`;
 }
 
-function StatusTicks({ status, read }: { status: MessageDeliveryStatus | undefined; read: boolean }) {
-  if (status === "failed") return <AlertCircle size={12} className="text-rose-300" />;
+function StatusTicks({ status, read, lightBg = false }: { status: MessageDeliveryStatus | undefined; read: boolean; lightBg?: boolean }) {
+  if (status === "failed") return <AlertCircle size={12} className={lightBg ? "text-rose-600" : "text-rose-300"} />;
   if (status === "sending") return <Clock size={11} className="opacity-70" />;
   if (read) {
-    return <CheckCheck size={13} className="text-sky-300" />;
+    return <CheckCheck size={13} className={lightBg ? "text-sky-600" : "text-sky-300"} />;
   }
   if (status === "delivered") {
     return <CheckCheck size={13} className="opacity-70" />;
@@ -132,6 +130,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const [openersLoading, setOpenersLoading] = useState(false);
   const [openersError, setOpenersError] = useState(false);
   const openerRequestId = useRef(0);
+  const lastOpenerMessageIdRef = useRef<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleAt, setScheduleAt] = useState(() => { const d = new Date(Date.now() + 30 * 60_000); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); });
   const [scheduledMessages, setScheduledMessages] = useState<Array<{ id: string; content: string; deliver_at: string; status: string }>>([]);
@@ -157,7 +156,6 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
       })
     );
   }, [match.createdAt]);
-  const myProfile = useAppStore((s) => s.profile);
   const [reactions, setReactions] = useState<Record<string, Record<string, string>>>({});
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [mediaDrawerOpen, setMediaDrawerOpen] = useState(false);
@@ -308,13 +306,14 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
   const loadSuggestedOpeners = useCallback(async (excludeStarterIds: string[] = []) => {
     const requestId = ++openerRequestId.current;
+    const latestMessageId = messagesRef.current[messagesRef.current.length - 1]?.id ?? "__empty__";
     setOpenersLoading(true);
     setOpenersError(false);
     try {
       const response = await apiFetch("/api/ai/conversation-starters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ matchId: match.id, count: 4, types: ["shared_interest", "question", "playful", "situational"], excludeStarterIds }),
+        body: JSON.stringify({ matchId: match.id, locale, count: 4, types: ["shared_interest", "question", "playful", "situational"], excludeStarterIds }),
       });
       const data = await response.json().catch(() => ({})) as { starters?: Array<{ id?: unknown; text?: unknown }> };
       if (!response.ok || !Array.isArray(data.starters)) throw new Error("openers_unavailable");
@@ -325,6 +324,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
         .slice(0, 4);
       if (!prompts.length) throw new Error("openers_empty");
       if (requestId !== openerRequestId.current) return;
+      lastOpenerMessageIdRef.current = latestMessageId;
       setSuggestedOpeners(prompts);
     } catch {
       if (requestId !== openerRequestId.current) return;
@@ -332,7 +332,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     } finally {
       if (requestId === openerRequestId.current) setOpenersLoading(false);
     }
-  }, [match.id]);
+  }, [match.id, locale]);
 
   const chooseSuggestedOpener = useCallback((starter: SuggestedOpener) => {
     setInput(starter.text);
@@ -349,11 +349,16 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
   const toggleOpeners = useCallback(() => {
     const opening = !openersOpen;
     setOpenersOpen(opening);
-    if (opening && suggestedOpeners.length === 0 && !openersLoading) void loadSuggestedOpeners();
+    const latestMessageId = messagesRef.current[messagesRef.current.length - 1]?.id ?? "__empty__";
+    if (opening && (suggestedOpeners.length === 0 || lastOpenerMessageIdRef.current !== latestMessageId) && !openersLoading) {
+      void loadSuggestedOpeners();
+    }
   }, [loadSuggestedOpeners, openersLoading, openersOpen, suggestedOpeners.length]);
 
   useEffect(() => {
     openerRequestId.current += 1;
+    lastOpenerMessageIdRef.current = null;
+    readNotifiedRef.current.clear();
     setSuggestedOpeners([]);
     setOpenersLoading(false);
     setOpenersError(false);
@@ -502,10 +507,14 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
     };
 
     const handleMessagesRead = (payload: unknown) => {
-      const data = payload as { matchId: string; byUid: string; messageIds: string[] };
-      if (data.byUid !== partner.uid || !data.messageIds?.length) return;
+      const data = payload as { matchId?: string; byUid: string; messageIds: string[] };
+      if ((data.matchId && data.matchId !== match.id) || data.byUid !== partner.uid || !data.messageIds?.length) return;
       const readSet = new Set(data.messageIds);
-      setMessages((prev) => prev.map((m) => (readSet.has(m.id) ? { ...m, read: true } : m)));
+      setMessages((prev) => prev.map((m) => (
+        readSet.has(m.id)
+          ? { ...m, read: true, status: m.status === "failed" ? m.status : "delivered" }
+          : m
+      )));
     };
 
     const handleMessageUpdated = async (payload: unknown) => {
@@ -609,27 +618,38 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
 
 
 
-  // Auto read-receipts for incoming messages (the backend persists the
-  // read state for both sides — no database round-trip from the client).
-  // Read receipts are a premium feature: free accounts (or users who turned
-  // them off) still mark messages read locally, but nothing is signalled.
-  useEffect(() => {
-    const partnerUnread = messages.filter((m) => m.senderUid === partner.uid && !m.read && !readNotifiedRef.current.has(m.id));
+  const flushReadReceipts = useCallback(() => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    const partnerUnread = messagesRef.current.filter(
+      (m) => m.senderUid === partner.uid && !m.read && !readNotifiedRef.current.has(m.id)
+    );
     if (partnerUnread.length === 0) return;
     const ids = partnerUnread.map((m) => m.id);
     ids.forEach((id) => readNotifiedRef.current.add(id));
-    let receiptsOn = isPremiumActive(myProfile);
+    let receiptsOn = true;
     try {
       if (localStorage.getItem("meetzo_read_receipts") === "false") receiptsOn = false;
-    } catch { /* storage unavailable — keep plan default */ }
-    if (!receiptsOn) {
-      setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read: true } : m)));
-      return;
+    } catch { /* storage unavailable — keep default on */ }
+    if (receiptsOn) {
+      getChatSocket().sendReadReceipt(match.id, partner.uid, ids);
     }
-    const socket = getChatSocket();
-    socket.sendReadReceipt(match.id, partner.uid, ids);
-    setMessages((prev) => prev.map((m) => (ids.includes(m.id) ? { ...m, read: true } : m)));
-  }, [messages, match.id, partner.uid, myProfile]);
+    const idSet = new Set(ids);
+    setMessages((prev) => prev.map((m) => (idSet.has(m.id) ? { ...m, read: true } : m)));
+  }, [match.id, partner.uid]);
+
+  useEffect(() => {
+    flushReadReceipts();
+  }, [messages, flushReadReceipts]);
+
+  useEffect(() => {
+    const onVisible = () => flushReadReceipts();
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [flushReadReceipts]);
 
   // Core send path: plaintext → backend (persists in the conversation's
   // database + instantly relays to the recipient if online). The
@@ -1561,7 +1581,7 @@ export default function ChatWindow({ match, currentUid, partner, isUnavailable =
                           <div className={`shrink-0 flex items-center gap-1 self-end text-[10px] select-none translate-y-0.5 ${isMine ? "text-primary/70" : "text-gray-400"}`}>
                             {msg.edited && <span className="italic">{t("edited")}</span>}
                             <span>{time}</span>
-                            {isMine && <StatusTicks status={msg.status} read={msg.read} />}
+                            {isMine && <StatusTicks status={msg.status} read={msg.read} lightBg />}
                           </div>
                         </div>
                       )}

@@ -1035,10 +1035,10 @@ export async function handleStoryVideoUpload(c: AppContext): Promise<Response> {
   if (!limited.allowed) return err("Too many story video uploads. Try again later.", 429, origin);
 
   const mime = (c.req.header("content-type") || "").split(";")[0].trim().toLowerCase();
-  const isVideo = mime === "video/mp4" || mime === "video/quicktime";
-  const isPrivateImage = mime === "image/jpeg" || mime === "image/png" || mime === "image/webp" || mime === "image/gif";
+  const isVideo = mime === "video/mp4" || mime === "video/quicktime" || mime === "video/webm" || mime === "video/3gpp";
+  const isPrivateImage = mime === "image/jpeg" || mime === "image/jpg" || mime === "image/png" || mime === "image/webp" || mime === "image/gif";
   if (!isVideo && !isPrivateImage) {
-    return err("Upload an MP4 or QuickTime video, or a JPEG, PNG, WebP, or GIF story image.", 415, origin);
+    return err("Upload an MP4, MOV, or WebM video, or a JPEG, PNG, WebP, or GIF story image.", 415, origin);
   }
   let bytes: Buffer = Buffer.from(await c.req.arrayBuffer());
   if (bytes.length < 12) return err(isVideo ? "The video file is empty or incomplete." : "The image file is empty or incomplete.", 400, origin);
@@ -1047,14 +1047,17 @@ export async function handleStoryVideoUpload(c: AppContext): Promise<Response> {
   let extension: string;
   let contentType: string;
   if (isVideo) {
-    if (bytes.toString("ascii", 4, 8) !== "ftyp") return err("The video file format is not supported.", 415, origin);
-    extension = mime === "video/quicktime" ? "mov" : "mp4";
-    contentType = mime;
+    const isIsoBmff = bytes.toString("ascii", 4, 8) === "ftyp";
+    const isWebm = bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+    if (!isIsoBmff && !isWebm) return err("The video file format is not supported.", 415, origin);
+    extension = isWebm ? "webm" : mime === "video/quicktime" ? "mov" : "mp4";
+    contentType = isWebm ? "video/webm" : mime;
     const edits = parseStoryVideoEdits(c.req.query());
     if (edits === false) return err("Invalid video edits.", 400, origin);
-    if (edits) {
+    if (edits || isWebm) {
       try {
-        bytes = await renderStoryVideo(bytes, edits);
+        const effectiveEdits = edits || { start: 0, end: 60, muted: false, look: "original" as const };
+        bytes = await renderStoryVideo(bytes, effectiveEdits);
         extension = "mp4";
         contentType = "video/mp4";
       } catch {

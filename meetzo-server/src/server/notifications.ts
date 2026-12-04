@@ -534,6 +534,53 @@ async function handleDelete(c: Ctx): Promise<Response> {
   return json(c, { ok: true, unreadCount });
 }
 
+async function handleDeleteBulk(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  if (!(await rate(auth.uid, "delete_bulk", 30))) return fail(c, "Too many requests. Try again shortly.", 429);
+  const body = (await c.req.json().catch(() => ({}))) as { ids?: unknown };
+  const ids = Array.isArray(body.ids)
+    ? [...new Set(body.ids.filter((id): id is string => typeof id === "string" && ID_RE.test(id)))].slice(0, 100)
+    : [];
+  if (ids.length === 0) return fail(c, "Select at least one notification.", 400);
+  const placeholders = ids.map(() => "?").join(",");
+  const result = await getDB()
+    .prepare(`DELETE FROM notifications WHERE uid=? AND id IN (${placeholders})`)
+    .bind(auth.uid, ...ids)
+    .run();
+  const deleted = Number(result.meta?.changes ?? 0);
+  const unreadCount = await unreadNotificationCount(auth.uid);
+  publishUserEvent(auth.uid, "notifications_deleted_bulk", { ids, deleted, unreadCount });
+  return json(c, { ok: true, deleted, unreadCount });
+}
+
+async function handleDeleteAll(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return fail(c, "Unauthorized", 401);
+  if (!(await rate(auth.uid, "delete_all", 20))) return fail(c, "Too many requests. Try again shortly.", 429);
+  const body = (await c.req.json().catch(() => ({}))) as { category?: unknown; archived?: unknown; unread?: unknown };
+  const where = ["uid=?"];
+  const params: unknown[] = [auth.uid];
+  if (isCategory(body.category)) {
+    where.push("category=?");
+    params.push(body.category);
+  }
+  if (body.archived !== true) {
+    where.push("archived_at IS NULL");
+  }
+  if (body.unread === true) {
+    where.push("read_at IS NULL");
+  }
+  const result = await getDB()
+    .prepare(`DELETE FROM notifications WHERE ${where.join(" AND ")}`)
+    .bind(...params)
+    .run();
+  const deleted = Number(result.meta?.changes ?? 0);
+  const unreadCount = await unreadNotificationCount(auth.uid);
+  publishUserEvent(auth.uid, "notifications_deleted_all", { category: isCategory(body.category) ? body.category : null, deleted, unreadCount });
+  return json(c, { ok: true, deleted, unreadCount });
+}
+
 async function handlePreferences(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return fail(c, "Unauthorized", 401);
@@ -892,6 +939,8 @@ export function registerNotificationRoutes(app: any): void {
   app.get("/api/notifications/preferences", handlePreferences);
   app.put("/api/notifications/preferences", handlePreferences);
   app.post("/api/notifications/read-all", handleReadAll);
+  app.post("/api/notifications/delete-selected", handleDeleteBulk);
+  app.post("/api/notifications/delete-all", handleDeleteAll);
   app.post("/api/notifications/:id/read", handleRead);
   app.post("/api/notifications/:id/seen", handleSeen);
   app.post("/api/notifications/:id/archive", handleArchive);

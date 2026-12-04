@@ -1,6 +1,6 @@
 {
   "name": "meetzo-mobile",
-  "version": "2.33.1",
+  "version": "2.33.2",
   "private": true,
   "description": "Meetzo Mobile App (Capacitor 7) - v2.33.0: Activity Log, Data Export, API Health, Rate Limits, Spotlight Analytics",
   "engines": {

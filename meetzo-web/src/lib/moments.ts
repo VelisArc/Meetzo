@@ -285,14 +285,24 @@ async function uploadStoryMedia(file: File, mimeType: string, onProgress?: (perc
 }
 
 export async function uploadMomentVideo(file: File, onProgress?: (percent: number) => void, edits?: StoryVideoEdits): Promise<string> {
-  const mimeType = file.type.toLowerCase().startsWith("video/quicktime") ? "video/quicktime" : "video/mp4";
+  const rawMime = file.type.toLowerCase().split(";")[0];
+  const mimeType = ["video/mp4", "video/quicktime", "video/webm", "video/3gpp"].includes(rawMime)
+    ? rawMime
+    : /\.mov$/i.test(file.name)
+      ? "video/quicktime"
+      : /\.webm$/i.test(file.name)
+        ? "video/webm"
+        : /\.3gp$/i.test(file.name)
+          ? "video/3gpp"
+          : "video/mp4";
   const query = edits ? "?" + new URLSearchParams({ start: String(edits.start), end: String(edits.end), muted: String(edits.muted), look: edits.look, ...(edits.frame ? { crop: JSON.stringify(edits.frame) } : {}) }) : "";
   return uploadStoryMedia(file, mimeType, onProgress, query);
 }
 
 export async function uploadMomentStoryPhoto(file: File, onProgress?: (percent: number) => void, frame?: StoryFrame): Promise<string> {
-  if (frame) file = await cropStoryPhoto(file, frame);
-  const mimeType = file.type.toLowerCase().split(";")[0];
+  file = await cropStoryPhoto(file, frame || { top: 0, right: 0, bottom: 0, left: 0, rotation: 0, size: 0 });
+  let mimeType = file.type.toLowerCase().split(";")[0];
+  if (mimeType === "image/jpg") mimeType = "image/jpeg";
   if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mimeType)) throw new MomentsApiError(415);
   return uploadStoryMedia(file, mimeType, onProgress);
 }
