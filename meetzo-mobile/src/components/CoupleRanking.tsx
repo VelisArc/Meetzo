@@ -8,9 +8,9 @@ import { apiFetch } from "@/lib/database";
 type Period = "week" | "month" | "year";
 type Ranking = { joined: string[]; entries: { rank: number; alias: string; score: number; own: boolean }[] };
 
-export default function CoupleRanking({ spaceId }: { spaceId?: string }) {
+export default function CoupleRanking({ spaceId, initiallyOpen = false }: { spaceId?: string; initiallyOpen?: boolean }) {
   const t = useTranslations("coupleRanking");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [period, setPeriod] = useState<Period>("week");
   const [ranking, setRanking] = useState<Ranking | null>(null);
   const [failed, setFailed] = useState(false);

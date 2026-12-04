@@ -1,5 +1,5 @@
 {
-  "coupleRanking": {"title":"Global couple leaderboard","description":"Both partners must opt in. The score uses days you both message each other after you join. New matches and days with chats outside the couple lower the score. Rankings show anonymous labels and scores.","join":"Opt in to rankings","leave":"Leave rankings","week":"7 days","month":"30 days","year":"365 days","failed":"The leaderboard could not be updated. Try again.","loading":"Loading rankings…","empty":"No eligible couples in this period yet.","you":"Your couple","alias":"Couple {code}"},
+  "coupleRanking": {"shortTitle":"Rankings","title":"Global couple leaderboard","description":"Both partners must opt in. The score uses days you both message each other after you join. New matches and days with chats outside the couple lower the score. Rankings show anonymous labels and scores.","join":"Opt in to rankings","leave":"Leave rankings","week":"7 days","month":"30 days","year":"365 days","failed":"The leaderboard could not be updated. Try again.","loading":"Loading rankings…","empty":"No eligible couples in this period yet.","you":"Your couple","alias":"Couple {code}"},
   "storyEditor": {"video":"Edit video","mute":"Mute original audio","start":"Start ({time}s)","end":"End ({time}s)","original":"Original","warm":"Warm","mono":"Monochrome"},
   "welcome": {
     "navSignIn": "সাইন ইন",
