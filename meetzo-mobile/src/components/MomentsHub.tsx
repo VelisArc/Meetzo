@@ -26,6 +26,8 @@ import {
   Users,
   X,
 } from "lucide-react";
+import StoryFrameControls from "@/components/StoryFrameControls";
+import { defaultStoryFrame, hasStoryFrameEdits, type StoryFrame } from "@/lib/storyFrame";
 import { useRouter } from "@/i18n/navigation";
 import { useHardwareBack } from "@/lib/hardwareBack";
 import { useAuth } from "@/components/AuthProvider";
@@ -35,6 +37,7 @@ import { useAppStore } from "@/lib/store";
 import { isPremiumActive } from "@/lib/plans";
 import {
   createMomentStory,
+  MomentsApiError,
   deleteMomentStory,
   getMomentCloseFriends,
   getMomentStoryMediaBlob,
@@ -159,10 +162,20 @@ export default function MomentsHub() {
   const [stickers, setStickers] = useState<MomentSticker[]>([]);
   const [overlayColor, setOverlayColor] = useState("#ffffff");
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editorTool, setEditorTool] = useState<"text" | "stickers" | "video" | null>(null);
+  const [editorTool, setEditorTool] = useState<"text" | "stickers" | "video" | "frame" | null>(null);
   const [videoEdits, setVideoEdits] = useState<StoryVideoEdits>({ start: 0, end: 0, muted: false, look: "original" });
   const [sourceLength, setSourceLength] = useState(0);
   const previewVideo = useRef<HTMLVideoElement>(null);
+  const [frame, setFrame] = useState<StoryFrame>(defaultStoryFrame);
+  const [sourceRatio, setSourceRatio] = useState(0);
+  const [publishDetail, setPublishDetail] = useState("");
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const editedFrame = hasStoryFrameEdits(frame);
+  const cropWidth = 100 - frame.left - frame.right;
+  const cropHeight = 100 - frame.top - frame.bottom;
+  const cropRatio = (sourceRatio || 1) * cropWidth / cropHeight;
+  const sideways = frame.rotation % 180 !== 0;
+  const outputRatio = sideways ? 1 / cropRatio : cropRatio;
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const postInFlight = useRef(false);
   const selection = useRef(0);
@@ -293,9 +306,19 @@ export default function MomentsHub() {
   const setMediaFile = (file: File | undefined) => {
     if (!file || postInFlight.current) return;
     const selectionId = ++selection.current;
+    setFrame(defaultStoryFrame);
+    setSourceRatio(0);
     setPhotoError(null);
-    const isVideo = file.type.startsWith("video/");
-    if (!isVideo && !file.type.startsWith("image/")) {
+    const fileName = file.name;
+    const types: [RegExp, string][] = [
+      [/\.jpe?g$/i, "image/jpeg"], [/\.png$/i, "image/png"], [/\.webp$/i, "image/webp"],
+      [/\.gif$/i, "image/gif"], [/\.mp4$/i, "video/mp4"], [/\.mov$/i, "video/quicktime"],
+    ];
+    const mime = file.type.toLowerCase() || types.find(([pattern]) => pattern.test(fileName))?.[1];
+    if (mime && !file.type) file = new File([file], file.name, { type: mime, lastModified: file.lastModified });
+    const selected = file;
+    const isVideo = selected.type.toLowerCase().startsWith("video/");
+    if (!isVideo && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type.toLowerCase())) {
       setPhotoError(t("imageRequired"));
       return;
     }
@@ -332,14 +355,14 @@ export default function MomentsHub() {
           if (previous?.startsWith("blob:")) URL.revokeObjectURL(previous);
           return nextUrl;
         });
-        setSelectedFile(file);
+        setSelectedFile(selected);
         setSelectedMediaType("video");
         setEditorOpen(true);
         setDurationSeconds(Math.ceil(seconds));
         const length = Math.floor(seconds * 10) / 10;
         setSourceLength(length);
         setVideoEdits({ start: 0, end: length, muted: false, look: "original" });
-        setEditorTool(null);
+        setEditorTool("frame");
       };
       probe.onerror = () => {
         URL.revokeObjectURL(nextUrl);
@@ -355,14 +378,18 @@ export default function MomentsHub() {
     setSelectedFile(file);
     setSelectedMediaType("image");
     setDurationSeconds(null);
+    setEditorOpen(true);
+    setEditorTool("frame");
   };
 
   const closeComposer = () => {
     selection.current++;
     setEditorOpen(false);
     setEditorTool(null);
+    setFrame(defaultStoryFrame);
     setVideoEdits({ start: 0, end: 0, muted: false, look: "original" });
     setPublishFailed(false);
+    setPublishDetail("");
     if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
     setSelectedFile(null);
@@ -454,8 +481,8 @@ export default function MomentsHub() {
     try {
       const mediaUrl = selectedFile
         ? selectedMediaType === "video"
-          ? await uploadMomentVideo(selectedFile, setUploadProgress, videoEdits.start || videoEdits.end < sourceLength || videoEdits.muted || videoEdits.look !== "original" ? videoEdits : undefined)
-            : await uploadMomentStoryPhoto(selectedFile, setUploadProgress)
+          ? await uploadMomentVideo(selectedFile, setUploadProgress, videoEdits.start || videoEdits.end < sourceLength || videoEdits.muted || videoEdits.look !== "original" || editedFrame ? { ...videoEdits, frame } : undefined)
+            : await uploadMomentStoryPhoto(selectedFile, setUploadProgress, editedFrame ? frame : undefined)
         : previewUrl;
       if (!mediaUrl) throw new Error("upload_failed");
       const cleanOverlays = textOverlays.filter((overlay) => overlay.text.trim());
@@ -475,8 +502,9 @@ export default function MomentsHub() {
       closeComposer();
       await loadStories(undefined, true);
       setNotice({ text: t(wasEditing ? "storyUpdated" : "posted") });
-    } catch {
+    } catch (error) {
       setPublishFailed(true);
+      setPublishDetail(error instanceof MomentsApiError ? error.detail || "" : "");
       setNotice({ text: t(editingStoryId ? "storyUpdateFailed" : "postFailed"), error: true });
     } finally {
       postInFlight.current = false;
@@ -654,11 +682,19 @@ export default function MomentsHub() {
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-5"><div><h2 id="moment-compose-title" className={editorOpen ? "font-bold text-white" : "text-lg font-black text-primary"}>{editorOpen || editingStoryId ? t("editStory") : t("composeTitle")}</h2>{!editorOpen && <p className="mt-0.5 text-xs text-primary-muted">{t("expiresIn48")}</p>}</div><button type="button" onClick={() => editorOpen ? setEditorOpen(false) : closeComposer()} disabled={posting} aria-label={tc("close")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-600 disabled:opacity-50"><X size={18} /></button></div>
           <div inert={posting} className={editorOpen ? "relative flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-4"}>
             <div className={editorOpen ? "relative min-h-0 flex-1 overflow-hidden bg-black" : "relative flex aspect-[.95] w-full max-h-[34dvh] items-center justify-center overflow-hidden rounded-3xl border border-primary/10 bg-gradient-to-br from-rose-50 to-amber-50 text-center"}>
-              {previewUrl && (selectedMediaType === "video" || (editingStoryId && stories.find((story) => story.id === editingStoryId)?.media_type === "video"))
-                ? <video ref={previewVideo} src={previewUrl} autoPlay={!editorOpen} controls={editorOpen} muted={!editorOpen || videoEdits.muted} loop playsInline style={{ filter: videoEdits.look === "mono" ? "grayscale(1)" : videoEdits.look === "warm" ? "sepia(.35) saturate(1.2)" : undefined }} onPlay={(event) => { if (editorOpen && videoEdits.end && (event.currentTarget.currentTime < videoEdits.start || event.currentTarget.currentTime >= videoEdits.end)) event.currentTarget.currentTime = videoEdits.start; }} onTimeUpdate={(event) => { if (editorOpen && videoEdits.end && !event.currentTarget.paused && event.currentTarget.currentTime >= videoEdits.end) event.currentTarget.currentTime = videoEdits.start; }} aria-hidden={!editorOpen} className={editorOpen ? "absolute inset-0 h-full w-full object-contain" : "absolute inset-0 h-full w-full object-cover"} />
-                : previewUrl ? (
+              {previewUrl ? (
+                <div className="absolute inset-0 grid place-items-center overflow-hidden [container-type:size]">
+                  <div className="relative overflow-hidden" style={{ width: "min(100cqw, calc(100cqh * " + outputRatio + "))", aspectRatio: outputRatio }}>
+                    <div className="absolute left-1/2 top-1/2 overflow-hidden" style={{ width: sideways ? cropRatio * 100 + "%" : "100%", height: sideways ? 100 / cropRatio + "%" : "100%", transform: "translate(-50%, -50%) rotate(" + frame.rotation + "deg)" }}>
+                      <div className="absolute" style={{ width: 10000 / cropWidth + "%", height: 10000 / cropHeight + "%", left: -100 * frame.left / cropWidth + "%", top: -100 * frame.top / cropHeight + "%" }}>
+                        {selectedMediaType === "video" ? <video ref={previewVideo} onLoadedMetadata={(event) => setSourceRatio(event.currentTarget.videoWidth / event.currentTarget.videoHeight)} src={previewUrl} autoPlay={!editorOpen} controls={false} muted={!editorOpen || videoEdits.muted} loop playsInline style={{ filter: videoEdits.look === "mono" ? "grayscale(1)" : videoEdits.look === "warm" ? "sepia(.35) saturate(1.2)" : undefined }} onPause={() => setPreviewPlaying(false)} onPlay={(event) => { setPreviewPlaying(true); if (editorOpen && videoEdits.end && (event.currentTarget.currentTime < videoEdits.start || event.currentTarget.currentTime >= videoEdits.end)) event.currentTarget.currentTime = videoEdits.start; }} onTimeUpdate={(event) => { if (editorOpen && videoEdits.end && !event.currentTarget.paused && event.currentTarget.currentTime >= videoEdits.end) event.currentTarget.currentTime = videoEdits.start; }} aria-hidden={!editorOpen} className="absolute inset-0 h-full w-full object-contain" /> : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={previewUrl} alt={t("selectedPhoto")} className="absolute inset-0 h-full w-full object-cover" />
+                  <img src={previewUrl} alt={t("selectedPhoto")} onLoad={(event) => setSourceRatio(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight)} className="absolute inset-0 h-full w-full object-contain" />
+              )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               ) : <span className="flex flex-col items-center gap-2 p-6 text-primary-muted"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-white text-rose-500 shadow-sm"><ImagePlus size={25} /></span><span className="text-sm font-bold text-primary">{t("choosePhoto")}</span><span className="text-xs">{t("storyMediaHint")}</span></span>}
               {previewUrl && <span inert={!editorOpen || posting} className="pointer-events-none absolute inset-0">
                 {textOverlays.map((overlay, index) => overlay.text.trim() && <span key={"preview-text-" + index} onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) return; const bounds = event.currentTarget.parentElement?.getBoundingClientRect(); if (!bounds?.width || !bounds.height) return; const x = Math.max(4, Math.min(96, ((event.clientX - bounds.left) / bounds.width) * 100)); const y = Math.max(6, Math.min(94, ((event.clientY - bounds.top) / bounds.height) * 100)); setTextOverlays((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, x, y } : item)); }} onPointerUp={(event) => { event.preventDefault(); event.stopPropagation(); if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }} onClick={(event) => { event.preventDefault(); event.stopPropagation(); }} className="pointer-events-auto absolute max-w-[88%] touch-none -translate-x-1/2 -translate-y-1/2 cursor-move whitespace-pre-wrap text-center text-lg font-black drop-shadow-[0_2px_5px_rgba(0,0,0,0.8)]" style={{ left: overlay.x + "%", top: overlay.y + "%", color: overlay.color }}>{overlay.text}</span>)}
@@ -674,10 +710,18 @@ export default function MomentsHub() {
             {!editorOpen && <label className="block text-xs font-bold text-primary">{t("captionLabel")}<textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={240} rows={2} placeholder={t("captionPlaceholder")} className="mt-1.5 w-full resize-none rounded-2xl border border-primary/10 bg-gray-50 px-3.5 py-3 text-sm font-normal outline-none focus:border-primary/40" /><span className="mt-1 block text-right text-[10px] font-medium text-primary-muted">{caption.length}/240</span></label>}
             {editorOpen && <div className="shrink-0 bg-[#151222] px-4 py-3">
               <div className="flex flex-wrap gap-2">
+                {selectedFile && <button type="button" aria-pressed={editorTool === "frame"} onClick={() => setEditorTool(editorTool === "frame" ? null : "frame")} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold text-white aria-pressed:bg-fuchsia-800">{editor("frame")}</button>}
+                {selectedMediaType === "video" && <button type="button" onClick={() => {
+                  const video = previewVideo.current;
+                  if (!video) return;
+                  if (video.paused) void video.play().catch(() => {});
+                  else video.pause();
+                }} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold text-white">{editor(previewPlaying ? "pausePreview" : "playPreview")}</button>}
                 {selectedFile && selectedMediaType === "video" && <button type="button" aria-pressed={editorTool === "video"} onClick={() => setEditorTool(editorTool === "video" ? null : "video")} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold aria-pressed:bg-fuchsia-800">{editor("video")}</button>}
                 <button type="button" aria-pressed={editorTool === "text"} onClick={() => setEditorTool(editorTool === "text" ? null : "text")} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold aria-pressed:bg-fuchsia-800">{t("textOverlaysLabel")}</button>
                 <button type="button" aria-pressed={editorTool === "stickers"} onClick={() => setEditorTool(editorTool === "stickers" ? null : "stickers")} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold aria-pressed:bg-fuchsia-800">{t("stickersLabel")}</button>
               </div>
+              {editorTool === "frame" && <StoryFrameControls frame={frame} source={sourceRatio} onChange={setFrame} />}
               {editorTool === "video" && <div className="mt-3 max-h-[31dvh] space-y-2 overflow-y-auto rounded-2xl bg-white p-3 text-primary">
                 <label className="block text-xs font-semibold">{editor("start", { time: videoEdits.start.toFixed(1) })}<input className="block w-full accent-fuchsia-700" type="range" min={0} max={Math.max(0, videoEdits.end - 3)} step={0.1} value={videoEdits.start} onChange={(event) => { const start = Number(event.target.value); setVideoEdits((edits) => ({ ...edits, start })); if (previewVideo.current) previewVideo.current.currentTime = start; }} /></label>
                 <label className="block text-xs font-semibold">{editor("end", { time: videoEdits.end.toFixed(1) })}<input className="block w-full accent-fuchsia-700" type="range" min={videoEdits.start + 3} max={sourceLength} step={0.1} value={videoEdits.end} onChange={(event) => setVideoEdits((edits) => ({ ...edits, end: Number(event.target.value) }))} /></label>
@@ -713,7 +757,7 @@ export default function MomentsHub() {
                 <span>{uploadProgress}%</span>
               </div>
             )}
-            {publishFailed && <p role="alert" className="mb-3 text-sm text-rose-700">{t(editingStoryId ? "storyUpdateFailed" : "postFailed")}</p>}
+            {publishFailed && <p role="alert" className="mb-3 text-sm text-rose-700">{publishDetail || t(editingStoryId ? "storyUpdateFailed" : "postFailed")}</p>}
             {editorOpen ? <button type="button" onClick={() => setEditorOpen(false)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 px-4 text-sm font-bold text-white"><Check size={17} />{tc("continue")}</button> : <button type="button" disabled={((!selectedFile && !(editingStoryId && previewUrl)) || posting || (visibility === "close_friends" && closeFriendUids.length === 0))} onClick={() => void postStory()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/15 disabled:cursor-not-allowed disabled:opacity-50">{posting ? <><LoaderCircle size={17} className="animate-spin" />{t("savingStory")}</> : editingStoryId ? <><Check size={17} />{t("saveStoryChanges")}</> : <><Plus size={17} />{t("postStory")}</>}</button>}
           </div>
         </section>

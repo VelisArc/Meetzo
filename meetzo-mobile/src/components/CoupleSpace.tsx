@@ -1,6 +1,6 @@
 "use client";
 
-import CoupleRanking from "@/components/CoupleRanking";
+import { Link } from "@/i18n/navigation";
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -79,9 +79,9 @@ async function optionalRequest<T>(path: string, fallback: T): Promise<T> {
 const today = () => new Date().toISOString().slice(0, 10);
 const themeGradient: Record<string, string> = {
   rose: "from-[#652348] via-[#66336f] to-[#3b3277]",
-  sunset: "from-orange-500 via-amber-500 to-rose-500",
-  ocean: "from-sky-500 via-cyan-500 to-blue-600",
-  forest: "from-emerald-500 via-green-500 to-teal-600",
+  sunset: "from-[#853c24] via-[#813333] to-[#78244c]",
+  ocean: "from-[#075275] via-[#135575] to-[#2e397b]",
+  forest: "from-[#115541] via-[#1d573a] to-[#234a63]",
   midnight: "from-indigo-600 via-violet-600 to-slate-800",
   lavender: "from-[#4e338c] via-[#623a98] to-[#762765]",
 };
@@ -90,6 +90,7 @@ export default function CoupleSpace() {
   const t = useTranslations("couple");
   const tc = useTranslations("common");
   const ranking = useTranslations("coupleRanking");
+  const chat = useTranslations("chat");
   const [confirmation, setConfirmation] = useState<{
     title: string;
     label: string;
@@ -104,7 +105,7 @@ export default function CoupleSpace() {
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [timeline, setTimeline] = useState<Activity[]>([]);
-  const [tab, setTab] = useState<"home" | "memories" | "milestones" | "goals" | "timeline" | "ranking">("home");
+  const [tab, setTab] = useState<"home" | "memories" | "milestones" | "goals" | "timeline">("home");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const detailRequestId = useRef(0);
@@ -484,7 +485,7 @@ export default function CoupleSpace() {
       <div className="min-h-0 min-w-0 w-full max-w-full overflow-x-hidden flex-1 overflow-y-auto bg-surface">
         <div className="w-full max-w-3xl mx-auto px-3.5 sm:px-6 py-16 text-center min-w-0">
           <Heart size={30} className="mx-auto text-rose-400" />
-          <p className="mt-3 text-sm text-primary-muted">{tc("error")}</p>
+          <p className="mt-3 text-sm text-slate-700">{tc("error")}</p>
           <button onClick={() => void loadSpaces()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white">
             <RefreshCw size={14} /> {tc("retry")}
           </button>
@@ -510,7 +511,7 @@ export default function CoupleSpace() {
             <h1 className="flex items-center gap-2 text-2xl font-black tracking-tight text-[#211732] sm:text-3xl">
               <Heart size={24} className="text-rose-500" /> {t("title")}
             </h1>
-            <p className="text-sm text-primary-muted mt-1">{t("subtitle")}</p>
+            <p className="text-sm text-slate-700 mt-1">{t("subtitle")}</p>
           </div>
           <button
             onClick={() => { setCreateOpen((open) => !open); setNotice(""); }}
@@ -525,11 +526,11 @@ export default function CoupleSpace() {
         {createOpen && (
           <div className="mb-4 rounded-2xl border border-rose-100 bg-white p-4 shadow-sm">
             <h2 className="text-sm font-semibold text-primary">{t("createTitle")}</h2>
-            <p className="mt-1 text-xs text-primary-muted">{t("createBody")}</p>
+            <p className="mt-1 text-xs text-slate-700">{t("createBody")}</p>
             {eligibleLoading ? (
-              <div className="mt-4 flex items-center gap-2 text-xs text-primary-muted"><Loader2 size={14} className="animate-spin" /> {tc("loading")}</div>
+              <div className="mt-4 flex items-center gap-2 text-xs text-slate-700"><Loader2 size={14} className="animate-spin" /> {tc("loading")}</div>
             ) : eligible.length === 0 ? (
-              <p className="mt-4 rounded-xl bg-surface px-3 py-3 text-xs text-primary-muted">{t("chooseMatch")}</p>
+              <p className="mt-4 rounded-xl bg-surface px-3 py-3 text-xs text-slate-700">{t("chooseMatch")}</p>
             ) : (
               <div className="mt-3 space-y-2">
                 {eligible.map((match) => (
@@ -545,12 +546,12 @@ export default function CoupleSpace() {
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-primary">{match.partner.name}</p>
-                      <p className="truncate text-[11px] text-primary-muted">{match.partner.city || dateLabel(match.createdAt)}</p>
+                      <p className="truncate text-[11px] text-slate-700">{match.partner.city || dateLabel(match.createdAt)}</p>
                     </div>
                     <button
                       onClick={() => void createSpace(match.matchId)}
                       disabled={busy === "create"}
-                      className="inline-flex items-center gap-1 rounded-lg bg-rose-500 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-700 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
                     >
                       {busy === "create" ? <Loader2 size={12} className="animate-spin" /> : <ArrowRight size={12} />}
                       {t("createButton")}
@@ -566,11 +567,11 @@ export default function CoupleSpace() {
           <div className="space-y-4"><div className="rounded-[28px] border border-violet-100 bg-white px-6 py-12 text-center shadow-sm">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-50 text-rose-500"><Heart size={24} /></div>
             <h2 className="mt-4 text-base font-semibold text-primary">{t("emptyTitle")}</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-primary-muted">{t("emptyBody")}</p>
-            <button onClick={() => setCreateOpen(true)} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white">
+            <p className="mx-auto mt-2 max-w-md text-sm text-slate-700">{t("emptyBody")}</p>
+            <button onClick={() => setCreateOpen(true)} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-semibold text-white">
               <Plus size={16} /> {t("createButton")}
             </button>
-          </div><CoupleRanking /></div>
+          </div><Link href="/couple/rankings" className="flex min-h-11 items-center gap-2 rounded-2xl border border-violet-200 bg-white px-4 font-bold text-violet-950"><Trophy size={18} />{ranking("title")}</Link></div>
         ) : (
           <>
             {spaces.length > 1 && (
@@ -580,7 +581,7 @@ export default function CoupleSpace() {
                     key={space.id}
                     onClick={() => { setSelectedId(space.id); setTab("home"); setSettingsOpen(false); setCalendarOpen(false); }}
                     aria-pressed={space.id === selectedId}
-                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${space.id === selectedId ? "border-rose-500 bg-rose-500 text-white" : "border-primary/15 bg-white text-primary-muted"}`}
+                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${space.id === selectedId ? "border-rose-700 bg-rose-700 text-white" : "border-primary/15 bg-white text-slate-700"}`}
                   >
                     {space.partner?.name || t("title")}
                   </button>
@@ -600,20 +601,21 @@ export default function CoupleSpace() {
                         alt=""
                         width={56}
                         height={56}
-                        className="h-14 w-14 rounded-full border-2 border-white/60 object-cover"
+                        className="h-14 w-14 shrink-0 rounded-full border-2 border-white/70 object-cover"
                         fallbackText={selectedSpace.partner?.name || "Meetzo"}
                         fallbackClassName="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white/60 bg-white/20 text-sm font-bold"
                       />
                       <div className="min-w-0">
                         <h2 className="break-words text-xl font-black tracking-tight">{selectedSpace.title || selectedSpace.partner?.name || t("title")}</h2>
-                        {selectedSpace.title && selectedSpace.partner?.name && <p className="mt-1 truncate text-sm text-white/85">{selectedSpace.partner.name}</p>}
+                        {selectedSpace.title && selectedSpace.partner?.name && <p className="mt-1 truncate text-sm text-violet-50">{selectedSpace.partner.name}</p>}
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full bg-black/25 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">{statusLabel(selectedSpace.status)}</span>
+                    <span className="shrink-0 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">{statusLabel(selectedSpace.status)}</span>
                   </div>
                   <div className="relative mt-5 flex flex-wrap gap-x-5 gap-y-2 border-t border-white/25 pt-4 text-xs">
                     <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} /> {selectedSpace.stats.daysTogether} {t("daysTogether")}</span>
                     <span className="inline-flex items-center gap-1.5"><Sparkles size={14} /> {selectedSpace.stats.weeklyStreak} {t("weeklyStreak")}</span>
+                    {selectedSpace.status === "active" && <Link href={"/chat?match=" + encodeURIComponent(selectedSpace.matchId)} className="inline-flex min-h-8 items-center rounded-xl bg-white px-3 text-xs font-bold text-violet-950"><ArrowRight size={14} className="mr-1.5" />{chat("title")}</Link>}
                   </div>
                 </div>
 
@@ -624,7 +626,6 @@ export default function CoupleSpace() {
                     ["milestones", Flag],
                     ["goals", Target],
                     ["timeline", Clock],
-                    ["ranking", Trophy],
                   ] as const).map(([id, Icon]) => (
                     <button
                       key={id}
@@ -632,9 +633,10 @@ export default function CoupleSpace() {
                       onClick={() => { setTab(id); setSettingsOpen(false); setCalendarOpen(false); }}
                       className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center text-[11px] font-bold sm:text-xs ${tab === id ? "bg-[#5338a9] text-white" : "text-slate-700 hover:bg-violet-50"}`}
                     >
-                      <Icon size={17} aria-hidden="true" /> {id === "ranking" ? ranking("shortTitle") : t(id)}
+                      <Icon size={17} aria-hidden="true" /> {t(id)}
                     </button>
                   ))}
+                  <Link href="/couple/rankings" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[11px] font-bold text-violet-950 hover:bg-violet-50 sm:text-xs"><Trophy size={17} />{ranking("shortTitle")}</Link>
                 </nav>
 
                 {selectedSpace.status === "pending" && (
@@ -688,32 +690,32 @@ export default function CoupleSpace() {
                 </div>}
 
                 {selectedSpace.status !== "active" && selectedSpace.status !== "pending" && (
-                  <p className="mt-2 rounded-xl bg-primary/5 px-3 py-2 text-[11px] font-medium text-primary-muted">{t("readOnly")}</p>
+                  <p className="mt-2 rounded-xl bg-primary/5 px-3 py-2 text-[11px] font-medium text-slate-700">{t("readOnly")}</p>
                 )}
 
                 {settingsOpen && selectedSpace.status !== "ended" && (
                   <div className="mt-3 rounded-2xl border border-primary/10 bg-white p-4">
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="block text-xs font-medium text-primary-muted">
+                      <label className="block text-xs font-medium text-slate-700">
                         {t("spaceTitle")}
                         <input value={spaceTitle} onChange={(event) => setSpaceTitle(event.target.value)} maxLength={120} className="mt-1 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
                       </label>
-                      <label className="block text-xs font-medium text-primary-muted">
+                      <label className="block text-xs font-medium text-slate-700">
                         {t("spaceTheme")}
                         <select value={spaceTheme} onChange={(event) => setSpaceTheme(event.target.value)} className="mt-1 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400">
                           {["rose", "sunset", "ocean", "forest", "midnight", "lavender"].map((theme) => <option key={theme} value={theme}>{themeLabel(theme)}</option>)}
                         </select>
                       </label>
-                      <label className="block text-xs font-medium text-primary-muted sm:col-span-2">
+                      <label className="block text-xs font-medium text-slate-700 sm:col-span-2">
                         {t("anniversary")}
                         <input type="date" value={anniversaryOn} onChange={(event) => setAnniversaryOn(event.target.value)} className="mt-1 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
                       </label>
                     </div>
                     <div className="mt-3 flex gap-2">
-                      <button onClick={() => void saveSettings()} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                      <button onClick={() => void saveSettings()} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
                         {busy === "settings" ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {tc("save")}
                       </button>
-                      <button onClick={() => setSettingsOpen(false)} className="rounded-xl border border-primary/15 px-3 py-2 text-xs font-semibold text-primary-muted">{tc("cancel")}</button>
+                      <button onClick={() => setSettingsOpen(false)} className="rounded-xl border border-primary/15 px-3 py-2 text-xs font-semibold text-slate-700">{tc("cancel")}</button>
                     </div>
                   </div>
                 )}
@@ -721,7 +723,7 @@ export default function CoupleSpace() {
                 {calendarOpen && (
                   <div className="mt-3 rounded-2xl border border-primary/10 bg-white p-4">
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><CalendarDays size={15} className="text-rose-500" /> {t("calendarTitle")}</h3>
-                    <p className="mt-1 text-xs text-primary-muted">{t("calendarBody")}</p>
+                    <p className="mt-1 text-xs text-slate-700">{t("calendarBody")}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button onClick={() => void toggleCalendar()} disabled={Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
                         {busy === "calendar" ? <Loader2 size={13} className="animate-spin" /> : <Link2 size={13} />}
@@ -733,12 +735,11 @@ export default function CoupleSpace() {
                         </button>
                       )}
                     </div>
-                    {calendarFeedUrl && <p className="mt-2 break-all rounded-xl bg-surface px-3 py-2 text-[11px] text-primary-muted">{calendarFeedUrl}</p>}
+                    {calendarFeedUrl && <p className="mt-2 break-all rounded-xl bg-surface px-3 py-2 text-[11px] text-slate-700">{calendarFeedUrl}</p>}
                   </div>
                 )}
 
-                {tab === "ranking" && <CoupleRanking initiallyOpen spaceId={selectedSpace.status === "active" ? selectedSpace.id : undefined} />}
-                {tab !== "home" && tab !== "ranking" && <h2 className="mt-5 text-xl font-black tracking-tight text-[#211732]">{t(tab)}</h2>}
+                {tab !== "home" && <h2 className="mt-5 text-xl font-black tracking-tight text-[#211732]">{t(tab)}</h2>}
 
                 {tab === "home" && detail && (
                   <div className="mt-3 space-y-3">
@@ -767,18 +768,18 @@ export default function CoupleSpace() {
                             />
                           )}
                           {!detail.prompt.myAnswer && (
-                            <button onClick={() => void savePrompt()} disabled={Boolean(busy) || !promptDraft.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                            <button onClick={() => void savePrompt()} disabled={Boolean(busy) || !promptDraft.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
                               {busy === "prompt" ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} {tc("save")}
                             </button>
                           )}
                           <div className="mt-2">
                             {detail.prompt.partnerAnswer ? (
                               <div className="rounded-xl bg-primary/5 px-3 py-2.5">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-primary-muted">{t("promptPartner")}</p>
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-700">{t("promptPartner")}</p>
                                 <p className="mt-1 text-sm text-primary">{detail.prompt.partnerAnswer}</p>
                               </div>
                             ) : (
-                              <p className="text-[11px] text-primary-muted">{detail.prompt.partnerAnswered ? t("promptReveal") : t("promptWaiting")}</p>
+                              <p className="text-[11px] text-slate-700">{detail.prompt.partnerAnswered ? t("promptReveal") : t("promptWaiting")}</p>
                             )}
                           </div>
                         </div>
@@ -787,7 +788,7 @@ export default function CoupleSpace() {
 
                     <div className="rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                       <h3 className="flex items-center gap-2 text-sm font-semibold text-primary"><CheckCircle2 size={15} className="text-rose-500" /> {t("checkinTitle")}</h3>
-                      <p className="mt-1 text-xs text-primary-muted">{t("checkinBody")}</p>
+                      <p className="mt-1 text-xs text-slate-700">{t("checkinBody")}</p>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {["great", "good", "okay", "low", "hard"].map((mood) => {
                           const emoji: Record<string, string> = { great: "😄", good: "🙂", okay: "😐", low: "😔", hard: "😞" };
@@ -797,13 +798,13 @@ export default function CoupleSpace() {
                         })}
                       </div>
                       <div className="mt-3 flex items-center gap-2">
-                        <span className="text-[11px] font-medium text-primary-muted">{t("checkinScore")}</span>
+                        <span className="text-[11px] font-medium text-slate-700">{t("checkinScore")}</span>
                         {[1, 2, 3, 4, 5].map((score) => (
                           <button key={score} onClick={() => setCheckinScore(score)} className={`h-7 w-7 rounded-full text-[11px] font-bold ${checkinScore === score ? "bg-rose-500 text-white" : "bg-rose-50 text-rose-600"}`}>{score}</button>
                         ))}
                       </div>
                       <textarea value={checkinNote} onChange={(event) => setCheckinNote(event.target.value)} maxLength={2000} rows={2} placeholder={t("checkinNote")} className="mt-3 w-full rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
-                      <button onClick={() => void saveCheckin()} disabled={Boolean(busy)} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                      <button onClick={() => void saveCheckin()} disabled={Boolean(busy)} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
                         {busy === "checkin" ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {tc("submit")}
                       </button>
                       {detail.checkin.mine && <p className="mt-2 text-[11px] font-medium text-emerald-600">{tc("done")}</p>}
@@ -813,7 +814,7 @@ export default function CoupleSpace() {
                     <div className="rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                       <h3 className="text-sm font-semibold text-primary">{t("upcomingTitle")}</h3>
                       {detail.upcoming.length === 0 ? (
-                        <p className="mt-2 text-xs text-primary-muted">{t("upcomingEmpty")}</p>
+                        <p className="mt-2 text-xs text-slate-700">{t("upcomingEmpty")}</p>
                       ) : (
                         <div className="mt-2 space-y-2">
                           {detail.upcoming.map((item) => (
@@ -823,9 +824,9 @@ export default function CoupleSpace() {
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-semibold text-primary">{item.type === "anniversary" ? t("anniversary") : item.title}</p>
-                                <p className="text-[10px] text-primary-muted">{dateLabel(item.date)}</p>
+                                <p className="text-[10px] text-slate-700">{dateLabel(item.date)}</p>
                               </div>
-                              {item.recurring && <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-primary-muted">{t("repeatYearly")}</span>}
+                              {item.recurring && <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-slate-700">{t("repeatYearly")}</span>}
                             </div>
                           ))}
                         </div>
@@ -836,7 +837,7 @@ export default function CoupleSpace() {
 
                 {tab === "memories" && (
                   <div className="mt-3 space-y-3">
-                    <button onClick={() => setMemoryOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addMemory")}</button>
+                    <button onClick={() => setMemoryOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addMemory")}</button>
                     {memoryOpen && (
                       <div className="rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                         <div className="grid gap-3 sm:grid-cols-2">
@@ -845,19 +846,19 @@ export default function CoupleSpace() {
                           <input value={memoryForm.place} onChange={(event) => setMemoryForm({ ...memoryForm, place: event.target.value })} maxLength={160} placeholder={t("memoryPlace")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400 sm:col-span-2" />
                           <textarea value={memoryForm.body} onChange={(event) => setMemoryForm({ ...memoryForm, body: event.target.value })} maxLength={4000} rows={3} placeholder={t("memoryStory")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400 sm:col-span-2" />
                         </div>
-                        <button onClick={() => void addMemory()} disabled={Boolean(busy) || !memoryForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                        <button onClick={() => void addMemory()} disabled={Boolean(busy) || !memoryForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
                           {busy === "memory" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tc("save")}
                         </button>
                       </div>
                     )}
-                    {memories.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-primary-muted">{t("noMemories")}</p> : memories.map((memory) => (
+                    {memories.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-slate-700">{t("noMemories")}</p> : memories.map((memory) => (
                       <div key={memory.id} className="rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <h3 className="text-sm font-semibold text-primary">{memory.title}</h3>
-                            <p className="mt-0.5 text-[11px] text-primary-muted">{dateLabel(memory.memoryOn)}{memory.place ? ` · ${memory.place}` : ""}</p>
+                            <p className="mt-0.5 text-[11px] text-slate-700">{dateLabel(memory.memoryOn)}{memory.place ? ` · ${memory.place}` : ""}</p>
                           </div>
-                          <button onClick={() => void removeEntity("memories", memory.id)} className="rounded-lg p-1.5 text-primary-muted hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
+                          <button onClick={() => void removeEntity("memories", memory.id)} className="rounded-lg p-1.5 text-slate-700 hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
                         </div>
                         {memory.body && <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-primary">{memory.body}</p>}
                         {memory.tags.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{memory.tags.map((tag) => <span key={tag} className="rounded-full bg-rose-50 px-2 py-0.5 text-[9px] font-semibold text-rose-600">{tag}</span>)}</div>}
@@ -868,32 +869,32 @@ export default function CoupleSpace() {
 
                 {tab === "milestones" && (
                   <div className="mt-3 space-y-3">
-                    <button onClick={() => setMilestoneOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addMilestone")}</button>
+                    <button onClick={() => setMilestoneOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addMilestone")}</button>
                     {milestoneOpen && (
                       <div className="rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                         <div className="grid gap-3 sm:grid-cols-2">
                           <input value={milestoneForm.title} onChange={(event) => setMilestoneForm({ ...milestoneForm, title: event.target.value })} maxLength={120} placeholder={t("milestoneTitle")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
                           <input type="date" value={milestoneForm.happenedOn} onChange={(event) => setMilestoneForm({ ...milestoneForm, happenedOn: event.target.value })} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
                           <textarea value={milestoneForm.description} onChange={(event) => setMilestoneForm({ ...milestoneForm, description: event.target.value })} maxLength={2000} rows={2} placeholder={t("milestoneDescription")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400 sm:col-span-2" />
-                          <label className="flex items-center gap-2 text-xs font-medium text-primary-muted sm:col-span-2">
+                          <label className="flex items-center gap-2 text-xs font-medium text-slate-700 sm:col-span-2">
                             <input type="checkbox" checked={milestoneForm.repeatYearly} onChange={(event) => setMilestoneForm({ ...milestoneForm, repeatYearly: event.target.checked })} className="h-4 w-4 rounded border-primary/20 text-rose-500" />
                             {t("repeatYearly")}
                           </label>
                         </div>
-                        <button onClick={() => void addMilestone()} disabled={Boolean(busy) || !milestoneForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                        <button onClick={() => void addMilestone()} disabled={Boolean(busy) || !milestoneForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
                           {busy === "milestone" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tc("save")}
                         </button>
                       </div>
                     )}
-                    {milestones.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-primary-muted">{t("noMilestones")}</p> : milestones.map((milestone) => (
+                    {milestones.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-slate-700">{t("noMilestones")}</p> : milestones.map((milestone) => (
                       <div key={milestone.id} className="flex items-start gap-3 rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500"><Flag size={16} /></div>
                         <div className="min-w-0 flex-1">
                           <h3 className="text-sm font-semibold text-primary">{milestone.title}</h3>
-                          <p className="mt-0.5 text-[11px] text-primary-muted">{dateLabel(milestone.happenedOn)}{milestone.recurrence !== "none" ? ` · ${t("repeatYearly")}` : ""}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-700">{dateLabel(milestone.happenedOn)}{milestone.recurrence !== "none" ? ` · ${t("repeatYearly")}` : ""}</p>
                           {milestone.description && <p className="mt-1 text-xs text-primary">{milestone.description}</p>}
                         </div>
-                        <button onClick={() => void removeEntity("milestones", milestone.id)} className="rounded-lg p-1.5 text-primary-muted hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
+                        <button onClick={() => void removeEntity("milestones", milestone.id)} className="rounded-lg p-1.5 text-slate-700 hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
                       </div>
                     ))}
                   </div>
@@ -901,34 +902,34 @@ export default function CoupleSpace() {
 
                 {tab === "goals" && (
                   <div className="mt-3 space-y-3">
-                    <button onClick={() => setGoalOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addGoal")}</button>
+                    <button onClick={() => setGoalOpen((open) => !open)} className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white"><Plus size={13} /> {t("addGoal")}</button>
                     {goalOpen && (
                       <div className="rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                         <div className="grid gap-3 sm:grid-cols-2">
                           <input value={goalForm.title} onChange={(event) => setGoalForm({ ...goalForm, title: event.target.value })} maxLength={120} placeholder={t("goalTitle")} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
                           <input type="date" value={goalForm.targetOn} onChange={(event) => setGoalForm({ ...goalForm, targetOn: event.target.value })} className="rounded-xl border border-primary/15 px-3 py-2 text-sm text-primary outline-none focus:border-rose-400" />
                         </div>
-                        <button onClick={() => void addGoal()} disabled={Boolean(busy) || !goalForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                        <button onClick={() => void addGoal()} disabled={Boolean(busy) || !goalForm.title.trim()} className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
                           {busy === "goal" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tc("save")}
                         </button>
                       </div>
                     )}
-                    {goals.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-primary-muted">{t("noGoals")}</p> : goals.map((goal) => (
+                    {goals.length === 0 ? <p className="rounded-2xl bg-white px-4 py-8 text-center text-xs text-slate-700">{t("noGoals")}</p> : goals.map((goal) => (
                       <div key={goal.id} className="rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h3 className={`text-sm font-semibold ${goal.status === "done" ? "text-primary-muted line-through" : "text-primary"}`}>{goal.title}</h3>
-                            <p className="mt-0.5 text-[11px] text-primary-muted">{goal.targetOn ? dateLabel(goal.targetOn) : goalStatusLabel(goal.status)}</p>
+                            <h3 className={`text-sm font-semibold ${goal.status === "done" ? "text-slate-700 line-through" : "text-primary"}`}>{goal.title}</h3>
+                            <p className="mt-0.5 text-[11px] text-slate-700">{goal.targetOn ? dateLabel(goal.targetOn) : goalStatusLabel(goal.status)}</p>
                           </div>
                           <div className="flex items-center gap-1">
                             {goal.status !== "done" && (
                               <button onClick={() => void updateGoal(goal, "done")} className="rounded-lg bg-emerald-50 p-1.5 text-emerald-600" aria-label={tc("done")}><Check size={14} /></button>
                             )}
-                            <button onClick={() => void removeEntity("goals", goal.id)} className="rounded-lg p-1.5 text-primary-muted hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
+                            <button onClick={() => void removeEntity("goals", goal.id)} className="rounded-lg p-1.5 text-slate-700 hover:bg-rose-50 hover:text-rose-600" aria-label={tc("delete")}><Trash2 size={14} /></button>
                           </div>
                         </div>
                         <div className="mt-2 flex items-center gap-2">
-                          <select value={goal.status} onChange={(event) => void updateGoal(goal, event.target.value)} className="rounded-lg border border-primary/15 bg-white px-2 py-1 text-[11px] font-medium text-primary-muted">
+                          <select value={goal.status} onChange={(event) => void updateGoal(goal, event.target.value)} className="rounded-lg border border-primary/15 bg-white px-2 py-1 text-[11px] font-medium text-slate-700">
                             {["idea", "planned", "in_progress", "done", "dropped"].map((status) => <option key={status} value={status}>{goalStatusLabel(status)}</option>)}
                           </select>
                           <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${goal.status === "done" ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"}`}>{goalStatusLabel(goal.status)}</span>
@@ -941,7 +942,7 @@ export default function CoupleSpace() {
                 {tab === "timeline" && (
                   <div className="mt-3 rounded-[22px] border border-violet-100 bg-white p-4 shadow-sm sm:p-5">
                     {timeline.length === 0 ? (
-                      <p className="py-6 text-center text-xs text-primary-muted">{t("timelineEmpty")}</p>
+                      <p className="py-6 text-center text-xs text-slate-700">{t("timelineEmpty")}</p>
                     ) : (
                       <div className="space-y-3">
                         {timeline.map((item) => (
@@ -951,9 +952,9 @@ export default function CoupleSpace() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="text-xs font-semibold text-primary">{item.actor?.name || t("title")}</p>
-                              <p className="text-[11px] text-primary-muted">{activityLabel(item)}</p>
+                              <p className="text-[11px] text-slate-700">{activityLabel(item)}</p>
                             </div>
-                            <span className="shrink-0 text-[10px] text-primary-muted">{timeLabel(item.createdAt)}</span>
+                            <span className="shrink-0 text-[10px] text-slate-700">{timeLabel(item.createdAt)}</span>
                           </div>
                         ))}
                       </div>

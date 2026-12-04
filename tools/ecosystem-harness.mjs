@@ -240,6 +240,48 @@ function stopServer() {
   const a = accessToken("user-a", "a@example.com");
   const b = accessToken("user-b", "b@example.com");
   const c = accessToken("user-c", "c@example.com");
+  // Authenticated story upload and ranking privacy use the real API and migrations.
+  const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF6kAAAAASUVORK5CYII=", "base64");
+  const upload = await fetch(BASE + "/api/story-media", {
+    method: "POST", headers: { Authorization: "Bearer " + a, "Content-Type": "image/png" }, body: photo,
+  });
+  const uploaded = await upload.json();
+  check("authenticated story photo uploads to private media", upload.status === 201 && typeof uploaded.url === "string", String(upload.status));
+  const story = await api("POST", "/api/stories", { token: a, body: { mediaUrl: uploaded.url, mediaType: "image", visibility: "matches", caption: "Test crop" } });
+  check("uploaded story publishes", story.status === 200 && Boolean(story.body?.story?.id), JSON.stringify(story.body));
+  if (story.body?.story?.id) {
+    const preview = await fetch(BASE + "/api/stories/" + story.body.story.id + "/media", { headers: { Authorization: "Bearer " + a } });
+    check("published private story renders for its owner", preview.ok && Buffer.from(await preview.arrayBuffer()).equals(photo), String(preview.status));
+  }
+
+  const stamp = iso();
+  db.prepare("INSERT INTO matches(id,users,created_at) VALUES(?,?,?)").run("qa-couple-match", '["user-a","user-b"]', stamp);
+  db.prepare("INSERT INTO couple_spaces(id,match_id,status,requested_by,created_at,updated_at) VALUES(?,?,?,?,?,?)").run("qa-couple", "qa-couple-match", "active", "user-a", stamp, stamp);
+  for (const uid of ["user-a", "user-b"]) {
+    db.prepare("INSERT INTO couple_members(space_id,uid,consent,created_at,updated_at) VALUES(?,?,?,?,?)").run("qa-couple", uid, "accepted", stamp, stamp);
+  }
+  const setRanking = (token, shareProfile) => api("POST", "/api/couple/ranking", { token, body: { spaceId: "qa-couple", enabled: true, shareProfile } });
+  check("first partner can opt in without publishing either profile", (await setRanking(a, true)).status === 200);
+  const onePartner = await api("GET", "/api/couple/ranking", { token: c });
+  check("one opt-in creates no leaderboard entry", onePartner.body?.entries?.length === 0, JSON.stringify(onePartner.body));
+  check("second partner can opt in anonymously", (await setRanking(b, false)).status === 200);
+  for (const uid of ["user-a", "user-b"]) {
+    db.prepare("INSERT INTO messages(id,match_id,sender_uid,timestamp) VALUES(?,?,?,?)").run("qa-message-" + uid, "qa-couple-match", uid, iso());
+  }
+  const anonymous = await api("GET", "/api/couple/ranking", { token: c });
+  check("real couple chat earns score without exposing profiles", anonymous.body?.entries?.[0]?.score > 0 && anonymous.body.entries[0].profiles.length === 0, JSON.stringify(anonymous.body));
+  await setRanking(b, true);
+  const named = await api("GET", "/api/couple/ranking?country=India&page=1", { token: c });
+  check("dual profile consent enables validated country and links", named.body?.entries?.[0]?.profiles?.length === 2 && named.body.entries[0].countries.includes("India"), JSON.stringify(named.body));
+  db.prepare("INSERT INTO matches(id,users,created_at) VALUES(?,?,?)").run("qa-other-match", '["user-a","user-c"]', iso());
+  db.prepare("INSERT INTO messages(id,match_id,sender_uid,timestamp) VALUES(?,?,?,?)").run("qa-other-message", "qa-other-match", "user-a", iso());
+  db.prepare("DELETE FROM messages WHERE id = ?").run("qa-other-message");
+  db.prepare("DELETE FROM matches WHERE id = ?").run("qa-other-match");
+  const penalized = await api("GET", "/api/couple/ranking?period=week", { token: c });
+  check("outside match and chat penalty survives deletion", penalized.body?.entries?.[0]?.score === 0 && db.prepare("SELECT count(*) AS n FROM couple_ranking_signal_days").get().n === 2, JSON.stringify(penalized.body));
+  await setRanking(b, false);
+  const hidden = await api("GET", "/api/couple/ranking?country=India", { token: c });
+  check("profile opt-out immediately removes the couple from the country filter", hidden.body?.entries?.length === 0, JSON.stringify(hidden.body));
   // --- Circle lifecycle -----------------------------------------------------
   const created = await api("POST", "/api/communities", { token: a, body: { name: "Mumbai Runners", topic: "Running", description: "City running club", memberLimit: 3 } });
   check("circle created", created.status === 201 && typeof created.body?.id === "string", `got ${created.status} ${JSON.stringify(created.body)}`);

@@ -1,8 +1,9 @@
+import { cropStoryPhoto, type StoryFrame } from "@/lib/storyFrame";
 import { getApiUrl } from "@/lib/api";
-import { useAppStore } from "@/lib/store";
+import { getValidAccessToken, refreshAccessToken } from "@/lib/session";
 import { apiFetch } from "@/lib/database";
 
-export type StoryVideoEdits = { start: number; end: number; muted: boolean; look: "original" | "warm" | "mono" };
+export type StoryVideoEdits = { start: number; end: number; muted: boolean; look: "original" | "warm" | "mono"; frame?: StoryFrame };
 
 export type MomentVisibility = "matches" | "public" | "country" | "global" | "close_friends";
 
@@ -63,8 +64,8 @@ export interface MomentReceivedReply {
 }
 
 export class MomentsApiError extends Error {
-  constructor(public readonly status?: number) {
-    super("Moment request failed");
+  constructor(public readonly status?: number, public readonly detail?: string) {
+    super(detail || "Moment request failed");
     this.name = "MomentsApiError";
   }
 }
@@ -214,7 +215,10 @@ export function parseMomentPhotos(value: MomentStory["user_photos"]): string[] {
 async function request(path: string, init: RequestInit = {}, timeoutMs = 25_000): Promise<Response> {
   try {
     const response = await apiFetch(path, init, 5, timeoutMs);
-    if (!response.ok) throw new MomentsApiError(response.status);
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      throw new MomentsApiError(response.status, stringValue(payload?.error).slice(0, 240));
+    }
     return response;
   } catch (error) {
     if (error instanceof MomentsApiError) throw error;
@@ -256,8 +260,8 @@ export async function createMomentStory(input: {
   });
 }
 
-function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: number) => void, query = ""): Promise<string> {
-  return new Promise((resolve, reject) => {
+async function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: number) => void, query = ""): Promise<string> {
+  const send = (token: string | null) => new Promise<string>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
@@ -267,12 +271,11 @@ function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: n
     xhr.upload.onload = () => onProgress?.(100);
     xhr.open("POST", getApiUrl("/api/story-media" + query));
     xhr.withCredentials = true;
-    xhr.timeout = 120_000;
+    xhr.timeout = 240_000;
     xhr.responseType = "json";
     xhr.setRequestHeader("Content-Type", mimeType);
-    const token = useAppStore.getState().idToken;
     if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
-    const fail = () => reject(new MomentsApiError(xhr.status || undefined));
+    const fail = () => reject(new MomentsApiError(xhr.status || undefined, stringValue(xhr.response?.error).slice(0, 240)));
     xhr.onerror = fail;
     xhr.onabort = fail;
     xhr.ontimeout = fail;
@@ -283,15 +286,26 @@ function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: n
     };
     xhr.send(file);
   });
+  try {
+    return await send(await getValidAccessToken());
+  } catch (error) {
+    // An explicit authentication rejection cannot have stored the upload.
+    if (!(error instanceof MomentsApiError) || error.status !== 401) throw error;
+    const token = await refreshAccessToken();
+    if (!token) throw error;
+    onProgress?.(0);
+    return send(token);
+  }
 }
 
 export async function uploadMomentVideo(file: File, onProgress?: (percent: number) => void, edits?: StoryVideoEdits): Promise<string> {
   const mimeType = file.type.toLowerCase().startsWith("video/quicktime") ? "video/quicktime" : "video/mp4";
-  const query = edits ? "?" + new URLSearchParams({ start: String(edits.start), end: String(edits.end), muted: String(edits.muted), look: edits.look }) : "";
+  const query = edits ? "?" + new URLSearchParams({ start: String(edits.start), end: String(edits.end), muted: String(edits.muted), look: edits.look, ...(edits.frame ? { crop: JSON.stringify(edits.frame) } : {}) }) : "";
   return uploadStoryMedia(file, mimeType, onProgress, query);
 }
 
-export async function uploadMomentStoryPhoto(file: File, onProgress?: (percent: number) => void): Promise<string> {
+export async function uploadMomentStoryPhoto(file: File, onProgress?: (percent: number) => void, frame?: StoryFrame): Promise<string> {
+  if (frame) file = await cropStoryPhoto(file, frame);
   const mimeType = file.type.toLowerCase().split(";")[0];
   if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mimeType)) throw new MomentsApiError(415);
   return uploadStoryMedia(file, mimeType, onProgress);

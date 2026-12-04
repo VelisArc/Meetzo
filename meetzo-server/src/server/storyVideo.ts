@@ -6,18 +6,34 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 const filters = { original: "", warm: "eq=saturation=1.2,colorbalance=rs=.07:bs=-.06", mono: "hue=s=0" };
-type VideoEdits = { start: number; end: number; muted: boolean; look: keyof typeof filters };
+type Frame = { top: number; right: number; bottom: number; left: number; rotation: number; size: number };
+type VideoEdits = { start: number; end: number; muted: boolean; look: keyof typeof filters; frame?: Frame };
+
+function parseFrame(raw: string): Frame | null {
+  if (raw.length > 400) return null;
+  try {
+    const frame = JSON.parse(raw) as Frame;
+    if (!frame || ![frame.top, frame.right, frame.bottom, frame.left].every((value) => Number.isInteger(value) && value >= 0 && value <= 80) ||
+        frame.left + frame.right > 90 || frame.top + frame.bottom > 90 ||
+        ![0, 90, 180, 270].includes(frame.rotation) || ![0, 480, 720, 960].includes(frame.size)) return null;
+    return frame;
+  } catch {
+    return null;
+  }
+}
 let rendering = false;
 
 export function parseStoryVideoEdits(query: Record<string, string>): VideoEdits | false | null {
-  const { start, end, muted, look } = query;
-  if ([start, end, muted, look].every((value) => value === undefined)) return null;
+  const { start, end, muted, look, crop } = query;
+  if ([start, end, muted, look, crop].every((value) => value === undefined)) return null;
   const first = Number(start);
   const last = Number(end);
   if (!start?.trim() || !end?.trim() || !Number.isFinite(first) || !Number.isFinite(last) ||
       first < 0 || last > 60 || last - first < 2.9999 || !Object.hasOwn(filters, look) ||
       (muted !== "true" && muted !== "false")) return false;
-  return { start: first, end: last, muted: muted === "true", look: look as keyof typeof filters };
+  const frame = crop === undefined ? undefined : parseFrame(crop);
+  if (frame === null) return false;
+  return { start: first, end: last, muted: muted === "true", look: look as keyof typeof filters, frame };
 }
 
 export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promise<Buffer> {
@@ -29,7 +45,19 @@ export async function renderStoryVideo(bytes: Buffer, edits: VideoEdits): Promis
     const input = join(work, "input.mp4");
     const output = join(work, "story.mp4");
     await writeFile(input, bytes);
-    const clipFilter = [filters[edits.look], "scale=w='min(960,iw)':h='min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"].filter(Boolean).join(",");
+    const frame = edits.frame;
+    const clipFilters: string[] = [];
+    if (frame && (frame.top || frame.right || frame.bottom || frame.left)) {
+      clipFilters.push("crop=w='max(2,trunc(iw*" + (1 - (frame.left + frame.right) / 100) + "/2)*2)':h='max(2,trunc(ih*" +
+        (1 - (frame.top + frame.bottom) / 100) + "/2)*2)':x=iw*" + frame.left / 100 + ":y=ih*" + frame.top / 100);
+    }
+    if (frame?.rotation === 90) clipFilters.push("transpose=clock");
+    if (frame?.rotation === 180) clipFilters.push("hflip", "vflip");
+    if (frame?.rotation === 270) clipFilters.push("transpose=cclock");
+    if (filters[edits.look]) clipFilters.push(filters[edits.look]);
+    const sizeLimit = frame?.size || 960;
+    clipFilters.push("scale=w='min(" + sizeLimit + ",iw)':h='min(" + sizeLimit + ",ih)':force_original_aspect_ratio=decrease:force_divisible_by=2");
+    const clipFilter = clipFilters.join(",");
     await run("ffmpeg", [
       "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file",
       "-ss", String(edits.start), "-threads", "2", "-f", "mov", "-i", input,
