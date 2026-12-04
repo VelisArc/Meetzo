@@ -50,7 +50,9 @@ export async function handleGetDatePlan(c: AppContext): Promise<Response> {
 
   if (planId) {
     const plan = await db.prepare(`
-      SELECT * FROM wellness_plans
+      SELECT id, uid, title, description, public_place, venue_url, emergency_contact,
+             status, created_at, updated_at, custom_safety_items
+      FROM wellness_plans
       WHERE id = ? AND uid = ? AND status = 'active'
     `).bind(planId, uid).first();
 
@@ -60,12 +62,11 @@ export async function handleGetDatePlan(c: AppContext): Promise<Response> {
 
   // Get user's active plans
   const plans = await db.prepare(`
-    SELECT dsp.*, COUNT(dsr.id) as saved_locations_count
-    FROM wellness_plans dsp
-    LEFT JOIN date_safety_saved_locations dsr ON dsr.plan_id = dsp.id
-    WHERE dsp.uid = ? AND dsp.status = 'active'
-    GROUP BY dsp.id
-    ORDER BY dsp.created_at DESC
+    SELECT id, uid, title, description, public_place, venue_url, emergency_contact,
+           status, created_at, updated_at, custom_safety_items
+    FROM wellness_plans
+    WHERE uid = ? AND status = 'active'
+    ORDER BY created_at DESC
   `).bind(uid).all();
 
   return json({ plans: plans.results || [] });
@@ -90,24 +91,33 @@ export async function handleCreateDatePlan(c: AppContext): Promise<Response> {
     customSafetyItems?: string[];
   };
 
-  const title = (body.title || "My Safety Plan").trim().slice(0, 100);
-  const description = (body.description || "").trim().slice(0, 1000);
+  const title = (typeof body.title === "string" ? body.title.trim().slice(0, 100) : "") || "My Safety Plan";
+  const description = typeof body.description === "string" ? body.description.trim().slice(0, 1000) : "";
   const publicPlace = body.publicPlace === true;
-  const venueUrl = (body.venueUrl || "").trim();
-  const emergencyContact = (body.emergencyContact || "").trim().slice(0, 200);
+  const rawVenueUrl = typeof body.venueUrl === "string" ? body.venueUrl.trim().slice(0, 500) : "";
+  let venueUrl = "";
+  if (rawVenueUrl) {
+    try {
+      const parsedUrl = new URL(rawVenueUrl);
+      if (parsedUrl.protocol === "https:" || parsedUrl.protocol === "http:") venueUrl = parsedUrl.toString();
+    } catch { /* Ignore malformed venue URLs. */ }
+  }
+  const emergencyContact = typeof body.emergencyContact === "string" ? body.emergencyContact.trim().slice(0, 200) : "";
+  const customSafetyItems = Array.isArray(body.customSafetyItems)
+    ? body.customSafetyItems.filter((item): item is string => typeof item === "string").map((item) => item.trim().slice(0, 200)).filter(Boolean).slice(0, 20)
+    : [];
 
   const id = `plan_${crypto.randomUUID().slice(0, 16)}`;
-  const shareToken = crypto.randomBytes(16).toString("hex");
   const now = nowIso();
 
   await db.prepare(`
     INSERT INTO wellness_plans
     (id, uid, title, description, public_place, venue_url, emergency_contact, 
-     share_token, status, created_at, updated_at, custom_safety_items)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
+     status, created_at, updated_at, custom_safety_items)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
   `).bind(
     id, uid, title, description, publicPlace ? 1 : 0, venueUrl, emergencyContact,
-    shareToken, now, now, body.customSafetyItems ? JSON.stringify(body.customSafetyItems) : "[]"
+    now, now, JSON.stringify(customSafetyItems)
   ).run();
 
   return json({
@@ -119,7 +129,6 @@ export async function handleCreateDatePlan(c: AppContext): Promise<Response> {
       publicPlace,
       venueUrl,
       emergencyContact: emergencyContact ? true : false,
-      shareToken,
       status: "active"
     }
   }, 201);
@@ -134,15 +143,26 @@ export async function handleShareDatePlan(c: AppContext): Promise<Response> {
   const planId = c.req.param("id");
 
   const plan = await db.prepare(`
-    SELECT id, share_token, title FROM wellness_plans
+    SELECT id, title, status FROM wellness_plans
     WHERE id = ? AND uid = ?
   `).bind(planId, uid).first();
 
   if (!plan) return err("Plan not found", 404);
+  if (plan.status !== "active") return err("This plan can no longer be shared", 409);
 
-  const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://meetzo.online'}/safety/date-plan/share/${plan.share_token}`;
+  const shareToken = crypto.randomBytes(32).toString("base64url");
+  const shareTokenHash = crypto.createHash("sha256").update(shareToken).digest("hex");
+  const now = nowIso();
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString();
+  await db.prepare(`
+    UPDATE wellness_plans SET share_token_hash = ?, share_expires_at = ?, updated_at = ?
+    WHERE id = ? AND uid = ? AND status = 'active'
+  `).bind(shareTokenHash, expiresAt, now, planId, uid).run();
 
-  return json({ shareUrl, title: plan.title });
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://meetzo.online").replace(/\/+$/, "");
+  const shareUrl = `${siteUrl}/en/safety/plan?token=${encodeURIComponent(shareToken)}`;
+
+  return json({ shareUrl, shareToken, expiresAt, title: plan.title });
 }
 
 // Relationship Health Insights

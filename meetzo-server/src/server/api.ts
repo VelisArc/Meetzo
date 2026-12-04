@@ -2873,13 +2873,45 @@ export async function handlePublicDateSafetyPlan(c: AppContext): Promise<Respons
     `SELECT scheduled_at, venue_label, status, checked_in_at, share_expires_at
      FROM date_safety_plans WHERE share_token_hash = ? AND share_expires_at > ? AND status != 'cancelled' LIMIT 1`
   ).bind(hash, nowIso()).first<Pick<DateSafetyPlanRow, "scheduled_at" | "venue_label" | "status" | "checked_in_at" | "share_expires_at">>();
-  if (!row) return c.json({ error: "This share link is invalid or expired." }, 404, corsHeaders(origin));
+  if (row) {
+    return c.json({
+      kind: "date_safety",
+      scheduledAt: row.scheduled_at,
+      venueLabel: row.venue_label,
+      status: datePlanStatus(row),
+      checkedInAt: row.checked_in_at,
+      expiresAt: row.share_expires_at,
+    }, 200, { ...corsHeaders(origin), "Cache-Control": "no-store, private" });
+  }
+
+  const wellnessPlan = await db.prepare(
+    `SELECT title, description, venue_url, custom_safety_items, share_expires_at
+     FROM wellness_plans
+     WHERE share_token_hash = ? AND share_expires_at > ? AND status = 'active'
+     LIMIT 1`
+  ).bind(hash, nowIso()).first<{
+    title: string;
+    description: string | null;
+    venue_url: string | null;
+    custom_safety_items: string | null;
+    share_expires_at: string;
+  }>();
+  if (!wellnessPlan) return c.json({ error: "This share link is invalid or expired." }, 404, corsHeaders(origin));
+
+  let customSafetyItems: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(wellnessPlan.custom_safety_items || "[]");
+    if (Array.isArray(parsed)) customSafetyItems = parsed.filter((item): item is string => typeof item === "string").slice(0, 20).map((item) => item.slice(0, 200));
+  } catch { /* An invalid legacy list does not prevent sharing the plan itself. */ }
+  const venueUrl = wellnessPlan.venue_url && /^https?:\/\//i.test(wellnessPlan.venue_url) ? wellnessPlan.venue_url : null;
   return c.json({
-    scheduledAt: row.scheduled_at,
-    venueLabel: row.venue_label,
-    status: datePlanStatus(row),
-    checkedInAt: row.checked_in_at,
-    expiresAt: row.share_expires_at,
+    kind: "wellness",
+    title: wellnessPlan.title,
+    description: wellnessPlan.description,
+    venueUrl,
+    customSafetyItems,
+    status: "planned",
+    expiresAt: wellnessPlan.share_expires_at,
   }, 200, { ...corsHeaders(origin), "Cache-Control": "no-store, private" });
 }
 

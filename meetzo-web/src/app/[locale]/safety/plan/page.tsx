@@ -6,10 +6,15 @@ import { CalendarCheck, Clock3, Loader2, MapPin, ShieldCheck } from "lucide-reac
 import { getApiUrl } from "@/lib/api";
 
 interface SharedDatePlan {
-  scheduledAt: string;
-  venueLabel: string;
+  kind?: "date_safety" | "wellness";
+  scheduledAt?: string;
+  venueLabel?: string;
+  title?: string;
+  description?: string | null;
+  venueUrl?: string | null;
+  customSafetyItems?: string[];
   status: "planned" | "overdue" | "checked_in";
-  checkedInAt: string | null;
+  checkedInAt?: string | null;
   expiresAt: string;
 }
 
@@ -64,10 +69,19 @@ export default function SharedDatePlanPage() {
           <p role="alert" className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-600">{t("publicExpired")}</p>
         ) : (
           <>
-            <div className="space-y-4 rounded-2xl bg-gray-50 p-4">
-              <p className="flex items-start gap-3 text-sm"><Clock3 size={18} className="mt-0.5 shrink-0 text-primary" /><span><strong className="block text-xs text-gray-500">{t("dateTime")}</strong><span className="mt-1 block">{formatDate(plan.scheduledAt)}</span></span></p>
-              {plan.venueLabel && <p className="flex items-start gap-3 text-sm"><MapPin size={18} className="mt-0.5 shrink-0 text-primary" /><span><strong className="block text-xs text-gray-500">{t("venue")}</strong><span className="mt-1 block">{plan.venueLabel}</span></span></p>}
-            </div>
+            {plan.kind === "wellness" ? (
+              <div className="space-y-4 rounded-2xl bg-gray-50 p-4">
+                {plan.title && <h2 className="font-semibold">{plan.title}</h2>}
+                {plan.description && <p className="text-sm text-gray-700">{plan.description}</p>}
+                {plan.venueUrl && <a className="break-all text-sm text-primary underline" href={plan.venueUrl} target="_blank" rel="noreferrer">{plan.venueUrl}</a>}
+                {!!plan.customSafetyItems?.length && <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">{plan.customSafetyItems.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul>}
+              </div>
+            ) : (
+              <div className="space-y-4 rounded-2xl bg-gray-50 p-4">
+                {plan.scheduledAt && <p className="flex items-start gap-3 text-sm"><Clock3 size={18} className="mt-0.5 shrink-0 text-primary" /><span><strong className="block text-xs text-gray-500">{t("dateTime")}</strong><span className="mt-1 block">{formatDate(plan.scheduledAt)}</span></span></p>}
+                {plan.venueLabel && <p className="flex items-start gap-3 text-sm"><MapPin size={18} className="mt-0.5 shrink-0 text-primary" /><span><strong className="block text-xs text-gray-500">{t("venue")}</strong><span className="mt-1 block">{plan.venueLabel}</span></span></p>}
+              </div>
+            )}
             <div className={`mt-4 flex items-center gap-2 rounded-2xl p-4 text-sm font-semibold ${plan.status === "checked_in" ? "bg-emerald-50 text-emerald-800" : plan.status === "overdue" ? "bg-amber-50 text-amber-900" : "bg-blue-50 text-blue-900"}`}>
               <ShieldCheck size={18} />
               {t(plan.status === "checked_in" ? "checkedIn" : plan.status === "overdue" ? "overdue" : "planned")}
