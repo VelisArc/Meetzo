@@ -2909,7 +2909,10 @@
     "studioTabFilter": "வடிப்பான்",
     "studioTabText": "உரை",
     "studioTabStickers": "ஸ்டிக்கர்",
-    "studioTapToEdit": "நகர்த்த இழுக்கவும், மாற்ற தட்டவும்."
+    "studioTapToEdit": "நகர்த்த இழுக்கவும், மாற்ற தட்டவும்.",
+    "storyViews": "பார்த்தவர்கள்",
+    "noViews": "இன்னும் பார்வைகள் இல்லை.",
+    "reactionsTitle": "எதிர்வினைகள் & பதில்கள்"
   },
   "webhookConsole": {
     "eyebrow": "ஒருங்கிணைப்புகள்",

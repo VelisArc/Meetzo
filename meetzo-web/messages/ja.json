@@ -2877,7 +2877,10 @@
     "studioTabFilter": "フィルター",
     "studioTabText": "テキスト",
     "studioTabStickers": "スタンプ",
-    "studioTapToEdit": "ドラッグで移動、タップで編集。"
+    "studioTapToEdit": "ドラッグで移動、タップで編集。",
+    "storyViews": "閲覧者",
+    "noViews": "まだ閲覧がありません。",
+    "reactionsTitle": "リアクションと返信"
   },
   "webhookConsole": {
     "eyebrow": "連携",

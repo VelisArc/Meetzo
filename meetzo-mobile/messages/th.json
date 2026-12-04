@@ -2909,7 +2909,10 @@
     "studioTabFilter": "ฟิลเตอร์",
     "studioTabText": "ข้อความ",
     "studioTabStickers": "สติกเกอร์",
-    "studioTapToEdit": "ลากเพื่อย้าย แตะเพื่อปรับแต่ง"
+    "studioTapToEdit": "ลากเพื่อย้าย แตะเพื่อปรับแต่ง",
+    "storyViews": "ผู้ชมสตอรี่",
+    "noViews": "ยังไม่มีผู้เข้าชม",
+    "reactionsTitle": "การตอบกลับและอีโมจิ"
   },
   "webhookConsole": {
     "eyebrow": "การเชื่อมต่อ",

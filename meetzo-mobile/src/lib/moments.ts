@@ -56,11 +56,26 @@ export interface MomentReplyResult {
 
 export interface MomentReceivedReply {
   id: string;
+  sender_uid: string;
   sender_name: string;
+  sender_photos: string | string[] | null;
+  sender_age: number | null;
+  sender_location: string;
+  sender_verified: boolean;
   message_text: string;
   message_type: "text" | "emoji";
   created_at: string;
   matchId: string | null;
+}
+
+export interface MomentStoryViewer {
+  viewer_uid: string;
+  viewer_name: string;
+  viewer_photos: string | string[] | null;
+  viewer_age: number | null;
+  viewer_location: string;
+  viewer_verified: boolean;
+  viewed_at: string;
 }
 
 export class MomentsApiError extends Error {
@@ -275,7 +290,11 @@ async function uploadStoryMedia(file: File, mimeType: string, onProgress?: (perc
     xhr.responseType = "json";
     xhr.setRequestHeader("Content-Type", mimeType);
     if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
-    const fail = () => reject(new MomentsApiError(xhr.status || undefined, stringValue(xhr.response?.error).slice(0, 240)));
+    const fail = () => {
+      const msg = stringValue(xhr.response?.error)
+        || (xhr.status === 413 ? "File exceeds upload limit (413)." : xhr.status ? `Upload failed (${xhr.status})` : "Network upload error");
+      reject(new MomentsApiError(xhr.status || undefined, msg.slice(0, 240)));
+    };
     xhr.onerror = fail;
     xhr.onabort = fail;
     xhr.ontimeout = fail;
@@ -374,11 +393,39 @@ export async function getMomentStoryReplies(storyId: string, signal?: AbortSigna
     if (!id) return [];
     return [{
       id,
+      sender_uid: stringValue(row.sender_uid),
       sender_name: stringValue(row.sender_name),
+      sender_photos: (typeof row.sender_photos === "string" || Array.isArray(row.sender_photos)) ? row.sender_photos as string | string[] : null,
+      sender_age: typeof row.sender_age === "number" && Number.isFinite(row.sender_age) ? row.sender_age : null,
+      sender_location: stringValue(row.sender_city) || stringValue(row.sender_location),
+      sender_verified: row.sender_verified === "verified" || row.sender_verified === true,
       message_text: stringValue(row.message_text),
       message_type: row.message_type === "emoji" ? "emoji" as const : "text" as const,
       created_at: stringValue(row.created_at),
       matchId: stringValue(row.match_id) || null,
+    }];
+  });
+}
+
+export async function getMomentStoryViews(storyId: string, signal?: AbortSignal): Promise<MomentStoryViewer[]> {
+  const response = await request(`/api/stories/${encodeURIComponent(storyId)}/views`, { signal });
+  const data: unknown = await response.json().catch(() => null);
+  if (!data || typeof data !== "object" || !Array.isArray((data as { views?: unknown }).views)) {
+    throw new MomentsApiError(response.status);
+  }
+  return (data as { views: unknown[] }).views.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const row = value as Record<string, unknown>;
+    const viewerUid = stringValue(row.viewer_uid);
+    if (!viewerUid) return [];
+    return [{
+      viewer_uid: viewerUid,
+      viewer_name: stringValue(row.viewer_name),
+      viewer_photos: (typeof row.viewer_photos === "string" || Array.isArray(row.viewer_photos)) ? row.viewer_photos as string | string[] : null,
+      viewer_age: typeof row.viewer_age === "number" && Number.isFinite(row.viewer_age) ? row.viewer_age : null,
+      viewer_location: stringValue(row.viewer_city) || stringValue(row.viewer_location),
+      viewer_verified: row.viewer_verified === "verified" || row.viewer_verified === true,
+      viewed_at: stringValue(row.viewed_at),
     }];
   });
 }

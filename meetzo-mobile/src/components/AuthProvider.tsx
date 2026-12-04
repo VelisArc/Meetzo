@@ -820,17 +820,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setInAppToast(null);
             }
           }}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[92%] max-w-md bg-[#1A1A1A]/95 text-white backdrop-blur-xl border border-[#D4AF37]/50 shadow-2xl rounded-2xl p-3.5 flex items-center gap-3.5 cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+          style={{
+            top: Capacitor.getPlatform() === "android"
+              ? "max(44px, calc(env(safe-area-inset-top, 0px) + 12px))"
+              : "max(16px, calc(env(safe-area-inset-top, 0px) + 10px))",
+          }}
+          className="fixed left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-24px)] max-w-md bg-zinc-900/95 text-white backdrop-blur-xl shadow-[0_14px_36px_rgba(0,0,0,0.34)] ring-1 ring-white/10 rounded-2xl px-3.5 py-3 flex items-center gap-3 cursor-pointer transition-all hover:scale-[1.01] active:scale-[0.98]"
         >
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#F3E0A8] to-[#AA820A] flex items-center justify-center shrink-0 shadow-md">
-            <Image src="/logo.png?v=2" alt="Meetzo" width={26} height={26} className="object-contain" priority />
+          <div className="relative h-10 w-10 rounded-xl overflow-hidden bg-white shrink-0 shadow-sm">
+            <Image src="/logo.png?v=2" alt="Meetzo" fill sizes="40px" unoptimized className="object-contain p-0.5" priority />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-[#F3E0A8] tracking-wide">Meetzo • {inAppToast.senderName}</p>
-              <span className="text-[10px] text-white/50">{tc("justNow")}</span>
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-xs font-bold text-white tracking-wide">{inAppToast.senderName || "Meetzo"}</p>
+              <span className="shrink-0 text-[10px] font-medium text-white/55">{tc("justNow")}</span>
             </div>
-            <p className="text-sm text-white/90 truncate font-medium mt-0.5">{inAppToast.preview}</p>
+            <p className="text-[13px] text-white/85 truncate font-medium mt-0.5">{inAppToast.preview}</p>
           </div>
         </div>
       )}

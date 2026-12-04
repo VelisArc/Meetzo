@@ -2877,7 +2877,10 @@
     "studioTabFilter": "滤镜",
     "studioTabText": "文字",
     "studioTabStickers": "贴纸",
-    "studioTapToEdit": "拖动调整位置，点击修改样式。"
+    "studioTapToEdit": "拖动调整位置，点击修改样式。",
+    "storyViews": "看过的人",
+    "noViews": "暂无浏览记录。",
+    "reactionsTitle": "互动与回复"
   },
   "webhookConsole": {
     "eyebrow": "集成",

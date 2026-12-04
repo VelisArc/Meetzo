@@ -2909,7 +2909,10 @@
     "studioTabFilter": "Filtros",
     "studioTabText": "Texto",
     "studioTabStickers": "Stickers",
-    "studioTapToEdit": "Arrastra para mover. Toca para editar."
+    "studioTapToEdit": "Arrastra para mover. Toca para editar.",
+    "storyViews": "Espectadores",
+    "noViews": "Sin vistas aún.",
+    "reactionsTitle": "Reacciones y respuestas"
   },
   "webhookConsole": {
     "eyebrow": "INTEGRACIONES",

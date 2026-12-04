@@ -2877,7 +2877,10 @@
     "studioTabFilter": "فلٹرز",
     "studioTabText": "ٹیکسٹ",
     "studioTabStickers": "اسٹیکرز",
-    "studioTapToEdit": "گھسیٹ کر رکھیں، اسٹائل کے لیے ٹیپ کریں۔"
+    "studioTapToEdit": "گھسیٹ کر رکھیں، اسٹائل کے لیے ٹیپ کریں۔",
+    "storyViews": "دیکھنے والے",
+    "noViews": "ابھی تک کسی نے نہیں دیکھا۔",
+    "reactionsTitle": "ردعمل اور جوابات"
   },
   "webhookConsole": {
     "eyebrow": "انٹیگریشنز",

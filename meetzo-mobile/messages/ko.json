@@ -2909,7 +2909,10 @@
     "studioTabFilter": "필터",
     "studioTabText": "텍스트",
     "studioTabStickers": "스티커",
-    "studioTapToEdit": "드래그하여 이동, 탭하여 편집."
+    "studioTapToEdit": "드래그하여 이동, 탭하여 편집.",
+    "storyViews": "조회한 사람",
+    "noViews": "아직 조회가 없습니다.",
+    "reactionsTitle": "반응 및 답장"
   },
   "webhookConsole": {
     "eyebrow": "연동",

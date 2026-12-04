@@ -2877,7 +2877,10 @@
     "studioTabFilter": "फ़िल्टर",
     "studioTabText": "टेक्स्ट",
     "studioTabStickers": "स्टिकर",
-    "studioTapToEdit": "खींचकर रखें। स्टाइल के लिए टैप करें।"
+    "studioTapToEdit": "खींचकर रखें। स्टाइल के लिए टैप करें।",
+    "storyViews": "स्टोरी देखने वाले",
+    "noViews": "अभी तक किसी ने नहीं देखा।",
+    "reactionsTitle": "रिएक्शन और जवाब"
   },
   "webhookConsole": {
     "eyebrow": "इंटीग्रेशन",

@@ -2909,7 +2909,10 @@
     "studioTabFilter": "ফিল্টার",
     "studioTabText": "টেক্সট",
     "studioTabStickers": "স্টিকার",
-    "studioTapToEdit": "সরাতে টানুন, স্টাইল করতে ট্যাপ করুন।"
+    "studioTapToEdit": "সরাতে টানুন, স্টাইল করতে ট্যাপ করুন।",
+    "storyViews": "স্টোরি দর্শক",
+    "noViews": "এখনও কেউ দেখেননি।",
+    "reactionsTitle": "রিঅ্যাকশন ও উত্তর"
   },
   "webhookConsole": {
     "eyebrow": "ইন্টিগ্রেশন",

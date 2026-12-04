@@ -2877,7 +2877,10 @@
     "studioTabFilter": "Filter",
     "studioTabText": "Teks",
     "studioTabStickers": "Stiker",
-    "studioTapToEdit": "Geser untuk pindah, ketuk untuk ubah."
+    "studioTapToEdit": "Geser untuk pindah, ketuk untuk ubah.",
+    "storyViews": "Penonton cerita",
+    "noViews": "Belum ada penonton.",
+    "reactionsTitle": "Reaksi & balasan"
   },
   "webhookConsole": {
     "eyebrow": "INTEGRASI",

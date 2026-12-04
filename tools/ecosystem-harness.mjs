@@ -256,6 +256,20 @@ function stopServer() {
 
   const stamp = iso();
   db.prepare("INSERT INTO matches(id,users,created_at) VALUES(?,?,?)").run("qa-couple-match", '["user-a","user-b"]', stamp);
+  db.prepare("INSERT OR IGNORE INTO match_participants(match_id,uid) VALUES(?,?),(?,?)").run("qa-couple-match", "user-a", "qa-couple-match", "user-b");
+  if (story.body?.story?.id) {
+    const sid = story.body.story.id;
+    const viewRes = await api("POST", `/api/stories/${sid}/view`, { token: b, body: {} });
+    check("match partner can record story view", viewRes.status === 200, `got ${viewRes.status}`);
+    const reactRes = await api("POST", `/api/stories/${sid}/reply`, { token: b, body: { messageText: "🔥", messageType: "emoji" } });
+    check("match partner can react with emoji to story", reactRes.status === 200, `got ${reactRes.status}`);
+    const viewsOwner = await api("GET", `/api/stories/${sid}/views`, { token: a });
+    check("story owner sees viewer profile info", viewsOwner.status === 200 && viewsOwner.body?.views?.[0]?.viewer_uid === "user-b" && typeof viewsOwner.body?.views?.[0]?.viewer_name === "string", JSON.stringify(viewsOwner.body));
+    const viewsOther = await api("GET", `/api/stories/${sid}/views`, { token: b });
+    check("non-owner cannot read story viewer list", viewsOther.status === 403, `got ${viewsOther.status}`);
+    const repliesOwner = await api("GET", `/api/stories/${sid}/replies`, { token: a });
+    check("story owner sees reaction and sender profile", repliesOwner.status === 200 && repliesOwner.body?.replies?.[0]?.sender_uid === "user-b" && repliesOwner.body?.replies?.[0]?.message_type === "emoji", JSON.stringify(repliesOwner.body));
+  }
   db.prepare("INSERT INTO couple_spaces(id,match_id,status,requested_by,created_at,updated_at) VALUES(?,?,?,?,?,?)").run("qa-couple", "qa-couple-match", "active", "user-a", stamp, stamp);
   for (const uid of ["user-a", "user-b"]) {
     db.prepare("INSERT INTO couple_members(space_id,uid,consent,created_at,updated_at) VALUES(?,?,?,?,?)").run("qa-couple", uid, "accepted", stamp, stamp);

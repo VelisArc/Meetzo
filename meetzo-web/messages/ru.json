@@ -2877,7 +2877,10 @@
     "studioTabFilter": "Фильтры",
     "studioTabText": "Текст",
     "studioTabStickers": "Стикеры",
-    "studioTapToEdit": "Перетащите или нажмите для стиля."
+    "studioTapToEdit": "Перетащите или нажмите для стиля.",
+    "storyViews": "Зрители",
+    "noViews": "Просмотров пока нет.",
+    "reactionsTitle": "Реакции и ответы"
   },
   "webhookConsole": {
     "eyebrow": "ИНТЕГРАЦИИ",

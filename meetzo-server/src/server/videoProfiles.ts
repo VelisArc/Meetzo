@@ -731,6 +731,7 @@ export async function handleViewStory(c: Ctx): Promise<Response> {
   if (!story) return err("Story not found", 404);
   if (new Date(story.expires_at).getTime() <= Date.now()) return err("Story expired", 410);
   if (!(await canViewStory(auth.uid, story))) return err("Cannot view this story", 403);
+  if (story.uid === auth.uid) return json({ ok: true });
 
   // Record view
   const viewedAt = nowIso();
@@ -794,8 +795,10 @@ export async function handleReplyToStory(c: Ctx): Promise<Response> {
       uid: story.uid,
       category: "social",
       kind: "story_reply",
-      title: senderName + " replied to your story",
-      body: "Open Moments to see the reply.",
+      title: messageType === "emoji"
+        ? `${senderName} reacted to your story: ${messageText.trim()}`
+        : `${senderName} replied to your story`,
+      body: "Open Moments to view reactions and replies.",
       url: "/moments",
       actorUid: auth.uid,
       entityType: "story",
@@ -826,14 +829,39 @@ export async function handleGetStoryReplies(c: Ctx): Promise<Response> {
   if (!isOwner && !(await canViewStory(auth.uid, story))) return err("Not authorized", 403);
 
   const replies = await getDB().prepare(`
-    SELECT sr.*, p.full_name as sender_name
+    SELECT sr.*, COALESCE(p.full_name, '') as sender_name, p.photos as sender_photos,
+           p.age as sender_age, COALESCE(p.city, '') as sender_city, COALESCE(p.location, '') as sender_location,
+           COALESCE(p.verified, 'unverified') as sender_verified
     FROM story_replies sr
-    JOIN profiles p ON p.uid = sr.sender_uid
+    LEFT JOIN profiles p ON p.uid = sr.sender_uid
     WHERE sr.story_id = ? AND (? = 1 OR sr.sender_uid = ?)
-    ORDER BY sr.created_at
+    ORDER BY sr.created_at DESC
   `).bind(storyId, isOwner ? 1 : 0, auth.uid).all<Record<string, unknown>>();
 
   return json({ replies: replies.results || [] });
+}
+
+export async function handleGetStoryViews(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+
+  const storyId = c.req.param("storyId");
+  const story = await getDB().prepare("SELECT uid FROM stories WHERE id = ?").bind(storyId).first<{ uid: string }>();
+  if (!story) return err("Story not found", 404);
+  if (story.uid !== auth.uid) return err("Not authorized", 403);
+
+  const views = await getDB().prepare(`
+    SELECT sv.viewer_uid, sv.viewed_at, COALESCE(p.full_name, '') AS viewer_name, p.photos AS viewer_photos,
+           p.age AS viewer_age, COALESCE(p.city, '') AS viewer_city, COALESCE(p.location, '') AS viewer_location,
+           COALESCE(p.verified, 'unverified') AS viewer_verified
+    FROM story_views sv
+    LEFT JOIN profiles p ON p.uid = sv.viewer_uid
+    WHERE sv.story_id = ? AND sv.viewer_uid != ?
+    ORDER BY sv.viewed_at DESC
+    LIMIT 200
+  `).bind(storyId, auth.uid).all<Record<string, unknown>>();
+
+  return json({ views: views.results || [] });
 }
 
 export async function purgeExpiredStories(now: number): Promise<{ count: number; degraded: boolean }> {
@@ -1269,6 +1297,7 @@ export function registerVideoProfilesRoutes(app: any): void {
   app.get("/api/stories", handleGetStories);
   app.get("/api/stories/:storyId/media", handleStoryMedia);
   app.post("/api/stories/:storyId/view", handleViewStory);
+  app.get("/api/stories/:storyId/views", handleGetStoryViews);
   app.post("/api/stories/:storyId/reply", handleReplyToStory);
   app.get("/api/stories/:storyId/replies", handleGetStoryReplies);
   app.delete("/api/stories/:storyId", handleDeleteStory);

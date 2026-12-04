@@ -2918,6 +2918,9 @@
     "studioTabFilter": "Filters",
     "studioTabText": "Text",
     "studioTabStickers": "Stickers",
-    "studioTapToEdit": "Drag to move. Tap to style."
+    "studioTapToEdit": "Drag to move. Tap to style.",
+    "storyViews": "Story viewers",
+    "noViews": "No views yet.",
+    "reactionsTitle": "Reactions & replies"
   }
 }

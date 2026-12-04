@@ -2877,7 +2877,10 @@
     "studioTabFilter": "Filter",
     "studioTabText": "Text",
     "studioTabStickers": "Sticker",
-    "studioTapToEdit": "Ziehen zum Verschieben, tippen für Stil."
+    "studioTapToEdit": "Ziehen zum Verschieben, tippen für Stil.",
+    "storyViews": "Zuschauer",
+    "noViews": "Noch keine Aufrufe.",
+    "reactionsTitle": "Reaktionen & Antworten"
   },
   "webhookConsole": {
     "eyebrow": "INTEGRATIONEN",

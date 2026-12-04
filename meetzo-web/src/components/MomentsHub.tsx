@@ -56,6 +56,7 @@ import {
   getMomentStoryMediaBlob,
   getMomentStories,
   getMomentStoryReplies,
+  getMomentStoryViews,
   markMomentStoryViewed,
   parseMomentPhotos,
   replyToMomentStory,
@@ -68,6 +69,7 @@ import {
   type MomentCloseFriendCandidate,
   type MomentReceivedReply,
   type MomentStory,
+  type MomentStoryViewer,
   type MomentTextOverlay,
   type MomentVisibility,
 } from "@/lib/moments";
@@ -306,6 +308,9 @@ export default function MomentsHub() {
   const [repliesOpen, setRepliesOpen] = useState(false);
   const [receivedReplies, setReceivedReplies] = useState<MomentReceivedReply[]>([]);
   const [repliesLoading, setRepliesLoading] = useState(false);
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const [storyViews, setStoryViews] = useState<MomentStoryViewer[]>([]);
+  const [viewsLoading, setViewsLoading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<MomentStory | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -320,7 +325,7 @@ export default function MomentsHub() {
   const activeStoryViewed = activeStory?.viewed || false;
   const viewedStoryRequestRef = useRef<string | null>(null);
 
-  const viewerPaused = holdPaused || repliesOpen || Boolean(replyDraft) || Boolean(replyNotice) || Boolean(deleteTarget);
+  const viewerPaused = holdPaused || repliesOpen || viewsOpen || Boolean(replyDraft) || Boolean(replyNotice) || Boolean(deleteTarget);
 
   const storyDurationSec = !activeStory
     ? 7
@@ -331,6 +336,7 @@ export default function MomentsHub() {
   const closeViewer = useCallback(() => {
     setActiveGroupUid(null);
     setRepliesOpen(false);
+    setViewsOpen(false);
     setHoldPaused(false);
     setVideoDurationSec(null);
     setReplyDraft("");
@@ -342,6 +348,7 @@ export default function MomentsHub() {
     setReplyNotice(null);
     setReplyMatchId(null);
     setRepliesOpen(false);
+    setViewsOpen(false);
     setHoldPaused(false);
     setVideoDurationSec(null);
     const groupIndex = groups.findIndex((group) => group.uid === activeGroupUid);
@@ -391,6 +398,7 @@ export default function MomentsHub() {
     viewedStoryRequestRef.current = storyId;
     setStories((previous) => previous.map((story) => story.id === storyId ? { ...story, viewed: true } : story));
     void markMomentStoryViewed(storyId).catch(() => {
+      if (viewedStoryRequestRef.current === storyId) viewedStoryRequestRef.current = null;
       setStories((previous) => previous.map((story) => story.id === storyId ? { ...story, viewed: false } : story));
     });
   }, [activeStoryId, activeStoryUid, activeStoryViewed, user]);
@@ -435,6 +443,18 @@ export default function MomentsHub() {
     return () => controller.abort();
   }, [repliesOpen, activeStoryId, isOwnStory]);
 
+  useEffect(() => {
+    if (!viewsOpen || !activeStoryId || !isOwnStory) return;
+    const controller = new AbortController();
+    setStoryViews([]);
+    setViewsLoading(true);
+    void getMomentStoryViews(activeStoryId, controller.signal)
+      .then(setStoryViews)
+      .catch(() => setStoryViews([]))
+      .finally(() => { if (!controller.signal.aborted) setViewsLoading(false); });
+    return () => controller.abort();
+  }, [viewsOpen, activeStoryId, isOwnStory]);
+
   const openGroup = (group: StoryGroup, startIndex?: number) => {
     const index = typeof startIndex === "number"
       ? Math.max(0, Math.min(group.stories.length - 1, startIndex))
@@ -449,6 +469,7 @@ export default function MomentsHub() {
     setReplyMatchId(null);
     setReplyDraft("");
     setRepliesOpen(false);
+    setViewsOpen(false);
   };
 
   const setMediaFile = (file: File | undefined) => {
@@ -960,7 +981,7 @@ export default function MomentsHub() {
         <div
           className={editorOpen
             ? "fixed inset-0 z-[195] flex justify-center bg-[#0d0b14] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
-            : "fixed inset-0 z-[195] flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-4"}
+            : "fixed inset-0 z-[195] flex items-end justify-center bg-black/65 px-0 pt-[max(16px,env(safe-area-inset-top))] backdrop-blur-sm sm:items-center sm:p-4"}
           onClick={() => { if (!posting && !editorOpen) closeComposer(); }}
         >
           <section
@@ -969,7 +990,7 @@ export default function MomentsHub() {
             aria-labelledby="moment-compose-title"
             className={editorOpen
               ? "relative flex min-h-0 w-full max-w-md flex-1 flex-col overflow-hidden bg-[#0d0b14] text-white sm:my-3 sm:max-h-[94dvh] sm:rounded-[28px] sm:ring-1 sm:ring-white/15"
-              : "flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]"}
+              : "flex max-h-[calc(100dvh-28px)] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:max-h-[90dvh] sm:rounded-[28px]"}
             onClick={(event) => event.stopPropagation()}
           >
             <header className={editorOpen
@@ -1025,7 +1046,7 @@ export default function MomentsHub() {
                 onClick={() => { if (editorOpen) setSelectedOverlay(null); }}
                 className={editorOpen
                   ? "relative mx-auto my-2 flex aspect-[9/16] min-h-0 flex-1 max-w-full items-center justify-center overflow-hidden rounded-2xl bg-black ring-1 ring-white/15"
-                  : "relative mx-auto flex aspect-[9/16] w-full max-w-[220px] items-center justify-center overflow-hidden rounded-3xl border border-primary/10 bg-[#17141a] text-center shadow-sm"}
+                  : "relative mx-auto flex aspect-[9/16] w-full max-w-[180px] items-center justify-center overflow-hidden rounded-3xl border border-primary/10 bg-[#17141a] text-center shadow-sm"}
               >
                 {previewUrl ? (
                   <div className="relative flex h-full w-full items-center justify-center overflow-hidden [container-type:size]">
@@ -1205,10 +1226,10 @@ export default function MomentsHub() {
                   <div>
                     <p className="mb-2 text-xs font-bold text-primary">{t("audienceLabel")}</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <button type="button" onClick={() => setVisibility("matches")} aria-pressed={visibility === "matches"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "matches" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={15} />{t("matchesOnly")}{visibility === "matches" && <Check size={14} className="ml-auto" />}</button>
-                      <button type="button" onClick={() => setVisibility("country")} aria-pressed={visibility === "country"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "country" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Sparkles size={15} />{t("countryAudience")}{visibility === "country" && <Check size={14} className="ml-auto" />}</button>
-                      <button type="button" onClick={() => premiumActive ? setVisibility("global") : router.push("/premium")} aria-pressed={visibility === "global"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "global" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Crown size={15} />{t("globalAudience")}{!premiumActive && <Crown size={13} className="ml-auto text-amber-500" />}{visibility === "global" && <Check size={14} className="ml-auto" />}</button>
-                      <button type="button" onClick={() => { setVisibility("close_friends"); void openCloseFriends(); }} aria-pressed={visibility === "close_friends"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3 text-left text-xs font-semibold ${visibility === "close_friends" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={15} />{t("closeFriends")}{visibility === "close_friends" && <Check size={14} className="ml-auto" />}</button>
+                      <button type="button" onClick={() => setVisibility("matches")} aria-pressed={visibility === "matches"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "matches" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("matchesOnly")}</span>{visibility === "matches" && <Check size={14} className="shrink-0" />}</button>
+                      <button type="button" onClick={() => setVisibility("country")} aria-pressed={visibility === "country"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "country" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Sparkles size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("countryAudience")}</span>{visibility === "country" && <Check size={14} className="shrink-0" />}</button>
+                      <button type="button" onClick={() => premiumActive ? setVisibility("global") : router.push("/premium")} aria-pressed={visibility === "global"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "global" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Crown size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("globalAudience")}</span>{!premiumActive && <Crown size={13} className="shrink-0 text-amber-500" />}{visibility === "global" && <Check size={14} className="shrink-0" />}</button>
+                      <button type="button" onClick={() => { setVisibility("close_friends"); void openCloseFriends(); }} aria-pressed={visibility === "close_friends"} className={`flex min-h-11 items-center gap-2 rounded-2xl border px-2.5 py-2 text-left text-xs font-semibold leading-snug ${visibility === "close_friends" ? "border-rose-300 bg-rose-50 text-rose-800" : "border-gray-200 text-gray-600"}`}><Users size={15} className="shrink-0" /><span className="min-w-0 flex-1">{t("closeFriends")}</span>{visibility === "close_friends" && <Check size={14} className="shrink-0" />}</button>
                     </div>
                     <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-relaxed text-primary-muted">
                       <ShieldCheck size={13} className="mt-0.5 shrink-0 text-emerald-600" />
@@ -1529,7 +1550,7 @@ export default function MomentsHub() {
               )}
             </div>
 
-            <footer className={editorOpen ? "shrink-0 bg-[#14111d] px-4 pb-4 pt-1" : "shrink-0 border-t border-slate-200 bg-white p-4"}>
+            <footer className={editorOpen ? "shrink-0 bg-[#14111d] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1" : "shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(1rem,calc(env(safe-area-inset-bottom,0px)+1rem))]"}>
               {posting && uploadProgress !== null && (
                 <div className="mb-3 flex items-center gap-3 text-sm font-semibold text-primary">
                   <progress aria-label={t("uploadProgress")} max={100} value={uploadProgress} className="h-2 min-w-0 flex-1 accent-rose-600" />
@@ -1666,7 +1687,11 @@ export default function MomentsHub() {
                   </button>
                 )}
                 {isOwnStory && (
-                  <button type="button" onClick={() => setRepliesOpen((open) => !open)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/35 px-3 text-xs font-semibold backdrop-blur">
+                  <button
+                    type="button"
+                    onClick={() => { setViewsOpen(false); setRepliesOpen((open) => !open); }}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold backdrop-blur ${repliesOpen ? "bg-rose-600 text-white" : "bg-black/35 text-white"}`}
+                  >
                     <MessageCircle size={14} />{activeStory.reply_count}
                   </button>
                 )}
@@ -1689,26 +1714,90 @@ export default function MomentsHub() {
             <button type="button" aria-label={t("previousStory")} onClick={() => moveStory(-1)} className="absolute bottom-24 left-0 top-20 z-10 w-[26%]" />
             <button type="button" aria-label={t("nextStory")} onClick={() => moveStory(1)} className="absolute bottom-24 right-0 top-20 z-10 w-[26%]" />
 
-            <div className="pointer-events-none relative z-20 mt-auto max-h-[48dvh] overflow-y-auto overscroll-contain px-5 pb-[max(4.5rem,calc(env(safe-area-inset-bottom,0px)+4.5rem))] sm:max-h-[55dvh] sm:pb-5">
+            <div className="pointer-events-none relative z-20 mt-auto max-h-[55dvh] overflow-y-auto overscroll-contain px-5 pb-[max(4.5rem,calc(env(safe-area-inset-bottom,0px)+4.5rem))] sm:pb-5">
               {activeStory.caption && <p className="mb-4 max-h-28 overflow-y-auto whitespace-pre-wrap text-center text-base font-semibold leading-relaxed drop-shadow-lg">{activeStory.caption}</p>}
-              {repliesOpen && isOwnStory ? (
-                <div className="pointer-events-auto mb-3 max-h-52 overflow-y-auto rounded-2xl bg-black/65 p-3 backdrop-blur">
-                  <h3 className="mb-2 text-xs font-bold">{t("storyReplies")}</h3>
-                  {repliesLoading ? <p className="text-xs text-white/70">{t("loading")}</p> : receivedReplies.length ? (
+              {viewsOpen && isOwnStory ? (
+                <div className="pointer-events-auto mb-3 max-h-64 overflow-y-auto rounded-2xl bg-black/75 p-3.5 backdrop-blur-md ring-1 ring-white/15">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <h3 className="inline-flex items-center gap-1.5 text-xs font-bold text-white"><Eye size={14} />{t("storyViews")} ({storyViews.length || activeStory.view_count})</h3>
+                    <button type="button" onClick={() => setViewsOpen(false)} aria-label={tc("close")} className="grid h-6 w-6 place-items-center rounded-full bg-white/10 text-white"><X size={13} /></button>
+                  </div>
+                  {viewsLoading ? (
+                    <div className="flex items-center justify-center py-4 text-xs text-white/75"><LoaderCircle size={15} className="mr-2 animate-spin" />{t("loading")}</div>
+                  ) : storyViews.length ? (
                     <div className="space-y-2">
-                      {receivedReplies.map((reply) => (
-                        <div key={reply.id} className="rounded-xl bg-white/10 px-3 py-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-[10px] font-bold text-white/70">{reply.sender_name}</p>
-                            {reply.matchId && (
-                              <button type="button" onClick={() => { closeViewer(); router.push(`/chat?match=${encodeURIComponent(reply.matchId!)}`); }} className="shrink-0 text-[10px] font-bold text-white/80 underline underline-offset-2">{t("openChat")}</button>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-sm">{reply.message_text}</p>
-                        </div>
-                      ))}
+                      {storyViews.map((viewer) => {
+                        const avatar = parseMomentPhotos(viewer.viewer_photos)[0];
+                        return (
+                          <button
+                            key={viewer.viewer_uid}
+                            type="button"
+                            onClick={() => { closeViewer(); router.push(`/?profile=${encodeURIComponent(viewer.viewer_uid)}`); }}
+                            className="flex w-full items-center gap-3 rounded-xl bg-white/10 px-3 py-2 text-left transition hover:bg-white/20"
+                          >
+                            <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/40 bg-white/15">
+                              <ProfileImage src={avatar || undefined} alt={viewer.viewer_name || t("storyOwner")} width={40} height={40} className="h-full w-full rounded-full object-cover" fallbackText={viewer.viewer_name} fallbackClassName="flex h-full w-full items-center justify-center bg-white/15 text-xs font-bold text-white" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-1.5 text-sm font-bold text-white">
+                                <span className="truncate">{viewer.viewer_name || t("storyOwner")}</span>
+                                {viewer.viewer_age ? <span className="shrink-0 font-normal text-white/75">{viewer.viewer_age}</span> : null}
+                                {viewer.viewer_verified && <ShieldCheck size={13} className="shrink-0 text-sky-400" />}
+                              </span>
+                              <span className="block truncate text-[11px] text-white/70">
+                                {[viewer.viewer_location, new Date(viewer.viewed_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })].filter(Boolean).join(" · ")}
+                              </span>
+                            </span>
+                            <ArrowRight size={14} className="shrink-0 text-white/60" />
+                          </button>
+                        );
+                      })}
                     </div>
-                  ) : <p className="text-xs text-white/70">{t("noReplies")}</p>}
+                  ) : <p className="py-3 text-center text-xs text-white/70">{t("noViews")}</p>}
+                </div>
+              ) : repliesOpen && isOwnStory ? (
+                <div className="pointer-events-auto mb-3 max-h-64 overflow-y-auto rounded-2xl bg-black/75 p-3.5 backdrop-blur-md ring-1 ring-white/15">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <h3 className="inline-flex items-center gap-1.5 text-xs font-bold text-white"><MessageCircle size={14} />{t("reactionsTitle")}</h3>
+                    <button type="button" onClick={() => setRepliesOpen(false)} aria-label={tc("close")} className="grid h-6 w-6 place-items-center rounded-full bg-white/10 text-white"><X size={13} /></button>
+                  </div>
+                  {repliesLoading ? (
+                    <div className="flex items-center justify-center py-4 text-xs text-white/75"><LoaderCircle size={15} className="mr-2 animate-spin" />{t("loading")}</div>
+                  ) : receivedReplies.length ? (
+                    <div className="space-y-2">
+                      {receivedReplies.map((reply) => {
+                        const avatar = parseMomentPhotos(reply.sender_photos)[0];
+                        return (
+                          <div key={reply.id} className="flex items-center gap-2.5 rounded-xl bg-white/10 px-3 py-2">
+                            <button
+                              type="button"
+                              onClick={() => { if (reply.sender_uid) { closeViewer(); router.push(`/?profile=${encodeURIComponent(reply.sender_uid)}`); } }}
+                              className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-white/40 bg-white/15"
+                              aria-label={reply.sender_name || t("storyOwner")}
+                            >
+                              <ProfileImage src={avatar || undefined} alt={reply.sender_name || t("storyOwner")} width={36} height={36} className="h-full w-full rounded-full object-cover" fallbackText={reply.sender_name} fallbackClassName="flex h-full w-full items-center justify-center bg-white/15 text-xs font-bold text-white" />
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => { if (reply.sender_uid) { closeViewer(); router.push(`/?profile=${encodeURIComponent(reply.sender_uid)}`); } }}
+                                  className="inline-flex min-w-0 items-center gap-1 text-left text-xs font-bold text-white hover:underline"
+                                >
+                                  <span className="truncate">{reply.sender_name || t("storyOwner")}</span>
+                                  {reply.sender_verified && <ShieldCheck size={12} className="shrink-0 text-sky-400" />}
+                                </button>
+                                {reply.matchId && (
+                                  <button type="button" onClick={() => { closeViewer(); router.push(`/chat?match=${encodeURIComponent(reply.matchId!)}`); }} className="shrink-0 text-[10px] font-bold text-rose-300 underline underline-offset-2">{t("openChat")}</button>
+                                )}
+                              </div>
+                              <p className={reply.message_type === "emoji" ? "mt-0.5 text-xl leading-none" : "mt-0.5 text-sm text-white/90"}>{reply.message_text}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : <p className="py-3 text-center text-xs text-white/70">{t("noReplies")}</p>}
                 </div>
               ) : !isOwnStory && (
                 <div className="pointer-events-auto">
@@ -1736,7 +1825,22 @@ export default function MomentsHub() {
                 </div>
               )}
               {isOwnStory && (
-                <p className="mt-2 flex items-center justify-center gap-1 text-[11px] text-white/75"><Eye size={13} />{t("viewCount", { count: activeStory.view_count })}</p>
+                <div className="pointer-events-auto mt-2 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setRepliesOpen(false); setViewsOpen((open) => !open); }}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold backdrop-blur transition ${viewsOpen ? "bg-white text-primary" : "bg-black/45 text-white hover:bg-black/65"}`}
+                  >
+                    <Eye size={14} />{t("viewCount", { count: activeStory.view_count })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setViewsOpen(false); setRepliesOpen((open) => !open); }}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold backdrop-blur transition ${repliesOpen ? "bg-rose-600 text-white" : "bg-black/45 text-white hover:bg-black/65"}`}
+                  >
+                    <MessageCircle size={14} />{activeStory.reply_count}
+                  </button>
+                </div>
               )}
             </div>
 

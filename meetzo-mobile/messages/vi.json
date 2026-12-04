@@ -2909,7 +2909,10 @@
     "studioTabFilter": "Bộ lọc",
     "studioTabText": "Chữ",
     "studioTabStickers": "Nhãn dán",
-    "studioTapToEdit": "Kéo để di chuyển, chạm để sửa."
+    "studioTapToEdit": "Kéo để di chuyển, chạm để sửa.",
+    "storyViews": "Người đã xem",
+    "noViews": "Chưa có lượt xem.",
+    "reactionsTitle": "Cảm xúc & phản hồi"
   },
   "webhookConsole": {
     "eyebrow": "TÍCH HỢP",

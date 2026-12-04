@@ -2877,7 +2877,10 @@
     "studioTabFilter": "Filtri",
     "studioTabText": "Testo",
     "studioTabStickers": "Adesivi",
-    "studioTapToEdit": "Trascina per spostare, tocca per stile."
+    "studioTapToEdit": "Trascina per spostare, tocca per stile.",
+    "storyViews": "Visualizzazioni",
+    "noViews": "Nessuna visita.",
+    "reactionsTitle": "Reazioni e risposte"
   },
   "webhookConsole": {
     "eyebrow": "INTEGRAZIONI",

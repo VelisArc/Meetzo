@@ -2909,7 +2909,10 @@
     "studioTabFilter": "فلاتر",
     "studioTabText": "نص",
     "studioTabStickers": "ملصقات",
-    "studioTapToEdit": "اسحب للتحريك واضغط للتعديل."
+    "studioTapToEdit": "اسحب للتحريك واضغط للتعديل.",
+    "storyViews": "المشاهدون",
+    "noViews": "لا توجد مشاهدات.",
+    "reactionsTitle": "التفاعلات والردود"
   },
   "webhookConsole": {
     "eyebrow": "التكاملات",

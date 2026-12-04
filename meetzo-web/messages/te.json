@@ -2877,7 +2877,10 @@
     "studioTabFilter": "ఫిల్టర్లు",
     "studioTabText": "టెక్స్ట్",
     "studioTabStickers": "స్టిక్కర్లు",
-    "studioTapToEdit": "లాగండి లేదా స్టైల్ కోసం తట్టండి."
+    "studioTapToEdit": "లాగండి లేదా స్టైల్ కోసం తట్టండి.",
+    "storyViews": "చూసినవారు",
+    "noViews": "ఇంకా వీక్షణలు లేవు.",
+    "reactionsTitle": "స్పందనలు & ప్రత్యుత్తరాలు"
   },
   "webhookConsole": {
     "eyebrow": "ఇంటిగ్రేషన్లు",

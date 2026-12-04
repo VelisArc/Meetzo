@@ -2877,7 +2877,10 @@
     "studioTabFilter": "Filtres",
     "studioTabText": "Texte",
     "studioTabStickers": "Autocollants",
-    "studioTapToEdit": "Glisser pour placer. Toucher pour modifier."
+    "studioTapToEdit": "Glisser pour placer. Toucher pour modifier.",
+    "storyViews": "Vues de la story",
+    "noViews": "Aucune vue.",
+    "reactionsTitle": "Réactions et réponses"
   },
   "webhookConsole": {
     "eyebrow": "INTÉGRATIONS",

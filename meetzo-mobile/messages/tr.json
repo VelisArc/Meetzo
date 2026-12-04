@@ -2909,7 +2909,10 @@
     "studioTabFilter": "Filtreler",
     "studioTabText": "Metin",
     "studioTabStickers": "Çıkartmalar",
-    "studioTapToEdit": "Taşımak için sürükle, düzenle."
+    "studioTapToEdit": "Taşımak için sürükle, düzenle.",
+    "storyViews": "Görüntüleyenler",
+    "noViews": "Henüz görüntülenme yok.",
+    "reactionsTitle": "Tepkiler ve yanıtlar"
   },
   "webhookConsole": {
     "eyebrow": "ENTEGRASYONLAR",
