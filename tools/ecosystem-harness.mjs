@@ -408,7 +408,7 @@ function stopServer() {
     `got ${photoTicketView.status} ${JSON.stringify(savedAttachments)}`);
   // --- Notifications bulk select-delete & delete-all --------------------------
   for (const nid of ["notif-bulk-1", "notif-bulk-2", "notif-bulk-3"]) {
-    db.prepare("INSERT OR REPLACE INTO notifications (id, uid, category, kind, title, body, url, data_json, created_at) VALUES (?, 'user-b', 'system', 'test', 'Notice', 'Body', '/home', '{}', ?)").run(nid, new Date().toISOString());
+    db.prepare("INSERT OR REPLACE INTO notifications (id, uid, category, kind, title, body, url, metadata_json, created_at) VALUES (?, 'user-b', 'system', 'test', 'Notice', 'Body', '/home', '{}', ?)").run(nid, new Date().toISOString());
   }
   const bulkDel = await api("POST", "/api/notifications/delete-selected", { token: b, body: { ids: ["notif-bulk-1", "notif-bulk-2"] } });
   check("notifications delete-selected deletes only targeted ids", bulkDel.status === 200 && bulkDel.body?.deleted === 2, `got ${bulkDel.status} ${JSON.stringify(bulkDel.body)}`);
@@ -416,7 +416,7 @@ function stopServer() {
   const remainingNotifs = db.prepare("SELECT COUNT(*) AS count FROM notifications WHERE uid='user-b' AND archived_at IS NULL").get();
   check("notifications delete-all clears inbox notifications", allDel.status === 200 && Number(remainingNotifs?.count || 0) === 0, `got ${allDel.status} count=${remainingNotifs?.count}`);
   // --- History + language-aware AI conversation starters -----------------------
-  db.prepare("INSERT INTO messages (id, match_id, sender_uid, recipient_uid, encrypted_content, content_type, created_at) VALUES (?, 'qa-couple-match', 'user-a', 'user-b', 'Haan bilkul! Weekend pe coffee pe milte hain kya?', 'text', ?)").run("msg-hinglish-1", new Date().toISOString());
+  db.prepare("INSERT INTO messages (id, match_id, sender_uid, content, timestamp) VALUES (?, 'qa-couple-match', 'user-a', 'Haan bilkul! Weekend pe coffee pe milte hain kya?', ?)").run("msg-hinglish-1", new Date().toISOString());
   const hinglishStarters = await api("POST", "/api/ai/conversation-starters", { token: a, body: { matchId: "qa-couple-match", count: 3 } });
   check("AI starters detect Hinglish history language", hinglishStarters.status === 200 && hinglishStarters.body?.detectedLanguage === "hinglish" && Array.isArray(hinglishStarters.body?.starters) && hinglishStarters.body.starters.length > 0, `got ${hinglishStarters.status} ${JSON.stringify(hinglishStarters.body)}`);
   // --- Circle archive ----------------------------------------------------------
