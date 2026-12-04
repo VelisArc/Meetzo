@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getApiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/database";
 
 interface RateLimitUsage {
   uid: string;
@@ -35,16 +35,14 @@ interface UserRateLimitResponse {
 }
 
 const fetchUserRateLimits = async (): Promise<UserRateLimitResponse> => {
-  const response = await fetch(getApiUrl("/api/me/rate-limits"), { credentials: "include" });
+  const response = await apiFetch("/api/me/rate-limits");
   if (!response.ok) throw new Error("Failed to fetch rate limits");
   return response.json();
 };
 
 const fetchAdminRateLimits = async (scope?: string): Promise<RateLimitDashboardResponse> => {
-  const url = new URL(getApiUrl("/api/admin/rate-limits"));
-  if (scope) url.searchParams.set("scope", scope);
-  
-  const response = await fetch(url, { credentials: "include" });
+  const params = scope ? `?scope=${encodeURIComponent(scope)}` : "";
+  const response = await apiFetch(`/api/admin/rate-limits${params}`);
   if (!response.ok) throw new Error("Failed to fetch rate limit dashboard");
   return response.json();
 };
@@ -75,12 +73,14 @@ export interface RateLimitStatus {
 }
 
 export function getRateLimitStatus(remaining: number, limit: number): RateLimitStatus {
-  const usage = limit - remaining;
-  const percentage = Math.round((usage / limit) * 100);
-  const isLow = remaining <= limit * 0.25;
-  const isCritical = remaining <= limit * 0.1;
+  const safeLimit = Math.max(1, limit);
+  const safeRemaining = Math.max(0, Math.min(safeLimit, remaining));
+  const usage = safeLimit - safeRemaining;
+  const percentage = Math.round((usage / safeLimit) * 100);
+  const isLow = safeRemaining <= safeLimit * 0.25;
+  const isCritical = safeRemaining <= safeLimit * 0.1;
 
-  return { remaining, limit, usage, percentage, isLow, isCritical };
+  return { remaining: safeRemaining, limit: safeLimit, usage, percentage, isLow, isCritical };
 }
 
 export function getRateLimitScopeLabel(scope: string): string {

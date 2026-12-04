@@ -47,6 +47,7 @@ import { registerAdvancedEcosystemRoutes } from "./server/advancedEcosystem.js";
 import { registerInsightsRoutes } from "./server/insightsEngine.js";
 import { registerVirtualGiftsRoutes } from "./server/virtualGifts.js";
 import { registerAdvancedAnalyticsRoutes } from "./server/advancedAnalytics.js";
+import { registerModerationRoutes } from "./server/advancedModeration.js";
 import { registerCommunitySystemRoutes } from "./server/communitySystem.js";
 import { registerCommunityEngagementRoutes } from "./server/communityEngagement.js";
 import { registerWellnessRoutes } from "./server/wellness.js";
@@ -124,6 +125,13 @@ app.get("/photos/*", handlePhotoServe);
 // ---------------------------------------------------------------------------
 
 app.use("/api/internal/*", async (c, next) => {
+  if (!requireInternal(c)) {
+    return c.json({ error: "Forbidden" }, 403);
+  }
+  await next();
+});
+
+app.use("/internal/*", async (c, next) => {
   if (!requireInternal(c)) {
     return c.json({ error: "Forbidden" }, 403);
   }
@@ -322,6 +330,10 @@ registerIntegratedFeaturesRoutes(app);
   
   // Advanced Analytics System - NEW MODULE
   registerAdvancedAnalyticsRoutes(app);
+
+  // Advanced Moderation & Wellness routes
+  registerModerationRoutes(app);
+  registerWellnessRoutes(app);
   
   // AI Conversation Engine - NEW MODULE
   registerAIConversationRoutes(app);

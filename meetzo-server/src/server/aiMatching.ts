@@ -302,6 +302,16 @@ async function calculateMutualConnections(uidA: string, uidB: string): Promise<n
 // Personality Profiling
 // ---------------------------------------------------------------------------
 
+const parseArray = (v: string | null): string[] => {
+  if (!v) return [];
+  try {
+    const parsed: unknown = JSON.parse(v);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
 export async function buildPersonalityProfile(uid: string): Promise<AIPersonalityProfile> {
   const db = getDB();
   const timestamp = nowIso();
@@ -397,8 +407,23 @@ export async function buildPersonalityProfile(uid: string): Promise<AIPersonalit
   if (avgResponseTime > 86400) compatibilityTraits.push('takes time to respond');
   else if (avgResponseTime < 1800) compatibilityTraits.push('quick responder');
   
-  // Determine preferred hour
-  const preferredHour = Math.max(0, Math.min(23, Math.floor(Math.random() * 24)));
+  // Determine preferred active hour from message history
+  const hourCounts = new Array<number>(24).fill(0);
+  for (const m of msgArray) {
+    const ts = parseDbTimestamp(m.timestamp);
+    if (ts) {
+      const hour = new Date(ts).getUTCHours();
+      if (hour >= 0 && hour < 24) hourCounts[hour]++;
+    }
+  }
+  let preferredHour = 19;
+  let maxHourCount = 0;
+  for (let h = 0; h < 24; h++) {
+    if (hourCounts[h] > maxHourCount) {
+      maxHourCount = hourCounts[h];
+      preferredHour = h;
+    }
+  }
   
   return {
     uid,
@@ -629,7 +654,7 @@ export async function handleSmartMatches(c: AppContext): Promise<Response> {
         age: match.age,
         gender: match.gender,
         bio: match.bio?.slice(0, 100),
-        interests: match.interests ? JSON.parse(match.interests).slice(0, 5) : [],
+        interests: parseArray(match.interests).slice(0, 5),
         verified: match.verified,
         compatibility: prediction.compatibilityScore,
         confidence: prediction.confidence,

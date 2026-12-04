@@ -7,7 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppStore } from "@/lib/store";
 import { routing } from "@/i18n/routing";
 import {
-  updateProfile, getBlockedUsers, unblockUser,
+  apiFetch, updateProfile, getBlockedUsers, unblockUser,
   type BlockedUser,
 } from "@/lib/database";
 
@@ -15,7 +15,6 @@ import { clearPendingProfile } from "@/lib/profileBackup";
 import { clearPendingChatDeliveries } from "@/lib/chatOutbox";
 import { disconnectSocket } from "@/lib/socket";
 import { Loading } from "@/components/Loading";
-import { getApiUrl } from "@/lib/api";
 import { isPremiumActive } from "@/lib/plans";
 import { APP_VERSION } from "@/lib/version";
 import { setDistanceUnit, useDistanceUnit, type DistanceUnit } from "@/lib/distance";
@@ -314,9 +313,7 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setExporting(true);
     setExportMsg(null);
     try {
-      const res = await fetch(getApiUrl("/api/export"), {
-        headers: { Authorization: `Bearer ${await user.getIdToken()}` },
-      });
+      const res = await apiFetch("/api/export");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -379,13 +376,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleteSendingCode(true);
     setDeleteError(null);
     try {
-      // Both routes are behind requireUser. The API lives on its own origin,
-      // so without `credentials: "include"` the session cookie is not attached
-      // and the request answers 401 before the code is ever emailed.
-      const res = await fetch(getApiUrl("/api/otp/send"), {
+      const res = await apiFetch("/api/otp/send", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({ email: deleteEmail }),
       });
       const data = await res.json();
@@ -408,10 +400,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleteSendingCode(true);
     setDeleteError(null);
     try {
-      const res = await fetch(getApiUrl("/api/otp/verify"), {
+      const res = await apiFetch("/api/otp/verify", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({ email: deleteEmail, code: deleteCode }),
       });
       const data = await res.json();
@@ -431,14 +421,8 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
     setDeleting(true);
     setDeleteError(null);
     try {
-      // One server-side call: the route verifies the token, purges D1/R2 and
-      // then the Firebase auth record. No half-deleted state if this tab
-      // closes mid-way — retrying is safe.
-      const idToken = await user.getIdToken(true);
-      const res = await fetch(getApiUrl("/api/account/delete"), {
+      const res = await apiFetch("/api/account/delete", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        credentials: "include",
         body: JSON.stringify({ email: deleteEmail, proof: deleteProof }),
       });
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;

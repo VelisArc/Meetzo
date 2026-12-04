@@ -853,9 +853,6 @@ export function registerAdvancedEcosystemRoutes(app: any): void {
   // Discovery Recommendations
   app.get("/api/discovery/recommendations", handleGetDiscoveryRecommendations);
 
-  // Virtual Gift System
-  app.post("/api/gifts/send", handleSendVirtualGift);
-
   // Event System
   app.get("/api/events", handleGetEvents);
   app.post("/api/events/checkin", handleEventCheckin);

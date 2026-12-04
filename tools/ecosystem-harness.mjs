@@ -398,6 +398,51 @@ function stopServer() {
   const listedAfter = await api("GET", "/api/communities", { token: a });
   const circlesAfterArchive = Array.isArray(listedAfter.body?.circles) ? listedAfter.body.circles : [];
   check("archived circle leaves the member's list", !circlesAfterArchive.some((row) => row.id === circleId));
+  // --- Internal route auth guard -----------------------------------------------
+  const unauthInternal = await api("GET", "/internal/ai/analytics");
+  check("internal routes reject unauthenticated external requests", unauthInternal.status === 403, `got ${unauthInternal.status}`);
+  const unauthCommunityInternal = await api("GET", "/internal/community/groups");
+  check("internal community routes reject external requests", unauthCommunityInternal.status === 403, `got ${unauthCommunityInternal.status}`);
+  // --- Virtual gifts & inventory -----------------------------------------------
+  db.prepare("UPDATE profiles SET virtual_credits = 50 WHERE uid = ?").run("user-a");
+  const selfGift = await api("POST", "/api/gifts/send", { token: a, body: { toUid: "user-a", giftId: "gift_rose" } });
+  check("member cannot send a gift to themselves", selfGift.status === 400, `got ${selfGift.status}`);
+  const sentGift = await api("POST", "/api/gifts/send", { token: a, body: { toUid: "user-b", giftId: "gift_rose", matchId: "qa-couple-match" } });
+  check("sending a virtual gift atomically updates credits & inventory", sentGift.status === 200 && sentGift.body?.senderCredits === 35 && sentGift.body?.recipientCredits === 15 && typeof sentGift.body?.transactionId === "string", `got ${sentGift.status} ${JSON.stringify(sentGift.body)}`);
+  const giftTxId = sentGift.body?.transactionId || "";
+  const giftCollection = await api("GET", "/api/gifts/collection", { token: b });
+  check("recipient gift collection reflects received gift", giftCollection.status === 200 && giftCollection.body?.totalGifts === 1 && giftCollection.body?.collectedTypes === 1, `got ${giftCollection.status} ${JSON.stringify(giftCollection.body)}`);
+  const receivedGift = await api("GET", `/api/gifts/receive/${giftTxId}`, { token: b });
+  check("gift receipt lookup returns emoji and sender", receivedGift.status === 200 && Boolean(receivedGift.body?.gift?.emoji), `got ${receivedGift.status} ${JSON.stringify(receivedGift.body)}`);
+  // --- Community posts & Mentorship lifecycle ---------------------------------
+  const createdPost = await api("POST", "/api/community/post", { token: a, body: { title: "First date coffee spots", content: "Sharing favorite quiet cafes in town.", tags: ["dating", "coffee"] } });
+  const postId = createdPost.body?.post?.id || "";
+  check("community post creates cleanly", createdPost.status === 200 && Boolean(postId), `got ${createdPost.status}`);
+  const likePost1 = await api("POST", `/api/community/post/${postId}/like`, { token: b, body: {} });
+  const likePost2 = await api("POST", `/api/community/post/${postId}/like`, { token: b, body: {} });
+  check("community post like toggles cleanly", likePost1.status === 200 && likePost1.body?.liked === true && likePost2.status === 200 && likePost2.body?.liked === false, `got ${JSON.stringify(likePost1.body)} / ${JSON.stringify(likePost2.body)}`);
+  const selfMentor = await api("POST", "/api/mentorship/request", { token: a, body: { mentorUid: "user-a", goals: ["confidence"] } });
+  check("cannot request mentorship from self", selfMentor.status === 400, `got ${selfMentor.status}`);
+  const reqMentor = await api("POST", "/api/mentorship/request", { token: b, body: { mentorUid: "user-a", goals: ["first-dates"] } });
+  const mentorshipId = reqMentor.body?.request?.id || "";
+  check("mentorship request succeeds", reqMentor.status === 200 && Boolean(mentorshipId), `got ${reqMentor.status}`);
+  const acceptMentor = await api("POST", `/api/mentorship/${mentorshipId}/accept`, { token: a, body: {} });
+  const completeMentor = await api("POST", `/api/mentorship/${mentorshipId}/complete`, { token: a, body: {} });
+  check("mentor can accept and complete a mentorship request", acceptMentor.status === 200 && acceptMentor.body?.accepted === true && completeMentor.status === 200 && completeMentor.body?.completed === true, `got ${acceptMentor.status}/${completeMentor.status}`);
+  // --- AI insights & Data export lifecycle ------------------------------------
+  db.prepare("UPDATE profiles SET bio = ?, photos = ?, interests = ?, occupation = ?, education = ?, verified = 'verified' WHERE uid = ?")
+    .run("Travel enthusiast and avid hiker looking for real conversations and good coffee.", '["p1.jpg","p2.jpg","p3.jpg"]', '["hiking","coffee","books"]', "Designer", "B.Des", "user-a");
+  const profileInsights = await api("GET", "/api/ai/profile-insights", { token: a });
+  check("complete profile reaches 100% strength", profileInsights.status === 200 && profileInsights.body?.profileStrength === 100, `got ${profileInsights.status} ${JSON.stringify(profileInsights.body)}`);
+  const matchSuggestion = await api("GET", "/api/ai/suggestions/qa-couple-match?context=icebreaker", { token: a });
+  check("AI suggestion resolves participant from match", matchSuggestion.status === 200 && typeof matchSuggestion.body?.suggestion?.suggestion === "string", `got ${matchSuggestion.status} ${JSON.stringify(matchSuggestion.body)}`);
+  const dataExportReq = await api("POST", "/api/me/data-export", { token: a, body: { format: "csv" } });
+  const dataExportId = dataExportReq.body?.exportId || "";
+  check("CSV data export request completes and downloads", dataExportReq.status === 201 && Boolean(dataExportId), `got ${dataExportReq.status}`);
+  if (dataExportId) {
+    const dlRes = await fetch(`${BASE}/api/me/data-export/${dataExportId}/download`, { headers: { Authorization: `Bearer ${a}` } });
+    check("CSV export download returns csv payload", dlRes.status === 200 && (dlRes.headers.get("content-type") || "").includes("text/csv"), `got ${dlRes.status}`);
+  }
   console.log(`\necosystem: ${passed} passed, ${failed} failed\n`);
   if (failed) {
     console.log("failures:\n - " + failures.join("\n - "));

@@ -3,6 +3,7 @@
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 import { useCallback, useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, Check, Clock3, Download, Eye, Globe2, Loader2, LogOut, MapPin, Shield, Smartphone, Trash2 } from "lucide-react";
 import { apiFetch, updateProfile } from "@/lib/database";
@@ -127,9 +128,20 @@ export default function PrivacyControlCenter() {
       try { data = JSON.parse(await blob.text()) as typeof data; }
       catch { throw new Error(t("exportFailed")); }
       const truncated = Array.isArray(data.exportManifest?.truncatedCollections) ? data.exportManifest.truncatedCollections : [];
-      const url = URL.createObjectURL(blob), anchor = document.createElement("a");
-      anchor.href = url; anchor.download = `meetzo-data-${new Date().toISOString().slice(0, 10)}.json`; anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const filename = `meetzo-data-${new Date().toISOString().slice(0, 10)}.json`;
+      const file = new File([blob], filename, { type: "application/json" });
+      if (
+        Capacitor.isNativePlatform() &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({ files: [file], title: filename });
+      } else {
+        const url = URL.createObjectURL(blob), anchor = document.createElement("a");
+        anchor.href = url; anchor.download = filename; anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
       setMessage(truncated.length ? t("exportPartial", { sections: truncated.join(", ") }) : t("exported"));
     } catch (e) { setError(e instanceof Error ? e.message : t("exportFailed")); }
     finally { setSaving(false); }

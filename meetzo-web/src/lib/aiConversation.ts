@@ -5,7 +5,7 @@
  * NEW MODULE - AGGRESSIVE EXPANSION
  */
 
-import { getApiUrl } from "./api";
+import { apiFetch } from "./database";
 
 export interface AISuggestion {
   conversationId: string;
@@ -33,79 +33,56 @@ export interface AIAnalytics {
 // Get AI suggestion for a conversation
 export async function getAISuggestion(
   matchId: string,
-  senderUid: string,
-  recipientUid: string,
+  _senderUid: string,
+  _recipientUid: string,
   category: "icebreaker" | "deep_talk" | "fun" | "general" = "icebreaker"
 ): Promise<AISuggestion | null> {
   try {
-    const response = await fetch(
-      getApiUrl(`/internal/ai/suggestion/${matchId}?sender=${encodeURIComponent(senderUid)}&recipient=${encodeURIComponent(recipientUid)}&category=${category}`),
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      }
+    const context = category === "deep_talk" ? "follow_up" : category === "icebreaker" ? "icebreaker" : "message_idea";
+    const response = await apiFetch(
+      `/api/ai/suggestions/${encodeURIComponent(matchId)}?context=${encodeURIComponent(context)}`,
+      { method: "GET" }
     );
 
     if (!response.ok) {
-      console.error("Failed to fetch AI suggestion:", response.status);
       return null;
     }
 
-    return await response.json();
+    const payload = await response.json() as {
+      suggestion?: {
+        matchId?: string;
+        suggestion?: string;
+        context?: string;
+        confidence?: number;
+        createdAt?: string;
+      };
+    };
+    const s = payload.suggestion;
+    if (!s?.suggestion) return null;
+    return {
+      conversationId: s.matchId || matchId,
+      prompt: s.context || category,
+      suggestedReply: s.suggestion,
+      confidence: typeof s.confidence === "number" ? s.confidence : 0.85,
+      category: s.context || category,
+      timestamp: s.createdAt || new Date().toISOString(),
+    };
   } catch (error) {
     console.error("Error getting AI suggestion:", error);
     return null;
   }
 }
 
-// Get conversation templates
-export async function getAITemplates(
-  category?: "icebreaker" | "deep_talk" | "fun" | "general"
-): Promise<ConversationTemplate[]> {
-  try {
-    const url = category
-      ? getApiUrl(`/internal/ai/templates?category=${category}`)
-      : getApiUrl("/internal/ai/templates");
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      console.error("Failed to fetch AI templates:", response.status);
-      return [];
-    }
-
-    const data = await response.json();
-    return data.templates || [];
-  } catch (error) {
-    console.error("Error getting AI templates:", error);
-    return [];
-  }
-}
-
-// Track AI suggestion usage
+// Track AI conversation starter usage
 export async function trackAISuggestionUsage(
-  suggestionId: string,
-  accepted: boolean = true
+  matchId: string,
+  starterId: string
 ): Promise<boolean> {
   try {
-    const response = await fetch(
-      getApiUrl(`/internal/ai/suggestion/${suggestionId}/use`),
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ accepted }),
-      }
-    );
-
+    const response = await apiFetch("/api/ai/conversation-starters/use", {
+      method: "POST",
+      body: JSON.stringify({ matchId, starterId }),
+    });
     return response.ok;
   } catch (error) {
     console.error("Error tracking AI suggestion usage:", error);
@@ -113,22 +90,22 @@ export async function trackAISuggestionUsage(
   }
 }
 
-// Get AI analytics
+// Get user messaging pattern insights
 export async function getAIAnalytics(): Promise<AIAnalytics | null> {
   try {
-    const response = await fetch(getApiUrl("/internal/ai/analytics"), {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      console.error("Failed to fetch AI analytics:", response.status);
-      return null;
-    }
-
-    return await response.json();
+    const response = await apiFetch("/api/ai/messaging-patterns", { method: "GET" });
+    if (!response.ok) return null;
+    const data = await response.json() as {
+      profile?: { messagingPatterns?: { responseRate?: number; avgMessageLength?: number } };
+    };
+    const rate = data.profile?.messagingPatterns?.responseRate ?? 0;
+    return {
+      totalSuggestions: 0,
+      usedSuggestions: 0,
+      acceptanceRate: `${Math.round(rate * 100)}%`,
+      avgConfidence: 0.85,
+      uniqueMatches: 0,
+    };
   } catch (error) {
     console.error("Error getting AI analytics:", error);
     return null;
@@ -181,6 +158,38 @@ export function getConversationStarter(
 
   const options = starters[context] || starters.first_message;
   return options[Math.floor(Math.random() * options.length)];
+}
+
+export function getAITemplates(
+  category?: "icebreaker" | "deep_talk" | "fun" | "general"
+): ConversationTemplate[] {
+  const templates: ConversationTemplate[] = [
+    {
+      category: "icebreaker",
+      templates: [
+        "What's the best thing that happened to you this week?",
+        "If you could travel anywhere tomorrow, where would you go?",
+      ],
+      contexts: ["first_message"],
+    },
+    {
+      category: "deep_talk",
+      templates: [
+        "What's something you've always wanted to learn or try?",
+        "What's the best advice you've ever received?",
+      ],
+      contexts: ["ongoing_chat"],
+    },
+    {
+      category: "fun",
+      templates: [
+        "What's your go-to karaoke song when you're feeling bold?",
+        "If you could instantly master any skill, what would you choose?",
+      ],
+      contexts: ["playful"],
+    },
+  ];
+  return category ? templates.filter((t) => t.category === category) : templates;
 }
 
 const aiConversationApi = {

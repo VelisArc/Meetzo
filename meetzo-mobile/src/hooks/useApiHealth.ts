@@ -59,7 +59,7 @@ export function useApiHealthSummary() {
       const fastest = [...health.endpointStats].sort((a, b) => a.avgTime - b.avgTime)[0]?.endpoint || "";
       
       return {
-        uptime: health.errorRate < 1 ? 100 - health.errorRate : 100,
+        uptime: Math.max(0, Math.min(100, Number((100 - (health.errorRate || 0)).toFixed(2)))),
         responsesInLastHour: health.totalRequests,
         errorsInLastHour: health.errorCount,
         slowestEndpoint: slowest,

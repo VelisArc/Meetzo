@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SpotlightAnalytics } from "@/components/SpotlightAnalytics";
-import { getApiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/database";
 import { TrendingUp, BarChart3, Download, Users, MessageCircle } from "lucide-react";
 
 interface SpotlightSessionOption {
@@ -29,7 +29,7 @@ export default function SpotlightAnalyticsPage() {
     setSpotlightId(id);
     setDraftSpotlightId(id);
     if ([7, 14, 30, 60, 90].includes(requestedDays)) setDaysNum(requestedDays);
-    void fetch(getApiUrl("/api/me/spotlight-analytics"), { credentials: "include" })
+    void apiFetch("/api/me/spotlight-analytics")
       .then(async (response) => {
         if (!response.ok) throw new Error("Spotlight history unavailable");
         return response.json() as Promise<{ spotlights?: SpotlightSessionOption[] }>;

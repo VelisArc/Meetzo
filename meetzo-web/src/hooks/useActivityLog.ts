@@ -1,5 +1,5 @@
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
-import { getApiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/database";
 
 interface Activity {
   id: string;
@@ -20,12 +20,12 @@ interface ActivityLogResponse {
 }
 
 const fetchActivityLog = async (action?: string, limit = 50, offset = 0): Promise<ActivityLogResponse> => {
-  const url = new URL(getApiUrl("/api/me/activity-log"));
-  if (action) url.searchParams.set("action", action);
-  url.searchParams.set("limit", limit.toString());
-  url.searchParams.set("offset", offset.toString());
+  const params = new URLSearchParams();
+  if (action) params.set("action", action);
+  params.set("limit", limit.toString());
+  params.set("offset", offset.toString());
 
-  const response = await fetch(url, { credentials: "include" });
+  const response = await apiFetch(`/api/me/activity-log?${params.toString()}`);
   if (!response.ok) throw new Error("Failed to fetch activity log");
   return response.json();
 };

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getApiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/database";
 import { TrendingUp, Users, Eye } from "lucide-react";
 
 interface SpotlightStats {
@@ -17,11 +17,7 @@ async function fetchSpotlightStats(spotlightId: string, periodDays: number): Pro
   stats: SpotlightStats;
   periodDays: number;
 }> {
-  const url = new URL(getApiUrl(`/api/me/spotlight-analytics/${encodeURIComponent(spotlightId)}`));
-  url.searchParams.set("days", String(periodDays));
-  const response = await fetch(url, {
-    credentials: "include"
-  });
+  const response = await apiFetch(`/api/me/spotlight-analytics/${encodeURIComponent(spotlightId)}?days=${encodeURIComponent(String(periodDays))}`);
   if (!response.ok) throw new Error("Failed to fetch spotlight analytics");
   return response.json();
 }

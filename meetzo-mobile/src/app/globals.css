@@ -1,4 +1,5 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../";
 
 html[data-accessibility-high-contrast="true"] {
   --color-primary: #000000;
@@ -403,4 +404,36 @@ html[data-accessibility-reading-mode="true"] :where(p, li, label) {
   .moment-progress {
     animation: none !important;
   }
+}
+
+/* Keep the foreground and background together in Android static builds. */
+.meetzo-couple-hero {
+  color: #fff;
+  background: #48325f linear-gradient(135deg, #652348, #66336f, #3b3277);
+}
+.meetzo-couple-hero[data-couple-theme="sunset"] { background: #813333 linear-gradient(135deg, #853c24, #813333, #78244c); }
+.meetzo-couple-hero[data-couple-theme="ocean"] { background: #135575 linear-gradient(135deg, #075275, #135575, #2e397b); }
+.meetzo-couple-hero[data-couple-theme="forest"] { background: #1d573a linear-gradient(135deg, #115541, #1d573a, #234a63); }
+.meetzo-couple-hero[data-couple-theme="midnight"] { background: #3c2980 linear-gradient(135deg, #4338a5, #522e94, #1e293b); }
+.meetzo-couple-hero[data-couple-theme="lavender"] { background: #623a98 linear-gradient(135deg, #4e338c, #623a98, #762765); }
+.meetzo-couple-tab { color: #334155; }
+.meetzo-couple-accent, .meetzo-couple-tab[aria-pressed="true"] { color: #fff; background-color: #5338a9; }
+.meetzo-couple-accent:hover { background-color: #442887; }
+
+.meetzo-story-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 195;
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+}
+.meetzo-story-dialog-composer { align-items: flex-end; background-color: rgb(0 0 0 / 60%); }
+.meetzo-story-dialog-editor { background-color: #020617; }
+.meetzo-story-editor { background-color: #151222; color: #fff; }
+.meetzo-story-pick { position: absolute; inset: 0; display: grid; place-items: end; padding: .75rem; cursor: pointer; }
+.meetzo-story-pick:focus-visible { outline: 2px solid #be123c; outline-offset: -3px; }
+@media (min-width: 640px) {
+  .meetzo-story-dialog-composer { align-items: center; padding-inline: 1rem; }
 }

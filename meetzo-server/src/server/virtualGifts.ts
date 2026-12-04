@@ -194,63 +194,134 @@ export async function sendGift(
 ): Promise<Response> {
   const auth = c.get("user");
   if (!auth) return err("Unauthorized", 401);
-  
-  const db = getDB();
-  const gift = GIFT_CATALOG.find(g => g.id === giftId);
-  
-  if (!gift) return err("Gift not found", 404);
-  
-  // Verify recipient exists and is not blocked
-  const blocked = await db.prepare(`
-    SELECT 1 FROM blocks 
-    WHERE (blocker_uid = ? AND blocked_uid = ?) OR (blocker_uid = ? AND blocked_uid = ?)
-  `).bind(auth.uid, recipientUid, recipientUid, auth.uid).first();
-  
-  if (blocked) return err("Cannot send gifts to blocked users", 403);
-  
-  // Check gift balance
-  const senderRow = await db.prepare(
-    "SELECT uid, virtual_credits FROM profiles WHERE uid = ?"
-  ).bind(auth.uid).first<Record<string, unknown>>();
-  
-  if (!senderRow) return err("Profile not found", 404);
-  
-  const currentCredits = typeof senderRow.virtual_credits === "number" 
-    ? senderRow.virtual_credits 
-    : 0;
-  
-  if (currentCredits < gift.priceCredits) {
-    return err(`Insufficient credits. You need ${gift.priceCredits} but have ${currentCredits}`, 400);
+
+  const normalizedGiftId = typeof giftId === "string" ? giftId.trim() : "";
+  const normalizedRecipientUid = typeof recipientUid === "string" ? recipientUid.trim() : "";
+  const normalizedMatchId = typeof matchId === "string" ? matchId.trim() : "";
+  if (!normalizedGiftId || normalizedGiftId.length > 128 || !normalizedRecipientUid || normalizedRecipientUid.length > 128) {
+    return err("giftId and toUid required", 400);
   }
-  
-  // Execute gift transaction
+  if (normalizedMatchId.length > 128) return err("Invalid match", 400);
+  if (normalizedRecipientUid === auth.uid) return err("Cannot send gifts to yourself", 400);
+
+  const gift = GIFT_CATALOG.find(g => g.id === normalizedGiftId);
+  if (!gift) return err("Gift not found", 404);
+
+  const db = getDB();
   const timestamp = nowIso();
   const transactionId = crypto.randomUUID();
-  
-  await db.batch([
-    db.prepare("UPDATE profiles SET virtual_credits = virtual_credits - ? WHERE uid = ?")
-      .bind(gift.priceCredits, auth.uid),
-    db.prepare(`
-      INSERT INTO gift_transactions 
-      (id, sender_uid, recipient_uid, gift_id, match_id, credits_spent, sent_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(transactionId, auth.uid, recipientUid, giftId, matchId || null, gift.priceCredits, timestamp),
-    db.prepare("UPDATE profiles SET virtual_credits = COALESCE(virtual_credits, 0) + ? WHERE uid = ?")
-      .bind(gift.priceCredits, recipientUid),
-    db.prepare(`
-      INSERT INTO notifications (uid, category, kind, title, body, url, created_at)
-      VALUES (?, 'social', 'gift_received', ?, ?, ?, ?)
-    `).bind(recipientUid, `You received a ${gift.name}`, `${gift.emoji} Gifted by ${auth.uid}`, `/gifts/${transactionId}`, timestamp),
-  ]);
-  
-  return json({ 
-    ok: true, 
-    transactionId,
-    gift,
-    senderCredits: currentCredits - gift.priceCredits,
-    recipientCredits: currentCredits + gift.priceCredits,
-    timestamp,
-  });
+
+  try {
+    const tx = db.raw.transaction(() => {
+      const profiles = db.raw.prepare(
+        "SELECT uid, full_name, virtual_credits FROM profiles WHERE uid IN (?, ?)"
+      ).all(auth.uid, normalizedRecipientUid) as Array<{ uid: string; full_name: string | null; virtual_credits: number | null }>;
+      const sender = profiles.find((p) => p.uid === auth.uid);
+      const recipient = profiles.find((p) => p.uid === normalizedRecipientUid);
+      if (!sender) throw new Error("gift_sender_not_found");
+      if (!recipient) throw new Error("gift_recipient_not_found");
+
+      const blocked = db.raw.prepare(`
+        SELECT 1 FROM blocks
+        WHERE (blocker_uid = ? AND blocked_uid = ?)
+           OR (blocker_uid = ? AND blocked_uid = ?)
+        LIMIT 1
+      `).get(auth.uid, normalizedRecipientUid, normalizedRecipientUid, auth.uid);
+      if (blocked) throw new Error("gift_blocked");
+
+      if (normalizedMatchId) {
+        const match = db.raw.prepare(`
+          SELECT 1 FROM matches m
+          WHERE m.id = ?
+            AND EXISTS (
+              SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END)
+              WHERE value = ?
+            )
+            AND EXISTS (
+              SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END)
+              WHERE value = ?
+            )
+          LIMIT 1
+        `).get(normalizedMatchId, auth.uid, normalizedRecipientUid);
+        if (!match) throw new Error("gift_match_invalid");
+      }
+
+      const senderCredits = Number(sender.virtual_credits ?? 0);
+      const recipientCredits = Number(recipient.virtual_credits ?? 0);
+      if (!Number.isFinite(senderCredits) || senderCredits < gift.priceCredits) {
+        throw new Error(`gift_insufficient_credits:${Math.max(0, Math.trunc(senderCredits))}`);
+      }
+
+      const debit = db.raw.prepare(
+        "UPDATE profiles SET virtual_credits = COALESCE(virtual_credits, 0) - ? WHERE uid = ? AND COALESCE(virtual_credits, 0) >= ?"
+      ).run(gift.priceCredits, auth.uid, gift.priceCredits);
+      if (Number(debit.changes) !== 1) {
+        throw new Error(`gift_insufficient_credits:${Math.max(0, Math.trunc(senderCredits))}`);
+      }
+
+      db.raw.prepare(
+        "UPDATE profiles SET virtual_credits = COALESCE(virtual_credits, 0) + ? WHERE uid = ?"
+      ).run(gift.priceCredits, normalizedRecipientUid);
+
+      db.raw.prepare(`
+        INSERT INTO gift_transactions
+          (id, sender_uid, recipient_uid, gift_id, match_id, credits_spent, sent_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(transactionId, auth.uid, normalizedRecipientUid, normalizedGiftId, normalizedMatchId || null, gift.priceCredits, timestamp);
+
+      db.raw.prepare(`
+        INSERT INTO gift_inventories (uid, gift_id, quantity, acquired_at)
+        VALUES (?, ?, 1, ?)
+        ON CONFLICT(uid, gift_id) DO UPDATE SET quantity = quantity + 1, acquired_at = excluded.acquired_at
+      `).run(normalizedRecipientUid, normalizedGiftId, timestamp);
+
+      const senderName = sender.full_name?.trim() || "Someone";
+      db.raw.prepare(`
+        INSERT INTO notifications
+          (id, uid, category, kind, title, body, url, actor_uid, entity_type, entity_id, dedupe_key, created_at)
+        VALUES (?, ?, 'social', 'gift_received', ?, ?, ?, ?, 'virtual_gift', ?, ?, ?)
+      `).run(
+        crypto.randomUUID(),
+        normalizedRecipientUid,
+        `You received a ${gift.name}`,
+        `${gift.emoji} Gifted by ${senderName}`,
+        `/gifts/${transactionId}`,
+        auth.uid,
+        transactionId,
+        `gift_received:${transactionId}`,
+        timestamp
+      );
+
+      return {
+        senderCredits: senderCredits - gift.priceCredits,
+        recipientCredits: recipientCredits + gift.priceCredits,
+      };
+    });
+
+    const balances = (tx as unknown as {
+      immediate: () => { senderCredits: number; recipientCredits: number };
+    }).immediate();
+
+    return json({
+      ok: true,
+      id: transactionId,
+      transactionId,
+      gift,
+      ...balances,
+      timestamp,
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    if (reason === "gift_sender_not_found") return err("Profile not found", 404);
+    if (reason === "gift_recipient_not_found") return err("Recipient not found", 404);
+    if (reason === "gift_blocked") return err("Cannot send gifts to blocked users", 403);
+    if (reason === "gift_match_invalid") return err("That match does not include both members", 403);
+    if (reason.startsWith("gift_insufficient_credits:")) {
+      const current = reason.split(":")[1] || "0";
+      return err(`Insufficient credits. You need ${gift.priceCredits} but have ${current}`, 400);
+    }
+    return err("Gift could not be sent. Please try again.", 500);
+  }
 }
 
 /**
@@ -260,6 +331,7 @@ export async function getGiftHistory(uid: string, limit = 50): Promise<Array<{
   transactionId: string;
   gift: VirtualGift;
   recipient: string;
+  recipientUid: string;
   sentAt: string;
   matchId?: string;
 }>> {
@@ -278,12 +350,17 @@ export async function getGiftHistory(uid: string, limit = 50): Promise<Array<{
   
   return (rows.results || []).map((row) => {
     const gift = giftMap.get(row.gift_id as string) || GIFT_CATALOG[0];
+    const recipientUid = String(row.recipient_uid || "");
+    const recipientName = typeof row.full_name === "string" && row.full_name.trim()
+      ? row.full_name.trim()
+      : recipientUid;
     return {
-      transactionId: row.transactionId as string,
+      transactionId: String(row.transactionId || ""),
       gift,
-      recipient: row.recipient as string,
-      sentAt: row.sent_at as string,
-      matchId: row.matchId as string | undefined,
+      recipient: recipientName,
+      recipientUid,
+      sentAt: String(row.sent_at || ""),
+      matchId: typeof row.match_id === "string" && row.match_id ? row.match_id : undefined,
     };
   });
 }
@@ -292,26 +369,31 @@ export async function getGiftHistory(uid: string, limit = 50): Promise<Array<{
  * Register virtual gifts routes
  */
 export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }>): void {
+  const giftMap = new Map(GIFT_CATALOG.map(g => [g.id, g]));
+
+  const loadUserInventoryMap = async (uid: string | undefined): Promise<Record<string, number>> => {
+    const map: Record<string, number> = {};
+    if (!uid) return map;
+    const rows = await getDB().prepare(`
+      SELECT gift_id, SUM(quantity) as quantity
+      FROM gift_inventories
+      WHERE uid = ?
+      GROUP BY gift_id
+    `).bind(uid).all<{ gift_id: string; quantity: number }>();
+    for (const row of (rows.results || [])) {
+      map[row.gift_id] = Number(row.quantity || 0);
+    }
+    return map;
+  };
+
   // Get available gifts
   app.get("/api/gifts", async (c) => {
     const auth = c.get("user");
-    const gifts = await getAvailableGifts();
-    
-    // Get user's inventory if authenticated
-    const userInventory: Record<string, number> = {};
-    if (auth) {
-      const db = getDB();
-      const rows = await db.prepare(`
-        SELECT gift_id, SUM(quantity) as quantity
-        FROM gift_inventories
-        WHERE uid = ?
-        GROUP BY gift_id
-      `).bind(auth.uid).all<{ gift_id: string; quantity: number }>();
-      
-      for (const row of (rows.results || [])) {
-        userInventory[row.gift_id] = row.quantity;
-      }
-    }
+    const category = (c.req.query("category") || "").trim().toLowerCase();
+    const gifts = (await getAvailableGifts()).filter(
+      (g) => !category || g.availableFor === category || g.rarity === category
+    );
+    const userInventory = await loadUserInventoryMap(auth?.uid);
     
     const result = gifts.map(gift => ({
       id: gift.id,
@@ -319,6 +401,8 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
       description: gift.description,
       rarity: gift.rarity,
       price: gift.priceCredits,
+      emoji: gift.emoji,
+      availableFor: gift.availableFor,
       currency: "coins",
       userOwned: userInventory[gift.id] || 0
     }));
@@ -329,7 +413,11 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
   // Get gift catalog (detailed)
   app.get("/api/gifts/catalog", async (c) => {
     const auth = c.get("user");
-    const gifts = await getAvailableGifts();
+    const category = (c.req.query("category") || "").trim().toLowerCase();
+    const gifts = (await getAvailableGifts()).filter(
+      (g) => !category || g.availableFor === category || g.rarity === category
+    );
+    const userInventory = await loadUserInventoryMap(auth?.uid);
     
     const result = gifts.map(gift => ({
       id: gift.id,
@@ -337,8 +425,11 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
       description: gift.description,
       rarity: gift.rarity,
       price: gift.priceCredits,
+      emoji: gift.emoji,
+      imageUrl: gift.imageUrl,
+      availableFor: gift.availableFor,
       currency: "coins",
-      userOwned: 0
+      userOwned: userInventory[gift.id] || 0
     }));
     
     return json({ gifts: result });
@@ -360,36 +451,42 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
     
     const db = getDB();
     const rows = await db.prepare(`
-      SELECT gi.gift_id, gi.quantity, gi.acquired_at, g.name as gift_name, g.rarity
+      SELECT gi.gift_id, gi.quantity, gi.acquired_at, g.name as gift_name, g.rarity, g.description
       FROM gift_inventories gi
-      JOIN virtual_gifts g ON g.id = gi.gift_id
-      WHERE gi.uid = ?
-      ORDER BY g.rarity DESC, gi.quantity DESC
+      LEFT JOIN virtual_gifts g ON g.id = gi.gift_id
+      WHERE gi.uid = ? AND gi.quantity > 0
+      ORDER BY gi.quantity DESC
     `).bind(auth.uid).all<{ 
       gift_id: string; 
       quantity: number; 
       acquired_at: string;
-      gift_name: string;
-      rarity: string;
+      gift_name: string | null;
+      rarity: string | null;
+      description: string | null;
     }>();
     
     const inventory = [];
     const rarityCounts: Record<string, number> = {};
     
     for (const row of (rows.results || [])) {
+      const catalog = giftMap.get(row.gift_id);
+      const rarity = row.rarity || catalog?.rarity || "common";
+      const name = row.gift_name || catalog?.name || row.gift_id;
+      const description = row.description || catalog?.description || "";
+      const unitValue = catalog?.priceCredits ?? 10;
       inventory.push({
         giftId: row.gift_id,
-        quantity: row.quantity,
+        quantity: Number(row.quantity || 0),
         gift: {
           id: row.gift_id,
-          name: row.gift_name,
-          rarity: row.rarity,
-          description: ""
+          name,
+          rarity,
+          description,
         },
-        value: row.quantity * 10 // Simplified value calculation
+        value: Number(row.quantity || 0) * unitValue,
       });
       
-      rarityCounts[row.rarity] = (rarityCounts[row.rarity] || 0) + row.quantity;
+      rarityCounts[rarity] = (rarityCounts[rarity] || 0) + Number(row.quantity || 0);
     }
     
     return json({
@@ -410,16 +507,18 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
     
     const body = await c.req.json().catch(() => ({})) as { 
       toUid?: string; 
+      recipientUid?: string;
       giftId?: string; 
       matchId?: string; 
       message?: string;
     };
+    const recipientUid = body.toUid || body.recipientUid;
     
-    if (!body.giftId || !body.toUid) {
+    if (!body.giftId || !recipientUid) {
       return err("giftId and toUid required", 400);
     }
     
-    return sendGift(c as AppContext, body.giftId, body.toUid, body.matchId);
+    return sendGift(c as AppContext, body.giftId, recipientUid, body.matchId);
   });
   
   // Gift history
@@ -438,12 +537,34 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
     const auth = c.get("user");
     if (!auth) return err("Unauthorized", 401);
     
-    const balance = await getGiftBalance(auth.uid);
-    
+    const [rows, balance] = await Promise.all([
+      getDB().prepare(`
+        SELECT gi.gift_id, gi.quantity, g.rarity
+        FROM gift_inventories gi
+        LEFT JOIN virtual_gifts g ON g.id = gi.gift_id
+        WHERE gi.uid = ? AND gi.quantity > 0
+      `).bind(auth.uid).all<{ gift_id: string; quantity: number; rarity: string | null }>(),
+      getGiftBalance(auth.uid),
+    ]);
+
+    const rarityCounts: Record<string, number> = {};
+    let totalGifts = 0;
+    const collectedIds = new Set<string>();
+    for (const row of rows.results || []) {
+      const qty = Number(row.quantity || 0);
+      if (qty <= 0) continue;
+      collectedIds.add(row.gift_id);
+      totalGifts += qty;
+      const rarity = row.rarity || giftMap.get(row.gift_id)?.rarity || "common";
+      rarityCounts[rarity] = (rarityCounts[rarity] || 0) + qty;
+    }
+
     return json({
-      totalGifts: balance,
-      collectedTypes: 0,
-      rarityCounts: {}
+      totalGifts,
+      collectedTypes: collectedIds.size,
+      totalCatalogTypes: GIFT_CATALOG.length,
+      rarityCounts,
+      credits: balance,
     });
   });
   
@@ -456,23 +577,25 @@ export function registerVirtualGiftsRoutes(app: Hono<{ Variables: AppVariables }
     const db = getDB();
     
     const row = await db.prepare(`
-      SELECT gt.*, g.name as gift_name, g.image_url, p.full_name as sender_name
+      SELECT gt.*, g.name as gift_name, g.image_url, g.emoji as db_emoji, g.rarity as db_rarity, p.full_name as sender_name
       FROM gift_transactions gt
-      JOIN virtual_gifts g ON g.id = gt.gift_id
-      JOIN profiles p ON p.uid = gt.sender_uid
+      LEFT JOIN virtual_gifts g ON g.id = gt.gift_id
+      LEFT JOIN profiles p ON p.uid = gt.sender_uid
       WHERE gt.id = ? AND gt.recipient_uid = ?
     `).bind(transactionId, auth.uid).first<Record<string, unknown>>();
     
     if (!row) return err("Gift not found", 404);
+    const catalog = giftMap.get(String(row.gift_id || ""));
     
     return json({
       gift: {
         id: row.gift_id,
-        name: row.gift_name,
-        imageUrl: row.image_url,
-        emoji: "", // Would be from gifts table
+        name: row.gift_name || catalog?.name || String(row.gift_id || "Gift"),
+        imageUrl: row.image_url || catalog?.imageUrl || "",
+        emoji: row.db_emoji || catalog?.emoji || "🎁",
+        rarity: row.db_rarity || catalog?.rarity || "common",
       },
-      sender: row.sender_name,
+      sender: row.sender_name || row.sender_uid,
       sentAt: row.sent_at,
     });
   });

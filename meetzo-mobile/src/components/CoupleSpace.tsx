@@ -77,15 +77,6 @@ async function optionalRequest<T>(path: string, fallback: T): Promise<T> {
   try { return await request<T>(path); } catch { return fallback; }
 }
 const today = () => new Date().toISOString().slice(0, 10);
-const themeGradient: Record<string, string> = {
-  rose: "from-[#652348] via-[#66336f] to-[#3b3277]",
-  sunset: "from-[#853c24] via-[#813333] to-[#78244c]",
-  ocean: "from-[#075275] via-[#135575] to-[#2e397b]",
-  forest: "from-[#115541] via-[#1d573a] to-[#234a63]",
-  midnight: "from-indigo-600 via-violet-600 to-slate-800",
-  lavender: "from-[#4e338c] via-[#623a98] to-[#762765]",
-};
-
 export default function CoupleSpace() {
   const t = useTranslations("couple");
   const tc = useTranslations("common");
@@ -515,7 +506,7 @@ export default function CoupleSpace() {
           </div>
           <button
             onClick={() => { setCreateOpen((open) => !open); setNotice(""); }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[#5338a9] px-4 text-sm font-bold text-white hover:bg-[#442887]"
+            className="inline-flex min-h-11 items-center gap-2 rounded-2xl meetzo-couple-accent px-4 text-sm font-bold"
           >
             <Plus size={14} /> {t("createButton")}
           </button>
@@ -591,7 +582,7 @@ export default function CoupleSpace() {
 
             {selectedSpace && (
               <>
-                <div className={`relative overflow-hidden rounded-[28px] bg-gradient-to-br ${themeGradient[selectedSpace.theme] || themeGradient.rose} px-5 py-6 text-white shadow-md sm:px-7`}>
+                <div data-couple-theme={selectedSpace.theme} className="meetzo-couple-hero relative overflow-hidden rounded-[28px] px-5 py-6 shadow-md sm:px-7">
                   <div className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10" />
                   <div className="absolute -bottom-12 -left-6 h-32 w-32 rounded-full bg-white/10" />
                   <div className="relative flex items-start justify-between gap-3">
@@ -631,7 +622,7 @@ export default function CoupleSpace() {
                       key={id}
                       aria-pressed={tab === id}
                       onClick={() => { setTab(id); setSettingsOpen(false); setCalendarOpen(false); }}
-                      className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center text-[11px] font-bold sm:text-xs ${tab === id ? "bg-[#5338a9] text-white" : "text-slate-700 hover:bg-violet-50"}`}
+                      className="meetzo-couple-tab flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center text-[11px] font-bold sm:text-xs"
                     >
                       <Icon size={17} aria-hidden="true" /> {t(id)}
                     </button>

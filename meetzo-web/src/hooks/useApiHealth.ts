@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getApiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/database";
 
 interface ApiHealthMetrics {
   totalRequests: number;
@@ -14,10 +14,8 @@ interface ApiHealthMetrics {
 }
 
 const fetchApiHealth = async (endpoint?: string): Promise<ApiHealthMetrics> => {
-  const url = new URL(getApiUrl("/api/health/analytics"));
-  if (endpoint) url.searchParams.set("endpoint", endpoint);
-  
-  const response = await fetch(url, { credentials: "include" });
+  const params = endpoint ? `?endpoint=${encodeURIComponent(endpoint)}` : "";
+  const response = await apiFetch(`/api/health/analytics${params}`);
   if (!response.ok) throw new Error("Failed to fetch API health");
   return response.json();
 };
@@ -112,7 +110,7 @@ export function useHealthSummary() {
       const fastest = [...health.endpointStats].sort((a, b) => a.avgTime - b.avgTime)[0]?.endpoint || "";
       
       return {
-        uptime: health.errorRate < 1 ? 100 - health.errorRate : 100,
+        uptime: Math.max(0, Math.min(100, Number((100 - (health.errorRate || 0)).toFixed(2)))),
         responsesInLastHour: health.totalRequests,
         errorsInLastHour: health.errorCount,
         slowestEndpoint: slowest,

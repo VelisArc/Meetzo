@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getApiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/database";
 
 interface DataExport {
   id: string;
@@ -25,16 +25,14 @@ interface RequestExportParams {
 }
 
 const fetchExportManifest = async (): Promise<DataExportManifest> => {
-  const response = await fetch(getApiUrl("/api/me/data-export"), { credentials: "include" });
+  const response = await apiFetch("/api/me/data-export");
   if (!response.ok) throw new Error("Failed to fetch export manifest");
   return response.json();
 };
 
 const requestExport = async (params?: RequestExportParams): Promise<{ ok: boolean; exportId: string; status: string }> => {
-  const response = await fetch(getApiUrl("/api/me/data-export"), {
+  const response = await apiFetch("/api/me/data-export", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
     body: JSON.stringify(params || {}),
   });
   if (!response.ok) {

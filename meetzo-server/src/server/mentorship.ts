@@ -54,6 +54,16 @@ interface MentorProfile {
 // Mentor Discovery
 // ---------------------------------------------------------------------------
 
+function safeJsonArray(value: string | null | undefined): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function findAvailableMentors(
   specialty: string = "",
   limit: number = 20
@@ -67,7 +77,7 @@ export async function findAvailableMentors(
     FROM profiles p
     LEFT JOIN mentor_profiles mp ON mp.uid = p.uid
     WHERE mp.active = 1 AND mp.available = 1
-      AND ${specialty ? "EXISTS (SELECT 1 FROM json_each(mp.specialties) AS specialty_tag WHERE specialty_tag.value = ?) AND " : ""}mp.rating >= 4.0
+      AND ${specialty ? "EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(mp.specialties) THEN mp.specialties ELSE '[]' END) AS specialty_tag WHERE specialty_tag.value = ?) AND " : ""}mp.rating >= 4.0
     ORDER BY mp.rating DESC, p.last_seen_at DESC
     LIMIT ?
   `)
@@ -77,16 +87,16 @@ export async function findAvailableMentors(
   return (mentors.results || []).map(m => ({
     uid: m.uid,
     name: m.full_name,
-    avatar: m.avatar ? JSON.parse(m.avatar)[0] : null,
-    specialty: m.specialties ? JSON.parse(m.specialties) : [],
+    avatar: safeJsonArray(m.avatar)[0] ?? null,
+    specialty: safeJsonArray(m.specialties),
     rating: m.rating || 0,
     reviews: m.reviews || 0,
     verificationBadge: m.verified === "verified",
     availability: m.available ? 'available' : 'offline',
     responseTimeHours: m.responseTimeHours || 24,
-    hourlyRate: m.hourlyRate,
-    languages: m.languages ? JSON.parse(m.languages) : [],
-    certifications: m.certifications ? JSON.parse(m.certifications) : [],
+    hourlyRate: m.hourlyRate ?? undefined,
+    languages: safeJsonArray(m.languages),
+    certifications: safeJsonArray(m.certifications),
     bio: m.bio
   }));
 }
@@ -190,13 +200,14 @@ export async function handleFindMentors(c: AppContext): Promise<Response> {
   if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
   
   const origin = c.req.header("origin") || null;
-  const specialty = c.req.query("specialty") || "dating_advice";
-  const limit = Math.min(Math.max(1, Number(c.req.query("limit") || 20)), 50);
+  const specialty = (c.req.query("specialty") || "").trim();
+  const rawLimit = Number(c.req.query("limit") || 20);
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), 50) : 20;
   
   try {
     const mentors = await findAvailableMentors(specialty, limit);
     return json({ mentors }, 200, origin);
-  } catch (error) {
+  } catch {
     return err("Failed to find mentors", 500, origin);
   }
 }
@@ -206,7 +217,7 @@ export async function handleMentorProfile(c: AppContext): Promise<Response> {
   if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
   
   const origin = c.req.header("origin") || null;
-  const uid = c.req.path.split("/").pop() || "";
+  const uid = (c.req.param("uid") || "").trim();
   
   if (!uid) return err("uid required", 400, origin);
   
@@ -226,16 +237,16 @@ export async function handleMentorProfile(c: AppContext): Promise<Response> {
   const result: ExpertProfile = {
     uid: profile.uid,
     name: profile.full_name,
-    avatar: profile.avatar ? JSON.parse(profile.avatar)[0] : null,
-    specialty: profile.specialties ? JSON.parse(profile.specialties) : [],
+    avatar: safeJsonArray(profile.avatar)[0] ?? null,
+    specialty: safeJsonArray(profile.specialties),
     rating: profile.rating || 0,
     reviews: profile.reviews || 0,
     verificationBadge: profile.verified === "verified",
     availability: profile.available ? 'available' : 'offline',
     responseTimeHours: profile.responseTimeHours || 24,
-    hourlyRate: profile.hourlyRate,
-    languages: profile.languages ? JSON.parse(profile.languages) : [],
-    certifications: profile.certifications ? JSON.parse(profile.certifications) : [],
+    hourlyRate: profile.hourlyRate ?? undefined,
+    languages: safeJsonArray(profile.languages),
+    certifications: safeJsonArray(profile.certifications),
     bio: profile.bio
   };
   
@@ -253,18 +264,67 @@ export async function handleRequestMentorship(c: AppContext): Promise<Response> 
     goals?: string[];
   };
   
-  if (!body.mentorUid) return err("mentorUid required", 400, origin);
+  const mentorUid = typeof body.mentorUid === "string" ? body.mentorUid.trim() : "";
+  if (!mentorUid) return err("mentorUid required", 400, origin);
+  if (mentorUid === auth.uid) return err("Cannot request mentorship from yourself", 400, origin);
+
+  const mentorExists = await getDB().prepare("SELECT 1 FROM profiles WHERE uid = ?").bind(mentorUid).first();
+  if (!mentorExists) return err("Mentor not found", 404, origin);
+
+  const goals = Array.isArray(body.goals)
+    ? body.goals.filter((g): g is string => typeof g === "string").map((g) => g.trim().slice(0, 120)).filter(Boolean).slice(0, 10)
+    : [];
   
   try {
     const request = await createMentorshipRequest(
-      body.mentorUid,
+      mentorUid,
       auth.uid,
-      body.goals || []
+      goals
     );
-    return json({ request }, 200, origin);
-  } catch (error) {
+    return json({ ok: true, request }, 200, origin);
+  } catch {
     return err("Failed to create mentorship request", 500, origin);
   }
+}
+
+export async function handleListMentorshipRequests(c: AppContext): Promise<Response> {
+  const auth = c.get("user");
+  if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+  const origin = c.req.header("origin") || null;
+  const rows = await getDB().prepare(`
+    SELECT id, mentor_uid, mentee_uid, match_id, goals, status, start_date, end_date, created_at
+    FROM mentorship_requests
+    WHERE mentor_uid = ? OR mentee_uid = ?
+    ORDER BY created_at DESC
+    LIMIT 50
+  `).bind(auth.uid, auth.uid).all<{
+    id: string; mentor_uid: string; mentee_uid: string; match_id: string | null;
+    goals: string | null; status: string; start_date: string | null; end_date: string | null; created_at: string;
+  }>();
+  return json({
+    requests: (rows.results || []).map((row) => ({
+      id: row.id,
+      mentorUid: row.mentor_uid,
+      menteeUid: row.mentee_uid,
+      matchId: row.match_id,
+      goals: safeTags(row.goals),
+      status: row.status,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      createdAt: row.created_at,
+    })),
+  }, 200, origin);
+}
+
+export async function handleAcceptMentorship(c: AppContext): Promise<Response> {
+  const auth = c.get("user");
+  if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+  const origin = c.req.header("origin") || null;
+  const id = (c.req.param("id") || "").trim();
+  if (!id) return err("Mentorship id required", 400, origin);
+  const accepted = await acceptMentorshipRequest(id, auth.uid);
+  if (!accepted) return err("Mentorship request not found", 404, origin);
+  return json({ accepted: true }, 200, origin);
 }
 
 export async function handleAcceptMentorshipInternal(c: Context<{ Variables: AppVariables }>): Promise<Response> {
@@ -282,9 +342,11 @@ export async function handleCompleteMentorship(c: AppContext): Promise<Response>
   if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
   
   const origin = c.req.header("origin") || null;
-  const id = c.req.path.split("/").pop() || "";
+  const id = (c.req.param("id") || "").trim();
+  if (!id) return err("Mentorship id required", 400, origin);
   
   const completed = await completeMentorship(id, auth.uid);
+  if (!completed) return err("Mentorship request not found", 404, origin);
   return json({ completed }, 200, origin);
 }
 
@@ -398,40 +460,32 @@ export async function createCommunityPost(
     comments: 0,
     shares: 0,
     authorName: profile?.full_name || "Anonymous",
-    authorAvatar: profile?.photos ? JSON.parse(profile.photos)[0] : null,
+    authorAvatar: safeJsonArray(profile?.photos)[0] ?? null,
     createdAt: now,
     updatedAt: now
   };
 }
 
-export async function likeCommunityPost(uid: string, postId: string): Promise<boolean> {
+export async function likeCommunityPost(uid: string, postId: string): Promise<boolean | null> {
   const db = getDB();
-  
-  // Check if already liked
-  const existing = await db.prepare(`
-    SELECT 1 FROM community_post_likes WHERE uid = ? AND post_id = ?
-  `).bind(uid, postId).first();
-  
-  if (existing) {
-    // Unlike
-    await db.prepare(`
-      UPDATE community_posts SET likes = MAX(0, likes - 1) WHERE id = ?
-    `).bind(postId).run();
-    await db.prepare(`
-      DELETE FROM community_post_likes WHERE uid = ? AND post_id = ?
-    `).bind(uid, postId).run();
-    return false;
-  }
-  
-  // Like
-  await db.prepare(`
-    UPDATE community_posts SET likes = likes + 1 WHERE id = ?
-  `).bind(postId).run();
-  await db.prepare(`
-    INSERT INTO community_post_likes (uid, post_id) VALUES (?, ?)
-  `).bind(uid, postId).run();
-  
-  return true;
+  const post = await db.prepare("SELECT 1 FROM community_posts WHERE id = ? AND active = 1").bind(postId).first();
+  if (!post) return null;
+
+  const toggle = db.raw.transaction(() => {
+    const existing = db.raw.prepare(
+      "SELECT 1 FROM community_post_likes WHERE uid = ? AND post_id = ?"
+    ).get(uid, postId);
+    if (existing) {
+      db.raw.prepare("DELETE FROM community_post_likes WHERE uid = ? AND post_id = ?").run(uid, postId);
+      db.raw.prepare("UPDATE community_posts SET likes = MAX(0, likes - 1) WHERE id = ?").run(postId);
+      return false;
+    }
+    db.raw.prepare("INSERT OR IGNORE INTO community_post_likes (uid, post_id) VALUES (?, ?)").run(uid, postId);
+    db.raw.prepare("UPDATE community_posts SET likes = likes + 1 WHERE id = ?").run(postId);
+    return true;
+  });
+
+  return (toggle as unknown as { immediate: () => boolean }).immediate();
 }
 
 export async function handleCommunityFeed(c: AppContext): Promise<Response> {
@@ -487,9 +541,11 @@ export async function handleLikePost(c: AppContext): Promise<Response> {
   if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
   
   const origin = c.req.header("origin") || null;
-  const postId = c.req.path.split("/").pop() || "";
+  const postId = (c.req.param("postId") || "").trim();
+  if (!postId) return err("postId required", 400, origin);
   
   const liked = await likeCommunityPost(auth.uid, postId);
+  if (liked === null) return err("Post not found", 404, origin);
   return json({ liked }, 200, origin);
 }
 
@@ -500,7 +556,9 @@ export async function handleLikePost(c: AppContext): Promise<Response> {
 export function registerMentorshipRoutes(app: Hono<{ Variables: AppVariables }>): void {
   app.get("/api/mentors", handleFindMentors);
   app.get("/api/experts/:uid", handleMentorProfile);
+  app.get("/api/mentorship/requests", handleListMentorshipRequests);
   app.post("/api/mentorship/request", handleRequestMentorship);
+  app.post("/api/mentorship/:id/accept", handleAcceptMentorship);
   app.post("/api/mentorship/:id/complete", handleCompleteMentorship);
 }
 

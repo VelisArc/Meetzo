@@ -1,6 +1,6 @@
 {
   "name": "meetzo-mobile",
-  "version": "2.33.0",
+  "version": "2.33.1",
   "private": true,
   "description": "Meetzo Mobile App (Capacitor 7) - v2.33.0: Activity Log, Data Export, API Health, Rate Limits, Spotlight Analytics",
   "engines": {
@@ -10,6 +10,7 @@
     "dev": "next dev",
     "build": "node --max-old-space-size=2048 ./node_modules/next/dist/bin/next build --webpack",
     "prebuild": "eslint --max-warnings=0",
+    "postbuild": "node scripts/check-export-styles.mjs",
     "start": "next start",
     "typecheck": "node --max-old-space-size=1536 ./node_modules/typescript/bin/tsc --noEmit",
     "lint": "eslint",

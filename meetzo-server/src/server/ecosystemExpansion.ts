@@ -288,44 +288,79 @@ interface AIMatchingSignal {
   updated_at: string;
 }
 
+function safeStringArray(value: unknown): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(String(value));
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Analyze user's matching behavior for AI-enhanced suggestions
  */
 export async function analyzeMatchingBehavior(uid: string): Promise<AIMatchingSignal | null> {
   const db = getDB();
-  
-  const row = await db.prepare(`
-    SELECT 
-      uid,
-      AVG(mutual_interest_score) as mutualInterestScore,
-      AVG(conversation_engagement) as conversationEngagement,
-      AVG(response_time_avg) as responseTimeAvg,
-      (SELECT latest.preferred_categories FROM ai_matching_signals latest
-        WHERE latest.uid = signals.uid ORDER BY latest.created_at DESC, latest.id DESC LIMIT 1) AS preferred_categories,
-      MAX(created_at) AS updated_at
-    FROM ai_matching_signals signals
-    WHERE signals.uid = ?
-    GROUP BY signals.uid
-  `).bind(uid).first<Record<string, unknown>>();
+
+  const [row, swipeRows, msgStats, activityHours] = await Promise.all([
+    db.prepare(`
+      SELECT 
+        uid,
+        AVG(mutual_interest_score) as mutualInterestScore,
+        AVG(conversation_engagement) as conversationEngagement,
+        AVG(response_time_avg) as responseTimeAvg,
+        (SELECT latest.preferred_categories FROM ai_matching_signals latest
+          WHERE latest.uid = signals.uid ORDER BY latest.created_at DESC, latest.id DESC LIMIT 1) AS preferred_categories,
+        MAX(created_at) AS updated_at
+      FROM ai_matching_signals signals
+      WHERE signals.uid = ?
+      GROUP BY signals.uid
+    `).bind(uid).first<Record<string, unknown>>(),
+    db.prepare(`
+      SELECT COUNT(*) as total, SUM(CASE WHEN action IN ('like', 'superlike', 'right') THEN 1 ELSE 0 END) as rightSwipes
+      FROM swipes WHERE swiper_uid = ?
+    `).bind(uid).first<{ total: number; rightSwipes: number | null }>(),
+    db.prepare(`
+      SELECT AVG(LENGTH(content)) as avgLen, COUNT(*) as count
+      FROM messages WHERE sender_uid = ?
+    `).bind(uid).first<{ avgLen: number | null; count: number }>(),
+    db.prepare(`
+      SELECT CAST(strftime('%H', timestamp) AS INTEGER) as hr, COUNT(*) as cnt
+      FROM messages
+      WHERE sender_uid = ? AND timestamp IS NOT NULL
+      GROUP BY hr
+      ORDER BY cnt DESC
+      LIMIT 3
+    `).bind(uid).all<{ hr: number; cnt: number }>(),
+  ]);
 
   if (!row) return null;
+
+  const totalSwipes = Number(swipeRows?.total || 0);
+  const rightSwipes = Number(swipeRows?.rightSwipes || 0);
+  const rightRatio = totalSwipes > 0 ? rightSwipes / totalSwipes : 0.4;
+  const swipePattern: "quick" | "deliberate" | "selective" =
+    rightRatio > 0.65 ? "quick" : rightRatio < 0.35 ? "selective" : "deliberate";
+
+  const avgLen = Number(msgStats?.avgLen || 0);
+  const communicationStyle: "direct" | "thoughtful" | "playful" | "reserved" =
+    avgLen > 0 && avgLen < 45 ? "direct" : avgLen > 180 ? "reserved" : avgLen >= 100 ? "playful" : "thoughtful";
+
+  const peakActiveHours = (activityHours.results || [])
+    .map((r) => Number(r.hr))
+    .filter((h) => Number.isInteger(h) && h >= 0 && h < 24);
 
   return {
     uid: row.uid as string,
     mutualInterestScore: Number(row.mutualInterestScore || 0),
     conversationEngagement: Number(row.conversationEngagement || 0),
     responseTimeAvg: Number(row.responseTimeAvg || 0),
-    swipePattern: "selective", // Would be computed from actual swipe data
-    peakActiveHours: [],
-    preferredCategories: (() => {
-      try {
-        const parsed: unknown = JSON.parse(String(row.preferred_categories || "[]"));
-        return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
-      } catch {
-        return [];
-      }
-    })(),
-    communicationStyle: "thoughtful", // Would be computed from message analysis
+    swipePattern,
+    peakActiveHours,
+    preferredCategories: safeStringArray(row.preferred_categories),
+    communicationStyle,
     updated_at: row.updated_at as string,
   };
 }
@@ -344,14 +379,83 @@ export async function getAIMatchingSuggestions(
   suggestedInteractions: string[];
 }>> {
   const db = getDB();
-  const viewer = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(viewerUid).first<Record<string, unknown>>();
-  const viewerStats = await db.prepare("SELECT * FROM profile_stats WHERE uid = ?").bind(viewerUid).first<Record<string, unknown>>();
+  const safeLimit = Math.min(Math.max(1, Math.trunc(limit)), 50);
+  const [viewer, viewerStats] = await Promise.all([
+    db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(viewerUid).first<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM profile_stats WHERE uid = ?").bind(viewerUid).first<Record<string, unknown>>(),
+  ]);
 
   if (!viewer) return [];
 
-  // This would be a complex AI-powered matching algorithm
-  // For now, return placeholder suggestions
-  return [];
+  const viewerInterests = new Set(safeStringArray(viewer.interests).map((i) => i.toLowerCase()));
+  const viewerCity = typeof viewer.city === "string" ? viewer.city.trim().toLowerCase() : "";
+  const ageMin = typeof viewer.age_min === "number" ? viewer.age_min : 18;
+  const ageMax = typeof viewer.age_max === "number" ? viewer.age_max : 99;
+
+  const candidates = await db.prepare(`
+    SELECT p.uid, p.full_name, p.age, p.bio, p.city, p.location, p.interests, p.verified
+    FROM profiles p
+    WHERE p.uid != ?
+      AND p.moderation_status = 'clear'
+      AND COALESCE(p.incognito, 0) = 0
+      AND (p.age IS NULL OR (p.age >= ? AND p.age <= ?))
+      AND NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE (b.blocker_uid = ? AND b.blocked_uid = p.uid)
+           OR (b.blocker_uid = p.uid AND b.blocked_uid = ?)
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM swipes s WHERE s.swiper_uid = ? AND s.target_uid = p.uid
+      )
+    ORDER BY p.last_seen_at DESC
+    LIMIT 100
+  `).bind(viewerUid, ageMin, ageMax, viewerUid, viewerUid, viewerUid).all<Record<string, unknown>>();
+
+  const baseActivityBonus = Number(viewerStats?.matches_total || 0) > 0 ? 5 : 0;
+
+  const scored = (candidates.results || []).map((cand) => {
+    const reasons: string[] = [];
+    const suggestedInteractions: string[] = [];
+    let score = 40 + baseActivityBonus;
+
+    const candInterests = safeStringArray(cand.interests);
+    const shared = candInterests.filter((i) => viewerInterests.has(i.toLowerCase()));
+    if (shared.length > 0) {
+      score += Math.min(35, shared.length * 12);
+      reasons.push(`Shares interests: ${shared.slice(0, 3).join(", ")}`);
+      suggestedInteractions.push(`Ask about ${shared[0]}`);
+    }
+
+    const candCity = typeof cand.city === "string" ? cand.city.trim().toLowerCase() : "";
+    if (viewerCity && candCity && viewerCity === candCity) {
+      score += 15;
+      reasons.push("Located in the same city");
+      suggestedInteractions.push("Recommend a favorite spot nearby");
+    }
+
+    if (cand.verified === "verified") {
+      score += 10;
+      reasons.push("Verified profile");
+    }
+
+    if (typeof cand.bio === "string" && cand.bio.trim().length >= 40) {
+      score += 5;
+    }
+
+    if (reasons.length === 0) reasons.push("Fresh profile to discover");
+    if (suggestedInteractions.length === 0) suggestedInteractions.push("Send an authentic hello");
+
+    return {
+      uid: String(cand.uid),
+      score: Math.min(100, score),
+      reasons,
+      aiConfidence: Number((Math.min(0.95, 0.45 + reasons.length * 0.15)).toFixed(2)),
+      suggestedInteractions,
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, safeLimit);
 }
 
 // ---------------------------------------------------------------------------
@@ -389,37 +493,6 @@ export function registerEnterpriseRoutes(app: Hono<{ Variables: AppVariables }>)
     
     const analysis = await analyzeMatchingBehavior(auth.uid);
     return json({ analysis });
-  });
-
-  // Analytics events (public track endpoint)
-  app.post("/api/analytics/track", async (c) => {
-    const body = await c.req.json().catch(() => ({})) as {
-      eventName: string;
-      category: string;
-      properties?: Record<string, unknown>;
-      userProperties?: Record<string, unknown>;
-    };
-
-    if (!body.eventName || !body.category) {
-      return err("eventName and category required", 400);
-    }
-
-    const auth = c.get("user");
-    const id = crypto.randomUUID();
-    const timestamp = nowIso();
-
-    await getDB().prepare(`
-      INSERT INTO analytics_events 
-      (id, event_name, category, uid, properties_json, user_properties_json, platform, timestamp)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      id, body.eventName, body.category, auth?.uid || null,
-      JSON.stringify(body.properties || {}),
-      JSON.stringify(body.userProperties || {}),
-      "web", timestamp
-    ).run();
-
-    return json({ ok: true, eventId: id });
   });
 }
 

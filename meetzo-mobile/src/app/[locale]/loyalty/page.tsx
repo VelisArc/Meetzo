@@ -1,9 +1,7 @@
 "use client";
 
 import { useAuth } from "@/components/AuthProvider";
-import { apiFetch } from "@/lib/database";
-import { getLoyaltyStatus, getLoyaltyTransactions } from "@/lib/loyalty";
-import { getApiUrl } from "@/lib/api";
+import { getLoyaltyStatus, getLoyaltyTransactions, recordDailyLogin } from "@/lib/loyalty";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
@@ -85,15 +83,22 @@ export default function LoyaltyPage() {
     void loadTransactions();
   }, [loading, user, loadStatus, loadTransactions, router]);
 
+  const [dailyNotice, setDailyNotice] = useState<string | null>(null);
+
   async function handleDailyLogin() {
+    setDailyNotice(null);
     try {
-      const res = await apiFetch(getApiUrl("/api/loyalty/daily-login"), { method: "POST" });
-      if (res.ok) {
-        const data = await res.json() as { streak: number; reward: number };
-        setStatus(prev => ({ ...prev, points: prev.points + data.reward }));
-        void loadTransactions();
+      const data = await recordDailyLogin();
+      const reward = Number(data.reward || 0);
+      if (reward > 0) {
+        setDailyNotice(`+${reward} pts earned!`);
+      } else {
+        setDailyNotice("Daily check-in already claimed today.");
       }
-    } catch {}
+      await Promise.all([loadStatus(), loadTransactions()]);
+    } catch {
+      setDailyNotice("Could not claim daily check-in right now.");
+    }
   }
 
   if (loading || !isAuthenticated) {
@@ -164,6 +169,10 @@ export default function LoyaltyPage() {
           <span className="text-lg">📅</span> Daily Login
           <p className="text-xs text-muted-foreground">Earn points for logging in</p>
         </button>
+
+        {dailyNotice && (
+          <p className="text-xs text-center text-gray-600 mb-2" role="status">{dailyNotice}</p>
+        )}
         
         {status.anniversaryStreak > 0 && (
           <div className="p-3 rounded-lg bg-amber-100 mb-2">

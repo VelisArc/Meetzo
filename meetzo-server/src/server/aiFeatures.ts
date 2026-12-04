@@ -45,6 +45,16 @@ export interface AIPersonalityProfile {
   lastUpdated: string;
 }
 
+function safeJsonArray(value: unknown): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(String(value));
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Generate AI-powered conversation suggestion
  */
@@ -56,18 +66,23 @@ export async function generateConversationSuggestion(
   const db = getDB();
   
   // Get match details
-  const match = await db.prepare("SELECT * FROM matches WHERE id = ?").bind(matchId).first<Record<string, unknown>>();
+  const match = await db.prepare("SELECT id, users FROM matches WHERE id = ?").bind(matchId).first<Record<string, unknown>>();
   if (!match) return null;
+
+  const participants = safeJsonArray(match.users);
+  if (!participants.includes(uid)) return null;
+  const recipientUid = participants.find((participant) => participant !== uid) || "";
+  if (!recipientUid) return null;
   
   // Get profiles for context
   const [profile1, profile2] = await Promise.all([
-    db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(match.host_uid || uid).first<Record<string, unknown>>(),
-    db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(match.target_uid || (match.users ? JSON.parse(String(match.users))[0] : "")).first<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(uid).first<Record<string, unknown>>(),
+    db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(recipientUid).first<Record<string, unknown>>(),
   ]);
   
   // Check if user already has a recent suggestion
   const existing = await db.prepare(
-    "SELECT prompt, suggested_reply, confidence, created_at FROM ai_conversation_suggestions WHERE sender_uid = ? AND match_id = ? AND created_at > datetime('now', '-1 hour')"
+    "SELECT prompt, suggested_reply, confidence, created_at FROM ai_conversation_suggestions WHERE sender_uid = ? AND match_id = ? AND created_at > datetime('now', '-1 hour') ORDER BY created_at DESC LIMIT 1"
   ).bind(uid, matchId).first<{ prompt: string; suggested_reply: string; confidence: number; created_at: string }>();
   if (existing) return {
     matchId,
@@ -79,25 +94,28 @@ export async function generateConversationSuggestion(
   
   // Generate a contextual suggestion based on profile data
   const targetProfile = profile2 || profile1;
-  const suggestions = [];
+  const suggestions: string[] = [];
   
   // Generate based on interests
-  if (targetProfile?.interests) {
-    const interests = JSON.parse(String(targetProfile.interests) || "[]");
-    if (interests.length > 0) {
-      const randomInterest = interests[Math.floor(Math.random() * interests.length)];
-      suggestions.push(`Ask about ${randomInterest} - seems like a shared interest!`);
+  const interests = safeJsonArray(targetProfile?.interests);
+  if (interests.length > 0) {
+    const viewerInterests = new Set(safeJsonArray(profile1?.interests).map((i) => i.toLowerCase()));
+    const shared = interests.find((i) => viewerInterests.has(i.toLowerCase()));
+    if (shared) {
+      suggestions.push(`Ask about ${shared} - seems like a shared interest!`);
+    } else {
+      suggestions.push(`Ask what sparked their interest in ${interests[0]}!`);
     }
   }
   
   // Generate based on location
-  if (targetProfile?.location) {
-    suggestions.push(`Comment on their location - ${targetProfile.location} is a great place!`);
+  if (typeof targetProfile?.location === "string" && targetProfile.location.trim()) {
+    suggestions.push(`Comment on their location - ${targetProfile.location.trim()} is a great place!`);
   }
   
   // Generate based on bio
   if (typeof targetProfile?.bio === "string" && targetProfile.bio.length > 50) {
-    const bio = String(targetProfile.bio);
+    const bio = targetProfile.bio.toLowerCase();
     if (bio.includes("travel")) {
       suggestions.push("Ask about their favorite travel destinations!");
     } else if (bio.includes("music") || bio.includes("song")) {
@@ -116,11 +134,6 @@ export async function generateConversationSuggestion(
     confidence: 0.85,
     createdAt: nowIso(),
   };
-  
-  const hostUid = typeof match.host_uid === "string" ? match.host_uid : "";
-  const targetUid = typeof match.target_uid === "string" ? match.target_uid : "";
-  const recipientUid = hostUid === uid ? targetUid : hostUid;
-  if (!recipientUid || recipientUid === uid) return suggestion;
 
   // Store the suggestion using the canonical conversation schema.
   await db.prepare(`
@@ -149,34 +162,43 @@ export async function getMatchingInsights(
 ): Promise<AIMatchingInsight | null> {
   const db = getDB();
   
-  // Check if there's an existing match
+  // Resolve existing match containing both users
+  const match = await db.prepare(`
+    SELECT m.id FROM matches m
+    WHERE EXISTS (
+      SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END)
+      WHERE value = ?
+    )
+    AND EXISTS (
+      SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END)
+      WHERE value = ?
+    )
+    LIMIT 1
+  `).bind(uid, targetUid).first<{ id: string }>();
+
   const users = [uid, targetUid].sort();
-  const matchId = `${users[0]}_${users[1]}`;
-  
-  const match = await db.prepare("SELECT * FROM matches WHERE id = ?").bind(matchId).first<Record<string, unknown>>();
+  const matchId = match?.id || `${users[0]}_${users[1]}`;
   
   if (!match) {
-    // Generate first date suggestion
-    const insight: AIMatchingInsight = {
-      matchId: matchId,
+    return {
+      matchId,
       insightType: "compatibility",
-      content: "You both matched! This is a great opportunity to start a conversation.",
-      confidence: 0.95,
+      content: "Check compatibility and shared interests before breaking the ice.",
+      confidence: 0.85,
       suggestedApproach: "Send a friendly opening message referencing something from their profile.",
       createdAt: nowIso(),
     };
-    return insight;
   }
   
   // Get recent conversation context
   const messages = await db.prepare(
-    "SELECT * FROM messages WHERE match_id = ? ORDER BY timestamp DESC LIMIT 10"
-  ).bind(matchId).all<Record<string, unknown>>();
+    "SELECT sender_uid, timestamp FROM messages WHERE match_id = ? ORDER BY timestamp DESC LIMIT 10"
+  ).bind(matchId).all<{ sender_uid: string; timestamp: string }>();
   
   const recentMessages = messages.results || [];
   
   if (recentMessages.length === 0) {
-    const insight: AIMatchingInsight = {
+    return {
       matchId,
       insightType: "icebreaker",
       content: "You've matched but haven't started chatting yet",
@@ -184,20 +206,19 @@ export async function getMatchingInsights(
       suggestedApproach: "Try asking about their interests or a shared topic from your profiles.",
       createdAt: nowIso(),
     };
-    return insight;
   }
   
-  // Analyze conversation
-  const latestMessage = recentMessages[0];
-  const hasReplied = recentMessages.length > 1;
+  const hasTwoWayReply = recentMessages.some((m) => m.sender_uid === uid)
+    && recentMessages.some((m) => m.sender_uid !== uid);
+  const lastFromViewer = recentMessages[0]?.sender_uid === uid;
   
-  if (!hasReplied) {
+  if (!hasTwoWayReply && lastFromViewer) {
     return {
       matchId,
       insightType: "follow_up",
-      content: "You sent a message but haven't received a reply yet",
+      content: "You sent a message and are waiting for a reply",
       confidence: 0.85,
-      suggestedApproach: "Give it some time - people may be busy. If no reply in a day or two, consider moving on.",
+      suggestedApproach: "Give it some time or follow up later with an open-ended question about their day.",
       createdAt: nowIso(),
     };
   }
@@ -224,21 +245,63 @@ export async function analyzeMessagingPatterns(uid: string): Promise<AIPersonali
   
   if (!profile) return null;
   
-  const interests = JSON.parse(String(profile.interests || "[]") || "[]").slice(0, 10);
+  const interests = safeJsonArray(profile.interests).slice(0, 10);
   
-  // Calculate avg message length
-  const msgStats = await db.prepare(`
-    SELECT AVG(LENGTH(content)) as avgLength, COUNT(*) as count
-    FROM messages WHERE sender_uid = ?
-  `).bind(uid).first<{ avgLength: number; count: number }>();
+  // Calculate avg message length and inspect recent timestamps/content
+  const [msgStats, recentRows] = await Promise.all([
+    db.prepare(`
+      SELECT AVG(LENGTH(content)) as avgLength, COUNT(*) as count
+      FROM messages WHERE sender_uid = ?
+    `).bind(uid).first<{ avgLength: number | null; count: number }>(),
+    db.prepare(`
+      SELECT content, timestamp
+      FROM messages
+      WHERE sender_uid = ?
+      ORDER BY timestamp DESC
+      LIMIT 100
+    `).bind(uid).all<{ content: string | null; timestamp: string | null }>(),
+  ]);
   
   // Determine communication style
   let style: "direct" | "thoughtful" | "playful" | "reserved" = "thoughtful";
   const avgLen = msgStats?.avgLength || 0;
-  if (avgLen < 50) style = "direct";
-  else if (avgLen < 100) style = "thoughtful";
+  if (avgLen > 0 && avgLen < 50) style = "direct";
+  else if (avgLen >= 50 && avgLen < 120) style = "thoughtful";
   else if (avgLen > 200) style = "reserved";
-  else style = "playful";
+  else if (avgLen >= 120) style = "playful";
+
+  const bucketCounts = { morning: 0, afternoon: 0, evening: 0, night: 0 };
+  let sentimentScore = 0;
+  for (const row of recentRows.results || []) {
+    if (row.timestamp) {
+      const parsed = Date.parse(row.timestamp);
+      if (Number.isFinite(parsed)) {
+        const hour = new Date(parsed).getUTCHours();
+        if (hour >= 5 && hour < 12) bucketCounts.morning++;
+        else if (hour >= 12 && hour < 17) bucketCounts.afternoon++;
+        else if (hour >= 17 && hour < 22) bucketCounts.evening++;
+        else bucketCounts.night++;
+      }
+    }
+    const text = String(row.content || "").toLowerCase();
+    if (/\b(love|great|happy|awesome|amazing|thanks|thank|haha|lol|excited|glad|nice|fun)\b|[😊😄❤️😍😂🙌🎉]/.test(text)) {
+      sentimentScore++;
+    }
+    if (/\b(sorry|bad|sad|angry|upset|hate|boring|annoying|tired|ugh)\b/.test(text)) {
+      sentimentScore--;
+    }
+  }
+
+  let preferredTimeOfDay = "evening";
+  let topBucket = 0;
+  for (const [bucket, count] of Object.entries(bucketCounts)) {
+    if (count > topBucket) {
+      topBucket = count;
+      preferredTimeOfDay = bucket;
+    }
+  }
+  const sentimentTrend: "positive" | "neutral" | "negative" =
+    sentimentScore > 1 ? "positive" : sentimentScore < -1 ? "negative" : "neutral";
   
   const personalityProfile: AIPersonalityProfile = {
     uid,
@@ -248,9 +311,9 @@ export async function analyzeMessagingPatterns(uid: string): Promise<AIPersonali
     messagingPatterns: {
       avgMessageLength: Math.round(avgLen),
       responseRate: stats?.response_rate_percent ? Number(stats.response_rate_percent) / 100 : 0.5,
-      preferredTimeOfDay: "evening", // Would be computed from actual data
+      preferredTimeOfDay,
     },
-    sentimentTrend: "neutral", // Would be computed from message analysis
+    sentimentTrend,
     lastUpdated: nowIso(),
   };
   
@@ -288,7 +351,7 @@ export async function getProfileInsights(uid: string): Promise<{
   else score += 1;
   
   // Check photos
-  const photos: string[] = JSON.parse(String(profile.photos || "[]") || "[]");
+  const photos = safeJsonArray(profile.photos);
   if (photos.length >= 3) score += 2;
   else if (photos.length < 1) improvements.push("Add at least 3 profile photos");
   else score += 1;
@@ -298,7 +361,7 @@ export async function getProfileInsights(uid: string): Promise<{
   else improvements.push("Verify your profile for more visibility");
   
   // Check interests
-  const interests: string[] = JSON.parse(String(profile.interests || "[]") || "[]");
+  const interests = safeJsonArray(profile.interests);
   if (interests.length >= 3) score += 2;
   else improvements.push("List at least 3 interests");
   
@@ -309,9 +372,9 @@ export async function getProfileInsights(uid: string): Promise<{
   if (profile.education && String(profile.education).trim()) score += 1;
   else improvements.push("Add your education");
   
-  // Calculate percentage
-  const maxScore = 12;
-  const strength = Math.round((score / maxScore) * 100);
+  // Max possible score from the checks above is 9
+  const maxScore = 9;
+  const strength = Math.min(100, Math.round((score / maxScore) * 100));
   
   // Generate conversation starter
   const starters = [
@@ -350,9 +413,13 @@ export function registerAIFeaturesRoutes(app: Hono<{ Variables: AppVariables }>)
     if (!auth) return err("Unauthorized", 401);
     
     const matchId = c.req.param("matchId");
-    const context = (c.req.query("context") as string) || "message_idea";
+    const rawContext = c.req.query("context") || "message_idea";
+    const context = (rawContext === "follow_up" || rawContext === "icebreaker" || rawContext === "message_idea")
+      ? rawContext
+      : "message_idea";
     
-    const suggestion = await generateConversationSuggestion(auth.uid, matchId, context as any);
+    const suggestion = await generateConversationSuggestion(auth.uid, matchId, context);
+    if (!suggestion) return err("Match not found", 404);
     return json({ suggestion });
   });
   
@@ -383,37 +450,6 @@ export function registerAIFeaturesRoutes(app: Hono<{ Variables: AppVariables }>)
     const profile = await analyzeMessagingPatterns(auth.uid);
     return json({ profile });
   });
-}
-
-export interface AIConversationSuggestion {
-  matchId: string;
-  suggestion: string;
-  context: "message_idea" | "follow_up" | "icebreaker";
-  confidence: number;
-  createdAt: string;
-}
-
-export interface AIMatchingInsight {
-  matchId: string;
-  insightType: "compatibility" | "conversation_topics" | "first_message" | "icebreaker" | "follow_up";
-  content: string;
-  confidence: number;
-  suggestedApproach: string;
-  createdAt: string;
-}
-
-export interface AIPersonalityProfile {
-  uid: string;
-  communicationStyle: "direct" | "thoughtful" | "playful" | "reserved";
-  interests: string[];
-  conversationTopics: string[];
-  messagingPatterns: {
-    avgMessageLength: number;
-    responseRate: number;
-    preferredTimeOfDay: string;
-  };
-  sentimentTrend: "positive" | "neutral" | "negative";
-  lastUpdated: string;
 }
 
 export const AI_FEATURES_MODULE = {

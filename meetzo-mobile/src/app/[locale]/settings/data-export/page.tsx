@@ -1,26 +1,85 @@
 "use client";
 
 import { useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@/i18n/navigation";
 import { useDataExportManifest, formatExportSize } from "@/hooks/useDataExport";
 import { requestDataExport } from "@/lib/api";
+import { apiFetch } from "@/lib/database";
 import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-native-web";
 import { ArrowLeft, FileDown, Download, Clock, CheckCircle, AlertCircle } from "lucide-react";
 
 export default function DataExportScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [showExportModal, setShowExportModal] = useState(false);
   const [selectedFormat, setSelectedFormat] = useState<"json" | "csv">("json");
+  const [requesting, setRequesting] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [statusBanner, setStatusBanner] = useState<{ ok: boolean; text: string } | null>(null);
 
   const { data, isLoading, error } = useDataExportManifest();
 
   const handleRequestExport = async () => {
+    if (requesting) return;
+    setRequesting(true);
+    setStatusBanner(null);
     try {
       await requestDataExport(selectedFormat);
-      window.alert("Your data export will be ready shortly.");
+      await queryClient.invalidateQueries({ queryKey: ["data-export-manifest"] });
+      setStatusBanner({ ok: true, text: "Your data export is ready to download." });
       setShowExportModal(false);
-    } catch {
-      window.alert("Failed to request data export.");
+    } catch (e) {
+      setStatusBanner({
+        ok: false,
+        text: e instanceof Error ? e.message : "Failed to request data export.",
+      });
+    } finally {
+      setRequesting(false);
+    }
+  };
+
+  const handleDownloadExport = async (exportId: string, format: "json" | "csv") => {
+    if (downloadingId) return;
+    setDownloadingId(exportId);
+    setStatusBanner(null);
+    try {
+      const res = await apiFetch(`/api/me/data-export/${encodeURIComponent(exportId)}/download`);
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error || "Failed to download export.");
+      }
+      const blob = await res.blob();
+      const filename = `meetzo-data-${exportId}.${format}`;
+      const mime = format === "csv" ? "text/csv" : "application/json";
+      const file = new File([blob], filename, { type: mime });
+      if (
+        Capacitor.isNativePlatform() &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] })
+      ) {
+        await navigator.share({ files: [file], title: filename });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setStatusBanner({ ok: true, text: "Export downloaded." });
+      await queryClient.invalidateQueries({ queryKey: ["data-export-manifest"] });
+    } catch (e) {
+      setStatusBanner({
+        ok: false,
+        text: e instanceof Error ? e.message : "Failed to download export.",
+      });
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -39,6 +98,8 @@ export default function DataExportScreen() {
       failed: <AlertCircle className="w-5 h-5 text-red-500" />,
       pending: <Clock className="w-5 h-5 text-yellow-500" />
     };
+
+    const isDownloading = downloadingId === exp.id;
 
     return (
       <View key={exp.id} className="bg-white dark:bg-gray-900 rounded-xl p-4 mb-3">
@@ -69,9 +130,15 @@ export default function DataExportScreen() {
             </View>
             
             {exp.status === "completed" && (
-              <Pressable className="mt-3 flex-row items-center bg-blue-600 rounded-lg px-4 py-2">
-                <Download className="w-4 h-4 mr-2" />
-                <Text className="text-white font-medium">Download</Text>
+              <Pressable
+                onPress={() => void handleDownloadExport(exp.id, exp.format)}
+                disabled={Boolean(downloadingId)}
+                className={`mt-3 flex-row items-center rounded-lg px-4 py-2 ${isDownloading ? "bg-blue-400" : "bg-blue-600"}`}
+              >
+                <Download className="w-4 h-4 mr-2 text-white" />
+                <Text className="text-white font-medium">
+                  {isDownloading ? "Downloading..." : "Download"}
+                </Text>
               </Pressable>
             )}
           </View>
@@ -111,6 +178,11 @@ export default function DataExportScreen() {
       </View>
 
       <ScrollView className="flex-1 p-4">
+        {statusBanner && (
+          <View className={`rounded-lg border p-3 mb-4 ${statusBanner.ok ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"}`}>
+            <Text className={`text-sm ${statusBanner.ok ? "text-green-700" : "text-red-700"}`}>{statusBanner.text}</Text>
+          </View>
+        )}
         {error && (
           <View className="rounded-lg border border-red-200 bg-red-50 p-3 mb-4">
             <Text className="text-sm text-red-700">Could not load export history. Try again later.</Text>

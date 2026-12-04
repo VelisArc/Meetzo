@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDataExportManifest, useRequestDataExport, getExportStatusColor } from "@/hooks/useDataExport";
-import { getApiUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/database";
 import { Download, AlertCircle, CheckCircle, Clock, FileDown } from "lucide-react";
 
 interface ExportCardProps {
@@ -119,9 +119,7 @@ export function DataExportDashboard() {
     setActionError(null);
     setDownloadingId(exportId);
     try {
-      const response = await fetch(getApiUrl(`/api/me/data-export/${encodeURIComponent(exportId)}/download`), {
-        credentials: "include",
-      });
+      const response = await apiFetch(`/api/me/data-export/${encodeURIComponent(exportId)}/download`);
       if (!response.ok) {
         const result = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(result.error || "Failed to download your data export.");

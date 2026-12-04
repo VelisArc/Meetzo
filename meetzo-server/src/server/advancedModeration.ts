@@ -7,7 +7,7 @@
 
 import crypto from "node:crypto";
 import { Hono, type Context } from "hono";
-import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { getDB, json, err, requireInternal, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
@@ -108,7 +108,13 @@ export function assessProfileSafety(row: Record<string, unknown>): {
   }
 
   // Check photo count
-  const photos: string[] = JSON.parse(String(row.photos || "[]"));
+  let photos: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(String(row.photos || "[]"));
+    photos = Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    photos = [];
+  }
   if (photos.length === 0) {
     flags.push("no_photos");
     trustScore -= 1;
@@ -262,18 +268,25 @@ export async function handleGetModerationActions(c: AppContext): Promise<Respons
 
   if (!isAdmin) return err("Admin/Moderator access required", 403);
 
-  const filters: ModerationFilters = {
-    status: c.req.query("status") as any,
-    reviewedBy: c.req.query("reviewedBy") || undefined,
-    reasonCode: c.req.query("reason") || undefined,
-    limit: Math.min(Number(c.req.query("limit") || 50), 100),
+  const rawLimit = Number(c.req.query("limit") || 50);
+  const filters = {
+    actionType: c.req.query("actionType")?.trim() || undefined,
+    targetType: c.req.query("targetType")?.trim() || undefined,
+    reviewedBy: c.req.query("reviewedBy")?.trim() || undefined,
+    reasonCode: c.req.query("reason")?.trim() || undefined,
+    limit: Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.trunc(rawLimit)), 100) : 50,
   };
 
   let sql = "SELECT * FROM moderation_actions WHERE 1=1";
   const params: unknown[] = [];
 
-  if (filters.status) {
-    sql += " AND created_at IN (SELECT id FROM moderation_actions)"; // Placeholder - action applied after creation
+  if (filters.actionType) {
+    sql += " AND action_type = ?";
+    params.push(filters.actionType);
+  }
+  if (filters.targetType) {
+    sql += " AND target_type = ?";
+    params.push(filters.targetType);
   }
   if (filters.reviewedBy) {
     sql += " AND moderator_uid = ?";
@@ -540,18 +553,14 @@ export async function checkMissedCheckins(): Promise<Array<{ planId: string; hos
 
 export function registerModerationRoutes(app: Hono<{ Variables: AppVariables }>): void {
   app.post("/api/internal/moderation/action", async (c) => {
-    // Internal route for automated moderation
-    const internal = c.req.header("x-internal-secret");
-    if (!internal || internal !== process.env.INTERNAL_SECRET) {
+    if (!requireInternal(c)) {
       return err("Forbidden", 403);
     }
     return handleModerationAction(c);
   });
 
   app.get("/api/internal/moderation/actions", async (c) => {
-    // Internal route for moderation history
-    const internal = c.req.header("x-internal-secret");
-    if (!internal || internal !== process.env.INTERNAL_SECRET) {
+    if (!requireInternal(c)) {
       return err("Forbidden", 403);
     }
     return handleGetModerationActions(c);

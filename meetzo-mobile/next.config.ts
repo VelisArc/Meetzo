@@ -20,7 +20,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
-  webpack(config) {
+  webpack(config, { dev }) {
+    // A cached PostCSS result can outlive changes to Tailwind's scanned sources.
+    // Compile fresh CSS for each export that will be bundled in the APK.
+    if (!dev) config.cache = false;
     config.resolve.alias = {
       ...config.resolve.alias,
       "react-native$": "react-native-web",
