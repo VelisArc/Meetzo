@@ -1,6 +1,7 @@
 import { Context } from "hono";
 import crypto from "node:crypto";
-import { getDB, getPhotos, json, err, corsHeaders, requireInternal, checkRateLimit } from "./env.js";
+import { getDB, json, err, corsHeaders, requireInternal, checkRateLimit } from "./env.js";
+import { deleteAccountMedia } from "./accountMedia.js";
 import { nowIso, PROFILE_COLUMNS, FORBIDDEN_PROFILE_WRITE_COLUMNS, COUNTRY_SET, isPremiumActive, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 import { dispatchOrQueuePushNotification } from "./pushDispatch.js";
 
@@ -1142,6 +1143,14 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
 
   const db = getDB();
 
+  let erasedObjects = 0;
+  try {
+    erasedObjects = await deleteAccountMedia(uid);
+  } catch (error) {
+    console.error("internal account media cleanup failed:", error instanceof Error ? error.name : "unknown");
+    return c.json({ error: "Could not delete account media" }, 503);
+  }
+
   // Get telegramId before deleting profile
   const telegramRow = await db.prepare("SELECT telegram_id FROM profiles WHERE uid = ?").bind(uid).first<{ telegram_id: string | null }>();
   const telegramId = telegramRow?.telegram_id || null;
@@ -1158,6 +1167,12 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
   const likePattern = `%"${uid}"%`;
 
   await db.batch([
+    // These records can belong to a match even when the erased member was
+    // not the original caller or the person who enabled disappearing mode.
+    // Remove them while the match row is still available to the subqueries.
+    db.prepare("DELETE FROM call_metrics WHERE caller_uid = ? OR callee_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, uid, likePattern),
+    db.prepare("DELETE FROM disappearing_messages_config WHERE enabled_by_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
+    db.prepare("DELETE FROM video_call_recordings WHERE initiator_uid = ? OR participant_uids_json LIKE ? OR consent_given_json LIKE ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern, likePattern, likePattern),
     // Remove message children before their messages. Replies have enforced
     // foreign keys; the other records must not outlive an erased thread.
     db.prepare("DELETE FROM message_replies WHERE sender_uid = ? OR match_id IN (SELECT id FROM matches WHERE users LIKE ?)").bind(uid, likePattern),
@@ -1201,6 +1216,7 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM event_messages WHERE sender_uid = ?").bind(uid),
     db.prepare("DELETE FROM event_rsvps WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM speed_date_votes WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM speed_date_rounds WHERE uid_a = ? OR uid_b = ?").bind(uid, uid),
     db.prepare("DELETE FROM speed_date_participants WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM circle_members WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM compatibility_feedback WHERE uid = ? OR target_uid = ?").bind(uid, uid),
@@ -1238,12 +1254,16 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM ai_personality_assessments WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM ai_coaching_sessions WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM ai_match_predictions WHERE uid_a = ? OR uid_b = ?").bind(uid, uid),
+    db.prepare("DELETE FROM ai_compatibility_scores WHERE uid_a = ? OR uid_b = ?").bind(uid, uid),
+    db.prepare("DELETE FROM compatibility_analyses WHERE uid_a = ? OR uid_b = ?").bind(uid, uid),
+    db.prepare("DELETE FROM question_match_scores WHERE uid_a = ? OR uid_b = ?").bind(uid, uid),
     db.prepare("DELETE FROM gamification_activity_events WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM advanced_match_preferences WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM discovery_feed_preferences WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM user_match_answers WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM user_personality_results WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM video_speed_dating_participants WHERE uid = ? OR event_id IN (SELECT id FROM video_speed_dating_events WHERE host_uid = ?)").bind(uid, uid),
+    db.prepare("DELETE FROM video_speed_dating_rounds WHERE uid_a = ? OR uid_b = ? OR event_id IN (SELECT id FROM video_speed_dating_events WHERE host_uid = ?)").bind(uid, uid, uid),
     db.prepare("DELETE FROM video_speed_dating_events WHERE host_uid = ?").bind(uid),
     db.prepare("DELETE FROM video_profile_likes WHERE uid = ? OR video_id IN (SELECT id FROM video_profiles WHERE uid = ?)").bind(uid, uid),
     db.prepare("DELETE FROM video_profiles WHERE uid = ?").bind(uid),
@@ -1294,6 +1314,91 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM user_inclusive_language_feedback WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM accessibility_training_records WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM query_performance_logs WHERE uid = ?").bind(uid),
+    db.prepare("UPDATE accessibility_audits SET conducted_by_uid = ? WHERE conducted_by_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE accessibility_issues SET assigned_to_uid = ? WHERE assigned_to_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE accessibility_issues SET fixed_by_uid = ? WHERE fixed_by_uid = ?").bind(erasedUid, uid),
+    db.prepare("DELETE FROM asset_optimization_jobs WHERE requested_by_uid = ?").bind(uid),
+    db.prepare("DELETE FROM at_compatibility_tests WHERE tested_by_uid = ?").bind(uid),
+    db.prepare("UPDATE community_moderation_queue SET moderator_uid = ? WHERE moderator_uid = ?").bind(erasedUid, uid),
+    db.prepare("DELETE FROM date_plan_checkins WHERE checked_by_uid = ? OR plan_id IN (SELECT id FROM date_plans WHERE host_uid = ? OR target_uid = ?)").bind(uid, uid, uid),
+    db.prepare("DELETE FROM group_match_invitations WHERE inviter_uid = ? OR invitee_uid = ? OR group_match_id IN (SELECT id FROM group_matches WHERE initiator_uid = ? OR member_uids_json LIKE ?)").bind(uid, uid, uid, likePattern),
+    db.prepare("DELETE FROM group_matches WHERE initiator_uid = ? OR member_uids_json LIKE ?").bind(uid, likePattern),
+    db.prepare("DELETE FROM mentorship_requests WHERE mentor_uid = ? OR mentee_uid = ?").bind(uid, uid),
+    db.prepare("UPDATE moderation_actions SET moderator_uid = ? WHERE moderator_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE profile_verification_requests SET reviewer_uid = ? WHERE reviewer_uid = ?").bind(erasedUid, uid),
+    db.prepare("DELETE FROM profile_stats WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM swipe_rewind_usage_log WHERE uid = ? OR source_uid = ?").bind(uid, uid),
+    db.prepare("UPDATE video_verifications SET moderator_uid = ? WHERE moderator_uid = ?").bind(erasedUid, uid),
+    // Keep the internal purge aligned with the member deletion path for later
+    // ecosystem tables that hold a Meetzo account id.
+    db.prepare("UPDATE admin_audit_log SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE email_log SET sender_uid = ? WHERE sender_uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE payu_orders SET uid = ? WHERE uid = ?").bind(erasedUid, uid),
+    db.prepare("UPDATE admin_audit_log_extended SET actor_uid = ? WHERE actor_uid = ?").bind(erasedUid, uid),
+    db.prepare("DELETE FROM advanced_search_sessions WHERE uid = ? OR clicked_result_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM ai_conversation_suggestions WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM ai_matching_signals WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM album_access_audit WHERE owner_uid = ? OR accessor_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM api_health_metrics WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM app_subscriptions WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM circle_event_rsvps WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM circle_comments WHERE author_uid = ?").bind(uid),
+    db.prepare("DELETE FROM circle_post_reactions WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM circle_posts WHERE author_uid = ?").bind(uid),
+    db.prepare("DELETE FROM circle_events WHERE host_uid = ?").bind(uid),
+    db.prepare("DELETE FROM community_members WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM community_post_likes WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM community_post_reactions WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM community_posts WHERE author_uid = ?").bind(uid),
+    db.prepare("DELETE FROM content_recommendation_logs WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM data_export_requests WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM data_exports WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM date_plans WHERE host_uid = ? OR target_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM event_checkins WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM ecosystem_events WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM event_message_backups WHERE sender_uid = ?").bind(uid),
+    db.prepare("DELETE FROM feature_flag_evaluation_log WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM gift_inventories WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM gift_inventory WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM gift_transactions WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM gift_transfers WHERE sender_uid = ? OR receiver_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM group_challenge_participants WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM loyalty_achievements WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM loyalty_balances WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM loyalty_transactions WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM match_analytics WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM match_feedback WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM match_improvement_logs WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM mentor_profiles WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM mood_checkins WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM notification_preferences_advanced WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM priority_match_requests WHERE uid = ? OR target_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM profile_analytics WHERE uid = ? OR viewer_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM profile_backup_tokens WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM profile_completeness_scores WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM profile_mutes WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM rate_limit_usage WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM relationship_health WHERE uid = ? OR partner_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM saved_search_filters WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM sent_gifts WHERE from_uid = ? OR to_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM spotlight_analytics WHERE viewer_uid = ? OR profile_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM trust_scores WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_activity_log WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_engagement_metrics WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_matching_experiments WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_matching_preferences WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_preferences WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_session_analytics WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_wellness_plans WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM user_wellness_progress WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM virtual_event_participants WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM virtual_event_sessions WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM virtual_event_waitlist WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM virtual_events WHERE host_uid = ?").bind(uid),
+    db.prepare("DELETE FROM virtual_gift_transactions WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM virtual_gifts_sent WHERE sender_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM wellness_insights WHERE uid = ?").bind(uid),
+    db.prepare("DELETE FROM wellness_plans WHERE uid = ?").bind(uid),
     // Keep the internal purge in lockstep with member deletion. Meetup child
     // rows go before proposals; published venue suggestions are retained but
     // no longer point to the deleted creator. Notifications to other members
@@ -1301,10 +1406,11 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM meetup_proposal_reminders WHERE uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(uid, uid, uid),
     db.prepare("DELETE FROM meetup_feedback WHERE uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(uid, uid, uid),
     db.prepare("DELETE FROM meetup_proposal_revisions WHERE actor_uid = ? OR proposal_id IN (SELECT id FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?)").bind(uid, uid, uid),
-    db.prepare("DELETE FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ?").bind(uid, uid),
+    db.prepare("DELETE FROM meetup_proposals WHERE proposer_uid = ? OR recipient_uid = ? OR last_actor_uid = ?").bind(uid, uid, uid),
     db.prepare("DELETE FROM meetup_availability WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM meetup_venue_favorites WHERE uid = ?").bind(uid),
     db.prepare("DELETE FROM meetup_calendar_tokens WHERE uid = ?").bind(uid),
+    db.prepare("UPDATE meetup_proposals SET last_actor_uid = ? WHERE last_actor_uid = ?").bind(erasedUid, uid),
     db.prepare("UPDATE meetup_venues SET created_by_uid = ? WHERE created_by_uid = ? AND status = 'published'").bind(erasedUid, uid),
     db.prepare("DELETE FROM meetup_venues WHERE created_by_uid = ?").bind(uid),
     // Couple spaces are shared. Keep the internal purge in lockstep with
@@ -1345,24 +1451,9 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     ]);
   }
 
-  // R2 photo cleanup (best effort)
-  try {
-    const photos = getPhotos();
-    for (const prefix of [`${uid}/`, `private-albums/${uid}/`]) {
-      let cursor: string | undefined;
-      do {
-        const listed = await photos.list({ prefix, limit: 1000, cursor });
-        if (listed.objects.length) await photos.delete(listed.objects.map((o) => o.key));
-        cursor = listed.truncated ? listed.cursor : undefined;
-      } while (cursor);
-    }
-  } catch {
-    // ignore
-  }
-
   // Durable Object message purge would need a separate worker call
   // For now just return the match IDs so the chat worker can be called
-  return c.json({ ok: true, chatMatchIds });
+  return c.json({ ok: true, chatMatchIds, erasedObjects });
 }
 
 export function registerInternalRoutes(app: any): void {

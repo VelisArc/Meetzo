@@ -109,7 +109,7 @@ export async function handleAccountExport(c: ExportContext): Promise<Response> {
     { name: "referralRewards", sql: "SELECT id, kind, threshold, granted_at, expires_at, seen_at FROM referral_rewards WHERE uid = ? ORDER BY granted_at DESC", params: [uid] },
     { name: "verificationRequests", sql: "SELECT id, kind, challenge, status, reviewer_note, created_at, updated_at FROM profile_verification_requests WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
     { name: "moderationHistory", sql: "SELECT source, status, created_at, reviewed_at FROM moderation_signals WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
-    { name: "experimentAssignments", sql: "SELECT experiment_id, variant, assigned_at FROM experiment_assignments WHERE uid = ? ORDER BY assigned_at DESC", params: [uid] },
+    { name: "experimentAssignments", sql: "SELECT experiment_id, variant_id, assigned_at FROM experiment_assignments WHERE uid = ? ORDER BY assigned_at DESC", params: [uid] },
     { name: "experimentEvents", sql: "SELECT experiment_id, event_key, variant, created_at FROM experiment_events WHERE uid = ? ORDER BY created_at DESC", params: [uid] },
     { name: "scheduledMessages", sql: "SELECT id, sender_uid, recipient_uid, match_id, message_id, content, deliver_at, status, created_at, delivered_at FROM scheduled_messages WHERE sender_uid = ? ORDER BY created_at DESC", params: [uid], limit: 2_000 },
     { name: "pushRegistrations", sql: "SELECT id, kind, platform, created_at, last_seen_at FROM push_devices WHERE uid = ? ORDER BY last_seen_at DESC", params: [uid] },

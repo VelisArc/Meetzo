@@ -8,31 +8,14 @@
  * table that holds a uid has to be either deleted or detached, and the ones
  * that are deliberately kept are named explicitly.
  *
- *   npm run test:account-deletion   (tsx, no network, no database)
+ *   npm run test:account-deletion   (tsx, no network, ephemeral in-memory schema)
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 const ROOT = path.resolve(process.cwd());
-
-/**
- * The tables that keep the uid on purpose, and why.
- *
- *  * admin_audit_log   — the audit trail. An operator's actions are recorded
- *                        for as long as the console keeps them.
- *  * email_log         — who sent which broadcast. Same reasoning.
- *  * profile_stats     — derived counters, rebuilt from scratch from the
- *                        event tables. The next recompute drops the row.
- *  * payu_orders       — a historical provider ledger for a gateway that is
- *                        gone. It holds no personal data beyond the uid.
- */
-const KEPT_ON_PURPOSE = new Set([
-  "admin_audit_log",
-  "email_log",
-  "profile_stats",
-  "payu_orders",
-]);
 
 /** Tables whose uid column is a Telegram id, not a Meetzo account. */
 const TELEGRAM_ID_TABLES = new Set([
@@ -41,26 +24,61 @@ const TELEGRAM_ID_TABLES = new Set([
   "telegram_group_bans",
 ]);
 
-/** Every table in the migrations, with the columns that hold an account id. */
+/** The FTS sender id is removed by the messages table's delete trigger. */
+const FTS_SOURCE_TABLES = new Map([["messages_fts", "messages"]]);
+
+/** Every migrated account reference, taken from SQLite's actual schema. */
 function uidTables(): Map<string, string[]> {
   const dir = path.join(ROOT, "migrations");
   const tables = new Map<string, string[]>();
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".sql"))) {
-    const sql = fs.readFileSync(path.join(dir, file), "utf8");
-    for (const m of sql.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)\s*\(([\s\S]*?)\n\);/g)) {
-      const [, name, body] = m;
-      if (tables.has(name)) continue;
-      const cols = body
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line && !line.startsWith("--"));
+
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec("CREATE TABLE IF NOT EXISTS _cf_migrations (name TEXT PRIMARY KEY, applied_at TEXT DEFAULT (datetime('now')))");
+    const files = fs.readdirSync(dir).filter((file) => file.endsWith(".sql")).sort();
+    for (const file of files) {
+      db.exec(fs.readFileSync(path.join(dir, file), "utf8"));
+    }
+
+    const names = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all() as Array<{ name: string }>;
+    for (const { name } of names) {
+      const cols = db.prepare(`PRAGMA table_info("${name.replaceAll('"', '""')}")`).all() as Array<{ name: string }>;
       const uidCols = cols
-        .filter((line) => /^(uid|from_uid|to_uid|user_id|actor_uid|viewer_uid|target_uid|swiper_uid|reported_uid|reporter_uid|referrer_uid|referred_uid|blocker_uid|blocked_uid|sender_uid|recipient_uid|by_uid|owner_uid|host_uid|author_uid)\b/i.test(line))
-        .map((line) => line.split(/\s+/)[0]);
+        .map((column) => column.name)
+        .filter((column) => /^(?:uid|uid_[ab]|user_id|[a-z][a-z0-9_]*_uid)$/i.test(column));
       if (uidCols.length) tables.set(name, uidCols);
     }
+  } catch (error) {
+    throw new Error(`Could not inspect migrated schema: ${error instanceof Error ? error.message : String(error)}`);
+  } finally {
+    db.close();
   }
   return tables;
+}
+
+/** Identity columns checked by each handler's actual DELETE/UPDATE predicates. */
+function cleanupPredicates(source: string): Map<string, Set<string>> {
+  const byTable = new Map<string, Set<string>>();
+  const prepareSql = /\.prepare\(\s*(`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/gs;
+  for (const match of source.matchAll(prepareSql)) {
+    const raw = match[1];
+    const quote = raw[0];
+    let sql = raw.slice(1, -1).replace(/\\([`"'\\])/g, "$1").replace(/\\n/g, "\n");
+    if (quote === "`" && sql.includes("${")) continue;
+
+    const target = sql.match(/^\s*(?:DELETE\s+FROM|UPDATE)\s+["`]?([a-z][a-z0-9_]*)/i);
+    if (!target) continue;
+    const where = sql.match(/\bWHERE\b([\s\S]*)/i)?.[1] ?? "";
+    const table = target[1].toLowerCase();
+    const columns = byTable.get(table) ?? new Set<string>();
+    for (const column of where.matchAll(/\b(uid|uid_[ab]|user_id|[a-z][a-z0-9_]*_uid)\b/gi)) {
+      columns.add(column[1].toLowerCase());
+    }
+    byTable.set(table, columns);
+  }
+  return byTable;
 }
 
 /** The account-deletion handler's body. */
@@ -80,6 +98,10 @@ function internalDeletionBody(): string {
   return internal.slice(start, end > 0 ? end : undefined);
 }
 
+function accountMediaSource(): string {
+  return fs.readFileSync(path.join(ROOT, "src", "server", "accountMedia.ts"), "utf8");
+}
+
 const body = deletionBody();
 const deleted = new Set([...body.matchAll(/DELETE FROM (\w+)/g)].map((m) => m[1]));
 const detached = new Set(
@@ -93,6 +115,8 @@ const internalDeleted = new Set(
 const internalDetached = new Set(
   [...internalBody.matchAll(/UPDATE (\w+) SET (\w+) = \? WHERE \2 = \?/g)].map((m) => m[1]),
 );
+const apiPredicates = cleanupPredicates(body);
+const internalPredicates = cleanupPredicates(internalBody);
 
 let passed = 0;
 let failed = 0;
@@ -112,19 +136,37 @@ const tables = uidTables();
 const uncovered: string[] = [];
 
 for (const [table, cols] of [...tables.entries()].sort()) {
-  if (KEPT_ON_PURPOSE.has(table)) continue;
   if (TELEGRAM_ID_TABLES.has(table)) continue;
+  const sourceTable = FTS_SOURCE_TABLES.get(table);
+  if (sourceTable && deleted.has(sourceTable)) continue;
   if (deleted.has(table) || detached.has(table)) continue;
   uncovered.push(`${table} (${cols.join(", ")})`);
 }
 
 const internalUncovered: string[] = [];
 for (const [table, cols] of [...tables.entries()].sort()) {
-  if (KEPT_ON_PURPOSE.has(table)) continue;
   if (TELEGRAM_ID_TABLES.has(table)) continue;
+  const sourceTable = FTS_SOURCE_TABLES.get(table);
+  if (sourceTable && internalDeleted.has(sourceTable)) continue;
   if (internalDeleted.has(table) || internalDetached.has(table)) continue;
   internalUncovered.push(`${table} (${cols.join(", ")})`);
 }
+
+function uncoveredIdentityColumns(predicates: Map<string, Set<string>>): string[] {
+  const uncovered: string[] = [];
+  for (const [table, columns] of [...tables.entries()].sort()) {
+    if (TELEGRAM_ID_TABLES.has(table)) continue;
+    if (FTS_SOURCE_TABLES.has(table)) continue;
+    const cleaned = predicates.get(table) ?? new Set<string>();
+    for (const column of columns) {
+      if (!cleaned.has(column.toLowerCase())) uncovered.push(`${table}.${column}`);
+    }
+  }
+  return uncovered;
+}
+
+const apiUncoveredColumns = uncoveredIdentityColumns(apiPredicates);
+const internalUncoveredColumns = uncoveredIdentityColumns(internalPredicates);
 
 check("every table that holds a uid is deleted or detached on account deletion", () => {
   assert.deepEqual(
@@ -139,6 +181,71 @@ check("the internal purge route covers the same tables", () => {
     internalUncovered,
     [],
     `the internal purge keeps the uid of a deleted account: ${internalUncovered.join(", ")}`,
+  );
+});
+
+check("message search rows are erased through the FTS delete trigger", () => {
+  assert.ok(deleted.has("messages"), "the message rows that feed FTS must be deleted");
+  assert.ok(internalDeleted.has("messages"), "the internal purge must delete the same FTS source rows");
+});
+
+check("match-linked rows are removed before their match rows", () => {
+  for (const [name, source] of [["member", body], ["internal", internalBody]] as const) {
+    const parent = source.indexOf('db.prepare("DELETE FROM matches WHERE users LIKE ?")');
+    assert.ok(parent >= 0, `${name} purge must delete the member's matches`);
+    for (const table of ["call_metrics", "disappearing_messages_config", "video_call_recordings"]) {
+      const child = source.indexOf(`db.prepare("DELETE FROM ${table} WHERE`);
+      assert.ok(child >= 0 && child < parent, `${name} purge must clear ${table} before deleting matches`);
+    }
+  }
+});
+
+check("speed-date rounds are removed before their hosted events", () => {
+  for (const [name, source] of [["member", body], ["internal", internalBody]] as const) {
+    const rounds = source.indexOf('db.prepare("DELETE FROM video_speed_dating_rounds WHERE');
+    const events = source.indexOf('db.prepare("DELETE FROM video_speed_dating_events WHERE host_uid = ?")');
+    assert.ok(rounds >= 0 && events >= 0 && rounds < events, `${name} purge must clear rounds before hosted events`);
+  }
+});
+
+check("shared date and group children are removed before their parent plans", () => {
+  for (const [name, source] of [["member", body], ["internal", internalBody]] as const) {
+    const checkins = source.indexOf('db.prepare("DELETE FROM date_plan_checkins WHERE');
+    const dates = source.indexOf('db.prepare("DELETE FROM date_plans WHERE');
+    const invitations = source.indexOf('db.prepare("DELETE FROM group_match_invitations WHERE');
+    const groups = source.indexOf('db.prepare("DELETE FROM group_matches WHERE');
+    assert.ok(checkins >= 0 && dates >= 0 && checkins < dates, `${name} purge must clear check-ins before date plans`);
+    assert.ok(invitations >= 0 && groups >= 0 && invitations < groups, `${name} purge must clear invites before group plans`);
+  }
+});
+
+check("member and internal deletion share the fail-closed media purge", () => {
+  const mediaPurge = accountMediaSource();
+  assert.match(body, /await deleteAccountMedia\(auth\.uid\)/);
+  assert.match(internalBody, /await deleteAccountMedia\(uid\)/);
+  assert.match(mediaPurge, /if \(!nextCursor \|\| visitedCursors\.has\(nextCursor\)\)/);
+});
+
+check("the storage namespace registry includes every upload surface", () => {
+  const mediaPurge = accountMediaSource();
+  for (const namespace of ["chat/${uid}/", "private-albums/${uid}/", "voice-intros/${uid}/"]) {
+    assert.ok(mediaPurge.includes(namespace), `missing account-owned media namespace ${namespace}`);
+  }
+});
+
+check("the member deletion covers every account-reference column", () => {
+  assert.deepEqual(
+    apiUncoveredColumns,
+    [],
+    `these account references are not removed or detached: ${apiUncoveredColumns.join(", ")}`,
+  );
+});
+
+check("the internal purge covers every account-reference column", () => {
+  assert.deepEqual(
+    internalUncoveredColumns,
+    [],
+    `these internal account references are not removed or detached: ${internalUncoveredColumns.join(", ")}`,
   );
 });
 
@@ -159,6 +266,13 @@ check("the refund requests are detached too", () => {
     detached.has("refund_requests"),
     "refund_requests points at the same person and must be detached",
   );
+});
+
+check("provider order and audit records do not retain the account uid", () => {
+  assert.ok(detached.has("payu_orders"), "the PayU ledger must be detached");
+  assert.ok(detached.has("admin_audit_log"), "the admin audit actor must be detached");
+  assert.ok(detached.has("email_log"), "the email log sender must be detached");
+  assert.ok(deleted.has("profile_stats"), "derived profile statistics must be purged");
 });
 
 check("the pair data goes with the swipes and the likes", () => {

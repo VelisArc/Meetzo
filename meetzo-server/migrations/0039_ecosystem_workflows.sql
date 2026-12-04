@@ -76,20 +76,3 @@ CREATE TABLE IF NOT EXISTS ecosystem_job_runs (
   error_code TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_ecosystem_job_runs_recent ON ecosystem_job_runs(worker, started_at DESC);
-
-INSERT OR IGNORE INTO platform_feature_flags(key,description,enabled,rollout_percent,rules_json,updated_at) VALUES
-  ('circles_events','Interest circles, hosted events and RSVP flows',1,100,'{}',datetime('now')),
-  ('speed_dating','Scheduled rotating video rounds with mutual opt-in',1,100,'{}',datetime('now')),
-  ('compatibility_explanations','Explainable compatibility reasons and feedback',1,100,'{}',datetime('now')),
-  ('profile_authenticity','Profile verification review requests',1,100,'{}',datetime('now')),
-  ('profile_coach','Personalized profile improvement guidance',1,100,'{}',datetime('now')),
-  ('date_safety_escalation','User-approved trusted contact escalation',1,100,'{}',datetime('now')),
-  ('privacy_control_center','Discoverability, location and retention controls',1,100,'{}',datetime('now')),
-  ('support_tickets','In-app support ticket tracking',1,100,'{}',datetime('now')),
-  ('chat_scheduled_messages','Plaintext scheduled chat messages',1,100,'{}',datetime('now')),
-  ('conversation_tools','Optional user-controlled chat assists',1,100,'{}',datetime('now')),
-  ('trust_safety_signals','Review-only abuse and scam indicators',1,100,'{}',datetime('now')),
-  ('call_safety','Per-call report, block and reconnect controls',1,100,'{}',datetime('now')),
-  ('calendar_integrations','Calendar links and event reminders',1,100,'{}',datetime('now')),
-  ('chat_translation','Optional translation provider integration',0,0,'{}',datetime('now')),
-  ('voice_transcription','Optional voice transcription provider integration',0,0,'{}',datetime('now'));

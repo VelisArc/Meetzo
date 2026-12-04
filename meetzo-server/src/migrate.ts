@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { config } from "./config.js";
+import { seedPlatformFeatureFlags } from "./platformFeatureFlags.js";
 
 export interface MigrationSummary {
   applied: string[];
@@ -81,6 +82,8 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
 
               db.exec(`${statement};`);
             }
+          } else if (file === "0084_platform_feature_flag_seed_repair.sql") {
+            seedPlatformFeatureFlags(db);
           } else {
             db.exec(sql);
           }

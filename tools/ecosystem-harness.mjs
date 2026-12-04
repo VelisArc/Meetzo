@@ -18,6 +18,7 @@
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -35,7 +36,15 @@ const DATA_DIR = path.join(os.tmpdir(), RUN_ID);
 
 
 
-const PORT = 8394;
+const PORT = await new Promise((resolve, reject) => {
+  const probe = net.createServer();
+  probe.once("error", reject);
+  probe.listen(0, "127.0.0.1", () => {
+    const address = probe.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    probe.close((error) => error ? reject(error) : resolve(port));
+  });
+});
 const BASE = `http://127.0.0.1:${PORT}`;
 const JWT_SECRET = "qa-ecosystem-harness-secret";
 const INTERNAL_SECRET = "qa-ecosystem-harness-internal";
@@ -47,6 +56,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let passed = 0;
 let failed = 0;
 const failures = [];
+const serverLog = [];
 function check(name, ok, detail = "") {
   if (ok) {
     passed++;
@@ -131,14 +141,15 @@ function seedPushDevice(uid, platform = "web") {
 function seedFeatureFlags() {
   const stamp = iso();
   for (const key of ["circles_events", "speed_dating"]) {
-    db.prepare("INSERT INTO platform_feature_flags(key,description,enabled,rollout_percent,rules_json,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET enabled=1, rollout_percent=100")
-      .run(key, "test", 1, 100, "{}", stamp);
+    db.prepare("INSERT INTO platform_feature_flags(key,name,description,enabled,rollout_percent,rules_json,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET name=excluded.name, enabled=1, rollout_percent=100, updated_at=excluded.updated_at")
+      .run(key, key, "test", 1, 100, "{}", stamp);
   }
 }
 // ---------------------------------------------------------------------------
 // Server lifecycle
 // ---------------------------------------------------------------------------
 let child;
+let childExit = null;
 async function startServer() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   child = spawn(process.execPath, ["dist/index.mjs"], {
@@ -175,15 +186,16 @@ async function startServer() {
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  const serverLog = [];
   child.stdout.on("data", (chunk) => serverLog.push(String(chunk)));
   child.stderr.on("data", (chunk) => serverLog.push(String(chunk)));
-  child.on("exit", (code) => {
+  child.on("exit", (code, signal) => {
+    childExit = { code, signal };
     if (code !== 0 && code !== null) {
       console.error(`server exited ${code}:\n${serverLog.join("")}`);
     }
   });
   for (let attempt = 0; attempt < 90; attempt++) {
+    if (childExit) throw new Error(`API process exited before becoming ready: ${JSON.stringify(childExit)}\n${serverLog.join("")}`);
     try {
       const res = await fetch(`${BASE}/api/health`);
       if (res.ok) return;
@@ -213,6 +225,12 @@ function stopServer() {
   // Seeding happens after the boot so AUTO_MIGRATE has built the schema.
   db = new BetterSqlite3(DB_PATH);
   db.pragma("busy_timeout = 5000");
+  const migrationsTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_cf_migrations'").get();
+  if (!migrationsTable) throw new Error(`API did not initialize the expected database at ${DB_PATH}`);
+  const migratedFlags = db.prepare("SELECT key, name, enabled FROM platform_feature_flags").all();
+  const migratedFlagMap = new Map(migratedFlags.map((row) => [row.key, Number(row.enabled)]));
+  check("clean migrations seed all named platform flags", migratedFlags.length === 15 && migratedFlags.every((row) => row.name?.trim()));
+  check("optional provider flags start disabled", migratedFlagMap.get("chat_translation") === 0 && migratedFlagMap.get("voice_transcription") === 0);
   seedProfile("user-a", "a@example.com", "Asha");
   seedProfile("user-b", "b@example.com", "Ben");
   seedProfile("user-c", "c@example.com", "Cara");
@@ -237,7 +255,8 @@ function stopServer() {
   const renamed = await api("PATCH", `/api/communities/${circleId}`, { token: a, body: { name: "Mumbai Runners Club", topic: "Running" } });
   check("owner can edit a circle", renamed.status === 200 && renamed.body?.name === "Mumbai Runners Club", `got ${renamed.status}`);
   const listed = await api("GET", "/api/communities", { token: a });
-  const mine = Array.isArray(listed.body) ? listed.body.find((row) => row.id === circleId) : null;
+  const circles = Array.isArray(listed.body?.circles) ? listed.body.circles : [];
+  const mine = circles.find((row) => row.id === circleId) || null;
   check("edited circle is reflected in the list", mine?.name === "Mumbai Runners Club", `got ${JSON.stringify(mine?.name)}`);
   // --- Event lifecycle --------------------------------------------------------
   const starts = iso(24 * 3600_000);
@@ -314,7 +333,7 @@ function stopServer() {
   check("member can download a versioned data export", exported.status === 200
     && exported.body?.exportManifest?.format === "meetzo-account-export"
     && exported.body?.exportManifest?.schemaVersion === EXPORT_SCHEMA_VERSION
-    && exportProfile?.uid === "user-a", `got ${exported.status} ${JSON.stringify(exported.body?.exportManifest)}`);
+    && exportProfile?.uid === "user-a", `got ${exported.status} ${JSON.stringify(exported.body)}`);
   check("data export omits password, push tokens, and legacy key backups", Boolean(exportProfile)
     && !("password_hash" in exportProfile) && !("push_subscription" in exportProfile)
     && !("fcm_token" in exportProfile) && !("e2ee_key_backup" in exportProfile),
@@ -335,10 +354,13 @@ function stopServer() {
   const archived = await api("DELETE", `/api/communities/${circleId}`, { token: a, body: { confirm: true } });
   check("owner can archive a circle", archived.status === 200 && archived.body?.archived === true, `got ${archived.status} ${JSON.stringify(archived.body)}`);
   const listedAfter = await api("GET", "/api/communities", { token: a });
-  check("archived circle leaves the member's list", !Array.isArray(listedAfter.body) || !listedAfter.body.some((row) => row.id === circleId));
+  const circlesAfterArchive = Array.isArray(listedAfter.body?.circles) ? listedAfter.body.circles : [];
+  check("archived circle leaves the member's list", !circlesAfterArchive.some((row) => row.id === circleId));
   console.log(`\necosystem: ${passed} passed, ${failed} failed\n`);
   if (failed) {
     console.log("failures:\n - " + failures.join("\n - "));
+    const relevantServerLog = serverLog.filter((line) => /error|exception|sqlite/i.test(line));
+    if (relevantServerLog.length) console.log(`\nserver errors:\n${relevantServerLog.slice(-20).join("")}`);
     process.exitCode = 1;
   }
 })().catch((err) => {

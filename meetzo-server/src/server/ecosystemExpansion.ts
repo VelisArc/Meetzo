@@ -148,44 +148,128 @@ export async function sendVirtualGift(
 ): Promise<Response> {
   const auth = c.get("user");
   if (!auth) return err("Unauthorized", 401);
+  const normalizedGiftId = typeof giftId === "string" ? giftId.trim() : "";
+  const normalizedRecipientUid = typeof recipientUid === "string" ? recipientUid.trim() : "";
+  const normalizedMatchId = typeof matchId === "string" ? matchId.trim() : "";
+  if (!normalizedGiftId || normalizedGiftId.length > 128 || !normalizedRecipientUid || normalizedRecipientUid.length > 128) {
+    return err("A valid gift and recipient are required", 400);
+  }
+  if (normalizedMatchId.length > 128) return err("Invalid match", 400);
+  if (normalizedRecipientUid === auth.uid) return err("Cannot send gifts to yourself", 400);
 
-  const db = getDB();
-  const gift = VIRTUAL_GIFTS.find(g => g.id === giftId);
+  const gift = VIRTUAL_GIFTS.find((item) => item.id === normalizedGiftId);
   if (!gift) return err("Gift not found", 404);
 
-  // Check if user has enough credits (simulated)
-  const senderRow = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>();
-  const senderCredits = typeof senderRow?.["virtual_credits"] === "number" 
-    ? senderRow["virtual_credits"] 
-    : 0;
-
-  if (senderCredits < gift.priceCredits) {
-    return err(`Insufficient credits. You need ${gift.priceCredits} but have ${senderCredits}`, 400);
-  }
-
-  // Deduct credits and record transaction
+  const db = getDB();
   const timestamp = nowIso();
   const transactionId = crypto.randomUUID();
 
-  await db.batch([
-    db.prepare("UPDATE profiles SET virtual_credits = virtual_credits - ? WHERE uid = ?")
-      .bind(gift.priceCredits, auth.uid),
-    db.prepare(`
-      INSERT INTO gift_transactions 
-      (id, sender_uid, recipient_uid, gift_id, match_id, credits_spent, sent_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(transactionId, auth.uid, recipientUid, giftId, matchId || null, gift.priceCredits, timestamp),
-    db.prepare("UPDATE profiles SET virtual_credits = COALESCE(virtual_credits, 0) + ? WHERE uid = ?")
-      .bind(gift.priceCredits, recipientUid),
-  ]);
+  try {
+    // A single immediate transaction serializes concurrent spends, verifies
+    // both accounts and relationship safety, and commits the balances,
+    // history, and inbox notification together.
+    const transaction = db.raw.transaction(() => {
+      const profiles = db.raw.prepare(
+        "SELECT uid, virtual_credits FROM profiles WHERE uid IN (?, ?)"
+      ).all(auth.uid, normalizedRecipientUid) as Array<{ uid: string; virtual_credits: number }>;
+      const sender = profiles.find((profile) => profile.uid === auth.uid);
+      const recipient = profiles.find((profile) => profile.uid === normalizedRecipientUid);
+      if (!sender) throw new Error("gift_sender_not_found");
+      if (!recipient) throw new Error("gift_recipient_not_found");
 
-  return json({ 
-    ok: true, 
-    transactionId,
-    gift,
-    senderCredits: senderCredits - gift.priceCredits,
-    recipientCredits: senderCredits + gift.priceCredits,
-  });
+      const senderCredits = Number(sender.virtual_credits);
+      const recipientCredits = Number(recipient.virtual_credits);
+      if (!Number.isSafeInteger(senderCredits) || senderCredits < 0) throw new Error("gift_sender_balance_invalid");
+      if (!Number.isSafeInteger(recipientCredits) || recipientCredits < 0) throw new Error("gift_recipient_balance_invalid");
+      if (recipientCredits > Number.MAX_SAFE_INTEGER - gift.priceCredits) throw new Error("gift_balance_overflow");
+
+      const blocked = db.raw.prepare(`
+        SELECT 1 FROM blocks
+        WHERE (blocker_uid = ? AND blocked_uid = ?)
+           OR (blocker_uid = ? AND blocked_uid = ?)
+        LIMIT 1
+      `).get(auth.uid, normalizedRecipientUid, normalizedRecipientUid, auth.uid);
+      if (blocked) throw new Error("gift_blocked");
+
+      if (normalizedMatchId) {
+        const match = db.raw.prepare(`
+          SELECT 1 FROM matches m
+          WHERE m.id = ?
+            AND EXISTS (
+              SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END)
+              WHERE value = ?
+            )
+            AND EXISTS (
+              SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END)
+              WHERE value = ?
+            )
+          LIMIT 1
+        `).get(normalizedMatchId, auth.uid, normalizedRecipientUid);
+        if (!match) throw new Error("gift_match_invalid");
+      }
+
+      const debit = db.raw.prepare(`
+        UPDATE profiles SET virtual_credits = virtual_credits - ?
+        WHERE uid = ? AND virtual_credits >= ?
+      `).run(gift.priceCredits, auth.uid, gift.priceCredits);
+      if (Number(debit.changes) !== 1) throw new Error("gift_insufficient_credits");
+
+      const credit = db.raw.prepare(`
+        UPDATE profiles SET virtual_credits = virtual_credits + ? WHERE uid = ?
+      `).run(gift.priceCredits, normalizedRecipientUid);
+      if (Number(credit.changes) !== 1) throw new Error("gift_recipient_not_found");
+
+      db.raw.prepare(`
+        INSERT INTO gift_transactions
+          (id, sender_uid, recipient_uid, gift_id, match_id, credits_spent, sent_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        transactionId,
+        auth.uid,
+        normalizedRecipientUid,
+        normalizedGiftId,
+        normalizedMatchId || null,
+        gift.priceCredits,
+        timestamp,
+      );
+      db.raw.prepare(`
+        INSERT INTO notifications
+          (id, uid, category, kind, title, body, url, actor_uid, entity_type, entity_id, dedupe_key, created_at)
+        VALUES (?, ?, 'social', 'gift_received', ?, ?, ?, ?, 'virtual_gift', ?, ?, ?)
+      `).run(
+        crypto.randomUUID(),
+        normalizedRecipientUid,
+        `You received a ${gift.name}`,
+        `${gift.emoji} Someone sent you a gift`,
+        `/gifts/${transactionId}`,
+        auth.uid,
+        transactionId,
+        `gift_received:${transactionId}`,
+        timestamp,
+      );
+
+      return {
+        senderCredits: senderCredits - gift.priceCredits,
+        recipientCredits: recipientCredits + gift.priceCredits,
+      };
+    });
+    const balances = (transaction as unknown as {
+      immediate: () => { senderCredits: number; recipientCredits: number };
+    }).immediate();
+
+    return json({ ok: true, transactionId, gift, ...balances, timestamp });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    if (reason === "gift_sender_not_found") return err("Profile not found", 404);
+    if (reason === "gift_recipient_not_found") return err("Recipient not found", 404);
+    if (reason === "gift_blocked") return err("Cannot send gifts to blocked users", 403);
+    if (reason === "gift_match_invalid") return err("That match does not include both members", 403);
+    if (reason === "gift_insufficient_credits") return err(`Insufficient credits. You need ${gift.priceCredits}`, 400);
+    if (reason === "gift_balance_overflow") return err("Recipient credit balance is at its limit", 409);
+
+    console.error("[enterprise_gift_send]", error instanceof Error ? error.name : "unknown");
+    return err("Gift could not be sent. Please try again.", 503);
+  }
 }
 
 // ---------------------------------------------------------------------------

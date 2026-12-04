@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { config } from "../config.js";
+import { seedPlatformFeatureFlags } from "../platformFeatureFlags.js";
 
 export interface Migration {
   id: string;
@@ -77,7 +78,11 @@ export function applyMigration(file: string): { success: boolean; error?: string
     const sql = fs.readFileSync(filePath, "utf8");
     
     const apply = db.transaction(() => {
-      db.exec(sql);
+      if (file === "0084_platform_feature_flag_seed_repair.sql") {
+        seedPlatformFeatureFlags(db);
+      } else {
+        db.exec(sql);
+      }
       db.prepare("INSERT OR IGNORE INTO _cf_migrations (name) VALUES (?)").run(file);
     });
 

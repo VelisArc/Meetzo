@@ -170,6 +170,11 @@ say "installing dependencies"
 say "building"
 (cd "$SERVER_DIR" && npm run build)
 
+# Prove both historical platform feature-flag table shapes migrate before
+# touching the production database.
+say "feature flag migration self-test"
+(cd "$SERVER_DIR" && npm run --silent test:feature-flag-migration | tail -3)
+
 # Migrations run explicitly, so a failing one stops the script instead of
 # crash-looping the service after the restart. AUTO_MIGRATE stays on as a
 # second line of defence for a host that boots without this script.
@@ -219,6 +224,11 @@ say "referral platform self-test"
 # the memory of whoever added the next table.
 say "account deletion self-test"
 (cd "$SERVER_DIR" && npm run --silent test:account-deletion | tail -3)
+
+# Account erasure must clear private uploads before removing their owner, and
+# storage pagination failures must stop deletion rather than leave media behind.
+say "account media self-test"
+(cd "$SERVER_DIR" && npm run --silent test:account-media | tail -3)
 
 # ---------------------------------------------------------------- 5. the swap
 say "restarting $SERVICE"
