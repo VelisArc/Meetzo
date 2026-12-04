@@ -9,6 +9,7 @@
 // read and write resolves membership from the bearer token first, so a space id
 // alone never grants access.
 
+import { handleCoupleRanking, handleCoupleRankingConsent } from "./coupleRanking.js";
 import crypto from "node:crypto";
 import type { Context } from "hono";
 import { getDB, checkRateLimit, type AppVariables } from "./env.js";
@@ -2169,6 +2170,8 @@ async function handleAdminEndSpace(c: Ctx): Promise<Response> {
 // ---------------------------------------------------------------------------
 
 export function registerCoupleSpaceRoutes(app: any): void {
+  app.get("/api/couple/ranking", handleCoupleRanking);
+  app.post("/api/couple/ranking", handleCoupleRankingConsent);
   app.get("/api/couple/spaces", handleSpaces);
   app.post("/api/couple/spaces", handleSpaces);
   app.get("/api/couple/eligible-matches", handleEligibleMatches);

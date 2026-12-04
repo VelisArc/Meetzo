@@ -1,3 +1,4 @@
+import { renderStoryVideo, parseStoryVideoEdits } from "./storyVideo.js";
 import { Context } from "hono";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -1039,7 +1040,7 @@ export async function handleStoryVideoUpload(c: AppContext): Promise<Response> {
   if (!isVideo && !isPrivateImage) {
     return err("Upload an MP4 or QuickTime video, or a JPEG, PNG, WebP, or GIF story image.", 415, origin);
   }
-  const bytes = Buffer.from(await c.req.arrayBuffer());
+  let bytes: Buffer = Buffer.from(await c.req.arrayBuffer());
   if (bytes.length < 12) return err(isVideo ? "The video file is empty or incomplete." : "The image file is empty or incomplete.", 400, origin);
   if (bytes.length > (isVideo ? 45_000_000 : 15_000_000)) return err(isVideo ? "Story videos must be 45 MB or smaller." : "Story images must be 15 MB or smaller.", 413, origin);
 
@@ -1049,6 +1050,17 @@ export async function handleStoryVideoUpload(c: AppContext): Promise<Response> {
     if (bytes.toString("ascii", 4, 8) !== "ftyp") return err("The video file format is not supported.", 415, origin);
     extension = mime === "video/quicktime" ? "mov" : "mp4";
     contentType = mime;
+    const edits = parseStoryVideoEdits(c.req.query());
+    if (edits === false) return err("Invalid video edits.", 400, origin);
+    if (edits) {
+      try {
+        bytes = await renderStoryVideo(bytes, edits);
+        extension = "mp4";
+        contentType = "video/mp4";
+      } catch {
+        return err("Video could not be processed. Try a shorter clip or retry in a moment.", 422, origin);
+      }
+    }
   } else if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     extension = "jpg";
     contentType = "image/jpeg";

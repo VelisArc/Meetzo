@@ -2,6 +2,8 @@ import { getApiUrl } from "@/lib/api";
 import { useAppStore } from "@/lib/store";
 import { apiFetch } from "@/lib/database";
 
+export type StoryVideoEdits = { start: number; end: number; muted: boolean; look: "original" | "warm" | "mono" };
+
 export type MomentVisibility = "matches" | "public" | "country" | "global" | "close_friends";
 
 export interface MomentCloseFriendCandidate {
@@ -254,7 +256,7 @@ export async function createMomentStory(input: {
   });
 }
 
-function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: number) => void): Promise<string> {
+function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: number) => void, query = ""): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.upload.onprogress = (event) => {
@@ -263,7 +265,7 @@ function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: n
       }
     };
     xhr.upload.onload = () => onProgress?.(100);
-    xhr.open("POST", getApiUrl("/api/story-media"));
+    xhr.open("POST", getApiUrl("/api/story-media" + query));
     xhr.withCredentials = true;
     xhr.timeout = 120_000;
     xhr.responseType = "json";
@@ -283,9 +285,10 @@ function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: n
   });
 }
 
-export async function uploadMomentVideo(file: File, onProgress?: (percent: number) => void): Promise<string> {
+export async function uploadMomentVideo(file: File, onProgress?: (percent: number) => void, edits?: StoryVideoEdits): Promise<string> {
   const mimeType = file.type.toLowerCase().startsWith("video/quicktime") ? "video/quicktime" : "video/mp4";
-  return uploadStoryMedia(file, mimeType, onProgress);
+  const query = edits ? "?" + new URLSearchParams({ start: String(edits.start), end: String(edits.end), muted: String(edits.muted), look: edits.look }) : "";
+  return uploadStoryMedia(file, mimeType, onProgress, query);
 }
 
 export async function uploadMomentStoryPhoto(file: File, onProgress?: (percent: number) => void): Promise<string> {

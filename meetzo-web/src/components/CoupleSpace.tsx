@@ -1,5 +1,6 @@
 "use client";
 
+import CoupleRanking from "@/components/CoupleRanking";
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -517,6 +518,8 @@ export default function CoupleSpace() {
             <Plus size={14} /> {t("createButton")}
           </button>
         </div>
+
+        <CoupleRanking spaceId={selectedSpace?.status === "active" ? selectedSpace.id : undefined} />
 
         {notice && <div className="mb-3 rounded-xl bg-primary/5 px-3 py-2 text-xs font-medium text-primary">{notice}</div>}
 

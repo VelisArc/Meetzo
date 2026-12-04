@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useTranslations, useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { Mail, Lock, User, Loader2, Languages, Check, X, Eye, EyeOff } from "lucide-react";
 import { routing } from "@/i18n/routing";
@@ -26,6 +26,7 @@ export default function AuthPage() {
   const pathname = usePathname();
   const locale = useLocale();
   const t = useTranslations("auth");
+  const support = useTranslations("supportCenter");
   const tn = useTranslations("nav");
   // The three facts on the panel are the landing page's, read from the same
   // namespace — the claim a visitor sees before signing in has to be the claim
@@ -1021,7 +1022,8 @@ export default function AuthPage() {
           {/* One agreement statement, not two: the sign-up form already carries
               the checkbox with the same links, so the footer line would repeat
               it directly under the button. */}
-          {!(!isLogin && signupStep === "form") && (
+          <Link href="/support" className="mt-5 flex min-h-11 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-4 text-sm font-bold text-rose-800 hover:bg-rose-100">{support("title")}</Link>
+            {!(!isLogin && signupStep === "form") && (
             <p className="mt-5 text-center text-xs text-gray-500">
               {t("byContinuing")}{" "}
               <button

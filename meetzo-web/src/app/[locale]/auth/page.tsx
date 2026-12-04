@@ -22,6 +22,7 @@ export default function AuthPage() {
   const pathname = usePathname();
   const locale = useLocale();
   const t = useTranslations("auth");
+  const support = useTranslations("supportCenter");
   const tn = useTranslations("nav");
   // The three facts on the panel are the landing page's, read from the same
   // namespace — the claim a visitor sees before signing in has to be the claim
@@ -1030,6 +1031,7 @@ export default function AuthPage() {
 
           {/* One agreement statement, not two: the sign-up form's checkbox
               already carries the same links right above this. */}
+          <Link href="/support" className="mt-5 flex min-h-11 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-4 text-sm font-bold text-rose-800 hover:bg-rose-100">{support("title")}</Link>
           {!(!isLogin && signupStep === "form") && (
             <p className="mt-6 text-center text-xs text-gray-500">
               {t("byContinuing")}{" "}

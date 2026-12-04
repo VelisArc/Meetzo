@@ -20,6 +20,7 @@ Meetzo production deployment is architected around:
 1. Node.js `22.x` available on backend and web hosts.
 2. Domain `meetzo.online` and subdomain `api.meetzo.online`.
 3. Firebase and Razorpay production credentials ready.
+4. Install FFmpeg with H.264 encoding support on the API VM. Story video edits use the host ffmpeg and ffprobe binaries.
 
 ## Step 1: Deploy Backend Server (`meetzo-server`)
 
