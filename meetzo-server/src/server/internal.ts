@@ -1423,6 +1423,7 @@ export async function handleInternalAccountDelete(c: Context): Promise<Response>
     db.prepare("DELETE FROM couple_memories WHERE created_by_uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(uid, uid),
     db.prepare("DELETE FROM couple_milestones WHERE created_by_uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(uid, uid),
     db.prepare("DELETE FROM couple_activity WHERE actor_uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(uid, uid),
+    db.prepare("DELETE FROM couple_ranking_opt_in WHERE uid = ? OR space_id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(uid, uid),
     db.prepare("DELETE FROM couple_spaces WHERE id IN (SELECT space_id FROM couple_members WHERE uid = ?)").bind(uid),
     db.prepare("DELETE FROM couple_members WHERE uid = ? OR space_id NOT IN (SELECT id FROM couple_spaces)").bind(uid),
     db.prepare("DELETE FROM couple_calendar_tokens WHERE uid = ?").bind(uid),
