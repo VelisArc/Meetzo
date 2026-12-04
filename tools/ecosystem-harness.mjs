@@ -418,7 +418,7 @@ function stopServer() {
   // --- History + language-aware AI conversation starters -----------------------
   db.prepare("INSERT INTO messages (id, match_id, sender_uid, content, timestamp) VALUES (?, 'qa-couple-match', 'user-a', 'Haan bilkul! Weekend pe coffee pe milte hain kya?', ?)").run("msg-hinglish-1", new Date().toISOString());
   const hinglishStarters = await api("POST", "/api/ai/conversation-starters", { token: a, body: { matchId: "qa-couple-match", count: 3 } });
-  check("AI starters detect Hinglish history language", hinglishStarters.status === 200 && hinglishStarters.body?.detectedLanguage === "hinglish" && Array.isArray(hinglishStarters.body?.starters) && hinglishStarters.body.starters.length > 0, `got ${hinglishStarters.status} ${JSON.stringify(hinglishStarters.body)}`);
+  check("AI starters detect Hinglish history language", hinglishStarters.status === 200 && hinglishStarters.body?.detectedLanguage === "hi-Latn" && Array.isArray(hinglishStarters.body?.starters) && hinglishStarters.body.starters.length > 0, `got ${hinglishStarters.status} ${JSON.stringify(hinglishStarters.body)}`);
   // --- Circle archive ----------------------------------------------------------
   const archived = await api("DELETE", `/api/communities/${circleId}`, { token: a, body: { confirm: true } });
   check("owner can archive a circle", archived.status === 200 && archived.body?.archived === true, `got ${archived.status} ${JSON.stringify(archived.body)}`);
