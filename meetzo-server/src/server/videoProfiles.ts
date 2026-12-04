@@ -759,8 +759,8 @@ export async function handleReplyToStory(c: Ctx): Promise<Response> {
   const createdAt = nowIso();
 
   const reply = await getDB().prepare(
-    "INSERT INTO story_replies (id, story_id, sender_uid, message_text, message_type, media_url, match_id, created_at) " +
-    "SELECT ?, id, ?, ?, ?, ?, ?, ? FROM stories WHERE id = ? AND status = 'active' AND expires_at > ?",
+    `INSERT INTO story_replies (id, story_id, sender_uid, message_text, message_type, media_url, match_id, created_at)
+     SELECT ?, id, ?, ?, ?, ?, ?, ? FROM stories WHERE id = ? AND status = 'active' AND expires_at > ?`,
   ).bind(id, auth.uid, messageText, messageType, mediaUrl || null, matchId, createdAt, storyId, createdAt).run();
   if (!reply.meta?.changes) return err("Story expired", 410);
 
@@ -825,11 +825,10 @@ export async function purgeExpiredStories(now: number): Promise<{ count: number;
   const db = getDB();
   const cutoff = new Date(now).toISOString();
   // Batch the dependent rows with their stories so an interrupted sweep is retryable.
-  const expired = "SELECT id FROM stories WHERE expires_at <= ? ORDER BY expires_at, id LIMIT 250";
   const results = await db.batch([
-    db.prepare("DELETE FROM story_views WHERE story_id IN (" + expired + ")").bind(cutoff),
-    db.prepare("DELETE FROM story_replies WHERE story_id IN (" + expired + ")").bind(cutoff),
-    db.prepare("DELETE FROM stories WHERE id IN (" + expired + ")").bind(cutoff),
+    db.prepare("DELETE FROM story_views WHERE story_id IN (SELECT id FROM stories WHERE expires_at <= ? ORDER BY expires_at, id LIMIT 250)").bind(cutoff),
+    db.prepare("DELETE FROM story_replies WHERE story_id IN (SELECT id FROM stories WHERE expires_at <= ? ORDER BY expires_at, id LIMIT 250)").bind(cutoff),
+    db.prepare("DELETE FROM stories WHERE id IN (SELECT id FROM stories WHERE expires_at <= ? ORDER BY expires_at, id LIMIT 250)").bind(cutoff),
   ]);
   return { count: Number(results[2]?.meta?.changes ?? 0), degraded: false };
 }

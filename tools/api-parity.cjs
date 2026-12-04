@@ -209,6 +209,9 @@ function inferMethod(src, index, fallback) {
   const functionStarts = [...prefixSource.matchAll(/\b(?:export\s+)?(?:async\s+)?function\s+[\w$]+\s*\(/g)];
   const functionStart = functionStarts.at(-1)?.index ?? Math.max(0, index - 4000);
   const prefix = src.slice(functionStart, index);
+  // XMLHttpRequest puts the verb before the URL, unlike fetch options.
+  const xhr = prefix.match(/\.open\(\s*["'`](\w+)["'`]\s*,\s*$/);
+  if (xhr) return xhr[1].toUpperCase();
   // CALL_SHAPES points at the string inside getApiUrl("/api/…"), so the
   // assignment prefix already includes `getApiUrl(` at this point.
   const assigned = prefix.match(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:(?:new\s+URL\(\s*)?getApiUrl\(\s*)$/)

@@ -3,6 +3,7 @@
 /auth /en/auth 302
 /chat /en/chat 302
 /couple /en/couple 302
+/couple/rankings /en/couple/rankings 302
 /moments /en/moments 302
 /relationship /en/relationship 302
 /matches /en/matches 302
