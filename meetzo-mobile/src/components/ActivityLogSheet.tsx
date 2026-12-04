@@ -11,7 +11,7 @@ interface ActivityLogSheetProps {
 export function ActivityLogSheet({ visible, onClose }: ActivityLogSheetProps) {
   const [actionFilter, setActionFilter] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const { data, isLoading } = useActivityLog(actionFilter || undefined);
+  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useActivityLog(actionFilter || undefined);
 
   const activities = data?.pages?.flatMap(page => page.activities) || [];
 
@@ -104,6 +104,16 @@ export function ActivityLogSheet({ visible, onClose }: ActivityLogSheetProps) {
               ))
           )}
         </ScrollView>
+        {hasNextPage && (
+          <button
+            type="button"
+            onClick={() => { void fetchNextPage(); }}
+            disabled={isFetchingNextPage}
+            className="border-t border-gray-200 px-4 py-3 text-sm font-medium text-blue-600 disabled:opacity-50 dark:border-gray-800"
+          >
+            {isFetchingNextPage ? "Loading…" : "Load more"}
+          </button>
+        )}
       </div>
     </div>
   );

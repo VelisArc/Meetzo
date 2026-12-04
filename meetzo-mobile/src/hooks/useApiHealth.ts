@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getApiUrl, getApi } from "@/lib/api";
+import { getApiUrl, getApiInit } from "@/lib/api";
 
 interface ApiHealthMetrics {
   totalRequests: number;
@@ -9,6 +9,7 @@ interface ApiHealthMetrics {
   endpoints: string[];
   methods: string[];
   statusCodes: number[];
+  endpointStats: Array<{ endpoint: string; avgTime: number }>;
   generatedAt: string;
 }
 
@@ -16,7 +17,7 @@ const fetchApiHealth = async (endpoint?: string): Promise<ApiHealthMetrics> => {
   const url = new URL(getApiUrl("/api/health/analytics"));
   if (endpoint) url.searchParams.set("endpoint", endpoint);
   
-  const response = await fetch(url.toString(), getApi());
+  const response = await fetch(url.toString(), await getApiInit());
   if (!response.ok) throw new Error("Failed to fetch API health");
   return response.json();
 };
@@ -54,27 +55,8 @@ export function useApiHealthSummary() {
         avgResponseTime: 0,
       };
       
-      // Fetch individual endpoint performance
-      const endpoints = health.endpoints || [];
-      let slowest = "";
-      let fastest = "";
-      let maxTime = 0;
-      let minTime = Infinity;
-      
-      for (const endpoint of endpoints) {
-        const endpointHealth = await fetchApiHealth(endpoint);
-        if (!endpointHealth) continue;
-        
-        const avgTime = endpointHealth.avgResponseTime;
-        if (avgTime > maxTime) {
-          maxTime = avgTime;
-          slowest = endpoint;
-        }
-        if (avgTime < minTime) {
-          minTime = avgTime;
-          fastest = endpoint;
-        }
-      }
+      const slowest = health.endpointStats[0]?.endpoint || "";
+      const fastest = [...health.endpointStats].sort((a, b) => a.avgTime - b.avgTime)[0]?.endpoint || "";
       
       return {
         uptime: health.errorRate < 1 ? 100 - health.errorRate : 100,

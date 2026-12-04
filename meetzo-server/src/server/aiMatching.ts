@@ -72,7 +72,7 @@ export async function calculateCompatibility(
   
   // Get profile data for both users
   const viewer = await db.prepare(`
-    SELECT uid, interests, lifestyle_answers, bio, age, gender, looking_for,
+    SELECT uid, interests, json_object('smoking',smoking,'drinking',drinking,'exercise',exercise,'diet',diet) AS lifestyle_answers, bio, age, gender, looking_for,
            occupation, education, city, location, verified
     FROM profiles
     WHERE uid = ?
@@ -92,7 +92,7 @@ export async function calculateCompatibility(
   }>();
   
   const target = await db.prepare(`
-    SELECT uid, interests, lifestyle_answers, bio, age, gender, looking_for,
+    SELECT uid, interests, json_object('smoking',smoking,'drinking',drinking,'exercise',exercise,'diet',diet) AS lifestyle_answers, bio, age, gender, looking_for,
            occupation, education, city, location, verified
     FROM profiles
     WHERE uid = ?
@@ -531,6 +531,43 @@ export async function handleCompatibilityReport(c: AppContext): Promise<Response
   }
 }
 
+export async function handleMatchAnalysis(c: AppContext): Promise<Response> {
+  const auth = c.get("user");
+  if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+  const origin = c.req.header("origin") || null;
+  const matchId = c.req.query("matchId")?.trim();
+  if (!matchId || matchId.length > 160) return err("Valid matchId required", 400, origin);
+
+  const match = await getDB().prepare("SELECT users FROM matches WHERE id = ?")
+    .bind(matchId).first<{ users: string }>();
+  if (!match) return err("Match not found", 404, origin);
+
+  let participants: string[];
+  try {
+    const parsed: unknown = JSON.parse(match.users);
+    participants = Array.isArray(parsed) ? parsed.filter((uid): uid is string => typeof uid === "string") : [];
+  } catch {
+    return err("Match participants are unavailable", 409, origin);
+  }
+  if (!participants.includes(auth.uid)) return err("You are not a participant in this match", 403, origin);
+  const targetUid = participants.find((uid) => uid !== auth.uid);
+  if (!targetUid) return err("Match participants are unavailable", 409, origin);
+
+  try {
+    const [prediction, report] = await Promise.all([
+      calculateCompatibility(auth.uid, targetUid),
+      generateCompatibilityReport(auth.uid, targetUid),
+    ]);
+    return json({
+      matchId,
+      compatibility: Math.round(prediction.compatibilityScore * 100),
+      healthScore: Math.round(report.overallScore * 100),
+      suggestions: [...report.opportunities, ...report.suggestedIcebreakers],
+    }, 200, origin);
+  } catch {
+    return err("Match analysis failed", 500, origin);
+  }
+}
 export async function handlePersonalityProfile(c: AppContext): Promise<Response> {
   const auth = c.get("user");
   if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
@@ -621,6 +658,7 @@ import type { Hono } from "hono";
 
 export function registerAIMatchingRoutes(app: Hono<{ Variables: AppVariables }>): void {
   app.get("/api/ai/compatibility", handleCompatibilityCheck);
+  app.get("/api/ai/analyze", handleMatchAnalysis);
   app.get("/api/ai/report", handleCompatibilityReport);
   app.get("/api/ai/personality", handlePersonalityProfile);
   app.get("/api/ai/smart-matches", handleSmartMatches);

@@ -4,6 +4,14 @@
 import { apiFetch } from "./database";
 import type { LoyaltyBalance, PointTransaction } from "@/types";
 
+const LOYALTY_TIERS = new Set<LoyaltyBalance["tier"]>(["bronze", "silver", "gold", "platinum", "diamond"]);
+
+function normalizeLoyaltyTier(value: string | undefined): LoyaltyBalance["tier"] {
+  return value && LOYALTY_TIERS.has(value as LoyaltyBalance["tier"])
+    ? value as LoyaltyBalance["tier"]
+    : "bronze";
+}
+
 export interface LoyaltyStatusResponse {
   uid?: string;
   points?: number;
@@ -36,10 +44,11 @@ export async function getLoyaltyStatus(): Promise<LoyaltyBalance | null> {
     const res = await apiFetch("/api/loyalty/status", { method: "GET" });
     if (!res.ok) return null;
     const data = await res.json() as LoyaltyStatusResponse;
+    const tier = normalizeLoyaltyTier(data.tier);
     return {
       uid: data.uid || "",
       points: data.points ?? 0,
-      tier: data.tier || "bronze",
+      tier,
       tierProgress: data.tierProgress ?? 0,
       nextTierPoints: data.nextTierPoints ?? 0,
       totalLifetimePoints: data.totalLifetimePoints ?? 0,

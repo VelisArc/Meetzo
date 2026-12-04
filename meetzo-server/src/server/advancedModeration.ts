@@ -242,7 +242,7 @@ async function applyModerationAction(
 
     case "content_hide":
       if (targetType === "message") {
-        await db.prepare("UPDATE messages SET deleted_by = json_set(deleted_by, '$', ARRAY_APPEND(deleted_by, ?)) WHERE id = ?")
+        await db.prepare("UPDATE messages SET deleted_by = json_insert(CASE WHEN json_valid(deleted_by) THEN deleted_by ELSE '[]' END, '$[#]', ?) WHERE id = ?")
           .bind(targetId, targetId).run();
       }
       break;

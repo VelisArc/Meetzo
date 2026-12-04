@@ -2,20 +2,45 @@
 
 import { useEffect, useState } from "react";
 import { SpotlightAnalytics } from "@/components/SpotlightAnalytics";
+import { getApiUrl } from "@/lib/api";
 import { TrendingUp, BarChart3, Download, Users, MessageCircle } from "lucide-react";
+
+interface SpotlightSessionOption {
+  id: string;
+  status: string;
+  duration_min: number;
+  impressions: number;
+  taps: number;
+  started_at: string;
+}
 
 export default function SpotlightAnalyticsPage() {
   const [spotlightId, setSpotlightId] = useState("");
   const [draftSpotlightId, setDraftSpotlightId] = useState("");
   const [daysNum, setDaysNum] = useState(30);
+  const [spotlights, setSpotlights] = useState<SpotlightSessionOption[]>([]);
+  const [spotlightsError, setSpotlightsError] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const query = new URLSearchParams(window.location.search);
     const id = query.get("spotlightId")?.trim() || "";
     const requestedDays = Number(query.get("days"));
     setSpotlightId(id);
     setDraftSpotlightId(id);
     if ([7, 14, 30, 60, 90].includes(requestedDays)) setDaysNum(requestedDays);
+    void fetch(getApiUrl("/api/me/spotlight-analytics"), { credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Spotlight history unavailable");
+        return response.json() as Promise<{ spotlights?: SpotlightSessionOption[] }>;
+      })
+      .then((data) => {
+        if (active) setSpotlights(Array.isArray(data.spotlights) ? data.spotlights : []);
+      })
+      .catch(() => {
+        if (active) setSpotlightsError(true);
+      });
+    return () => { active = false; };
   }, []);
 
   const applyQuery = (id: string, days: number) => {
@@ -82,6 +107,26 @@ export default function SpotlightAnalyticsPage() {
             </p>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {spotlights.length > 0 && (
+                <div className="md:col-span-3">
+                  <label htmlFor="spotlight-session" className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Your Spotlight sessions
+                  </label>
+                  <select
+                    id="spotlight-session"
+                    value={draftSpotlightId}
+                    onChange={(event) => setDraftSpotlightId(event.target.value)}
+                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 dark:border-gray-600 dark:bg-gray-800"
+                  >
+                    <option value="">Choose a session</option>
+                    {spotlights.map((spotlight) => (
+                      <option key={spotlight.id} value={spotlight.id}>
+                        {new Date(spotlight.started_at).toLocaleString()} · {spotlight.duration_min} min · {spotlight.impressions} impressions
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="col-span-2">
                 <input
                   type="text"
@@ -95,12 +140,15 @@ export default function SpotlightAnalyticsPage() {
                 View Analytics
               </button>
             </div>
+            {spotlightsError && (
+              <p className="mt-3 text-sm text-red-600" role="status">Could not load your Spotlight sessions. You can still enter a session ID.</p>
+            )}
           </div>
         )}
 
         {/* Spotlight Analytics Component */}
         {spotlightId ? (
-          <SpotlightAnalytics spotlightId={spotlightId} />
+          <SpotlightAnalytics spotlightId={spotlightId} periodDays={daysNum} />
         ) : (
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
             <div className="text-center py-12">

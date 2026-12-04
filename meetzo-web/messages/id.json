@@ -2272,8 +2272,8 @@
     "closedNotice": "Tiket ditutup.",
     "closeFailed": "Tiket tidak bisa ditutup.",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "Tidak bisa masuk ke akun? Ceritakan masalahnya, dan tim dukungan akan membalas melalui email.",
+    "guestSuccess": "Permintaan Anda telah dikirim. Tim dukungan akan membalas ke alamat email yang Anda berikan.",
     "guestSubmit": "Send support request"
   },
   "eventCheckin": {
@@ -2791,7 +2791,7 @@
     "saveStoryChanges": "Simpan perubahan",
     "openStoryProfile": "Lihat profil",
     "storyUpdated": "Story updated.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "Pilih kembali gambar ini sebelum membagikan cerita Teman Dekat kepada audiens yang lebih luas."
   },
   "webhookConsole": {
     "eyebrow": "INTEGRASI",

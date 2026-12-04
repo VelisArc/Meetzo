@@ -2024,8 +2024,8 @@
     "closedNotice": "Richiesta chiusa.",
     "closeFailed": "Impossibile chiudere la richiesta.",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "Non riesci ad accedere al tuo account? Raccontaci cosa succede e l’assistenza ti risponderà via email.",
+    "guestSuccess": "La richiesta è stata inviata. L’assistenza risponderà all’indirizzo email che hai fornito.",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "Chiunque su Meetzo può vedere questa storia.",
     "openStoryProfile": "Visualizza profilo",
     "storyMediaHint": "Condividi una foto o un video da 3 a 60 secondi.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "Seleziona di nuovo questa immagine prima di condividere una storia Amici più stretti con un pubblico più ampio."
   },
   "webhookConsole": {
     "eyebrow": "INTEGRAZIONI",
@@ -2871,5 +2871,11 @@
     "responsePreview": "Anteprima della risposta"
   },
   "termsOfService": "Termini di servizio",
-  "agreeTermsPart2": " e "
+  "agreeTermsPart2": " e ",
+  "loyalty": {
+    "title": "Programma fedeltà"
+  },
+  "wellness": {
+    "title": "Benessere"
+  }
 }

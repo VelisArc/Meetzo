@@ -23,6 +23,10 @@ export interface SearchFilters {
   smoking?: boolean;
   drinking?: boolean;
   exercise?: string[];
+  diet?: string[];
+  politics?: string[];
+  verified?: boolean;
+  query?: string;
   relationshipGoal?: string[];
   gender?: string[];
   lookingFor?: string[];
@@ -83,6 +87,13 @@ export async function advancedSearch(
     if (filters.religion && filters.religion.length > 0) {
       params.set("religion", filters.religion.join(","));
     }
+    if (filters.smoking !== undefined) params.set("smokers", String(filters.smoking));
+    if (filters.drinking !== undefined) params.set("drinkers", String(filters.drinking));
+    if (filters.exercise?.length) params.set("exercise", filters.exercise.join(","));
+    if (filters.diet?.length) params.set("diet", filters.diet.join(","));
+    if (filters.politics?.length) params.set("politics", filters.politics.join(","));
+    if (filters.verified) params.set("verified", "true");
+    if (filters.query) params.set("q", filters.query);
     if (filters.gender && filters.gender.length > 0) {
       params.set("gender", filters.gender.join(","));
     }
@@ -94,12 +105,13 @@ export async function advancedSearch(
     if (filters.offset) params.set("offset", filters.offset.toString());
     
     const response = await fetch(
-      `${getApiUrl("/api/search")}?${params.toString()}`,
+      `${getApiUrl("/api/search/advanced")}?${params.toString()}`,
       {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
         },
+        credentials: "include",
         signal,
       }
     );
@@ -109,7 +121,38 @@ export async function advancedSearch(
       return null;
     }
 
-    return await response.json();
+    const payload = await response.json() as {
+      results?: Array<Record<string, unknown>>;
+      total?: number;
+      hasMore?: boolean;
+    };
+    const toArray = (value: unknown): string[] => {
+      if (Array.isArray(value)) return value.map(String);
+      if (typeof value !== "string") return [];
+      try {
+        const parsed: unknown = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed.map(String) : [];
+      } catch {
+        return [];
+      }
+    };
+    const results: SearchResult[] = (payload.results || []).map((row) => ({
+      uid: String(row.uid || ""),
+      name: String(row.name || row.fullName || row.full_name || ""),
+      age: Number(row.age || 0),
+      distance: Number(row.distance ?? row.distanceKm ?? 0),
+      photos: toArray(row.photos),
+      interests: toArray(row.interests),
+      prompts: row.prompts && typeof row.prompts === "object" ? row.prompts as Record<string, string> : {},
+      activityScore: Number(row.activityScore || 0),
+      mutualCount: Number(row.mutualCount || 0),
+    }));
+    return {
+      results,
+      total: Number(payload.total ?? results.length),
+      hasMore: Boolean(payload.hasMore),
+      filters: { activeLocation: filters.location || "", activeFilters: filters },
+    };
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       console.warn("Search aborted");

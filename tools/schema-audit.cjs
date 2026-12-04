@@ -13,7 +13,9 @@ const path = require("path");
 
 const ROOT = process.cwd();
 const { DatabaseSync } = require("node:sqlite");
-const dbPath = path.join(ROOT, ".tmp-audit.db");
+// Give each audit run its own database so parallel local/CI invocations do not
+// unlink or lock the same SQLite file on Windows.
+const dbPath = path.join(ROOT, `.tmp-audit-${process.pid}.db`);
 for (const suffix of ["", "-wal", "-shm"]) {
   const p = dbPath + suffix;
   if (fs.existsSync(p)) fs.unlinkSync(p);

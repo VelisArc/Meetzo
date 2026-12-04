@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useDataExportManifest, getExportStatusColor } from "@/hooks/useDataExport";
+import { useDataExportManifest, useRequestDataExport, getExportStatusColor } from "@/hooks/useDataExport";
+import { getApiUrl } from "@/lib/api";
 import { Download, AlertCircle, CheckCircle, Clock, FileDown } from "lucide-react";
 
 interface ExportCardProps {
@@ -13,10 +14,12 @@ interface ExportCardProps {
     created_at: string;
   };
   onRequestNew: () => void;
+  onDownload: (exportId: string, format: "json" | "csv") => void;
+  isDownloading: boolean;
   canRequest: boolean;
 }
 
-function ExportCard({ export: exp, onRequestNew, canRequest }: ExportCardProps) {
+function ExportCard({ export: exp, onRequestNew, onDownload, isDownloading, canRequest }: ExportCardProps) {
   const getStatusDisplay = () => {
     switch (exp.status) {
       case "completed":
@@ -67,10 +70,15 @@ function ExportCard({ export: exp, onRequestNew, canRequest }: ExportCardProps) 
           </div>
         </div>
         
-        {exp.status === "completed" && exp.size_bytes && (
-          <button className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+        {exp.status === "completed" && (
+          <button
+            type="button"
+            onClick={() => onDownload(exp.id, exp.format)}
+            disabled={isDownloading}
+            className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:cursor-wait disabled:opacity-60"
+          >
             <Download className="w-4 h-4" />
-            <span>Download</span>
+            <span>{isDownloading ? "Downloading…" : "Download"}</span>
           </button>
         )}
         {exp.status === "failed" && (
@@ -91,11 +99,47 @@ function ExportCard({ export: exp, onRequestNew, canRequest }: ExportCardProps) 
 export function DataExportDashboard() {
   const [showExportModal, setShowExportModal] = useState(false);
   const [selectedFormat, setSelectedFormat] = useState<"json" | "csv">("json");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   
   const { data, isLoading, error } = useDataExportManifest();
+  const requestExport = useRequestDataExport();
 
   const handleRequestExport = async () => {
-    setShowExportModal(false);
+    setActionError(null);
+    try {
+      await requestExport.mutateAsync({ format: selectedFormat });
+      setShowExportModal(false);
+    } catch (requestError) {
+      setActionError(requestError instanceof Error ? requestError.message : "Failed to request data export.");
+    }
+  };
+
+  const handleDownload = async (exportId: string, format: "json" | "csv") => {
+    setActionError(null);
+    setDownloadingId(exportId);
+    try {
+      const response = await fetch(getApiUrl(`/api/me/data-export/${encodeURIComponent(exportId)}/download`), {
+        credentials: "include",
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(result.error || "Failed to download your data export.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = `meetzo-data-${exportId}.${format}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+    } catch (downloadError) {
+      setActionError(downloadError instanceof Error ? downloadError.message : "Failed to download your data export.");
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   if (isLoading) {
@@ -153,6 +197,12 @@ export function DataExportDashboard() {
         </div>
       )}
 
+      {actionError && (
+        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4" role="alert">
+          <p className="text-red-600 dark:text-red-400 text-sm">{actionError}</p>
+        </div>
+      )}
+
       {exports.length === 0 ? (
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 text-center">
           <FileDown className="w-12 h-12 text-gray-400 mx-auto mb-4" />
@@ -177,6 +227,8 @@ export function DataExportDashboard() {
               key={exp.id}
               export={exp}
               onRequestNew={() => setShowExportModal(true)}
+              onDownload={handleDownload}
+              isDownloading={downloadingId === exp.id}
               canRequest={canRequest}
             />
           ))}
@@ -191,8 +243,7 @@ export function DataExportDashboard() {
               Request Data Export
             </h3>
             <p className="text-gray-600 dark:text-gray-400 mb-6">
-              Export a copy of all your personal data. Your export will include:
-              profile information, matches, chats (if opted), account activity, and preferences.
+              Export a copy of your personal data, including your profile, matches, chat activity, account history, and preferences.
             </p>
             
             <div className="space-y-4">
@@ -226,33 +277,28 @@ export function DataExportDashboard() {
                 </div>
               </div>
 
-              <div>
-                <label className="flex items-center space-x-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={false}
-                    onChange={() => {}}
-                    className="text-blue-600"
-                  />
-                  <span className="text-gray-700 dark:text-gray-300">
-                    Include message history (available for 90 days)
-                  </span>
-                </label>
-              </div>
             </div>
+
+            {actionError && (
+              <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300" role="alert">
+                {actionError}
+              </p>
+            )}
 
             <div className="flex space-x-3 mt-6">
               <button
                 onClick={() => setShowExportModal(false)}
+                disabled={requestExport.isPending}
                 className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleRequestExport}
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                disabled={requestExport.isPending}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:cursor-wait disabled:opacity-60"
               >
-                Request Export
+                {requestExport.isPending ? "Requesting…" : "Request Export"}
               </button>
             </div>
           </div>

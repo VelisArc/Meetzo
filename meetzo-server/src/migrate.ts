@@ -58,13 +58,13 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
           // column, so they simply start with the separate platform table.
           if (file === "0082_platform_experiment_assignments.sql") {
             const columns = db.pragma("table_info(experiment_assignments)") as Array<{ name: string }>;
-            if (columns.some((column) => column.name === "variant")) {
+            if (columns.some((column) => column.name === "variant_id")) {
               db.exec(`
                 INSERT OR IGNORE INTO platform_experiment_assignments (experiment_id, uid, variant, assigned_at)
-                SELECT old.experiment_id, old.uid, old.variant, old.assigned_at
+                SELECT old.experiment_id, old.uid, old.variant_id, old.assigned_at
                 FROM experiment_assignments AS old
                 JOIN platform_experiments AS experiment ON experiment.id = old.experiment_id
-                WHERE old.variant IS NOT NULL AND trim(old.variant) <> '';
+                WHERE old.variant_id IS NOT NULL AND trim(old.variant_id) <> '';
               `);
             }
           }

@@ -166,7 +166,7 @@ export async function createCircle(c: Ctx): Promise<Response> {
   await db.batch([
     db.prepare(`
       INSERT INTO circles (id, slug, name, description, topic, tags, owner_uid, visibility, status, member_limit, type, location, rules, avatar_url, banner_url, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending' as status, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       id, slug, name, description, topic,
       JSON.stringify(body.tags || []), visibility, auth.uid, memberLimit, type,

@@ -9,6 +9,7 @@ interface ApiHealthMetrics {
   endpoints: string[];
   methods: string[];
   statusCodes: number[];
+  endpointStats: Array<{ endpoint: string; avgTime: number }>;
   generatedAt: string;
 }
 
@@ -47,8 +48,10 @@ export function useEndpointPerformance() {
         totalRequests: health.totalRequests,
         errorRate: health.errorRate,
         avgResponseTime: health.avgResponseTime,
-        slowestEndpoint: null,
-        fastestEndpoint: null,
+        slowestEndpoint: health.endpointStats[0] ? { endpoint: health.endpointStats[0].endpoint, avgTime: health.endpointStats[0].avgTime } : null,
+        fastestEndpoint: health.endpointStats.length
+          ? { endpoint: [...health.endpointStats].sort((a, b) => a.avgTime - b.avgTime)[0].endpoint, avgTime: [...health.endpointStats].sort((a, b) => a.avgTime - b.avgTime)[0].avgTime }
+          : null,
       };
     },
     staleTime: 60 * 1000, // 1 minute
@@ -105,27 +108,8 @@ export function useHealthSummary() {
         avgResponseTime: 0,
       };
       
-      // Fetch individual endpoint performance
-      const endpoints = health.endpoints || [];
-      let slowest = "";
-      let fastest = "";
-      let maxTime = 0;
-      let minTime = Infinity;
-      
-      for (const endpoint of endpoints) {
-        const endpointHealth = await fetchApiHealth(endpoint);
-        if (!endpointHealth) continue;
-        
-        const avgTime = endpointHealth.avgResponseTime;
-        if (avgTime > maxTime) {
-          maxTime = avgTime;
-          slowest = endpoint;
-        }
-        if (avgTime < minTime) {
-          minTime = avgTime;
-          fastest = endpoint;
-        }
-      }
+      const slowest = health.endpointStats[0]?.endpoint || "";
+      const fastest = [...health.endpointStats].sort((a, b) => a.avgTime - b.avgTime)[0]?.endpoint || "";
       
       return {
         uptime: health.errorRate < 1 ? 100 - health.errorRate : 100,

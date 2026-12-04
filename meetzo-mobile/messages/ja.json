@@ -2024,8 +2024,8 @@
     "closedNotice": "リクエストを閉じました。",
     "closeFailed": "リクエストを閉じられませんでした。",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "アカウントにアクセスできませんか？状況をお知らせください。サポートからメールで返信します。",
+    "guestSuccess": "お問い合わせを送信しました。ご入力いただいたメールアドレスにサポートから返信します。",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "Meetzoの誰でもこのストーリーを見られます。",
     "openStoryProfile": "プロフィールを見る",
     "storyMediaHint": "写真または3〜60秒の動画を共有できます。",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "より多くの人に親しい友達のストーリーを共有する前に、この画像をもう一度選択してください。"
   },
   "webhookConsole": {
     "eyebrow": "連携",
@@ -2871,5 +2871,11 @@
     "responsePreview": "レスポンスのプレビュー"
   },
   "termsOfService": "利用規約",
-  "agreeTermsPart2": " および "
+  "agreeTermsPart2": " および ",
+  "loyalty": {
+    "title": "ロイヤルティプログラム"
+  },
+  "wellness": {
+    "title": "ウェルネス"
+  }
 }

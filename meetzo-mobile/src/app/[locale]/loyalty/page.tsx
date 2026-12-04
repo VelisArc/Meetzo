@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/database";
 import { getLoyaltyStatus, getLoyaltyTransactions } from "@/lib/loyalty";
 import { getApiUrl } from "@/lib/api";
 import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 
 const TIERS = [
@@ -109,7 +109,7 @@ export default function LoyaltyPage() {
 
   return (
     <div className="p-4">
-      <h1 className="text-2xl font-bold mb-4">{t("title", "Loyalty Program")}</h1>
+      <h1 className="text-2xl font-bold mb-4">{t("title")}</h1>
 
       {/* Current Tier Banner */}
       <div className={`p-6 rounded-lg mb-6 text-center ${currentTier?.color || "bg-gray-500"} text-white`}>

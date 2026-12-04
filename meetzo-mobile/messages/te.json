@@ -2024,8 +2024,8 @@
     "closedNotice": "టికెట్ మూసివేయబడింది.",
     "closeFailed": "టికెట్‌ను మూసివేయలేకపోయాం.",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "మీ ఖాతాలోకి వెళ్లలేకపోతున్నారా? ఏమి జరుగుతుందో మాకు చెప్పండి; సహాయ బృందం ఇమెయిల్ ద్వారా స్పందిస్తుంది.",
+    "guestSuccess": "మీ అభ్యర్థన పంపబడింది. మీరు ఇచ్చిన ఇమెయిల్ చిరునామాకు సహాయ బృందం స్పందిస్తుంది.",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "Meetzoలో ఎవరైనా ఈ కథనాన్ని చూడగలరు.",
     "openStoryProfile": "ప్రొఫైల్‌ను చూడండి",
     "storyMediaHint": "ఫోటో లేదా 3–60 సెకన్ల వీడియోను పంచుకోండి.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "విస్తృత ప్రేక్షకులతో క్లోజ్ ఫ్రెండ్స్ స్టోరీని పంచుకునే ముందు ఈ చిత్రాన్ని మళ్లీ ఎంచుకోండి."
   },
   "webhookConsole": {
     "eyebrow": "ఇంటిగ్రేషన్లు",
@@ -2871,5 +2871,11 @@
     "responsePreview": "రెస్పాన్స్ ప్రివ్యూ"
   },
   "termsOfService": "సేవా నిబంధనలు",
-  "agreeTermsPart2": " మరియు "
+  "agreeTermsPart2": " మరియు ",
+  "loyalty": {
+    "title": "విశ్వసనీయత కార్యక్రమం"
+  },
+  "wellness": {
+    "title": "శ్రేయస్సు"
+  }
 }

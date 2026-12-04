@@ -2024,8 +2024,8 @@
     "closedNotice": "تم إغلاق الطلب.",
     "closeFailed": "تعذر إغلاق الطلب.",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "ألا تستطيع الدخول إلى حسابك؟ أخبرنا بما يحدث، وسيرد فريق الدعم عبر البريد الإلكتروني.",
+    "guestSuccess": "تم إرسال طلبك. سيرد فريق الدعم على عنوان البريد الإلكتروني الذي قدمته.",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "يمكن لأي شخص على Meetzo مشاهدة هذه القصة.",
     "openStoryProfile": "عرض الملف الشخصي",
     "storyMediaHint": "شارك صورة أو فيديو مدته من 3 إلى 60 ثانية.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "اختر هذه الصورة مرة أخرى قبل مشاركة قصة «الأصدقاء المقرّبون» مع جمهور أوسع."
   },
   "webhookConsole": {
     "eyebrow": "التكاملات",
@@ -2871,5 +2871,11 @@
     "responsePreview": "معاينة الاستجابة"
   },
   "termsOfService": "شروط الخدمة",
-  "agreeTermsPart2": " و "
+  "agreeTermsPart2": " و ",
+  "loyalty": {
+    "title": "برنامج الولاء"
+  },
+  "wellness": {
+    "title": "العافية"
+  }
 }

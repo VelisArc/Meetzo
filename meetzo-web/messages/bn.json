@@ -2272,8 +2272,8 @@
     "closedNotice": "টিকিট বন্ধ হয়েছে।",
     "closeFailed": "টিকিট বন্ধ করা যায়নি।",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "অ্যাকাউন্টে ঢুকতে পারছেন না? কী হচ্ছে আমাদের জানান, সহায়তা দল ইমেলে উত্তর দেবে।",
+    "guestSuccess": "আপনার অনুরোধ পাঠানো হয়েছে। আপনার দেওয়া ইমেল ঠিকানায় সহায়তা দল উত্তর দেবে।",
     "guestSubmit": "Send support request"
   },
   "eventCheckin": {
@@ -2791,7 +2791,7 @@
     "saveStoryChanges": "পরিবর্তন সংরক্ষণ করুন",
     "openStoryProfile": "প্রোফাইল দেখুন",
     "storyUpdated": "Story updated.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "বড় দর্শকের সঙ্গে ক্লোজ ফ্রেন্ডস স্টোরি শেয়ার করার আগে ছবিটি আবার বেছে নিন।"
   },
   "webhookConsole": {
     "eyebrow": "ইন্টিগ্রেশন",

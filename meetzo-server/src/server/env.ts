@@ -219,6 +219,49 @@ const localRl = new Map<string, { count: number; resetAt: number }>();
 let lastRlCleanup = 0;
 const MAX_LOCAL_RATE_LIMIT_KEYS = 10_000;
 
+async function recordUserRateLimitUsage(
+  db: D1DatabaseAdapter,
+  key: string,
+  max: number,
+  requests: number,
+  windowStart: number,
+  resetAt: number,
+): Promise<void> {
+  const separator = key.lastIndexOf(":");
+  if (separator <= 0) return;
+  const uid = key.slice(separator + 1);
+  const scope = key.slice(0, separator).slice(0, 80);
+  // Rate-limit keys for account features end in the authenticated account UID.
+  // Email, IP, provider tokens, and global buckets are deliberately excluded.
+  if (!/^[A-Za-z0-9_-]{20,128}$/.test(uid) || !scope) return;
+
+  const id = createHash("sha256").update(`rate-limit-usage:${uid}:${scope}`).digest("hex");
+  const stamp = new Date().toISOString();
+  await db.prepare(`
+    INSERT INTO rate_limit_usage
+      (id, uid, scope, identifier, window_start, requests, limit_value, remaining, last_reset, created_at, updated_at)
+    VALUES (?, ?, ?, 'account', ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      window_start=excluded.window_start,
+      requests=excluded.requests,
+      limit_value=excluded.limit_value,
+      remaining=excluded.remaining,
+      last_reset=excluded.last_reset,
+      updated_at=excluded.updated_at
+  `).bind(
+    id,
+    uid,
+    scope,
+    new Date(windowStart).toISOString(),
+    requests,
+    max,
+    Math.max(0, max - requests),
+    new Date(resetAt).toISOString(),
+    stamp,
+    stamp,
+  ).run();
+}
+
 function cleanupRl() {
   const now = Date.now();
   if (now - lastRlCleanup < 5 * 60 * 1000) return;
@@ -265,10 +308,16 @@ export async function checkRateLimit(
       // summing, which turned `Retry-After` into a ~1.7e15 number on every
       // throttled login and OTP request.
       const windowStart = Number(r.window_start);
+      const resetAt = (Number.isFinite(windowStart) ? windowStart : startedAt) + windowSec * 1000;
+      try {
+        await recordUserRateLimitUsage(db, key, max, r.count, Number.isFinite(windowStart) ? windowStart : startedAt, resetAt);
+      } catch {
+        // Usage dashboards are best-effort and must never affect rate limiting.
+      }
       return {
         allowed: r.count <= max,
         remaining,
-        resetAt: (Number.isFinite(windowStart) ? windowStart : startedAt) + windowSec * 1000,
+        resetAt,
       };
     }
   } catch {

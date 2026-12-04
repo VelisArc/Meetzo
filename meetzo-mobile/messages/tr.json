@@ -2024,8 +2024,8 @@
     "closedNotice": "Talep kapatıldı.",
     "closeFailed": "Talep kapatılamadı.",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "Hesabınıza giremiyor musunuz? Neler olduğunu bize anlatın, destek ekibi e-postayla yanıt versin.",
+    "guestSuccess": "Talebiniz gönderildi. Destek ekibi verdiğiniz e-posta adresine yanıt verecek.",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "Meetzo'daki herkes bu hikâyeyi görebilir.",
     "openStoryProfile": "Profili görüntüle",
     "storyMediaHint": "Bir fotoğraf veya 3–60 saniyelik video paylaş.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "Yakın Arkadaşlar hikâyesini daha geniş bir kitleyle paylaşmadan önce bu görseli yeniden seçin."
   },
   "webhookConsole": {
     "eyebrow": "ENTEGRASYONLAR",
@@ -2871,5 +2871,11 @@
     "responsePreview": "Yanıt önizlemesi"
   },
   "termsOfService": "Hizmet Şartları",
-  "agreeTermsPart2": " ile "
+  "agreeTermsPart2": " ile ",
+  "loyalty": {
+    "title": "Sadakat Programı"
+  },
+  "wellness": {
+    "title": "İyi Yaşam"
+  }
 }

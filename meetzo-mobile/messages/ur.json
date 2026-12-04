@@ -2024,8 +2024,8 @@
     "closedNotice": "ٹکٹ بند ہو گیا۔",
     "closeFailed": "ٹکٹ بند نہیں ہو سکی۔",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "کیا آپ اپنے اکاؤنٹ میں داخل نہیں ہو پا رہے؟ ہمیں بتائیں کہ کیا مسئلہ ہے، سپورٹ ای میل کے ذریعے جواب دے گی۔",
+    "guestSuccess": "آپ کی درخواست بھیج دی گئی ہے۔ سپورٹ آپ کے فراہم کردہ ای میل پتے پر جواب دے گی۔",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "Meetzo پر کوئی بھی یہ اسٹوری دیکھ سکتا ہے۔",
     "openStoryProfile": "پروفائل دیکھیں",
     "storyMediaHint": "تصویر یا 3 سے 60 سیکنڈ کی ویڈیو شیئر کریں۔",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "قریبی دوستوں کی اسٹوری زیادہ لوگوں کے ساتھ شیئر کرنے سے پہلے اس تصویر کو دوبارہ منتخب کریں۔"
   },
   "webhookConsole": {
     "eyebrow": "انٹیگریشنز",
@@ -2871,5 +2871,11 @@
     "responsePreview": "جواب کا پیش منظر"
   },
   "termsOfService": "خدمت کی شرائط",
-  "agreeTermsPart2": " اور "
+  "agreeTermsPart2": " اور ",
+  "loyalty": {
+    "title": "وفاداری پروگرام"
+  },
+  "wellness": {
+    "title": "فلاح و بہبود"
+  }
 }

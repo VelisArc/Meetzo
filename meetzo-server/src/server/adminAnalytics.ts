@@ -501,10 +501,11 @@ export async function handleComputeExperimentResults(c: Ctx): Promise<Response> 
       const confidenceIntervalUpper = values.length >= 30 ? mean + 1.96 * stdDev / Math.sqrt(values.length) : null;
 
       await getDB().prepare(`
-        INSERT INTO experiment_results (experiment_id, variant_id, metric_key, sample_size, mean, std_dev, median, percentile_25, percentile_75, confidence_interval_lower, confidence_interval_upper, p_value, is_statistically_significant, relative_difference, computed_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO experiment_results (experiment_id, variant_id, metric_key, sample_size, value, mean, std_dev, median, percentile_25, percentile_75, confidence_interval_lower, confidence_interval_upper, p_value, is_statistically_significant, relative_difference, computed_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(experiment_id, variant_id, metric_key) DO UPDATE SET
           sample_size = excluded.sample_size,
+          value = excluded.value,
           mean = excluded.mean,
           std_dev = excluded.std_dev,
           median = excluded.median,
@@ -516,7 +517,7 @@ export async function handleComputeExperimentResults(c: Ctx): Promise<Response> 
           is_statistically_significant = excluded.is_statistically_significant,
           relative_difference = excluded.relative_difference,
           computed_at = excluded.computed_at
-      `).bind(experimentId, variant.id, metricKey, values.length, mean, stdDev, median, p25, p75,
+      `).bind(experimentId, variant.id, metricKey, values.length, mean, mean, stdDev, median, p25, p75,
         confidenceIntervalLower, confidenceIntervalUpper,
         pValue, isSignificant, relativeDiff, computedAt).run();
     }

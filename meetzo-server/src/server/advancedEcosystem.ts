@@ -242,25 +242,22 @@ export async function handleGetPremiumAnalytics(c: Ctx): Promise<Response> {
   const profile = await getDB().prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid = ?")
     .bind(auth.uid).first<{ plan_tier: string; premium_status: string; premium_expires_at: string | null }>();
 
-  if (!profile || profile.premium_status !== 'active') {
+  if (!profile || !isPremiumActive(profile)) {
     return err("Premium analytics requires an active Premium subscription", 403);
   }
 
   const analytics = await getDB().prepare(`
     SELECT
-      COUNT(CASE WHEN m.last_message_at IS NOT NULL THEN 1 END) AS totalMatches,
-      COUNT(CASE WHEN l.from_uid = ? THEN 1 END) AS totalLikesSent,
-      COUNT(DISTINCT CASE WHEN l.from_uid = ? THEN l.to_uid END) AS uniqueLikesSent,
-      COUNT(CASE WHEN m2.sender_uid = ? THEN 1 END) AS totalMessagesSent,
-      COUNT(DISTINCT CASE WHEN m2.sender_uid = ? THEN m2.match_id END) AS activeConversations,
-      COUNT(CASE WHEN s.swiper_uid = ? AND s.action = 'super_like' THEN 1 END) AS superLikesGiven,
-      COUNT(CASE WHEN s.swiper_uid = ? OR s.target_uid = ? THEN 1 END) AS totalSwipes
-    FROM profiles p
-    LEFT JOIN matches m ON m.users LIKE '%' || p.uid || '%'
-    LEFT JOIN likes l ON l.from_uid = p.uid
-    LEFT JOIN messages m2 ON m2.sender_uid = p.uid
-    LEFT JOIN swipes s ON s.swiper_uid = p.uid OR s.target_uid = p.uid
-    WHERE p.uid = ?
+      (SELECT COUNT(*) FROM matches m WHERE EXISTS (
+        SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END) member
+        WHERE member.value=?
+      )) AS totalMatches,
+      (SELECT COUNT(*) FROM likes WHERE from_uid=?) AS totalLikesSent,
+      (SELECT COUNT(DISTINCT to_uid) FROM likes WHERE from_uid=?) AS uniqueLikesSent,
+      (SELECT COUNT(*) FROM messages WHERE sender_uid=?) AS totalMessagesSent,
+      (SELECT COUNT(DISTINCT match_id) FROM messages WHERE sender_uid=?) AS activeConversations,
+      (SELECT COUNT(*) FROM swipes WHERE swiper_uid=? AND action='super_like') AS superLikesGiven,
+      (SELECT COUNT(*) FROM swipes WHERE swiper_uid=? OR target_uid=?) AS totalSwipes
   `).bind(auth.uid, auth.uid, auth.uid, auth.uid, auth.uid, auth.uid, auth.uid, auth.uid).first<Record<string, number>>();
 
   const engagementScore = await calculateEngagementScore(auth.uid);
@@ -278,6 +275,23 @@ export async function handleGetPremiumAnalytics(c: Ctx): Promise<Response> {
       profileBoostActive: engagementScore > 75,
     }
   });
+}
+
+export async function handleGetPremiumFeatures(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+
+  const profile = await getDB().prepare("SELECT plan_tier, premium_status, premium_expires_at FROM profiles WHERE uid=?")
+    .bind(auth.uid).first<{ plan_tier: string; premium_status: string; premium_expires_at: string | null }>();
+  const enabled = Boolean(profile && isPremiumActive(profile));
+  const features = [
+    { key: "unlimited_swipes", name: "Unlimited swipes", description: "Keep discovering without a daily swipe cap." },
+    { key: "swipe_rewind", name: "Swipe rewind", description: "Undo a recent pass and revisit a profile." },
+    { key: "advanced_filters", name: "Advanced filters", description: "Narrow discovery with more profile preferences." },
+    { key: "spotlight", name: "Spotlight", description: "Increase the reach of your profile." },
+    { key: "see_likes", name: "Likes received", description: "See profiles that have already liked you." },
+  ].map((feature) => ({ ...feature, isEnabled: enabled, usageCount: 0 }));
+  return json({ features, planTier: enabled ? profile?.plan_tier || "premium" : "free" });
 }
 
 async function calculateEngagementScore(uid: string): Promise<number> {
@@ -318,7 +332,7 @@ export async function handleGetDiscoveryRecommendations(c: Ctx): Promise<Respons
   const recommendations = await getDB().prepare(`
     SELECT p.uid, p.full_name, p.age, p.bio, p.interests, p.photos, p.verified,
            p.plan_tier,
-           CAST(JSON_LENGTH(p.interests) AS REAL) as interest_count,
+           CAST(json_array_length(CASE WHEN json_valid(p.interests) THEN p.interests ELSE '[]' END) AS REAL) as interest_count,
            ABS(p.age - ?) as age_diff,
            CASE WHEN p.incognito = 0 AND p.moderation_status = 'clear' THEN 1 ELSE 0 END as visible
     FROM profiles p
@@ -349,65 +363,85 @@ export async function handleSendVirtualGift(c: Ctx): Promise<Response> {
   if (!auth) return err("Unauthorized", 401);
 
   const body = await c.req.json().catch(() => ({})) as {
-    recipientUid: string;
-    giftId: string;
-    message?: string;
+    recipientUid?: unknown;
+    giftId?: unknown;
+    message?: unknown;
   };
 
-  const { recipientUid, giftId, message } = body;
-
-  if (!recipientUid || !giftId) return err("recipientUid and giftId are required", 400);
+  const recipientUid = typeof body.recipientUid === "string" ? body.recipientUid.trim() : "";
+  const giftId = typeof body.giftId === "string" ? body.giftId.trim() : "";
+  const message = typeof body.message === "string" ? body.message.trim().slice(0, 500) : "";
+  if (!recipientUid || recipientUid.length > 128 || !giftId || giftId.length > 128) {
+    return err("A valid recipientUid and giftId are required", 400);
+  }
   if (recipientUid === auth.uid) return err("Cannot send gifts to yourself", 400);
 
   const db = getDB();
+  const stamp = nowIso();
+  const giftSendId = crypto.randomUUID();
+  try {
+    // Debit, ledger, gift history, inventory, and notification must commit
+    // together. The guarded update also prevents concurrent sends from
+    // spending the same gems twice.
+    const transaction = db.raw.transaction(() => {
+      const match = db.raw.prepare(`
+        SELECT m.id FROM matches m
+        WHERE EXISTS (
+          SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END) member
+          WHERE member.value=?
+        ) AND EXISTS (
+          SELECT 1 FROM json_each(CASE WHEN json_valid(m.users) THEN m.users ELSE '[]' END) member
+          WHERE member.value=?
+        ) LIMIT 1
+      `).get(auth.uid, recipientUid) as { id: string } | undefined;
+      if (!match) throw new Error("gift_match_not_found");
 
-  // Verify match exists
-  const match = await db.prepare(`
-    SELECT id FROM matches
-    WHERE users LIKE '%' || ? || '%' AND users LIKE '%' || ? || '%'
-  `).bind(auth.uid, recipientUid).first<{ id: string }>();
+      const gift = db.raw.prepare("SELECT id,name,gem_price,coin_price FROM virtual_gifts WHERE id=? AND is_active=1")
+        .get(giftId) as { id: string; name: string; gem_price: number; coin_price: number } | undefined;
+      if (!gift) throw new Error("gift_not_found");
+      const gemPrice = Number(gift.gem_price);
+      if (!Number.isSafeInteger(gemPrice) || gemPrice < 0) throw new Error("gift_price_invalid");
 
-  if (!match) return err("Cannot send gifts to non-matches", 403);
+      const debit = db.raw.prepare(`
+        UPDATE user_wallets SET gems_balance=gems_balance-?,total_gems_spent=total_gems_spent+?,updated_at=?
+        WHERE uid=? AND gems_balance>=?
+      `).run(gemPrice, gemPrice, stamp, auth.uid, gemPrice);
+      if (Number(debit.changes || 0) !== 1) throw new Error("gift_insufficient_gems");
+      const wallet = db.raw.prepare("SELECT gems_balance FROM user_wallets WHERE uid=?")
+        .get(auth.uid) as { gems_balance: number };
 
-  // Verify gift exists and is purchasable
-  const gift = await db.prepare("SELECT * FROM virtual_gifts WHERE id = ? AND is_active = 1").bind(giftId).first<Record<string, unknown>>();
-  if (!gift) return err("Gift not found", 404);
+      db.raw.prepare(`
+        INSERT INTO wallet_transactions (id,uid,type,currency,amount,balance_after,description,reference_id,reference_type,created_at)
+        VALUES (?,?,'gift_sent','gems',?,?,?,?,'gift',?)
+      `).run(giftSendId, auth.uid, -gemPrice, wallet.gems_balance, `Sent ${gift.name}`, giftSendId, stamp);
+      db.raw.prepare(`
+        INSERT INTO user_virtual_gift_inventory (uid,gift_id,quantity,created_at,updated_at)
+        VALUES (?, ?, 1, ?, ?)
+        ON CONFLICT(uid,gift_id) DO UPDATE SET quantity=quantity+1,updated_at=excluded.updated_at
+      `).run(recipientUid, giftId, stamp, stamp);
+      db.raw.prepare(`
+        INSERT INTO virtual_gifts_sent (id,sender_uid,recipient_uid,gift_id,message,match_id,created_at)
+        VALUES (?,?,?,?,?,?,?)
+      `).run(giftSendId, auth.uid, recipientUid, giftId, message || null, match.id, stamp);
+      db.raw.prepare(`
+        INSERT INTO notifications (id,uid,category,kind,title,body,url,created_at)
+        VALUES (?,?,'social','gift_received',?,?,?,?)
+      `).run(crypto.randomUUID(), recipientUid, "You received a gift", `${gift.name} from a match`, "/gifts", stamp);
 
-  // Verify wallet has enough gems
-  const wallet = await db.prepare("SELECT gems_balance FROM user_wallets WHERE uid = ?").bind(auth.uid).first<{ gems_balance: number }>();
-  const gemPrice = Number(gift.gem_price || gift.coin_price || 0);
-  if (!wallet || wallet.gems_balance < gemPrice) return err("Insufficient gems", 402);
-
-  // Deduct gems
-  await db.prepare("UPDATE user_wallets SET gems_balance = gems_balance - ?, total_gems_spent = total_gems_spent + ? WHERE uid = ? AND gems_balance >= ?")
-    .bind(gemPrice, gemPrice, auth.uid, gemPrice).run();
-
-  // Record transaction
-  await db.prepare(`
-    INSERT INTO wallet_transactions (id, uid, type, currency, amount, balance_after, description, reference_id, reference_type, created_at)
-    VALUES (?, 'spend', 'gems', ?, ?, ?, 'Virtual gift', ?, 'gift', ?)
-  `).bind(crypto.randomUUID(), -gemPrice, 0, `Sent ${gift.name} to ${recipientUid}`, `gift:${giftId}`, nowIso()).run();
-
-  // Add to recipient's inventory
-  await db.prepare(`
-    INSERT INTO user_virtual_gift_inventory (uid, gift_id, quantity, created_at, updated_at)
-    VALUES (?, ?, 1, ?, ?)
-    ON CONFLICT(uid, gift_id) DO UPDATE SET quantity = quantity + 1, updated_at = excluded.updated_at
-  `).bind(recipientUid, giftId, nowIso(), nowIso()).run();
-
-  // Record gift send
-  await db.prepare(`
-    INSERT INTO virtual_gifts_sent (id, sender_uid, recipient_uid, gift_id, message, match_id, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).bind(crypto.randomUUID(), auth.uid, recipientUid, giftId, message || null, match.id, nowIso()).run();
-
-  // Create notification
-  await db.prepare(`
-    INSERT INTO notifications (id, uid, category, kind, title, body, url, created_at)
-    VALUES (?, ?, 'social', 'gift_received', ?, ?, ?, ?)
-  `).bind(crypto.randomUUID(), recipientUid, `Received a gift from you`, `${gift.name} from a match`, `/gifts`, nowIso()).run();
-
-  return json({ ok: true, giftId });
+      return { giftId, balance: Number(wallet.gems_balance) };
+    });
+    const result = (transaction as unknown as { immediate: () => { giftId: string; balance: number } }).immediate();
+    return json({ ok: true, ...result }, 201);
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === "gift_match_not_found") return err("Cannot send gifts to non-matches", 403);
+      if (error.message === "gift_not_found") return err("Gift not found", 404);
+      if (error.message === "gift_insufficient_gems") return err("Insufficient gems", 402);
+      if (error.message === "gift_price_invalid") return err("This gift is not available for purchase", 409);
+    }
+    console.error("[virtual_gift_send]", error instanceof Error ? error.name : "unknown");
+    return err("Gift could not be sent. Please try again.", 503);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -511,22 +545,48 @@ export async function handleGetMutualConnections(c: Ctx): Promise<Response> {
   if (!auth) return err("Unauthorized", 401);
 
   const targetUid = c.req.query("uid");
-  if (!targetUid) return err("uid required", 400);
+  if (!targetUid || targetUid === auth.uid || targetUid.length > 128) return err("A valid uid is required", 400);
+  if (!(await checkRateLimit(getDB(), `mutual-connections:${auth.uid}`, 60, 60_000, true)).allowed) return err("Too many requests", 429);
 
-  // Get mutual connections via shared matches
   const mutualMatches = await getDB().prepare(`
-    SELECT m.id as match_id, m.users, m.last_message_at
-    FROM matches m
-    WHERE m.users LIKE '%' || ? || '%'
-      AND m.users LIKE '%' || ? || '%'
-      AND m.id NOT IN (SELECT id FROM matches WHERE users LIKE '%' || ? || '%' OR users LIKE '%' || ? || '%')
-    ORDER BY m.last_message_at DESC
-    LIMIT 20
-  `).bind(auth.uid, targetUid, auth.uid, targetUid).all<Record<string, unknown>>();
+    SELECT DISTINCT p.uid AS uid, p.full_name AS full_name, p.photos AS photos
+    FROM matches viewer_match
+    JOIN json_each(CASE WHEN json_valid(viewer_match.users) THEN viewer_match.users ELSE '[]' END) viewer
+      ON viewer.value=?
+    JOIN json_each(CASE WHEN json_valid(viewer_match.users) THEN viewer_match.users ELSE '[]' END) common_viewer
+      ON common_viewer.value<>?
+    JOIN matches target_match ON target_match.id<>viewer_match.id
+    JOIN json_each(CASE WHEN json_valid(target_match.users) THEN target_match.users ELSE '[]' END) target
+      ON target.value=?
+    JOIN json_each(CASE WHEN json_valid(target_match.users) THEN target_match.users ELSE '[]' END) common_target
+      ON common_target.value=common_viewer.value
+    JOIN profiles p ON p.uid=common_viewer.value
+    LEFT JOIN user_privacy_preferences up ON up.uid=p.uid
+    WHERE p.uid NOT IN (?,?) AND p.age>=18 AND COALESCE(p.incognito,0)=0
+      AND COALESCE(p.moderation_status,'clear')='clear' AND COALESCE(up.discoverable,1)=1
+      AND NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE (b.blocker_uid IN (?,?) AND b.blocked_uid=p.uid)
+           OR (b.blocker_uid=p.uid AND b.blocked_uid IN (?,?))
+      )
+    ORDER BY p.full_name LIMIT 20
+  `).bind(auth.uid, auth.uid, targetUid, auth.uid, targetUid, auth.uid, targetUid, auth.uid, targetUid).all<Record<string, unknown>>();
+
+  const rows = mutualMatches.results || [];
+  const profiles = rows.map((row) => {
+    let photos: string[] = [];
+    if (typeof row.photos === "string") {
+      try {
+        const parsed: unknown = JSON.parse(row.photos);
+        if (Array.isArray(parsed)) photos = parsed.map(String).slice(0, 8);
+      } catch { /* Ignore malformed profile photo data. */ }
+    }
+    return { uid: String(row.uid), fullName: String(row.full_name || ""), photos };
+  });
 
   return json({
-    mutualMatches: mutualMatches.results || [],
-    count: (mutualMatches.results || []).length
+    mutualMatches: profiles,
+    count: profiles.length,
   });
 }
 
@@ -697,7 +757,7 @@ export async function handleGetEnhancedExport(c: Ctx): Promise<Response> {
   };
 
   // Update export status
-  await db.prepare("UPDATE data_exports SET status = 'completed', exported_at = ?, data_size = ? WHERE id = ?")
+  await db.prepare("UPDATE data_exports SET status = 'completed', completed_at = ?, data_size = ? WHERE id = ?")
     .bind(now, JSON.stringify(exportData).length, exportId).run();
 
   return json({ exportId, data: exportData });
@@ -788,6 +848,7 @@ export function registerAdvancedEcosystemRoutes(app: any): void {
 
   // Premium Analytics
   app.get("/api/premium/analytics", handleGetPremiumAnalytics);
+  app.get("/api/premium/features", handleGetPremiumFeatures);
 
   // Discovery Recommendations
   app.get("/api/discovery/recommendations", handleGetDiscoveryRecommendations);

@@ -41,7 +41,7 @@ const IDENTITY_READ = /(?:url\.searchParams\.get|c\.req\.query|c\.req\.param)\(\
 const IDENTITY_READ_G = new RegExp(IDENTITY_READ.source, "g");
 const DESTRUCTURED_ID = /const\s*\{([^}]*)\}\s*=\s*(?:\((?:await\s+)?c\.req\.json[^)]*\)|await\s+c\.req\.json[^;]*)/g;
 // The three vocabularies this codebase actually uses to answer "who is calling".
-const COMPARE = /\bauth\.uid\b|isOwner|requireAdmin|requirePermission\(|verifyOwnership|\buser\.uid\b|c\.get\(["']user["']\)/;
+const COMPARE = /\bauth\.uid\b|\bmember\.uid\b|isOwner|requireAdmin|requirePermission\(|verifyOwnership|\buser\.uid\b|c\.get\(["']user["']\)/;
 const PRIVATE_HINT = /select \* from profiles|photos|e2ee|private_key|email|phone|messages|compliments|premium_|likes_remaining|super_likes/i;
 
 /*

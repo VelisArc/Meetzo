@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { getApiUrl, getApi } from "@/lib/api";
+import { getApiUrl, getApiInit } from "@/lib/api";
 
 interface Activity {
   id: string;
@@ -25,7 +25,7 @@ const fetchActivityLog = async (action?: string, limit = 50, offset = 0): Promis
   url.searchParams.set("limit", limit.toString());
   url.searchParams.set("offset", offset.toString());
 
-  const response = await fetch(url.toString(), getApi());
+  const response = await fetch(url.toString(), await getApiInit());
   if (!response.ok) throw new Error("Failed to fetch activity log");
   return response.json();
 };
@@ -33,7 +33,8 @@ const fetchActivityLog = async (action?: string, limit = 50, offset = 0): Promis
 export function useActivityLog(action?: string, enabled = true) {
   return useInfiniteQuery({
     queryKey: ["activity-log", action],
-    queryFn: async ({ pageParam = 0 }) => fetchActivityLog(action, 50, pageParam),
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => fetchActivityLog(action, 50, pageParam),
     getNextPageParam: (lastPage, pages) => {
       if (!lastPage.hasMore) return undefined;
       return pages.length * 50;

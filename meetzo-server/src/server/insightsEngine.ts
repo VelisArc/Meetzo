@@ -41,7 +41,7 @@ export async function discoverMatchingPatterns(limit = 100): Promise<MatchPatter
   const patterns = await db.prepare(`
     SELECT pattern, COUNT(*) as count, MAX(created_at) as last_seen
     FROM (
-      SELECT uid, 
+      SELECT from_uid, to_uid, created_at,
              CASE 
                WHEN from_uid < to_uid 
                THEN printf('%s_%s', from_uid, to_uid)
@@ -82,22 +82,33 @@ async function analyzeUserPreferences(uid: string): Promise<{
   `).bind(uid).first<{ avg_min: number | null; avg_max: number | null; total_swipes: number }>();
   
   // Distance preferences
-  const distancePattern = await db.prepare(`
-    SELECT AVG(d) as avg_distance
-    FROM (
-      SELECT CASE 
-        WHEN s1.latitude IS NOT NULL AND s2.latitude IS NOT NULL
-        THEN 6371 * acos(cos(radians(s1.latitude)) * cos(radians(s2.latitude)) *
-          cos(radians(s2.longitude) - radians(s1.longitude)) + 
-          sin(radians(s1.latitude)) * sin(radians(s2.latitude)))
-        ELSE NULL
-      END as d
-      FROM swipes s1
-      JOIN swipes s2 ON s1.target_uid = s2.target_uid
-      JOIN profiles target ON target.uid = s2.target_uid
-      WHERE s1.swiper_uid = ? AND s1.action = 'right'
-    ) sub WHERE d IS NOT NULL
-  `).bind(uid).first<{ avg_distance: number | null }>();
+  const distanceRows = await db.prepare(`
+    SELECT me.latitude AS my_latitude, me.longitude AS my_longitude,
+           target.latitude AS target_latitude, target.longitude AS target_longitude
+    FROM swipes s
+    JOIN profiles me ON me.uid = s.swiper_uid
+    JOIN profiles target ON target.uid = s.target_uid
+    WHERE s.swiper_uid = ? AND s.action = 'right'
+      AND me.latitude IS NOT NULL AND me.longitude IS NOT NULL
+      AND target.latitude IS NOT NULL AND target.longitude IS NOT NULL
+    ORDER BY s.created_at DESC
+    LIMIT 500
+  `).bind(uid).all<{
+    my_latitude: number; my_longitude: number;
+    target_latitude: number; target_longitude: number;
+  }>();
+  const distances = (distanceRows.results || []).map((row) => {
+    const radians = Math.PI / 180;
+    const dLat = (row.target_latitude - row.my_latitude) * radians;
+    const dLon = (row.target_longitude - row.my_longitude) * radians;
+    const lat1 = row.my_latitude * radians;
+    const lat2 = row.target_latitude * radians;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  });
+  const averageDistance = distances.length
+    ? distances.reduce((total, distance) => total + distance, 0) / distances.length
+    : null;
   
   // Common interests
   const interestsPattern = await db.prepare(`
@@ -118,14 +129,23 @@ async function analyzeUserPreferences(uid: string): Promise<{
   
   // Response time pattern (chat engagement)
   const timePattern = await db.prepare(`
-    SELECT AVG(julianday(m.timestamp) - julianday(m2.timestamp)) * 86400 as avg_response_seconds,
-           COUNT(*) as total_conversations,
-           SUM(CASE WHEN julianday(m.timestamp) - julianday(m2.timestamp) <= 3600 THEN 1 ELSE 0 END) * 100.0 / COUNT(*) as quick_response_pct
-    FROM matches m
-    JOIN messages m2 ON m2.match_id = m.id
-    WHERE (m.users LIKE '%' || ? || '%' OR m.users LIKE '%' || ?)
-    AND m.last_message_at IS NOT NULL
-  `).bind(uid, uid).first<{ avg_response_seconds: number | null; total_conversations: number; quick_response_pct: number | null }>();
+    WITH ordered_messages AS (
+      SELECT m.match_id, m.sender_uid, julianday(m.timestamp) AS sent_at,
+             LAG(m.sender_uid) OVER (PARTITION BY m.match_id ORDER BY m.timestamp, m.id) AS previous_sender,
+             LAG(julianday(m.timestamp)) OVER (PARTITION BY m.match_id ORDER BY m.timestamp, m.id) AS previous_sent_at
+      FROM messages m
+      JOIN match_participants mp ON mp.match_id = m.match_id
+      WHERE mp.uid = ?
+    ), response_gaps AS (
+      SELECT (sent_at - previous_sent_at) * 86400 AS seconds
+      FROM ordered_messages
+      WHERE sender_uid = ? AND previous_sender <> ? AND previous_sent_at IS NOT NULL
+    )
+    SELECT AVG(seconds) AS avg_response_seconds,
+           COUNT(*) AS total_conversations,
+           SUM(CASE WHEN seconds <= 3600 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0) AS quick_response_pct
+    FROM response_gaps
+  `).bind(uid, uid, uid).first<{ avg_response_seconds: number | null; total_conversations: number; quick_response_pct: number | null }>();
   
   return {
     preferredAgeRange: {
@@ -133,7 +153,7 @@ async function analyzeUserPreferences(uid: string): Promise<{
       max: agePattern?.avg_max || 35,
       confidence: Math.min(1, (agePattern?.total_swipes || 0) / 50)
     },
-    preferredDistance: distancePattern?.avg_distance || 50,
+    preferredDistance: averageDistance || 50,
     commonInterests: interestsPattern?.common_interests 
       ? JSON.parse(interestsPattern.common_interests).slice(0, 10) 
       : [],
@@ -182,7 +202,7 @@ async function generateContextSuggestions(uid: string, currentMatchId: string | 
   const recentActivity = await db.prepare(`
     SELECT COUNT(*) as messages_today
     FROM messages
-    WHERE sender_uid = ? AND DATE(created_at) = DATE('now')
+    WHERE sender_uid = ? AND DATE(timestamp) = DATE('now')
   `).bind(uid).first<{ messages_today: number }>();
   
   if ((recentActivity?.messages_today || 0) < 5) {
@@ -361,30 +381,35 @@ export async function handleMatchImprovement(c: AppContext): Promise<Response> {
     improvementType?: string;
   };
   
-  if (!body.uid) return c.json({ error: "uid required" }, 400);
+  const uid = typeof body.uid === "string" ? body.uid.trim() : "";
+  const matchId = typeof body.matchId === "string" ? body.matchId.trim() : "";
+  if (!uid || uid.length > 128) return c.json({ error: "Valid uid required" }, 400);
   
   const db = getDB();
   const now = nowIso();
   
-  // Log the improvement attempt
-  await db.prepare(`
-    INSERT INTO match_improvements 
-    (id, uid, match_id, improvement_type, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).bind(
-    `imp_${crypto.randomUUID()}`,
-    body.uid,
-    body.matchId || null,
-    body.improvementType || 'general',
-    now
-  ).run().catch(() => {});
+  // A match-linked suggestion is recorded only for a match owned by this
+  // account. General insights have no match_id and are returned without
+  // inserting an invalid NULL into the required match_improvement_logs column.
+  if (matchId) {
+    const match = await db.prepare("SELECT 1 AS allowed FROM match_participants WHERE uid=? AND match_id=?")
+      .bind(uid, matchId).first<{ allowed: number }>();
+    if (!match) return c.json({ error: "Match not found" }, 404);
+    const suggestionType = typeof body.improvementType === "string" && body.improvementType.trim()
+      ? body.improvementType.trim().slice(0, 80)
+      : "general";
+    await db.prepare(`
+      INSERT INTO match_improvement_logs(id,uid,match_id,suggestion_type,created_at)
+      VALUES(?,?,?,?,?)
+    `).bind(`imp_${crypto.randomUUID()}`, uid, matchId, suggestionType, now).run();
+  }
   
   // For internal analysis, return insights
-  const preferences = await analyzeUserPreferences(body.uid);
+  const preferences = await analyzeUserPreferences(uid);
   
   return c.json({
     ok: true,
-    uid: body.uid,
+    uid,
     improvementType: body.improvementType,
     confidence: 0.85,
     nextSteps: [
@@ -447,14 +472,16 @@ export function registerInsightsRoutes(app: Hono<{ Variables: AppVariables }>): 
 
 export function getMatchImprovementsSchema(): string {
   return `
-    CREATE TABLE IF NOT EXISTS match_improvements (
+    CREATE TABLE IF NOT EXISTS match_improvement_logs (
       id TEXT PRIMARY KEY,
       uid TEXT NOT NULL,
-      match_id TEXT,
-      improvement_type TEXT NOT NULL,
-      created_at TEXT DEFAULT (datetime('now')),
-      INDEX idx_match_imp_uid (uid),
-      INDEX idx_match_imp_type (improvement_type)
-    )
+      match_id TEXT NOT NULL,
+      suggestion_type TEXT NOT NULL,
+      is_applied INTEGER DEFAULT 0,
+      applied_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_improvement_logs_uid ON match_improvement_logs(uid, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_improvement_logs_match ON match_improvement_logs(match_id);
   `;
 }

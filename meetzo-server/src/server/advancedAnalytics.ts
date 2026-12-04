@@ -9,6 +9,7 @@ import type { Context } from "hono";
 import type { Hono } from "hono";
 import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { requireAdminAccess } from "./adminAccess.js";
 
 type AppContext = Context<{ Variables: AppVariables }>;
 
@@ -216,8 +217,8 @@ export function registerAdvancedAnalyticsRoutes(app: Hono<{ Variables: AppVariab
 
   // Daily metrics
   app.get("/api/analytics/metrics", async (c) => {
-    const admin = c.get("user");
-    if (!admin) return err("Admin access required", 401);
+    const admin = await requireAdminAccess(c, "viewer");
+    if (!admin) return err("Admin access required", 403);
 
     const metricKey = c.req.query("metric");
     const startDate = c.req.query("start") || new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0];
@@ -246,17 +247,63 @@ export function registerAdvancedAnalyticsRoutes(app: Hono<{ Variables: AppVariab
 
   // Platform health
   app.get("/api/analytics/platform/health", async (c) => {
-    const admin = c.get("user");
-    if (!admin) return err("Admin access required", 401);
+    const admin = await requireAdminAccess(c, "viewer");
+    if (!admin) return err("Admin access required", 403);
 
     const health = await getPlatformHealth();
     return json(health);
   });
 
+  // Request-level health data for the admin monitor. traffic_log is already
+  // batched by the request observer, so this endpoint reads the same source
+  // used by the admin analytics dashboard without adding another write path.
+  app.get("/api/health/analytics", async (c) => {
+    const admin = await requireAdminAccess(c, "viewer");
+    if (!admin) return err("Admin access required", 403);
+
+    const endpoint = c.req.query("endpoint")?.trim().slice(0, 120) || "";
+    const filter = endpoint ? " AND path=?" : "";
+    const args: unknown[] = endpoint ? [endpoint] : [];
+    const db = getDB();
+    const [totals, endpointRows, methodRows, statusRows, endpointStats] = await Promise.all([
+      db.prepare(`SELECT COUNT(*) AS total,
+          SUM(CASE WHEN status>=400 THEN 1 ELSE 0 END) AS errors,
+          COALESCE(AVG(ms),0) AS avg_ms
+        FROM traffic_log WHERE datetime(created_at)>=datetime('now','-1 hour')${filter}`)
+        .bind(...args).first<{ total: number; errors: number; avg_ms: number }>(),
+      db.prepare(`SELECT DISTINCT path FROM traffic_log
+        WHERE datetime(created_at)>=datetime('now','-1 hour')${filter}
+        ORDER BY path LIMIT 100`).bind(...args).all<{ path: string }>(),
+      db.prepare(`SELECT DISTINCT method FROM traffic_log
+        WHERE datetime(created_at)>=datetime('now','-1 hour')${filter}
+        ORDER BY method LIMIT 12`).bind(...args).all<{ method: string }>(),
+      db.prepare(`SELECT DISTINCT status FROM traffic_log
+        WHERE datetime(created_at)>=datetime('now','-1 hour')${filter}
+        ORDER BY status LIMIT 20`).bind(...args).all<{ status: number }>(),
+      db.prepare(`SELECT path AS endpoint,AVG(ms) AS avgTime FROM traffic_log
+        WHERE datetime(created_at)>=datetime('now','-1 hour')
+        GROUP BY path ORDER BY avgTime DESC LIMIT 100`)
+        .all<{ endpoint: string; avgTime: number }>(),
+    ]);
+    const totalRequests = Number(totals?.total || 0);
+    const errorCount = Number(totals?.errors || 0);
+    return json({
+      totalRequests,
+      errorCount,
+      errorRate: totalRequests ? Math.round((errorCount / totalRequests) * 1000) / 10 : 0,
+      avgResponseTime: Math.round(Number(totals?.avg_ms || 0)),
+      endpoints: (endpointRows.results || []).map((row) => row.path),
+      methods: (methodRows.results || []).map((row) => row.method),
+      statusCodes: (statusRows.results || []).map((row) => Number(row.status)),
+      endpointStats: (endpointStats.results || []).map((row) => ({ endpoint: row.endpoint, avgTime: Number(row.avgTime || 0) })),
+      generatedAt: nowIso(),
+    });
+  });
+
   // Record custom metric
   app.post("/api/analytics/metrics", async (c) => {
-    const admin = c.get("user");
-    if (!admin) return err("Admin access required", 401);
+    const admin = await requireAdminAccess(c, "manager");
+    if (!admin) return err("Admin access required", 403);
 
     const body = await c.req.json().catch(() => ({})) as {
       metricKey: string;

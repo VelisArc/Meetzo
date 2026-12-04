@@ -1,5 +1,6 @@
 import { useApiHealth, useApiHealthSummary, getStatusColor, formatResponseTime } from "@/hooks/useApiHealth";
-import { View, Text, ActivityIndicator, RefreshCw, AlertCircle, CheckCircle, Clock } from "lucide-react";
+import { RefreshCw, AlertCircle, CheckCircle, Clock } from "lucide-react";
+import { View, Text, ActivityIndicator } from "react-native-web";
 
 interface ApiHealthMonitorProps {
   refreshing?: boolean;

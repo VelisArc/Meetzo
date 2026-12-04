@@ -358,7 +358,7 @@ export async function getCurrentSeason(): Promise<{
     claimedTiers: string[];
   };
 } | null> {
-  const url = getApiUrl("/api/season/current");
+  const url = getApiUrl("/api/gamification/season");
   
   const response = await fetch(url, {
     method: "GET",
@@ -368,8 +368,25 @@ export async function getCurrentSeason(): Promise<{
   });
   
   if (!response.ok) return null;
-  const data = await response.json();
-  return data.season || null;
+  const data = await response.json() as { season?: Record<string, unknown> | null };
+  const season = data.season;
+  if (!season) return null;
+  const progress = season.progress as Record<string, unknown> | undefined;
+  return {
+    id: String(season.id || ""),
+    name: String(season.name || ""),
+    theme: String(season.theme || ""),
+    description: String(season.description || ""),
+    startsAt: String(season.starts_at || season.startsAt || ""),
+    endsAt: String(season.ends_at || season.endsAt || ""),
+    tiers: Array.isArray(season.battlePassTiers) ? season.battlePassTiers : [],
+    progress: {
+      tier: Number(progress?.tier || 0),
+      xp: Number(progress?.xp || 0),
+      hasPremiumPass: Boolean(progress?.hasPremiumPass ?? progress?.has_premium_pass),
+      claimedTiers: Array.isArray(progress?.claimedTiers) ? progress.claimedTiers as string[] : [],
+    },
+  };
 }
 
 // Leaderboards
@@ -387,7 +404,7 @@ export async function getLeaderboards(period: 'daily' | 'weekly' | 'monthly' | '
   }>;
   userRank: { rank: number; score: number } | null;
 }>> {
-  const url = getApiUrl(`/api/leaderboards?period=${period}`);
+  const url = getApiUrl(`/api/gamification/leaderboards?period=${encodeURIComponent(period)}`);
   
   const response = await fetch(url, {
     method: "GET",
@@ -397,8 +414,23 @@ export async function getLeaderboards(period: 'daily' | 'weekly' | 'monthly' | '
   });
   
   if (!response.ok) throw new Error("Failed to fetch leaderboards");
-  const data = await response.json();
-  return data.leaderboards;
+  const data = await response.json() as { leaderboards?: Array<Record<string, unknown>> };
+  return (data.leaderboards || []).map((leaderboard) => ({
+    id: String(leaderboard.id || ""),
+    name: String(leaderboard.name || ""),
+    description: String(leaderboard.description || ""),
+    entries: Array.isArray(leaderboard.entries) ? leaderboard.entries.map((entry: Record<string, unknown>) => ({
+      rank: Number(entry.rank || 0),
+      score: Number(entry.score || 0),
+      uid: String(entry.uid || ""),
+      fullName: String(entry.fullName || entry.full_name || ""),
+      photos: Array.isArray(entry.photos) ? entry.photos.map(String) : [],
+      verified: String(entry.verified || "false"),
+    })) : [],
+    userRank: leaderboard.userRank && typeof leaderboard.userRank === "object"
+      ? { rank: Number((leaderboard.userRank as Record<string, unknown>).rank || 0), score: Number((leaderboard.userRank as Record<string, unknown>).score || 0) }
+      : null,
+  }));
 }
 
 // Rewards
@@ -411,7 +443,7 @@ export async function getRewards(): Promise<Array<{
   rewardData: unknown;
   claimed: boolean;
 }>> {
-  const url = getApiUrl("/api/rewards");
+  const url = getApiUrl("/api/gamification/rewards");
   
   const response = await fetch(url, {
     method: "GET",
@@ -421,12 +453,26 @@ export async function getRewards(): Promise<Array<{
   });
   
   if (!response.ok) throw new Error("Failed to fetch rewards");
-  const data = await response.json();
-  return data.rewards;
+  const data = await response.json() as { rewards?: Array<Record<string, unknown>> };
+  return (data.rewards || []).map((reward) => {
+    let rewardData = reward.rewardData;
+    if (rewardData === undefined && typeof reward.reward_data_json === "string") {
+      try { rewardData = JSON.parse(reward.reward_data_json); } catch { rewardData = {}; }
+    }
+    return {
+      id: String(reward.id || ""),
+      name: String(reward.name || ""),
+      type: String(reward.type || ""),
+      costXp: Number(reward.cost_xp ?? reward.costXp ?? 0),
+      costCoins: Number(reward.cost_coins ?? reward.costCoins ?? 0),
+      rewardData: rewardData ?? {},
+      claimed: Boolean(reward.claimed),
+    };
+  });
 }
 
 export async function claimReward(rewardId: string): Promise<{ ok: boolean; reward: unknown }> {
-  const url = getApiUrl(`/api/rewards/${rewardId}/claim`);
+  const url = getApiUrl(`/api/gamification/rewards/${encodeURIComponent(rewardId)}/claim`);
   
   const response = await fetch(url, {
     method: "POST",
@@ -446,20 +492,11 @@ export async function claimReward(rewardId: string): Promise<{ ok: boolean; rewa
 // User Behavior Insights
 export async function getUserBehaviorInsights(): Promise<{
   uid: string;
-  activityScore: number;
-  messagePatterns: {
-    avgMessageLength: number;
-    responseRate: number;
-    peakHours: number[];
-  };
-  matchingInsights: {
-    swipeToMatchRatio: number;
-    preferredCategories: string[];
-    compatibilityHotspots: string[];
-  };
+  behavioralSignal: { uid: string; engagementScore: number; responseRate: number; conversationDepth: number; preferenceMatch: number; calculatedAt: string };
+  insights: string[];
   recommendations: string[];
 } | null> {
-  const url = getApiUrl("/api/insights/behavior");
+  const url = getApiUrl("/api/analytics/behavioral");
   
   const response = await fetch(url, {
     method: "GET",
@@ -469,8 +506,7 @@ export async function getUserBehaviorInsights(): Promise<{
   });
   
   if (!response.ok) return null;
-  const data = await response.json();
-  return data;
+  return response.json();
 }
 
 // Premium Features Check
@@ -504,7 +540,7 @@ export async function getScheduledMessages(): Promise<Array<{
   status: string;
   createdAt: string;
 }> | null> {
-  const url = getApiUrl("/api/messages/scheduled");
+  const url = getApiUrl("/api/chat/scheduled");
   
   const response = await fetch(url, {
     method: "GET",
@@ -514,8 +550,16 @@ export async function getScheduledMessages(): Promise<Array<{
   });
   
   if (!response.ok) return null;
-  const data = await response.json();
-  return data.messages;
+  const data: unknown = await response.json();
+  if (!Array.isArray(data)) return null;
+  return data.map((row: Record<string, unknown>) => ({
+    id: String(row.id || ""),
+    recipient: { uid: String(row.recipient_uid || ""), fullName: "", photos: [] },
+    content: String(row.content || ""),
+    deliverAt: String(row.deliver_at || ""),
+    status: String(row.status || ""),
+    createdAt: String(row.created_at || ""),
+  }));
 }
 
 export async function scheduleMessage(
@@ -523,8 +567,8 @@ export async function scheduleMessage(
   recipientUid: string,
   content: string,
   deliverAt: string
-): Promise<{ ok: boolean; id: string; deliverAt: string } | null> {
-  const url = getApiUrl("/api/messages/scheduled");
+): Promise<{ id: string; deliverAt: string; status: string } | null> {
+  const url = getApiUrl("/api/chat/scheduled");
   
   const response = await fetch(url, {
     method: "POST",
@@ -578,11 +622,10 @@ export async function getProfileEnhancement(): Promise<{
 
 // Social Connection Requests
 export async function getSocialConnectionRequests(targetUid: string): Promise<{
-  pendingRequests: number;
-  sentRequests: number;
-  mutualConnections: number;
+  mutualMatches: Array<{ uid: string; fullName: string; photos: string[] }>;
+  count: number;
 }> {
-  const url = getApiUrl(`/api/social/connections?targetUid=${encodeURIComponent(targetUid)}`);
+  const url = getApiUrl(`/api/social/mutual-connections?uid=${encodeURIComponent(targetUid)}`);
   
   const response = await fetch(url, {
     method: "GET",
@@ -601,7 +644,7 @@ export async function translateMessage(
   text: string,
   targetLanguage: string
 ): Promise<{ translatedText: string; sourceLanguage: string | null; targetLanguage: string } | null> {
-  const url = getApiUrl("/api/translation");
+  const url = getApiUrl("/api/chat/translate");
   
   const response = await fetch(url, {
     method: "POST",
@@ -622,7 +665,7 @@ export async function transcribeVoice(
   mimeType: string,
   languageCode?: string
 ): Promise<{ transcript: string; languageCode: string } | null> {
-  const url = getApiUrl("/api/transcription");
+  const url = getApiUrl("/api/chat/transcribe");
   
   const response = await fetch(url, {
     method: "POST",

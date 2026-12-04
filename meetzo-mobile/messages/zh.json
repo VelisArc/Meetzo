@@ -2024,8 +2024,8 @@
     "closedNotice": "请求已关闭。",
     "closeFailed": "无法关闭请求。",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "无法登录账号？请告诉我们遇到的问题，客服会通过电子邮件回复。",
+    "guestSuccess": "请求已发送。客服会回复到你提供的电子邮件地址。",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "任何 Meetzo 用户都可以查看此动态。",
     "openStoryProfile": "查看个人资料",
     "storyMediaHint": "分享照片或 3 至 60 秒的视频。",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "向更广泛的受众分享亲密好友动态前，请重新选择这张图片。"
   },
   "webhookConsole": {
     "eyebrow": "集成",
@@ -2871,5 +2871,11 @@
     "responsePreview": "响应预览"
   },
   "termsOfService": "服务条款",
-  "agreeTermsPart2": " 和 "
+  "agreeTermsPart2": " 和 ",
+  "loyalty": {
+    "title": "忠诚度计划"
+  },
+  "wellness": {
+    "title": "身心健康"
+  }
 }

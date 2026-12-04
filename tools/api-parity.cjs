@@ -202,6 +202,28 @@ const CLIENT_SHAPES = [
 ];
 
 function inferMethod(src, index, fallback) {
+  // Follow a URL local to the containing function. A fixed character window
+  // misses long signatures and mislabels writes as GETs (including gifts,
+  // check-ins, rewards, and chat translation).
+  const prefixSource = src.slice(0, index);
+  const functionStarts = [...prefixSource.matchAll(/\b(?:export\s+)?(?:async\s+)?function\s+[\w$]+\s*\(/g)];
+  const functionStart = functionStarts.at(-1)?.index ?? Math.max(0, index - 4000);
+  const prefix = src.slice(functionStart, index);
+  // CALL_SHAPES points at the string inside getApiUrl("/api/…"), so the
+  // assignment prefix already includes `getApiUrl(` at this point.
+  const assigned = prefix.match(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:(?:new\s+URL\(\s*)?getApiUrl\(\s*)$/)
+    || prefix.match(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:new\s+URL\(\s*)?$/);
+  if (assigned) {
+    const tail = src.slice(index);
+    const nextFunction = tail.search(/\n\s*(?:export\s+)?(?:async\s+)?function\s+[\w$]+\s*\(/);
+    const scope = nextFunction === -1 ? tail.slice(0, 4000) : tail.slice(0, nextFunction);
+    const escaped = assigned[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const call = scope.match(new RegExp(
+      "\\b(?:apiFetch|fetch)\\(\\s*" + escaped + "\\s*,\\s*\\{[\\s\\S]{0,1600}?\\bmethod\\s*:\\s*[\"'](\\w+)[\"']",
+    ));
+    if (call) return call[1].toUpperCase();
+  }
+
   // Only look inside the current call: stop at the next call site, otherwise a
   // neighbouring `{ method: "POST" }` leaks onto a bare GET and invents a
   // mismatch.

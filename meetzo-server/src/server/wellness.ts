@@ -50,9 +50,9 @@ export async function handleGetDatePlan(c: AppContext): Promise<Response> {
 
   if (planId) {
     const plan = await db.prepare(`
-      SELECT * FROM date_safety_plans 
-      WHERE id = ? AND status = 'active'
-    `).bind(planId).first();
+      SELECT * FROM wellness_plans
+      WHERE id = ? AND uid = ? AND status = 'active'
+    `).bind(planId, uid).first();
 
     if (!plan) return err("Date plan not found", 404);
     return json(plan);
@@ -61,7 +61,7 @@ export async function handleGetDatePlan(c: AppContext): Promise<Response> {
   // Get user's active plans
   const plans = await db.prepare(`
     SELECT dsp.*, COUNT(dsr.id) as saved_locations_count
-    FROM date_safety_plans dsp
+    FROM wellness_plans dsp
     LEFT JOIN date_safety_saved_locations dsr ON dsr.plan_id = dsp.id
     WHERE dsp.uid = ? AND dsp.status = 'active'
     GROUP BY dsp.id
@@ -101,7 +101,7 @@ export async function handleCreateDatePlan(c: AppContext): Promise<Response> {
   const now = nowIso();
 
   await db.prepare(`
-    INSERT INTO date_safety_plans 
+    INSERT INTO wellness_plans
     (id, uid, title, description, public_place, venue_url, emergency_contact, 
      share_token, status, created_at, updated_at, custom_safety_items)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
@@ -134,7 +134,7 @@ export async function handleShareDatePlan(c: AppContext): Promise<Response> {
   const planId = c.req.param("id");
 
   const plan = await db.prepare(`
-    SELECT id, share_token, title FROM date_safety_plans 
+    SELECT id, share_token, title FROM wellness_plans
     WHERE id = ? AND uid = ?
   `).bind(planId, uid).first();
 
@@ -198,9 +198,14 @@ export async function handleUpdateRelationshipHealth(c: AppContext): Promise<Res
 
   // Verify match exists
   const match = await db.prepare(`
-    SELECT id FROM matches 
-    WHERE (uid = ? AND json_each_value = ?) OR (uid = ? AND json_each_value = ?)
-  `).bind(uid, partnerUid, partnerUid, uid).first();
+    SELECT m.id FROM matches m
+    WHERE EXISTS (
+      SELECT 1 FROM match_participants p WHERE p.match_id = m.id AND p.uid = ?
+    ) AND EXISTS (
+      SELECT 1 FROM match_participants p WHERE p.match_id = m.id AND p.uid = ?
+    )
+    LIMIT 1
+  `).bind(uid, partnerUid).first();
 
   if (!match) return err("No match with this user", 403);
 
@@ -254,17 +259,29 @@ export async function handleGetBreakupSupport(c: AppContext): Promise<Response> 
   ];
 
   // Get user's current wellness status
-  const profile = await db.prepare(`
-    SELECT wellness_score, communication_score FROM profiles WHERE uid = ?
-  `).bind(uid).first();
+  const [profile, communicationActivity] = await Promise.all([
+    db.prepare("SELECT wellness_score FROM profiles WHERE uid = ?")
+      .bind(uid).first<{ wellness_score: number | null }>(),
+    db.prepare(`
+      SELECT COUNT(DISTINCT DATE(m.timestamp)) AS active_days
+      FROM messages m
+      JOIN match_participants p ON p.match_id = m.match_id
+      WHERE p.uid = ? AND datetime(m.timestamp) >= datetime('now', '-30 days')
+    `).bind(uid).first<{ active_days: number }>(),
+  ]);
+  const communicationScore = Math.min(100, Math.round(((communicationActivity?.active_days || 0) / 30) * 100));
+  const wellnessProfile = {
+    wellness_score: profile?.wellness_score || 0,
+    communication_score: communicationScore,
+  };
 
   return json({
     resources,
     userWellness: {
-      wellnessScore: profile?.wellness_score || 0,
-      communicationScore: profile?.communication_score || 0
+      wellnessScore: wellnessProfile.wellness_score,
+      communicationScore: wellnessProfile.communication_score
     },
-    recommendations: generateBreakupRecommendations(uid, profile, db)
+    recommendations: generateBreakupRecommendations(uid, wellnessProfile, db)
   });
 }
 

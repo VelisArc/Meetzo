@@ -443,11 +443,11 @@ export function registerAIConversationRoutes(app: Hono<{ Variables: AppVariables
       
       // Fetch profile data
       const profileA = await db.prepare(`
-        SELECT uid, interests, prompts, photos FROM profiles WHERE uid = ?
+        SELECT uid, interests, photos FROM profiles WHERE uid = ?
       `).bind(senderUid).first<{ uid: string; interests: string | null; prompts: string | null; photos: string | null }>();
       
       const profileB = await db.prepare(`
-        SELECT uid, interests, prompts, photos FROM profiles WHERE uid = ?
+        SELECT uid, interests, photos FROM profiles WHERE uid = ?
       `).bind(recipientUid).first<{ uid: string; interests: string | null; prompts: string | null; photos: string | null }>();
       
       if (!profileA || !profileB) {
@@ -474,13 +474,13 @@ export function registerAIConversationRoutes(app: Hono<{ Variables: AppVariables
         profileA: {
           uid: profileA.uid,
           interests: parseArray(profileA.interests),
-          prompts: parseObject(profileA.prompts),
+          prompts: {},
           photos: countPhotos(profileA.photos),
         },
         profileB: {
           uid: profileB.uid,
           interests: parseArray(profileB.interests),
-          prompts: parseObject(profileB.prompts),
+          prompts: {},
           photos: countPhotos(profileB.photos),
         },
         matchHistory: {

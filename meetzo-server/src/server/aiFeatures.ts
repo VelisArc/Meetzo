@@ -67,10 +67,15 @@ export async function generateConversationSuggestion(
   
   // Check if user already has a recent suggestion
   const existing = await db.prepare(
-    "SELECT * FROM ai_conversation_suggestions WHERE uid = ? AND match_id = ? AND created_at > datetime('now', '-1 hour')"
-  ).bind(uid, matchId).first<AIConversationSuggestion>();
-  
-  if (existing) return existing;
+    "SELECT prompt, suggested_reply, confidence, created_at FROM ai_conversation_suggestions WHERE sender_uid = ? AND match_id = ? AND created_at > datetime('now', '-1 hour')"
+  ).bind(uid, matchId).first<{ prompt: string; suggested_reply: string; confidence: number; created_at: string }>();
+  if (existing) return {
+    matchId,
+    suggestion: existing.suggested_reply,
+    context,
+    confidence: existing.confidence,
+    createdAt: existing.created_at,
+  };
   
   // Generate a contextual suggestion based on profile data
   const targetProfile = profile2 || profile1;
@@ -112,16 +117,22 @@ export async function generateConversationSuggestion(
     createdAt: nowIso(),
   };
   
-  // Store the suggestion
+  const hostUid = typeof match.host_uid === "string" ? match.host_uid : "";
+  const targetUid = typeof match.target_uid === "string" ? match.target_uid : "";
+  const recipientUid = hostUid === uid ? targetUid : hostUid;
+  if (!recipientUid || recipientUid === uid) return suggestion;
+
+  // Store the suggestion using the canonical conversation schema.
   await db.prepare(`
-    INSERT INTO ai_conversation_suggestions (id, uid, match_id, suggestion, context, confidence, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO ai_conversation_suggestions (id, match_id, sender_uid, recipient_uid, prompt, suggested_reply, category, confidence, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'general', ?, ?)
   `).bind(
     crypto.randomUUID(),
-    uid,
     matchId,
-    suggestion.suggestion,
+    uid,
+    recipientUid,
     suggestion.context,
+    suggestion.suggestion,
     suggestion.confidence,
     suggestion.createdAt
   ).run();

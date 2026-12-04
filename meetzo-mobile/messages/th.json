@@ -2024,8 +2024,8 @@
     "closedNotice": "ปิดคำขอแล้ว",
     "closeFailed": "ปิดคำขอไม่สำเร็จ",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "เข้าใช้บัญชีไม่ได้ใช่ไหม? บอกเราว่าเกิดอะไรขึ้น แล้วทีมสนับสนุนจะตอบกลับทางอีเมล",
+    "guestSuccess": "ส่งคำขอแล้ว ทีมสนับสนุนจะตอบกลับไปยังอีเมลที่คุณให้ไว้",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "ทุกคนบน Meetzo สามารถดูสตอรี่นี้ได้",
     "openStoryProfile": "ดูโปรไฟล์",
     "storyMediaHint": "แชร์รูปภาพหรือวิดีโอความยาว 3–60 วินาที",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "เลือกรูปนี้อีกครั้งก่อนแชร์สตอรี่เพื่อนสนิทกับผู้ชมในวงกว้างขึ้น"
   },
   "webhookConsole": {
     "eyebrow": "การเชื่อมต่อ",
@@ -2871,5 +2871,11 @@
     "responsePreview": "ตัวอย่างการตอบกลับ"
   },
   "termsOfService": "ข้อกำหนดการให้บริการ",
-  "agreeTermsPart2": " และ "
+  "agreeTermsPart2": " และ ",
+  "loyalty": {
+    "title": "โปรแกรมสมาชิก"
+  },
+  "wellness": {
+    "title": "สุขภาวะ"
+  }
 }

@@ -36,20 +36,23 @@ export async function getAICoachRecommendations(): Promise<AICoachRecommendation
 }
 
 export async function getConversationPrompt(matchId: string, type?: 'question' | 'topic' | 'activity'): Promise<AConversationPrompt> {
-  const params = new URLSearchParams({ matchId });
-  if (type) params.set("type", type);
-  
-  const response = await fetch(getApiUrl(`/api/insights/prompt?${params}`), {
-    method: "GET",
+  const types = type === 'question' ? ['question'] : type === 'topic' ? ['shared_interest'] : type === 'activity' ? ['situational', 'playful'] : undefined;
+  const response = await fetch(getApiUrl("/api/ai/conversation-starters"), {
+    method: "POST",
     headers: {
-      "Authorization": `Bearer ${await getIdToken()}`
-    }
+      "Authorization": `Bearer ${await getIdToken()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ matchId, count: 1, types }),
   });
-  return response.json();
+  if (!response.ok) throw new Error("Failed to get conversation prompt");
+  const data = await response.json() as { starters?: Array<{ id: string; type: string; text: string }> };
+  const starter = data.starters?.[0];
+  if (!starter) throw new Error("No conversation prompt is available for this match");
+  return { id: starter.id, type: starter.type, title: starter.text, description: starter.text };
 }
-
 export async function analyzeMatch(matchId: string): Promise<IMatchAnalysis> {
-  const response = await fetch(getApiUrl(`/api/ai/analyze?matchId=${matchId}`), {
+  const response = await fetch(getApiUrl(`/api/ai/analyze?matchId=${encodeURIComponent(matchId)}`), {
     method: "GET",
     headers: {
       "Authorization": `Bearer ${await getIdToken()}`
@@ -310,7 +313,7 @@ async function getIdToken(): Promise<string> {
   return token;
 }
 
-async function getApiInit(): Promise<RequestInit> {
+export async function getApiInit(): Promise<RequestInit> {
   return {
     headers: {
       "Authorization": `Bearer ${await getIdToken()}`
@@ -390,29 +393,19 @@ interface ApiHealthMetrics {
   endpoints: string[];
   methods: string[];
   statusCodes: number[];
+  endpointStats: Array<{ endpoint: string; avgTime: number }>;
   generatedAt: string;
 }
 
 interface SpotlightStats {
   totalImpressions: number;
-  uniqueProfiles: number;
   uniqueViewers: number;
-  profileViews: number;
-  matchesGenerated: number;
-}
-
-interface TopProfile {
-  profile_uid: string;
-  impressions: number;
-  full_name: string | null;
-  age: number | null;
-  city: string | null;
   profileViews: number;
 }
 
 interface SpotlightAnalyticsResponse {
-  stats: SpotlightStats;
-  topProfiles: TopProfile[];
+  stats?: SpotlightStats;
+  spotlights?: Array<{ id: string; status: string; duration_min: number; impressions: number; taps: number; started_at: string }>;
   periodDays: number;
 }
 
@@ -421,9 +414,6 @@ interface SwipeRewindStatsResponse {
     totalUsage: number;
     premiumUsage: number;
     successfullyConsumed: number;
-    uniqueUsers: number;
-    uniqueMatches: number;
-    commonReasons: string[];
   };
   dailyUsage: Array<{ day: string; count: number }>;
   periodDays: number;
@@ -519,9 +509,9 @@ export async function getSwipaRewindStats(days: number = 30): Promise<SwipeRewin
 }
 
 export async function generateBusinessNameIdeas(): Promise<BusinessNameIdeas> {
-  const response = await fetch(getApiUrl("/api/me/business-name-ideas"), { 
+  const response = await fetch(getApiUrl("/api/me/business-name-ideas"), {
     ...await getApiInit(),
-    credentials: "include"
+    credentials: "include",
   });
   if (!response.ok) throw new Error("Failed to generate business names");
   return response.json();
@@ -581,7 +571,7 @@ export const api = {
     getAnalytics: getSpotlightAnalytics
   },
   misc: {
-    getSwipaRewindStats: getSwipaRewindStats,
-    generateBusinessNames: generateBusinessNameIdeas
+    getSwipaRewindStats,
+    generateBusinessNames: generateBusinessNameIdeas,
   }
 };

@@ -260,7 +260,7 @@ async function calculateBehavioralSignal(uid: string, db: any): Promise<Behavior
   const [messages, profileViews, swipes, likesReceived] = await Promise.all([
     db.prepare(`
       SELECT COUNT(*) as count, AVG(LENGTH(content)) as avg_depth
-      FROM messages WHERE sender_uid = ? AND created_at >= ?
+      FROM messages WHERE sender_uid = ? AND timestamp >= ?
     `).bind(uid, oneMonthAgo).first(),
     
     db.prepare(`

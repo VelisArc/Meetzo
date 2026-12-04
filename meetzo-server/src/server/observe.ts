@@ -253,6 +253,7 @@ export function normalizeTrafficPath(path: string): string {
 function skipTraffic(path: string, method: string): boolean {
   if (method === "OPTIONS") return true;
   if (path === "/health" || path === "/api/health" || path === "/") return true;
+  if (path === "/api/health/analytics") return true;
   if (path.startsWith("/photos/")) return true;
   if (path.startsWith("/api/internal/")) return true;
   if (path.startsWith("/internal/")) return true;

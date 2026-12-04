@@ -415,7 +415,7 @@ export async function likeCommunityPost(uid: string, postId: string): Promise<bo
   if (existing) {
     // Unlike
     await db.prepare(`
-      UPDATE community_posts SET likes = GREATEST(0, likes - 1) WHERE id = ?
+      UPDATE community_posts SET likes = MAX(0, likes - 1) WHERE id = ?
     `).bind(postId).run();
     await db.prepare(`
       DELETE FROM community_post_likes WHERE uid = ? AND post_id = ?

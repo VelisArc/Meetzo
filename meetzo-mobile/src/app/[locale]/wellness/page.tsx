@@ -1,12 +1,17 @@
 "use client";
 
 import { useAuth } from "@/components/AuthProvider";
-import { getWellnessInsights, getMoodAnalytics, submitMoodCheckin, MOOD_EMOJIS, MOOD_COLORS } from "@/lib/wellness";
+import { getWellnessInsights, getMoodAnalytics, submitMoodCheckin, MOOD_EMOJIS, MOOD_COLORS, type WellnessCategory } from "@/lib/wellness";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 
 type Mood = "happy" | "sad" | "anxious" | "energetic" | "tired" | "neutral" | "excited" | "stressed" | "relaxed";
+const WELLNESS_CATEGORIES: WellnessCategory[] = ["emotional", "stress", "sleep", "physical", "relationships", "mindfulness"];
+
+function isWellnessCategory(value: string): value is WellnessCategory {
+  return WELLNESS_CATEGORIES.includes(value as WellnessCategory);
+}
 
 const MOOD_ORDER: Mood[] = ["happy", "excited", "energetic", "neutral", "relaxed", "tired", "anxious", "stressed", "sad"];
 
@@ -36,7 +41,7 @@ export default function WellnessPage() {
   const [showMoodSelector, setShowMoodSelector] = useState(false);
   const [selectedMood, setSelectedMood] = useState<Mood>("happy");
   const [intensity, setIntensity] = useState(5);
-  const [category, setCategory] = useState("emotional");
+  const [category, setCategory] = useState<WellnessCategory>("emotional");
 
   useEffect(() => {
     if (loading) return;
@@ -78,7 +83,7 @@ export default function WellnessPage() {
 
   return (
     <div className="p-4">
-      <h1 className="text-2xl font-bold mb-4">{t("title", "Wellness")}</h1>
+      <h1 className="text-2xl font-bold mb-4">{t("title")}</h1>
 
       {/* Quick Mood Check */}
       <section className="mb-6">
@@ -187,7 +192,9 @@ export default function WellnessPage() {
               <label className="text-sm font-medium mb-2">Category</label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
+                onChange={(e) => {
+                  if (isWellnessCategory(e.target.value)) setCategory(e.target.value);
+                }}
                 className="w-full p-2 rounded-lg border"
               >
                 <option value="emotional">Emotional</option>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useDataExportManifest, formatExportSize } from "@/hooks/useDataExport";
 import { requestDataExport } from "@/lib/api";
 import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-native-web";
@@ -44,7 +44,7 @@ export default function DataExportScreen() {
       <View key={exp.id} className="bg-white dark:bg-gray-900 rounded-xl p-4 mb-3">
         <View className="flex-row items-start">
           <View className="mt-0.5">
-            {statusIcons[exp.status] as JSX.Element}
+            {statusIcons[exp.status]}
           </View>
           
           <View className="flex-1 ml-3">

@@ -86,7 +86,7 @@ export async function awardLoyaltyPoints(
   await db.batch([
     db.prepare(`
       INSERT INTO loyalty_balances (uid, points, tier, last_points_update, total_lifetime_points, updated_at)
-      VALUES (?, ?, ?, ?, COALESCE((SELECT total_lifetime_points FROM loyalty_balances WHERE uid = ?), 0) + ?, ?, ?)
+      VALUES (?, ?, ?, ?, COALESCE((SELECT total_lifetime_points FROM loyalty_balances WHERE uid = ?), 0) + ?, ?)
       ON CONFLICT(uid) DO UPDATE SET
         points = excluded.points,
         tier = excluded.tier,

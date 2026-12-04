@@ -216,11 +216,12 @@ export async function analyzeMatchingBehavior(uid: string): Promise<AIMatchingSi
       AVG(mutual_interest_score) as mutualInterestScore,
       AVG(conversation_engagement) as conversationEngagement,
       AVG(response_time_avg) as responseTimeAvg,
-      peak_active_hours,
-      preferred_categories
-    FROM ai_matching_signals 
-    WHERE uid = ?
-    GROUP BY uid
+      (SELECT latest.preferred_categories FROM ai_matching_signals latest
+        WHERE latest.uid = signals.uid ORDER BY latest.created_at DESC, latest.id DESC LIMIT 1) AS preferred_categories,
+      MAX(created_at) AS updated_at
+    FROM ai_matching_signals signals
+    WHERE signals.uid = ?
+    GROUP BY signals.uid
   `).bind(uid).first<Record<string, unknown>>();
 
   if (!row) return null;
@@ -231,8 +232,15 @@ export async function analyzeMatchingBehavior(uid: string): Promise<AIMatchingSi
     conversationEngagement: Number(row.conversationEngagement || 0),
     responseTimeAvg: Number(row.responseTimeAvg || 0),
     swipePattern: "selective", // Would be computed from actual swipe data
-    peakActiveHours: Array.isArray(row.peak_active_hours) ? (row.peak_active_hours as number[]) : [],
-    preferredCategories: Array.isArray(row.preferred_categories) ? (row.preferred_categories as string[]) : [],
+    peakActiveHours: [],
+    preferredCategories: (() => {
+      try {
+        const parsed: unknown = JSON.parse(String(row.preferred_categories || "[]"));
+        return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+      } catch {
+        return [];
+      }
+    })(),
     communicationStyle: "thoughtful", // Would be computed from message analysis
     updated_at: row.updated_at as string,
   };

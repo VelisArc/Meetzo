@@ -141,23 +141,20 @@ export async function handleVirtualEventJoin(c: Ctx): Promise<Response> {
 
   if (!event) return err("Virtual event not found or not live", 404);
 
-  // Check RSVP or join
-  const joined = await db.prepare(`
-    SELECT id FROM virtual_event_participants 
-    WHERE event_id = ? AND uid = ?
-  `).bind(eventId, auth.uid).first();
-
-  if (!joined) {
-    await db.prepare(`
-      INSERT INTO virtual_event_participants (event_id, uid, joined_at, updated_at)
-      VALUES (?, ?, ?, ?)
-    `).bind(eventId, auth.uid, nowIso(), nowIso()).run();
-  }
+  // Insert or reactivate an existing participant record on rejoin.
+  await db.prepare(`
+    INSERT INTO virtual_event_participants (event_id, uid, joined_at, status)
+    VALUES (?, ?, ?, 'joined')
+    ON CONFLICT(event_id, uid) DO UPDATE SET
+      joined_at = excluded.joined_at,
+      left_at = NULL,
+      status = 'joined'
+  `).bind(eventId, auth.uid, nowIso()).run();
 
   // Update last seen
   await db.prepare(`
     UPDATE virtual_events SET active_participants = (
-      SELECT COUNT(*) FROM virtual_event_participants WHERE event_id = ?
+      SELECT COUNT(*) FROM virtual_event_participants WHERE event_id = ? AND status = 'joined'
     ), updated_at = ? WHERE id = ?
   `).bind(eventId, nowIso(), eventId).run();
 
@@ -201,14 +198,6 @@ export async function handleContentRecommendations(c: Ctx): Promise<Response> {
 
   const db = getDB();
   const timestamp = nowIso();
-
-  // Get user's content interaction history
-  const [messages, profileViews, likesGiven, complimentsGiven] = await Promise.all([
-    db.prepare("SELECT message_type, created_at FROM messages WHERE sender_uid = ? ORDER BY created_at DESC LIMIT 100").bind(auth.uid).all(),
-    db.prepare("SELECT target_uid, viewed_at FROM profile_views WHERE viewer_uid = ? AND viewed_at > ?").bind(auth.uid, new Date(Date.now() - 7 * 86400000).toISOString()).all(),
-    db.prepare("SELECT created_at FROM likes WHERE from_uid = ? ORDER BY created_at DESC LIMIT 100").bind(auth.uid).all(),
-    db.prepare("SELECT created_at FROM compliments WHERE from_uid = ? ORDER BY created_at DESC LIMIT 50").bind(auth.uid).all(),
-  ]);
 
   // Calculate recommendations based on behavior
   const recommendations = [];
@@ -288,9 +277,9 @@ export async function handleMatchAnalytics(c: Ctx): Promise<Response> {
   const [matchStats, conversationStats, engagementStats] = await Promise.all([
     db.prepare(`
       SELECT 
-        COUNT(*) as total_matches,
-        COUNT(CASE WHEN status = 'mutual' THEN 1 END) as mutual_matches,
-        COUNT(CASE WHEN started_conversation THEN 1 END) as conversations_started,
+        COUNT(CASE WHEN status IN ('matched', 'messaged') THEN 1 END) as total_matches,
+        COUNT(CASE WHEN status IN ('matched', 'messaged') THEN 1 END) as mutual_matches,
+        COUNT(CASE WHEN status = 'messaged' THEN 1 END) as conversations_started,
         AVG(days_to_first_message) as avg_first_response_days
       FROM match_analytics 
       WHERE uid = ? AND created_at > ?
@@ -298,22 +287,19 @@ export async function handleMatchAnalytics(c: Ctx): Promise<Response> {
     db.prepare(`
       SELECT 
         COUNT(*) as total_messages,
-        COUNT(CASE WHEN created_at > ? THEN 1 END) as recent_messages,
-        AVG(message_length) as avg_message_length,
-        COUNT(CASE WHEN reply_to_id IS NOT NULL THEN 1 END) as replies_count
+        COUNT(CASE WHEN m.timestamp > ? THEN 1 END) as recent_messages,
+        NULL as avg_message_length
       FROM messages m
-      JOIN matches mp ON mp.id = m.match_id
-      WHERE (m.sender_uid = ? OR EXISTS (SELECT 1 FROM match_participants p WHERE p.match_id = m.match_id AND p.uid = ?))
-        AND m.created_at > ?
-    `).bind(since, auth.uid, auth.uid, since).first(),
+      WHERE EXISTS (SELECT 1 FROM match_participants p WHERE p.match_id = m.match_id AND p.uid = ?)
+    `).bind(since, auth.uid).first(),
     db.prepare(`
       SELECT 
-        COUNT(DISTINCT CASE WHEN created_at > ? THEN target_uid END) as profiles_viewed,
-        COUNT(DISTINCT CASE WHEN created_at > ? THEN from_uid END) as profiles_liked,
-        AVG(like_to_message_time_minutes) as avg_like_to_message_minutes
-      FROM profile_analytics
-      WHERE viewer_uid = ? AND created_at > ?
-    `).bind(since, since, auth.uid, since).first(),
+        (SELECT COUNT(DISTINCT uid) FROM profile_analytics
+          WHERE viewer_uid = ? AND action = 'view' AND created_at > ?) as profiles_viewed,
+        (SELECT COUNT(DISTINCT to_uid) FROM likes
+          WHERE from_uid = ? AND created_at > ?) as profiles_liked,
+        NULL as avg_like_to_message_minutes
+    `).bind(auth.uid, since, auth.uid, since).first(),
   ]);
 
   return json({
@@ -322,13 +308,13 @@ export async function handleMatchAnalytics(c: Ctx): Promise<Response> {
     matches: {
       total: (matchStats as any)?.total_matches || 0,
       mutual: (matchStats as any)?.mutual_matches || 0,
-      conversationsStarted: (conversationStats as any)?.conversations_started || 0,
+      conversationsStarted: (matchStats as any)?.conversations_started || 0,
       avgFirstResponseDays: Number((matchStats as any)?.avg_first_response_days || 0),
     },
     conversations: {
       totalMessages: (conversationStats as any)?.total_messages || 0,
       recentMessages: (conversationStats as any)?.recent_messages || 0,
-      avgMessageLength: Number((conversationStats as any)?.avg_message_length || 0),
+      avgMessageLength: null,
     },
     engagement: {
       profilesViewed: (engagementStats as any)?.profiles_viewed || 0,
@@ -354,7 +340,7 @@ export async function handleGiftTrading(c: Ctx): Promise<Response> {
     // Get user's gift inventory with trading status
     const inventory = await db.prepare(`
       SELECT gi.gift_id, gi.quantity, gi.tradable_count, gi.updated_at, 
-             vg.name, vg.rarity, vg.description, vg.icon
+             vg.name, vg.rarity, vg.description, vg.emoji AS icon
       FROM user_virtual_gift_inventory gi
       JOIN virtual_gifts vg ON vg.id = gi.gift_id
       WHERE gi.uid = ? AND gi.quantity > 0 AND vg.is_active = 1
@@ -518,77 +504,138 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
   const url = new URL(c.req.url);
   const searchParams = url.searchParams;
 
-  const filters: Record<string, unknown> = {};
-  const query = searchParams.get("q");
-
-  // Parse filters
-  const ageMin = searchParams.get("ageMin");
-  const ageMax = searchParams.get("ageMax");
-  const distance = searchParams.get("distance");
-  const gender = searchParams.get("gender");
-  const verified = searchParams.get("verified");
-  const smokers = searchParams.get("smokers");
-  const drinkers = searchParams.get("drinkers");
-  const exercise = searchParams.get("exercise");
-  const diet = searchParams.get("diet");
-  const politics = searchParams.get("politics");
-  const religion = searchParams.get("religion");
-
-  const limit = Math.min(Math.max(1, Number(searchParams.get("limit") || 20)), 50);
+  const readNumber = (name: string, min: number, max: number): number | null => {
+    const raw = searchParams.get(name);
+    if (!raw) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= min && value <= max ? value : null;
+  };
+  const readValues = (name: string): string[] => (searchParams.get(name) || "")
+    .split(",")
+    .map((value) => value.trim().toLocaleLowerCase())
+    .filter((value) => value.length > 0 && value.length <= 80)
+    .slice(0, 20);
+  const ageMin = readNumber("ageMin", 18, 100);
+  const ageMax = readNumber("ageMax", 18, 100);
+  const distance = readNumber("distance", 1, 20_000) ?? readNumber("radius", 1, 20_000);
+  const limit = Math.min(Math.max(1, Math.trunc(readNumber("limit", 1, 50) ?? 20)), 50);
+  const offset = Math.min(Math.max(0, Math.trunc(readNumber("offset", 0, 100_000) ?? 0)), 100_000);
+  const query = searchParams.get("q")?.trim().slice(0, 120) || "";
 
   const rl = await checkRateLimit(getDB(), `advanced-search:${auth.uid}`, 30, 60_000);
   if (!rl.allowed) return err("Rate limit exceeded", 429);
 
   const db = getDB();
-
-  // Build dynamic query
-  let sql = `
-    SELECT p.*,
-      (SELECT latitude FROM profiles WHERE uid = ?) AS viewer_lat,
-      (SELECT longitude FROM profiles WHERE uid = ?) AS viewer_lng
-    FROM profiles p
-    WHERE p.uid != ? 
-      AND p.incognito = 0 
-      AND p.moderation_status = 'clear'
-      AND p.photos != '[]'
-  `;
-
+  const viewer = distance
+    ? await db.prepare("SELECT latitude,longitude FROM profiles WHERE uid=?").bind(auth.uid).first<{ latitude: number | null; longitude: number | null }>()
+    : null;
+  const clauses = [
+    "p.uid != ?",
+    "COALESCE(p.age,0) >= 18",
+    "COALESCE(p.incognito,0) = 0",
+    "COALESCE(p.moderation_status,'clear') = 'clear'",
+    "LOWER(TRIM(COALESCE(p.full_name,''))) NOT IN ('','new user')",
+    "COALESCE(p.photos,'[]') NOT IN ('','[]')",
+    "COALESCE(up.discoverable,1) = 1",
+    "NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_uid=? AND b.blocked_uid=p.uid) OR (b.blocker_uid=p.uid AND b.blocked_uid=?))",
+  ];
   const params: unknown[] = [auth.uid, auth.uid, auth.uid];
+  const addListFilter = (column: "smoking" | "drinking" | "exercise" | "diet" | "politics" | "religion", values: string[]) => {
+    if (!values.length) return;
+    clauses.push(`LOWER(COALESCE(p.${column},'')) IN (${values.map(() => "?").join(",")})`);
+    params.push(...values);
+  };
 
-  // Apply filters
-  if (ageMin || ageMax) {
-    sql += ` AND p.age IS NOT NULL`;
-    if (ageMin) sql += ` AND p.age >= ?`, params.push(Number(ageMin));
-    if (ageMax) sql += ` AND p.age <= ?`, params.push(Number(ageMax));
-  }
+  if (ageMin !== null) { clauses.push("p.age >= ?"); params.push(ageMin); }
+  if (ageMax !== null) { clauses.push("p.age <= ?"); params.push(ageMax); }
+  const gender = searchParams.get("gender")?.trim().slice(0, 40);
+  if (gender) { clauses.push("LOWER(p.gender)=LOWER(?)"); params.push(gender); }
+  if (searchParams.get("verified") === "true") clauses.push("p.verified='verified'");
 
-  if (gender) {
-    sql += ` AND p.gender = ?`, params.push(gender);
-  }
+  const smoking = searchParams.get("smokers");
+  addListFilter("smoking", smoking === "true" ? ["yes_occasionally", "yes_regularly"] : smoking === "false" ? ["no"] : readValues("smokers"));
+  const drinking = searchParams.get("drinkers");
+  addListFilter("drinking", drinking === "true" ? ["socially", "regularly"] : drinking === "false" ? ["no"] : readValues("drinkers"));
+  addListFilter("exercise", readValues("exercise"));
+  addListFilter("diet", readValues("diet"));
+  addListFilter("politics", readValues("politics"));
+  addListFilter("religion", readValues("religion"));
 
-  if (verified === "true") {
-    sql += ` AND p.verified = 'verified'`, params.push("verified");
+  const addTextFilter = (column: "location" | "interests" | "education" | "occupation" | "looking_for", name: string) => {
+    const values = readValues(name);
+    if (!values.length) return;
+    clauses.push(`(${values.map(() => `LOWER(COALESCE(p.${column},'')) LIKE ?`).join(" OR ")})`);
+    params.push(...values.map((value) => `%${value}%`));
+  };
+  addTextFilter("location", "location");
+  addTextFilter("interests", "interests");
+  addTextFilter("education", "education");
+  addTextFilter("occupation", "profession");
+  addTextFilter("looking_for", "lookingFor");
+  if (query) {
+    clauses.push("(p.full_name LIKE ? OR p.bio LIKE ? OR p.occupation LIKE ? OR p.education LIKE ?)");
+    const pattern = `%${query}%`;
+    params.push(pattern, pattern, pattern);
   }
+  const heightMin = readNumber("heightMin", 0, 300);
+  const heightMax = readNumber("heightMax", 0, 300);
+  if (heightMin !== null) { clauses.push("CAST(p.height AS REAL) >= ?"); params.push(heightMin); }
+  if (heightMax !== null) { clauses.push("CAST(p.height AS REAL) <= ?"); params.push(heightMax); }
 
   if (distance) {
-    sql += ` AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL`;
+    if (!viewer || viewer.latitude === null || viewer.longitude === null) clauses.push("0=1");
+    else {
+      const latitudeDelta = distance / 111.32;
+      const longitudeDelta = distance / (111.32 * Math.max(0.1, Math.cos(viewer.latitude * Math.PI / 180)));
+      clauses.push("p.latitude BETWEEN ? AND ? AND p.longitude BETWEEN ? AND ?");
+      params.push(viewer.latitude - latitudeDelta, viewer.latitude + latitudeDelta, viewer.longitude - longitudeDelta, viewer.longitude + longitudeDelta);
+    }
   }
 
-  if (query) {
-    sql += ` AND (p.bio LIKE ? OR p.occupation LIKE ? OR p.education LIKE ?)`;
-    const searchPattern = `%${query}%`;
-    params.push(searchPattern, searchPattern, searchPattern);
-  }
+  const where = `FROM profiles p LEFT JOIN user_privacy_preferences up ON up.uid=p.uid WHERE ${clauses.join(" AND ")}`;
+  const requestedOrder = searchParams.get("orderBy");
+  const orderBy = requestedOrder === "newest" ? "p.created_at DESC" : "p.last_seen_at DESC";
+  const candidateLimit = distance ? 501 : limit + 1;
+  const candidateOffset = distance ? 0 : offset;
+  const [rows, count] = await Promise.all([
+    db.prepare(`SELECT p.*,COALESCE(up.location_visibility,'city') AS privacy_location_visibility ${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
+      .bind(...params, candidateLimit, candidateOffset).all<Record<string, unknown>>(),
+    db.prepare(`SELECT COUNT(*) AS count ${where}`).bind(...params).first<{ count: number }>(),
+  ]);
 
-  sql += ` ORDER BY p.last_seen_at DESC LIMIT ?`;
-  params.push(limit + 1);
-
-  const rows = await db.prepare(sql).bind(...params).all<Record<string, unknown>>();
-
-  return json({ 
-    results: (rows.results || []).slice(0, limit),
-    filters: { ageMin, ageMax, distance, gender, verified },
-    total: rows.results?.length || 0
+  const candidates = rows.results || [];
+  const haversineKm = (lat: number, lng: number, otherLat: number, otherLng: number) => {
+    const radians = (value: number) => value * Math.PI / 180;
+    const dLat = radians(otherLat - lat), dLng = radians(otherLng - lng);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat)) * Math.cos(radians(otherLat)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+  const withinRadius = distance && viewer && viewer.latitude !== null && viewer.longitude !== null
+    ? candidates.filter((row) => typeof row.latitude === "number" && typeof row.longitude === "number" && haversineKm(viewer.latitude!, viewer.longitude!, row.latitude, row.longitude) <= distance)
+    : candidates;
+  const visibleRows = distance ? withinRadius.slice(offset, offset + limit) : withinRadius.slice(0, limit);
+  const parseArray = (value: unknown): string[] => {
+    if (Array.isArray(value)) return value.map(String);
+    if (typeof value !== "string") return [];
+    try { const parsed: unknown = JSON.parse(value); return Array.isArray(parsed) ? parsed.map(String) : []; } catch { return []; }
+  };
+  const results = visibleRows.map((row) => ({
+    uid: String(row.uid || ""),
+    name: String(row.full_name || ""),
+    age: Number(row.age || 0),
+    distance: typeof row.latitude === "number" && typeof row.longitude === "number" && viewer && viewer.latitude !== null && viewer.longitude !== null
+      ? Math.round(haversineKm(viewer.latitude!, viewer.longitude!, row.latitude, row.longitude) * 10) / 10 : 0,
+    photos: parseArray(row.photos),
+    interests: parseArray(row.interests),
+    prompts: {},
+    activityScore: 0,
+    mutualCount: 0,
+  }));
+  return json({
+    results,
+    total: distance ? withinRadius.length : Number(count?.count || 0),
+    hasMore: distance ? withinRadius.length > offset + limit || candidates.length === candidateLimit : offset + results.length < Number(count?.count || 0),
+    filters: { activeLocation: searchParams.get("location") || "", activeFilters: Object.fromEntries(searchParams.entries()) },
   });
 }
 
@@ -626,6 +673,60 @@ export async function handleCommunityMetrics(c: Ctx): Promise<Response> {
   return json({ circleId, metrics: metrics || {} });
 }
 
+async function handleSearchSuggestions(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const query = c.req.query("q")?.trim().slice(0, 80) || "";
+  const type = c.req.query("type") || "interest";
+  if (query.length < 2) return json({ suggestions: [] });
+  const columns: Record<string, string> = { location: "location", education: "education", profession: "occupation" };
+  const db = getDB();
+  let rows: Array<{ value: string }> = [];
+  if (type === "interest") {
+    const result = await db.prepare("SELECT DISTINCT item.value AS value FROM profiles p, json_each(CASE WHEN json_valid(p.interests) THEN p.interests ELSE '[]' END) item LEFT JOIN user_privacy_preferences up ON up.uid=p.uid WHERE p.uid != ? AND p.age >= 18 AND COALESCE(p.incognito,0)=0 AND COALESCE(p.moderation_status,'clear')='clear' AND COALESCE(up.discoverable,1)=1 AND item.value LIKE ? ORDER BY item.value LIMIT 10")
+      .bind(auth.uid, "%" + query + "%").all<{ value: string }>();
+    rows = result.results || [];
+  } else {
+    const column = columns[type];
+    if (!column) return err("Unsupported suggestion type", 400);
+    const sql = "SELECT DISTINCT p." + column + " AS value FROM profiles p LEFT JOIN user_privacy_preferences up ON up.uid=p.uid WHERE p.uid != ? AND p.age >= 18 AND COALESCE(p.incognito,0)=0 AND COALESCE(p.moderation_status,'clear')='clear' AND COALESCE(up.discoverable,1)=1 AND COALESCE(up.location_visibility,'city') != 'hidden' AND p." + column + " LIKE ? ORDER BY p." + column + " LIMIT 10";
+    const result = await db.prepare(sql).bind(auth.uid, "%" + query + "%").all<{ value: string }>();
+    rows = result.results || [];
+  }
+  return json({ suggestions: rows.map((row) => String(row.value || "")).filter(Boolean) });
+}
+
+async function handleSavedSearchFilters(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  if (c.req.method === "GET") {
+    const rows = await db.prepare("SELECT filters_json FROM saved_search_filters WHERE uid=? ORDER BY updated_at DESC,id LIMIT 20")
+      .bind(auth.uid).all<{ filters_json: string }>();
+    const filters = (rows.results || []).flatMap((row) => {
+      try {
+        const value: unknown = JSON.parse(row.filters_json);
+        return value && typeof value === "object" && !Array.isArray(value) ? [value] : [];
+      } catch { return []; }
+    });
+    return json({ filters });
+  }
+  const body = await c.req.json().catch(() => null) as { name?: unknown; filters?: unknown } | null;
+  const name = typeof body?.name === "string" ? body.name.trim().slice(0, 60) : "";
+  if (!name || !body?.filters || typeof body.filters !== "object" || Array.isArray(body.filters)) return err("A filter name and filter object are required.", 400);
+  const filtersJson = JSON.stringify(body.filters);
+  if (filtersJson.length > 10_000) return err("Filter data is too large.", 413);
+  const existing = await db.prepare("SELECT id FROM saved_search_filters WHERE uid=? AND name=?").bind(auth.uid, name).first<{ id: string }>();
+  if (!existing) {
+    const count = await db.prepare("SELECT COUNT(*) AS count FROM saved_search_filters WHERE uid=?").bind(auth.uid).first<{ count: number }>();
+    if (Number(count?.count || 0) >= 20) return err("You can save up to 20 searches.", 409);
+  }
+  const now = nowIso();
+  await db.prepare("INSERT INTO saved_search_filters(id,uid,name,filters_json,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(uid,name) DO UPDATE SET filters_json=excluded.filters_json,updated_at=excluded.updated_at")
+    .bind(existing?.id || crypto.randomUUID(), auth.uid, name, filtersJson, now, now).run();
+  return json({ ok: true });
+}
+
 // ============================================================================
 // ROUTE REGISTRATION
 // ============================================================================
@@ -640,5 +741,8 @@ export function registerIntegratedFeaturesRoutes(app: any): void {
   app.post("/api/gifts/transfer", handleGiftTrading);
   app.get("/api/matches/:matchId/improvement", handleMatchImprovement);
   app.get("/api/search/advanced", handleAdvancedSearch);
+  app.get("/api/search/suggest", handleSearchSuggestions);
+  app.get("/api/search/filters", handleSavedSearchFilters);
+  app.post("/api/search/filters", handleSavedSearchFilters);
   app.get("/api/circles/:id/metrics", handleCommunityMetrics);
 }

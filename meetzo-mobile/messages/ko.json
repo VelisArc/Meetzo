@@ -2024,8 +2024,8 @@
     "closedNotice": "요청이 닫혔습니다.",
     "closeFailed": "요청을 닫지 못했습니다.",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "계정에 로그인할 수 없나요? 어떤 문제가 있는지 알려 주시면 지원팀이 이메일로 답변해 드립니다.",
+    "guestSuccess": "요청이 전송되었습니다. 입력하신 이메일 주소로 지원팀이 답변해 드립니다.",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "Meetzo의 누구나 이 스토리를 볼 수 있습니다.",
     "openStoryProfile": "프로필 보기",
     "storyMediaHint": "사진 또는 3~60초 길이의 동영상을 공유하세요.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "더 많은 사람에게 친한 친구 스토리를 공유하기 전에 이 이미지를 다시 선택하세요."
   },
   "webhookConsole": {
     "eyebrow": "연동",
@@ -2871,5 +2871,11 @@
     "responsePreview": "응답 미리보기"
   },
   "termsOfService": "이용약관",
-  "agreeTermsPart2": " 및 "
+  "agreeTermsPart2": " 및 ",
+  "loyalty": {
+    "title": "로열티 프로그램"
+  },
+  "wellness": {
+    "title": "웰니스"
+  }
 }

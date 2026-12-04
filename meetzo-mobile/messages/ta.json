@@ -2024,8 +2024,8 @@
     "closedNotice": "டிக்கெட் மூடப்பட்டது.",
     "closeFailed": "டிக்கெட்டை மூட முடியவில்லை.",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "உங்கள் கணக்கை அணுக முடியவில்லையா? என்ன நடக்கிறது என்று எங்களிடம் கூறுங்கள்; ஆதரவு குழு மின்னஞ்சலில் பதிலளிக்கும்.",
+    "guestSuccess": "உங்கள் கோரிக்கை அனுப்பப்பட்டது. நீங்கள் வழங்கிய மின்னஞ்சல் முகவரிக்கு ஆதரவு குழு பதிலளிக்கும்.",
     "guestSubmit": "Send support request"
   },
   "eventsHub": {
@@ -2824,7 +2824,7 @@
     "globalPrivacy": "Meetzo-வில் யாரும் இந்தக் கதையைப் பார்க்கலாம்.",
     "openStoryProfile": "சுயவிவரத்தைப் பார்க்கவும்",
     "storyMediaHint": "படம் அல்லது 3–60 வினாடி வீடியோவைப் பகிரவும்.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "பெரிய பார்வையாளர்களுடன் நெருங்கிய நண்பர்கள் கதையைப் பகிர்வதற்கு முன் இந்தப் படத்தை மீண்டும் தேர்ந்தெடுக்கவும்."
   },
   "webhookConsole": {
     "eyebrow": "ஒருங்கிணைப்புகள்",
@@ -2871,5 +2871,11 @@
     "responsePreview": "பதில் முன்னோட்டம்"
   },
   "termsOfService": "சேவை விதிமுறைகள்",
-  "agreeTermsPart2": " மற்றும் "
+  "agreeTermsPart2": " மற்றும் ",
+  "loyalty": {
+    "title": "விசுவாசத் திட்டம்"
+  },
+  "wellness": {
+    "title": "நல்வாழ்வு"
+  }
 }

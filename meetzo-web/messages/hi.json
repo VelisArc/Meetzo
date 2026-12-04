@@ -2272,8 +2272,8 @@
     "closedNotice": "टिकट बंद हुआ।",
     "closeFailed": "टिकट बंद नहीं हो सका।",
     "guestEmail": "Email address",
-    "guestPrompt": "Can't get into your account? Tell us what is happening and support will reply by email.",
-    "guestSuccess": "Your request was sent. Support will reply to the email address you provided.",
+    "guestPrompt": "क्या आप अपने खाते में नहीं जा पा रहे हैं? हमें बताएं कि क्या हो रहा है; सहायता टीम ईमेल से जवाब देगी।",
+    "guestSuccess": "आपका अनुरोध भेज दिया गया है। सहायता टीम आपके दिए ईमेल पते पर जवाब देगी।",
     "guestSubmit": "Send support request"
   },
   "eventCheckin": {
@@ -2791,7 +2791,7 @@
     "saveStoryChanges": "बदलाव सेव करें",
     "openStoryProfile": "प्रोफ़ाइल देखें",
     "storyUpdated": "Story updated.",
-    "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+    "reuploadForAudience": "बड़े दर्शक वर्ग के साथ क्लोज़ फ्रेंड्स स्टोरी साझा करने से पहले यह तस्वीर फिर से चुनें।"
   },
   "webhookConsole": {
     "eyebrow": "इंटीग्रेशन",

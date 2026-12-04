@@ -2871,5 +2871,11 @@
     "openStoryProfile": "View profile",
     "storyMediaHint": "Share a photo or a 3–60 second video.",
     "reuploadForAudience": "Choose this image again before sharing a Close Friends story with a wider audience."
+  },
+  "loyalty": {
+    "title": "Loyalty Program"
+  },
+  "wellness": {
+    "title": "Wellness"
   }
 }

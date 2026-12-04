@@ -187,12 +187,14 @@ export async function assignRole(uid: string, role: AdminRole, assignedBy: strin
   const timestamp = new Date().toISOString();
   
   await db.prepare(`
-    INSERT INTO admin_roles (uid, role, created_at, updated_at)
-    VALUES (?, ?, ?, ?)
+    INSERT INTO admin_roles (uid, role, granted_by, granted_at, updated_at)
+    VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(uid) DO UPDATE SET
       role = excluded.role,
+      granted_by = excluded.granted_by,
+      granted_at = excluded.granted_at,
       updated_at = excluded.updated_at
-  `).bind(uid, role, timestamp, timestamp).run();
+  `).bind(uid, role, assignedBy, timestamp, timestamp).run();
   
   // Log the assignment
   await db.prepare(`
@@ -237,7 +239,7 @@ export async function listAdminUsers(): Promise<Array<{
   const db = getDB();
   
   const rows = await db.prepare(`
-    SELECT ar.uid, ar.role, ar.created_at as assigned_at, ar.updated_at,
+    SELECT ar.uid, ar.role, ar.granted_at as assigned_at, ar.updated_at,
            p.full_name, p.email
     FROM admin_roles ar
     LEFT JOIN profiles p ON p.uid = ar.uid
