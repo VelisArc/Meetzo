@@ -1,5 +1,7 @@
 "use client";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CalendarDays, Users, MapPin, Loader2, Plus, Heart, MessageCircle, Video, Ticket, QrCode, Check, X, Send, Shield, RefreshCw, Compass, Search } from "lucide-react";
@@ -49,6 +51,11 @@ export default function EventsHub() {
   const locale = useLocale();
   const t = useTranslations("eventsHub");
   const tc = useTranslations("common");
+  const [confirmation, setConfirmation] = useState<{
+    title: string;
+    label: string;
+    run: () => Promise<void>;
+  } | null>(null);
   const uid = user?.uid || "";
   const [circles, setCircles] = useState<Circle[]>([]);
   const [pendingMembers, setPendingMembers] = useState<Record<string, PendingMember[]>>({});
@@ -235,8 +242,11 @@ export default function EventsHub() {
     finally { setBusy(false); }
   }
 
-  async function archiveCircle(circle: Circle) {
-    if (!window.confirm(t("archiveConfirm"))) return;
+  async function archiveCircle(circle: Circle, confirmed = false) {
+    if (!confirmed) {
+      setConfirmation({ title: t("archiveConfirm"), label: t("archive"), run: () => archiveCircle(circle, true) });
+      return;
+    }
     setBusy(true); setError("");
     try {
       await request(`/api/communities/${encodeURIComponent(circle.id)}`, { method: "DELETE", body: JSON.stringify({ confirm: true }) });
@@ -262,8 +272,11 @@ export default function EventsHub() {
     finally { setBusy(false); }
   }
 
-  async function cancelEvent(event: EventRow) {
-    if (!window.confirm(t("cancelEventConfirm"))) return;
+  async function cancelEvent(event: EventRow, confirmed = false) {
+    if (!confirmed) {
+      setConfirmation({ title: t("cancelEventConfirm"), label: t("cancelEvent"), run: () => cancelEvent(event, true) });
+      return;
+    }
     setBusy(true); setError("");
     try {
       await request(`/api/community/events/${encodeURIComponent(event.id)}/cancel`, { method: "POST", body: "{}" });
@@ -407,6 +420,15 @@ export default function EventsHub() {
 
   return (
     <main className="min-h-full bg-surface-muted px-4 pt-5 pb-4 text-gray-900 sm:px-6 lg:pb-12">
+      {confirmation && (
+        <ConfirmDialog
+          title={confirmation.title}
+          confirmLabel={confirmation.label}
+          cancelLabel={tc("cancel")}
+          onConfirm={confirmation.run}
+          onClose={() => setConfirmation(null)}
+        />
+      )}
       <div className="mx-auto max-w-5xl">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="text-xs font-bold uppercase tracking-[.2em] text-primary">{t("eyebrow")}</p><h1 className="mt-1 text-3xl font-black tracking-tight">{t("title")}</h1><p className="mt-2 max-w-xl text-sm text-gray-600">{t("intro")}</p></div>

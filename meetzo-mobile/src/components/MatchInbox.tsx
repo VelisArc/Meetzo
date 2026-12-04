@@ -275,7 +275,6 @@ export default function MatchInbox({
                 </span>
               )}
             </div>
-            <p className="mt-0.5 truncate text-xs text-primary-muted">{tm("subtitle")}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {visibleMatches.length > 0 && <div className="relative">
@@ -296,30 +295,13 @@ export default function MatchInbox({
         </div>
 
         {isFreePlan && (
-          <div className="mb-4 flex min-w-0 items-center justify-between gap-2.5 rounded-2xl border border-amber-500/20 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-primary/5 p-3 shadow-xs">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-amber-600 text-white shadow-md shadow-amber-500/20">
-                <Crown size={18} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                  <h2 className="truncate text-xs font-bold text-primary">{tm("monthlyFreeTitle")}</h2>
-                  <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900">
-                    {tm("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) })}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-primary-muted">
-                  {monthlyMatchesUsed >= 3
-                    ? tm("monthlyLimitReached")
-                    : tm("monthlyRemaining", { count: Math.max(0, 3 - monthlyMatchesUsed) })}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => router.push("/premium")}
-              className="shrink-0 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-xs transition-all active:scale-95"
-            >
+          <div className="mb-3 flex min-h-10 items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 text-xs text-amber-950">
+            <span className="flex min-w-0 items-center gap-2">
+              <Crown size={15} className="shrink-0 text-amber-700" />
+              <span className="truncate" title={tm("monthlyFreeTitle")}>{tm("monthlyFreeTitle")}</span>
+              <span className="shrink-0 font-bold">{tm("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) })}</span>
+            </span>
+            <button type="button" onClick={() => router.push("/premium")} className="min-h-10 shrink-0 rounded-lg px-1 font-bold text-amber-900 hover:underline">
               {tm("upgrade")}
             </button>
           </div>
@@ -347,12 +329,12 @@ export default function MatchInbox({
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4">
+            <div className="scrollbar-hide flex max-w-full gap-1.5 overflow-x-auto pb-1 [&>button]:min-h-9 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
               <button
                 type="button"
                 onClick={() => setCategory("all")}
                 aria-pressed={category === "all"}
-                className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "all" ? "bg-primary text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10"}`}
+                className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "all" ? "bg-rose-700 text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10"}`}
               >
                 {tm("allMatches", { count: visibleMatches.length })}
               </button>

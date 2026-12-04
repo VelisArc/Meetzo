@@ -448,7 +448,7 @@ export async function handleCreateStory(c: Ctx): Promise<Response> {
 
   const id = crypto.randomUUID();
   const createdAt = nowIso();
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours
+  const expiresAt = new Date(Date.parse(createdAt) + 48 * 60 * 60 * 1000).toISOString();
 
   await getDB().prepare(`
     INSERT INTO stories (id, uid, media_url, media_type, thumbnail_url, duration_seconds, caption, background_color, text_overlays_json, stickers_json, music_json, location_text, location_lat, location_lon, visibility, custom_viewers_json, status, created_at, expires_at)
@@ -720,8 +720,10 @@ export async function handleViewStory(c: Ctx): Promise<Response> {
   // Record view
   const viewedAt = nowIso();
   try {
-    await getDB().prepare("INSERT INTO story_views (story_id, viewer_uid, viewed_at) VALUES (?, ?, ?)")
-      .bind(storyId, auth.uid, viewedAt).run();
+    const view = await getDB().prepare(
+      "INSERT INTO story_views (story_id, viewer_uid, viewed_at) SELECT id, ?, ? FROM stories WHERE id = ? AND status = 'active' AND expires_at > ?",
+    ).bind(auth.uid, viewedAt, storyId, viewedAt).run();
+    if (!view.meta?.changes) return err("Story expired", 410);
 
     await getDB().prepare("UPDATE stories SET view_count = view_count + 1 WHERE id = ?").bind(storyId).run();
   } catch (e: any) {
@@ -756,10 +758,11 @@ export async function handleReplyToStory(c: Ctx): Promise<Response> {
   const id = crypto.randomUUID();
   const createdAt = nowIso();
 
-  await getDB().prepare(`
-    INSERT INTO story_replies (id, story_id, sender_uid, message_text, message_type, media_url, match_id, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).bind(id, storyId, auth.uid, messageText, messageType, mediaUrl || null, matchId, createdAt).run();
+  const reply = await getDB().prepare(
+    "INSERT INTO story_replies (id, story_id, sender_uid, message_text, message_type, media_url, match_id, created_at) " +
+    "SELECT ?, id, ?, ?, ?, ?, ?, ? FROM stories WHERE id = ? AND status = 'active' AND expires_at > ?",
+  ).bind(id, auth.uid, messageText, messageType, mediaUrl || null, matchId, createdAt, storyId, createdAt).run();
+  if (!reply.meta?.changes) return err("Story expired", 410);
 
   // Increment reply count
   await getDB().prepare("UPDATE stories SET reply_count = reply_count + 1 WHERE id = ?").bind(storyId).run();
@@ -816,6 +819,19 @@ export async function handleGetStoryReplies(c: Ctx): Promise<Response> {
   `).bind(storyId, isOwner ? 1 : 0, auth.uid).all<Record<string, unknown>>();
 
   return json({ replies: replies.results || [] });
+}
+
+export async function purgeExpiredStories(now: number): Promise<{ count: number; degraded: boolean }> {
+  const db = getDB();
+  const cutoff = new Date(now).toISOString();
+  // Batch the dependent rows with their stories so an interrupted sweep is retryable.
+  const expired = "SELECT id FROM stories WHERE expires_at <= ? ORDER BY expires_at, id LIMIT 250";
+  const results = await db.batch([
+    db.prepare("DELETE FROM story_views WHERE story_id IN (" + expired + ")").bind(cutoff),
+    db.prepare("DELETE FROM story_replies WHERE story_id IN (" + expired + ")").bind(cutoff),
+    db.prepare("DELETE FROM stories WHERE id IN (" + expired + ")").bind(cutoff),
+  ]);
+  return { count: Number(results[2]?.meta?.changes ?? 0), degraded: false };
 }
 
 export async function handleDeleteStory(c: Ctx): Promise<Response> {

@@ -54,6 +54,7 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [manualShare, setManualShare] = useState<{ label: string; url: string } | null>(null);
   const [statusText, setStatusText] = useState("");
   const [errorText, setErrorText] = useState("");
 
@@ -107,7 +108,7 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
       setSelectedContactId(result.id); setContactName(""); setContactEmail("");
       if (result.inviteUrl) {
         if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(result.inviteUrl);
-        else window.prompt(t("shareLinkPrompt"), result.inviteUrl);
+        else setManualShare({ label: t("shareLinkPrompt"), url: result.inviteUrl });
         setStatusText(t("emailNotConfigured"));
       } else setStatusText(t("invitationSent"));
     } catch (error) { setErrorText(error instanceof Error ? error.message : t("genericError")); }
@@ -200,7 +201,7 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(url.toString());
         } else {
-          window.prompt(t("publicTitle"), url.toString());
+          setManualShare({ label: t("publicTitle"), url: url.toString() });
         }
         setStatusText(t("saved"));
       }
@@ -323,6 +324,13 @@ export default function DateSafetyPlanner({ open, matchId, onClose }: DateSafety
           </details>
         )}
 
+        {manualShare && <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="date-safety-share-link" className="text-sm font-semibold text-rose-950">{manualShare.label}</label>
+            <button type="button" onClick={() => setManualShare(null)} className="min-h-10 rounded-xl px-2 text-sm font-semibold text-rose-800">{tc("close")}</button>
+          </div>
+          <input id="date-safety-share-link" readOnly value={manualShare.url} onFocus={(event) => event.currentTarget.select()} className="w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm" />
+        </div>}
         {(statusText || errorText) && <p role={errorText ? "alert" : "status"} className={`mt-3 text-xs ${errorText ? "text-rose-700" : "text-emerald-700"}`}>{errorText || statusText}</p>}
       </section>
     </div>

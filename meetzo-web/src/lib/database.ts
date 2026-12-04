@@ -20,7 +20,7 @@ const API_ORIGIN = new URL(API_URL).origin;
  * Some UI helpers already return an absolute URL; accept it only when it is
  * the configured API origin instead of concatenating two absolute URLs.
  */
-function resolveApiRequestUrl(path: string): string {
+export function resolveApiRequestUrl(path: string): string {
   const url = new URL(path, `${API_URL}/`);
   if (url.origin !== API_ORIGIN) {
     throw new TypeError("apiFetch only accepts URLs on the configured API origin");

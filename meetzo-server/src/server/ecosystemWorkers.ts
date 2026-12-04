@@ -1,3 +1,4 @@
+import { purgeExpiredStories } from "./videoProfiles.js";
 import crypto from "node:crypto";
 import { getDB } from "./env.js";
 import { deliverScheduledMessage, purgeExpiredMessages } from "./chat.js";
@@ -195,7 +196,7 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
   await db.prepare("INSERT INTO ecosystem_job_runs(id,worker,started_at,status,processed,error_code) VALUES(?,'ecosystem',?,'running',0,'')")
     .bind(id, started).run();
   try {
-    const [messages, checkins, retention, pushNotify, broadcasts, digests, notificationRetention, meetupReminders, meetupExpiry, webhooks, spotlightExpiry, albumGrantExpiry] = await Promise.all([
+    const [messages, checkins, retention, pushNotify, broadcasts, digests, notificationRetention, meetupReminders, meetupExpiry, webhooks, spotlightExpiry, albumGrantExpiry, storyRetention] = await Promise.all([
       processDueMessages(now),
       processMissedCheckins(now),
       purgeExpiredMessages(now),
@@ -208,9 +209,10 @@ export async function processEcosystemWorkers(now = Date.now()): Promise<{ proce
       processWebhookDeliveries(now),
       processSpotlightExpiry(now),
       processAlbumGrantExpiry(now),
+      purgeExpiredStories(now),
     ]);
     const processed =
-      messages.count + checkins.count + retention.count + pushNotify.count + broadcasts.count + digests.count + notificationRetention.count + meetupReminders.count + meetupExpiry.count + webhooks.count + spotlightExpiry.count + albumGrantExpiry.count;
+      messages.count + checkins.count + retention.count + pushNotify.count + broadcasts.count + digests.count + notificationRetention.count + meetupReminders.count + meetupExpiry.count + webhooks.count + spotlightExpiry.count + albumGrantExpiry.count + storyRetention.count;
     const status =
       messages.degraded || checkins.degraded || retention.degraded || pushNotify.degraded || broadcasts.degraded || digests.degraded || notificationRetention.degraded || meetupReminders.degraded || meetupExpiry.degraded || webhooks.degraded || spotlightExpiry.degraded || albumGrantExpiry.degraded
         ? "degraded"

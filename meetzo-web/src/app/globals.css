@@ -53,12 +53,12 @@ html[data-accessibility-reading-mode="true"] :where(p, li, label) {
   --font-serif: "Playfair Display", serif;
   
   /* Radii - Architectural Precision */
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.5rem;
 
   /* Shadows - Layered Depth */
   --shadow-sm: 0 2px 8px rgba(0,0,0,0.02);

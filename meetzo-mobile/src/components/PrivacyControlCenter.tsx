@@ -1,5 +1,7 @@
 "use client";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
+
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, Check, Clock3, Download, Eye, Globe2, Loader2, LogOut, MapPin, Shield, Smartphone, Trash2 } from "lucide-react";
@@ -19,6 +21,11 @@ export default function PrivacyControlCenter() {
   const locale = useLocale();
   const t = useTranslations("privacyCenter");
   const tc = useTranslations("common");
+  const [confirmation, setConfirmation] = useState<{
+    title: string;
+    label: string;
+    run: () => Promise<void>;
+  } | null>(null);
   const profile = useAppStore((s) => s.profile);
   const updateStore = useAppStore((s) => s.updateProfile);
   const [prefs, setPrefs] = useState(defaults);
@@ -95,8 +102,11 @@ export default function PrivacyControlCenter() {
     finally { setSaving(false); }
   }
 
-  async function revokeSessions() {
-    if (!window.confirm(t("confirmRevoke"))) return;
+  async function revokeSessions(confirmed = false) {
+    if (!confirmed) {
+      setConfirmation({ title: t("confirmRevoke"), label: t("signOutEverywhere"), run: () => revokeSessions(true) });
+      return;
+    }
     setSaving(true); setError("");
     try {
       const response = await apiFetch("/api/privacy/sessions/revoke-all", { method: "POST", body: "{}" });
@@ -128,7 +138,16 @@ export default function PrivacyControlCenter() {
   const toggle = (value: boolean, label: string, onChange: (next: boolean) => void) => <button type="button" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)} className={`relative h-7 w-12 rounded-full transition ${value ? "bg-primary" : "bg-gray-300"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${value ? "left-6" : "left-1"}`} /></button>;
   if (!user) return <main className="mx-auto max-w-3xl px-5 py-16 text-center"><h1 className="text-2xl font-black">{t("title")}</h1><p className="mt-3 text-sm text-gray-600">{t("signedOutBody")}</p><Link href={`/auth?returnUrl=${encodeURIComponent(`/${locale}/privacy/controls`)}`} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-sm font-bold text-white">{t("signIn")}</Link></main>;
 
-  return <main className="min-h-full bg-surface-muted px-4 pt-6 pb-4 sm:px-6"><div className="mx-auto max-w-3xl">
+  return <main className="min-h-full bg-surface-muted px-4 pt-6 pb-4 sm:px-6">
+      {confirmation && (
+        <ConfirmDialog
+          title={confirmation.title}
+          confirmLabel={confirmation.label}
+          cancelLabel={tc("cancel")}
+          onConfirm={confirmation.run}
+          onClose={() => setConfirmation(null)}
+        />
+      )}<div className="mx-auto max-w-3xl">
     <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/5 text-primary"><Shield /></span><div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">{t("eyebrow")}</p><h1 className="text-2xl font-black">{t("title")}</h1></div></div>
     <p className="mt-3 text-sm leading-relaxed text-gray-600">{t("intro")}</p>
     {(message || error) && <p role={error ? "alert" : "status"} className={`mt-4 rounded-2xl p-3 text-sm ${error ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`}>{error || message}</p>}

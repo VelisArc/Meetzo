@@ -1,5 +1,7 @@
 "use client";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -86,6 +88,11 @@ const themeGradient: Record<string, string> = {
 export default function CoupleSpace() {
   const t = useTranslations("couple");
   const tc = useTranslations("common");
+  const [confirmation, setConfirmation] = useState<{
+    title: string;
+    label: string;
+    run: () => Promise<void>;
+  } | null>(null);
   const locale = useLocale();
   const { user, loading: authLoading } = useAuth();
   const [spaces, setSpaces] = useState<Space[]>([]);
@@ -313,9 +320,12 @@ export default function CoupleSpace() {
     });
   };
 
-  const removeEntity = async (kind: "memories" | "milestones" | "goals", id: string) => {
+  const removeEntity = async (kind: "memories" | "milestones" | "goals", id: string, confirmed = false) => {
     if (!selectedId) return;
-    if (!window.confirm(t("deleteConfirm"))) return;
+    if (!confirmed) {
+      setConfirmation({ title: t("deleteConfirm"), label: tc("delete"), run: () => removeEntity(kind, id, true) });
+      return;
+    }
     await action(`delete:${id}`, async () => {
       await request(`/api/couple/${kind}/${id}`, { method: "DELETE" });
       await loadDetail(selectedId);
@@ -364,8 +374,12 @@ export default function CoupleSpace() {
     });
   };
 
-  const endSpace = async () => {
-    if (!selectedId || !window.confirm(t("endConfirm"))) return;
+  const endSpace = async (confirmed = false) => {
+    if (!selectedId) return;
+    if (!confirmed) {
+      setConfirmation({ title: t("endConfirm"), label: t("endSpace"), run: () => endSpace(true) });
+      return;
+    }
     await action("end", async () => {
       await request(`/api/couple/spaces/${selectedId}`, { method: "DELETE" });
       await refresh();
@@ -479,6 +493,15 @@ export default function CoupleSpace() {
 
   return (
     <div className="min-h-0 min-w-0 w-full max-w-full overflow-x-hidden flex-1 overflow-y-auto bg-surface pb-20">
+      {confirmation && (
+        <ConfirmDialog
+          title={confirmation.title}
+          confirmLabel={confirmation.label}
+          cancelLabel={tc("cancel")}
+          onConfirm={confirmation.run}
+          onClose={() => setConfirmation(null)}
+        />
+      )}
       <div className="w-full max-w-3xl mx-auto px-3.5 sm:px-6 py-4 min-w-0">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>

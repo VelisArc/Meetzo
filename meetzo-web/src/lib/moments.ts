@@ -1,4 +1,5 @@
-import { apiFetch } from "@/lib/database";
+import { apiFetch, resolveApiRequestUrl } from "@/lib/database";
+import { useAppStore } from "@/lib/store";
 
 export type MomentVisibility = "matches" | "public" | "country" | "global" | "close_friends";
 
@@ -233,31 +234,44 @@ export async function updateMomentStory(storyId: string, input: {
   });
 }
 
-export async function uploadMomentVideo(file: File): Promise<string> {
-  const mimeType = file.type.toLowerCase().startsWith("video/quicktime") ? "video/quicktime" : "video/mp4";
-  const response = await request("/api/story-media", {
-    method: "POST",
-    headers: { "Content-Type": mimeType },
-    body: file,
-  }, 120_000);
-  const data: unknown = await response.json().catch(() => null);
-  const url = data && typeof data === "object" ? stringValue((data as { url?: unknown }).url) : "";
-  if (!url) throw new MomentsApiError(response.status);
-  return url;
+function uploadStoryMedia(file: File, mimeType: string, onProgress?: (percent: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.floor(event.loaded * 100 / event.total));
+      }
+    };
+    xhr.upload.onload = () => onProgress?.(100);
+    xhr.open("POST", resolveApiRequestUrl("/api/story-media"));
+    xhr.withCredentials = true;
+    xhr.timeout = 120_000;
+    xhr.responseType = "json";
+    xhr.setRequestHeader("Content-Type", mimeType);
+    const token = useAppStore.getState().idToken;
+    if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
+    const fail = () => reject(new MomentsApiError(xhr.status || undefined));
+    xhr.onerror = fail;
+    xhr.onabort = fail;
+    xhr.ontimeout = fail;
+    xhr.onload = () => {
+      const url = stringValue(xhr.response?.url);
+      if (xhr.status >= 200 && xhr.status < 300 && url) resolve(url);
+      else fail();
+    };
+    xhr.send(file);
+  });
 }
 
-export async function uploadMomentStoryPhoto(file: File): Promise<string> {
+export async function uploadMomentVideo(file: File, onProgress?: (percent: number) => void): Promise<string> {
+  const mimeType = file.type.toLowerCase().startsWith("video/quicktime") ? "video/quicktime" : "video/mp4";
+  return uploadStoryMedia(file, mimeType, onProgress);
+}
+
+export async function uploadMomentStoryPhoto(file: File, onProgress?: (percent: number) => void): Promise<string> {
   const mimeType = file.type.toLowerCase().split(";")[0];
-  if (mimeType !== "image/jpeg" && mimeType !== "image/png" && mimeType !== "image/webp" && mimeType !== "image/gif") throw new MomentsApiError(415);
-  const response = await request("/api/story-media", {
-    method: "POST",
-    headers: { "Content-Type": mimeType },
-    body: file,
-  });
-  const data: unknown = await response.json().catch(() => null);
-  const url = data && typeof data === "object" ? stringValue((data as { url?: unknown }).url) : "";
-  if (!url) throw new MomentsApiError(response.status);
-  return url;
+  if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mimeType)) throw new MomentsApiError(415);
+  return uploadStoryMedia(file, mimeType, onProgress);
 }
 
 export async function markMomentStoryViewed(storyId: string): Promise<void> {

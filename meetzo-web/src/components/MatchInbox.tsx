@@ -284,7 +284,6 @@ export default function MatchInbox({
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-primary-muted md:text-[11px]">{t("subtitle")}</p>
           </div>
 
           {visibleMatches.length > 0 && (
@@ -304,30 +303,13 @@ export default function MatchInbox({
         </div>
 
         {isFreePlan && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-500/20 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-primary/5 p-3.5 shadow-xs sm:p-4 md:flex-col md:items-stretch md:p-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 to-amber-600 text-white shadow-md shadow-amber-500/20">
-                <Crown size={20} />
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h4 className="text-xs font-bold text-primary">{t("monthlyFreeTitle")}</h4>
-                  <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
-                    {t("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) })}
-                  </span>
-                </div>
-                <p className="mt-0.5 truncate text-[11px] text-primary-muted md:whitespace-normal">
-                  {monthlyMatchesUsed >= 3
-                    ? t("monthlyLimitReached")
-                    : t("monthlyRemaining", { count: Math.max(0, 3 - monthlyMatchesUsed) })}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => router.push("/premium")}
-              className="shrink-0 self-center rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-xs transition-all hover:from-amber-600 hover:to-amber-700 active:scale-95 md:self-end"
-            >
+          <div className="mb-3 flex min-h-10 items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 text-xs text-amber-950">
+            <span className="flex min-w-0 items-center gap-2">
+              <Crown size={15} className="shrink-0 text-amber-700" />
+              <span className="truncate" title={t("monthlyFreeTitle")}>{t("monthlyFreeTitle")}</span>
+              <span className="shrink-0 font-bold">{t("monthlyBadge", { used: String(Math.min(monthlyMatchesUsed, 3)) })}</span>
+            </span>
+            <button type="button" onClick={() => router.push("/premium")} className="min-h-10 shrink-0 rounded-lg px-1 font-bold text-amber-900 hover:underline">
               {t("upgrade")}
             </button>
           </div>
@@ -360,14 +342,14 @@ export default function MatchInbox({
               <button
                 type="button"
                 onClick={() => setCategory("all")}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${category === "all" ? "bg-primary text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"}`}
+                className={`shrink-0 min-h-9 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "all" ? "bg-rose-700 text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"}`}
               >
                 {t("allMatches", { count: visibleMatches.length })}
               </button>
               <button
                 type="button"
                 onClick={() => setCategory("unread")}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${category === "unread" ? "bg-rose-500 text-white shadow-xs" : "bg-rose-50 text-rose-600 hover:bg-rose-100"}`}
+                className={`flex shrink-0 items-center gap-1.5 min-h-9 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "unread" ? "bg-rose-500 text-white shadow-xs" : "bg-rose-50 text-rose-600 hover:bg-rose-100"}`}
               >
                 <span>{t("unread")}</span>
                 {unreadMatchesTotal > 0 && (
@@ -379,7 +361,7 @@ export default function MatchInbox({
               <button
                 type="button"
                 onClick={() => setCategory("online")}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${category === "online" ? "bg-emerald-600 text-white shadow-xs" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
+                className={`flex shrink-0 items-center gap-1.5 min-h-9 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "online" ? "bg-emerald-600 text-white shadow-xs" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"}`}
               >
                 <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
                 <span>{t("onlineNow")}</span>
@@ -392,7 +374,7 @@ export default function MatchInbox({
               <button
                 type="button"
                 onClick={() => setCategory("new")}
-                className={`flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${category === "new" ? "bg-primary text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"}`}
+                className={`flex shrink-0 items-center gap-1 min-h-9 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-all ${category === "new" ? "bg-rose-700 text-white shadow-xs" : "bg-primary/5 text-primary-muted hover:bg-primary/10 hover:text-primary"}`}
               >
                 <Sparkles size={11} className={category === "new" ? "text-amber-300" : "text-amber-500"} />
                 <span>{t("newMatchesCount", { count: newMatchesTotal })}</span>
