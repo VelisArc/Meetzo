@@ -4,6 +4,13 @@ import Database from "better-sqlite3";
 import { config } from "./config.js";
 import { seedPlatformFeatureFlags } from "./platformFeatureFlags.js";
 
+function addColumnIfMissing(db: Database.Database, table: string, column: string, definition: string): void {
+  const cols = db.pragma(`table_info("${table}")`) as Array<{ name: string }>;
+  if (cols.length > 0 && !cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE "${table}" ADD COLUMN "${column}" ${definition};`);
+  }
+}
+
 export interface MigrationSummary {
   applied: string[];
   skipped: string[];
@@ -92,15 +99,9 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
             // tables; add the indexed columns before those expansion files
             // execute CREATE INDEX IF NOT EXISTS against them.
             if (file === "0107_advanced_ecosystem.sql") {
-              const cols = db.pragma("table_info(feature_flags)") as Array<{ name: string }>;
-              if (cols.length > 0 && !cols.some((c) => c.name === "enabled")) {
-                db.exec("ALTER TABLE feature_flags ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;");
-              }
+              addColumnIfMissing(db, "feature_flags", "enabled", "INTEGER NOT NULL DEFAULT 1");
             } else if (file === "0108_social_proof.sql") {
-              const cols = db.pragma("table_info(trust_scores)") as Array<{ name: string }>;
-              if (cols.length > 0 && !cols.some((c) => c.name === "overall_score")) {
-                db.exec("ALTER TABLE trust_scores ADD COLUMN overall_score INTEGER NOT NULL DEFAULT 0;");
-              }
+              addColumnIfMissing(db, "trust_scores", "overall_score", "INTEGER NOT NULL DEFAULT 0");
             }
             db.exec(sql);
           }
