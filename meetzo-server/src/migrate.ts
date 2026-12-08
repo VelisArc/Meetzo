@@ -87,6 +87,21 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
           } else if (file === "0084_platform_feature_flag_seed_repair.sql") {
             seedPlatformFeatureFlags(db);
           } else {
+            // Production databases from earlier schema generations may already
+            // hold legacy feature_flags (is_active) or trust_scores (score)
+            // tables; add the indexed columns before those expansion files
+            // execute CREATE INDEX IF NOT EXISTS against them.
+            if (file === "0107_advanced_ecosystem.sql") {
+              const cols = db.pragma("table_info(feature_flags)") as Array<{ name: string }>;
+              if (cols.length > 0 && !cols.some((c) => c.name === "enabled")) {
+                db.exec("ALTER TABLE feature_flags ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1;");
+              }
+            } else if (file === "0108_social_proof.sql") {
+              const cols = db.pragma("table_info(trust_scores)") as Array<{ name: string }>;
+              if (cols.length > 0 && !cols.some((c) => c.name === "overall_score")) {
+                db.exec("ALTER TABLE trust_scores ADD COLUMN overall_score INTEGER NOT NULL DEFAULT 0;");
+              }
+            }
             db.exec(sql);
           }
           // Preserve platform assignments written by releases that shared
