@@ -113,8 +113,17 @@ export async function getAdminRole(uid: string): Promise<AdminRole | null> {
   // Check owner UIDS
   const owners = new Set((process.env.ADMIN_UIDS || "").split(",").map((s) => s.trim()).filter(Boolean));
   if (owners.has(uid)) return "owner";
-  
+
   return null;
+}
+
+/**
+ * Boolean convenience wrapper for the admin-role check. Several platform
+ * modules used to treat a rate-limit result as "is admin"; this is the real
+ * check they should call.
+ */
+export async function isAdminUser(uid: string): Promise<boolean> {
+  return (await getAdminRole(uid)) !== null;
 }
 
 /**

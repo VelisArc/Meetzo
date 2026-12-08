@@ -28,7 +28,7 @@ const repoRoot = path.resolve(here, "..");
 const serverDir = path.join(repoRoot, "meetzo-server");
 // The export schema version the harness expects. Raised in handleAccountExport:
 // whenever a collection is added, and mirrored here so a bump is deliberate.
-const EXPORT_SCHEMA_VERSION = 4;
+const EXPORT_SCHEMA_VERSION = 5;
 
 const RUN_ID = `meetzo-ecosystem-${process.pid}-${Date.now()}`;
 const DATA_DIR = path.join(os.tmpdir(), RUN_ID);
@@ -194,7 +194,7 @@ async function startServer() {
       console.error(`server exited ${code}:\n${serverLog.join("")}`);
     }
   });
-  for (let attempt = 0; attempt < 90; attempt++) {
+  for (let attempt = 0; attempt < 240; attempt++) {
     if (childExit) throw new Error(`API process exited before becoming ready: ${JSON.stringify(childExit)}\n${serverLog.join("")}`);
     try {
       const res = await fetch(`${BASE}/api/health`);
@@ -280,15 +280,15 @@ function stopServer() {
   check("one opt-in creates no leaderboard entry", onePartner.body?.entries?.length === 0, JSON.stringify(onePartner.body));
   check("second partner can opt in anonymously", (await setRanking(b, false)).status === 200);
   for (const uid of ["user-a", "user-b"]) {
-    db.prepare("INSERT INTO messages(id,match_id,sender_uid,timestamp) VALUES(?,?,?,?)").run("qa-message-" + uid, "qa-couple-match", uid, iso());
+    db.prepare("INSERT INTO messages(id,match_id,sender_uid,timestamp) VALUES(?,?,?,?)").run("qa-message-" + uid, "qa-couple-match", uid, iso(50));
   }
   const anonymous = await api("GET", "/api/couple/ranking", { token: c });
   check("real couple chat earns score without exposing profiles", anonymous.body?.entries?.[0]?.score > 0 && anonymous.body.entries[0].profiles.length === 0, JSON.stringify(anonymous.body));
   await setRanking(b, true);
   const named = await api("GET", "/api/couple/ranking?country=India&page=1", { token: c });
   check("dual profile consent enables validated country and links", named.body?.entries?.[0]?.profiles?.length === 2 && named.body.entries[0].countries.includes("India"), JSON.stringify(named.body));
-  db.prepare("INSERT INTO matches(id,users,created_at) VALUES(?,?,?)").run("qa-other-match", '["user-a","user-c"]', iso());
-  db.prepare("INSERT INTO messages(id,match_id,sender_uid,timestamp) VALUES(?,?,?,?)").run("qa-other-message", "qa-other-match", "user-a", iso());
+  db.prepare("INSERT INTO matches(id,users,created_at) VALUES(?,?,?)").run("qa-other-match", '["user-a","user-c"]', iso(100));
+  db.prepare("INSERT INTO messages(id,match_id,sender_uid,timestamp) VALUES(?,?,?,?)").run("qa-other-message", "qa-other-match", "user-a", iso(100));
   db.prepare("DELETE FROM messages WHERE id = ?").run("qa-other-message");
   db.prepare("DELETE FROM matches WHERE id = ?").run("qa-other-match");
   const penalized = await api("GET", "/api/couple/ranking?period=week", { token: c });

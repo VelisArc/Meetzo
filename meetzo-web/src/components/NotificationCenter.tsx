@@ -16,7 +16,7 @@ const CATEGORIES = ["social", "match", "message", "event", "meetup", "safety", "
 type Category = (typeof CATEGORIES)[number];
 type Notification = { id: string; category: Category; kind: string; title: string; body: string; url: string; readAt: string | null; createdAt: string; priority: number };
 type Channel = "inApp" | "push" | "email";
-type Preferences = { inApp: Record<Category, boolean>; push: Record<Category, boolean>; email: Record<Category, boolean>; digestFrequency: "off" | "daily" | "weekly"; digestHour: number };
+type Preferences = { inApp: Record<Category, boolean>; push: Record<Category, boolean>; email: Record<Category, boolean>; digestFrequency: "off" | "daily" | "weekly"; digestHour: number; digestTimezone: string; updatedAt: string | null };
 type ListResponse = { items?: Notification[]; nextCursor?: string | null; unreadCount?: number };
 
 const DEFAULT_ENABLED = Object.fromEntries(CATEGORIES.map((category) => [category, true])) as Record<Category, boolean>;
@@ -27,7 +27,14 @@ const DEFAULT_PREFERENCES: Preferences = {
   email: { ...DEFAULT_DISABLED },
   digestFrequency: "off",
   digestHour: 9,
+  digestTimezone: "UTC",
+  updatedAt: null,
 };
+const FALLBACK_TIME_ZONES = [
+  "UTC", "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Asia/Shanghai",
+  "Australia/Sydney", "Europe/London", "Europe/Paris", "Europe/Istanbul", "Africa/Johannesburg",
+  "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Sao_Paulo",
+];
 const LOCKED_CATEGORIES = new Set<Category>(["safety", "billing"]);
 const CATEGORY_ICONS: Record<Category, LucideIcon> = {
   social: Heart, match: Sparkles, message: MessageCircle, event: CalendarDays, meetup: MapPin,
@@ -55,6 +62,9 @@ export default function NotificationCenter() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
+  const [digestHourDraft, setDigestHourDraft] = useState(DEFAULT_PREFERENCES.digestHour);
+  const [digestTimezoneDraft, setDigestTimezoneDraft] = useState(DEFAULT_PREFERENCES.digestTimezone);
+  const [timeZoneOptions, setTimeZoneOptions] = useState<string[]>(FALLBACK_TIME_ZONES);
   const [initialLoading, setInitialLoading] = useState(true);
   const [preferencesLoading, setPreferencesLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -66,6 +76,16 @@ export default function NotificationCenter() {
   const [notice, setNotice] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const listRequestId = useRef(0);
+
+  useEffect(() => {
+    try {
+      const intl = Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] };
+      const zones = intl.supportedValuesOf?.("timeZone");
+      if (zones?.length) setTimeZoneOptions(zones);
+    } catch {
+      setTimeZoneOptions(FALLBACK_TIME_ZONES);
+    }
+  }, []);
 
   const categoryName = useCallback((value: Category) => value.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()), []);
   const channelName = useCallback((value: Channel) => value === "inApp" ? t("channelInApp") : value === "push" ? t("channelPush") : t("channelEmail"), [t]);
@@ -122,7 +142,11 @@ export default function NotificationCenter() {
       const response = await apiFetch("/api/notifications/preferences");
       if (!response.ok) throw new Error("preferences_failed");
       const data = await response.json() as Partial<Preferences>;
-      setPreferences(normalizePreferences(data));
+      const normalized = normalizePreferences(data);
+      if (!data.updatedAt) normalized.digestTimezone = getLocalTimeZone();
+      setPreferences(normalized);
+      setDigestHourDraft(normalized.digestHour);
+      setDigestTimezoneDraft(normalized.digestTimezone);
     } catch {
       setPreferencesError(t("loadFailed"));
     } finally {
@@ -347,13 +371,40 @@ export default function NotificationCenter() {
     setNotice("");
     setPreferencesError("");
     try {
-      const response = await apiFetch("/api/notifications/preferences", { method: "PUT", body: JSON.stringify({ digestFrequency: value }) });
+      const response = await apiFetch("/api/notifications/preferences", { method: "PUT", body: JSON.stringify({ digestFrequency: value, digestHour: digestHourDraft, digestTimezone: digestTimezoneDraft }) });
       const data = await response.json().catch(() => ({})) as Partial<Preferences> & { error?: string };
       if (!response.ok) throw new Error(data.error || "preferences_failed");
-      setPreferences(normalizePreferences(data));
+      const normalized = normalizePreferences(data);
+      setPreferences(normalized);
+      setDigestHourDraft(normalized.digestHour);
+      setDigestTimezoneDraft(normalized.digestTimezone);
       setNotice(t("updated"));
     } catch {
       setPreferencesError(t("actionFailed"));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function saveDigestSchedule() {
+    if (busy) return;
+    setBusy("digest_schedule");
+    setPreferencesError("");
+    setNotice("");
+    try {
+      const response = await apiFetch("/api/notifications/preferences", {
+        method: "PUT",
+        body: JSON.stringify({ digestHour: digestHourDraft, digestTimezone: digestTimezoneDraft.trim() }),
+      });
+      const data = await response.json().catch(() => ({})) as Partial<Preferences> & { error?: string };
+      if (!response.ok) throw new Error(data.error || "preferences_failed");
+      const normalized = normalizePreferences(data);
+      setPreferences(normalized);
+      setDigestHourDraft(normalized.digestHour);
+      setDigestTimezoneDraft(normalized.digestTimezone);
+      setNotice(t("updated"));
+    } catch (error) {
+      setPreferencesError(error instanceof Error && error.message.includes("time zone") ? t("digestTimezoneInvalid") : t("actionFailed"));
     } finally {
       setBusy("");
     }
@@ -583,6 +634,21 @@ export default function NotificationCenter() {
                 </select>
                 {busy === "digest" && <Loader2 size={15} className="animate-spin text-[#9a7b2e]" aria-label={tc("loading")} />}
               </div>
+              <div className="grid gap-3 border-t border-[#eeece7] px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end sm:px-5">
+                <label htmlFor="notification-digest-hour" className="text-xs font-medium text-[#494641]">
+                  {t("digestHour")}
+                  <input id="notification-digest-hour" type="time" step={3600} value={`${String(digestHourDraft).padStart(2, "0")}:00`} disabled={Boolean(busy)} onChange={(event) => setDigestHourDraft(Number(event.target.value.slice(0, 2)))} className="mt-1 min-h-9 w-full border border-[#dedad1] bg-white px-2.5 text-sm text-[#262421] outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
+                </label>
+                <label htmlFor="notification-digest-timezone" className="text-xs font-medium text-[#494641]">
+                  {t("digestTimeZone")}
+                  <input id="notification-digest-timezone" aria-describedby="notification-digest-timezone-hint" type="text" list="notification-time-zones" value={digestTimezoneDraft} disabled={Boolean(busy)} onChange={(event) => setDigestTimezoneDraft(event.target.value)} className="mt-1 min-h-9 w-full border border-[#dedad1] bg-white px-2.5 text-sm text-[#262421] outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25]" />
+                  <datalist id="notification-time-zones">{Array.from(new Set([...FALLBACK_TIME_ZONES, ...timeZoneOptions, digestTimezoneDraft].filter(Boolean))).map((zone) => <option key={zone} value={zone} />)}</datalist>
+                </label>
+                <button type="button" disabled={Boolean(busy) || (digestHourDraft === preferences.digestHour && digestTimezoneDraft.trim() === preferences.digestTimezone)} onClick={() => void saveDigestSchedule()} className="inline-flex min-h-9 items-center justify-center gap-2 border border-[#dedad1] px-3 text-sm font-semibold text-[#6f571b] transition-colors hover:bg-[#f5f0e2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a27c25] disabled:cursor-not-allowed disabled:opacity-40">
+                  {busy === "digest_schedule" && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{t("saveDigestSchedule")}
+                </button>
+                <p id="notification-digest-timezone-hint" className="text-[11px] leading-4 text-[#77716a] sm:col-span-3">{t("digestTimezoneHint")}</p>
+              </div>
             </>
           )}
         </section>
@@ -601,7 +667,17 @@ function normalizePreferences(value: Partial<Preferences>): Preferences {
     email: { ...DEFAULT_PREFERENCES.email, ...(value.email || {}) },
     digestFrequency: value.digestFrequency === "daily" || value.digestFrequency === "weekly" ? value.digestFrequency : "off",
     digestHour,
+    digestTimezone: typeof value.digestTimezone === "string" && value.digestTimezone.trim() ? value.digestTimezone.trim() : "UTC",
+    updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : null,
   };
+}
+
+function getLocalTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
 }
 
 function safeInternalHref(value: string): string | null {

@@ -276,6 +276,11 @@ class ChatSocket {
       return;
     }
 
+    if (event === "subscribed" || event === "unsubscribed" || event === "room_joined" || event === "room_history") {
+      this.emitLocal(event, payload);
+      return;
+    }
+
     this.emitLocal(event, payload);
   }
 

@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         // "/admin" rule does not cover the locale-prefixed variants.
         "/*/admin",
         "/*/chat",
+        "/*/group-chats",
         "/*/moments",
         "/*/matches",
         "/*/profile",
@@ -27,6 +28,10 @@ export default function robots(): MetadataRoute.Robots {
         "/*/purchases",
         "/*/events",
         "/*/integrations",
+        // These pages contain account management or signed-in ecosystem tools.
+        "/*/api-gateway",
+        "/*/ecosystem",
+        "/*/search",
         "/*/couple",
         "/*/saved",
         // Signed-in surface: prompt answers, private albums and Spotlight. The

@@ -1,350 +1,182 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  
   AlertCircle,
-  BarChart3,
-  CheckCircle,
+  CheckCircle2,
+  Clock3,
   Image as ImageIcon,
+  RefreshCw,
+  ShieldAlert,
   Video,
-  Download as DownloadIcon,
-  Settings,
 } from "lucide-react";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
-import {
-  Btn,
-  Chip,
-  Panel,
-  Segmented,
-  SkeletonPage,
-  StatTile,
-  fmtBytes,
-} from "@/components/admin/ui";
+import { Chip, Panel, SkeletonPage, StatTile, fmtNum } from "@/components/admin/ui";
+import { apiFetch } from "@/lib/database";
 
-// Media Processing Pipeline - NEW MODULE
-// Handles image optimization, video processing, and media analytics
-
-interface MediaAsset {
-  id: string;
-  type: "image" | "video";
-  url: string;
-  size: number;
-  width?: number;
-  height?: number;
-  duration?: number;
-  uploadedAt: string;
-  processed: boolean;
-  optimized: boolean;
-  status: "pending" | "processing" | "completed" | "failed";
-  uid: string;
-  matchId?: string;
-  postType?: "profile" | "message" | "community_post";
+interface MediaInventory {
+  generatedAt: string;
+  profiles: {
+    total: number;
+    withPhotos: number;
+    photoReferences: number;
+    malformedPhotoRecords: number;
+  };
+  stories: {
+    total: number;
+    images: number;
+    videos: number;
+    active: number;
+    expired: number;
+    hidden: number;
+  };
+  videoProfiles: {
+    total: number;
+    pending: number;
+    processing: number;
+    approved: number;
+    rejected: number;
+  };
 }
 
-interface MediaAnalytics {
-  totalAssets: number;
-  totalSize: number;
-  images: number;
-  videos: number;
-  processedCount: number;
-  failedCount: number;
-  storageSaved: number;
-}
-
-function MediaAssetCard({ asset, onProcess }: { asset: MediaAsset; onProcess: (id: string) => void }) {
+function CountRow({
+  label,
+  value,
+  tone = "neutral",
+}: {
+  label: string;
+  value: number;
+  tone?: "neutral" | "ok" | "warn" | "danger";
+}) {
   return (
-    <Panel className="p-4">
-      <div className="flex items-start justify-between">
-        <div className="flex items-start gap-3">
-          {asset.type === "image" ? (
-            <ImageIcon className="h-5 w-5 text-green-500" />
-          ) : (
-            <Video className="h-5 w-5 text-blue-500" />
-          )}
-          <div className="flex-1">
-            <h3 className="font-medium text-gray-900">{asset.id.slice(0, 8)}...</h3>
-            <div className="text-xs text-gray-500">
-              {fmtBytes(asset.size)} • Uploaded: {new Date(asset.uploadedAt).toLocaleString()}
-            </div>
-            <div className="flex items-center gap-2 mt-2">
-              <Chip tone={asset.status === "completed" ? "ok" : asset.status === "failed" ? "danger" : "neutral"}>
-                {asset.status}
-              </Chip>
-              {asset.width && asset.height && (
-                <span className="text-xs text-gray-500">{asset.width}x{asset.height}</span>
-              )}
-            </div>
-          </div>
-        </div>
-        <Btn 
-          variant="ghost" 
-          size="sm"
-          onClick={() => onProcess(asset.id)}
-          disabled={asset.status === "processing"}
-        >
-          <Settings className="h-4 w-4" />
-        </Btn>
-      </div>
-    </Panel>
+    <div className="flex min-h-11 items-center justify-between gap-4 border-b border-[#e5e5e5] py-2.5 last:border-0">
+      <span className="text-sm text-[#333333]">{label}</span>
+      <Chip tone={tone}>{fmtNum(value)}</Chip>
+    </div>
   );
 }
 
 export default function MediaProcessingPage() {
-  const [data, setData] = useState<MediaAnalytics | null>(null);
-  const [assets, setAssets] = useState<MediaAsset[]>([]);
+  const [data, setData] = useState<MediaInventory | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"overview" | "assets" | "jobs">("overview");
-  const [filter, setFilter] = useState<"all" | "pending" | "processed" | "failed">("all");
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
+    setRefreshing(true);
+    setError("");
     try {
-      // Simulated data for illustration
-      const mockAnalytics: MediaAnalytics = {
-        totalAssets: 56789,
-        totalSize: 12.5, // GB
-        images: 48923,
-        videos: 7867,
-        processedCount: 45234,
-        failedCount: 123,
-        storageSaved: 8.7, // GB saved through optimization
-      };
-
-      const mockAssets: MediaAsset[] = [
-        {
-          id: "asset_001",
-          type: "image",
-          url: "https://via.placeholder.com/300x400",
-          size: 245760,
-          width: 300,
-          height: 400,
-          uploadedAt: new Date(Date.now() - 3600000).toISOString(),
-          processed: false,
-          optimized: false,
-          status: "pending",
-          uid: "uid_123",
-        },
-        {
-          id: "asset_002",
-          type: "video",
-          url: "https://via.placeholder.com/480x640",
-          size: 5242880,
-          width: 480,
-          height: 640,
-          duration: 15,
-          uploadedAt: new Date(Date.now() - 7200000).toISOString(),
-          processed: true,
-          optimized: true,
-          status: "completed",
-          uid: "uid_456",
-        },
-        {
-          id: "asset_003",
-          type: "image",
-          url: "https://via.placeholder.com/600x800",
-          size: 491520,
-          width: 600,
-          height: 800,
-          uploadedAt: new Date(Date.now() - 86400000).toISOString(),
-          processed: false,
-          optimized: false,
-          status: "pending",
-          uid: "uid_789",
-        },
-      ];
-
-      setData(mockAnalytics);
-      setAssets(mockAssets);
-    } catch (error) {
-      console.error("Failed to fetch media data:", error);
+      const response = await apiFetch("/api/admin/analytics/media-inventory", {
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({})) as MediaInventory & { error?: string };
+      if (!response.ok) throw new Error(result.error || "Unable to load media inventory");
+      setData(result);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load media inventory");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchData();
+    void fetchData();
   }, [fetchData]);
   useAdminRefreshSignal(fetchData);
 
-  const filteredAssets = useMemo(() => {
-    if (filter === "all") return assets;
-    if (filter === "processed") return assets.filter((asset) => asset.status === "completed");
-    if (filter === "pending") return assets.filter((asset) => asset.status === "pending" || asset.status === "processing");
-    return assets.filter((asset) => asset.status === "failed");
-  }, [assets, filter]);
-
-  const handleProcessAsset = (id: string) => {
-    // In a real implementation, this would trigger processing
-    console.log("Processing asset:", id);
-  };
-
-  if (loading) {
-    return <SkeletonPage />;
-  }
+  if (loading && !data) return <SkeletonPage />;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center">
-            <ImageIcon className="h-6 w-6 mr-2 text-green-500" />
-            Media Processing Pipeline
+          <h1 className="flex items-center gap-2 text-2xl font-semibold text-black">
+            <ImageIcon className="h-6 w-6 text-emerald-700" />
+            Media inventory
           </h1>
-          <p className="text-gray-500">Optimize and manage all platform media assets</p>
+          <p className="mt-1 text-sm text-[#555555]">
+            Live counts from persisted profile photos, stories, and video profiles.
+          </p>
+          {data && (
+            <p className="mt-1 font-mono text-[10px] text-[#666666]">
+              Updated {new Date(data.generatedAt).toLocaleString()}
+            </p>
+          )}
         </div>
-      </div>
+        <button
+          type="button"
+          onClick={() => void fetchData()}
+          disabled={refreshing}
+          aria-label="Refresh media inventory"
+          className="inline-flex min-h-10 items-center gap-2 border border-[#888888] bg-white px-3 text-sm font-medium text-black hover:bg-[#f3f3f3] disabled:cursor-wait disabled:opacity-60"
+        >
+          <RefreshCw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+          Refresh
+        </button>
+      </header>
 
-      {/* Tabs */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex gap-4">
-          <button
-            onClick={() => setActiveTab("overview")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "overview"
-                ? "border-green-500 text-green-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <BarChart3 className="h-4 w-4 mr-2 inline" />
-            Overview
-          </button>
-          <button
-            onClick={() => setActiveTab("assets")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "assets"
-                ? "border-green-500 text-green-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <ImageIcon className="h-4 w-4 mr-2 inline" />
-            Assets
-          </button>
-          <button
-            onClick={() => setActiveTab("jobs")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "jobs"
-                ? "border-green-500 text-green-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <Settings className="h-4 w-4 mr-2 inline" />
-            Processing Jobs
-          </button>
-        </nav>
-      </div>
-
-      {/* Content */}
-      {activeTab === "overview" && data && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-            <StatTile
-              title="Total Assets"
-              value={data.totalAssets.toString()}
-              icon={ImageIcon}
-            />
-            <StatTile
-              title="Images"
-              value={data.images.toString()}
-              icon={ImageIcon}
-            />
-            <StatTile
-              title="Videos"
-              value={data.videos.toString()}
-              icon={Video}
-            />
-            <StatTile
-              title="Processed"
-              value={data.processedCount.toString()}
-              icon={CheckCircle}
-            />
-            <StatTile
-              title="Failed"
-              value={data.failedCount.toString()}
-              icon={AlertCircle}
-            />
-            <StatTile
-              title="Space Saved"
-              value={fmtBytes(data.storageSaved)}
-              icon={DownloadIcon}
-            />
-          </div>
-
-          <Panel className="p-4">
-            <h3 className="text-lg font-semibold mb-4">Processing Pipeline</h3>
-            <div className="grid md:grid-cols-2 gap-4">
-              <div>
-                <h4 className="font-medium mb-2">Automated Processing</h4>
-                <ul className="text-sm text-gray-600 space-y-1">
-                  <li>• Auto-compress images to WebP format (avg 40% size reduction)</li>
-                  <li>• Generate multiple thumbnail sizes for quick loading</li>
-                  <li>• Transcode videos to adaptive bitrate streaming</li>
-                  <li>• Apply watermarks to protect user content</li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-medium mb-2">Storage Optimization</h4>
-                <ul className="text-sm text-gray-600 space-y-1">
-                  <li>• Saved {fmtBytes(data.storageSaved)} through compression</li>
-                  <li>• CDN integration for global distribution</li>
-                  <li>• Automatic cleanup of expired content</li>
-                  <li>• Backup and archive for important media</li>
-                </ul>
-              </div>
-            </div>
-          </Panel>
+      {error && (
+        <div role="alert" className="flex items-start gap-2 border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
-      {activeTab === "assets" && (
-        <div className="space-y-4">
-          <div className="flex gap-2 mb-4">
-            <Segmented
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { id: "all", label: "All" },
-                { id: "pending", label: "Pending" },
-                { id: "processed", label: "Completed" },
-                { id: "failed", label: "Failed" },
-              ]}
-            />
-            <Btn>Add Filter</Btn>
+      {!data ? (
+        <Panel title="Inventory unavailable" icon={AlertCircle}>
+          <p className="text-sm text-[#555555]">Refresh the report to try again.</p>
+        </Panel>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatTile title="Profile photo references" value={fmtNum(data.profiles.photoReferences)} icon={ImageIcon} />
+            <StatTile title="Stored stories" value={fmtNum(data.stories.total)} icon={Clock3} />
+            <StatTile title="Video profiles" value={fmtNum(data.videoProfiles.total)} icon={Video} />
+            <StatTile title="Pending video review" value={fmtNum(data.videoProfiles.pending)} icon={ShieldAlert} />
           </div>
-          
-          <div className="grid gap-4">
-            {filteredAssets.map((asset) => (
-              <MediaAssetCard 
-                key={asset.id} 
-                asset={asset} 
-                onProcess={handleProcessAsset}
+
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Panel title="Profile photo records" icon={ImageIcon} hint="Aggregated from profile photo arrays">
+              <CountRow label="Profiles" value={data.profiles.total} />
+              <CountRow label="Profiles with photos" value={data.profiles.withPhotos} />
+              <CountRow label="Photo references" value={data.profiles.photoReferences} />
+              <CountRow
+                label="Malformed photo records"
+                value={data.profiles.malformedPhotoRecords}
+                tone={data.profiles.malformedPhotoRecords > 0 ? "danger" : "ok"}
               />
-            ))}
-            {filteredAssets.length === 0 && (
-              <Panel className="p-6 text-center">
-                <ImageIcon className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-                <h3 className="font-medium mb-2">No Assets Found</h3>
-                <p className="text-gray-500">
-                  {filter === "all" ? "No media assets in the system" : `No ${filter} assets found`}
-                </p>
-              </Panel>
-            )}
-          </div>
-        </div>
-      )}
+            </Panel>
 
-      {activeTab === "jobs" && (
-        <div className="space-y-4">
-          <Panel className="p-4">
-            <h3 className="text-lg font-semibold mb-4">Processing Queue</h3>
-            <div className="text-center py-8">
-              <Settings className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-              <p className="text-gray-500">Processing jobs are executed in the background</p>
-            </div>
+            <Panel title="Story media" icon={Clock3} hint="Deleted stories are excluded">
+              <CountRow label="Image stories" value={data.stories.images} />
+              <CountRow label="Video stories" value={data.stories.videos} />
+              <CountRow label="Currently active" value={data.stories.active} tone="ok" />
+              <CountRow label="Expired" value={data.stories.expired} />
+              <CountRow label="Hidden" value={data.stories.hidden} />
+            </Panel>
+
+            <Panel title="Video profile review" icon={Video} hint="Current moderation state">
+              <CountRow label="Pending" value={data.videoProfiles.pending} tone={data.videoProfiles.pending > 0 ? "warn" : "neutral"} />
+              <CountRow label="Processing" value={data.videoProfiles.processing} />
+              <CountRow label="Approved" value={data.videoProfiles.approved} tone="ok" />
+              <CountRow label="Rejected" value={data.videoProfiles.rejected} />
+              <CountRow label="Total video profiles" value={data.videoProfiles.total} />
+            </Panel>
+          </div>
+
+          <Panel
+            title="Record quality"
+            icon={data.profiles.malformedPhotoRecords > 0 ? AlertCircle : CheckCircle2}
+            hint="No member identifiers or media URLs are returned by this report"
+          >
+            <p className="text-sm text-[#333333]">
+              {data.profiles.malformedPhotoRecords > 0
+                ? fmtNum(data.profiles.malformedPhotoRecords) + " profile photo records need data cleanup."
+                : "Profile photo records are valid JSON arrays."}
+            </p>
           </Panel>
-        </div>
+        </>
       )}
     </div>
   );

@@ -22,7 +22,7 @@ function walk(dir, files = []) {
 const ROOTS = process.argv.slice(2);
 if (ROOTS.length === 0) {
   console.log("usage: node tools/check-t-keys.cjs <project-root> [more roots ...]");
-  console.log("       node tools/check-t-keys.cjs meetzo-web meetzo-mobile");
+  console.log("       node tools/check-t-keys.cjs meetzo-web");
   process.exit(1);
 }
 

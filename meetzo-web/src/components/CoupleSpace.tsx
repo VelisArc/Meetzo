@@ -6,11 +6,12 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  ArrowRight, CalendarDays, Check, CheckCircle2, Clock, Copy, Flag,
+  Activity, ArrowRight, CalendarDays, Check, CheckCircle2, Clock, Copy, Flag,
   Heart, Link2, Loader2, Lock, Pause, Play, Plus, RefreshCw, Send,
   Settings, Sparkles, Target, Trash2, Trophy, X,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import CouplePulse from "@/components/CouplePulse";
 import ProfileImage from "@/components/ProfileImage";
 import { apiFetch } from "@/lib/database";
 import { getApiUrl } from "@/lib/api";
@@ -91,6 +92,7 @@ export default function CoupleSpace() {
   const tc = useTranslations("common");
   const ranking = useTranslations("coupleRanking");
   const chat = useTranslations("chat");
+  const pulse = useTranslations("couple.pulse");
   const [confirmation, setConfirmation] = useState<{
     title: string;
     label: string;
@@ -105,7 +107,7 @@ export default function CoupleSpace() {
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [timeline, setTimeline] = useState<Activity[]>([]);
-  const [tab, setTab] = useState<"home" | "memories" | "milestones" | "goals" | "timeline">("home");
+  const [tab, setTab] = useState<"home" | "pulse" | "memories" | "milestones" | "goals" | "timeline">("home");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const detailRequestId = useRef(0);
@@ -619,21 +621,22 @@ export default function CoupleSpace() {
                   </div>
                 </div>
 
-                <nav aria-label={t("title")} className="my-4 grid grid-cols-3 gap-1 rounded-[24px] border border-violet-100 bg-white p-2 shadow-sm sm:grid-cols-6">
+                <nav aria-label={t("title")} className="my-4 grid grid-cols-3 gap-1 rounded-[24px] border border-violet-100 bg-white p-2 shadow-sm sm:grid-cols-7">
                   {([
-                    ["home", Heart],
-                    ["memories", Sparkles],
-                    ["milestones", Flag],
-                    ["goals", Target],
-                    ["timeline", Clock],
-                  ] as const).map(([id, Icon]) => (
+                    ["home", Heart, t("home")],
+                    ["pulse", Activity, pulse("tabLabel")],
+                    ["memories", Sparkles, t("memories")],
+                    ["milestones", Flag, t("milestones")],
+                    ["goals", Target, t("goals")],
+                    ["timeline", Clock, t("timeline")],
+                  ] as const).map(([id, Icon, label]) => (
                     <button
                       key={id}
                       aria-pressed={tab === id}
                       onClick={() => { setTab(id); setSettingsOpen(false); setCalendarOpen(false); }}
                       className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center text-[11px] font-bold sm:text-xs ${tab === id ? "bg-[#5338a9] text-white" : "text-slate-700 hover:bg-violet-50"}`}
                     >
-                      <Icon size={17} aria-hidden="true" /> {t(id)}
+                      <Icon size={17} aria-hidden="true" /> {label}
                     </button>
                   ))}
                   <Link href="/couple/rankings" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[11px] font-bold text-violet-950 hover:bg-violet-50 sm:text-xs"><Trophy size={17} />{ranking("shortTitle")}</Link>
@@ -739,7 +742,15 @@ export default function CoupleSpace() {
                   </div>
                 )}
 
-                {tab !== "home" && <h2 className="mt-5 text-xl font-black tracking-tight text-[#211732]">{t(tab)}</h2>}
+                {tab !== "home" && tab !== "pulse" && <h2 className="mt-5 text-xl font-black tracking-tight text-[#211732]">{t(tab)}</h2>}
+
+                {tab === "pulse" && (
+                  <CouplePulse
+                    key={selectedSpace.id}
+                    spaceId={selectedSpace.id}
+                    readOnly={selectedSpace.status !== "active" || detail?.readOnly === true}
+                  />
+                )}
 
                 {tab === "home" && detail && (
                   <div className="mt-3 space-y-3">

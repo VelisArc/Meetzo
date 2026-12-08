@@ -2,8 +2,9 @@
 // Real-time analytics, A/B testing framework, feature flags, experimentation, business intelligence
 
 import type { Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import crypto from "node:crypto";
-import { getDB, checkRateLimit, json, err, type AppVariables } from "./env.js";
+import { getDB, checkRateLimit, clientIp, json, err, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
 import { requireAdminAccess } from "./adminAccess.js";
 
@@ -25,43 +26,74 @@ async function requireAdminAuth(c: Ctx): Promise<{ uid: string; role: string } |
 export async function handleTrackEvent(c: Ctx): Promise<Response> {
   // This endpoint can be called without auth for anonymous events
   const auth = user(c);
-  const body = await c.req.json().catch(() => ({})) as {
-    eventName: string;
-    category: string;
-    properties?: Record<string, unknown>;
-    userProperties?: Record<string, unknown>;
-    sessionId?: string;
-  };
+  const body = await c.req.json().catch(() => null) as {
+    eventName?: unknown;
+    category?: unknown;
+    properties?: unknown;
+    userProperties?: unknown;
+    sessionId?: unknown;
+  } | null;
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) return err("A JSON object is required", 400);
   const { eventName, category, properties = {}, userProperties = {}, sessionId } = body;
 
-  if (!eventName || !category) return err("eventName and category required", 400);
+  if (typeof eventName !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,99}$/.test(eventName)) {
+    return err("eventName must be 1–100 safe characters", 400);
+  }
 
-  const validCategories = ['user', 'engagement', 'matching', 'chat', 'call', 'billing', 'retention', 'acquisition', 'safety', 'moderation', 'performance', 'feature', 'experiment', 'system'];
-  if (!validCategories.includes(category)) return err("Invalid category", 400);
+  const validCategories = new Set(['user', 'engagement', 'matching', 'chat', 'call', 'billing', 'retention', 'acquisition', 'safety', 'moderation', 'performance', 'feature', 'experiment', 'system']);
+  if (typeof category !== "string" || !validCategories.has(category)) return err("Invalid category", 400);
+
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!isRecord(properties) || !isRecord(userProperties)) {
+    return err("properties and userProperties must be JSON objects", 400);
+  }
+  const propertiesJson = JSON.stringify(properties);
+  const userPropertiesJson = JSON.stringify(userProperties);
+  if (Buffer.byteLength(propertiesJson, "utf8") + Buffer.byteLength(userPropertiesJson, "utf8") > 8 * 1024) {
+    return err("Analytics properties exceed the 8 KB limit", 413);
+  }
+  if (sessionId !== undefined && (typeof sessionId !== "string" || sessionId.length > 128)) {
+    return err("sessionId must be at most 128 characters", 400);
+  }
+
+  const db = getDB();
+  const identity = auth?.uid ? `user:${auth.uid}` : `ip:${clientIp(c)}`;
+  const rate = await checkRateLimit(db, `analytics:event:${identity}`, auth?.uid ? 6000 : 1200, 60 * 60_000);
+  if (!rate.allowed) return err("Analytics event rate limit exceeded", 429);
+
+  const headerValue = (name: string, maxLength = 128): string | null => {
+    const value = c.req.header(name)?.trim();
+    return value ? value.slice(0, maxLength) : null;
+  };
+  const requestedPlatform = headerValue("x-platform", 16) || "web";
+  const platform = new Set(["web", "ios", "android", "api", "telegram", "admin"]).has(requestedPlatform)
+    ? requestedPlatform
+    : "web";
 
   const id = crypto.randomUUID();
   const timestamp = nowIso();
   const receivedAt = new Date().toISOString();
 
-  await getDB().prepare(`
+  await db.prepare(`
     INSERT INTO analytics_events (id, event_name, category, uid, session_id, properties_json, user_properties_json, platform, app_version, os_version, device_type, country, city, referrer, utm_source, utm_medium, utm_campaign, utm_content, utm_term, timestamp, received_at, processing_time_ms)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).bind(
     id, eventName, category, auth?.uid || null, sessionId || null,
-    JSON.stringify(properties), JSON.stringify(userProperties),
-    c.req.header('x-platform') || 'web',
-    c.req.header('x-app-version') || null,
-    c.req.header('x-os-version') || null,
-    c.req.header('x-device-type') || null,
-    c.req.header('x-country') || null,
-    c.req.header('x-city') || null,
-    c.req.header('referer') || null,
-    c.req.query('utm_source') || null,
-    c.req.query('utm_medium') || null,
-    c.req.query('utm_campaign') || null,
-    c.req.query('utm_content') || null,
-    c.req.query('utm_term') || null,
+    propertiesJson, userPropertiesJson,
+    platform,
+    headerValue('x-app-version', 64),
+    headerValue('x-os-version', 64),
+    headerValue('x-device-type', 32),
+    headerValue('x-country', 8),
+    headerValue('x-city', 128),
+    headerValue('referer', 512),
+    (c.req.query('utm_source') || '').slice(0, 128) || null,
+    (c.req.query('utm_medium') || '').slice(0, 128) || null,
+    (c.req.query('utm_campaign') || '').slice(0, 128) || null,
+    (c.req.query('utm_content') || '').slice(0, 128) || null,
+    (c.req.query('utm_term') || '').slice(0, 128) || null,
     timestamp, receivedAt, Date.now() - new Date(timestamp).getTime()
   ).run();
 
@@ -77,8 +109,18 @@ export async function handleGetAnalyticsEvents(c: Ctx): Promise<Response> {
   const uid = c.req.query("uid");
   const startDate = c.req.query("start_date");
   const endDate = c.req.query("end_date");
-  const limit = parseInt(c.req.query("limit") || "100");
-  const offset = parseInt(c.req.query("offset") || "0");
+  const rawLimit = c.req.query("limit");
+  const rawOffset = c.req.query("offset");
+  const parsedLimit = rawLimit === undefined ? 100 : Number(rawLimit);
+  const parsedOffset = rawOffset === undefined ? 0 : Number(rawOffset);
+  if (!Number.isSafeInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 200) {
+    return err("limit must be an integer between 1 and 200", 400);
+  }
+  if (!Number.isSafeInteger(parsedOffset) || parsedOffset < 0 || parsedOffset > 1_000_000) {
+    return err("offset must be an integer between 0 and 1000000", 400);
+  }
+  const limit = parsedLimit;
+  const offset = parsedOffset;
 
   let sql = "SELECT * FROM analytics_events WHERE 1=1";
   const params: unknown[] = [];
@@ -94,7 +136,22 @@ export async function handleGetAnalyticsEvents(c: Ctx): Promise<Response> {
 
   const events = await getDB().prepare(sql).bind(...params).all<Record<string, unknown>>();
 
-  return json({ events: (events.results || []).map(e => ({ ...e, properties: JSON.parse(e.properties_json as string), userProperties: JSON.parse(e.user_properties_json as string) })) });
+  const parseObjectJson = (value: unknown): Record<string, unknown> => {
+    if (typeof value !== "string") return {};
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed as Record<string, unknown>
+        : {};
+    } catch {
+      return {};
+    }
+  };
+  return json({ events: (events.results || []).map(e => ({
+    ...e,
+    properties: parseObjectJson(e.properties_json),
+    userProperties: parseObjectJson(e.user_properties_json),
+  })) });
 }
 
 // ---------------------------------------------------------------------------
@@ -713,13 +770,200 @@ export async function handleEvaluateFeatureFlag(c: Ctx): Promise<Response> {
 // User Segments
 // ---------------------------------------------------------------------------
 
+interface SegmentFilterRule {
+  field: string;
+  operator: string;
+  value: unknown;
+}
+
+interface SegmentDefinitionInput {
+  logic?: string;
+  filters?: SegmentFilterRule[];
+}
+
+const SEGMENT_FILTER_SCHEMA = [
+  { field: "age", operators: ["gte", "lte", "between", "eq"], value: "25" },
+  { field: "city", operators: ["eq", "in"], value: "Mumbai" },
+  { field: "gender", operators: ["eq", "in"], value: "woman" },
+  { field: "verified", operators: ["eq"], value: "true" },
+  { field: "hasPhotos", operators: ["eq"], value: "true" },
+  { field: "premiumStatus", operators: ["eq", "in"], value: "active" },
+  { field: "planTier", operators: ["eq", "in"], value: "plus" },
+  { field: "activeWithinDays", operators: ["within_days"], value: "30" },
+];
+
+type CompiledSegmentQuery =
+  | { ok: true; sql: string; params: unknown[]; error?: undefined }
+  | { ok: false; error: string; sql?: undefined; params?: undefined };
+
+function validateAndCompileSegmentQuery(definition: unknown): CompiledSegmentQuery {
+  if (!definition || typeof definition !== "object" || Array.isArray(definition)) {
+    return { ok: false, error: "Segment definition object is required" };
+  }
+  const def = definition as SegmentDefinitionInput;
+  const logicRaw = typeof def.logic === "string" ? def.logic.trim().toLowerCase() : "and";
+  if (logicRaw !== "and" && logicRaw !== "or") {
+    return { ok: false, error: "definition.logic must be 'and' or 'or'" };
+  }
+  const filters = def.filters;
+  if (!Array.isArray(filters) || filters.length === 0 || filters.length > 20) {
+    return { ok: false, error: "definition.filters must contain between 1 and 20 rules" };
+  }
+
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+
+  for (const rule of filters) {
+    if (!rule || typeof rule !== "object") {
+      return { ok: false, error: "Invalid filter rule" };
+    }
+    const field = String(rule.field || "");
+    const op = String(rule.operator || "");
+    const val = rule.value;
+
+    if (field === "age") {
+      if (op === "between") {
+        if (!Array.isArray(val) || val.length !== 2) return { ok: false, error: "age between requires [min, max]" };
+        const min = Number(val[0]);
+        const max = Number(val[1]);
+        if (!Number.isFinite(min) || !Number.isFinite(max) || min < 18 || max > 120 || min > max) {
+          return { ok: false, error: "age between bounds must be 18..120 with min <= max" };
+        }
+        clauses.push("(age IS NOT NULL AND age BETWEEN ? AND ?)");
+        params.push(Math.trunc(min), Math.trunc(max));
+      } else if (op === "gte" || op === "lte" || op === "eq") {
+        const num = Number(val);
+        if (!Number.isFinite(num) || num < 18 || num > 120) {
+          return { ok: false, error: "age value must be between 18 and 120" };
+        }
+        const sqlOp = op === "gte" ? ">=" : op === "lte" ? "<=" : "=";
+        clauses.push(`(age IS NOT NULL AND age ${sqlOp} ?)`);
+        params.push(Math.trunc(num));
+      } else {
+        return { ok: false, error: `Unsupported operator '${op}' for age` };
+      }
+    } else if (field === "city" || field === "gender" || field === "premiumStatus" || field === "planTier") {
+      const col =
+        field === "city" ? "city"
+          : field === "gender" ? "gender"
+            : field === "premiumStatus" ? "premium_status"
+              : "plan_tier";
+      if (op === "eq") {
+        const s = typeof val === "string" ? val.trim().toLowerCase() : "";
+        if (!s || s.length > 80) return { ok: false, error: `${field} eq value is required` };
+        clauses.push(`LOWER(COALESCE(${col}, '')) = ?`);
+        params.push(s);
+      } else if (op === "in") {
+        const arr = (Array.isArray(val) ? val : typeof val === "string" ? val.split(",") : [])
+          .map((item) => String(item).trim().toLowerCase())
+          .filter((item) => item.length > 0 && item.length <= 80)
+          .slice(0, 50);
+        if (arr.length === 0) return { ok: false, error: `${field} in requires at least one value` };
+        clauses.push(`LOWER(COALESCE(${col}, '')) IN (${arr.map(() => "?").join(",")})`);
+        params.push(...arr);
+      } else {
+        return { ok: false, error: `Unsupported operator '${op}' for ${field}` };
+      }
+    } else if (field === "verified" && op === "eq") {
+      const flag = val === true || val === "true" || val === 1 || val === "1";
+      clauses.push(
+        flag
+          ? "LOWER(COALESCE(verified, '')) IN ('verified', 'true', '1')"
+          : "LOWER(COALESCE(verified, '')) NOT IN ('verified', 'true', '1')"
+      );
+    } else if (field === "hasPhotos" && op === "eq") {
+      const flag = val === true || val === "true" || val === 1 || val === "1";
+      clauses.push(
+        flag
+          ? "COALESCE(TRIM(photos), '[]') NOT IN ('', '[]', 'null')"
+          : "COALESCE(TRIM(photos), '[]') IN ('', '[]', 'null')"
+      );
+    } else if (field === "activeWithinDays" && op === "within_days") {
+      const days = Number(val);
+      if (!Number.isFinite(days) || days < 1 || days > 3650) {
+        return { ok: false, error: "activeWithinDays must be between 1 and 3650" };
+      }
+      clauses.push("datetime(COALESCE(last_active, updated_at, created_at)) >= datetime('now', ?)");
+      params.push(`-${Math.trunc(days)} days`);
+    } else {
+      return { ok: false, error: `Unsupported segment filter: ${field}.${op}` };
+    }
+  }
+
+  const joiner = logicRaw === "or" ? " OR " : " AND ";
+  const sql = `SELECT uid FROM profiles WHERE (${clauses.join(joiner)}) LIMIT 10000`;
+  return { ok: true, sql, params };
+}
+
+async function recomputeDynamicSegmentMembers(segmentId: string, definition: unknown): Promise<{ memberCount: number }> {
+  const compiled = validateAndCompileSegmentQuery(definition);
+  if (!compiled.ok || compiled.error !== undefined || !compiled.sql) {
+    await getDB()
+      .prepare("UPDATE user_segments SET refresh_status = 'error', last_refresh_error_code = ?, last_refresh_attempted_at = ?, updated_at = ? WHERE id = ?")
+      .bind("INVALID_DEFINITION", nowIso(), nowIso(), segmentId)
+      .run()
+      .catch(() => {});
+    throw new Error(compiled.error || "Invalid segment definition");
+  }
+
+  const db = getDB();
+  const startedAt = nowIso();
+  await db
+    .prepare("UPDATE user_segments SET refresh_status = 'running', last_refresh_attempted_at = ?, refresh_claimed_at = ? WHERE id = ?")
+    .bind(startedAt, startedAt, segmentId)
+    .run()
+    .catch(() => {});
+
+  try {
+    const matched = await db.prepare(compiled.sql).bind(...compiled.params).all<{ uid: string }>();
+    const uids = (matched.results || []).map((r) => String(r.uid)).filter(Boolean);
+    const computedAt = nowIso();
+    await db.prepare("DELETE FROM segment_memberships WHERE segment_id = ?").bind(segmentId).run();
+    for (const uid of uids) {
+      await db
+        .prepare("INSERT OR IGNORE INTO segment_memberships (segment_id, uid, added_at) VALUES (?, ?, ?)")
+        .bind(segmentId, uid, computedAt)
+        .run();
+    }
+    await db
+      .prepare("UPDATE user_segments SET estimated_size = ?, last_computed_at = ?, refresh_status = 'ok', last_refresh_error_code = NULL, updated_at = ? WHERE id = ?")
+      .bind(uids.length, computedAt, computedAt, segmentId)
+      .run();
+    return { memberCount: uids.length };
+  } catch (error) {
+    const failAt = nowIso();
+    await db
+      .prepare("UPDATE user_segments SET refresh_status = 'error', last_refresh_error_code = ?, updated_at = ? WHERE id = ?")
+      .bind("REFRESH_FAILED", failAt, segmentId)
+      .run()
+      .catch(() => {});
+    throw error;
+  }
+}
+
+export async function handleGetSegmentSchema(c: Ctx): Promise<Response> {
+  const admin = await requireAdminAuth(c);
+  if (!admin) return err("Admin access required", 403);
+  return json({ filters: SEGMENT_FILTER_SCHEMA });
+}
+
 export async function handleGetSegments(c: Ctx): Promise<Response> {
   const admin = await requireAdminAuth(c);
   if (!admin) return err("Admin access required", 403);
 
   const segments = await getDB().prepare("SELECT * FROM user_segments ORDER BY created_at DESC").all<Record<string, unknown>>();
 
-  return json({ segments: (segments.results || []).map(s => ({ ...s, definition: JSON.parse(s.definition_json as string) })) });
+  return json({
+    segments: (segments.results || []).map((s) => {
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(String(s.definition_json || "{}"));
+      } catch {
+        parsed = null;
+      }
+      return { ...s, definition: parsed };
+    }),
+  });
 }
 
 export async function handleCreateSegment(c: Ctx): Promise<Response> {
@@ -732,7 +976,14 @@ export async function handleCreateSegment(c: Ctx): Promise<Response> {
   if (typeof key !== "string" || !/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(key) || typeof name !== "string" || !name.trim()
     || !definition || typeof definition !== "object" || Array.isArray(definition)) return err("A valid key, name, and definition object are required", 400);
   if (typeof isDynamic !== "boolean") return err("isDynamic must be a boolean", 400);
-  if (isDynamic) return err("Dynamic segments are unavailable until a refresh worker is configured", 503);
+
+  if (isDynamic) {
+    const check = validateAndCompileSegmentQuery(definition);
+    if (!check.ok || check.error !== undefined) return err(check.error || "Invalid segment definition", 400);
+  }
+
+  const existing = await getDB().prepare("SELECT id FROM user_segments WHERE key = ?").bind(key).first<{ id: string }>();
+  if (existing) return err("A segment with this key already exists", 409);
 
   const id = crypto.randomUUID();
   const createdAt = nowIso();
@@ -740,9 +991,76 @@ export async function handleCreateSegment(c: Ctx): Promise<Response> {
   await getDB().prepare(`
     INSERT INTO user_segments (id, key, name, description, definition_json, is_dynamic, created_by, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).bind(id, key, name, description || '', JSON.stringify(definition), isDynamic ? 1 : 0, admin.uid, createdAt, createdAt).run();
+  `).bind(id, key, name.trim(), description || "", JSON.stringify(definition), isDynamic ? 1 : 0, admin.uid, createdAt, createdAt).run();
 
-  return json({ segment: { id, key, name, description, definition, isDynamic, createdBy: admin.uid, createdAt } });
+  let estimatedSize = 0;
+  if (isDynamic) {
+    const computed = await recomputeDynamicSegmentMembers(id, definition);
+    estimatedSize = computed.memberCount;
+  }
+
+  return json({
+    segment: { id, key, name: name.trim(), description: description || "", definition, isDynamic, estimatedSize, createdBy: admin.uid, createdAt },
+  });
+}
+
+export async function handleUpdateSegment(c: Ctx): Promise<Response> {
+  const admin = await requireAdminAuth(c);
+  if (!admin) return err("Admin access required", 403);
+
+  const segmentId = c.req.param("segmentId");
+  const segment = await getDB()
+    .prepare("SELECT id, key, is_dynamic FROM user_segments WHERE id = ?")
+    .bind(segmentId)
+    .first<{ id: string; key: string; is_dynamic: number }>();
+  if (!segment) return err("Segment not found", 404);
+
+  const body = await c.req.json().catch(() => ({})) as { name?: string; description?: string; definition?: Record<string, unknown> };
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (!name || !body.definition || typeof body.definition !== "object" || Array.isArray(body.definition)) {
+    return err("A valid name and definition object are required", 400);
+  }
+  const dynamic = Number(segment.is_dynamic) === 1;
+  if (dynamic) {
+    const check = validateAndCompileSegmentQuery(body.definition);
+    if (!check.ok || check.error !== undefined) return err(check.error || "Invalid segment definition", 400);
+  }
+
+  await getDB()
+    .prepare("UPDATE user_segments SET name = ?, description = ?, definition_json = ?, updated_at = ? WHERE id = ?")
+    .bind(name, body.description || "", JSON.stringify(body.definition), nowIso(), segmentId)
+    .run();
+
+  let memberCount = 0;
+  if (dynamic) {
+    const computed = await recomputeDynamicSegmentMembers(segmentId, body.definition);
+    memberCount = computed.memberCount;
+  }
+
+  return json({ ok: true, memberCount, segment: { id: segment.id, key: segment.key, name, description: body.description || "", definition: body.definition, isDynamic: dynamic } });
+}
+
+export async function handleRefreshSegment(c: Ctx): Promise<Response> {
+  const admin = await requireAdminAuth(c);
+  if (!admin) return err("Admin access required", 403);
+
+  const segmentId = c.req.param("segmentId");
+  const segment = await getDB()
+    .prepare("SELECT id, is_dynamic, definition_json FROM user_segments WHERE id = ?")
+    .bind(segmentId)
+    .first<{ id: string; is_dynamic: number; definition_json: string }>();
+  if (!segment) return err("Segment not found", 404);
+  if (Number(segment.is_dynamic) !== 1) return err("Only dynamic segments can be refreshed", 400);
+
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(segment.definition_json || "{}");
+  } catch {
+    return err("Stored segment definition is malformed", 400);
+  }
+
+  const computed = await recomputeDynamicSegmentMembers(segmentId, parsed);
+  return json({ ok: true, memberCount: computed.memberCount });
 }
 
 export async function handleSetStaticSegmentMembers(c: Ctx): Promise<Response> {
@@ -1035,12 +1353,93 @@ export async function handleRunDataQualityCheck(c: Ctx): Promise<Response> {
 }
 
 // ---------------------------------------------------------------------------
+// Media Inventory
+// ---------------------------------------------------------------------------
+
+export async function handleGetMediaInventory(c: Ctx): Promise<Response> {
+  const admin = await requireAdminAuth(c);
+  if (!admin) return err("Admin access required", 403);
+
+  const db = getDB();
+  const [profilePhotoRows, storyStats, videoStats] = await Promise.all([
+    db.prepare("SELECT photos FROM profiles").all<{ photos: string | null }>().catch(() => ({ results: [] })),
+    db.prepare(
+      `SELECT
+         COUNT(*) AS total,
+         SUM(CASE WHEN media_type = 'image' THEN 1 ELSE 0 END) AS images,
+         SUM(CASE WHEN media_type = 'video' THEN 1 ELSE 0 END) AS videos,
+         SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active,
+         SUM(CASE WHEN status = 'expired' THEN 1 ELSE 0 END) AS expired,
+         SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END) AS hidden
+       FROM stories`
+    ).first<Record<string, number>>().catch(() => null),
+    db.prepare(
+      `SELECT
+         COUNT(*) AS total,
+         SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+         SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END) AS processing,
+         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
+         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
+       FROM video_profiles`
+    ).first<Record<string, number>>().catch(() => null),
+  ]);
+
+  const rows = profilePhotoRows.results || [];
+  let withPhotos = 0;
+  let photoReferences = 0;
+  let malformedPhotoRecords = 0;
+  for (const row of rows) {
+    if (!row.photos) continue;
+    try {
+      const parsed = JSON.parse(row.photos) as unknown;
+      if (Array.isArray(parsed)) {
+        const validUrls = parsed.filter((u) => typeof u === "string" && u.trim().length > 0);
+        if (validUrls.length > 0) withPhotos += 1;
+        photoReferences += validUrls.length;
+      } else {
+        malformedPhotoRecords += 1;
+      }
+    } catch {
+      malformedPhotoRecords += 1;
+    }
+  }
+
+  return json({
+    generatedAt: nowIso(),
+    profiles: {
+      total: rows.length,
+      withPhotos,
+      photoReferences,
+      malformedPhotoRecords,
+    },
+    stories: {
+      total: Number(storyStats?.total ?? 0),
+      images: Number(storyStats?.images ?? 0),
+      videos: Number(storyStats?.videos ?? 0),
+      active: Number(storyStats?.active ?? 0),
+      expired: Number(storyStats?.expired ?? 0),
+      hidden: Number(storyStats?.hidden ?? 0),
+    },
+    videoProfiles: {
+      total: Number(videoStats?.total ?? 0),
+      pending: Number(videoStats?.pending ?? 0),
+      processing: Number(videoStats?.processing ?? 0),
+      approved: Number(videoStats?.approved ?? 0),
+      rejected: Number(videoStats?.rejected ?? 0),
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Register Routes
 // ---------------------------------------------------------------------------
 
 export function registerAdminAnalyticsRoutes(app: any): void {
   // Analytics Events
-  app.post("/api/admin/analytics/events", handleTrackEvent);
+  app.post("/api/admin/analytics/events", bodyLimit({
+    maxSize: 16 * 1024,
+    onError: (c) => c.json({ error: "Analytics event body is too large" }, 413),
+  }), handleTrackEvent);
   app.get("/api/admin/analytics/events", handleGetAnalyticsEvents);
 
   // Daily Metrics
@@ -1073,9 +1472,15 @@ export function registerAdminAnalyticsRoutes(app: any): void {
 
   // Segments
   app.get("/api/admin/analytics/segments", handleGetSegments);
+  app.get("/api/admin/analytics/segments/schema", handleGetSegmentSchema);
   app.post("/api/admin/analytics/segments", handleCreateSegment);
+  app.put("/api/admin/analytics/segments/:segmentId", handleUpdateSegment);
+  app.post("/api/admin/analytics/segments/:segmentId/refresh", handleRefreshSegment);
   app.post("/api/admin/analytics/segments/:segmentId/members", handleSetStaticSegmentMembers);
   app.get("/api/admin/analytics/segments/:segmentId/members", handleGetSegmentMembers);
+
+  // Media Inventory
+  app.get("/api/admin/analytics/media-inventory", handleGetMediaInventory);
 
   // Revenue
   app.get("/api/admin/analytics/revenue", handleGetRevenueMetrics);

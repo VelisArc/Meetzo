@@ -1,7 +1,7 @@
 # Meetzo Web
 Meetzo is an account-based dating & chat platform with swiping, end-to-end encrypted
 1:1 chat, WebRTC audio/video calls, photo/video verification, and Razorpay premium billing.
-This is the **web application**. The native app lives in [`../meetzo-mobile`](../meetzo-mobile); the backend in [`../meetzo-server`](../meetzo-server).
+This is the **web application**. The Android app lives in [`../meetzo-kotlin-android`](../meetzo-kotlin-android); the backend in [`../meetzo-server`](../meetzo-server).
 
 ## Architecture & Tech Stack
 

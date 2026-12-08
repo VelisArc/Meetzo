@@ -211,10 +211,10 @@ async function hasMatchAccess(matchId: string, uid: string, targetUid = "", scop
       headers: { "x-internal-secret": config.internalSecret },
     });
     if (!res.ok) return false;
-    const data = await res.json();
+    const data = await res.json() as { allowed?: boolean; users?: unknown[] };
     const allowed = data?.allowed === true;
     if (allowed && Array.isArray(data.users) && !speedCall) {
-      matchAccessCache.set(matchId, { users: data.users, at: Date.now() });
+      matchAccessCache.set(matchId, { users: data.users as string[], at: Date.now() });
     }
     return allowed;
   } catch {
@@ -232,7 +232,7 @@ async function getPartners(uid: string): Promise<Set<string>> {
         headers: { "x-internal-secret": config.internalSecret },
       });
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json() as { partners?: unknown[] };
         for (const p of data?.partners || []) if (typeof p === "string" && p) partners.add(p);
       }
     }
@@ -260,7 +260,7 @@ async function resolveTier(uid: string): Promise<string> {
       headers: { "x-internal-secret": config.internalSecret },
     });
     if (!res.ok) throw new Error("plan tier fetch failed");
-    const data = await res.json();
+    const data = await res.json() as { tier?: string };
     const tier = data?.tier || "free";
     planCache.set(uid, { tier, at: Date.now(), stale: false });
     return tier;
@@ -362,7 +362,7 @@ async function notifyTelegramChat(uid: string, senderUid: string, matchId: strin
       headers: { "x-internal-secret": config.internalSecret },
     });
     if (!res.ok) return;
-    const data = await res.json();
+    const data = await res.json() as { chatId?: number };
     if (typeof data?.chatId !== "number") return;
 
     const who = "Someone";
@@ -1034,7 +1034,7 @@ async function handleWebSocketMessage(ws: ChatSocket, rawMessage: string): Promi
           headers: { "x-internal-secret": config.internalSecret },
         });
         if (!res.ok) throw new Error("block check failed");
-        const data = await res.json();
+        const data = await res.json() as { blocked?: boolean };
         if (data?.blocked) {
           send(socketId, "message_error", { messageId, matchId, error: "blocked" });
           return;

@@ -53,21 +53,23 @@ export function runMigrations(dbPath: string = config.dbPath): MigrationSummary 
         // re-ran it and died at the same statement. Roll the whole file back
         // (SQLite DDL is transactional) and record it only on full success.
         const apply = db.transaction(() => {
-          if (file === "0083_saved_search_filters.sql") {
-            // This repair migration runs against databases created by several
+          if (
+            file === "0083_saved_search_filters.sql" ||
+            file === "0135_schema_reconciliation.sql" ||
+            file === "0136_missing_schema_repair.sql"
+          ) {
+            // These repair migrations run against databases created by several
             // schema generations. SQLite has no ADD COLUMN IF NOT EXISTS, so
             // skip only ALTERs whose column is already present in that live
             // schema; all missing fields and other statements still run.
-            for (const rawStatement of sql.split(";")) {
+            const strippedSql = sql.replace(/^\s*--.*$/gm, "");
+            for (const rawStatement of strippedSql.split(";")) {
               const statement = rawStatement.trim();
               if (!statement) continue;
-              const normalized = statement
-                .replace(/^\s*--.*$/gm, "")
-                .trim();
-              if (!normalized) continue;
+              const normalized = statement;
 
               const addColumn = normalized.match(
-                /^ALTER\s+TABLE\s+([A-Za-z_][A-Za-z0-9_]*)\s+ADD\s+COLUMN\s+([A-Za-z_][A-Za-z0-9_]*)/i,
+                /^ALTER\s+TABLE\s+"?([A-Za-z_][A-Za-z0-9_]*)"?\s+ADD\s+COLUMN\s+"?([A-Za-z_][A-Za-z0-9_]*)"?/i,
               );
               if (addColumn) {
                 const [, table, column] = addColumn;

@@ -1,5 +1,14 @@
-import Database from "better-sqlite3";
+import DatabaseModule from "better-sqlite3";
 import type { Database as SqliteDatabase, RunResult, Statement } from "better-sqlite3";
+import type { D1PreparedStatement, D1Result, D1Database } from "../server/env.js";
+
+// better-sqlite3 is CommonJS (`export =` a constructor). Node's ESM interop puts
+// the constructor on the default export, while some bundlers wrap it in
+// `{ default }`. Resolving both shapes here keeps the server bootable in ESM
+// (tsx / `node dist/index.mjs`); a bare `require()` is not defined in that mode.
+type SqliteConstructor = new (filename: string, options?: Record<string, unknown>) => SqliteDatabase;
+const DatabaseCtor: SqliteConstructor =
+  ((DatabaseModule as unknown as { default?: SqliteConstructor }).default ?? DatabaseModule) as unknown as SqliteConstructor;
 
 type BindValue = unknown;
 
@@ -38,6 +47,54 @@ function metaFor(db: SqliteDatabase, startedAt: number, info?: RunResult): D1Res
   };
 }
 
+type Row = Record<string, any>;
+
+/**
+ * Build a fully-shaped `D1Result` (results/success/meta plus the `map`, `first`
+ * and iterator members the interface requires). `map()` must return another
+ * complete result — previously the returned object dropped `[Symbol.iterator]`,
+ * which both broke the interface and forced callers to treat `.all()` output as
+ * structurally incomplete.
+ */
+function makeD1Result<T>(results: T[], meta: D1Result["meta"]): D1Result<T> {
+  const base: D1Result<T> = {
+    results,
+    success: true,
+    meta,
+    map<U>(fn: (item: T) => U): D1Result<U> {
+      return makeD1Result<U>((results || []).map(fn), meta);
+    },
+    first(): T | null {
+      return results.length ? results[0] : null;
+    },
+    [Symbol.iterator](): Iterator<T> {
+      let index = 0;
+      return {
+        next(): IteratorResult<T> {
+          if (index < results.length) {
+            return { value: results[index++], done: false };
+          }
+          return { done: true, value: undefined as unknown as T };
+        }
+      };
+    },
+  };
+  return base;
+}
+
+/** Iterate rows without materializing the whole array (kept for parity). */
+function iterate<T>(items: T[]): Iterator<T> {
+  let index = 0;
+  return {
+    next(): IteratorResult<T> {
+      if (index < items.length) {
+        return { value: items[index++], done: false };
+      }
+      return { done: true, value: undefined as unknown as T };
+    }
+  };
+}
+
 class PreparedStatement implements D1PreparedStatement {
   constructor(
     private readonly db: SqliteDatabase,
@@ -49,33 +106,30 @@ class PreparedStatement implements D1PreparedStatement {
     return new PreparedStatement(this.db, this.sql, values.map(normalizeValue));
   }
 
-  async first<T = unknown>(colName?: string): Promise<T | null> {
+  async first<T = Row>(colName?: string): Promise<T | null> {
     const statement = this.db.prepare(this.sql);
-    const row = statement.get(...this.params) as Record<string, unknown> | undefined;
+    const row = statement.get(...this.params) as Row | undefined;
     if (!row) return null;
     if (colName) return (row[colName] as T) ?? null;
     return row as T;
   }
 
-  async all<T = unknown>(): Promise<D1Result<T>> {
+  async all<T = Row>(...values: unknown[]): Promise<D1Result<T>> {
     const startedAt = Date.now();
     const statement = this.db.prepare(this.sql);
-    const results = statement.all(...this.params) as T[];
-    return {
-      results,
-      success: true,
-      meta: metaFor(this.db, startedAt),
-    };
+    const params = values.length ? values.map(normalizeValue) : this.params;
+    const results = statement.all(...params) as T[];
+    return makeD1Result(results, metaFor(this.db, startedAt));
   }
 
-  async run<T = unknown>(): Promise<D1Result<T>> {
+  async run<T = Row>(...values: unknown[]): Promise<D1Result<T>> {
     const startedAt = Date.now();
     const statement = this.db.prepare(this.sql);
-    const info = statement.run(...this.params);
-    return {
-      success: true,
-      meta: metaFor(this.db, startedAt, info),
-    };
+    const params = values.length ? values.map(normalizeValue) : this.params;
+    const info = statement.run(...params);
+    const results: T[] = [];
+    const result = makeD1Result<T>(results, metaFor(this.db, startedAt, info));
+    return result;
   }
 
   /** Used by batch(), which must be synchronous inside a SQLite transaction. */
@@ -87,14 +141,12 @@ class PreparedStatement implements D1PreparedStatement {
     // counts (the admin dashboard) read `results[0]` as undefined and reported
     // zero for everything.
     if (statement.reader) {
-      return {
-        results: statement.all(...this.params) as Record<string, any>[],
-        success: true,
-        meta: metaFor(this.db, startedAt),
-      };
+      const results = statement.all(...this.params) as Row[];
+      return makeD1Result(results, metaFor(this.db, startedAt));
     }
     const info = statement.run(...this.params);
-    return { success: true, meta: metaFor(this.db, startedAt, info) };
+    const results: unknown[] = [];
+    return makeD1Result(results, metaFor(this.db, startedAt, info));
   }
 }
 
@@ -102,7 +154,7 @@ export class D1DatabaseAdapter implements D1Database {
   readonly raw: SqliteDatabase;
 
   constructor(dbPath: string) {
-    this.raw = new Database(dbPath);
+    this.raw = new DatabaseCtor(dbPath);
     this.raw.pragma("journal_mode = WAL");
     this.raw.pragma("synchronous = NORMAL");
     this.raw.pragma("busy_timeout = 5000");
@@ -113,7 +165,7 @@ export class D1DatabaseAdapter implements D1Database {
     return new PreparedStatement(this.raw, query);
   }
 
-  async batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
+  async batch<T = Row>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
     const runAll = this.raw.transaction((items: PreparedStatement[]) => items.map((item) => item.runSync()));
     return runAll(statements as PreparedStatement[]) as D1Result<T>[];
   }
@@ -139,4 +191,5 @@ export function createD1Database(dbPath: string): D1Handle {
   return { d1, close: () => d1.close() };
 }
 
+export { iterate as iterateRows };
 export type { Statement };

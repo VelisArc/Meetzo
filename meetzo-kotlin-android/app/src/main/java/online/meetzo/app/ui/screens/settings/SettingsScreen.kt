@@ -1,0 +1,400 @@
+package online.meetzo.app.ui.screens.settings
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavController
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
+import online.meetzo.app.BuildConfig
+import online.meetzo.app.ui.theme.ThemeState
+import online.meetzo.app.utils.AppPreferences
+import online.meetzo.app.utils.I18nManager
+import online.meetzo.app.viewmodel.AuthViewModel
+import online.meetzo.app.viewmodel.SettingsViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    navController: NavController,
+    onBack: () -> Unit
+) {
+    val viewModel: SettingsViewModel = hiltViewModel()
+    val authViewModel: AuthViewModel = hiltViewModel()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val myProfile by viewModel.myProfile.observeAsState()
+    val authUser by authViewModel.userData.observeAsState()
+    val blockedUsers by viewModel.blockedUsers.observeAsState(emptyList())
+    val isLoading by viewModel.isLoading.observeAsState(false)
+    val message by viewModel.message.observeAsState()
+    val accountDeleted by viewModel.accountDeleted.observeAsState(false)
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var deleteStep by remember { mutableIntStateOf(1) }
+    var deleteOtp by remember { mutableStateOf("") }
+    var themeMode by remember { mutableStateOf(ThemeState.mode) }
+    var distanceUnit by remember { mutableStateOf(AppPreferences(context).distanceUnit) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { viewModel.load() }
+
+    LaunchedEffect(message) {
+        message?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+
+    LaunchedEffect(accountDeleted) {
+        if (accountDeleted) authViewModel.signOut()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Settings") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (isLoading && myProfile == null) {
+                item {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+
+            item {
+                SettingsCard(title = "Appearance & Language", icon = Icons.Filled.Palette) {
+                    Text("Theme", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            AppPreferences.THEME_SYSTEM to "System",
+                            AppPreferences.THEME_LIGHT to "Light",
+                            AppPreferences.THEME_DARK to "Dark"
+                        ).forEach { (value, label) ->
+                            FilterChip(
+                                selected = themeMode == value,
+                                onClick = {
+                                    themeMode = value
+                                    ThemeState.update(value)
+                                    AppPreferences(context).themeMode = value
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Distance Unit", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(AppPreferences.UNIT_KM to "Kilometers (km)", AppPreferences.UNIT_MI to "Miles (mi)").forEach { (u, label) ->
+                            FilterChip(
+                                selected = distanceUnit == u,
+                                onClick = {
+                                    distanceUnit = u
+                                    AppPreferences(context).distanceUnit = u
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    val curLoc = I18nManager.supportedLocales.firstOrNull { it.code == I18nManager.currentLocale }
+                    OutlinedButton(
+                        onClick = { showLanguageDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Language: ${curLoc?.nativeName ?: "English"} (${I18nManager.currentLocale})")
+                    }
+                }
+            }
+
+            item {
+                SettingsCard(title = "Account", icon = Icons.Filled.Person) {
+                    Text(
+                        text = authUser?.email ?: myProfile?.email ?: "Signed in",
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showPasswordDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Change password") }
+                }
+            }
+
+            item {
+                SettingsCard(title = "Privacy, Data & Controls", icon = Icons.Filled.PrivacyTip) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsLinkButton("Privacy Control Center & Devices") { navController.navigate("privacy/controls") }
+                        SettingsLinkButton("Notification Center & Preferences") { navController.navigate("notifications") }
+                        SettingsLinkButton("Data Export (JSON / CSV)") { navController.navigate("settings/data-export") }
+                        SettingsLinkButton("Activity Log") { navController.navigate("settings/activity-log") }
+                        SettingsLinkButton("API Rate Limits") { navController.navigate("settings/rate-limits") }
+                        SettingsLinkButton("Spotlight Analytics") { navController.navigate("settings/spotlight-analytics") }
+                        SettingsLinkButton("Accessibility Preferences") { navController.navigate("accessibility") }
+                        SettingsLinkButton("Webhooks & API Integrations") { navController.navigate("integrations") }
+                    }
+                }
+            }
+
+            if (blockedUsers.isNotEmpty()) {
+                item {
+                    SettingsCard(title = "Blocked users", icon = Icons.Filled.Block) {
+                        blockedUsers.forEach { user ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(user.fullName.ifBlank { user.uid }, fontSize = 15.sp)
+                                TextButton(onClick = { viewModel.unblockUser(user.uid) }) {
+                                    Text("Unblock")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard(title = "Support & Legal", icon = Icons.Filled.SupportAgent) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SettingsLinkButton("Help & Support Tickets") { navController.navigate("support") }
+                        SettingsLinkButton("Moderation Appeal") { navController.navigate("appeal") }
+                        SettingsLinkButton("Terms of Service") { navController.navigate("legal/terms") }
+                        SettingsLinkButton("Privacy Policy") { navController.navigate("legal/privacy") }
+                        SettingsLinkButton("Community Guidelines") { navController.navigate("legal/guidelines") }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard(title = "Danger zone", icon = Icons.Filled.Delete) {
+                    OutlinedButton(
+                        onClick = { authViewModel.signOut() },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Sign out") }
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            deleteStep = 1
+                            deleteOtp = ""
+                            showDeleteDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) { Text("Delete account") }
+                }
+            }
+
+            item {
+                Text(
+                    text = "Meetzo Android v${BuildConfig.VERSION_NAME}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text("Choose Language (20)") },
+            text = {
+                LazyColumn(modifier = Modifier.height(340.dp)) {
+                    items(I18nManager.supportedLocales) { loc ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    I18nManager.setLocale(context, loc.code)
+                                    showLanguageDialog = false
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = loc.code == I18nManager.currentLocale,
+                                onClick = {
+                                    I18nManager.setLocale(context, loc.code)
+                                    showLanguageDialog = false
+                                }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(loc.nativeName, fontWeight = FontWeight.Medium)
+                                Text(loc.englishName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLanguageDialog = false }) { Text("Close") } }
+        )
+    }
+
+    if (showPasswordDialog) {
+        var currentPassword by remember { mutableStateOf("") }
+        var newPassword by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showPasswordDialog = false },
+            title = { Text("Change password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = currentPassword,
+                        onValueChange = { currentPassword = it },
+                        label = { Text("Current password (if set)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = newPassword,
+                        onValueChange = { newPassword = it },
+                        label = { Text("New password (8+ chars)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.changePassword(currentPassword.ifBlank { null }, newPassword)
+                        showPasswordDialog = false
+                    },
+                    enabled = newPassword.length >= 8
+                ) { Text("Update") }
+            },
+            dismissButton = { TextButton(onClick = { showPasswordDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete account permanently") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (deleteStep == 1) {
+                        Text("This permanently deletes your profile, matches, photos, and messages. We'll send a verification code to your email first.")
+                    } else {
+                        Text("Enter the 6-digit verification code sent to your email to confirm deletion.")
+                        OutlinedTextField(
+                            value = deleteOtp,
+                            onValueChange = { deleteOtp = it.filter(Char::isDigit).take(6) },
+                            label = { Text("6-digit OTP") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (deleteStep == 1) {
+                    TextButton(onClick = {
+                        scope.launch {
+                            viewModel.sendDeleteOtp().onSuccess {
+                                deleteStep = 2
+                            }.onFailure {
+                                snackbarHostState.showSnackbar(it.message ?: "Failed to send OTP")
+                            }
+                        }
+                    }) { Text("Send Code", color = MaterialTheme.colorScheme.error) }
+                } else {
+                    TextButton(
+                        onClick = {
+                            viewModel.confirmDeleteWithOtp(deleteOtp)
+                            showDeleteDialog = false
+                        },
+                        enabled = deleteOtp.length == 6
+                    ) { Text("Delete Forever", color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun SettingsLinkButton(label: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, fontSize = 14.sp)
+            Icon(Icons.Filled.ChevronRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+fun SettingsCard(
+    title: String,
+    icon: ImageVector,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(12.dp))
+            content()
+        }
+    }
+}

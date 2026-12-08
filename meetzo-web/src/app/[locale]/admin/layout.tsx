@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// Admin pages are rendered client-side in static export.
+// They load their data via API routes at runtime after auth.
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <AdminProvider>

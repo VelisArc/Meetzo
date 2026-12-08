@@ -1,23 +1,28 @@
-import { useApiHealth, useHealthSummary, getStatusColor } from "@/hooks/useApiHealth";
-import { Activity, RefreshCw, AlertCircle, CheckCircle, Clock } from "lucide-react";
+"use client";
+
+import { useTranslations } from "next-intl";
+import { Activity, AlertCircle, AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { useApiHealth, useHealthSummary } from "@/hooks/useApiHealth";
 
 interface ApiHealthMonitorProps {
   showEndpoints?: boolean;
- className?: string;
+  className?: string;
 }
 
 export function ApiHealthMonitor({ showEndpoints = false, className = "" }: ApiHealthMonitorProps) {
+  const t = useTranslations("settingsHub.health");
   const { data: health, isLoading, error } = useApiHealth();
   const { data: summary } = useHealthSummary();
 
   if (isLoading) {
     return (
-      <div className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 ${className}`}>
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded"></div>
-          <div className="grid grid-cols-3 gap-4">
-            {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-20 bg-gray-200 dark:bg-gray-700 rounded"></div>
+      <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>
+        <h3 className="mb-4 text-base font-semibold text-slate-900">{t("title")}</h3>
+        <div className="animate-pulse space-y-3">
+          <div className="h-6 w-40 rounded bg-slate-200" />
+          <div className="grid grid-cols-3 gap-3">
+            {[...Array(3)].map((_, index) => (
+              <div key={index} className="h-16 rounded bg-slate-200" />
             ))}
           </div>
         </div>
@@ -25,117 +30,71 @@ export function ApiHealthMonitor({ showEndpoints = false, className = "" }: ApiH
     );
   }
 
-  const renderHealthIndicator = () => {
-    if (!health) return null;
-    
-    const errorRate = health.errorRate || 0;
-    const isHealthy = errorRate < 5;
-
-    return (
-      <div className="flex items-center space-x-3">
-        {isHealthy ? (
-          <CheckCircle className="w-6 h-6 text-green-500" />
-        ) : errorRate < 20 ? (
-          <AlertCircle className="w-6 h-6 text-yellow-500" />
-        ) : (
-          <AlertCircle className="w-6 h-6 text-red-500" />
-        )}
-        <span className="text-2xl font-bold text-gray-900 dark:text-white">
-          {isHealthy ? "Healthy" : "Degraded"}
-        </span>
-      </div>
-    );
-  };
+  const errorRate = health?.errorRate || 0;
+  const isHealthy = errorRate < 5;
+  const isDegraded = !isHealthy && errorRate < 20;
 
   return (
-    <div className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 ${className}`}>
-      <div className="flex justify-between items-center mb-6">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center">
-          <Activity className="w-5 h-5 mr-2 text-blue-500" />
-          API Health
-        </h3>
-        <RefreshCw className="w-4 h-4 text-gray-400" />
+    <div className={`rounded-xl border border-slate-200 bg-white p-5 ${className}`}>
+      <div className="mb-4 flex items-center gap-2">
+        <Activity className="h-5 w-5 text-slate-500" />
+        <h3 className="text-base font-semibold text-slate-900">{t("title")}</h3>
       </div>
 
       {error && (
-        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-4">
-          <p className="text-red-600 dark:text-red-400 text-sm">
-            Failed to load API health data
-          </p>
+        <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+          {t("loadFailed")}
         </div>
       )}
 
       {health ? (
         <>
           {summary && (
-            <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-              <span>{summary.responsesInLastHour.toLocaleString()} requests in the last hour</span>
-              <span>{summary.uptime.toFixed(1)}% estimated uptime</span>
-              {summary.slowestEndpoint && <span>Slowest: {summary.slowestEndpoint}</span>}
+            <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <span>{t("requestsLastHour", { count: summary.responsesInLastHour.toLocaleString() })}</span>
+              <span>{t("uptime", { percent: summary.uptime.toFixed(1) })}</span>
+              {summary.slowestEndpoint && <span>{t("slowest", { endpoint: summary.slowestEndpoint })}</span>}
             </div>
           )}
 
-          {/* Overview Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div className="text-center p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {health.totalRequests?.toLocaleString() || 0}
-              </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400">Total Requests</p>
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-lg bg-slate-50 p-4 text-center">
+              <p className="text-2xl font-bold text-slate-900">{(health.totalRequests ?? 0).toLocaleString()}</p>
+              <p className="mt-1 text-xs text-slate-500">{t("totalRequests")}</p>
             </div>
-            
-            <div className="text-center p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {health.avgResponseTime?.toFixed(0) || 0}ms
-              </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400">Avg Response</p>
+            <div className="rounded-lg bg-slate-50 p-4 text-center">
+              <p className="text-2xl font-bold text-slate-900">{Math.round(health.avgResponseTime ?? 0)} ms</p>
+              <p className="mt-1 text-xs text-slate-500">{t("avgResponse")}</p>
             </div>
-            
-            <div className="text-center p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
-              <p className={`text-2xl font-bold ${getStatusColor(health.errorCount > 0 ? 400 : 200)}`}>
-                {health.errorRate?.toFixed(1) || 0}%
+            <div className="rounded-lg bg-slate-50 p-4 text-center">
+              <p className={`text-2xl font-bold ${errorRate > 5 ? "text-rose-600" : "text-emerald-600"}`}>
+                {(health.errorRate ?? 0).toFixed(1)}%
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400">Error Rate</p>
+              <p className="mt-1 text-xs text-slate-500">{t("errorRate")}</p>
             </div>
           </div>
 
-          {/* Status Indicator */}
-          <div className="flex items-center justify-center py-4 mb-4">
-            {renderHealthIndicator()}
+          <div className="mb-4 flex items-center justify-center gap-2 py-2">
+            {isHealthy ? <CheckCircle2 className="h-6 w-6 text-emerald-500" /> : isDegraded ? <AlertCircle className="h-6 w-6 text-amber-500" /> : <AlertTriangle className="h-6 w-6 text-rose-500" />}
+            <span className="text-lg font-bold text-slate-900">
+              {isHealthy ? t("statusHealthy") : isDegraded ? t("statusDegraded") : t("statusDown")}
+            </span>
           </div>
 
-          {/* Recent Errors */}
-          {health.errorCount > 0 && (
-            <div className="mb-4">
-              <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Recent Issues
-              </h4>
-              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3">
-                <p className="text-sm text-red-700 dark:text-red-300">
-                  {health.errorCount} errors detected in the last hour
-                </p>
-              </div>
+          {(health.errorCount ?? 0) > 0 && (
+            <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3">
+              <p className="text-sm text-rose-700">{t("errorsLastHour", { count: health.errorCount })}</p>
             </div>
           )}
 
-          {/* Endpoint Details */}
           {showEndpoints && health.endpoints && health.endpoints.length > 0 && (
             <div>
-              <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-                Monitored Endpoints
-              </h4>
-              <div className="space-y-2">
-                {health.endpoints.map((endpoint, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-700 rounded"
-                  >
-                    <code className="text-xs text-gray-800 dark:text-gray-200">
-                      {endpoint}
-                    </code>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      Active
-                    </span>
+              <h4 className="mb-2 text-sm font-medium text-slate-700">{t("monitored")}</h4>
+              <div className="space-y-1.5">
+                {health.endpoints.slice(0, 12).map((endpoint) => (
+                  <div key={endpoint} className="flex items-center justify-between rounded bg-slate-50 p-2">
+                    <code className="font-mono text-[11px] text-slate-700">{endpoint}</code>
+                    <span className="text-[11px] text-slate-400">{t("endpointActive")}</span>
                   </div>
                 ))}
               </div>
@@ -143,11 +102,9 @@ export function ApiHealthMonitor({ showEndpoints = false, className = "" }: ApiH
           )}
         </>
       ) : (
-        <div className="text-center py-8">
-          <Clock className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-          <p className="text-gray-500 dark:text-gray-400">
-            No health data available
-          </p>
+        <div className="py-8 text-center">
+          <Clock className="mx-auto mb-3 h-10 w-10 text-slate-300" />
+          <p className="text-sm text-slate-500">{t("empty")}</p>
         </div>
       )}
     </div>

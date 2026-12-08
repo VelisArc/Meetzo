@@ -1,27 +1,71 @@
 import { Context, MiddlewareHandler } from "hono";
 import { isIP } from "node:net";
 import { createHash } from "node:crypto";
-import { createD1Database } from "../db/d1.js";
+import { createD1Database, type D1DatabaseAdapter } from "../db/d1.js";
 import { createR2Bucket } from "../storage/r2.js";
 import { config } from "../config.js";
 import { safeEqual } from "../shared/common.js";
+
+export type { D1DatabaseAdapter };
 
 /** Variables shared by every Hono route in this server. */
 export interface AppVariables {
   /** `ver` is the token version the access token was minted with. Routes that
    *  authenticate outside `requireUser` need it to notice a revoked session. */
-  user?: { uid: string; email?: string; provider?: string; ver?: number };
+  user?: { uid: string; email?: string; provider?: string; ver?: number; sid?: string };
   INTERNAL_SECRET?: string;
+  /** Set by the developer-platform API-key middleware. */
+  apiKey?: APIKey | DeveloperApiKeyContext;
+  rateLimit?: RateLimitInfo;
+}
+
+export interface APIKey {
+  id: string;
+  application_id: string;
+  name: string;
+  prefix: string;
+  keyHash: string;
+  scopes: string[];
+  rateLimit?: RateLimitConfig;
+  allowedIPs?: string[];
+  allowedDomains?: string[];
+  expiresAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  lastUsedAt?: string;
+  isActive: boolean;
+}
+
+export interface DeveloperApiKeyContext {
+  id: string;
+  uid: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  rateLimitPerMinute: number;
+  rateLimitPerDay: number;
+}
+
+export interface RateLimitConfig {
+  requests: number;
+  window: string;
+}
+
+export interface RateLimitInfo {
+  allowed: boolean;
+  limit: number;
+  remaining: number;
+  resetAt: number | string;
 }
 
 export type AppContext = Context<{ Variables: AppVariables }>;
 
 export interface Env {
-  DB: D1DatabaseAdapter;
+  DB: D1Database;
   PHOTOS: R2BucketAdapter;
 }
 
-export interface D1DatabaseAdapter {
+export interface D1Database {
   prepare(query: string): D1PreparedStatement;
   batch<T = Record<string, any>>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
   exec(query: string): Promise<{ count: number; duration: number }>;
@@ -32,8 +76,9 @@ export interface D1DatabaseAdapter {
 export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
   first<T = Record<string, any>>(colName?: string): Promise<T | null>;
-  all<T = Record<string, any>>(): Promise<D1Result<T>>;
-  run<T = Record<string, any>>(): Promise<D1Result<T>>;
+  all<T = Record<string, any>>(...values: unknown[]): Promise<D1Result<T>>;
+  run<T = Record<string, any>>(...values: unknown[]): Promise<D1Result<T>>;
+  runSync(): D1Result;
 }
 
 export interface D1Result<T = unknown> {
@@ -47,6 +92,12 @@ export interface D1Result<T = unknown> {
     rows_written?: number;
     size_after?: number;
   };
+  /** Map over results array, preserving the result structure */
+  map<U>(fn: (item: T) => U): D1Result<U>;
+  /** Get first result, or null */
+  first(): T | null;
+  /** Iterate over results */
+  [Symbol.iterator](): Iterator<T>;
 }
 
 export interface R2BucketAdapter {
@@ -167,7 +218,28 @@ export function corsHeaders(origin: string | null): Record<string, string> {
   return headers;
 }
 
-export function json<T>(data: T, status = 200, origin: string | null = null): Response {
+// Two call styles are supported:
+//   json(data, status?, origin?)        - legacy across the original server
+//   json(c, data, status?)              - used by the generated feature modules
+// The second form exists because those modules previously assumed a Hono-style
+// helper. Detecting the Context keeps every caller working without a mass edit
+// while preserving CORS by echoing the request Origin when a Context is given.
+export function json<T>(data: T, status?: number, origin?: string | null): Response;
+export function json<T>(c: Context, data: T, status?: number): Response;
+export function json<T>(a: T | Context, b?: number | T, c?: number | string | null): Response {
+  if (a && typeof (a as Context).newResponse === "function" && (a as Context).req) {
+    const ctx = a as Context;
+    const data = b as T;
+    const status = typeof c === "number" ? c : 200;
+    const origin = ctx.req.header("origin") ?? null;
+    return new Response(JSON.stringify(data), {
+      status,
+      headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders(origin) },
+    });
+  }
+  const data = a as T;
+  const status = typeof b === "number" ? b : 200;
+  const origin = typeof c === "string" ? c : null;
   return new Response(JSON.stringify(data), {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders(origin) },
@@ -220,7 +292,7 @@ let lastRlCleanup = 0;
 const MAX_LOCAL_RATE_LIMIT_KEYS = 10_000;
 
 async function recordUserRateLimitUsage(
-  db: D1DatabaseAdapter,
+  db: D1Database,
   key: string,
   max: number,
   requests: number,
@@ -272,7 +344,7 @@ function cleanupRl() {
 }
 
 export async function checkRateLimit(
-  db: D1DatabaseAdapter,
+  db: D1Database,
   key: string,
   max: number,
   windowMs: number,

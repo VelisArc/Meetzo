@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { apiFetch } from "@/lib/database";
 import { useAuth } from "@/components/AuthProvider";
+import ConnectionReadiness from "@/components/ConnectionReadiness";
 /**
  * Relationship depth hub: profile prompts, private albums and Spotlight.
  *
@@ -421,6 +422,7 @@ export default function RelationshipHub() {
         <h1 className="text-lg font-semibold text-primary">{t("title")}</h1>
         <p className="text-sm text-primary-muted">{t("subtitle")}</p>
       </header>
+      <ConnectionReadiness />
       <nav className="flex gap-2" role="tablist" aria-label={t("title")}>
         {([
           ["prompts", t("tabs.prompts"), Sparkles],

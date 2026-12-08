@@ -3,10 +3,12 @@
 /welcome /en/welcome 302
 /auth /en/auth 302
 /chat /en/chat 302
+/group-chats /en/group-chats 302
 /couple /en/couple 302
 /couple/rankings /en/couple/rankings 302
 /moments /en/moments 302
 /relationship /en/relationship 302
+/questions /en/questions 302
 /matches /en/matches 302
 /profile /en/profile 302
 /premium /en/premium 302
@@ -71,3 +73,31 @@
 # since the day the site moved to Pages.
 /forgot-password /en/auth?reset=1 302
 /reset-password  /en/auth?reset=1 302
+
+# Expansion pages (v2.34): bare URLs must land on the locale-prefixed page
+/admin/analytics/advanced-search /en/admin/analytics/advanced-search 302
+/admin/analytics/segments /en/admin/analytics/segments 302
+/ai-coach /en/ai-coach 302
+/api-gateway /en/api-gateway 302
+/calls /en/calls 302
+/capsules /en/capsules 302
+/coach /en/coach 302
+/communities/recommendations /en/communities/recommendations 302
+/debrief /en/debrief 302
+/ecosystem /en/ecosystem 302
+/ecosystem-demo /en/ecosystem-demo 302
+/loyalty /en/loyalty 302
+/marketplace/creators /en/marketplace/creators 302
+/profile-optimizer /en/profile-optimizer 302
+/search /en/search 302
+/settings /en/settings 302
+/settings/activity /en/settings/activity 302
+/settings/data /en/settings/data 302
+/settings/health /en/settings/health 302
+/settings/limits /en/settings/limits 302
+/settings/notifications /en/settings/notifications 302
+/settings/sessions /en/settings/sessions 302
+/social-proof /en/social-proof 302
+/virtual-events /en/virtual-events 302
+/wallet /en/wallet 302
+/wellness /en/wellness 302

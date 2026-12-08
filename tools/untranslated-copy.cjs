@@ -43,7 +43,7 @@ const MIN_WORDS = 4;
 const explicit = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const projects = explicit.length
   ? explicit
-  : ["meetzo-web", "meetzo-mobile"].filter((p) => fs.existsSync(p + "/messages"));
+  : ["meetzo-web"].filter((p) => fs.existsSync(p + "/messages"));
 
 let total = 0;
 let legalTotal = 0;

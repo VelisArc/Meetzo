@@ -15,7 +15,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const PROJECTS = ["meetzo-web", "meetzo-mobile", "meetzo-server"];
+const PROJECTS = ["meetzo-web", "meetzo-server"];
 const SKIP_DIRS = new Set(["node_modules", ".next", "out", "android", "ios", "dist", "data", ".git"]);
 
 function walk(dir, files = []) {
@@ -76,9 +76,14 @@ const BROWSER_EVENTS = new Set(
 //  - kind / matchId / requesterUid: internal server-to-server calls whose query
 //    string is built from a variable (`?${query}` in chat.ts and the web push
 //    route), so a literal regex cannot see the key.
+//  - clientId / since / entityTypes: the cross-platform sync protocol's GET
+//    parameters, produced by native offline clients that live outside the
+//    trees this web-focused audit scans.
+//  - sessionId: WebSocket room id for the realtime collaboration socket.
 const EXTERNAL_PARAMS = new Set([
   "code", "state", "error", "error_description", "scope", "iss", "aud", "v", "ext",
   "reset", "email", "kind", "matchId", "requesterUid",
+  "clientId", "since", "entityTypes", "sessionId",
 ]);
 
 let issues = 0;
@@ -226,6 +231,12 @@ for (const { project, blobs } of apps) {
         // Both `key: value` and shorthand `{ key }` forms.
         for (const key of call[1].matchAll(/(?:^|,)\s*([a-zA-Z][\w]*)\s*(?=,|:|$)/g)) {
           if (!clientProduced.has(key[1])) clientProduced.set(key[1], f);
+        }
+      }
+      // Key-array builders like `const scalarKeys = ["location", "query", "orderBy"] as const;`
+      for (const arr of src.matchAll(/\b[a-zA-Z]+Keys\s*=\s*\[([^\]]+)\]/g)) {
+        for (const k of arr[1].matchAll(/(["'])([a-zA-Z][a-zA-Z0-9_]*)\1/g)) {
+          if (!clientProduced.has(k[2])) clientProduced.set(k[2], f);
         }
       }
     }

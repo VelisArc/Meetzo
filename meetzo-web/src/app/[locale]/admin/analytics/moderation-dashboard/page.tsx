@@ -1,405 +1,267 @@
 "use client";
 
+// Moderation metrics — is the queue healthy?
+//
+// The case queues themselves live in the ops console (signals, reports,
+// appeals, tickets) and in the dedicated reports/appeals consoles. This page
+// is the metrics view over the same data: 30-day volume, SLA, severity mix,
+// recent worker runs and the analytics alerts that fire when the queue moves
+// the wrong way. It reads the trust payload read-only and never duplicates
+// the action buttons that live on the consoles.
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  
-  BarChart3,
-  Shield,
-  Shield as ShieldIcon,
-  Flag,
-  AlertTriangle,
-  Check as CheckIcon,
-  Clock as ClockIcon,
-  Gavel,
+  Activity,
+  BellRing,
+  CheckCheck,
+  Gauge,
+  ShieldAlert,
   Timer,
+  TrendingDown,
 } from "lucide-react";
+import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import {
   Btn,
-  Chip,
+  DataTable,
+  EmptyState,
+  LoadingBlock,
+  Notice,
   Panel,
-  Segmented,
   SkeletonPage,
   StatTile,
+  StatusChip,
+  Tabs,
+  fmtDateTime,
+  fmtNum,
+  relTime,
 } from "@/components/admin/ui";
+import {
+  acknowledgeAdminAlert,
+  getAdminAlertInstances,
+  getAdminEcosystemTrust,
+  resolveAdminAlert,
+} from "@/lib/adminApi";
 
-// Enhanced Moderation Dashboard - NEW MODULE
-// Advanced content moderation and policy enforcement tools
+type Row = Record<string, unknown>;
+const str = (value: unknown): string => (typeof value === "string" ? value : value == null ? "" : String(value));
+const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : Number(value) || 0);
 
-interface ModerationAction {
-  id: string;
-  type: "remove_content" | "warn_user" | "suspend_account" | "ban_account" | "review_content";
-  targetId: string;
-  targetType: "message" | "profile" | "account";
-  reason: string;
-  moderator: string;
-  createdAt: string;
-  status: "pending" | "completed" | "rejected";
-  notes?: string;
-}
-
-interface ViolationReport {
-  id: string;
-  reporterUid: string;
-  reportedUid: string;
-  contentType: "message" | "profile" | "media";
-  contentId: string;
-  violationType: string;
-  description: string;
-  evidence?: string;
-  status: "pending" | "reviewing" | "action_taken" | "dismissed";
-  severity: "low" | "medium" | "high" | "critical";
-  createdAt: string;
-  reviewedAt?: string;
-  moderator?: string;
-  actionTaken?: string;
-}
-
-interface ModerationStats {
-  totalReports: number;
-  pendingReports: number;
-  resolvedReports: number;
-  violationsBySeverity: Record<string, number>;
-  violationsByType: Record<string, number>;
-  moderatorActivity: Record<string, number>;
-  responseTimeAvg: number;
-}
-
-function ViolationCard({ report, onAction }: { report: ViolationReport; onAction: (report: ViolationReport) => void }) {
+function MiniBars({ title, entries }: { title: string; entries: Array<[string, number]> }) {
+  const max = Math.max(...entries.map(([, value]) => value), 1);
   return (
-    <Panel className="p-4 border-l-4 border-yellow-100">
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            <AlertTriangle className="h-4 w-4 text-yellow-500" />
-            <span className="text-xs font-medium text-gray-500">Report ID: {report.id.slice(0, 8)}...</span>
-          </div>
-          <h3 className="font-medium text-gray-900 mb-1">{report.violationType}</h3>
-          <p className="text-sm text-gray-600 line-clamp-2">
-            {report.description}
-          </p>
-          <div className="flex items-center gap-2 mt-2">
-            <Chip 
-              label={report.severity} 
-              size="sm"
-              variant={report.severity === "critical" ? "danger" : report.severity === "high" ? "warning" : "outline"}
-            />
-            <Chip 
-              label={report.status} 
-              size="sm"
-              variant={report.status === "action_taken" ? "success" : report.status === "dismissed" ? "outline" : "warning"}
-            />
-          </div>
+    <Panel title={title} icon={Gauge}>
+      {entries.length === 0 ? (
+        <EmptyState icon={<Gauge size={18} />} label="Nothing recorded" hint="No rows in this dimension yet." />
+      ) : (
+        <div className="space-y-2">
+          {entries.map(([label, value]) => (
+            <div key={label} className="flex items-center gap-3">
+              <span className="w-28 shrink-0 truncate font-mono text-[11px] text-slate-600" title={label}>{label}</span>
+              <div className="h-3.5 flex-1 bg-slate-50">
+                <div className="h-full bg-slate-900" style={{ width: `${Math.max(2, (value / max) * 100)}%` }} />
+              </div>
+              <span className="w-12 shrink-0 text-right font-mono text-[11px] text-slate-700">{fmtNum(value)}</span>
+            </div>
+          ))}
         </div>
-        <Btn 
-          variant="ghost" 
-          size="sm"
-          onClick={() => onAction(report)}
-        >
-          Review
-        </Btn>
-      </div>
+      )}
     </Panel>
   );
 }
 
 export default function ModerationDashboardPage() {
-  const [data, setData] = useState<ModerationStats | null>(null);
-  const [reports, setReports] = useState<ViolationReport[]>([]);
-  const [actions, setActions] = useState<ModerationAction[]>([]);
+  const { toast } = useAdmin();
+  const [tab, setTab] = useState<"overview" | "signals" | "alerts" | "jobs">("overview");
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"overview" | "reports" | "actions">("overview");
-  const [filter, setFilter] = useState<"all" | "pending" | "reviewing" | "action" | "dismissed">("pending");
+  const [error, setError] = useState("");
+  const [trust, setTrust] = useState<Awaited<ReturnType<typeof getAdminEcosystemTrust>> | null>(null);
+  const [alerts, setAlerts] = useState<Row[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
+    setError("");
     try {
-      // Simulated data for illustration
-      const mockStats: ModerationStats = {
-        totalReports: 1234,
-        pendingReports: 45,
-        resolvedReports: 1189,
-        violationsBySeverity: {
-          low: 456,
-          medium: 321,
-          high: 287,
-          critical: 170,
-        },
-        violationsByType: {
-          spam: 345,
-          harassment: 298,
-          inappropriate_content: 212,
-          fake_profile: 189,
-          other: 190,
-        },
-        moderatorActivity: {
-          "moderator_1": 345,
-          "moderator_2": 298,
-          "automated": 591,
-        },
-        responseTimeAvg: 2.3,
-      };
-
-      const mockReports: ViolationReport[] = Array.from({ length: 20 }, (_, i) => ({
-        id: `report_${i + 1}`,
-        reporterUid: `uid_${Math.floor(Math.random() * 1000)}`,
-        reportedUid: `uid_${Math.floor(Math.random() * 1000)}`,
-        contentType: ["message", "profile", "media"][Math.floor(Math.random() * 3)] as ViolationReport["contentType"],
-        contentId: `content_${i}`,
-        violationType: ["spam", "harassment", "inappropriate_content", "fake_profile", "other"][Math.floor(Math.random() * 5)] as ViolationReport["violationType"],
-        description: `Reported content for policy violation. Reason: This appears to be ${["spam", "harassment", "inappropriate", "fake profile"][Math.floor(Math.random() * 4)]} content.`,
-        status: ["pending", "reviewing", "action_taken", "dismissed"][Math.floor(Math.random() * 4)] as ViolationReport["status"],
-        severity: ["low", "medium", "high", "critical"][Math.floor(Math.random() * 4)] as ViolationReport["severity"],
-        createdAt: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
-        reviewedAt: Math.random() > 0.5 ? new Date(Date.now() - Math.random() * 24 * 60 * 60 * 1000).toISOString() : undefined,
-        moderator: Math.random() > 0.5 ? `moderator_${Math.floor(Math.random() * 2) + 1}` : undefined,
-        actionTaken: Math.random() > 0.5 ? ["removed", "warned", "suspended", "banned"][Math.floor(Math.random() * 4)] : undefined,
-      }));
-
-      const mockActions: ModerationAction[] = [
-        {
-          id: "action_001",
-          type: "remove_content",
-          targetId: "report_123",
-          targetType: "message",
-          reason: "Spam content detected",
-          moderator: "moderator_1",
-          createdAt: new Date(Date.now() - 3600000).toISOString(),
-          status: "completed",
-        },
-        {
-          id: "action_002",
-          type: "warn_user",
-          targetId: "uid_456",
-          targetType: "account",
-          reason: "Harassment policy violation",
-          moderator: "moderator_2",
-          createdAt: new Date(Date.now() - 7200000).toISOString(),
-          status: "completed",
-          notes: "User warned and provided with community guidelines link",
-        },
-      ];
-
-      setData(mockStats);
-      setReports(mockReports);
-      setActions(mockActions);
-    } catch (error) {
-      console.error("Failed to fetch moderation data:", error);
+      const [trustPayload, alertPayload] = await Promise.all([
+        getAdminEcosystemTrust(),
+        getAdminAlertInstances().catch(() => ({ alertInstances: [] })),
+      ]);
+      setTrust(trustPayload);
+      setAlerts(alertPayload.alertInstances || []);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load moderation metrics");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-  useAdminRefreshSignal(fetchData);
+  useEffect(() => { void load(); }, [load]);
+  useAdminRefreshSignal(load);
 
-  const filteredReports = useMemo(() => {
-    if (filter === "all") return reports;
-    return reports.filter(r => r.status === filter);
-  }, [reports, filter]);
+  const metrics = trust?.metrics || {};
+  const signals = useMemo(() => trust?.signals || [], [trust]);
 
-  if (loading) {
-    return <SkeletonPage />;
+  const bySeverity = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const signal of signals) map.set(str(signal.severity) || "unset", (map.get(str(signal.severity) || "unset") || 0) + 1);
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [signals]);
+
+  const bySource = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const signal of signals) map.set(str(signal.source) || "unknown", (map.get(str(signal.source) || "unknown") || 0) + 1);
+    return [...map.entries()].sort(([, a], [, b]) => b - a);
+  }, [signals]);
+
+  async function alertAction(id: string, action: "acknowledge" | "resolve") {
+    setBusyId(id);
+    try {
+      if (action === "acknowledge") await acknowledgeAdminAlert(id);
+      else await resolveAdminAlert(id);
+      toast(`Alert ${action}d`, "ok");
+      await load();
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Alert action failed", "danger");
+    } finally {
+      setBusyId(null);
+    }
   }
+
+  if (loading) return <SkeletonPage />;
+
+  const reports30 = num(metrics.reports_30d);
+  const dismissed30 = num(metrics.dismissed_30d);
+  const dismissalRate = reports30 > 0 ? dismissed30 / reports30 : 0;
+  const openCases = signals.length + (trust?.reports || []).length + (trust?.appeals || []).length + (trust?.tickets || []).length;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center">
-            <Shield className="h-6 w-6 mr-2 text-purple-500" />
-            Enhanced Moderation Dashboard
-          </h1>
-          <p className="text-gray-500">Advanced content moderation and policy enforcement</p>
-        </div>
+      {error && <Notice tone="danger" title="Moderation metrics unavailable">{error}</Notice>}
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="Open cases" value={fmtNum(openCases)} icon={ShieldAlert} tone={openCases > 0 ? "warn" : "ok"}
+          hint={`${signals.length} signals · ${(trust?.reports || []).length} reports`} />
+        <StatTile label="Reports · 30d" value={fmtNum(reports30)} icon={Activity}
+          hint={`${fmtNum(dismissed30)} dismissed (${(dismissalRate * 100).toFixed(0)}%)`} />
+        <StatTile label="Appeal SLA 72h" value={fmtNum(num(metrics.appeals_sla_72h))} icon={Timer} tone="ok"
+          hint={`${fmtNum(num(metrics.appeals_30d))} appeals in 30 days`} />
+        <StatTile label="Alert instances" value={fmtNum(alerts.length)} icon={BellRing} tone={alerts.length > 0 ? "warn" : "ok"}
+          hint="fired by analytics alert rules" />
       </div>
 
-      {/* Tabs */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex gap-4">
-          <button
-            onClick={() => setActiveTab("overview")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "overview"
-                ? "border-purple-500 text-purple-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <BarChart3 className="h-4 w-4 mr-2 inline" />
-            Overview
-          </button>
-          <button
-            onClick={() => setActiveTab("reports")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "reports"
-                ? "border-purple-500 text-purple-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <Flag className="h-4 w-4 mr-2 inline" />
-            Reports
-          </button>
-          <button
-            onClick={() => setActiveTab("actions")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "actions"
-                ? "border-purple-500 text-purple-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <Gavel className="h-4 w-4 mr-2 inline" />
-            Actions
-          </button>
-        </nav>
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "overview", label: "Overview" },
+          { id: "signals", label: "Signal mix", count: signals.length },
+          { id: "alerts", label: "Alerts", count: alerts.length },
+          { id: "jobs", label: "Worker runs", count: (trust?.jobs || []).length },
+        ]}
+      />
 
-      {/* Content */}
-      {activeTab === "overview" && data && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <StatTile
-              title="Total Reports"
-              value={data.totalReports.toString()}
-              icon={Flag}
-            />
-            <StatTile
-              title="Pending Review"
-              value={data.pendingReports.toString()}
-              icon={ClockIcon}
-            />
-            <StatTile
-              title="Resolved"
-              value={data.resolvedReports.toString()}
-              icon={CheckIcon}
-            />
-            <StatTile
-              title="Avg Response"
-              value={`${data.responseTimeAvg}h`}
-              icon={Timer}
-            />
-          </div>
-
-          <Panel className="p-4">
-            <h3 className="text-lg font-semibold mb-4">Violations by Severity</h3>
-            <div className="grid md:grid-cols-4 gap-4">
-              {Object.entries(data.violationsBySeverity).map(([severity, count]) => (
-                <div key={severity} className="text-center">
-                  <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-2 ${
-                    severity === "critical" ? "bg-red-100" : severity === "high" ? "bg-yellow-100" : "bg-blue-100"
-                  }`}>
-                    <span className="font-bold text-lg">{count}</span>
-                  </div>
-                  <p className="text-xs text-gray-500 capitalize">{severity}</p>
-                </div>
-              ))}
-            </div>
-          </Panel>
-
-          <Panel className="p-4">
-            <h3 className="text-lg font-semibold mb-4">Moderation System Features</h3>
-            <div className="grid md:grid-cols-2 gap-4">
-              <div>
-                <h4 className="font-medium mb-2">AI-Powered Moderation</h4>
-                <ul className="text-sm text-gray-600 space-y-1">
-                  <li>• Automated spam and harassment detection</li>
-                  <li>• Image and video content moderation</li>
-                  <li>• Natural language processing for policy violations</li>
-                  <li>• Confidence scoring for human review prioritization</li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-medium mb-2">Policy Enforcement</h4>
-                <ul className="text-sm text-gray-600 space-y-1">
-                  <li>• Progressive discipline system</li>
-                  <li>• Community guideline reminders</li>
-                  <li>• Appeals process for users</li>
-                  <li>• Audit trail for all moderation actions</li>
-                </ul>
-              </div>
-            </div>
-          </Panel>
-        </div>
-      )}
-
-      {activeTab === "reports" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold">Violation Reports</h3>
-            <Segmented
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { id: "all", label: "All" },
-                { id: "pending", label: "Pending" },
-                { id: "reviewing", label: "Reviewing" },
-                { id: "action", label: "Action Taken" },
-                { id: "dismissed", label: "Dismissed" },
+      {tab === "overview" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="30-day volume" icon={Activity}>
+            <DataTable
+              rows={[
+                { label: "Reports filed", value: reports30, hint: "members reporting members" },
+                { label: "Reports dismissed", value: dismissed30, hint: "no action taken" },
+                { label: "Appeals filed", value: num(metrics.appeals_30d), hint: "decisions challenged" },
+                { label: "Appeals inside 72h", value: num(metrics.appeals_sla_72h), hint: "answered within SLA" },
+                { label: "Community events", value: num(metrics.events_30d), hint: "events that started" },
+                { label: "Speed-date votes", value: num(metrics.speed_votes_30d), hint: "rounds voted in" },
+              ]}
+              rowKey={(row) => row.label}
+              columns={[
+                { key: "label", label: "Measure", render: (row) => <span className="font-medium text-slate-800">{row.label}</span> },
+                { key: "value", label: "Count", align: "right", render: (row) => fmtNum(row.value) },
+                { key: "hint", label: "", render: (row) => <span className="text-[11px] text-slate-500">{row.hint}</span> },
               ]}
             />
-          </div>
-          
-          <div className="space-y-3">
-            {filteredReports.map((report) => (
-              <ViolationCard 
-                key={report.id} 
-                report={report} 
-                onAction={() => console.log('Reviewing report:', report.id)}
-              />
-            ))}
-            {filteredReports.length === 0 && (
-              <Panel className="p-6 text-center">
-                <Flag className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-                <h4 className="font-medium mb-2">No Reports Found</h4>
-                <p className="text-gray-500">
-                  {filter === "all" ? "No violation reports in the system" : `No ${filter} reports found`}
-                </p>
-              </Panel>
-            )}
-          </div>
+          </Panel>
+          <Panel title="What to watch" icon={TrendingDown}>
+            <ul className="space-y-2 text-[13px] leading-relaxed text-slate-600">
+              <li className="flex gap-2"><span className="font-mono text-slate-400">1.</span> A dismissal rate near 100% usually means reports are being filed without cause — read the reasons on the reports console, not the count.</li>
+              <li className="flex gap-2"><span className="font-mono text-slate-400">2.</span> Appeals answered outside 72 hours are the SLA the platform promises; the ops console triages by priority.</li>
+              <li className="flex gap-2"><span className="font-mono text-slate-400">3.</span> Rising signals with a flat report count means automated detection is finding more than members are reporting.</li>
+              <li className="flex gap-2"><span className="font-mono text-slate-400">4.</span> Alert instances here are the same ones the notification centre exposes — acknowledge where you work.</li>
+            </ul>
+          </Panel>
         </div>
       )}
 
-      {activeTab === "actions" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold">Moderation Actions</h3>
-            <Btn>Add Action</Btn>
-          </div>
-          
-          <div className="space-y-3">
-            {actions.map((action) => (
-              <Panel key={action.id} className="p-4">
-                <div className="flex items-start gap-3">
-                  <ShieldIcon className="h-5 w-5 text-purple-500 mt-0.5" />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Chip label={action.type.replace("_", " ")} size="sm" />
-                      <Chip label={action.status} size="sm" variant="success" />
-                    </div>
-                    <h3 className="font-medium text-gray-900 mb-1">{action.reason}</h3>
-                    <p className="text-sm text-gray-600 mb-2">
-                      Moderator: <span className="font-medium">{action.moderator}</span>
-                    </p>
-                    <p className="text-xs text-gray-400">
-                      Action taken: {new Date(action.createdAt).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              </Panel>
-            ))}
-            {actions.length === 0 && (
-              <Panel className="p-6 text-center">
-                <Gavel className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-                <h4 className="font-medium mb-2">No Actions Recorded</h4>
-                <p className="text-gray-500">Moderation actions will appear here as they are taken</p>
-              </Panel>
+      {tab === "signals" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <MiniBars title="Open signals by severity" entries={bySeverity} />
+          <MiniBars title="Open signals by source" entries={bySource} />
+          <Panel title="Open signals" icon={ShieldAlert} className="lg:col-span-2" hint="Case actions live on the ops console">
+            {signals.length === 0 ? (
+              <EmptyState icon={<ShieldAlert size={18} />} label="No open signals" hint="Nothing is waiting on automated review." />
+            ) : (
+              <DataTable
+                rows={signals.slice(0, 25)}
+                rowKey={(row) => str(row.id)}
+                columns={[
+                  { key: "member", label: "Member", render: (row) => <span className="font-medium">{str(row.full_name) || str(row.uid).slice(0, 10)}</span> },
+                  { key: "signal", label: "Signal", render: (row) => <span className="font-mono text-[11px]">{str(row.signal_code)}</span> },
+                  { key: "source", label: "Source", render: (row) => str(row.source) },
+                  { key: "severity", label: "Severity", render: (row) => <StatusChip status={str(row.severity)} /> },
+                  { key: "repeat", label: "Repeat", align: "right", render: (row) => fmtNum(num(row.repeat_signals)) },
+                  { key: "age", label: "Age", render: (row) => relTime(str(row.created_at) || null) },
+                ]}
+              />
             )}
-          </div>
+          </Panel>
         </div>
       )}
+
+      {tab === "alerts" && (
+        <Panel title="Alert instances" icon={BellRing} hint="Raised by analytics alert rules — acknowledge or resolve here">
+          {alerts.length === 0 ? (
+            <EmptyState icon={<BellRing size={18} />} label="No open alerts" hint="No rule has fired in the recorded window." />
+          ) : (
+            <DataTable
+              rows={alerts.slice(0, 25)}
+              rowKey={(row) => str(row.id)}
+              columns={[
+                { key: "rule", label: "Rule", render: (row) => <span className="font-mono text-[11px]">{str(row.rule_id)}</span> },
+                { key: "message", label: "Message", width: "40%", render: (row) => <span className="line-clamp-2">{str(row.message)}</span> },
+                { key: "severity", label: "Severity", render: (row) => <StatusChip status={str(row.severity)} /> },
+                { key: "status", label: "Status", render: (row) => <StatusChip status={str(row.status)} /> },
+                { key: "raised", label: "Raised", render: (row) => relTime(str(row.created_at) || null) },
+                { key: "actions", label: "", align: "right", render: (row) => (
+                  <div className="flex justify-end gap-1.5">
+                    <Btn size="xs" variant="secondary" icon={<CheckCheck size={12} />} disabled={busyId === str(row.id)} onClick={() => void alertAction(str(row.id), "acknowledge")}>Ack</Btn>
+                    <Btn size="xs" variant="ghost" disabled={busyId === str(row.id)} onClick={() => void alertAction(str(row.id), "resolve")}>Resolve</Btn>
+                  </div>
+                ) },
+              ]}
+            />
+          )}
+        </Panel>
+      )}
+
+      {tab === "jobs" && (
+        <Panel title="Recent worker runs" icon={Activity} hint="The ecosystem worker records a row per sweep">
+          {(trust?.jobs || []).length === 0 ? (
+            <EmptyState icon={<Activity size={18} />} label="No worker runs recorded" hint="Runs appear once the ecosystem worker completes a sweep." />
+          ) : (
+            <DataTable
+              rows={(trust?.jobs || []).slice(0, 25)}
+              rowKey={(row) => str(row.id)}
+              columns={[
+                { key: "worker", label: "Worker", render: (row) => str(row.worker) },
+                { key: "status", label: "Status", render: (row) => <StatusChip status={str(row.status)} /> },
+                { key: "processed", label: "Processed", align: "right", render: (row) => fmtNum(num(row.processed)) },
+                { key: "error", label: "Error", render: (row) => <span className="font-mono text-[10px] text-rose-700">{str(row.error_code) || "—"}</span> },
+                { key: "started", label: "Started", render: (row) => fmtDateTime(str(row.started_at) || null) },
+              ]}
+            />
+          )}
+        </Panel>
+      )}
+      {loading && <LoadingBlock label="Loading moderation metrics…" />}
     </div>
   );
 }

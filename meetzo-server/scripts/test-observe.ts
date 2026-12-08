@@ -115,8 +115,11 @@ async function main(): Promise<void> {
     check("path length is capped", normalizeTrafficPath("/api/" + "a".repeat(400)).length <= 120);
 
     const beforeTraffic = Number((await db.prepare("SELECT COUNT(*) AS c FROM traffic_log").first<{ c: number }>())?.c ?? 0);
-    queueTraffic({ method: "GET", path: "/api/discover", status: 200, country: "IN", ms: 41, created_at: at(30) });
-    queueTraffic({ method: "POST", path: "/api/swipe", status: 429, country: "US", ms: 7, created_at: at(31) });
+    // Recent means recent at run time: a pinned calendar date silently ages
+    // past the 7-day retention window and the sweep then deletes it.
+    const recentMinute = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    queueTraffic({ method: "GET", path: "/api/discover", status: 200, country: "IN", ms: 41, created_at: recentMinute(30) });
+    queueTraffic({ method: "POST", path: "/api/swipe", status: 429, country: "US", ms: 7, created_at: recentMinute(31) });
     await flushTraffic(db);
     const afterTraffic = Number((await db.prepare("SELECT COUNT(*) AS c FROM traffic_log").first<{ c: number }>())?.c ?? 0);
     check("a batched flush writes every queued request in one statement", afterTraffic - beforeTraffic === 2, `delta=${afterTraffic - beforeTraffic}`);

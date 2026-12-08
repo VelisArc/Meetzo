@@ -1,0 +1,267 @@
+package online.meetzo.app.ui.screens.profile
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavController
+import kotlinx.coroutines.launch
+import online.meetzo.app.networking.apis.*
+import online.meetzo.app.ui.components.ProfileAvatar
+import online.meetzo.app.ui.components.ProfileDetailSheet
+import online.meetzo.app.viewmodel.ProfileCoachViewModel
+import online.meetzo.app.viewmodel.UserViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileCoachScreen(
+    navController: NavController,
+    onBack: () -> Unit
+) {
+    val coachViewModel: ProfileCoachViewModel = hiltViewModel()
+    val scope = rememberCoroutineScope()
+
+    var enhancement by remember { mutableStateOf<ProfileEnhancementResponse?>(null) }
+    var insights by remember { mutableStateOf<List<AiRecommendationDto>>(emptyList()) }
+    var smartMatches by remember { mutableStateOf<List<ProfileUserData>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        scope.launch {
+            coachViewModel.getProfileEnhancement().onSuccess { enhancement = it }
+            coachViewModel.getInsights().onSuccess { insights = it }
+            coachViewModel.getSmartMatches().onSuccess { smartMatches = it }
+            loading = false
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("AI Profile Coach") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                }
+            )
+        }
+    ) { padding ->
+        if (loading) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                enhancement?.let { enh ->
+                    item {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Profile Score: ${enh.currentScore}/${enh.maxScore} (${enh.completion})", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                LinearProgressIndicator(
+                                    progress = { (enh.currentScore.toFloat() / enh.maxScore.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(onClick = { navController.navigate("profile/edit") }) {
+                                    Text("Improve Profile Now")
+                                }
+                            }
+                        }
+                    }
+                    if (enh.quickWins.isNotEmpty()) {
+                        item { Text("Quick Wins", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
+                        items(enh.quickWins) { win ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(win.title, fontWeight = FontWeight.SemiBold)
+                                    Text(win.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Effort: ${win.effort} · Impact: ${win.impact}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                    if (enh.aiSuggestions.isNotEmpty()) {
+                        item { Text("AI Copy Suggestions", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
+                        items(enh.aiSuggestions) { sug ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(sug.title, fontWeight = FontWeight.SemiBold)
+                                    Text(sug.suggestion, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (insights.isNotEmpty()) {
+                    item { Text("Personalized Coaching Insights", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
+                    items(insights) { rec ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(rec.title, fontWeight = FontWeight.SemiBold)
+                                Text(rec.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+
+                if (smartMatches.isNotEmpty()) {
+                    item { Text("AI Smart Matches (${smartMatches.size})", fontWeight = FontWeight.Bold, fontSize = 17.sp) }
+                    items(smartMatches) { m ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                ProfileAvatar(url = m.primaryPhoto, name = m.fullName, size = 48.dp, verified = m.isVerified)
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text("${m.fullName}, ${m.age ?: ""}", fontWeight = FontWeight.SemiBold)
+                                    Text(m.city.ifBlank { m.location }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SavedProfilesScreen(onBack: () -> Unit) {
+    val userViewModel: UserViewModel = hiltViewModel()
+    val saved by userViewModel.savedProfiles.observeAsState(emptyList())
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(true) }
+    var detailUser by remember { mutableStateOf<ProfileUserData?>(null) }
+
+    LaunchedEffect(Unit) {
+        userViewModel.loadSavedProfiles()
+        loading = false
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Saved Profiles") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                }
+            )
+        }
+    ) { padding ->
+        if (loading) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (saved.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.BookmarkBorder, null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                    Spacer(Modifier.height(8.dp))
+                    Text("No saved profiles yet", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                    Text("Bookmark profiles from Discover to revisit them later.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(saved, key = { it.profile.uid }) { entry ->
+                    val p = entry.profile
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { detailUser = p },
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ProfileAvatar(url = p.primaryPhoto, name = p.fullName, size = 54.dp, verified = p.isVerified)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("${p.fullName}, ${p.age ?: ""}", fontWeight = FontWeight.SemiBold)
+                                Text(p.city.ifBlank { p.location }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = {
+                                scope.launch {
+                                    userViewModel.removeSavedProfile(p.uid)
+                                    userViewModel.loadSavedProfiles()
+                                }
+                            }) {
+                                Icon(Icons.Filled.BookmarkRemove, contentDescription = "Unsave", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    detailUser?.let { p ->
+        ProfileDetailSheet(
+            profile = p,
+            isSaved = true,
+            onDismiss = { detailUser = null },
+            onLike = { scope.launch { userViewModel.swipe(p.uid, "like") } },
+            onPass = { scope.launch { userViewModel.swipe(p.uid, "pass") } },
+            onToggleSave = {
+                scope.launch {
+                    userViewModel.removeSavedProfile(p.uid)
+                    userViewModel.loadSavedProfiles()
+                    detailUser = null
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PublicProfileScreen(
+    uid: String,
+    onBack: () -> Unit
+) {
+    val userViewModel: UserViewModel = hiltViewModel()
+    var profile by remember { mutableStateOf<ProfileUserData?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(uid) {
+        userViewModel.getProfile(uid).onSuccess { profile = it }
+        loading = false
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(profile?.fullName ?: "Profile") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            when {
+                loading -> CircularProgressIndicator()
+                profile == null -> Text("Profile not found.")
+                else -> {
+                    ProfileDetailSheet(
+                        profile = profile!!,
+                        onDismiss = onBack,
+                        onLike = { scope.launch { userViewModel.swipe(uid, "like"); onBack() } },
+                        onPass = { scope.launch { userViewModel.swipe(uid, "pass"); onBack() } }
+                    )
+                }
+            }
+        }
+    }
+}

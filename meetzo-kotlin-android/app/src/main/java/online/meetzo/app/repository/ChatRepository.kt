@@ -1,0 +1,476 @@
+package online.meetzo.app.repository
+
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import online.meetzo.app.MeetzoApplication
+import online.meetzo.app.data.database.AppDatabase
+import online.meetzo.app.data.entities.MessageEntity
+import online.meetzo.app.data.entities.OutboxMessageEntity
+import online.meetzo.app.model.ChatMessage
+import online.meetzo.app.model.MessageDeliveryStatus
+import online.meetzo.app.networking.apis.*
+import online.meetzo.app.socket.ChatSocketManager
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Repository for real-time WebSocket chat, durable Room outbox & offline cache,
+ * media upload, reactions, replies, edits, pinning, search, disappearing messages,
+ * scheduled messages, translation, transcription & WebRTC ICE servers.
+ */
+@Singleton
+class ChatRepository @Inject constructor() : BaseRepository() {
+
+    private val chatApi: ChatApiService = apiClient.chatApi()
+    private val matchApi: MatchApiService = apiClient.matchApi()
+    private val socketManager: ChatSocketManager = ChatSocketManager.getInstance()
+    private val outboxScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val outboxMutex = Mutex()
+    private val db: AppDatabase by lazy { AppDatabase.getDatabase(MeetzoApplication.getInstance()) }
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    private val messagesByMatch = ConcurrentHashMap<String, MutableLiveData<List<ChatMessage>>>()
+    private val pinnedByMatch = ConcurrentHashMap<String, MutableLiveData<List<PinnedMessageItem>>>()
+
+    private val _isLoading = MutableLiveData(false)
+    val isLoading: LiveData<Boolean> = _isLoading
+
+    private val _errorMessage = MutableLiveData<String?>(null)
+    val errorMessage: LiveData<String?> = _errorMessage
+
+    val socketEvents: SharedFlow<ChatSocketManager.ChatSocketEvent> = socketManager.events
+    val onlineUsers: StateFlow<Map<String, Boolean>> = socketManager.onlineUsers
+    val isConnected: StateFlow<Boolean> = socketManager.isConnected
+
+    init {
+        // Replay the durable queue whenever the server authenticates this
+        // socket, including reconnects while the chat screen is in background.
+        outboxScope.launch {
+            socketManager.isAuthenticated.collect { authenticated ->
+                if (authenticated) flushOutbox()
+            }
+        }
+    }
+
+    fun getMessagesLiveData(matchId: String): LiveData<List<ChatMessage>> {
+        return messagesByMatch.getOrPut(matchId) { MutableLiveData(emptyList()) }
+    }
+
+    fun getPinnedLiveData(matchId: String): LiveData<List<PinnedMessageItem>> {
+        return pinnedByMatch.getOrPut(matchId) { MutableLiveData(emptyList()) }
+    }
+
+    suspend fun loadHistory(matchId: String, limit: Int = 150, currentUid: String? = null): List<ChatMessage> {
+        _isLoading.postValue(true)
+        val live = messagesByMatch.getOrPut(matchId) { MutableLiveData(emptyList()) }
+
+        // 1. Seed from Room cache immediately if empty
+        if (live.value.isNullOrEmpty()) {
+            val cached = runCatching {
+                db.messageDao().getMessages(matchId, limit, 0)
+                    .reversed()
+                    .map { it.toChatMessage() }
+            }.getOrDefault(emptyList())
+            val ownerUid = currentUid?.takeIf { it.isNotBlank() } ?: socketManager.authenticatedUid.orEmpty()
+            val pending = runCatching {
+                if (ownerUid.isBlank()) emptyList()
+                else db.outboxDao().getForMatch(matchId, ownerUid).map { it.toChatMessage() }
+            }.getOrDefault(emptyList())
+            if (cached.isNotEmpty() || pending.isNotEmpty()) {
+                live.postValue((cached + pending).distinctBy { it.id })
+            }
+        }
+
+        // 2. Fetch fresh history from WebSocket
+        val history = socketManager.requestHistory(matchId, limit)
+        if (history.isNotEmpty()) {
+            runCatching {
+                db.messageDao().insertMessages(history.map { it.toEntity() })
+            }
+            val ownerUid = currentUid?.takeIf { it.isNotBlank() } ?: socketManager.authenticatedUid.orEmpty()
+            val pending = runCatching {
+                if (ownerUid.isBlank()) emptyList()
+                else db.outboxDao().getForMatch(matchId, ownerUid)
+                    .filter { out -> history.none { it.id == out.clientMessageId } }
+                    .map { it.toChatMessage() }
+            }.getOrDefault(emptyList())
+            live.postValue(history + pending)
+        }
+        _isLoading.postValue(false)
+        return live.value.orEmpty()
+    }
+
+    fun appendIncomingMessage(message: ChatMessage) {
+        val live = messagesByMatch.getOrPut(message.matchId) { MutableLiveData(emptyList()) }
+        val current = live.value.orEmpty().toMutableList()
+        val existingIdx = current.indexOfFirst { it.id == message.id }
+        if (existingIdx >= 0) {
+            current[existingIdx] = message
+        } else {
+            current.add(message)
+        }
+        live.postValue(current)
+        runCatching {
+            kotlinx.coroutines.runBlocking {
+                db.messageDao().insertMessage(message.toEntity())
+                db.outboxDao().deleteById(message.id)
+            }
+        }
+    }
+
+    fun updateMessageStatus(matchId: String, messageId: String, status: MessageDeliveryStatus) {
+        val live = messagesByMatch[matchId] ?: return
+        val current = live.value.orEmpty().map {
+            if (it.id == messageId) it.copy(status = status) else it
+        }
+        live.postValue(current)
+    }
+
+    fun applyRemoteEdit(matchId: String, messageId: String, newContent: String) {
+        val live = messagesByMatch[matchId] ?: return
+        live.postValue(live.value.orEmpty().map {
+            if (it.id == messageId) it.copy(content = newContent, edited = true) else it
+        })
+    }
+
+    fun applyRemoteDelete(matchId: String, messageId: String) {
+        val live = messagesByMatch[matchId] ?: return
+        live.postValue(live.value.orEmpty().filterNot { it.id == messageId })
+    }
+
+    fun applyRemoteReaction(matchId: String, messageId: String, byUid: String, emoji: String?) {
+        val live = messagesByMatch[matchId] ?: return
+        live.postValue(live.value.orEmpty().map { msg ->
+            if (msg.id != messageId) msg
+            else {
+                val updated = msg.reactions.orEmpty().toMutableMap()
+                if (emoji.isNullOrBlank()) updated.remove(byUid) else updated[byUid] = emoji
+                msg.copy(reactions = updated)
+            }
+        })
+    }
+
+    fun applyRemoteRead(matchId: String, messageIds: List<String>) {
+        val live = messagesByMatch[matchId] ?: return
+        val idSet = messageIds.toSet()
+        live.postValue(live.value.orEmpty().map { msg ->
+            if (msg.id in idSet) msg.copy(read = true) else msg
+        })
+    }
+
+    suspend fun sendTextMessage(
+        matchId: String,
+        targetUid: String,
+        senderUid: String,
+        content: String,
+        replyTo: String? = null
+    ): Result<String> = outboxMutex.withLock {
+        val clientId = "msg_${UUID.randomUUID().toString().replace("-", "").take(12)}_${System.currentTimeMillis()}"
+
+        // Persist plaintext message in durable Room outbox BEFORE sending over network.
+        val outboxEntry = OutboxMessageEntity(
+            clientMessageId = clientId,
+            matchId = matchId,
+            senderUid = senderUid,
+            targetUid = targetUid,
+            content = content,
+            replyTo = replyTo,
+            status = "sending"
+        )
+        db.outboxDao().upsert(outboxEntry)
+
+        val optimistic = ChatMessage(
+            id = clientId,
+            matchId = matchId,
+            senderUid = senderUid,
+            content = content,
+            timestamp = java.time.Instant.now().toString(),
+            read = false,
+            status = MessageDeliveryStatus.SENDING,
+            replyTo = replyTo
+        )
+        val live = messagesByMatch.getOrPut(matchId) { MutableLiveData(emptyList()) }
+        live.postValue((live.value.orEmpty() + optimistic).distinctBy { it.id })
+
+        val result = socketManager.sendMessage(
+            matchId = matchId,
+            targetUid = targetUid,
+            content = content,
+            replyTo = replyTo,
+            clientMessageId = clientId,
+            expectedSenderUid = senderUid
+        )
+
+        if (result.isSuccess) {
+            db.outboxDao().deleteById(clientId)
+            db.messageDao().insertMessage(optimistic.copy(status = MessageDeliveryStatus.SENT).toEntity())
+            updateMessageStatus(matchId, clientId, MessageDeliveryStatus.SENT)
+            runCatching {
+                chatApi.sendPushNudge(PushNudgeRequest(toUid = targetUid, kind = "chat", matchId = matchId))
+            }
+        } else {
+            db.outboxDao().markFailed(clientId, "failed", result.exceptionOrNull()?.message)
+            updateMessageStatus(matchId, clientId, MessageDeliveryStatus.FAILED)
+        }
+
+        if (result.isSuccess) Result.success(clientId)
+        else Result.failure(Exception(result.exceptionOrNull()?.message ?: "Failed to send"))
+    }
+
+    suspend fun retryOutboxMessage(clientId: String, senderUid: String): Result<String> = outboxMutex.withLock {
+        if (socketManager.authenticatedUid != senderUid) {
+            return@withLock Result.failure(Exception("Sign in to the account that created this message"))
+        }
+        val entry = db.outboxDao().getById(clientId, senderUid)
+            ?: return@withLock Result.failure(Exception("Message not found in outbox"))
+        db.outboxDao().markSending(clientId, senderUid)
+        updateMessageStatus(entry.matchId, clientId, MessageDeliveryStatus.SENDING)
+        val res = socketManager.sendMessage(
+            matchId = entry.matchId,
+            targetUid = entry.targetUid,
+            content = entry.content,
+            replyTo = entry.replyTo,
+            clientMessageId = entry.clientMessageId,
+            expectedSenderUid = senderUid
+        )
+        if (res.isSuccess) {
+            db.outboxDao().deleteById(clientId)
+            db.messageDao().insertMessage(entry.toChatMessage().copy(status = MessageDeliveryStatus.SENT).toEntity())
+            updateMessageStatus(entry.matchId, clientId, MessageDeliveryStatus.SENT)
+        } else {
+            db.outboxDao().markFailed(clientId, "failed", res.exceptionOrNull()?.message)
+            updateMessageStatus(entry.matchId, clientId, MessageDeliveryStatus.FAILED)
+        }
+        if (res.isSuccess) Result.success(res.getOrDefault(clientId))
+        else Result.failure(Exception(res.exceptionOrNull()?.message ?: "Failed to send"))
+    }
+
+    suspend fun flushOutbox() {
+        val ownerUid = socketManager.authenticatedUid ?: return
+        outboxMutex.withLock {
+            val pending = runCatching { db.outboxDao().getAllPending(ownerUid) }.getOrDefault(emptyList())
+            for (entry in pending) {
+                if (socketManager.authenticatedUid != ownerUid) break
+                db.outboxDao().markSending(entry.clientMessageId, ownerUid)
+                updateMessageStatus(entry.matchId, entry.clientMessageId, MessageDeliveryStatus.SENDING)
+                val result = socketManager.sendMessage(
+                    matchId = entry.matchId,
+                    targetUid = entry.targetUid,
+                    content = entry.content,
+                    replyTo = entry.replyTo,
+                    clientMessageId = entry.clientMessageId,
+                    expectedSenderUid = ownerUid
+                )
+                if (result.isSuccess) {
+                    db.outboxDao().deleteById(entry.clientMessageId)
+                    val sentMessage = entry.toChatMessage().copy(status = MessageDeliveryStatus.SENT)
+                    db.messageDao().insertMessage(sentMessage.toEntity())
+                    updateMessageStatus(entry.matchId, entry.clientMessageId, MessageDeliveryStatus.SENT)
+                } else {
+                    db.outboxDao().markFailed(entry.clientMessageId, "failed", result.exceptionOrNull()?.message)
+                    updateMessageStatus(entry.matchId, entry.clientMessageId, MessageDeliveryStatus.FAILED)
+                    if (!socketManager.isAuthenticated.value) break
+                }
+            }
+        }
+    }
+
+    suspend fun uploadMedia(file: File, mimeType: String = "image/jpeg"): Result<ChatUploadResponse> {
+        val part = MultipartBody.Part.createFormData(
+            "file",
+            file.name,
+            file.asRequestBody(mimeType.toMediaType())
+        )
+        return safeApiCall("Failed to upload media") { chatApi.uploadChatMedia(part) }
+    }
+
+    suspend fun markMatchRead(matchId: String, targetUid: String, messageIds: List<String>): Result<Unit> {
+        socketManager.sendReadReceipt(matchId, targetUid, messageIds)
+        return safeUnitCall("Failed to mark read") { matchApi.markMatchRead(matchId) }
+    }
+
+    fun sendTyping(matchId: String, targetUid: String) = socketManager.sendTyping(matchId, targetUid)
+    fun sendStopTyping(matchId: String, targetUid: String) = socketManager.sendStopTyping(matchId, targetUid)
+    fun reactToMessage(matchId: String, targetUid: String, messageId: String, emoji: String) =
+        socketManager.reactMessage(matchId, targetUid, messageId, emoji)
+    fun editMessage(matchId: String, targetUid: String, messageId: String, content: String) =
+        socketManager.editMessage(matchId, targetUid, messageId, content)
+    fun deleteMessage(matchId: String, targetUid: String, messageId: String) =
+        socketManager.deleteMessage(matchId, targetUid, messageId)
+    fun deleteForMe(matchId: String, messageId: String) {
+        socketManager.deleteForMe(matchId, messageId)
+        applyRemoteDelete(matchId, messageId)
+    }
+    fun clearChat(matchId: String) {
+        socketManager.clearChat(matchId)
+        messagesByMatch[matchId]?.postValue(emptyList())
+        runCatching {
+            kotlinx.coroutines.runBlocking {
+                db.messageDao().deleteMessagesForMatch(matchId)
+                db.outboxDao().deleteForMatch(matchId)
+            }
+        }
+    }
+
+    fun requestPresence(uids: List<String>) = socketManager.requestPresence(uids)
+
+    suspend fun loadPinnedMessages(matchId: String): Result<List<PinnedMessageItem>> =
+        safeApiCall("Failed to load pinned messages") { chatApi.getPinnedMessages(matchId) }
+            .map { it.pinned }
+            .onSuccess { list ->
+                pinnedByMatch.getOrPut(matchId) { MutableLiveData(emptyList()) }.postValue(list)
+            }
+
+    suspend fun pinMessage(matchId: String, messageId: String): Result<Unit> {
+        val result = safeUnitCall("Failed to pin message") {
+            chatApi.pinMessage(PinMessageRequest(matchId = matchId, messageId = messageId))
+        }
+        if (result.isSuccess) loadPinnedMessages(matchId)
+        return result
+    }
+
+    suspend fun unpinMessage(matchId: String, messageId: String): Result<Unit> {
+        val result = safeUnitCall("Failed to unpin message") { chatApi.unpinMessage(matchId, messageId) }
+        if (result.isSuccess) loadPinnedMessages(matchId)
+        return result
+    }
+
+    suspend fun searchMessages(matchId: String, query: String): Result<List<SearchMessageResult>> =
+        safeApiCall("Search failed") { chatApi.searchMessages(matchId, query) }
+            .map { it.resolvedResults }
+
+    suspend fun getDisappearing(matchId: String): Result<DisappearingConfigResponse> =
+        safeApiCall("Failed to load disappearing config") { chatApi.getDisappearingSetting(matchId) }
+
+    suspend fun setDisappearing(matchId: String, enabled: Boolean, durationSeconds: Int = 86400): Result<Unit> =
+        safeUnitCall("Failed to update disappearing messages") {
+            chatApi.setDisappearingSetting(DisappearingConfigRequest(matchId, enabled, durationSeconds))
+        }
+
+    suspend fun getFolders(): Result<List<ChatFolder>> =
+        safeApiCall("Failed to load folders") { chatApi.getFolders() }.map { it.folders }
+
+    suspend fun createFolder(name: String): Result<ChatFolderResponse> =
+        safeApiCall("Failed to create folder") { chatApi.createFolder(CreateChatFolderRequest(name)) }
+
+    suspend fun updateFolder(folderId: String, request: kotlinx.serialization.json.JsonElement): Result<Unit> =
+        safeUnitCall("Failed to update folder") { chatApi.updateFolder(folderId, request) }
+
+    suspend fun removeMatchFromFolder(folderId: String, matchId: String): Result<Unit> =
+        safeUnitCall("Failed to remove conversation from folder") {
+            chatApi.removeMatchFromFolder(folderId, matchId)
+        }
+
+    suspend fun deleteChatTheme(themeId: String): Result<Unit> =
+        safeUnitCall("Failed to delete chat theme") { chatApi.deleteChatTheme(themeId) }
+
+    suspend fun getReactions(messageId: String): Result<kotlinx.serialization.json.JsonElement> =
+        safeApiCall("Failed to load message reactions") { chatApi.getReactions(messageId) }
+
+    suspend fun getReplies(parentMessageId: String, matchId: String): Result<kotlinx.serialization.json.JsonElement> =
+        safeApiCall("Failed to load message replies") { chatApi.getReplies(parentMessageId, matchId) }
+
+    suspend fun getMessageEdits(messageId: String): Result<kotlinx.serialization.json.JsonElement> =
+        safeApiCall("Failed to load message edit history") { chatApi.getMessageEdits(messageId) }
+
+    suspend fun getReadReceipts(messageId: String): Result<kotlinx.serialization.json.JsonElement> =
+        safeApiCall("Failed to load read receipts") { chatApi.getReadReceipts(messageId) }
+
+    suspend fun updateVoiceMetadata(request: kotlinx.serialization.json.JsonElement): Result<Unit> =
+        safeUnitCall("Failed to save voice metadata") { chatApi.updateVoiceMetadata(request) }
+
+    suspend fun getVoiceMetadata(messageId: String): Result<kotlinx.serialization.json.JsonElement> =
+        safeApiCall("Failed to load voice metadata") { chatApi.getVoiceMetadata(messageId) }
+
+    suspend fun getChatExportStatus(exportId: String): Result<kotlinx.serialization.json.JsonElement> =
+        safeApiCall("Failed to load export status") { chatApi.getChatExportStatus(exportId) }
+
+    suspend fun getScheduledMessages(matchId: String? = null): Result<List<ScheduledMessageItem>> =
+        safeApiCall("Failed to load scheduled messages") { chatApi.getScheduledMessages(matchId) }
+            .map { it.allItems }
+
+    suspend fun scheduleMessage(matchId: String, recipientUid: String, content: String, deliverAt: String): Result<ScheduledMessageResponse> =
+        safeApiCall("Failed to schedule message") {
+            chatApi.scheduleMessage(ScheduleMessageRequest(matchId, recipientUid, content, deliverAt))
+        }
+
+    suspend fun cancelScheduledMessage(id: String): Result<Unit> =
+        safeUnitCall("Failed to cancel scheduled message") { chatApi.cancelScheduledMessage(id) }
+
+    suspend fun translateMessage(matchId: String, text: String, targetLanguage: String = "en"): Result<String> =
+        safeApiCall("Translation failed") {
+            chatApi.translateMessage(TranslateMessageRequest(matchId, text, targetLanguage))
+        }.map { it.translatedText }
+
+    suspend fun transcribeVoice(matchId: String, audioBase64: String, mimeType: String = "audio/mp4"): Result<String> =
+        safeApiCall("Transcription failed") {
+            chatApi.transcribeVoiceNote(TranscribeVoiceRequest(matchId, audioBase64, mimeType))
+        }.map { it.transcript }
+
+    suspend fun getIceServers(): Result<List<IceServerConfig>> =
+        safeApiCall("Failed to get ICE servers") { chatApi.getIceServers() }.map { it.iceServers }
+
+    fun clearError() {
+        _errorMessage.value = null
+    }
+
+    private fun ChatMessage.toEntity(): MessageEntity {
+        val rxJson = runCatching { json.encodeToString(reactions.orEmpty()) }.getOrDefault("{}")
+        return MessageEntity(
+            id = id,
+            matchId = matchId,
+            senderUid = senderUid,
+            content = content,
+            replyTo = replyTo,
+            reactions = rxJson,
+            edited = edited,
+            deleted = false,
+            readBy = if (read) "[\"read\"]" else "[]",
+            createdAt = timestamp
+        )
+    }
+
+    private fun MessageEntity.toChatMessage(): ChatMessage {
+        val rxMap = runCatching { json.decodeFromString<Map<String, String>>(reactions) }.getOrDefault(emptyMap())
+        return ChatMessage(
+            id = id,
+            matchId = matchId,
+            senderUid = senderUid,
+            content = content,
+            timestamp = createdAt,
+            read = readBy != "[]",
+            status = MessageDeliveryStatus.SENT,
+            edited = edited,
+            replyTo = replyTo,
+            reactions = rxMap
+        )
+    }
+
+    private fun OutboxMessageEntity.toChatMessage(): ChatMessage = ChatMessage(
+        id = clientMessageId,
+        matchId = matchId,
+        senderUid = senderUid,
+        content = content,
+        timestamp = java.time.Instant.ofEpochMilli(createdAtMs).toString(),
+        read = false,
+        status = if (status == "failed") MessageDeliveryStatus.FAILED else MessageDeliveryStatus.SENDING,
+        replyTo = replyTo
+    )
+}

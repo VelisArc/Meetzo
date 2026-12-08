@@ -22,6 +22,8 @@ export interface PushDispatchInput {
   /** Retry scope; populated by the worker after a partial provider failure. */
   targetDeviceIds?: string[];
   retryLegacyKinds?: Array<"web" | "fcm">;
+  /** Extra string key/value pairs merged into the push payload delivered to devices. */
+  extraData?: Record<string, string>;
 }
 
 export interface PushDispatchResult {
@@ -38,7 +40,7 @@ export interface PushDispatchResult {
   retryLegacyKinds: Array<"web" | "fcm">;
 }
 
-export type PushNotifyPayload = Pick<PushDispatchInput, "toUid" | "kind" | "matchId" | "fromUid" | "name" | "title" | "body" | "url" | "targetDeviceIds" | "retryLegacyKinds">;
+export type PushNotifyPayload = Pick<PushDispatchInput, "toUid" | "kind" | "matchId" | "fromUid" | "name" | "title" | "body" | "url" | "targetDeviceIds" | "retryLegacyKinds" | "extraData">;
 
 /** Persist a notification when an immediate provider call cannot be completed. */
 export async function enqueuePushNotification(input: PushNotifyPayload): Promise<void> {
@@ -244,6 +246,7 @@ export async function dispatchPush(input: PushDispatchInput): Promise<PushDispat
   const title = (typeof input.title === "string" && input.title.trim() ? input.title.trim() : defaults.title).slice(0, 120);
   const text = (typeof input.body === "string" && input.body.trim() ? input.body.trim() : defaults.body).slice(0, 1000);
   const url = safePushPath(input.url, defaults.data.url);
+  const extraData = input.extraData && typeof input.extraData === "object" ? input.extraData : {};
 
   // Native delivery first: the FCM HTTP v1 call goes out through firebase-admin.
   let deliveredFcmCount = 0;
@@ -264,7 +267,7 @@ export async function dispatchPush(input: PushDispatchInput): Promise<PushDispat
         const result = await firebaseAdmin.sendPush({
           token: target.token,
           notification: { title, body: text },
-          data: { url, kind, matchId, fromUid },
+          data: { url, kind, matchId, fromUid, ...extraData },
           android: { priority: "high", notification: { channelId: "meetzo-messages", sound: "default" } },
           apns: { payload: { aps: { sound: "default", contentAvailable: true } } },
         });
@@ -309,7 +312,7 @@ export async function dispatchPush(input: PushDispatchInput): Promise<PushDispat
         continue;
       }
       try {
-        await webpush.sendNotification(sub as never, JSON.stringify({ title, body: text, data: { url } }));
+        await webpush.sendNotification(sub as never, JSON.stringify({ title, body: text, data: { url, ...extraData } }));
         deliveredWebCount += 1;
       } catch (pushErr: unknown) {
         const statusCode = (pushErr as { statusCode?: number }).statusCode;

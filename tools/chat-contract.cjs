@@ -10,7 +10,6 @@ const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 const failures = [];
 const clients = [
-  "meetzo-mobile/src/components/ChatWindow.tsx",
   "meetzo-web/src/components/ChatWindow.tsx",
 ];
 

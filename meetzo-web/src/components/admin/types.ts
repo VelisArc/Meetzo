@@ -2,15 +2,20 @@ import {
   Accessibility,
   Activity,
   BarChart3,
+  Beaker,
   Bell,
+  DatabaseBackup,
   Flag,
+  Gauge,
   Gavel,
   Gift,
   LayoutDashboard,
   Mail,
   MessageSquare,
   ScrollText,
+  Search,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Undo2,
   UserCog,
@@ -328,6 +333,30 @@ export interface AdminPaymentsPayload {
   recent: PaymentRow[];
 }
 
+/**
+ * A member row as `/api/admin/users` actually returns it: `SELECT * FROM
+ * profiles`, so the columns are snake_case database fields, not the camelCase
+ * client profile shape. Typing it as UserProfile made every real column look
+ * like a typo and hid the fact that the UI was reading `plan`/`status` while the
+ * API returns `plan_tier`/`moderation_status`.
+ */
+export interface AdminUserRow {
+  uid: string;
+  full_name?: string | null;
+  email?: string | null;
+  gender?: string | null;
+  country?: string | null;
+  city?: string | null;
+  location?: string | null;
+  status?: string | null;
+  moderation_status?: string | null;
+  plan_tier?: string | null;
+  premium_expires_at?: string | null;
+  created_at?: string | null;
+  last_seen_at?: string | null;
+  [column: string]: unknown;
+}
+
 export interface AdminUsersPayload {
   rows: import("@/types/profile").UserProfile[];
   total: number;
@@ -453,6 +482,7 @@ export interface AdminNavItem {
 export const ADMIN_NAV: AdminNavItem[] = [
   { id: "overview", label: "Overview", href: "/admin", icon: LayoutDashboard, permission: "overview.view", blurb: "Everything moving across the community right now.", group: "Overview" },
   { id: "analytics", label: "Analytics", href: "/admin/analytics", icon: BarChart3, permission: "analytics.view", blurb: "Traffic, engagement, storage and live connection health.", group: "Overview" },
+  { id: "audiences", label: "Audience studio", href: "/admin/analytics/segments", icon: Users, permission: "analytics.view", blurb: "Build reusable dynamic segments for flags and experiments.", group: "Overview" },
   { id: "ecosystem", label: "Ecosystem ops", href: "/admin/ecosystem", icon: Activity, permission: "overview.view", blurb: "Trust cases, staged releases, experiments and background worker health.", group: "Operations" },
   { id: "accessibility", label: "Accessibility reviews", href: "/admin/accessibility", icon: Accessibility, permission: "audit.view", blurb: "Record WCAG reviews, track findings and verify fixes.", group: "Operations" },
   { id: "verifications", label: "Verifications", href: "/admin/verifications", icon: ShieldCheck, permission: "verifications.view", blurb: "Photo identity checks waiting for a call.", group: "Moderation", countKey: "verifications" },
@@ -468,6 +498,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { id: "audit", label: "Audit log", href: "/admin/audit", icon: ScrollText, permission: "audit.view", blurb: "Every action taken inside this console.", group: "Operations" },
   { id: "settings", label: "Settings", href: "/admin/settings", icon: Settings, permission: "settings.view", blurb: "Business rules, branding, plans and coupons.", group: "Configuration" },
   { id: "team", label: "Team & access", href: "/admin/team", icon: UserCog, permission: "team.view", blurb: "Who can open this console and what they can do.", group: "Configuration" },
+  { id: "performance", label: "Performance", href: "/admin/analytics/performance-optimizer", icon: Gauge, permission: "analytics.view", blurb: "Cache, slow queries, jobs, budgets and capacity for the API.", group: "Operations" },
+  { id: "moderation-metrics", label: "Moderation metrics", href: "/admin/analytics/moderation-dashboard", icon: ShieldAlert, permission: "reports.view", blurb: "Queue health: 30-day volume, SLA, severity mix and worker runs.", group: "Moderation" },
+  { id: "experiments", label: "Experiments & flags", href: "/admin/analytics/ecosystem-hub", icon: Beaker, permission: "analytics.view", blurb: "Experiment results, flag evaluation and staged-rollout analytics.", group: "Overview" },
+  { id: "ai-engagement", label: "AI engagement", href: "/admin/analytics/ai-insights", icon: BarChart3, permission: "analytics.view", blurb: "Recorded AI metrics and funnels — only what the analytics layer measured.", group: "Overview" },
+  { id: "notification-metrics", label: "Notification metrics", href: "/admin/analytics/notification-center", icon: Bell, permission: "email.send", blurb: "Broadcast delivery ledger and the alert rules raised against it.", group: "Operations" },
+  { id: "revenue", label: "Revenue & premium", href: "/admin/analytics/premium-super", icon: Wallet, permission: "payments.view", blurb: "Recorded revenue series beside the payment ledger and refunds.", group: "Operations" },
+  { id: "data-quality", label: "Data quality", href: "/admin/analytics/data-export", icon: DatabaseBackup, permission: "analytics.view", blurb: "Run data-quality checks and audit the media inventory.", group: "Operations" },
+  { id: "community-health", label: "Community health", href: "/admin/analytics/community-groups", icon: Users, permission: "analytics.view", blurb: "Lifecycle events, cohorts and recorded community metrics.", group: "Community" },
+  { id: "member-search", label: "Member search", href: "/admin/analytics/advanced-search", icon: Search, permission: "users.view", blurb: "Query members by every field the API exposes, with CSV export.", group: "Community" },
 ];
 
 export const NAV_GROUPS: AdminNavItem["group"][] = ["Overview", "Moderation", "Community", "Operations", "Configuration"];

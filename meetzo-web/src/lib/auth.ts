@@ -9,7 +9,7 @@
 
 import { SignJWT, jwtVerify, createRemoteJWKSet } from "jose";
 import { cookies } from "next/headers";
-import crypto from "node:crypto";
+import * as crypto from "node:crypto";
 
 export interface AuthUser {
   uid: string;

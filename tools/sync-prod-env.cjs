@@ -61,14 +61,10 @@ const CLIENT_MAPPED = {
   NEXT_PUBLIC_ADMIN_UIDS: "ADMIN_UIDS",
 };
 
-// The server's GOOGLE_CLIENT_ID is the *web* OAuth client. meetzo-mobile reads
-// no GOOGLE_* key at all — native Google sign-in is configured by
-// google-services.json and verified server-side — so writing the web client id
-// into the mobile file would only plant a value that looks like it matters and
-// is wrong for Android.
-const CLIENT_SKIP = {
-  "meetzo-mobile": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI"],
-};
+// The server's GOOGLE_CLIENT_ID is the *web* OAuth client. The Android app
+// reads no GOOGLE_* env key: native Google sign-in is configured through the
+// Gradle/Firebase resources and verified server-side.
+const CLIENT_SKIP = {};
 
 function parse(text) {
   const map = new Map();
@@ -129,7 +125,7 @@ for (const [key, value] of prod) {
 const serverFile = path.join(ROOT, "meetzo-server", ".env");
 if (fs.existsSync(serverFile)) reports.push(applyTo(serverFile, serverWanted));
 
-for (const project of ["meetzo-web", "meetzo-mobile"]) {
+for (const project of ["meetzo-web"]) {
   const file = path.join(ROOT, project, ".env");
   if (!fs.existsSync(file)) continue;
   const skip = new Set(CLIENT_SKIP[project] || []);

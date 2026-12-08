@@ -4,7 +4,9 @@ Meetzo production deployment is architected around:
 
 - **Backend API & Realtime Chat (`meetzo-server`)**: Node 22 + Hono + WebSocket service deployed at `https://api.meetzo.online` (WebSocket endpoint: `wss://api.meetzo.online/chat`).
 - **Web Application (`meetzo-web`)**: Next.js 15 built as a **static export** (`npm run build:static`) and served by **Cloudflare Pages** at `https://meetzo.online`. There is no Node runtime behind `meetzo.online`: every request the browser makes goes to `api.meetzo.online` through `getApiUrl()`.
-- **Mobile Application (`meetzo-mobile`)**: Capacitor 7 native Android/iOS build connecting to `api.meetzo.online`.
+- **Android Application (`meetzo-kotlin-android`)**: native Kotlin + Jetpack Compose app connecting to `api.meetzo.online`.
+
+> **⚠️ Android status:** `meetzo-kotlin-android/` is the current Android app. `meetzo-mobile/` (Next.js + Capacitor) was retired and removed. Sections below that mention Capacitor, `meetzo-mobile/...`, iOS, or old E2EE key handling describe the retired app — do **not** follow them for the current Android client. Use [`meetzo-kotlin-android/README.md`](./meetzo-kotlin-android/README.md) and [`.github/workflows/android-build.yml`](./.github/workflows/android-build.yml) instead.
 
 ---
 

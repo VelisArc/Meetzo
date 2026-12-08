@@ -37,18 +37,26 @@ export interface AuthUser {
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
 }
 
+/** Outcome of a password sign-in. `twoFactorRequired` means the server held
+ *  the session back and wants a TOTP/backup code via verifyTwoFactorLogin. */
+export type PasswordSignInResult =
+  | { status: "authenticated" }
+  | { status: "twoFactorRequired"; challenge: string; expiresInSeconds: number };
+
 interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
   needsOnboarding: boolean;
   signInWithEmail: (email: string) => Promise<void>;
   verifyEmailOTP: (email: string, code: string, password?: string, fullName?: string) => Promise<void>;
-  signInWithPassword: (email: string, password: string) => Promise<void>;
+  signInWithPassword: (email: string, password: string) => Promise<PasswordSignInResult>;
+  verifyTwoFactorLogin: (challenge: string, code: string) => Promise<void>;
   resetPasswordWithOtp: (email: string, code: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  getIdToken: (forceRefresh?: boolean) => Promise<string>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -486,7 +494,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signInWithPassword = async (email: string, password: string) => {
+  const completeLoginSession = async (data: { user?: Record<string, unknown> }) => {
+    if (data.user) {
+      const user = wrapUser(data.user as { uid: string; email?: string; name?: string; picture?: string; provider?: string; emailVerified?: boolean; hasPassword?: boolean; createdAt?: string });
+      setUser(user);
+      setAuthenticated(true);
+      await loadUserProfileImpl(user.uid, isMountedRef, locale, setProfile, setMatches, setNeedsOnboarding, setAuthenticated);
+    }
+  };
+
+  const signInWithPassword = async (email: string, password: string): Promise<PasswordSignInResult> => {
     // Kept in memory only while attempting to restore an old chat key backup.
     // It is never stored or sent to the Meetzo API.
     setSessionPassword(password);
@@ -501,11 +518,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionPassword(null);
       throw new Error(data.error || "Invalid email or password.");
     }
-    if (data.user) {
-      setUser(wrapUser(data.user));
-      setAuthenticated(true);
-      await loadUserProfileImpl(data.user.uid, isMountedRef, locale, setProfile, setMatches, setNeedsOnboarding, setAuthenticated);
+    if (data?.twoFactorRequired && typeof data.challenge === "string") {
+      // 2FA is enabled: keep the password in memory (it never reaches storage)
+      // and return control so the UI can collect the code before a session
+      // exists. No session, cookie or token is issued at this step.
+      return {
+        status: "twoFactorRequired",
+        challenge: data.challenge,
+        expiresInSeconds: typeof data.expiresInSeconds === "number" ? data.expiresInSeconds : 300,
+      };
     }
+    await completeLoginSession(data);
+    return { status: "authenticated" };
+  };
+
+  const verifyTwoFactorLogin = async (challenge: string, code: string) => {
+    const res = await fetch(getApiUrl("/api/auth/2fa/login"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ challenge, code }),
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || "Invalid authentication code.");
+    }
+    await completeLoginSession(data);
   };
 
   const resetPasswordWithOtp = async (email: string, code: string, password: string) => {
@@ -621,11 +659,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithEmail,
         verifyEmailOTP,
         signInWithPassword,
+        verifyTwoFactorLogin,
         resetPasswordWithOtp,
         signInWithGoogle,
         signOut: signOutUser,
         resetPassword,
         changePassword,
+        getIdToken,
       }}
     >
       {inAppToast && (

@@ -46,6 +46,8 @@ export interface SessionPayload {
   provider: "email" | "google";
   /** Per-account session version; bumped on password reset. */
   ver: number;
+  /** Durable device session row id (`user_sessions.id`), when bound to a device session. */
+  sid?: string;
   iat: number;
   exp: number;
 }
@@ -62,7 +64,7 @@ function base64UrlEncode(data: string | Buffer): string {
 }
 
 export function createAccessToken(
-  payload: { uid: string; email: string; provider?: "email" | "google"; ver?: number },
+  payload: { uid: string; email: string; provider?: "email" | "google"; ver?: number; sid?: string },
   expiresInSeconds = 15 * 60
 ): string {
   const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
@@ -73,6 +75,7 @@ export function createAccessToken(
       email: payload.email,
       provider: payload.provider || "email",
       ver: payload.ver ?? 0,
+      ...(payload.sid ? { sid: payload.sid } : {}),
       iat: now,
       exp: now + expiresInSeconds,
     })
@@ -81,7 +84,12 @@ export function createAccessToken(
   return `${header}.${body}.${base64UrlEncode(signature)}`;
 }
 
-export function createRefreshToken(uid: string, ver = 0, expiresInSeconds = 30 * 24 * 60 * 60): string {
+export function createRefreshToken(
+  uid: string,
+  ver = 0,
+  expiresInSeconds = 30 * 24 * 60 * 60,
+  sid?: string
+): string {
   const header = base64UrlEncode(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const now = Math.floor(Date.now() / 1000);
   const body = base64UrlEncode(
@@ -89,6 +97,7 @@ export function createRefreshToken(uid: string, ver = 0, expiresInSeconds = 30 *
       uid,
       type: "refresh",
       ver,
+      ...(sid ? { sid } : {}),
       iat: now,
       exp: now + expiresInSeconds,
     })
@@ -97,7 +106,7 @@ export function createRefreshToken(uid: string, ver = 0, expiresInSeconds = 30 *
   return `${header}.${body}.${base64UrlEncode(signature)}`;
 }
 
-export async function verifyRefreshToken(token: string): Promise<{ uid: string; ver: number } | null> {
+export async function verifyRefreshToken(token: string): Promise<{ uid: string; ver: number; sid?: string } | null> {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
@@ -116,6 +125,7 @@ export async function verifyRefreshToken(token: string): Promise<{ uid: string; 
       uid?: unknown;
       type?: unknown;
       ver?: unknown;
+      sid?: unknown;
       exp?: unknown;
     };
     if (typeof body.uid !== "string" || body.type !== "refresh") return null;
@@ -123,7 +133,11 @@ export async function verifyRefreshToken(token: string): Promise<{ uid: string; 
       return null;
     }
 
-    return { uid: body.uid, ver: typeof body.ver === "number" ? body.ver : 0 };
+    return {
+      uid: body.uid,
+      ver: typeof body.ver === "number" ? body.ver : 0,
+      ...(typeof body.sid === "string" && body.sid ? { sid: body.sid } : {}),
+    };
   } catch {
     return null;
   }
@@ -149,6 +163,7 @@ export async function verifyAccessToken(token: string): Promise<SessionPayload |
       email?: unknown;
       provider?: unknown;
       ver?: unknown;
+      sid?: unknown;
       iat?: unknown;
       exp?: unknown;
     };
@@ -162,6 +177,7 @@ export async function verifyAccessToken(token: string): Promise<SessionPayload |
       email: typeof body.email === "string" ? body.email : "",
       provider: body.provider === "google" ? "google" : "email",
       ver: typeof body.ver === "number" ? body.ver : 0,
+      ...(typeof body.sid === "string" && body.sid ? { sid: body.sid } : {}),
       iat: typeof body.iat === "number" ? body.iat : 0,
       exp: body.exp,
     };

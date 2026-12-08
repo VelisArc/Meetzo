@@ -84,6 +84,9 @@ const nextConfig: NextConfig = {
     // aborts (0xC0000409) when Windows commit memory is tight.
     webpackBuildWorker: false,
   },
+  // Disable typed routes to reduce memory pressure. Next 15 moved this out of
+  // `experimental`; leaving it there is ignored with a warning.
+  typedRoutes: false,
   // Export mode registers only .tsx/.jsx routes, which is what keeps the
   // src/app/api/** handlers (all .ts) out of a build that could never run them
   // on Pages. Side effect: robots.ts and sitemap.ts are .ts too, so they are

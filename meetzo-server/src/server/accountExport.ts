@@ -221,6 +221,15 @@ export async function handleAccountExport(c: ExportContext): Promise<Response> {
     { name: "coupleMemories", sql: "SELECT id, space_id, title, body, memory_on, mood, place, photo_url, tags_json, created_by_uid, created_at, updated_at FROM couple_memories WHERE space_id IN (SELECT space_id FROM couple_members WHERE uid = ?) ORDER BY memory_on DESC", params: [uid] },
     { name: "coupleGoals", sql: "SELECT id, space_id, title, description, category, status, target_on, completed_at, created_by_uid, created_at, updated_at FROM couple_goals WHERE space_id IN (SELECT space_id FROM couple_members WHERE uid = ?) ORDER BY created_at DESC", params: [uid] },
     { name: "coupleCheckins", sql: "SELECT id, space_id, uid, week_key, mood, connection_score, note, created_at, updated_at FROM couple_checkins WHERE space_id IN (SELECT space_id FROM couple_members WHERE uid = ?) ORDER BY week_key DESC", params: [uid] },
+    // Pulse check-ins are member-owned. Export the requester's own rows,
+    // including the private note they entered for themselves. A partner's
+    // check-in is intentionally not exported through this collection.
+    { name: "couplePulseCheckins", sql: "SELECT id, space_id, uid, period_key, connection, communication, trust, support, fun, growth, gratitude, concern, private_note, share_with_partner, created_at, updated_at FROM couple_pulse_checkins WHERE uid = ? ORDER BY period_key DESC, updated_at DESC", params: [uid] },
+    // Shared Pulse actions are exportable only while the same two accepted
+    // members still explicitly share that period. This mirrors the live API
+    // privacy rule and prevents an export from resurrecting joint intelligence
+    // after either member has withdrawn sharing.
+    { name: "couplePulseActions", sql: "SELECT a.id, a.space_id, a.period_key, a.category, a.title, a.description, a.assigned_to, a.status, a.completed_by, a.completed_at, a.created_at, a.updated_at FROM couple_pulse_actions a WHERE a.space_id IN (SELECT space_id FROM couple_members WHERE uid = ?) AND (SELECT COUNT(*) FROM couple_members m WHERE m.space_id = a.space_id AND m.consent = 'accepted') = 2 AND (SELECT COUNT(*) FROM couple_members m JOIN couple_pulse_checkins c ON c.space_id = m.space_id AND c.uid = m.uid AND c.period_key = a.period_key AND c.share_with_partner = 1 WHERE m.space_id = a.space_id AND m.consent = 'accepted') = 2 ORDER BY a.period_key DESC, a.created_at DESC", params: [uid] },
     { name: "couplePromptAnswers", sql: "SELECT a.id, a.space_id, a.prompt_id, a.uid, a.answer, a.answer_date, a.created_at, a.updated_at FROM couple_prompt_answers a WHERE a.space_id IN (SELECT space_id FROM couple_members WHERE uid = ?) ORDER BY a.answer_date DESC", params: [uid] },
     { name: "coupleTimeline", sql: "SELECT id, space_id, actor_uid, action, entity_type, entity_id, summary, created_at FROM couple_activity WHERE space_id IN (SELECT space_id FROM couple_members WHERE uid = ?) ORDER BY created_at DESC", params: [uid] },
     { name: "coupleReminders", sql: "SELECT id, space_id, kind, entity_type, entity_id, due_at, sent_at, created_at FROM couple_reminders WHERE uid = ? ORDER BY due_at DESC", params: [uid] },
@@ -255,13 +264,13 @@ export async function handleAccountExport(c: ExportContext): Promise<Response> {
   const data = {
     exportManifest: {
       format: "meetzo-account-export",
-      schemaVersion: 4,
+      schemaVersion: 5,
       generatedAt: nowIso(),
       collectionCounts: { profile: 1, ...collectionCounts },
       rowLimitPerCollection: DEFAULT_COLLECTION_LIMIT,
       collectionLimits,
       truncatedCollections,
-      includedDataCategories: ["profile and preferences", "discovery and compatibility", "matches and chat activity", "relationship prompts and private albums", "spotlight sessions and conversation-starter activity", "events and communities", "video, stories and live activity", "gamification, purchases and rewards", "safety and consent", "accessibility", "connected integrations", "support and account history"],
+      includedDataCategories: ["profile and preferences", "discovery and compatibility", "matches and chat activity", "relationship prompts, Couple Pulse check-ins, shared actions and private albums", "spotlight sessions and conversation-starter activity", "events and communities", "video, stories and live activity", "gamification, purchases and rewards", "safety and consent", "accessibility", "connected integrations", "support and account history"],
       omittedSecrets: ["password hashes", "Meetzo access and refresh tokens", "push provider tokens", "legacy chat key backup", "Telegram login and bot session state", "API key hashes and webhook signing secrets", "webhook endpoint paths, query strings, and embedded credentials", "OAuth access and refresh token hashes", "third-party integration access and refresh tokens", "temporary signed chat export URLs", "private safety recording URLs", "one-time and contact verification hashes", "anti-fraud IP hashes and referral risk evidence", "raw safety investigations, biometric analysis, and moderator notes"],
     },
     profile,

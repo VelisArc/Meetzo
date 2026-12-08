@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { Hono } from "hono";
 import type { Context } from "hono";
 import { getDB, checkRateLimit, err, type AppVariables } from "./env.js";
 import { sendTransactionalEmail } from "./mailer.js";
@@ -751,9 +752,12 @@ async function handlePrivacy(c: Ctx): Promise<Response> {
 async function revokeAllSessions(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return fail(c, "Unauthorized", 401);
-  const result = await getDB().prepare("UPDATE profiles SET token_version=COALESCE(token_version,0)+1,updated_at=? WHERE uid=?")
-    .bind(nowIso(), auth.uid).run();
+  const now = nowIso();
+  const db = getDB();
+  const result = await db.prepare("UPDATE profiles SET token_version=COALESCE(token_version,0)+1,updated_at=? WHERE uid=?")
+    .bind(now, auth.uid).run();
   if (Number(result.meta?.changes ?? 0) !== 1) return fail(c, "Account not found.", 404);
+  await db.prepare("UPDATE user_sessions SET revoked_at=? WHERE uid=? AND revoked_at IS NULL").bind(now, auth.uid).run().catch(() => {});
   revokeLiveSessions([auth.uid], "member_signed_out_everywhere");
   return json(c, { ok: true, reauthenticate: true });
 }
@@ -1928,7 +1932,7 @@ async function rsvpToEvent(c: Ctx): Promise<Response> {
   return json(c, { ok: true, status: rsvpStatus });
 }
 
-export function registerEcosystemRoutes(app: any): void {
+export function registerEcosystemRoutes(app: Hono<{ Variables: AppVariables }>): void {
   // Loyalty Program Routes
   app.get("/api/loyalty/status", handleLoyaltyStatus);
   app.get("/api/loyalty/transactions", handleLoyaltyTransactions);

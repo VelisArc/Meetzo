@@ -608,3 +608,282 @@ export function createAdminNotificationBroadcast(body: {
 export function cancelAdminNotificationBroadcast(id: string): Promise<{ ok: boolean }> {
   return request(`/api/admin/notifications/broadcasts/${encodeURIComponent(id)}/cancel`, { method: "POST", body: "{}" });
 }
+
+/* ── Analytics & performance console ─────────────────────────────────────────
+ * The console previously stopped at the overview, users, reports and payments
+ * surfaces, while the API already served funnels, cohorts, segments, alerts,
+ * data-quality, jobs, budgets and capacity. These are the client halves of
+ * those routes; every page that consumes them renders real rows or an honest
+ * empty state — never a simulated number.
+ */
+
+export interface DailyMetricRow {
+  id?: string;
+  metric_key: string;
+  date: string;
+  value: number;
+  dimension?: unknown;
+  dimension_json?: string;
+  created_at?: string;
+}
+
+export function getAdminAnalyticsMetrics(query: {
+  metric_key?: string;
+  start_date?: string;
+  end_date?: string;
+  limit?: number;
+} = {}): Promise<{ metrics: DailyMetricRow[] }> {
+  return request(`/api/admin/analytics/metrics${qs(query)}`);
+}
+
+export function getAdminMetricKeys(): Promise<{ metricKeys: string[] }> {
+  return request("/api/admin/analytics/metric-keys");
+}
+
+export interface FunnelRow {
+  id: string;
+  key: string;
+  name: string;
+  description?: string | null;
+  steps: unknown;
+  is_active?: number;
+  created_at?: string;
+}
+
+export function getAdminFunnels(): Promise<{ funnels: FunnelRow[] }> {
+  return request("/api/admin/analytics/funnels");
+}
+
+export function getAdminFunnelSnapshot(funnelId: string): Promise<{ snapshots: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/analytics/funnels/${encodeURIComponent(funnelId)}/snapshots`);
+}
+
+export function getAdminCohorts(): Promise<{ cohorts: Array<Record<string, unknown>> }> {
+  return request("/api/admin/analytics/cohorts");
+}
+
+export function getAdminRevenueMetrics(query: {
+  metric_type?: string;
+  start_date?: string;
+  end_date?: string;
+  limit?: number;
+} = {}): Promise<{ metrics: DailyMetricRow[] }> {
+  return request(`/api/admin/analytics/revenue${qs(query)}`);
+}
+
+export function getAdminLifecycle(query: { limit?: number; uid?: string; event_type?: string } = {}): Promise<{
+  events: Array<Record<string, unknown>>;
+}> {
+  return request(`/api/admin/analytics/lifecycle${qs(query)}`);
+}
+
+export function getAdminAlertRules(): Promise<{ alertRules: Array<Record<string, unknown>> }> {
+  return request("/api/admin/analytics/alerts/rules");
+}
+
+export function getAdminAlertInstances(): Promise<{ alertInstances: Array<Record<string, unknown>> }> {
+  return request("/api/admin/analytics/alerts/instances");
+}
+
+export function acknowledgeAdminAlert(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/analytics/alerts/${encodeURIComponent(id)}/acknowledge`, { method: "POST", body: "{}" });
+}
+
+export function resolveAdminAlert(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/analytics/alerts/${encodeURIComponent(id)}/resolve`, { method: "POST", body: "{}" });
+}
+
+export function getAdminDataQualityChecks(): Promise<{ dataQualityChecks: Array<Record<string, unknown>> }> {
+  return request("/api/admin/analytics/data-quality");
+}
+
+export function runAdminDataQualityCheck(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/analytics/data-quality/${encodeURIComponent(id)}/run`, { method: "POST", body: "{}" });
+}
+
+export function getAdminMediaInventory(): Promise<{ media: Array<Record<string, unknown>>; summary?: Record<string, unknown> }> {
+  return request("/api/admin/analytics/media-inventory");
+}
+
+export function getAdminDashboardWidgets(): Promise<{ widgets: Array<Record<string, unknown>> }> {
+  return request("/api/admin/analytics/dashboard/widgets");
+}
+
+/* ── Ecosystem ops (flags / trust / reliability) ───────────────────────────── */
+
+export interface FeatureFlagRow {
+  key: string;
+  description?: string | null;
+  enabled: number;
+  rollout_percent: number;
+  rules_json?: string;
+  updated_by?: string | null;
+  updated_at?: string | null;
+}
+
+export function getAdminEcosystemFlags(): Promise<{ flags: FeatureFlagRow[] }> {
+  return request<FeatureFlagRow[]>("/api/admin/ecosystem/flags").then((rows) => ({ flags: Array.isArray(rows) ? rows : [] }));
+}
+
+export function updateAdminEcosystemFlag(body: {
+  key: string;
+  enabled: boolean;
+  rolloutPercent: number;
+  description?: string;
+  rules?: Record<string, unknown>;
+}): Promise<{ ok: boolean; key: string; enabled: boolean; rolloutPercent: number }> {
+  return request("/api/admin/ecosystem/flags", { method: "PUT", body: JSON.stringify(body) });
+}
+
+export interface EcosystemTrustPayload {
+  role: string;
+  signals: Array<Record<string, unknown>>;
+  reports: Array<Record<string, unknown>>;
+  appeals: Array<Record<string, unknown>>;
+  tickets: Array<Record<string, unknown>>;
+  verifications: Array<Record<string, unknown>>;
+  metrics: Record<string, number>;
+  jobs: Array<Record<string, unknown>>;
+  audit: Array<Record<string, unknown>>;
+}
+
+export function getAdminEcosystemTrust(): Promise<EcosystemTrustPayload> {
+  return request("/api/admin/ecosystem/trust");
+}
+
+export function decideAdminEcosystemCase(body: {
+  action: string;
+  id: string;
+  status?: string;
+  reason?: string;
+}): Promise<{ ok: boolean }> {
+  return request("/api/admin/ecosystem/trust", { method: "POST", body: JSON.stringify(body) });
+}
+
+export interface ReliabilityPayload {
+  role: string;
+  queue: Array<{ status: string; count: number }>;
+  failed: Array<Record<string, unknown>>;
+  runs: Array<Record<string, unknown>>;
+  migrations: Array<Record<string, unknown>>;
+  providerConfiguration: Record<string, boolean>;
+}
+
+export function getAdminReliability(): Promise<ReliabilityPayload> {
+  return request("/api/admin/ecosystem/reliability");
+}
+
+export function retryAdminDurableJob(id: string): Promise<{ ok: boolean; status: string }> {
+  return request("/api/admin/ecosystem/reliability", { method: "POST", body: JSON.stringify({ action: "retry", id }) });
+}
+
+export function getAdminExperiments(): Promise<{ experiments: Array<Record<string, unknown>> }> {
+  return request("/api/admin/ecosystem/experiments");
+}
+
+/* ── Performance & scaling ─────────────────────────────────────────────────── */
+
+export function getAdminCacheStats(): Promise<{ stats: { totalEntries: number; expiredEntries: number; totalSizeBytes: number } }> {
+  return request("/api/admin/performance/cache/stats");
+}
+
+export function getAdminMaterializedViews(): Promise<{ views: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/views");
+}
+
+export function refreshAdminMaterializedView(name: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/performance/views/${encodeURIComponent(name)}/refresh`, { method: "POST", body: "{}" });
+}
+
+export function getAdminSlowQueries(query: { threshold_ms?: number; limit?: number } = {}): Promise<{ queries: Array<Record<string, unknown>> }> {
+  return request(`/api/admin/performance/queries/slow${qs(query)}`);
+}
+
+export function getAdminQueryStats(): Promise<{ stats: Record<string, unknown>; byEndpoint: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/queries/stats");
+}
+
+export function getAdminIndexUsage(): Promise<{ indexes: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/indexes");
+}
+
+export function getAdminConnectionPool(): Promise<{ metrics: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/connection-pool");
+}
+
+export function getAdminJobQueues(): Promise<{ queues: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/job-queues");
+}
+
+export function getAdminWorkers(): Promise<{ workers: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/workers");
+}
+
+export function getAdminPerformanceBudgets(): Promise<{ budgets: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/budgets");
+}
+
+export function getAdminBudgetViolations(): Promise<{ violations: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/budgets/violations");
+}
+
+export function getAdminCapacityMetrics(): Promise<{ metrics: Array<Record<string, unknown>> }> {
+  return request("/api/admin/performance/capacity");
+}
+
+/* ── Analytics experiments & feature flags ─────────────────────────────────── */
+
+export function getAdminAnalyticsFeatureFlags(): Promise<{ flags: Array<Record<string, unknown>> }> {
+  return request("/api/admin/analytics/feature-flags");
+}
+
+export function createAdminAnalyticsFeatureFlag(body: {
+  key: string;
+  description?: string;
+  rolloutPercent?: number;
+  enabled?: boolean;
+}): Promise<{ ok: boolean }> {
+  return request("/api/admin/analytics/feature-flags", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function updateAdminAnalyticsFeatureFlag(flagKey: string, body: {
+  description?: string;
+  rolloutPercent?: number;
+  enabled?: boolean;
+}): Promise<{ ok: boolean }> {
+  return request(`/api/admin/analytics/feature-flags/${encodeURIComponent(flagKey)}`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+export function evaluateAdminAnalyticsFeatureFlag(flagKey: string, body: { uid?: string; context?: Record<string, unknown> } = {}): Promise<Record<string, unknown>> {
+  return request(`/api/admin/analytics/feature-flags/${encodeURIComponent(flagKey)}/evaluate`, { method: "POST", body: JSON.stringify(body) });
+}
+
+export function getAdminAnalyticsExperiments(): Promise<{ experiments: Array<Record<string, unknown>> }> {
+  return request("/api/admin/analytics/experiments");
+}
+
+export function createAdminAnalyticsExperiment(body: {
+  name: string;
+  featureKey: string;
+  primaryMetric: string;
+  variants: string;
+  description?: string;
+}): Promise<{ ok: boolean; id?: string }> {
+  return request("/api/admin/analytics/experiments", { method: "POST", body: JSON.stringify(body) });
+}
+
+export function startAdminAnalyticsExperiment(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/analytics/experiments/${encodeURIComponent(id)}/start`, { method: "POST", body: "{}" });
+}
+
+export function stopAdminAnalyticsExperiment(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/analytics/experiments/${encodeURIComponent(id)}/stop`, { method: "POST", body: "{}" });
+}
+
+export function computeAdminAnalyticsExperiment(id: string): Promise<{ ok: boolean }> {
+  return request(`/api/admin/analytics/experiments/${encodeURIComponent(id)}/compute`, { method: "POST", body: "{}" });
+}
+
+export function getAdminAnalyticsExperimentResults(id: string): Promise<Record<string, unknown>> {
+  return request(`/api/admin/analytics/experiments/${encodeURIComponent(id)}/results`);
+}

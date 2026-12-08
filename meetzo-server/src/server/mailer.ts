@@ -15,6 +15,8 @@ export interface TransactionalEmailInput {
   heading: string;
   /** Simple paragraphs; escaped minimally (no HTML from user input). */
   paragraphs: string[];
+  /** Optional pre-rendered HTML body; when set, paragraphs are ignored. */
+  html?: string;
 }
 
 function escapeHtml(value: string): string {
@@ -28,7 +30,7 @@ function escapeHtml(value: string): string {
 export async function sendTransactionalEmail(input: TransactionalEmailInput): Promise<boolean> {
   const to = String(input.to || "").trim();
   if (!RESEND_API_KEY || !to || !to.includes("@")) return false;
-  const bodyHtml = input.paragraphs
+  const bodyHtml = input.html ?? input.paragraphs
     .filter(Boolean)
     .map((p) => `<p style="color:#555;margin:0 0 12px">${escapeHtml(p)}</p>`)
     .join("");

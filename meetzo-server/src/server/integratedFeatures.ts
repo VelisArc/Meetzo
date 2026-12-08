@@ -190,8 +190,15 @@ export async function handleContentRecommendations(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
 
-  const type = c.req.query("type") || "conversation";
-  const limit = Math.min(Math.max(1, Number(c.req.query("limit") || 10)), 50);
+  const body = c.req.method === "POST"
+    ? (await c.req.json().catch(() => ({})) as { type?: unknown; surface?: unknown; limit?: unknown })
+    : {};
+  const rawType = typeof body.type === "string"
+    ? body.type
+    : typeof body.surface === "string" ? body.surface : (c.req.query("type") || "conversation");
+  const type = rawType === "explore" ? "all" : rawType;
+  const rawLimit = body.limit ?? c.req.query("limit") ?? 10;
+  const limit = Math.min(Math.max(1, Number(rawLimit) || 10), 50);
 
   const rl = await checkRateLimit(getDB(), `recommendations:${type}:${auth.uid}`, 30, 60_000);
   if (!rl.allowed) return err("Rate limit exceeded", 429);
@@ -701,12 +708,19 @@ async function handleSavedSearchFilters(c: Ctx): Promise<Response> {
   if (!auth) return err("Unauthorized", 401);
   const db = getDB();
   if (c.req.method === "GET") {
-    const rows = await db.prepare("SELECT filters_json FROM saved_search_filters WHERE uid=? ORDER BY updated_at DESC,id LIMIT 20")
-      .bind(auth.uid).all<{ filters_json: string }>();
+    const rows = await db.prepare("SELECT id, name, filters_json, created_at, updated_at FROM saved_search_filters WHERE uid=? ORDER BY updated_at DESC,id LIMIT 20")
+      .bind(auth.uid).all<{ id: string; name: string; filters_json: string; created_at: string; updated_at: string }>();
     const filters = (rows.results || []).flatMap((row) => {
       try {
         const value: unknown = JSON.parse(row.filters_json);
-        return value && typeof value === "object" && !Array.isArray(value) ? [value] : [];
+        if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+        return [{
+          id: row.id,
+          name: row.name,
+          filters: value,
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+        }];
       } catch { return []; }
     });
     return json({ filters });
@@ -727,6 +741,19 @@ async function handleSavedSearchFilters(c: Ctx): Promise<Response> {
   return json({ ok: true });
 }
 
+async function handleDeleteSavedSearchFilter(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const idOrName = decodeURIComponent((c.req.param("id") || "").trim());
+  if (!idOrName || idOrName.length > 120) return err("Filter identifier is required.", 400);
+  const res = await getDB()
+    .prepare("DELETE FROM saved_search_filters WHERE uid = ? AND (id = ? OR name = ?)")
+    .bind(auth.uid, idOrName, idOrName)
+    .run();
+  if (Number(res.meta?.changes ?? 0) === 0) return err("Saved search filter not found.", 404);
+  return json({ ok: true });
+}
+
 // ============================================================================
 // ROUTE REGISTRATION
 // ============================================================================
@@ -736,6 +763,7 @@ export function registerIntegratedFeaturesRoutes(app: any): void {
   app.post("/api/priority-match", handlePriorityMatch);
   app.get("/api/virtual-events/:id/join", handleVirtualEventJoin);
   app.get("/api/recommendations", handleContentRecommendations);
+  app.post("/api/recommendations", handleContentRecommendations);
   app.get("/api/matches/:matchId/analytics", handleMatchAnalytics);
   app.post("/api/gifts/trade", handleGiftTrading);
   app.post("/api/gifts/transfer", handleGiftTrading);
@@ -744,5 +772,6 @@ export function registerIntegratedFeaturesRoutes(app: any): void {
   app.get("/api/search/suggest", handleSearchSuggestions);
   app.get("/api/search/filters", handleSavedSearchFilters);
   app.post("/api/search/filters", handleSavedSearchFilters);
+  app.delete("/api/search/filters/:id", handleDeleteSavedSearchFilter);
   app.get("/api/circles/:id/metrics", handleCommunityMetrics);
 }

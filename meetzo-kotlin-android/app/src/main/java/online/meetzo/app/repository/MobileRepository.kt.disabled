@@ -1,0 +1,349 @@
+package online.meetzo.app.repository
+
+import online.meetzo.app.model.SecurityModels.OkResponse
+import online.meetzo.app.networking.apis.MobileApiService
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Repository for mobile-specific features including:
+ * - Device security analysis
+ * - Location intelligence
+ * - Mobile analytics
+ * - Account analytics dashboard
+ * - Push notification scheduling
+ * - Cross-device synchronization
+ * - Device management
+ */
+@Singleton
+class MobileRepository @Inject constructor() : BaseRepository() {
+    private val api: MobileApiService = apiClient.mobileApi()
+
+    // -------------------------------------------------------------------------
+    // Device Security API
+    // -------------------------------------------------------------------------
+
+    suspend fun analyzeDeviceSecurity(deviceId: String): Result<DeviceSecurityProfile> =
+        safeApiCall("Failed to analyze device security") { api.analyzeDeviceSecurity(deviceId) }
+            .map { it.body() ?: DeviceSecurityProfile() }
+
+    suspend fun updateDeviceSecurityProfile(
+        deviceId: String,
+        updates: DeviceSecurityProfile
+    ): Result<Unit> = safeUnitCall("Failed to update device security") {
+        api.updateDeviceSecurityProfile(deviceId, updates.toRequest())
+    }
+
+    // -------------------------------------------------------------------------
+    // Location Intelligence API
+    // -------------------------------------------------------------------------
+
+    suspend fun getLocationIntelligence(): Result<LocationIntelligenceData> =
+        safeApiCall("Failed to get location intelligence") { api.getLocationIntelligence() }
+            .map { it.body()?.intelligence ?: LocationIntelligenceData() }
+
+    suspend fun updateLocationIntelligence(request: LocationIntelligenceUpdateRequest): Result<LocationIntelligenceData> =
+        safeApiCall("Failed to update location intelligence") { api.updateLocationIntelligence(request) }
+            .map { it.body()?.intelligence ?: LocationIntelligenceData() }
+
+    // -------------------------------------------------------------------------
+    // Mobile Analytics API
+    // -------------------------------------------------------------------------
+
+    suspend fun getMobileAnalytics(): Result<MobileAnalyticsData> =
+        safeApiCall("Failed to get mobile analytics") { api.getMobileAnalytics() }
+            .map { it.body()?.analytics ?: MobileAnalyticsData() }
+
+    // -------------------------------------------------------------------------
+    // Account Analytics API
+    // -------------------------------------------------------------------------
+
+    suspend fun getAccountAnalytics(): Result<AccountAnalyticsData> =
+        safeApiCall("Failed to get account analytics") { api.getAccountAnalytics() }
+            .map { it.body()?.analytics ?: AccountAnalyticsData() }
+
+    // -------------------------------------------------------------------------
+    // Push Notification Scheduling API
+    // -------------------------------------------------------------------------
+
+    suspend fun schedulePushNotification(title: String, body: String, scheduledFor: String, channel: String, priority: String = "normal"): Result<String> {
+        val request = ScheduledNotificationRequest(title, body, scheduledFor, channel, priority)
+        return safeApiCall("Failed to schedule notification") { api.schedulePushNotification(request) }
+            .map { it.body()?.id ?: "" }
+    }
+
+    suspend fun getScheduledNotifications(): Result<List<ScheduledNotificationDto>> =
+        safeApiCall("Failed to get scheduled notifications") { api.getScheduledNotifications() }
+            .map { it.body()?.scheduledNotifications ?: emptyList() }
+
+    suspend fun cancelScheduledNotification(notificationId: String): Result<Boolean> =
+        safeApiCall("Failed to cancel notification") { api.cancelScheduledNotification(notificationId) }
+            .map { it.body()?.ok ?: false }
+
+    // -------------------------------------------------------------------------
+    // Cross-Device Sync API
+    // -------------------------------------------------------------------------
+
+    suspend fun getCrossDeviceSync(): Result<CrossDeviceSyncData> =
+        safeApiCall("Failed to get cross-device sync") { api.getCrossDeviceSync() }
+            .map { it.body()?.sync ?: CrossDeviceSyncData() }
+
+    suspend fun updateCrossDevicePreferences(preferences: CrossDevicePreferencesRequest): Result<Boolean> =
+        safeApiCall("Failed to update preferences") { api.updateCrossDevicePreferences(preferences) }
+            .map { it.body()?.ok ?: false }
+
+    // -------------------------------------------------------------------------
+    // Device Management API
+    // -------------------------------------------------------------------------
+
+    suspend fun getRegisteredDevices(): Result<List<RegisteredDeviceDto>> =
+        safeApiCall("Failed to get registered devices") { api.getRegisteredDevices() }
+            .map { it.body()?.devices ?: emptyList() }
+
+    suspend fun unregisterDevice(deviceId: String): Result<Unit> =
+        safeUnitCall("Failed to unregister device") { api.unregisterDevice(deviceId) }
+
+    // -------------------------------------------------------------------------
+    // Activity Log API
+    // -------------------------------------------------------------------------
+
+    suspend fun getMobileActivityLog(limit: Int = 50, deviceId: String? = null): Result<List<MobileActivityDto>> =
+        safeApiCall("Failed to get activity log") { api.getMobileActivityLog(limit, deviceId) }
+            .map { it.body()?.activity ?: emptyList() }
+
+    // -------------------------------------------------------------------------
+    // Profile Export API
+    // -------------------------------------------------------------------------
+
+    suspend fun exportProfile(): Result<ProfileExportData> =
+        safeApiCall("Failed to export profile") { api.exportProfile() }
+            .map { it.body()?.let { data -> ProfileExportData(data.exportUrl ?: "", data.expiresAt ?: "") } ?: ProfileExportData("", "") }
+
+    // -------------------------------------------------------------------------
+    // Push Preferences API  
+    // -------------------------------------------------------------------------
+
+    suspend fun getPushPreferences(): Result<PushPreferencesData> =
+        safeApiCall("Failed to get push preferences") { api.getPushPreferences() }
+            .map { it.body() ?: PushPreferencesData() }
+
+    suspend fun updatePushPreferences(prefs: PushPreferencesUpdateRequest): Result<Boolean> =
+        safeApiCall("Failed to update push preferences") { api.updatePushPreferences(prefs) }
+            .map { it.body()?.ok ?: false }
+}
+
+// ============================================================================
+// Helper Data Classes for Mobile Repository
+// ============================================================================
+
+data class DeviceSecurityProfile(
+    val uid: String? = null,
+    val deviceId: String? = null,
+    val platform: String? = null,
+    val securityScore: Int? = null,
+    val lastScanAt: String? = null,
+    val encryptionStatus: String? = null,
+    val biometricsStatus: String? = null,
+    val osVersionStatus: String? = null,
+    val appVersionStatus: String? = null,
+    val locationServices: String? = null,
+    val notificationSettings: String? = null,
+    val firstSeenAt: String? = null
+) {
+    fun toRequest(): online.meetzo.app.networking.apis.UpdateDeviceSecurityRequest {
+        return online.meetzo.app.networking.apis.UpdateDeviceSecurityRequest(
+            securityScore = this.securityScore,
+            encryptionStatus = this.encryptionStatus,
+            biometricsStatus = this.biometricsStatus,
+            osVersionStatus = this.osVersionStatus,
+            appVersionStatus = this.appVersionStatus,
+            locationServices = this.locationServices,
+            notificationSettings = this.notificationSettings
+        )
+    }
+}
+
+data class LocationIntelligenceData(
+    val uid: String? = null,
+    val lastKnownLocation: LocationDto? = null,
+    val frequentPlaces: List<FrequentPlaceDto>? = null,
+    val travelPatterns: TravelPatternsDto? = null
+)
+
+data class LocationDto(
+    val city: String? = null,
+    val country: String? = null,
+    val timestamp: String? = null,
+    val accuracy: Double? = null
+)
+
+data class FrequentPlaceDto(
+    val type: String? = null,
+    val city: String? = null,
+    val country: String? = null,
+    val lastSeen: String? = null,
+    val count: Int? = null
+)
+
+data class TravelPatternsDto(
+    val weeklyTravelDays: Int? = null,
+    val distanceTraveledKm: Double? = null,
+    val homeCity: String? = null,
+    val activeCities: List<String>? = null
+)
+
+data class LocationIntelligenceUpdateRequest(
+    val lastKnownLocation: LocationDto? = null,
+    val frequentPlaces: List<FrequentPlaceDto>? = null,
+    val travelPatterns: TravelPatternsDto? = null
+)
+
+data class MobileAnalyticsData(
+    val uid: String? = null,
+    val appSessions: List<AppSessionDto>? = null,
+    val engagementMetrics: EngagementMetricsDto? = null,
+    val featureUsage: FeatureUsageDto? = null
+)
+
+data class AppSessionDto(
+    val sessionId: String? = null,
+    val startedAt: String? = null,
+    val endedAt: String? = null,
+    val durationSeconds: Int? = null,
+    val networkType: String? = null,
+    val batteryStart: Int? = null,
+    val batteryEnd: Int? = null
+)
+
+data class EngagementMetricsDto(
+    val dailyActive: Int? = null,
+    val weeklyActive: Int? = null,
+    val monthlyActive: Int? = null,
+    val averageSessionDuration: Int? = null,
+    val peakHour: Int? = null
+)
+
+data class FeatureUsageDto(
+    val swiping: Int? = null,
+    val matching: Int? = null,
+    val messaging: Int? = null,
+    val videoCalls: Int? = null,
+    val gifts: Int? = null,
+    val events: Int? = null
+)
+
+data class AccountAnalyticsData(
+    val uid: String? = null,
+    val overview: AccountOverviewDto? = null,
+    val deviceMetrics: DeviceMetricsDto? = null,
+    val engagement: EngagementScoreDto? = null,
+    val security: SecurityReviewDto? = null
+)
+
+data class AccountOverviewDto(
+    val accountAgeDays: Int? = null,
+    val totalSwipes: Int? = null,
+    val totalMatches: Int? = null,
+    val totalMessages: Int? = null,
+    val responseRate: Double? = null
+)
+
+data class DeviceMetricsDto(
+    val activeDevices: Int? = null,
+    val primaryPlatform: String? = null,
+    val lastUsedPlatform: String? = null
+)
+
+data class EngagementScoreDto(
+    val dailyScore: Int? = null,
+    val weeklyScore: Int? = null,
+    val monthlyScore: Int? = null,
+    val streak: Int? = null
+)
+
+data class SecurityReviewDto(
+    val passcodes: Int? = null,
+    val twoFactor: Boolean? = null,
+    val recoveryMethods: Int? = null,
+    val lastSecurityReview: String? = null
+)
+
+data class ScheduledNotificationRequest(
+    val title: String,
+    val body: String,
+    val scheduledFor: String,
+    val channel: String,
+    val priority: String? = null
+)
+
+data class ScheduledNotificationDto(
+    val id: String? = null,
+    val title: String? = null,
+    val body: String? = null,
+    val scheduledFor: String? = null,
+    val channel: String? = null,
+    val priority: String? = null,
+    val sentAt: String? = null,
+    val deliveredAt: String? = null,
+    val status: String? = null
+)
+
+data class CrossDeviceSyncData(
+    val uid: String? = null,
+    val devices: List<DeviceSyncDto>? = null,
+    val unifiedPreferences: UnifiedPreferencesDto? = null
+)
+
+data class DeviceSyncDto(
+    val deviceId: String? = null,
+    val platform: String? = null,
+    val lastSync: String? = null,
+    val syncStatus: String? = null,
+    val pendingChanges: Int? = null
+)
+
+data class UnifiedPreferencesDto(
+    val theme: String? = null,
+    val language: String? = null,
+    val notificationSettings: Map<String, Boolean>? = null,
+    val swipeSensitivity: Int? = null
+)
+
+data class CrossDevicePreferencesRequest(
+    val theme: String? = null,
+    val language: String? = null,
+    val notificationSettings: Map<String, Boolean>? = null,
+    val swipeSensitivity: Int? = null
+)
+
+data class RegisteredDeviceDto(
+    val deviceId: String? = null,
+    val platform: String? = null,
+    val model: String? = null,
+    val appVersion: String? = null,
+    val registeredAt: String? = null
+)
+
+data class MobileActivityDto(
+    val event: String? = null,
+    val timestamp: String? = null,
+    val data: Map<String, String>? = null
+)
+
+data class ProfileExportData(
+    val exportUrl: String,
+    val expiresAt: String
+)
+
+data class PushPreferencesData(
+    val enabled: Boolean? = null,
+    val channels: PushChannelPreferences? = null
+)
+
+data class PushChannelPreferences(
+    val matches: Boolean? = null,
+    val messages: Boolean? = null,
+    val events: Boolean? = null,
+    val gifts: Boolean? = null,
+    val anniversary: Boolean? = null
+)

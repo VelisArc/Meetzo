@@ -21,7 +21,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
 
-const PROJECTS = ["meetzo-web", "meetzo-mobile", "meetzo-server"];
+const PROJECTS = ["meetzo-web", "meetzo-server"];
 
 // Signal names and other UPPER_SNAKE literals that are never environment
 // variables — the dynamic-access heuristic would otherwise call them
@@ -49,8 +49,20 @@ function stripComments(src) {
 }
 
 function trackedFiles() {
-  return execSync("git ls-files", { cwd: ROOT, maxBuffer: 1 << 28 })
-    .toString().split("\n").filter(Boolean);
+  // Walk the working tree instead of git ls-files: new expansion modules are
+  // untracked but their env reads are live.
+  const out = [];
+  const SKIP = new Set(["node_modules", ".git", ".next", "out", "dist", ".wrangler"]);
+  (function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (SKIP.has(entry.name)) continue;
+      const abs = path.join(dir, entry.name);
+      const rel = path.relative(ROOT, abs).replace(/\\/g, "/");
+      if (entry.isDirectory()) walk(abs);
+      else if (/\.(ts|tsx|js|mjs|cjs)$/.test(entry.name)) out.push(rel);
+    }
+  })(ROOT);
+  return out;
 }
 
 const files = trackedFiles();

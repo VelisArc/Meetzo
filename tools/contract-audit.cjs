@@ -128,7 +128,7 @@ for (const m of mapperBody.matchAll(/for \(const field of \[([^\]]*)\][^)]*\)\s*
 console.log(`server emits ${emitted.size} profile keys | writable columns ${writable ? writable.size : 0}`);
 
 // --- client contract -------------------------------------------------------
-for (const app of ["meetzo-web", "meetzo-mobile"]) {
+for (const app of ["meetzo-web"]) {
   const iface = readInterface(`${app}/src/types/profile.ts`, "UserProfile");
   if (!iface) {
     console.log(`\n${app}: UserProfile interface not found`);
@@ -268,7 +268,7 @@ function topLevelKeys(literal) {
 }
 
 const seen = new Set();
-for (const app of ["meetzo-web/src", "meetzo-mobile/src"]) {
+for (const app of ["meetzo-web/src"]) {
   for (const f of walk(app)) {
     const src = fs.readFileSync(f, "utf8").replace(/^[ \t]*\/\/.*$/gm, "");
     for (const call of src.matchAll(SAVE_CALLS)) {

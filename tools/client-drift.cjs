@@ -21,6 +21,13 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 
+// meetzo-mobile was rewritten as the Kotlin app; comparing the old TypeScript
+// client against the web app is no longer meaningful.
+if (!fs.existsSync(path.join(ROOT, "meetzo-mobile"))) {
+  console.log("client-drift: retired — the Android app is meetzo-kotlin-android (Kotlin), not the old meetzo-mobile TypeScript client.");
+  process.exit(0);
+}
+
 const args = process.argv.slice(2);
 const LIST = args.includes("--list");
 const STRICT = args.includes("--strict");

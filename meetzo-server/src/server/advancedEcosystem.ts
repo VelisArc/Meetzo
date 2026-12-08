@@ -838,6 +838,152 @@ async function ensureUserStreaks(uid: string): Promise<void> {
   }
 }
 
+export async function handleGetAdvancedCreators(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  const specialty = c.req.query("specialty")?.trim().toLowerCase() || "";
+  const limit = Math.min(Math.max(1, Number(c.req.query("limit") || 20) || 20), 100);
+  const offset = Math.max(0, Number(c.req.query("offset") || 0) || 0);
+
+  const rows = await db
+    .prepare("SELECT uid, display_name, bio, avatar_url, categories, is_verified, stats, created_at FROM creator_profiles ORDER BY is_verified DESC, created_at DESC LIMIT ? OFFSET ?")
+    .bind(limit, offset)
+    .all<Record<string, unknown>>()
+    .catch(() => ({ results: [] }));
+
+  const creators = (rows.results || [])
+    .map((r) => {
+      let categories: string[] = [];
+      let stats: Record<string, unknown> = {};
+      try { categories = JSON.parse(String(r.categories || "[]")); } catch {}
+      try { stats = JSON.parse(String(r.stats || "{}")); } catch {}
+      return {
+        id: String(r.uid),
+        uid: String(r.uid),
+        displayName: String(r.display_name || "Creator"),
+        bio: String(r.bio || ""),
+        avatarUrl: r.avatar_url ? String(r.avatar_url) : null,
+        specialties: Array.isArray(categories) ? categories.map(String) : [],
+        verified: Number(r.is_verified) === 1,
+        rating: Number(stats.rating ?? 4.8),
+        reviewCount: Number(stats.reviews ?? 0),
+        createdAt: String(r.created_at || nowIso()),
+      };
+    })
+    .filter((cr) => !specialty || cr.specialties.some((s) => s.toLowerCase().includes(specialty)) || cr.bio.toLowerCase().includes(specialty));
+
+  return json(creators);
+}
+
+export async function handleGetAdvancedCurrencies(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const db = getDB();
+  await ensureUserWallet(auth.uid);
+
+  const [currenciesRes, wallet] = await Promise.all([
+    db.prepare("SELECT id, code, name, symbol FROM virtual_currencies").all<Record<string, unknown>>().catch(() => ({ results: [] })),
+    db.prepare("SELECT coins_balance, gems_balance FROM user_wallets WHERE uid = ?").bind(auth.uid).first<{ coins_balance: number; gems_balance: number }>().catch(() => null),
+  ]);
+
+  const list = currenciesRes.results || [];
+  if (list.length === 0) {
+    return json([
+      { id: "meetzo_coins", code: "COINS", name: "Meetzo Coins", symbol: "MC", balance: Number(wallet?.coins_balance ?? 50) },
+      { id: "gift_tokens", code: "GEMS", name: "Gift Tokens", symbol: "GT", balance: Number(wallet?.gems_balance ?? 0) },
+    ]);
+  }
+
+  return json(list.map((cur) => {
+    const code = String(cur.code || "").toLowerCase();
+    const balance = code.includes("gem") ? Number(wallet?.gems_balance ?? 0) : Number(wallet?.coins_balance ?? 50);
+    return {
+      id: String(cur.id),
+      code: String(cur.code),
+      name: String(cur.name),
+      symbol: String(cur.symbol || cur.code),
+      balance,
+    };
+  }));
+}
+
+export async function handlePostAdvancedTransaction(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const body = await c.req.json().catch(() => ({})) as {
+    currencyId?: string;
+    amount?: number;
+    type?: string;
+    referenceId?: string;
+    description?: string;
+  };
+  const amount = Number(body.amount);
+  const type = String(body.type || "");
+  if (!Number.isFinite(amount) || amount <= 0 || !["earn", "spend", "transfer"].includes(type)) {
+    return err("Valid positive amount and transaction type are required", 400);
+  }
+  await ensureUserWallet(auth.uid);
+  const db = getDB();
+  const isGems = String(body.currencyId || "").toLowerCase().includes("gem");
+  const col = isGems ? "gems_balance" : "coins_balance";
+  if (type === "earn") {
+    await db.prepare(`UPDATE user_wallets SET ${col} = ${col} + ?, updated_at = ? WHERE uid = ?`).bind(Math.trunc(amount), nowIso(), auth.uid).run();
+  } else {
+    const res = await db.prepare(`UPDATE user_wallets SET ${col} = ${col} - ?, updated_at = ? WHERE uid = ? AND ${col} >= ?`).bind(Math.trunc(amount), nowIso(), auth.uid, Math.trunc(amount)).run();
+    if (Number(res.meta?.changes ?? 0) === 0) return err("Insufficient balance", 400);
+  }
+  return json({ ok: true });
+}
+
+export async function handleGetCompatibilityPair(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const uidA = c.req.param("uidA");
+  const uidB = c.req.param("uidB");
+  if (uidA !== auth.uid && uidB !== auth.uid) return err("Forbidden", 403);
+  const targetUid = uidA === auth.uid ? uidB : uidA;
+  const score = await computeAdvancedCompatibility(auth.uid, targetUid);
+  return json(score);
+}
+
+export async function handleGetAdvancedCommunityRecommendations(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const limit = Math.min(Math.max(1, Number(c.req.query("limit") || 20) || 20), 50);
+  const rows = await getDB()
+    .prepare("SELECT id, name, description, category, tags_json, member_count FROM social_circles ORDER BY member_count DESC LIMIT ?")
+    .bind(limit)
+    .all<Record<string, unknown>>()
+    .catch(() => ({ results: [] }));
+
+  return json((rows.results || []).map((r) => {
+    let tags: string[] = [];
+    try { tags = JSON.parse(String(r.tags_json || "[]")); } catch {}
+    return {
+      id: String(r.id),
+      name: String(r.name || "Community"),
+      description: String(r.description || ""),
+      category: String(r.category || "community"),
+      tags,
+      memberCount: Number(r.member_count ?? 0),
+    };
+  }));
+}
+
+export async function handleGetAdvancedUserInsights(c: Ctx): Promise<Response> {
+  const auth = user(c);
+  if (!auth) return err("Unauthorized", 401);
+  const requestedUid = c.req.param("uid");
+  if (requestedUid && requestedUid !== auth.uid) return err("Forbidden", 403);
+  const rows = await getDB()
+    .prepare("SELECT id, category, title, description, priority, created_at FROM ai_coach_insights WHERE uid = ? ORDER BY created_at DESC LIMIT 20")
+    .bind(auth.uid)
+    .all<Record<string, unknown>>()
+    .catch(() => ({ results: [] }));
+  return json(rows.results || []);
+}
+
 // ---------------------------------------------------------------------------
 // Register Routes
 // ---------------------------------------------------------------------------
@@ -845,6 +991,12 @@ async function ensureUserStreaks(uid: string): Promise<void> {
 export function registerAdvancedEcosystemRoutes(app: any): void {
   // Advanced Compatibility
   app.get("/api/advanced/compatibility", handleGetAdvancedCompatibility);
+  app.get("/api/advanced/compatibility/:uidA/:uidB", handleGetCompatibilityPair);
+  app.get("/api/advanced/creators", handleGetAdvancedCreators);
+  app.get("/api/advanced/currencies", handleGetAdvancedCurrencies);
+  app.post("/api/advanced/transactions", handlePostAdvancedTransaction);
+  app.get("/api/advanced/communities/recommendations", handleGetAdvancedCommunityRecommendations);
+  app.get("/api/advanced/insights/:uid", handleGetAdvancedUserInsights);
 
   // Premium Analytics
   app.get("/api/premium/analytics", handleGetPremiumAnalytics);

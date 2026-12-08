@@ -1,9 +1,12 @@
 "use client";
 
+export const dynamic = "force-static";
+
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Accessibility, CheckCircle2, ClipboardCheck, ExternalLink, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
+import { useAccessibilityTester } from "@/hooks/useQualityAssurance";
 import type { AccessibilityAudit, AccessibilityIssue } from "@/components/admin/types";
 import {
   createAdminAccessibilityAudit,
@@ -33,6 +36,7 @@ const ISSUE_STATUSES: AccessibilityIssue["status"][] = ["open", "in_progress", "
 
 export default function AccessibilityReviewsPage() {
   const { role } = useAdmin();
+  const { violations: liveFindings, isChecking: isScanning, checkAccessibility } = useAccessibilityTester();
   const canCreate = role === "owner" || role === "admin";
   const [audits, setAudits] = useState<AccessibilityAudit[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -156,6 +160,20 @@ export default function AccessibilityReviewsPage() {
         <StatTile label="Open findings" value={selected ? activeFindings : "—"} icon={CheckCircle2} tone={activeFindings ? "danger" : "ok"} hint="in selected review" />
         <StatTile label="Latest review" value={audits[0]?.started_at ? new Date(audits[0].started_at).toLocaleDateString() : "—"} icon={RefreshCw} tone="info" hint="manual or imported record" />
       </div>
+
+      <Panel title="Quick page scan" icon={Accessibility} hint="Checks the current page for missing image alternatives, control names, form labels, document language, and duplicate IDs. This browser scan is a triage aid, not a full WCAG conformance review.">
+        <div className="space-y-3">
+          <button type="button" onClick={() => void checkAccessibility()} disabled={isScanning} className="inline-flex min-h-10 items-center gap-2 border border-[#17362d] px-4 text-sm font-semibold text-[#17362d] hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60">
+            <RefreshCw size={14} className={isScanning ? "animate-spin" : ""} /> {isScanning ? "Scanning page…" : "Scan current page"}
+          </button>
+          {liveFindings.length > 0 ? <ul className="space-y-2" aria-live="polite">{liveFindings.map((finding, index) => (
+            <li key={`${finding.rule}-${finding.element}-${index}`} className="flex flex-wrap items-center justify-between gap-2 border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
+              <span className="font-semibold text-primary">{finding.rule} <code className="ml-1 font-normal">{finding.element}</code></span>
+              <Chip tone={finding.impact === "critical" ? "danger" : "warn"}>{finding.impact}</Chip>
+            </li>
+          ))}</ul> : <p className="text-sm text-primary-muted" aria-live="polite">Run a scan to find common accessibility issues on this page.</p>}
+        </div>
+      </Panel>
 
       {canCreate && (
         <Panel title="Record a completed WCAG review" icon={Accessibility} hint="Save a manual review and its findings together. Counts are validated and finding totals are calculated from the submitted records.">

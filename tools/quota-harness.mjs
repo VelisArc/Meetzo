@@ -197,7 +197,7 @@ async function startServer() {
     }
   });
 
-  for (let attempt = 0; attempt < 80; attempt++) {
+  for (let attempt = 0; attempt < 240; attempt++) {
     try {
       const res = await fetch(`${BASE}/api/health`);
       if (res.ok) return;

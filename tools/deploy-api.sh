@@ -29,7 +29,7 @@ REPO_DIR="${REPO_DIR:-/opt/meetzo/repo}"
 SERVER_DIR="$REPO_DIR/meetzo-server"
 SERVICE="${SERVICE:-meetzo.service}"
 REF="${REF:-origin/main}"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8080/api/health}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8080/readyz}"
 DRY_RUN="${DRY_RUN:-0}"
 BACKUP_DIR="${BACKUP_DIR:-/opt/meetzo/deploy-backups}"
 
@@ -255,7 +255,8 @@ fi
 
 say "healthy: $(cat /tmp/meetzo-health)"
 
-# /api/health is the proof a deploy landed, so the version it reports has to be
+# /readyz is the proof a deploy landed and its database, migrations, and media
+# storage are usable, so the version it reports has to be
 # the version that was just built. Three copies of that number lived
 # independently — host APP_VERSION, meetzo-server/package.json, and each client's
 # src/lib/version.ts — and they said 2.20.0, 2.19.0 and 2.18.0 at the same time,

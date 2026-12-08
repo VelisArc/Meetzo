@@ -1,6 +1,6 @@
 // Cloudflare Pages redirect guard.
 //
-// `meetzo-web` and `meetzo-mobile` are static exports with
+// `meetzo-web` is a static export with
 // `localePrefix: "always"`, so the only HTML file that exists for a route is
 // `/{locale}/route/index.html`. A bare `https://meetzo.online/referral` has no
 // file and answers 404 unless `public/_redirects` sends it to a locale. That is
@@ -18,7 +18,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const PROJECTS = ["meetzo-web", "meetzo-mobile"];
+const PROJECTS = ["meetzo-web"];
 
 // Legacy URLs that intentionally have no page of their own.
 const LEGACY_SOURCES = new Map([

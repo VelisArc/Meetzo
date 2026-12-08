@@ -45,13 +45,25 @@ export interface AIPersonalityProfile {
   lastUpdated: string;
 }
 
-function safeJsonArray(value: unknown): string[] {
+export function safeJsonArray(value: unknown): string[] {
   if (!value) return [];
   try {
     const parsed: unknown = JSON.parse(String(value));
     return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
   } catch {
     return [];
+  }
+}
+
+export function safeJsonObject(value: unknown): Record<string, unknown> {
+  if (!value) return {};
+  try {
+    const parsed: unknown = JSON.parse(String(value));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
   }
 }
 

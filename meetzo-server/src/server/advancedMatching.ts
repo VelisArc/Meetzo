@@ -717,9 +717,9 @@ async function generateMatchRecommendations(uid: string, algorithm: string, limi
       FROM swipes WHERE target_uid = ? AND action IN ('like', 'super_like')
     ) GROUP BY uid
   `).bind(uid, uid).all<{ uid: string; super_like: number }>().catch(() => ({ results: [] as Array<{ uid: string; super_like: number }> }));
-  const candidateUids = new Set(candidates.map((row) => String(row.uid || "")));
-  const likedMe = new Set((incomingRows.results || []).filter((row) => candidateUids.has(row.uid)).map((row) => row.uid));
-  const superLikedMe = new Set((incomingRows.results || []).filter((row) => candidateUids.has(row.uid) && Number(row.super_like) === 1).map((row) => row.uid));
+  const candidateUids = new Set<string>(candidates.map((row) => String(row.uid || "")));
+  const likedMe = new Set<string>((incomingRows.results || []).filter((row) => candidateUids.has(row.uid)).map((row) => row.uid));
+  const superLikedMe = new Set<string>((incomingRows.results || []).filter((row) => candidateUids.has(row.uid) && Number(row.super_like) === 1).map((row) => row.uid));
   const poolSwipes = [...stats.values()].reduce((sum, row) => sum + row.inboundLikes + row.inboundPasses, 0);
   const ranked = rankCandidates({
     viewer,

@@ -290,10 +290,10 @@ export default function WebhookConsole() {
     </div></div>
   );
 
-  if (authLoading || loading) return <main className="mx-auto flex min-h-[55vh] max-w-4xl items-center justify-center px-4"><Loader2 className="animate-spin text-primary" size={26} /><span className="sr-only">{tc("loading")}</span></main>;
+  if (authLoading || loading) return <section role="status" className="mx-auto flex min-h-[55vh] max-w-4xl items-center justify-center px-4"><Loader2 className="animate-spin text-primary" size={26} /><span className="sr-only">{tc("loading")}</span></section>;
 
-  return <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 pb-28 sm:py-10">
-    <header className="flex items-start gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/5 text-primary"><Webhook size={24} /></div><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary/60">{t("eyebrow")}</p><h1 className="mt-1 text-3xl font-bold text-primary">{t("title")}</h1><p className="mt-2 text-sm leading-relaxed text-gray-600">{t("intro")}</p></div><button type="button" aria-label={tc("refresh")} onClick={() => void load()} disabled={loading} className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-white text-primary disabled:opacity-50"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button></header>
+  return <section className="mx-auto max-w-4xl space-y-5 px-4 py-6 pb-28 sm:py-10">
+    <header className="flex items-start gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/5 text-primary"><Webhook size={24} /></div><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary/60">{t("eyebrow")}</p><h2 className="mt-1 text-3xl font-bold text-primary">{t("title")}</h2><p className="mt-2 text-sm leading-relaxed text-gray-600">{t("intro")}</p></div><button type="button" aria-label={tc("refresh")} onClick={() => void load()} disabled={loading} className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-white text-primary disabled:opacity-50"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button></header>
 
     {loadFailed && <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800"><span>{tn("loadFailed")}</span><button type="button" onClick={() => void load()} className="rounded-lg p-2"><RefreshCw size={16} /></button></div>}
     {actionError && <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{actionError}</p>}
@@ -333,5 +333,5 @@ export default function WebhookConsole() {
       {deliveryLoading && <p role="status" className="flex items-center justify-center gap-2 py-2 text-xs text-gray-500"><Loader2 size={14} className="animate-spin" />{tc("loading")}</p>}
       {deliveryCursor && <button type="button" disabled={deliveryLoading} onClick={() => void loadDeliveries(deliveryCursor, true)} className="min-h-10 w-full rounded-xl border border-gray-200 text-xs font-semibold text-gray-700 disabled:opacity-50">{tn("loadMore")}</button>}
     </section>
-  </main>;
+  </section>;
 }

@@ -1,0 +1,77 @@
+# Gradle
+.gradle/
+build/
+*/build/
+*/build/
+!src/main/**/build/
+!src/androidTest/**/build/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Log/OS files
+*.log
+.DS_Store
+
+# Android Studio
+.idea/
+*.iml
+*.iws
+*.ipr
+*.iws
+out/
+*/out/
+
+# Generated files
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Gradle wrapper
+gradle/wrapper/gradle-wrapper.jar
+
+# Kotlin
+*.kt.metadata
+
+# Room
+schemas/
+
+# Hilt
+build/generated/source/kapt/
+
+# Capacitor
+capacitor-cordova-android-plugins/
+node_modules/
+
+# Keystore
+*.jks
+*.keystore
+
+# Google Services
+google-services.json
+
+# Firebase
+firebase-*.json
+
+# Sentry
+sentry.properties
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# Test reports
+test-results/
+coverage/
+
+# Build scan
+.gradle/
+build/reports/

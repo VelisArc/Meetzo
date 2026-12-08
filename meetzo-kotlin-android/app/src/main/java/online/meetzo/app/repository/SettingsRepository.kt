@@ -1,0 +1,164 @@
+package online.meetzo.app.repository
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import online.meetzo.app.networking.apis.*
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Repository for Privacy Control Center, Sessions, Data Export, Activity Log,
+ * Rate Limits, Spotlight Analytics, Support Tickets, Accessibility, Feature Flags & Integrations.
+ */
+@Singleton
+class SettingsRepository @Inject constructor() : BaseRepository() {
+
+    private val api: SettingsApiService = apiClient.settingsApi()
+
+    suspend fun getTwoFactorStatus(): Result<TwoFactorStatusDto> =
+        safeApiCall("Failed to load two-factor status") { api.getTwoFactorStatus() }
+
+    suspend fun setupTwoFactor(): Result<TwoFactorSetupDto> =
+        safeApiCall("Failed to start two-factor setup") { api.setupTwoFactor() }
+
+    suspend fun enableTwoFactor(code: String): Result<TwoFactorBackupCodesDto> =
+        safeApiCall("Could not enable two-factor authentication") { api.enableTwoFactor(TwoFactorCodeRequest(code)) }
+
+    suspend fun disableTwoFactor(code: String): Result<Unit> =
+        safeUnitCall("Could not disable two-factor authentication") { api.disableTwoFactor(TwoFactorCodeRequest(code)) }
+
+    suspend fun regenerateTwoFactorBackupCodes(code: String): Result<TwoFactorBackupCodesDto> =
+        safeApiCall("Could not regenerate recovery codes") { api.regenerateTwoFactorBackupCodes(TwoFactorCodeRequest(code)) }
+
+    suspend fun verifyTwoFactor(code: String): Result<TwoFactorVerifyDto> =
+        safeApiCall("Code verification failed") { api.verifyTwoFactor(TwoFactorCodeRequest(code)) }
+
+    suspend fun getPrivacyControlCenter(): Result<PrivacyControlCenterResponse> =
+        safeApiCall("Failed to load privacy controls") { api.getPrivacyControlCenter() }
+
+    suspend fun updatePrivacyControlCenter(
+        discoverable: Boolean,
+        locationVisibility: String,
+        chatRetentionDays: Int
+    ): Result<Unit> = safeUnitCall("Failed to save privacy controls") {
+        api.updatePrivacyControlCenter(
+            PrivacyControlCenterUpdateRequest(discoverable, locationVisibility, chatRetentionDays)
+        )
+    }
+
+    suspend fun revokeAllSessions(): Result<Unit> =
+        safeUnitCall("Failed to revoke sessions") { api.revokeAllSessions() }
+
+    suspend fun revokeSession(id: String): Result<Unit> =
+        safeUnitCall("Failed to revoke session") { api.revokeSession(id) }
+
+    suspend fun getAuthSessions(): Result<AuthSessionsResponse> =
+        safeApiCall("Failed to load device sessions") { api.getAuthSessions() }
+
+    suspend fun revokeOtherSessions(): Result<RevokeOtherSessionsResponse> =
+        safeApiCall("Failed to sign out other devices") { api.revokeOtherSessions() }
+
+    suspend fun getDataExportManifest(): Result<List<DataExportItemDto>> =
+        safeApiCall("Failed to load exports") { api.getDataExportManifest() }.map { it.exports }
+
+    suspend fun requestDataExport(format: String = "json"): Result<DataExportResponse> =
+        safeApiCall("Failed to request export") { api.requestDataExport(DataExportRequest(format)) }
+
+    suspend fun downloadDataExportText(exportId: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val response = api.downloadDataExport(exportId)
+            if (response.isSuccessful) {
+                Result.success(response.body()?.string().orEmpty())
+            } else {
+                Result.failure(Exception("Export download failed (${response.code()})"))
+            }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
+    suspend fun getActivityLog(limit: Int = 50, offset: Int = 0): Result<ActivityLogResponse> =
+        safeApiCall("Failed to load activity log") { api.getActivityLog(limit, offset) }
+
+    suspend fun getRateLimits(): Result<RateLimitsResponse> =
+        safeApiCall("Failed to load rate limits") { api.getRateLimits() }
+
+    suspend fun getSpotlightAnalytics(): Result<SpotlightAnalyticsResponse> =
+        safeApiCall("Failed to load spotlight analytics") { api.getSpotlightAnalytics() }
+
+    suspend fun getMobileDevices(): Result<List<ConnectedMobileDeviceDto>> =
+        safeApiCall("Failed to load devices") { api.getMobileDevices() }.map { it.devices }
+
+    suspend fun removeMobileDevice(deviceId: String): Result<Unit> =
+        safeUnitCall("Failed to remove device") { api.removeMobileDevice(deviceId) }
+
+    // Support Tickets
+    suspend fun getSupportTickets(): Result<List<SupportTicketDto>> =
+        safeApiCall("Failed to load support tickets") { api.getSupportTickets() }.map { it.tickets }
+
+    suspend fun createSupportTicket(subject: String, category: String, message: String): Result<SupportTicketDto?> =
+        safeApiCall("Failed to create support ticket") {
+            api.createSupportTicket(CreateSupportTicketRequest(subject, category, message))
+        }.map { it.ticket }
+
+    suspend fun getSupportTicketDetail(id: String): Result<SupportTicketDetailResponse> =
+        safeApiCall("Failed to load ticket") { api.getSupportTicket(id) }
+
+    suspend fun replySupportTicket(id: String, message: String): Result<Unit> =
+        safeUnitCall("Failed to send reply") {
+            api.replySupportTicket(id, SupportTicketReplyRequest(message))
+        }
+
+    // Accessibility
+    suspend fun getAccessibilityPreferences(): Result<AccessibilityPrefsDto> =
+        safeApiCall("Failed to load accessibility preferences") { api.getAccessibilityPreferences() }
+            .map { it.preferences }
+
+    suspend fun updateAccessibilityPreferences(req: AccessibilityPrefsUpdateRequest): Result<AccessibilityPrefsDto> =
+        safeApiCall("Failed to save accessibility preferences") { api.updateAccessibilityPreferences(req) }
+            .map { it.preferences }
+
+    suspend fun getAccessibilityPresets(): Result<List<AccessibilityPresetDto>> =
+        safeApiCall("Failed to load presets") { api.getAccessibilityPresets() }.map { it.presets }
+
+    suspend fun applyAccessibilityPreset(presetKey: String): Result<AccessibilityPrefsDto> =
+        safeApiCall("Failed to apply preset") { api.applyAccessibilityPreset(presetKey) }
+            .map { it.preferences }
+
+    // Integrations & Webhooks
+    suspend fun getWebhooks(): Result<List<WebhookDto>> =
+        safeApiCall("Failed to load webhooks") { api.getWebhooks() }.map { it.allWebhooks }
+
+    suspend fun createWebhook(url: String, events: List<String>): Result<WebhookDetailResponse> =
+        safeApiCall("Failed to create webhook") { api.createWebhook(CreateWebhookRequest(url, events)) }
+
+    suspend fun deleteWebhook(id: String): Result<Unit> =
+        safeUnitCall("Failed to delete webhook") { api.deleteWebhook(id) }
+
+    suspend fun testWebhook(id: String): Result<Unit> =
+        safeUnitCall("Webhook test failed") { api.testWebhook(id) }
+
+    suspend fun rotateWebhookSecret(id: String): Result<String> =
+        safeApiCall("Failed to rotate secret") { api.rotateWebhookSecret(id) }.map { it.secret }
+
+    suspend fun getWebhookDeliveries(): Result<List<WebhookDeliveryDto>> =
+        safeApiCall("Failed to load deliveries") { api.getWebhookDeliveries() }.map { it.deliveries }
+
+    suspend fun retryWebhookDelivery(id: String): Result<Unit> =
+        safeUnitCall("Retry failed") { api.retryWebhookDelivery(id) }
+
+    suspend fun getApiKeys(): Result<List<ApiKeyDto>> =
+        safeApiCall("Failed to load API keys") { api.getApiKeys() }.map { it.keys }
+
+    suspend fun createApiKey(name: String, scopes: List<String>): Result<ApiKeyCreateResponse> =
+        safeApiCall("Failed to create API key") { api.createApiKey(CreateApiKeyRequest(name, scopes)) }
+
+    suspend fun deleteApiKey(id: String): Result<Unit> =
+        safeUnitCall("Failed to delete API key") { api.deleteApiKey(id) }
+
+    suspend fun getFeatureFlags(): Result<Map<String, JsonElement>> =
+        safeApiCall("Failed to load feature flags") { api.getFeatureFlags() }
+}

@@ -1,114 +1,78 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+// AI insights — what the analytics layer actually recorded.
+//
+// The previous page invented suggestions, templates and acceptance rates.
+// This one reads the recorded metric keys and daily metrics, lists real
+// funnels, and says plainly when a surface has no data yet. An empty chart
+// here means nobody has emitted the event — not that the number is zero.
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  
   BarChart3,
-  Clock,
-  Lightbulb,
-  MessageSquare,
-  Square,
-  Send,
+  Filter,
+  FlaskConical,
   Sparkles,
-  Tag,
-  ThumbsUp,
+  Target,
+  TrendingUp,
 } from "lucide-react";
+import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import {
   Btn,
+  Chip,
+  DataTable,
+  EmptyState,
+  LoadingBlock,
+  Notice,
   Panel,
   SkeletonPage,
   StatTile,
+  Tabs,
+  fmtDateTime,
+  fmtNum,
 } from "@/components/admin/ui";
+import {
+  getAdminAnalyticsMetrics,
+  getAdminFunnelSnapshot,
+  getAdminFunnels,
+  getAdminMetricKeys,
+  type DailyMetricRow,
+  type FunnelRow,
+} from "@/lib/adminApi";
 
-// AI Conversation Engine - NEW FEATURE
-// Provides AI-powered conversation starters and suggestions
+type Snapshot = Record<string, unknown>;
+const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : Number(value) || 0);
 
-interface ConversationTemplate {
-  id: string;
-  category: string;
-  template: string;
-  context: string;
-  usageCount: number;
-  successRate: number;
-}
+/** Metrics whose keys name an AI surface. Only used to preselect a filter. */
+const AI_KEY_PATTERN = /(ai|icebreaker|coach|starter|suggestion|compatibility|prompt|translat|transcri)/i;
 
-interface AISuggestion {
-  id: string;
-  conversationId: string;
-  prompt: string;
-  suggestedReply: string;
-  confidence: number;
-  timestamp: string;
-}
+function MetricSeries({ rows, label }: { rows: DailyMetricRow[]; label: string }) {
+  const series = useMemo(() => {
+    const byDate = new Map<string, number>();
+    for (const row of rows) {
+      const date = String(row.date || row.created_at || "").slice(0, 10);
+      if (!date) continue;
+      byDate.set(date, (byDate.get(date) || 0) + num(row.value));
+    }
+    return [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [rows]);
 
-interface ConversationAnalytics {
-  activeConversations: number;
-  avgMessageLength: number;
-  responseTimeAvg: number;
-  icebreakerUsage: number;
-  aiSuggestionAcceptance: number;
-}
+  if (series.length === 0) {
+    return <EmptyState icon={<BarChart3 size={18} />} label={`No ${label} recorded`} hint="This metric has no rows in the selected window." />;
+  }
 
-function AISuggestionCard({ 
-  suggestion, 
-  onAccept, 
-  onReject 
-}: { 
-  suggestion: AISuggestion; 
-  onAccept: () => void;
-  onReject: () => void;
-}) {
+  const max = Math.max(...series.map(([, value]) => value), 1);
+
   return (
-    <Panel className="p-4 border-l-4 border-blue-100">
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex-1">
-          <h4 className="font-medium text-sm text-gray-600 mb-1">AI Suggested Reply</h4>
-          <p className="text-base text-gray-800 line-clamp-2">
-            {suggestion.suggestedReply}
-          </p>
-        </div>
-        <div className="flex gap-1 ml-2">
-          <Btn variant="ghost" size="sm" onClick={onReject}>
-            ✕
-          </Btn>
-          <Btn size="sm" onClick={onAccept}>
-            ✓ Accept
-          </Btn>
-        </div>
-      </div>
-      <div className="flex items-center justify-between text-xs text-gray-500">
-        <span>Confidence: {Math.round(suggestion.confidence * 100)}%</span>
-        <span>{new Date(suggestion.timestamp).toLocaleTimeString()}</span>
-      </div>
-    </Panel>
-  );
-}
-
-function ConversationTemplates({ 
-  templates, 
-  onSelect 
-}: { 
-  templates: ConversationTemplate[]; 
-  onSelect: (template: ConversationTemplate) => void;
-}) {
-  return (
-    <div className="space-y-3">
-      {templates.map((template) => (
-        <div 
-          key={template.id} 
-          onClick={() => onSelect(template)}
-          className="border rounded-lg p-3 hover:border-blue-300 cursor-pointer transition-colors"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <Tag className="h-4 w-4 text-gray-400 mr-2" />
-            <span className="text-xs font-medium text-gray-500">{template.category}</span>
+    <div className="space-y-2">
+      {series.map(([date, value]) => (
+        <div key={date} className="flex items-center gap-3">
+          <span className="w-24 shrink-0 font-mono text-[11px] text-slate-500">{date}</span>
+          <div className="h-4 flex-1 bg-slate-50">
+            <div className="h-full bg-slate-900" style={{ width: `${Math.max(2, (value / max) * 100)}%` }} />
           </div>
-          <p className="text-sm text-gray-700 mb-2">{template.template}</p>
-          <div className="flex items-center gap-4 text-xs text-gray-500">
-            <span>Used: {template.usageCount}</span>
-            <span>Success: {template.successRate}%</span>
-          </div>
+          <span className="w-16 shrink-0 text-right font-mono text-[11px] text-slate-700">{fmtNum(value)}</span>
         </div>
       ))}
     </div>
@@ -116,228 +80,161 @@ function ConversationTemplates({
 }
 
 export default function AIInsightsPage() {
-  const [data, setData] = useState<ConversationAnalytics | null>(null);
-  const [suggestions, setSuggestions] = useState<AISuggestion[]>([]);
-  const [templates, setTemplates] = useState<ConversationTemplate[]>([]);
+  const { toast } = useAdmin();
+  const [tab, setTab] = useState<"metrics" | "funnels">("metrics");
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"overview" | "suggestions" | "templates">("overview");
+  const [error, setError] = useState("");
+  const [metricKeys, setMetricKeys] = useState<string[]>([]);
+  const [selectedKey, setSelectedKey] = useState<string>("");
+  const [metrics, setMetrics] = useState<DailyMetricRow[]>([]);
+  const [funnels, setFunnels] = useState<FunnelRow[]>([]);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [snapshotFor, setSnapshotFor] = useState<string>("");
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const aiKeys = useMemo(() => metricKeys.filter((key) => AI_KEY_PATTERN.test(key)), [metricKeys]);
+
+  const load = useCallback(async () => {
+    setError("");
     try {
-      // Simulated data for illustration
-      const mockAnalytics: ConversationAnalytics = {
-        activeConversations: 12456,
-        avgMessageLength: 84,
-        responseTimeAvg: 2.3,
-        icebreakerUsage: 45,
-        aiSuggestionAcceptance: 67,
-      };
-
-      const mockSuggestions: AISuggestion[] = Array.from({ length: 5 }, (_, i) => ({
-        id: `sugg_${i + 1}`,
-        conversationId: `conv_${i + 1000}`,
-        prompt: "User is starting a conversation after matching",
-        suggestedReply: `Hey! I noticed you're into hiking too. I just got back from the Appalachian Trail - have you been anywhere interesting lately?`,
-        confidence: 0.85 + Math.random() * 0.1,
-        timestamp: new Date(Date.now() - i * 3600000).toISOString(),
-      }));
-
-      const mockTemplates: ConversationTemplate[] = [
-        {
-          id: "travel_1",
-          category: "Travel",
-          template: "I saw you love travel! What's the most memorable place you've visited?",
-          context: "When user mentioned travel in profile",
-          usageCount: 1247,
-          successRate: 78,
-        },
-        {
-          id: "hobby_1",
-          category: "Hobbies",
-          template: "I noticed we both like photography. What's your favorite subject to shoot?",
-          context: "When user has similar hobby tags",
-          usageCount: 982,
-          successRate: 82,
-        },
-        {
-          id: "food_1",
-          category: "Food",
-          template: "You listed Indian cuisine as your favorite. What's your go-to dish there?",
-          context: "When food preferences match",
-          usageCount: 756,
-          successRate: 71,
-        },
-      ];
-
-      setData(mockAnalytics);
-      setSuggestions(mockSuggestions);
-      setTemplates(mockTemplates);
-    } catch (error) {
-      console.error("Failed to fetch AI insights:", error);
+      const [keysPayload, funnelPayload] = await Promise.all([
+        getAdminMetricKeys().catch(() => ({ metricKeys: [] })),
+        getAdminFunnels().catch(() => ({ funnels: [] })),
+      ]);
+      setMetricKeys(keysPayload.metricKeys || []);
+      setFunnels(funnelPayload.funnels || []);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load analytics keys");
     } finally {
       setLoading(false);
     }
   }, []);
 
+  useEffect(() => { void load(); }, [load]);
+  useAdminRefreshSignal(load);
+
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-  useAdminRefreshSignal(fetchData);
+    if (!selectedKey && aiKeys.length > 0) setSelectedKey(aiKeys[0]);
+  }, [aiKeys, selectedKey]);
 
-  const handleAcceptSuggestion = (id: string) => {
-    setSuggestions(prev => prev.filter(s => s.id !== id));
-  };
+  useEffect(() => {
+    if (!selectedKey) return;
+    let cancelled = false;
+    setLoading(true);
+    getAdminAnalyticsMetrics({ metric_key: selectedKey, limit: 200 })
+      .then((payload) => { if (!cancelled) setMetrics(payload.metrics || []); })
+      .catch((cause: unknown) => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not load metric rows"); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedKey]);
 
-  const handleRejectSuggestion = (id: string) => {
-    setSuggestions(prev => prev.filter(s => s.id !== id));
-  };
-
-  const handleSelectTemplate = (template: ConversationTemplate) => {
-    // In a real implementation, this would open the chat with the template
-    console.log("Selected template:", template.id);
-  };
-
-  if (loading) {
-    return <SkeletonPage />;
+  async function loadSnapshot(funnelId: string) {
+    setSnapshotFor(funnelId);
+    try {
+      const payload = await getAdminFunnelSnapshot(funnelId);
+      setSnapshot(payload);
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Could not load funnel snapshot", "danger");
+    } finally {
+      setSnapshotFor("");
+    }
   }
+
+  if (loading && metricKeys.length === 0) return <SkeletonPage />;
+
+  const totalValue = metrics.reduce((sum, row) => sum + num(row.value), 0);
+  const latest = metrics[0];
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center">
-            <Sparkles className="h-6 w-6 mr-2 text-purple-500" />
-            AI Conversation Engine
-          </h1>
-          <p className="text-gray-500">AI-powered conversation starters and smart suggestions</p>
-        </div>
+      {error && <Notice tone="danger" title="Analytics unavailable">{error}</Notice>}
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="Recorded metric keys" value={fmtNum(metricKeys.length)} icon={Sparkles}
+          hint={`${aiKeys.length} name an AI surface`} />
+        <StatTile label="AI-related keys" value={fmtNum(aiKeys.length)} icon={Target} tone={aiKeys.length ? "info" : "neutral"}
+          hint={aiKeys.slice(0, 3).join(", ") || "none recorded yet"} />
+        <StatTile label="Funnels defined" value={fmtNum(funnels.length)} icon={Filter}
+          hint={`${funnels.filter((funnel) => num(funnel.is_active) === 1).length} active`} />
+        <StatTile label={selectedKey ? `${selectedKey} · total` : "Selected metric"} value={fmtNum(totalValue)} icon={TrendingUp}
+          hint={latest ? `latest ${fmtDateTime(String(latest.date))}` : "no rows"} />
       </div>
 
-      {/* Tabs */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex gap-4">
-          <button
-            onClick={() => setActiveTab("overview")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "overview"
-                ? "border-blue-500 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <BarChart3 className="h-4 w-4 mr-2 inline" />
-            Overview
-          </button>
-          <button
-            onClick={() => setActiveTab("suggestions")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "suggestions"
-                ? "border-blue-500 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <Send className="h-4 w-4 mr-2 inline" />
-            Live Suggestions
-          </button>
-          <button
-            onClick={() => setActiveTab("templates")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "templates"
-                ? "border-blue-500 text-blue-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <Tag className="h-4 w-4 mr-2 inline" />
-            Templates
-          </button>
-        </nav>
-      </div>
+      <Tabs value={tab} onChange={setTab} items={[{ id: "metrics", label: "Recorded metrics" }, { id: "funnels", label: "Funnels", count: funnels.length }]} />
 
-      {/* Content */}
-      {activeTab === "overview" && data && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <StatTile
-              title="Active Conversations"
-              value={data.activeConversations.toString()}
-              icon={MessageSquare}
-            />
-            <StatTile
-              title="Avg Message Length"
-              value={`${data.avgMessageLength} chars`}
-              icon={Square}
-            />
-            <StatTile
-              title="Avg Response Time"
-              value={`${data.responseTimeAvg}m`}
-              icon={Clock}
-            />
-            <StatTile
-              title="Icebreaker Usage"
-              value={`${data.icebreakerUsage}%`}
-              icon={Lightbulb}
-            />
-            <StatTile
-              title="AI Acceptance Rate"
-              value={`${data.aiSuggestionAcceptance}%`}
-              icon={ThumbsUp}
-            />
-          </div>
-
-          <Panel className="p-4">
-            <h3 className="text-lg font-semibold mb-4">AI Capabilities</h3>
-            <div className="grid md:grid-cols-2 gap-4">
-              <div>
-                <h4 className="font-medium mb-2">Real-time Suggestions</h4>
-                <ul className="text-sm text-gray-600 space-y-1">
-                  <li>• Context-aware reply suggestions during conversations</li>
-                  <li>• Personalized icebreakers based on user profiles</li>
-                  <li>• Language style adaptation for better rapport</li>
-                  <li>• Cultural sensitivity detection and adjustment</li>
-                </ul>
+      {tab === "metrics" && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <Panel title="Metric keys" icon={Sparkles} hint="Everything the analytics layer has recorded">
+            {metricKeys.length === 0 ? (
+              <EmptyState icon={<Sparkles size={18} />} label="No metric keys recorded" hint="The API records metrics as members move through the product." />
+            ) : (
+              <div className="flex max-h-[420px] flex-wrap gap-1.5 overflow-y-auto">
+                {metricKeys.map((key) => (
+                  <button key={key} type="button" onClick={() => setSelectedKey(key)}
+                    className={`rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors ${selectedKey === key ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`}>
+                    {key}
+                  </button>
+                ))}
               </div>
-              <div>
-                <h4 className="font-medium mb-2">Performance Stats</h4>
-                <ul className="text-sm text-gray-600 space-y-1">
-                  <li>• 67% acceptance rate for AI suggestions</li>
-                  <li>• 34% increase in conversation length when AI used</li>
-                  <li>• 28% faster response times with AI assistance</li>
-                  <li>• 45% more icebreaker adoption</li>
-                </ul>
-              </div>
-            </div>
+            )}
+          </Panel>
+          <Panel title={selectedKey || "Select a metric"} icon={BarChart3} className="lg:col-span-2"
+            hint="Daily totals from the recorded window">
+            {!selectedKey ? (
+              <EmptyState icon={<BarChart3 size={18} />} label="Pick a metric key" hint="Choose a key on the left to plot its daily totals." />
+            ) : metrics.length === 0 ? (
+              <EmptyState icon={<BarChart3 size={18} />} label={`No rows for ${selectedKey}`} hint="Nothing has emitted this metric in the recorded window." />
+            ) : (
+              <MetricSeries rows={metrics} label={selectedKey} />
+            )}
           </Panel>
         </div>
       )}
 
-      {activeTab === "suggestions" && (
+      {tab === "funnels" && (
         <div className="space-y-4">
-          {suggestions.length > 0 ? (
-            suggestions.map((suggestion) => (
-              <AISuggestionCard
-                key={suggestion.id}
-                suggestion={suggestion}
-                onAccept={() => handleAcceptSuggestion(suggestion.id)}
-                onReject={() => handleRejectSuggestion(suggestion.id)}
+          <Panel title="Funnels" icon={Filter} hint="Snapshot a funnel to see conversion by step">
+            {funnels.length === 0 ? (
+              <EmptyState icon={<Filter size={18} />} label="No funnels defined" hint="Define a funnel in the console to track a multi-step journey." />
+            ) : (
+              <DataTable
+                rows={funnels}
+                rowKey={(row) => String(row.id ?? row.key)}
+                columns={[
+                  { key: "name", label: "Funnel", render: (row) => (
+                    <div>
+                      <p className="font-medium text-slate-900">{String(row.name ?? "—")}</p>
+                      <p className="font-mono text-[10px] text-slate-400">{String(row.key ?? "")}</p>
+                    </div>
+                  ) },
+                  { key: "steps", label: "Steps", render: (row) => (Array.isArray(row.steps) ? row.steps.length : "—") },
+                  { key: "active", label: "Active", render: (row) => (num(row.is_active) === 1 ? <Chip label="live" variant="ok" /> : <Chip label="paused" variant="neutral" />) },
+                  { key: "actions", label: "", align: "right", render: (row) => (
+                    <Btn size="xs" variant="secondary" disabled={snapshotFor === String(row.id)} onClick={() => void loadSnapshot(String(row.id))}>
+                      {snapshotFor === String(row.id) ? "Loading…" : "Snapshot"}
+                    </Btn>
+                  ) },
+                ]}
               />
-            ))
-          ) : (
-            <Panel className="p-6 text-center">
-              <Send className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-              <h3 className="font-medium mb-2">No Active Suggestions</h3>
-              <p className="text-gray-500">All conversations are using manual replies or previous suggestions have been accepted.</p>
+            )}
+          </Panel>
+          {snapshot && (
+            <Panel title="Latest snapshot" icon={FlaskConical}>
+              <DataTable
+                rows={(Array.isArray(snapshot.snapshots) ? snapshot.snapshots : []) as Snapshot[]}
+                rowKey={(row) => String(row.id ?? Math.random())}
+                columns={[
+                  { key: "date", label: "Date", render: (row) => fmtDateTime(String(row.snapshot_date ?? row.created_at ?? "")) },
+                  { key: "entered", label: "Entered", align: "right", render: (row) => fmtNum(num(row.entered_count)) },
+                  { key: "completed", label: "Completed", align: "right", render: (row) => fmtNum(num(row.completed_count)) },
+                  { key: "conversion", label: "Conversion", align: "right", render: (row) => `${(num(row.conversion_rate) * 100).toFixed(1)}%` },
+                  { key: "median", label: "Median time", align: "right", render: (row) => `${Math.round(num(row.median_time_to_convert_seconds))}s` },
+                ]}
+              />
             </Panel>
           )}
         </div>
       )}
-
-      {activeTab === "templates" && (
-        <ConversationTemplates
-          templates={templates}
-          onSelect={handleSelectTemplate}
-        />
-      )}
+      {loading && metrics.length === 0 && tab === "metrics" && <LoadingBlock label="Loading metric rows…" />}
     </div>
   );
 }

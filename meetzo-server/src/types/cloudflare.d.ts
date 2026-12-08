@@ -12,13 +12,20 @@ interface D1Result<T = unknown> {
     rows_written?: number;
     size_after?: number;
   };
+  /** Convenience helpers provided by the local better-sqlite3 adapter. */
+  map?<U>(fn: (item: T) => U): D1Result<U>;
+  first?(): T | null;
+  [Symbol.iterator]?(): Iterator<T>;
 }
 
 interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
   first<T = unknown>(colName?: string): Promise<T | null>;
-  all<T = unknown>(): Promise<D1Result<T>>;
-  run<T = unknown>(): Promise<D1Result<T>>;
+  // `all`/`run` accept optional bind values so both the legacy
+  // `.bind(...).run()` style and the generated `.run(...values)` style compile
+  // and execute identically against the better-sqlite3 adapter.
+  all<T = unknown>(...values: unknown[]): Promise<D1Result<T>>;
+  run<T = unknown>(...values: unknown[]): Promise<D1Result<T>>;
 }
 
 interface D1Database {

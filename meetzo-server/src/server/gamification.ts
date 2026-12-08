@@ -7,7 +7,7 @@ import { nowIso } from "../shared/common.js";
 
 type Ctx = Context<{ Variables: AppVariables }>;
 const user = (c: Ctx) => c.get("user") || null;
-type ActivityAction = "like_sent" | "message_sent" | "match_made" | "event_checkin" | "gift_sent";
+type ActivityAction = "like_sent" | "message_sent" | "match_made" | "event_checkin" | "gift_sent" | "post_created" | "story_created";
 const safeObject = (value: unknown): Record<string, unknown> => {
   try {
     const parsed: unknown = JSON.parse(String(value || "{}"));

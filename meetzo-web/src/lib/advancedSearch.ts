@@ -1,15 +1,10 @@
-/**
- * Advanced Search System
- * Provides sophisticated search capabilities for profiles and content
- * 
- * NEW MODULE - AGGRESSIVE EXPANSION
- */
+/** Authenticated profile search and saved-search helpers. */
 
-import { getApiUrl } from "./api";
+import { apiFetch } from "./database";
 
 export interface SearchFilters {
   location?: string;
-  radius?: number; // km
+  radius?: number;
   ageMin?: number;
   ageMax?: number;
   distance?: number;
@@ -39,12 +34,13 @@ export interface SearchResult {
   uid: string;
   name: string;
   age: number;
-  distance: number;
+  distance: number | null;
   photos: string[];
   interests: string[];
   prompts: Record<string, string>;
   activityScore: number;
   mutualCount: number;
+  verified: boolean;
 }
 
 export interface SearchResponse {
@@ -57,207 +53,209 @@ export interface SearchResponse {
   };
 }
 
-// Advanced profile search
-export async function advancedSearch(
-  filters: SearchFilters,
-  signal?: AbortSignal
-): Promise<SearchResponse | null> {
+export interface SavedSearchFilter {
+  id: string;
+  name: string;
+  filters: SearchFilters;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export class SearchRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "SearchRequestError";
+  }
+}
+
+function toArray(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value !== "string") return [];
   try {
-    const params = new URLSearchParams();
-    
-    if (filters.location) params.set("location", filters.location);
-    if (filters.radius) params.set("radius", filters.radius.toString());
-    if (filters.ageMin) params.set("ageMin", filters.ageMin.toString());
-    if (filters.ageMax) params.set("ageMax", filters.ageMax.toString());
-    if (filters.distance) params.set("distance", filters.distance.toString());
-    if (filters.interests && filters.interests.length > 0) {
-      params.set("interests", filters.interests.join(","));
-    }
-    if (filters.lifestyle && filters.lifestyle.length > 0) {
-      params.set("lifestyle", filters.lifestyle.join(","));
-    }
-    if (filters.heightMin) params.set("heightMin", filters.heightMin.toString());
-    if (filters.heightMax) params.set("heightMax", filters.heightMax.toString());
-    if (filters.education && filters.education.length > 0) {
-      params.set("education", filters.education.join(","));
-    }
-    if (filters.profession && filters.profession.length > 0) {
-      params.set("profession", filters.profession.join(","));
-    }
-    if (filters.religion && filters.religion.length > 0) {
-      params.set("religion", filters.religion.join(","));
-    }
-    if (filters.smoking !== undefined) params.set("smokers", String(filters.smoking));
-    if (filters.drinking !== undefined) params.set("drinkers", String(filters.drinking));
-    if (filters.exercise?.length) params.set("exercise", filters.exercise.join(","));
-    if (filters.diet?.length) params.set("diet", filters.diet.join(","));
-    if (filters.politics?.length) params.set("politics", filters.politics.join(","));
-    if (filters.verified) params.set("verified", "true");
-    if (filters.query) params.set("q", filters.query);
-    if (filters.gender && filters.gender.length > 0) {
-      params.set("gender", filters.gender.join(","));
-    }
-    if (filters.lookingFor && filters.lookingFor.length > 0) {
-      params.set("lookingFor", filters.lookingFor.join(","));
-    }
-    if (filters.orderBy) params.set("orderBy", filters.orderBy);
-    if (filters.limit) params.set("limit", filters.limit.toString());
-    if (filters.offset) params.set("offset", filters.offset.toString());
-    
-    const response = await fetch(
-      `${getApiUrl("/api/search/advanced")}?${params.toString()}`,
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        signal,
-      }
-    );
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
-    if (!response.ok) {
-      console.error("Advanced search failed:", response.status);
-      return null;
-    }
+function buildSearchParams(filters: SearchFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  const scalarKeys = ["location", "query", "orderBy"] as const;
+  for (const key of scalarKeys) {
+    const value = filters[key];
+    if (typeof value === "string" && value.trim()) params.set(key === "query" ? "q" : key, value.trim());
+  }
+  const numberKeys = ["radius", "distance", "ageMin", "ageMax", "heightMin", "heightMax", "limit", "offset"] as const;
+  for (const key of numberKeys) {
+    const value = filters[key];
+    if (typeof value === "number" && Number.isFinite(value)) params.set(key, String(value));
+  }
+  const listKeys = ["interests", "education", "profession", "religion", "exercise", "diet", "politics", "gender", "lookingFor"] as const;
+  for (const key of listKeys) {
+    const values = filters[key];
+    if (Array.isArray(values) && values.length) params.set(key, values.slice(0, 20).join(","));
+  }
+  if (filters.smoking !== undefined) params.set("smokers", String(filters.smoking));
+  if (filters.drinking !== undefined) params.set("drinkers", String(filters.drinking));
+  if (filters.verified) params.set("verified", "true");
+  return params;
+}
 
-    const payload = await response.json() as {
-      results?: Array<Record<string, unknown>>;
-      total?: number;
-      hasMore?: boolean;
-    };
-    const toArray = (value: unknown): string[] => {
-      if (Array.isArray(value)) return value.map(String);
-      if (typeof value !== "string") return [];
-      try {
-        const parsed: unknown = JSON.parse(value);
-        return Array.isArray(parsed) ? parsed.map(String) : [];
-      } catch {
-        return [];
-      }
-    };
-    const results: SearchResult[] = (payload.results || []).map((row) => ({
-      uid: String(row.uid || ""),
-      name: String(row.name || row.fullName || row.full_name || ""),
-      age: Number(row.age || 0),
-      distance: Number(row.distance ?? row.distanceKm ?? 0),
-      photos: toArray(row.photos),
-      interests: toArray(row.interests),
-      prompts: row.prompts && typeof row.prompts === "object" ? row.prompts as Record<string, string> : {},
-      activityScore: Number(row.activityScore || 0),
-      mutualCount: Number(row.mutualCount || 0),
-    }));
-    return {
-      results,
-      total: Number(payload.total ?? results.length),
-      hasMore: Boolean(payload.hasMore),
-      filters: { activeLocation: filters.location || "", activeFilters: filters },
-    };
+function normalizeSearchResponse(payload: Record<string, unknown>, filters: SearchFilters): SearchResponse {
+  const results: SearchResult[] = (Array.isArray(payload.results) ? payload.results : []).flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const value = row as Record<string, unknown>;
+    const uid = String(value.uid || "");
+    if (!uid) return [];
+    return [{
+      uid,
+      name: String(value.name || value.fullName || value.full_name || ""),
+      age: Number(value.age || 0),
+      distance: value.distance === null || value.distance === undefined
+        ? null
+        : Number(value.distance ?? value.distanceKm ?? 0),
+      photos: toArray(value.photos),
+      interests: toArray(value.interests),
+      prompts: value.prompts && typeof value.prompts === "object" && !Array.isArray(value.prompts)
+        ? value.prompts as Record<string, string>
+        : {},
+      activityScore: Number(value.activityScore || 0),
+      mutualCount: Number(value.mutualCount || 0),
+      verified: value.verified === true || value.verified === "verified" || value.verified === 1,
+    }];
+  });
+  const filterData = payload.filters && typeof payload.filters === "object"
+    ? payload.filters as Record<string, unknown>
+    : {};
+  return {
+    results,
+    total: Math.max(0, Number(payload.total ?? results.length)),
+    hasMore: Boolean(payload.hasMore),
+    filters: {
+      activeLocation: typeof filterData.activeLocation === "string" ? filterData.activeLocation : filters.location || "",
+      activeFilters: filters,
+    },
+  };
+}
+
+/** Search uses the same auth token and safe retry behavior as the rest of the app. */
+export async function searchProfiles(filters: SearchFilters, signal?: AbortSignal): Promise<SearchResponse> {
+  const query = buildSearchParams(filters);
+  const response = await apiFetch(`/api/search/advanced?${query.toString()}`, { signal }, 2);
+  const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) {
+    throw new SearchRequestError(typeof payload.error === "string" ? payload.error : "Search could not be completed.", response.status);
+  }
+  return normalizeSearchResponse(payload, filters);
+}
+
+/** Backward-compatible nullable wrapper for callers that prefer empty-state handling. */
+export async function advancedSearch(filters: SearchFilters, signal?: AbortSignal): Promise<SearchResponse | null> {
+  try {
+    return await searchProfiles(filters, signal);
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      console.warn("Search aborted");
-      return null;
-    }
+    if (error instanceof DOMException && error.name === "AbortError") return null;
     console.error("Error in advanced search:", error);
     return null;
   }
 }
 
-// Get search suggestions based on current input
 export async function getSearchSuggestions(
   query: string,
-  type: "interest" | "location" | "education" | "profession" = "interest"
+  type: "interest" | "location" | "education" | "profession" = "interest",
 ): Promise<string[]> {
-  if (!query || query.length < 2) return [];
-  
-  try {
-    const response = await fetch(
-      getApiUrl(`/api/search/suggest?q=${encodeURIComponent(query)}&type=${type}`),
-      {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      }
-    );
-
-    if (!response.ok) return [];
-    const data = await response.json();
-    return data.suggestions || [];
-  } catch (error) {
-    console.error("Failed to get search suggestions:", error);
-    return [];
-  }
+  if (query.trim().length < 2) return [];
+  const params = new URLSearchParams({ q: query.trim().slice(0, 80), type });
+  const response = await apiFetch(`/api/search/suggest?${params.toString()}`, {}, 1);
+  if (!response.ok) return [];
+  const data = await response.json().catch(() => ({})) as { suggestions?: unknown };
+  return Array.isArray(data.suggestions) ? data.suggestions.filter((item): item is string => typeof item === "string") : [];
 }
 
-// Save a search filter
+export async function createSavedSearchFilter(name: string, filters: SearchFilters): Promise<SavedSearchFilter> {
+  const criteria = { ...filters };
+  delete criteria.limit;
+  delete criteria.offset;
+  const response = await apiFetch("/api/search/filters", {
+    method: "POST",
+    body: JSON.stringify({ name, filters: criteria }),
+  });
+  const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) {
+    throw new SearchRequestError(typeof payload.error === "string" ? payload.error : "Search could not be saved.", response.status);
+  }
+  return {
+    id: String(payload.id || ""),
+    name: String(payload.name || name),
+    filters: payload.filters && typeof payload.filters === "object" ? payload.filters as SearchFilters : criteria,
+    createdAt: String(payload.createdAt || ""),
+    updatedAt: String(payload.updatedAt || ""),
+  };
+}
+
+/** Legacy boolean API retained for any older client-side callers. */
 export async function saveSearchFilter(name: string, filters: SearchFilters): Promise<boolean> {
   try {
-    const response = await fetch(getApiUrl("/api/search/filters"), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ name, filters }),
-    });
-
-    return response.ok;
-  } catch (error) {
-    console.error("Failed to save search filter:", error);
+    await createSavedSearchFilter(name, filters);
+    return true;
+  } catch {
     return false;
   }
 }
 
-// Get saved search filters
-export async function getSavedSearchFilters(): Promise<SearchFilters[]> {
-  try {
-    const response = await fetch(getApiUrl("/api/search/filters"), {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
+export async function getSavedSearchFilters(): Promise<SavedSearchFilter[]> {
+  const response = await apiFetch("/api/search/filters", {}, 2);
+  const payload = await response.json().catch(() => ({})) as { filters?: unknown; error?: string };
+  if (!response.ok) throw new SearchRequestError(payload.error || "Saved searches could not be loaded.", response.status);
+  if (!Array.isArray(payload.filters)) return [];
+  return payload.filters.flatMap((raw): SavedSearchFilter[] => {
+    if (!raw || typeof raw !== "object") return [];
+    const item = raw as Partial<SavedSearchFilter>;
+    if (typeof item.id !== "string" || typeof item.name !== "string" || !item.filters || typeof item.filters !== "object") return [];
+    return [{
+      id: item.id,
+      name: item.name,
+      filters: item.filters,
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
+      updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : "",
+    }];
+  });
+}
 
-    if (!response.ok) return [];
-    const data = await response.json();
-    return data.filters || [];
-  } catch (error) {
-    console.error("Failed to get saved filters:", error);
-    return [];
+export async function deleteSavedSearchFilter(name: string): Promise<void> {
+  const response = await apiFetch(`/api/search/filters/${encodeURIComponent(name)}`, { method: "DELETE" });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({})) as { error?: string };
+    throw new SearchRequestError(payload.error || "Saved search could not be deleted.", response.status);
   }
 }
 
-// Advanced search with voice input support
-export async function voiceEnhancedSearch(
-  voiceCommand: string,
-  currentFilters: SearchFilters
-): Promise<SearchFilters> {
-  // This would integrate with speech-to-text APIs
-  // For now, a simple parsing implementation
-  const newFilters = { ...currentFilters };
-  
-  const locationMatch = voiceCommand.match(/in (\w+(?:\s\w+)*)/i);
-  if (locationMatch) {
-    newFilters.location = locationMatch[1];
-  }
-  
-  const ageMatch = voiceCommand.match(/(?:age|years old)\s*(?:\d+)\s*(?:to|-)(\d+)/i);
+/** Turn a short voice transcript into explicit filters without calling a third-party service. */
+export async function voiceEnhancedSearch(voiceCommand: string, currentFilters: SearchFilters): Promise<SearchFilters> {
+  const next = { ...currentFilters };
+  const locationMatch = voiceCommand.match(/\bin\s+([\p{L}][\p{L}\s'-]{1,50})/iu);
+  if (locationMatch) next.location = locationMatch[1].trim();
+  const ageMatch = voiceCommand.match(/\b(?:age(?:d)?\s*)?(\d{2})\s*(?:to|through|[-–])\s*(\d{2})\b/i);
   if (ageMatch) {
-    newFilters.ageMax = parseInt(ageMatch[1], 10);
+    next.ageMin = Math.max(18, Math.min(100, Number(ageMatch[1])));
+    next.ageMax = Math.max(next.ageMin, Math.min(100, Number(ageMatch[2])));
   }
-  
-  const interestMatch = voiceCommand.match(/(?:interested in|like|love)\s+(\w+)/i);
-  if (interestMatch) {
-    newFilters.interests = [interestMatch[1]];
-  }
-  
-  return newFilters;
+  const distanceMatch = voiceCommand.match(/\b(?:within|under|less than)\s+(\d{1,5})\s*(?:km|kilometers?)\b/i);
+  if (distanceMatch) next.distance = Math.max(1, Math.min(20_000, Number(distanceMatch[1])));
+  const interestMatch = voiceCommand.match(/\b(?:interested in|like|love)\s+([\p{L}][\p{L}\s'-]{1,50})/iu);
+  if (interestMatch) next.interests = [interestMatch[1].trim()];
+  if (/\bverified\b/i.test(voiceCommand)) next.verified = true;
+  return next;
 }
 
 const advancedSearchApi = {
   advancedSearch,
+  searchProfiles,
   getSearchSuggestions,
   saveSearchFilter,
+  createSavedSearchFilter,
+  deleteSavedSearchFilter,
   getSavedSearchFilters,
   voiceEnhancedSearch,
 };

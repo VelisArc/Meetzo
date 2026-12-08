@@ -24,7 +24,7 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const PROJECTS = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const LIST = process.argv.includes("--list");
-const TARGETS = (PROJECTS.length ? PROJECTS : ["meetzo-web", "meetzo-mobile"]).map((p) => path.join(ROOT, p, "src"));
+const TARGETS = (PROJECTS.length ? PROJECTS : ["meetzo-web"]).map((p) => path.join(ROOT, p, "src"));
 
 const USER_PROPS = ["placeholder", "aria-label", "title", "alt", "label", "confirmLabel", "emptyText", "hint"];
 const STOP_WORDS = new Set(["ok", "yes", "no", "id", "api", "url", "uid", "pdf", "otp", "gps", "wifi", "png", "jpg", "svg", "the"]);

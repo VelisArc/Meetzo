@@ -14,14 +14,13 @@ next-env.d.ts
 **/.wrangler/
 
 
-# Mobile Build Artifacts
+# Android Build Artifacts
 *.apk
 *.aab
-meetzo-mobile/android/app/build/
-meetzo-mobile/android/build/
-meetzo-mobile/android/.gradle/
-meetzo-mobile/ios/App/App/build/
-meetzo-mobile/ios/DerivedData/
+meetzo-kotlin-android/app/build/
+meetzo-kotlin-android/build/
+meetzo-kotlin-android/.gradle/
+meetzo-kotlin-android/.kotlin/
 *.jks
 *.keystore
 *.pem
@@ -35,8 +34,18 @@ keep-users.txt
 # Static export output: ~600 generated HTML files per app, rebuilt by every
 # build and deployed from the pipeline. Never a source file.
 meetzo-web/out/
-meetzo-mobile/out/
 
-# Audit scratch database
+# Audit scratch databases (tools/ecosystem-harness & friends spin up
+# .tmp-audit-<port>.db per run; disposable test data, never source) and the
+# scratch directory used for ad-hoc typecheck captures.
 .tmp-audit.db
 .tmp-audit.db-journal
+.tmp-audit-*.db
+.tmp-audit-*.db-journal
+.tmp-audit-*.db-wal
+.tmp-audit-*.db-shm
+.tmp-*.db
+.tmp-*.db-journal
+.tmp-*.db-wal
+.tmp-*.db-shm
+tmp/

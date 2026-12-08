@@ -6,7 +6,6 @@ const path = require("path");
 
 const PROJECTS = [
   { project: "meetzo-web", messages: "meetzo-web/messages", source: "meetzo-web/src" },
-  { project: "meetzo-mobile", messages: "meetzo-mobile/messages", source: "meetzo-mobile/src" },
 ];
 
 function flatten(obj, prefix = "", out = new Set()) {
@@ -37,6 +36,12 @@ function walkSource(dir, files = []) {
 // resolved, and skipping those hides real gaps (the previous version of this
 // tool only looked at dotted keys, so a section heading like
 // `t("subNotifications")` never got checked at all).
+//
+// Components in one file often declare several `t`s with different namespaces
+// (one per sub-component). Attributing every call to the LAST declaration in
+// the file reported keys like `coach.chat.actions` that no one ever asked
+// for. Instead each call is attributed to the nearest declaration that
+// precedes it, falling back to the last declaration in the file.
 function collectUsedKeys(files) {
   const used = new Set();
   const unresolved = new Set();
@@ -44,21 +49,33 @@ function collectUsedKeys(files) {
   for (const file of files) {
     const source = fs.readFileSync(file, "utf8");
 
-    const helpers = new Map();
-    const decl = /\b(?:const|let)\s+([a-zA-Z_$][\w$]*)\s*=\s*(?:await\s+)?(?:use|get|create}*)?Translations\s*\(\s*(?:"|'|`)([^"'`]+)(?:"|'|`)/g;
+    const declarations = [];
     const declare = /\b(?:const|let)\s+(?:\{[^}]*\bt\s*\}|[a-zA-Z_$][\w$]*)\s*=\s*(?:await\s+)?(?:use|get)Translations\s*\(\s*(?:"|'|`)([^"'`]+)(?:"|'|`)/g;
     for (const m of source.matchAll(declare)) {
-      const name = m[0].replace(/^.*?=\s*(?:await\s+)?(?:use|get)Translations/, "").trim();
       const match = m[0].match(/\b(?:const|let)\s+(?:\{[^}]*\bt\s*\}|([a-zA-Z_$][\w$]*))/);
       const helper = match && match[1] ? match[1] : "t";
-      helpers.set(helper, m[1]);
+      declarations.push({ index: m.index, helper, namespace: m[1] });
     }
-    void decl;
 
     // Namespace passed as an object: getTranslations({ locale, namespace: "x" })
     for (const m of source.matchAll(/(?:use|get)Translations\s*\(\s*\{[^}]*namespace:\s*(?:"|'|`)([^"'`]+)(?:"|'|`)/g)) {
-      helpers.set("t", m[1]);
+      declarations.push({ index: m.index, helper: "t", namespace: m[1] });
     }
+    declarations.sort((a, b) => a.index - b.index);
+
+    const namespaceAt = (index, helper) => {
+      let best = null;
+      for (const d of declarations) {
+        if (d.helper !== helper) continue;
+        if (d.index <= index) best = d.namespace;
+        else break;
+      }
+      if (!best) {
+        const same = declarations.filter((d) => d.helper === helper);
+        if (same.length) best = same[same.length - 1].namespace;
+      }
+      return best;
+    };
 
     const calls = /\b([a-zA-Z_$][\w$]*)\s*\(\s*(?:"|'|`)([a-zA-Z][a-zA-Z0-9_.]*)\1/g;
     for (const m of source.matchAll(/\b([a-zA-Z_$][\w$]*)\s*\(\s*(["'`])([a-zA-Z][a-zA-Z0-9_.]*)\2/g)) {
@@ -68,7 +85,7 @@ function collectUsedKeys(files) {
         continue;
       }
       const key = m[3].replace(/\.(raw|rich|markup|html|elements)$/, "");
-      const namespace = helpers.get(helper);
+      const namespace = namespaceAt(m.index, helper);
       if (!namespace) {
         if (/^(t|tx|tm|tCommon)$/.test(helper)) unresolved.add(key);
         continue;

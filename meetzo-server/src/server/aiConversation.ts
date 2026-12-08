@@ -7,9 +7,9 @@
 
 import { Hono } from "hono";
 import crypto from "node:crypto";
-import { config } from "../config.js";
 import { getDB, checkRateLimit, type AppVariables } from "./env.js";
 import { nowIso } from "../shared/common.js";
+import { generateAIText, getConfiguredAIModel } from "./aiProvider.js";
 
 interface ConversationContext {
   matchId: string;
@@ -49,64 +49,9 @@ interface ConversationTemplate {
   contexts: string[];
 }
 
-function envNumber(name: string, fallback: number, min: number, max: number): number {
-  const value = Number(process.env[name]);
-  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
-}
-
-// NVIDIA's hosted NIM endpoint is OpenAI chat-completions compatible. Keep the
-// secret server-side; without it, the conversation UI still has safe templates.
-const AI_CONFIG = {
-  provider: (process.env.AI_PROVIDER || "nvidia").trim().toLowerCase(),
-  baseUrl: (process.env.AI_BASE_URL || "https://integrate.api.nvidia.com/v1").replace(/\/+$/, ""),
-  model: process.env.AI_MODEL || "nvidia/nemotron-3.5-bolt-e4b",
-  temperature: envNumber("AI_TEMPERATURE", 0.4, 0, 2),
-  maxTokens: Math.round(envNumber("AI_MAX_TOKENS", 256, 32, 2048)),
-  topP: envNumber("AI_TOP_P", 0.95, 0.01, 1),
-};
-
 type ChatMessage = { role: "system" | "user"; content: string };
 
-async function requestNvidiaChat(messages: ChatMessage[], maxTokens = AI_CONFIG.maxTokens): Promise<string | null> {
-  const apiKey = process.env.NVIDIA_API_KEY?.trim();
-  if (AI_CONFIG.provider !== "nvidia" || !apiKey) return null;
-
-  try {
-    const response = await fetch(`${AI_CONFIG.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        model: AI_CONFIG.model,
-        messages,
-        temperature: AI_CONFIG.temperature,
-        top_p: AI_CONFIG.topP,
-        max_tokens: Math.min(AI_CONFIG.maxTokens, maxTokens),
-        stream: false,
-        chat_template_kwargs: { enable_thinking: false },
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
-
-    if (!response.ok) {
-      // Keep provider error bodies and credentials out of server logs.
-      console.warn(`[ai] NVIDIA chat request returned HTTP ${response.status}`);
-      return null;
-    }
-
-    const payload = await response.json() as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
-    const content = payload.choices?.[0]?.message?.content;
-    return typeof content === "string" && content.trim() ? content.trim() : null;
-  } catch {
-    console.warn("[ai] NVIDIA chat request failed; using local conversation templates");
-    return null;
-  }
-}
+const requestNvidiaChat = (messages: ChatMessage[], maxTokens?: number) => generateAIText(messages, maxTokens);
 
 function safeInterestList(interests: string[]): string[] {
   return interests
@@ -593,7 +538,7 @@ export function registerAIConversationRoutes(app: Hono<{ Variables: AppVariables
         starter.text,
         starter.type,
         JSON.stringify({ sharedInterests, recipientInterests, language: detectedLang.code, historyCount: historyTurns.length }),
-        result.usedModel ? AI_CONFIG.model : "meetzo-template-fallback",
+        result.usedModel ? getConfiguredAIModel() : "meetzo-template-fallback",
         starter.confidence,
         createdAt,
       )));

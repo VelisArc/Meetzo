@@ -1,8 +1,9 @@
-import crypto from "node:crypto";
-import fs from "node:fs";
-import fsp from "node:fs/promises";
-import path from "node:path";
+import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as fsp from "node:fs/promises";
+import * as path from "node:path";
 import { Readable } from "node:stream";
+import type { R2BucketAdapter } from "../server/env.js";
 
 const MIME_BY_EXT: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -69,7 +70,7 @@ async function toBuffer(value: unknown): Promise<Buffer> {
   throw new Error("unsupported R2 body");
 }
 
-export class R2BucketAdapter implements R2Bucket {
+export class R2BucketAdapterImpl implements R2BucketAdapter {
   private readonly root: string;
   private readonly metaRoot: string;
 
@@ -243,5 +244,5 @@ export class R2BucketAdapter implements R2Bucket {
 }
 
 export function createR2Bucket(rootDir: string): R2BucketAdapter {
-  return new R2BucketAdapter(rootDir);
+  return new R2BucketAdapterImpl(rootDir);
 }

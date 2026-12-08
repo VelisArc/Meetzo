@@ -32,12 +32,9 @@ const RAW_NAVIGATION_ALLOWED = new Map([
   ["meetzo-web/src/app/page.tsx", "root redirect shim, rendered outside [locale] — it writes the explicit '/en/welcome'"],
   ["meetzo-web/src/app/not-found.tsx", "global not-found lives outside the locale layout, so it links with a hard-coded locale"],
   ["meetzo-web/src/app/[locale]/welcome/page.tsx", "language switcher must target ANOTHER locale, which the i18n Link would re-prefix"],
-  ["meetzo-mobile/src/app/page.tsx", "root redirect shim, rendered outside [locale]"],
-  ["meetzo-mobile/src/app/not-found.tsx", "global not-found lives outside the locale layout, so it links with a hard-coded locale"],
-  ["meetzo-mobile/src/app/[locale]/welcome/page.tsx", "language switcher must target ANOTHER locale, which the i18n Link would re-prefix"],
 ]);
 
-const files = [...walk("meetzo-web/src"), ...walk("meetzo-mobile/src")];
+const files = walk("meetzo-web/src");
 
 let issues = 0;
 

@@ -11,21 +11,27 @@ import { apiFetch } from "@/lib/database";
 import { notifyNotificationsChanged } from "@/lib/notificationEvents";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Accessibility, ArrowRight, Bell, CalendarDays, CheckCheck, CheckCircle2, ChevronRight, Cookie,
-  CreditCard, Crown, Download, FileText, Flag, Globe, Heart, HelpCircle,
-  Loader2, LogOut, MessageCircle, Receipt, RefreshCw, RotateCcw, Settings, ShieldCheck,
-  Sparkles, Trophy, UserRound, X, Send, Webhook,
+  Accessibility, ArrowRight, Bell, Brain, CalendarDays, CheckCheck, CheckCircle2, ChevronRight, Cookie,
+  CreditCard, Crown, Download, FileText, Flag, Globe, Heart, HeartHandshake, HelpCircle,
+  Loader2, LogOut, Mail, MessageCircle, NotebookPen, Receipt, RefreshCw, RotateCcw, Settings, ShieldCheck,
+  Search, Sparkles, Trophy, UserRound, X, Send, Webhook, Zap as _Zap, ShoppingBag as _ShoppingBag, Sparkle as _Sparkle, UserPlus as _UserPlus, Users,
   type LucideIcon,
 } from "lucide-react";
 
 type FeaturePath =
+  | "/search"
   | "/premium"
   | "/purchases"
   | "/profile"
   | "/gamification"
   | "/couple"
+  | "/capsules"
+  | "/group-chats"
+  | "/debrief"
   | "/dates"
   | "/profile/coach"
+  | "/profile/optimizer"
+  | "/questions"
   | "/accessibility"
   | "/notifications"
   | "/events"
@@ -39,7 +45,17 @@ type FeaturePath =
   | "/privacy"
   | "/cookies"
   | "/refund"
-  | "/data-deletion";
+  | "/data-deletion"
+  | "/settings"
+  | "/social-proof"
+  | "/wellness"
+  | "/marketplace"
+  | "/virtual-events"
+  | "/communities"
+  | "/loyalty"
+  | "/wallet"
+  | "/calls"
+  | "/api-gateway";
 
 type MenuEntry = {
   label: string;
@@ -105,6 +121,8 @@ export default function AppFeaturesDrawer({
   const tnc = useTranslations("notificationsCenter");
   const tm = useTranslations("meetupConcierge");
   const tpc = useTranslations("profileCoach");
+  const tq = useTranslations("questions");
+  const tsh = useTranslations("settingsHub");
   const te = useTranslations("eventsHub");
   const tw = useTranslations("webhookConsole");
   const ts = useTranslations("supportCenter");
@@ -256,15 +274,22 @@ export default function AppFeaturesDrawer({
   const membershipItems: MenuEntry[] = [
     { href: "/premium", icon: Crown, label: tn("premium"), description: t("premiumUpgradeDesc") },
     { href: "/purchases", icon: Receipt, label: t("myPurchases"), description: t("myPurchasesDesc") },
+    { href: "/settings", icon: Settings, label: tsh("title"), description: tsh("subtitle") },
   ];
 
   const featureItems: MenuEntry[] = [
+    { href: "/search", icon: Search, label: tc("search") },
     { href: "/profile", icon: UserRound, label: t("editProfile") },
     { href: "/profile", icon: CheckCircle2, label: t("verification"), active: false },
     { href: "/gamification", icon: Trophy, label: t("rewardsHub") },
     { href: "/couple", icon: Heart, label: t("coupleSpace"), description: t("coupleSpaceDesc") },
+    { href: "/capsules", icon: Mail, label: "Time Capsules", description: "Seal a letter or photo for a match, or your future self, and let it open later." },
+    { href: "/group-chats", icon: Users, label: "Group Chats", description: "Private circles, interest groups and community rooms with roles, invites, polls and group calls." },
+    { href: "/debrief", icon: NotebookPen, label: "Date Debriefs", description: "Reflect privately after every date, spot your patterns, and compare notes with a match when you both opt in." },
     { href: "/dates", icon: CalendarDays, label: tm("title"), description: tm("intro") },
     { href: "/profile/coach", icon: Sparkles, label: tpc("title"), description: tpc("intro") },
+    { href: "/profile/optimizer", icon: Brain, label: tc("profileOptimizer"), description: tc("profileOptimizerDesc") },
+  { href: "/questions", icon: HeartHandshake, label: tq("title"), description: tq("intro") },
     { href: "/accessibility", icon: Accessibility, label: ta("title"), description: ta("intro") },
     { href: "/events", icon: CalendarDays, label: te("title"), description: te("intro") },
     { href: "/integrations", icon: Webhook, label: tw("title"), description: tw("intro") },

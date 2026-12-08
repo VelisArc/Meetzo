@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useFiltersStore, countActiveFilters } from "@/lib/filters";
 import { useAppStore } from "@/lib/store";
-import { Flame, Activity, Camera, MessageCircle, User, Crown, SlidersHorizontal, Star, Eye, Zap, Menu } from "lucide-react";
+import { Flame, Activity, Camera, MessageCircle, User, Crown, SlidersHorizontal, Star, Eye, Zap, Menu, Brain, CalendarDays, Sparkles as _Sparkles, ShoppingCart as _ShoppingCart, Shield as _Shield, Users as _Users } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import SettingsSheet from "@/components/SettingsSheet";
 import AppFeaturesDrawer from "@/components/AppFeaturesDrawer";
@@ -19,6 +19,8 @@ const navItems = [
   { href: "/activity" as const, icon: Activity, labelKey: "activity" },
   { href: "/moments" as const, icon: Camera, labelKey: "moments" },
   { href: "/chat" as const, icon: MessageCircle, labelKey: "chat" },
+  { href: "/coach" as const, icon: Brain, labelKey: "coach" },
+  { href: "/capsules" as const, icon: CalendarDays, labelKey: "capsules" },
   { href: "/profile" as const, icon: User, labelKey: "profile" },
 ];
 

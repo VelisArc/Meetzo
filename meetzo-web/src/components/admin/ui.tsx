@@ -301,14 +301,20 @@ export function Chip({
   tone = "neutral", variant, size = "md", label, children, dot = false, title,
 }: {
   tone?: Tone;
-  variant?: "outline" | "success" | "warning" | "danger" | "error";
+  variant?: "outline" | "success" | "warning" | "danger" | "error" | "neutral" | "info" | "ok" | "gold";
   size?: "sm" | "md";
   label?: ReactNode;
   children?: ReactNode;
   dot?: boolean;
   title?: string;
 }) {
-  const resolvedTone: Tone = variant === "success" ? "ok" : variant === "warning" ? "warn" : variant === "danger" || variant === "error" ? "danger" : variant === "outline" ? "neutral" : tone;
+  const resolvedTone: Tone =
+    variant === "success" || variant === "ok" ? "ok"
+    : variant === "warning" || variant === "gold" ? "warn"
+    : variant === "danger" || variant === "error" ? "danger"
+    : variant === "info" ? "info"
+    : variant === "outline" || variant === "neutral" ? "neutral"
+    : tone;
   const content = label ?? children;
   return (
     <span title={title} className={`admin-chip inline-flex items-center gap-1 border ${size === "sm" ? "px-1.5 py-[2px] text-[9px]" : "px-2 py-[3px] text-[10px]"} font-mono font-medium tracking-[0.04em] ${TONE_CLASS[resolvedTone]}`}>

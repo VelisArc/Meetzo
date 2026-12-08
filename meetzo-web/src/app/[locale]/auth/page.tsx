@@ -28,7 +28,7 @@ export default function AuthPage() {
   // namespace — the claim a visitor sees before signing in has to be the claim
   // they were given on /welcome, not a second copy that can drift from it.
   const tw = useTranslations("welcome");
-  const { verifyEmailOTP, signInWithPassword, resetPasswordWithOtp, signInWithGoogle, resetPassword } = useAuth();
+  const { verifyEmailOTP, signInWithPassword, verifyTwoFactorLogin, resetPasswordWithOtp, signInWithGoogle, resetPassword } = useAuth();
   const searchParams = useSearchParams();
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
@@ -63,6 +63,11 @@ export default function AuthPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  // TOTP step: set when the server answers the password check with a 2FA
+  // challenge instead of a session. The challenge is single-use and expires
+  // after a few minutes, so closing this screen simply restarts the flow.
+  const [twoFactor, setTwoFactor] = useState<{ challenge: string; expiresInSeconds: number } | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
   const [otpLoginMode, setOtpLoginMode] = useState(false);
   const [resetStep, setResetStep] = useState<"email" | "code">("email");
   const [resetCode, setResetCode] = useState<string[]>(["", "", "", "", "", ""]);
@@ -181,7 +186,13 @@ export default function AuthPage() {
       }
       setLoading(true);
       try {
-        await signInWithPassword(cleanEmail, loginPassword);
+        const result = await signInWithPassword(cleanEmail, loginPassword);
+        if (result.status === "twoFactorRequired") {
+          setTwoFactor({ challenge: result.challenge, expiresInSeconds: result.expiresInSeconds });
+          setTwoFactorCode("");
+          setError("");
+          return;
+        }
         goAfterAuth();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Invalid email or password.");
@@ -346,6 +357,28 @@ export default function AuthPage() {
   };
   const handleOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => pasteOtp(setOtpCode, otpInputsRef, e);
   const handleResetOtpPaste = (e: React.ClipboardEvent<HTMLInputElement>) => pasteOtp(setResetCode, resetOtpRefs, e);
+
+  const handleTwoFactorSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!twoFactor) return;
+    const code = twoFactorCode.trim();
+    if (!code) {
+      setError("Enter the 6-digit code from your authenticator app.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      await verifyTwoFactorLogin(twoFactor.challenge, code);
+      setTwoFactor(null);
+      setTwoFactorCode("");
+      goAfterAuth();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Invalid authentication code.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleGoogle = async () => {
     setError("");
@@ -1005,6 +1038,58 @@ export default function AuthPage() {
                   </form>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* Two-factor step (shown after the password is accepted for 2FA accounts) */}
+          {twoFactor && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Two-factor authentication">
+              <form onSubmit={handleTwoFactorSubmit} className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-6" noValidate>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                    <Shield size={20} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-gray-900">Two-factor authentication</h3>
+                    <p className="text-[11px] text-gray-500">This account is protected with an authenticator app.</p>
+                  </div>
+                </div>
+                {error && (
+                  <div className="mb-3 p-2 text-xs bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-start gap-2" role="alert">
+                    <X size={12} className="shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                <label htmlFor="2fa-code" className="mb-1 block text-xs font-semibold text-gray-700">
+                  Authentication or backup code
+                </label>
+                <input
+                  id="2fa-code"
+                  type="text"
+                  inputMode="text"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  value={twoFactorCode}
+                  onChange={(e) => setTwoFactorCode(e.target.value)}
+                  placeholder="123456 or XXXXX-XXXXX"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-lg font-semibold tracking-widest outline-none focus:ring-2 focus:ring-rose-600"
+                  disabled={loading}
+                />
+                <button
+                  type="submit"
+                  disabled={loading || !twoFactorCode.trim()}
+                  className="mt-4 w-full py-3 text-sm font-semibold text-white bg-rose-700 hover:bg-rose-800 disabled:bg-gray-200 disabled:text-gray-500 rounded-xl transition-all"
+                >
+                  {loading ? <Loader2 size={16} className="mx-auto animate-spin" /> : "Verify & sign in"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setTwoFactor(null); setTwoFactorCode(""); setError(""); }}
+                  className="mt-2 w-full py-2 text-xs text-gray-500 hover:text-gray-800"
+                >
+                  Cancel and use another method
+                </button>
+              </form>
             </div>
           )}
 

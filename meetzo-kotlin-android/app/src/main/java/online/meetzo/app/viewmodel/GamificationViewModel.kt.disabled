@@ -1,0 +1,142 @@
+package online.meetzo.app.viewmodel
+
+import online.meetzo.app.networking.apis.*
+
+import androidx.compose.runtime.*
+import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import online.meetzo.app.networking.apis.AdvancedGamificationApiService
+import online.meetzo.app.networking.apis.AdvancedGamificationApiService.*
+import javax.inject.Inject
+
+@HiltViewModel
+class GamificationViewModel @Inject constructor(
+    private val apiService: AdvancedGamificationApiService
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(UiState())
+    val uiState: StateFlow<UiState> = _uiState
+
+    data class UiState(
+        val level: UserLevel? = null,
+        val currency: Currency = Currency(0, 0, 0),
+        val streaks: List<Streak> = emptyList(),
+        val quests: List<UserQuest> = emptyList(),
+        val achievements: AchievementsData = AchievementsData(emptyList(), emptyList()),
+        val leaderboards: List<LeaderboardInfo> = emptyList(),
+        val selectedLeaderboard: String? = null,
+        val leaderboardData: LeaderboardResponse? = null,
+        val isLoading: Boolean = false,
+        val activeTab: GamificationTab = GamificationTab.OVERVIEW,
+        val showingQuestDetail: Boolean = false,
+        val selectedQuest: UserQuest? = null
+    )
+
+    enum class GamificationTab { OVERVIEW, QUESTS, ACHIEVEMENTS, LEADERBOARDS }
+
+    fun loadDashboard() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            try {
+                val response = apiService.getDashboard()
+                if (response.isSuccessful) {
+                    val dashboard = response.body()
+                    _uiState.value = _uiState.value.copy(
+                        level = dashboard?.level,
+                        currency = dashboard?.currency ?: Currency(0, 0, 0),
+                        streaks = dashboard?.streaks ?: emptyList(),
+                        quests = dashboard?.quests ?: emptyList(),
+                        achievements = dashboard?.achievements ?: AchievementsData(emptyList(), emptyList()),
+                        leaderboards = dashboard?.leaderboards ?: emptyList(),
+                        isLoading = false
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(isLoading = false)
+            }
+        }
+    }
+
+    fun setActiveTab(tab: GamificationTab) {
+        _uiState.value = _uiState.value.copy(activeTab = tab)
+    }
+
+    fun claimDailyBonus() {
+        viewModelScope.launch {
+            try {
+                val response = apiService.claimDailyBonus()
+                if (response.isSuccessful) {
+                    loadDashboard()
+                }
+            } catch (e: Exception) {
+                // Handle error
+            }
+        }
+    }
+
+    fun updateStreak(type: String) {
+        viewModelScope.launch {
+            try {
+                val response = apiService.updateStreak(type)
+                if (response.isSuccessful) {
+                    loadDashboard()
+                }
+            } catch (e: Exception) {
+                // Handle error
+            }
+        }
+    }
+
+    fun claimQuestRewards(questId: String) {
+        viewModelScope.launch {
+            try {
+                val response = apiService.claimQuestRewards(questId)
+                if (response.isSuccessful) {
+                    loadDashboard()
+                }
+            } catch (e: Exception) {
+                // Handle error
+            }
+        }
+    }
+
+    fun loadLeaderboard(key: String) {
+        viewModelScope.launch {
+            try {
+                val response = apiService.getLeaderboard(key)
+                if (response.isSuccessful) {
+                    _uiState.value = _uiState.value.copy(
+                        selectedLeaderboard = key,
+                        leaderboardData = response.body()
+                    )
+                }
+            } catch (e: Exception) {
+                // Handle error
+            }
+        }
+    }
+
+    var showingQuestDetail by mutableStateOf(false)
+        private set
+
+    fun showQuestDetail(quest: UserQuest) {
+        _uiState.value = _uiState.value.copy(
+            selectedQuest = quest,
+            showingQuestDetail = true
+        )
+    }
+
+    fun hideQuestDetail() {
+        _uiState.value = _uiState.value.copy(
+            selectedQuest = null,
+            showingQuestDetail = false
+        )
+    }
+}

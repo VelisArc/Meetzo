@@ -1,425 +1,417 @@
 "use client";
 
+// Performance optimizer — real rows from the performance subsystem.
+//
+// This surface previously rendered hard-coded numbers that looked like a
+// dashboard and told an operator nothing about the API. It now reads the
+// cache, slow-query, job, budget, capacity and index endpoints the API has
+// served since the scaling work, and shows an honest empty state when a
+// subsystem has not recorded anything yet.
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  
-  AlertCircle,
-  X as XIcon,
-  CheckCircle,
-  Lightbulb,
-  Rocket,
-  TrendingUp,
-  Activity as ActivityIcon,
+  AlertTriangle,
+  Database,
   Gauge,
-  Bug,
-  Cpu,
+  HardDrive,
+  Layers,
+  ListChecks,
+  RefreshCw,
+  Server,
   Timer,
-  RefreshCw as RefreshCwIcon,
 } from "lucide-react";
+import { useAdmin } from "@/components/admin/AdminProvider";
 import { useAdminRefreshSignal } from "@/components/admin/AdminShell";
 import {
-  Badge,
   Btn,
-  Chip,
+  DataTable,
+  EmptyState,
+  LoadingBlock as _LoadingBlock,
+  Notice,
   Panel,
-  StatTile,
+  Progress,
   SkeletonPage,
+  StatTile,
+  Tabs,
+  fmtBytes,
+  fmtDateTime,
+  fmtNum,
+  relTime,
 } from "@/components/admin/ui";
+import {
+  getAdminBudgetViolations,
+  getAdminCacheStats,
+  getAdminCapacityMetrics,
+  getAdminConnectionPool,
+  getAdminIndexUsage,
+  getAdminJobQueues,
+  getAdminMaterializedViews,
+  getAdminPerformanceBudgets,
+  getAdminQueryStats,
+  getAdminSlowQueries,
+  getAdminWorkers,
+  refreshAdminMaterializedView,
+} from "@/lib/adminApi";
 
-// Performance Optimizer Service - NEW MODULE
-// Automated system monitoring and optimization recommendations
-
-interface SystemMetric {
-  name: string;
-  current: number;
-  target: number;
-  unit: string;
-  health: "good" | "warning" | "critical";
-  recommendation: string;
-}
-
-interface OptimizationSuggestion {
+type SlowQuery = {
   id: string;
-  category: string;
-  title: string;
-  description: string;
-  impact: "high" | "medium" | "low";
-  effort: "easy" | "medium" | "hard";
-  implemented: boolean;
-  createdAt: string;
-}
+  query_hash?: string;
+  query_text?: string;
+  avg_duration_ms?: number;
+  max_duration_ms?: number;
+  execution_count?: number;
+  last_executed_at?: string | null;
+  tableNames?: unknown;
+};
 
-interface ResourceUsage {
-  cpu: number;
-  memory: number;
-  disk: number;
-  network: number;
-  timestamp: string;
-}
+type QueueRow = { id: string; name: string; status?: string; priority?: number; retryPolicy?: unknown; pending_jobs?: number };
 
-interface PerformanceAnalytics {
-  systemMetrics: SystemMetric[];
-  suggestions: OptimizationSuggestion[];
-  resourceUsage: ResourceUsage[];
-  uptime: number;
-  errors: number;
-}
+type WorkerRow = { id: string; name: string; status: string; last_heartbeat_at?: string | null; queues?: unknown };
 
-function ResourceUsageChart({ usage }: { usage: ResourceUsage[] }) {
-  const maxVal = Math.max(...usage.map(u => Math.max(u.cpu, u.memory, u.disk, u.network)));
-  
-  return (
-    <div className="h-48 bg-gray-50 rounded-lg p-4">
-      <div className="h-full flex items-end justify-center gap-4">
-        {usage.slice(-6).map((u, i) => (
-          <div key={i} className="flex flex-col items-center gap-1">
-            <div className="flex-1 w-8 bg-blue-200 rounded-t" style={{ height: `${(u.cpu / maxVal) * 100}%` }}></div>
-            <div className="text-xs text-gray-500">{u.timestamp.slice(11, 16)}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+type BudgetRow = { id: string; name: string; resource_type?: string; threshold_value?: number; severity?: string; is_active?: number };
+
+type ViolationRow = {
+  id: string;
+  budget_id?: string;
+  resource_identifier?: string;
+  observed_value?: number;
+  threshold_value?: number;
+  severity?: string;
+  created_at?: string;
+};
+
+type CapacityRow = {
+  id: string;
+  resource_type: string;
+  resource_identifier?: string;
+  utilization_percent?: number;
+  recorded_at?: string;
+};
+
+type PoolRow = { id: string; pool_name: string; active_connections?: number; idle_connections?: number; waiting_requests?: number; recorded_at?: string };
+
+type ViewRow = { name: string; status?: string; last_refreshed_at?: string | null; refresh_interval_minutes?: number; dependsOnViews?: unknown };
+
+const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : Number(value) || 0);
 
 export default function PerformanceOptimizerPage() {
-  const [data, setData] = useState<PerformanceAnalytics | null>(null);
+  const { toast } = useAdmin();
+  const [tab, setTab] = useState<"overview" | "queries" | "jobs" | "budgets" | "capacity">("overview");
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"overview" | "metrics" | "suggestions">("overview");
+  const [error, setError] = useState("");
+  const [refreshingView, setRefreshingView] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const [cache, setCache] = useState<{ totalEntries: number; expiredEntries: number; totalSizeBytes: number } | null>(null);
+  const [queryStats, setQueryStats] = useState<{ stats: Record<string, unknown>; byEndpoint: Array<Record<string, unknown>> }>({ stats: {}, byEndpoint: [] });
+  const [slowQueries, setSlowQueries] = useState<SlowQuery[]>([]);
+  const [queues, setQueues] = useState<QueueRow[]>([]);
+  const [workers, setWorkers] = useState<WorkerRow[]>([]);
+  const [budgets, setBudgets] = useState<BudgetRow[]>([]);
+  const [violations, setViolations] = useState<ViolationRow[]>([]);
+  const [capacity, setCapacity] = useState<CapacityRow[]>([]);
+  const [pools, setPools] = useState<PoolRow[]>([]);
+  const [views, setViews] = useState<ViewRow[]>([]);
+  const [indexes, setIndexes] = useState<Array<Record<string, unknown>>>([]);
+
+  const load = useCallback(async () => {
+    setError("");
     try {
-      // Simulated data for illustration
-      const mockMetrics: SystemMetric[] = [
-        {
-          name: "CPU Usage",
-          current: 45,
-          target: 70,
-          unit: "%",
-          health: "warning",
-          recommendation: "Consider scaling horizontally or optimizing CPU-intensive queries",
-        },
-        {
-          name: "Memory Usage",
-          current: 68,
-          target: 80,
-          unit: "%",
-          health: "good",
-          recommendation: "Monitor for memory leaks, currently healthy",
-        },
-        {
-          name: "Disk I/O",
-          current: 234,
-          target: 500,
-          unit: "MB/s",
-          health: "good",
-          recommendation: "Current I/O performance is adequate",
-        },
-        {
-          name: "Response Time",
-          current: 185,
-          target: 200,
-          unit: "ms",
-          health: "good",
-          recommendation: "API response times are within acceptable limits",
-        },
-        {
-          name: "Error Rate",
-          current: 2.3,
-          target: 1.0,
-          unit: "%",
-          health: "warning",
-          recommendation: "Investigate and reduce error rate below 1%",
-        },
-        {
-          name: "Cache Hit Rate",
-          current: 84,
-          target: 90,
-          unit: "%",
-          health: "warning",
-          recommendation: "Increase cache size or optimize caching strategy",
-        },
-      ];
-
-      const mockSuggestions: OptimizationSuggestion[] = [
-        {
-          id: "opt_001",
-          category: "Database",
-          title: "Add Database Indexes",
-          description: "Add indexes on frequently queried columns in messages and matches tables for faster lookups",
-          impact: "high",
-          effort: "medium",
-          implemented: false,
-          createdAt: "2024-03-15",
-        },
-        {
-          id: "opt_002",
-          category: "Caching",
-          title: "Expand Redis Memory",
-          description: "Increase Redis instance memory to reduce cache miss rate from 16% to under 10%",
-          impact: "medium",
-          effort: "easy",
-          implemented: true,
-          createdAt: "2024-03-10",
-        },
-        {
-          id: "opt_003",
-          category: "API",
-          title: "Implement Response Caching",
-          description: "Add HTTP caching headers to static API responses to reduce compute load",
-          impact: "medium",
-          effort: "easy",
-          implemented: false,
-          createdAt: "2024-03-12",
-        },
-        {
-          id: "opt_004",
-          category: "Storage",
-          title: "Enable Compression",
-          description: "Enable gzip compression for API responses to reduce bandwidth usage by ~30%",
-          impact: "low",
-          effort: "easy",
-          implemented: true,
-          createdAt: "2024-03-08",
-        },
-      ];
-
-      const mockUsage: ResourceUsage[] = Array.from({ length: 24 }, (_, i) => ({
-        cpu: 30 + Math.random() * 40,
-        memory: 50 + Math.random() * 30,
-        disk: 10 + Math.random() * 20,
-        network: 50 + Math.random() * 100,
-        timestamp: new Date(Date.now() - (23 - i) * 3600000).toISOString(),
-      }));
-
-      setData({
-        systemMetrics: mockMetrics,
-        suggestions: mockSuggestions,
-        resourceUsage: mockUsage,
-        uptime: 99.87,
-        errors: 234,
-      });
-    } catch (error) {
-      console.error("Failed to fetch performance data:", error);
+      const results = await Promise.allSettled([
+        getAdminCacheStats(),
+        getAdminQueryStats(),
+        getAdminSlowQueries({ threshold_ms: 200, limit: 25 }),
+        getAdminJobQueues(),
+        getAdminWorkers(),
+        getAdminPerformanceBudgets(),
+        getAdminBudgetViolations(),
+        getAdminCapacityMetrics(),
+        getAdminConnectionPool(),
+        getAdminMaterializedViews(),
+        getAdminIndexUsage(),
+      ]);
+      const settled = <T,>(index: number, fallback: T): T => {
+        const result = results[index];
+        return result.status === "fulfilled" ? (result.value as T) : fallback;
+      };
+      setCache(settled(0, null));
+      setQueryStats(settled(1, { stats: {}, byEndpoint: [] }));
+      setSlowQueries(settled(2, { queries: [] }).queries as SlowQuery[]);
+      setQueues(settled(3, { queues: [] }).queues as QueueRow[]);
+      setWorkers(settled(4, { workers: [] }).workers as WorkerRow[]);
+      setBudgets(settled(5, { budgets: [] }).budgets as BudgetRow[]);
+      setViolations(settled(6, { violations: [] }).violations as ViolationRow[]);
+      setCapacity(settled(7, { metrics: [] }).metrics as CapacityRow[]);
+      setPools(settled(8, { metrics: [] }).metrics as PoolRow[]);
+      setViews(settled(9, { views: [] }).views as ViewRow[]);
+      setIndexes(settled(10, { indexes: [] }).indexes);
+      if (results.every((result) => result.status === "rejected")) {
+        throw new Error("No performance subsystem responded. Check API health and admin scope.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load performance data");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-  useAdminRefreshSignal(fetchData);
+  useEffect(() => { void load(); }, [load]);
+  useAdminRefreshSignal(load);
 
-  const healthStats = useMemo(() => {
-    if (!data) return { good: 0, warning: 0, critical: 0 };
-    const healthCount = { good: 0, warning: 0, critical: 0 } as Record<string, number>;
-    data.systemMetrics.forEach(m => {
-      healthCount[m.health] = (healthCount[m.health] || 0) + 1;
-    });
-    return healthCount;
-  }, [data]);
+  const totals = useMemo(() => {
+    const stats = queryStats.stats || {};
+    return {
+      requests: num(stats.total_requests ?? stats.requests),
+      avgMs: num(stats.avg_duration_ms ?? stats.avg_response_ms),
+      p95Ms: num(stats.p95_duration_ms ?? stats.p95_response_ms),
+      errorRate: num(stats.error_rate),
+      slowCount: slowQueries.length,
+      violationCount: violations.length,
+    };
+  }, [queryStats, slowQueries, violations]);
 
-  if (loading) {
-    return <SkeletonPage />;
+  async function refreshView(name: string) {
+    setRefreshingView(name);
+    try {
+      await refreshAdminMaterializedView(name);
+      toast("View refresh queued", "ok");
+      await load();
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Refresh failed", "danger");
+    } finally {
+      setRefreshingView(null);
+    }
   }
+
+  if (loading) return <SkeletonPage />;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center">
-            <ActivityIcon className="h-6 w-6 mr-2 text-green-500" />
-            Performance Optimizer
-          </h1>
-          <p className="text-gray-500">Automated monitoring and optimization recommendations</p>
-        </div>
+      {error && <Notice tone="danger" title="Performance data unavailable">{error}</Notice>}
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="Cached entries" value={fmtNum(cache?.totalEntries ?? 0)} icon={HardDrive} tone="info"
+          hint={cache ? `${fmtBytes(cache.totalSizeBytes)} in cache` : "cache subsystem idle"} />
+        <StatTile label="Avg response" value={`${Math.round(totals.avgMs)} ms`} icon={Timer} tone="neutral"
+          hint={`p95 ${Math.round(totals.p95Ms)} ms`} />
+        <StatTile label="Slow queries" value={fmtNum(totals.slowCount)} icon={Database} tone={totals.slowCount > 0 ? "warn" : "ok"}
+          hint="over 200 ms threshold" />
+        <StatTile label="Budget violations" value={fmtNum(totals.violationCount)} icon={AlertTriangle} tone={totals.violationCount > 0 ? "danger" : "ok"}
+          hint={budgets.length ? `${budgets.length} active budgets` : "no budgets configured"} />
       </div>
 
-      {/* Tabs */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex gap-4">
-          <button
-            onClick={() => setActiveTab("overview")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "overview"
-                ? "border-green-500 text-green-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <Gauge className="h-4 w-4 mr-2 inline" />
-            Overview
-          </button>
-          <button
-            onClick={() => setActiveTab("metrics")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "metrics"
-                ? "border-green-500 text-green-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <Cpu className="h-4 w-4 mr-2 inline" />
-            Metrics
-          </button>
-          <button
-            onClick={() => setActiveTab("suggestions")}
-            className={`py-2 px-4 text-sm font-medium border-b-2 ${
-              activeTab === "suggestions"
-                ? "border-green-500 text-green-600"
-                : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <Lightbulb className="h-4 w-4 mr-2 inline" />
-            Suggestions
-          </button>
-        </nav>
-      </div>
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "overview", label: "Overview" },
+          { id: "queries", label: "Queries", count: slowQueries.length },
+          { id: "jobs", label: "Jobs & workers", count: queues.length + workers.length },
+          { id: "budgets", label: "Budgets", count: violations.length },
+          { id: "capacity", label: "Capacity" },
+        ]}
+      />
 
-      {/* Content */}
-      {activeTab === "overview" && data && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <StatTile
-              title="Uptime"
-              value={`${data.uptime}%`}
-              icon={Timer}
-            />
-            <StatTile
-              title="Active Alerts"
-              value={healthStats.warning + healthStats.critical}
-              icon={AlertCircle}
-            />
-            <StatTile
-              title="Pending Optimizations"
-              value={data.suggestions.filter(s => !s.implemented).length}
-              icon={RefreshCwIcon}
-            />
-            <StatTile
-              title="Total Errors"
-              value={data.errors.toString()}
-              icon={Bug}
-            />
-          </div>
-
-          <Panel className="p-4">
-            <h3 className="text-lg font-semibold mb-4">System Health Overview</h3>
-            <div className="grid md:grid-cols-3 gap-4">
-              <div className="text-center p-4 bg-green-50 rounded-lg">
-                <CheckCircle className="h-8 w-8 text-green-500 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-green-600">{healthStats.good}</p>
-                <p className="text-xs text-gray-500">Healthy</p>
-              </div>
-              <div className="text-center p-4 bg-yellow-50 rounded-lg">
-                <AlertCircle className="h-8 w-8 text-yellow-500 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-yellow-600">{healthStats.warning}</p>
-                <p className="text-xs text-gray-500">Warning</p>
-              </div>
-              <div className="text-center p-4 bg-red-50 rounded-lg">
-                <XIcon className="h-8 w-8 text-red-500 mx-auto mb-2" />
-                <p className="text-2xl font-bold text-red-600">{healthStats.critical}</p>
-                <p className="text-xs text-gray-500">Critical</p>
-              </div>
-            </div>
+      {tab === "overview" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="Request profile" icon={Gauge} hint={totals.requests ? `${fmtNum(totals.requests)} recorded requests` : "no requests recorded yet"}>
+            {queryStats.byEndpoint.length === 0 ? (
+              <EmptyState icon={<Gauge size={18} />} label="No endpoint timings recorded" hint="The API records timings as traffic flows through the observability middleware." />
+            ) : (
+              <DataTable
+                rows={queryStats.byEndpoint.slice(0, 12)}
+                rowKey={(row) => String(row.endpoint ?? row.id ?? Math.random())}
+                columns={[
+                  { key: "endpoint", label: "Endpoint", render: (row) => <span className="font-mono text-[11px]">{String(row.endpoint ?? "—")}</span> },
+                  { key: "count", label: "Requests", align: "right", render: (row) => fmtNum(num(row.request_count ?? row.count)) },
+                  { key: "avg", label: "Avg ms", align: "right", render: (row) => Math.round(num(row.avg_duration_ms)) },
+                  { key: "p95", label: "p95 ms", align: "right", render: (row) => Math.round(num(row.p95_duration_ms)) },
+                ]}
+              />
+            )}
           </Panel>
 
-          <Panel className="p-4">
-            <h3 className="text-lg font-semibold mb-4">Resource Usage (24h)</h3>
-            <ResourceUsageChart usage={data.resourceUsage} />
-          </Panel>
-        </div>
-      )}
-
-      {activeTab === "metrics" && data && (
-        <div className="space-y-4">
-          <h3 className="text-lg font-semibold">System Metrics</h3>
-          <div className="grid gap-4">
-            {data.systemMetrics.map((metric) => (
-              <Panel key={metric.name} className="p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <h3 className="font-medium text-gray-900">{metric.name}</h3>
-                    <p className="text-sm text-gray-500">{metric.recommendation}</p>
-                  </div>
-                  <Chip 
-                    label={metric.health} 
-                    variant={metric.health === "good" ? "success" : metric.health === "warning" ? "warning" : "error"}
-                  />
-                </div>
-                <div className="flex items-center gap-4 text-sm">
-                  <span className="text-gray-600">
-                    Current: <span className="font-medium">{metric.current}{metric.unit}</span>
-                  </span>
-                  <span className="text-gray-600">
-                    Target: <span className="font-medium">{metric.target}{metric.unit}</span>
-                  </span>
-                  <div className="flex-1 h-2 bg-gray-200 rounded">
-                    <div 
-                      className={`h-full rounded ${
-                        metric.health === "good" ? "bg-green-400" : metric.health === "warning" ? "bg-yellow-400" : "bg-red-400"
-                      }`}
-                      style={{ width: `${(metric.current / Math.max(metric.target, metric.current)) * 100}%` }}
-                    ></div>
-                  </div>
-                </div>
-              </Panel>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {activeTab === "suggestions" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold">Optimization Suggestions</h3>
-            <Btn>Add Suggestion</Btn>
-          </div>
-          
-          <div className="space-y-3">
-            {(data?.suggestions ?? []).map((suggestion) => (
-              <Panel key={suggestion.id} className="p-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Badge icon={suggestion.impact === "high" ? Rocket : suggestion.impact === "medium" ? TrendingUp : ActivityIcon} />
-                      <Chip label={suggestion.category} size="sm" />
-                      <Chip 
-                        label={suggestion.impact} 
-                        size="sm"
-                        variant={suggestion.impact === "high" ? "danger" : suggestion.impact === "medium" ? "warning" : "success"}
-                      />
-                      <Chip 
-                        label={suggestion.effort} 
-                        size="sm"
-                        variant={suggestion.effort === "easy" ? "success" : suggestion.effort === "medium" ? "warning" : "danger"}
-                      />
+          <Panel title="Materialized views" icon={Layers} hint="Rebuild a view without touching the database by hand">
+            {views.length === 0 ? (
+              <EmptyState icon={<Layers size={18} />} label="No materialized views registered" hint="Views appear here once the scaling migration registers them." />
+            ) : (
+              <div className="space-y-2">
+                {views.map((view) => (
+                  <div key={view.name} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last-border-0">
+                    <div className="min-w-0">
+                      <p className="truncate font-mono text-[12px] font-medium text-slate-900">{view.name}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {view.status ?? "idle"} · refreshed {relTime(view.last_refreshed_at ?? null)}
+                        {view.refresh_interval_minutes ? ` · every ${view.refresh_interval_minutes}m` : ""}
+                      </p>
                     </div>
-                    <h3 className="font-medium mb-1">{suggestion.title}</h3>
-                    <p className="text-sm text-gray-600 mb-2">{suggestion.description}</p>
-                    <p className="text-xs text-gray-400">Created: {suggestion.createdAt}</p>
+                    <Btn size="xs" variant="secondary" icon={<RefreshCw size={12} />} disabled={refreshingView === view.name}
+                      onClick={() => void refreshView(view.name)}>
+                      Refresh
+                    </Btn>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={suggestion.implemented}
-                      onChange={() => {
-                        setData(prev => prev && {
-                          ...prev,
-                          suggestions: prev.suggestions.map(s => 
-                            s.id === suggestion.id ? { ...s, implemented: !s.implemented } : s
-                          )
-                        });
-                      }}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:.content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:h-5 after:w-5 after:rounded-full after:transition-all peer-checked:bg-blue-600"></div>
-                  </label>
-                </div>
-              </Panel>
-            ))}
-          </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+
+          <Panel title="Index usage" icon={Database} hint="Unused indexes cost write throughput">
+            {indexes.length === 0 ? (
+              <EmptyState icon={<Database size={18} />} label="No index statistics recorded" hint="Record index statistics from the database maintenance run." />
+            ) : (
+              <DataTable
+                rows={indexes.slice(0, 15)}
+                rowKey={(row) => String(row.name ?? Math.random())}
+                columns={[
+                  { key: "name", label: "Index", render: (row) => <span className="font-mono text-[11px]">{String(row.name ?? row.index_name ?? "—")}</span> },
+                  { key: "table", label: "Table", render: (row) => <span className="font-mono text-[11px]">{String(row.table_name ?? "—")}</span> },
+                  { key: "scans", label: "Scans", align: "right", render: (row) => fmtNum(num(row.scans ?? row.usage_count)) },
+                  { key: "size", label: "Size", align: "right", render: (row) => fmtBytes(num(row.size_bytes)) },
+                ]}
+              />
+            )}
+          </Panel>
+
+          <Panel title="Connection pool" icon={Server}>
+            {pools.length === 0 ? (
+              <EmptyState icon={<Server size={18} />} label="No pool samples recorded" hint="The API records pool samples on the maintenance interval." />
+            ) : (
+              <DataTable
+                rows={pools.slice(0, 12)}
+                rowKey={(row) => String(row.id ?? row.pool_name)}
+                columns={[
+                  { key: "pool", label: "Pool", render: (row) => String(row.pool_name ?? "default") },
+                  { key: "active", label: "Active", align: "right", render: (row) => fmtNum(num(row.active_connections)) },
+                  { key: "idle", label: "Idle", align: "right", render: (row) => fmtNum(num(row.idle_connections)) },
+                  { key: "waiting", label: "Waiting", align: "right", render: (row) => fmtNum(num(row.waiting_requests)) },
+                  { key: "at", label: "Recorded", render: (row) => relTime(row.recorded_at ?? null) },
+                ]}
+              />
+            )}
+          </Panel>
         </div>
+      )}
+
+      {tab === "queries" && (
+        <Panel title="Slow queries" icon={Database} hint="Queries above the 200 ms threshold, newest first">
+          {slowQueries.length === 0 ? (
+            <EmptyState icon={<Database size={18} />} label="No slow queries recorded" hint="Nothing crossed the threshold in the recorded window." />
+          ) : (
+            <DataTable
+              rows={slowQueries}
+              rowKey={(row) => String(row.id ?? row.query_hash ?? Math.random())}
+              columns={[
+                { key: "query", label: "Query", width: "45%", render: (row) => (
+                  <span className="line-clamp-2 font-mono text-[11px] text-slate-700">{String(row.query_text ?? row.query_hash ?? "—")}</span>
+                ) },
+                { key: "avg", label: "Avg ms", align: "right", render: (row) => Math.round(num(row.avg_duration_ms)) },
+                { key: "max", label: "Max ms", align: "right", render: (row) => Math.round(num(row.max_duration_ms)) },
+                { key: "runs", label: "Runs", align: "right", render: (row) => fmtNum(num(row.execution_count)) },
+                { key: "tables", label: "Tables", render: (row) => {
+                  const tables = Array.isArray(row.tableNames) ? row.tableNames.join(", ") : "—";
+                  return <span className="font-mono text-[10px] text-slate-500">{tables}</span>;
+                } },
+                { key: "last", label: "Last run", render: (row) => relTime(row.last_executed_at ?? null) },
+              ]}
+            />
+          )}
+        </Panel>
+      )}
+
+      {tab === "jobs" && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title="Queues" icon={ListChecks}>
+            {queues.length === 0 ? (
+              <EmptyState icon={<ListChecks size={18} />} label="No job queues registered" hint="Durable job queues appear here once created." />
+            ) : (
+              <DataTable
+                rows={queues}
+                rowKey={(row) => String(row.id ?? row.name)}
+                columns={[
+                  { key: "name", label: "Queue", render: (row) => <span className="font-medium">{String(row.name ?? "—")}</span> },
+                  { key: "status", label: "Status", render: (row) => String(row.status ?? "active") },
+                  { key: "pending", label: "Pending", align: "right", render: (row) => fmtNum(num(row.pending_jobs)) },
+                  { key: "priority", label: "Priority", align: "right", render: (row) => String(row.priority ?? "—") },
+                ]}
+              />
+            )}
+          </Panel>
+          <Panel title="Workers" icon={Server} hint="Heartbeats older than five minutes mean a stalled worker">
+            {workers.length === 0 ? (
+              <EmptyState icon={<Server size={18} />} label="No workers registered" hint="Workers register when the ecosystem worker starts." />
+            ) : (
+              <DataTable
+                rows={workers}
+                rowKey={(row) => String(row.id ?? row.name)}
+                columns={[
+                  { key: "name", label: "Worker", render: (row) => <span className="font-medium">{String(row.name ?? "—")}</span> },
+                  { key: "status", label: "Status", render: (row) => <span className={row.status === "active" ? "text-emerald-700" : "text-amber-700"}>{String(row.status ?? "—")}</span> },
+                  { key: "queues", label: "Queues", render: (row) => (Array.isArray(row.queues) ? row.queues.join(", ") : "—") },
+                  { key: "heartbeat", label: "Heartbeat", render: (row) => relTime(row.last_heartbeat_at ?? null) },
+                ]}
+              />
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {tab === "budgets" && (
+        <div className="space-y-4">
+          <Panel title="Violations" icon={AlertTriangle}>
+            {violations.length === 0 ? (
+              <EmptyState icon={<AlertTriangle size={18} />} label="No budget violations" hint="Recorded budgets are within their thresholds." />
+            ) : (
+              <DataTable
+                rows={violations.slice(0, 30)}
+                rowKey={(row) => String(row.id ?? Math.random())}
+                columns={[
+                  { key: "budget", label: "Budget", render: (row) => <span className="font-mono text-[11px]">{String(row.budget_id ?? "—")}</span> },
+                  { key: "resource", label: "Resource", render: (row) => String(row.resource_identifier ?? "—") },
+                  { key: "observed", label: "Observed", align: "right", render: (row) => fmtNum(num(row.observed_value)) },
+                  { key: "threshold", label: "Threshold", align: "right", render: (row) => fmtNum(num(row.threshold_value)) },
+                  { key: "severity", label: "Severity", render: (row) => String(row.severity ?? "warn") },
+                  { key: "at", label: "Recorded", render: (row) => fmtDateTime(row.created_at ?? null) },
+                ]}
+              />
+            )}
+          </Panel>
+          <Panel title="Configured budgets" icon={Gauge}>
+            {budgets.length === 0 ? (
+              <EmptyState icon={<Gauge size={18} />} label="No budgets configured" hint="Add performance budgets to get alerted before members notice." />
+            ) : (
+              <DataTable
+                rows={budgets}
+                rowKey={(row) => String(row.id ?? row.name)}
+                columns={[
+                  { key: "name", label: "Budget", render: (row) => <span className="font-medium">{String(row.name ?? "—")}</span> },
+                  { key: "resource", label: "Resource", render: (row) => String(row.resource_type ?? "—") },
+                  { key: "threshold", label: "Threshold", align: "right", render: (row) => fmtNum(num(row.threshold_value)) },
+                  { key: "severity", label: "Severity", render: (row) => String(row.severity ?? "warn") },
+                  { key: "active", label: "Active", render: (row) => (num(row.is_active) === 1 ? "yes" : "paused") },
+                ]}
+              />
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {tab === "capacity" && (
+        <Panel title="Capacity metrics" icon={Server} hint="Latest recorded utilisation per resource">
+          {capacity.length === 0 ? (
+            <EmptyState icon={<Server size={18} />} label="No capacity samples recorded" hint="The API records CPU, memory and disk samples on the maintenance interval." />
+          ) : (
+            <div className="space-y-4">
+              {capacity.slice(0, 12).map((row) => (
+                <div key={String(row.id)} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="font-medium text-slate-800">{String(row.resource_identifier ?? row.resource_type)}</span>
+                    <span className="font-mono text-slate-500">{relTime(row.recorded_at ?? null)}</span>
+                  </div>
+                  <Progress value={Math.min(100, num(row.utilization_percent))} tone={num(row.utilization_percent) > 85 ? "danger" : num(row.utilization_percent) > 65 ? "warn" : "ok"} />
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
       )}
     </div>
   );

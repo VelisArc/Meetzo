@@ -15,6 +15,10 @@ import { startDateSafetyReminders, stopDateSafetyReminders } from "./server/date
 import { registerInternalRoutes } from "./server/internal.js";
 import { registerApiRoutes, handlePhotoServe } from "./server/api.js";
 import { registerEcosystemRoutes } from "./server/ecosystem.js";
+import { registerMobileEcosystemRoutes } from "./server/mobileEcosystem.js";
+import { registerAdvancedEcosystemRoutes } from "./server/advancedEcosystem.js";
+import { registerInsightsRoutes } from "./server/insightsEngine.js";
+import { registerIntegratedFeaturesRoutes } from "./server/integratedFeatures.js";
 import { registerAccessibilityRoutes } from "./server/accessibility.js";
 import { registerAdminAnalyticsRoutes } from "./server/adminAnalytics.js";
 import { registerAdvancedChatRoutes } from "./server/advancedChat.js";
@@ -25,44 +29,113 @@ import { registerAIFeaturesRoutes } from "./server/aiFeatures.js";
 import { registerRelationshipDepthRoutes } from "./server/relationshipDepth.js";
 import { registerProfilePromptRoutes } from "./server/profilePromptAnswers.js";
 import { registerIcebreakerRoutes } from "./server/icebreakers.js";
-import { registerApiIntegrationsRoutes } from "./server/apiIntegrations.js";
+import { registerApiIntegrationsRoutes, authenticateDeveloperApiKey, handleDeveloperApiMe, handleDeveloperApiActivity, handleDeveloperApiOpenApi } from "./server/apiIntegrations.js";
 import { registerGamificationRoutes } from "./server/gamification.js";
 import { registerMeetupConciergeRoutes } from "./server/meetupConcierge.js";
 import { registerCoupleSpaceRoutes, startCoupleSpaceReminders, stopCoupleSpaceReminders } from "./server/coupleSpace.js";
+import { registerCouplePulseRoutes } from "./server/couplePulse.js";
 import { registerNotificationRoutes } from "./server/notifications.js";
 import { registerSavedProfileRoutes } from "./server/savedProfiles.js";
 import { registerPerformanceRoutes } from "./server/performance.js";
 import { registerSafetyEnhancementsRoutes } from "./server/safetyEnhancements.js";
 import { registerVideoProfilesRoutes } from "./server/videoProfiles.js";
 import { startEcosystemWorkers, stopEcosystemWorkers } from "./server/ecosystemWorkers.js";
+import { startPresenceCleanup, stopPresenceCleanup } from "./server/presence.js";
 import { registerBillingRoutes } from "./server/billing.js";
-import { registerIntegratedFeaturesRoutes } from "./server/integratedFeatures.js";
+
 import { registerPushRoutes } from "./server/push.js";
 import { registerTelegramRoutes } from "./server/telegram.js";
 import { isTurnRelayConfigured, registerCallRoutes } from "./server/calls.js";
 import { createChatServer, handleChatInternalStats, handleChatInternalPurge } from "./server/chat.js";
-import { registerEcosystemExpansionRoutes } from "./server/ecosystemExpansion.js";
-import { registerMobileEcosystemRoutes } from "./server/mobileEcosystem.js";
-import { registerAdvancedEcosystemRoutes } from "./server/advancedEcosystem.js";
-import { registerInsightsRoutes } from "./server/insightsEngine.js";
+
 import { registerVirtualGiftsRoutes } from "./server/virtualGifts.js";
-import { registerAdvancedAnalyticsRoutes } from "./server/advancedAnalytics.js";
-import { registerModerationRoutes } from "./server/advancedModeration.js";
-import { registerCommunitySystemRoutes } from "./server/communitySystem.js";
-import { registerCommunityEngagementRoutes } from "./server/communityEngagement.js";
-import { registerWellnessRoutes } from "./server/wellness.js";
-import { registerMentorshipRoutes, registerCommunityRoutes } from "./server/mentorship.js";
+import { registerAdvancedAnalyticsRoutes } from "./server/advancedAnalytics.js"
+import { registerModerationRoutes } from "./server/advancedModeration.js"
+import { registerConnectionIntelligenceRoutes } from "./server/connectionIntelligence.js"
+import { registerCommunitySystemRoutes } from "./server/communitySystem.js"
+import { registerCommunityEngagementRoutes } from "./server/communityEngagement.js"
+import { registerWellnessRoutes } from "./server/wellness.js"
+import { registerMentorshipRoutes, registerCommunityRoutes } from "./server/mentorship.js"
+import { registerAIMatchingEngineRoutes } from "./server/aiMatchingEngine.js"
+import { registerPresenceRoutes } from "./server/presence.js"
+import { registerGroupCollaborationRoutes } from "./server/groupChat.js"
+import { registerGroupChatRoutes } from "./server/groupChats.js"
+import { registerAIDatingCoachRoutes } from "./server/aiDatingCoach.js"
+import { registerAIPersonalityRoutes } from "./server/aiPersonality.js"
+import { registerSocialGraphRoutes } from "./server/socialGraph.js"
+import { registerCreatorEconomyRoutes } from "./server/creatorEconomyRoutes.js"
+import { registerPredictiveAnalyticsRoutes } from "./server/predictiveAnalyticsRoutes.js"
+import { registerRelationshipHealthRoutes } from "./server/relationshipHealth.js"
+import { registerVideoCallingRoutes } from "./server/videoCalling.js"
+
+// Account, security, platform & analytics modules
+import { registerActivityLogRoutes } from "./server/activityLog.js";
+import { registerAccountSecurityRoutes } from "./server/accountSecurity.js";
+import { registerAliasRoutes } from "./server/aliasGenerator.js";
+import { registerInternationalizationRoutes } from "./server/internationalization.js";
+import { registerMarketplaceRoutes } from "./server/marketplace.js";
+import { registerVirtualEconomyRoutes } from "./server/virtualEconomy.js";
+import { registerSocialProofRoutes } from "./server/socialProof.js";
+import { registerAdvancedApiRoutes } from "./server/advancedApi.js";
+import { registerAPIHealthRoutes } from "./server/apiHealth.js";
+import { registerAnalyticsRoutes } from "./server/analyticsEngine.js";
+import { registerRateLimitDashboardRoutes } from "./server/rateLimitDashboard.js";
+import { registerReadinessRoutes } from "./server/readiness.js";
+import { registerAIProfileOptimizerRoutes } from "./server/aiProfileOptimizerRoutes.js";
+import { registerAIRelationshipCoachRoutes } from "./server/aiRelationshipCoach.js";
+import { registerAdvancedCommunityRoutes } from "./server/advancedCommunityRoutes.js";
+import { registerDateDebriefRoutes } from "./server/dateDebrief.js";
+import { registerEcosystemExpansionRoutes } from "./server/ecosystemExpansion.js";
+import { registerMobileEcosystemExpansionRoutes } from "./server/mobileEcosystemExpansion.js";
+import { registerMatchPreferenceRoutes } from "./server/matchPreferences.js";
+import { registerMatchQuestionRoutes } from "./server/matchQuestions.js";
+import { registerRecommendationRoutes } from "./server/recommendationEngine.js";
+import { registerRealtimeCollabRoutes } from "./server/realtimeCollab.js";
+import { registerRealTimeEventRoutes } from "./server/realtimeEvents.js";
+import { registerSocialFeedRoutes } from "./server/socialFeed.js";
+import { registerSocialFeaturesRoutes } from "./server/socialFeatures.js";
+import { registerSpotlightAnalyticsRoutes } from "./server/spotlightAnalytics.js";
+import { registerComprehensiveNotificationRoutes } from "./server/comprehensiveNotifications.js";
+import { registerSafetyVerificationRoutes } from "./server/safetyVerification.js";
+import { registerSmartDatePlannerRoutes } from "./server/smartDatePlanner.js";
+import { registerTimeCapsulesRoutes } from "./server/timeCapsules.js";
+import { registerTravelModeRoutes } from "./server/travelMode.js";
+import { registerVirtualEventsRoutes } from "./server/virtualEvents.js";
+import { registerVoiceVideoRoutes } from "./server/voiceVideoMessages.js";
+
+// NEW MODULES - Global Industry-Grade Expansion
+import { registerMLPipelineRoutes } from "./server/mlPipeline.js";
+import { registerContentPlatformRoutes } from "./server/contentPlatform.js";
+import { registerSocialGraphIntelligenceRoutes } from "./server/socialGraphIntelligence.js";
+import { registerAdvancedMonetizationRoutes } from "./server/advancedMonetization.js";
+import { registerRealtimeCollaborationRoutes } from "./server/realtimeCollaboration.js";
+import { registerDeveloperPlatformRoutes } from "./server/developerPlatform.js";
+import { registerPredictiveLifecycleRoutes } from "./server/predictiveLifecycle.js";
+import { registerAdvancedNotificationsRoutes } from "./server/advancedNotifications.js";
+import { registerGlobalPlatformRoutes } from "./server/globalPlatform.js";
+import { registerAccessibilityEngineRoutes } from "./server/accessibilityEngine.js";
+import { registerAdvancedSafetyPlatformRoutes } from "./server/advancedSafetyPlatform.js";
+import { registerCrossPlatformSyncRoutes } from "./server/crossPlatformSync.js";
+import { registerOfflineSyncRoutes } from "./server/offlineSync.js";
+import { registerTestingInfrastructureRoutes } from "./server/testingInfrastructure.js";
+import { registerDocumentationHubRoutes } from "./server/documentationHub.js";
+import { registerObservabilityRoutes } from "./server/observability.js";
+
 import {
   requireUser,
   optionalUser,
   handleEmailSend,
   handleEmailVerify,
   handlePasswordLogin,
+  handleTwoFactorLogin,
   handlePasswordReset,
   handlePasswordChange,
   handleAuthMe,
   handleAuthToken,
   handleAuthSignout,
+  handleListAuthSessions,
+  handleRevokeSessionById,
+  handleRevokeOtherSessions,
   handleGoogle,
   handleGoogleCallback,
   handleGoogleNative,
@@ -205,6 +278,7 @@ const PUBLIC_API_PATHS = new Set([
   "/api/auth/email/send",
   "/api/auth/email/verify",
   "/api/auth/password/login",
+  "/api/auth/2fa/login",
   "/api/auth/password/reset",
   "/api/auth/google",
   "/api/auth/google/callback",
@@ -240,6 +314,11 @@ const PUBLIC_API_PATHS = new Set([
   "/api/safety/trusted-contact/accept",
   // Exposes provider availability only; no API key or merchant secret.
   "/api/billing/providers",
+  // Public developer documentation hub. The read routes (openapi.json, pages,
+  // guides, examples) serve static content; every mutation route re-checks the
+  // caller with requireAdminAccess inside its own handler, so sweeping the
+  // prefix in here does not open an unauthenticated write path.
+  "/api/docs",
 ]);
 
 app.use("/api/*", async (c, next) => {
@@ -268,6 +347,11 @@ app.use("/api/*", async (c, next) => {
   if (isPublic || anonymousProfileRead) {
     return optionalUser(c, next);
   }
+  // The versioned developer API authenticates with its own API keys
+  // (see authenticateDeveloperApiKey); session cookies are not required.
+  if (path === "/api/v1" || path.startsWith("/api/v1/")) {
+    return next();
+  }
   return requireUser(c, next);
 });
 
@@ -275,8 +359,13 @@ app.use("/api/*", async (c, next) => {
 app.post("/api/auth/email/send", handleEmailSend);
 app.post("/api/auth/email/verify", handleEmailVerify);
 app.post("/api/auth/password/login", handlePasswordLogin);
+app.post("/api/auth/2fa/login", handleTwoFactorLogin);
 app.post("/api/auth/password/reset", handlePasswordReset);
 app.post("/api/auth/password/change", handlePasswordChange);
+app.get("/api/auth/sessions", handleListAuthSessions);
+app.post("/api/auth/sessions/revoke-others", handleRevokeOtherSessions);
+app.delete("/api/auth/sessions/:id", handleRevokeSessionById);
+app.delete("/api/privacy/sessions/:id", handleRevokeSessionById);
 app.get("/api/auth/me", handleAuthMe);
 app.get("/api/auth/token", handleAuthToken);
 // Native clients cannot rely on the httpOnly refresh cookie inside a WebView
@@ -318,38 +407,49 @@ registerProfilePromptRoutes(app);
 registerIcebreakerRoutes(app);
 registerAIFeaturesRoutes(app);
 registerApiIntegrationsRoutes(app);
+// Developer API v1 — authenticated by API key, not by session. Scoped to the
+// three public endpoints so the rest of /api/v1 keeps its own handling.
+app.use("/api/v1/me", authenticateDeveloperApiKey);
+app.use("/api/v1/me/activity", authenticateDeveloperApiKey);
+app.use("/api/v1/openapi.json", authenticateDeveloperApiKey);
+app.get("/api/v1/me", handleDeveloperApiMe);
+app.get("/api/v1/me/activity", handleDeveloperApiActivity);
+app.get("/api/v1/openapi.json", handleDeveloperApiOpenApi);
 registerGamificationRoutes(app);
 registerMeetupConciergeRoutes(app);
 registerCoupleSpaceRoutes(app);
+registerCouplePulseRoutes(app);
 registerNotificationRoutes(app);
 registerSavedProfileRoutes(app);
 registerPerformanceRoutes(app);
 registerSafetyEnhancementsRoutes(app);
 registerVideoProfilesRoutes(app);
 registerIntegratedFeaturesRoutes(app);
-  
+
   // Advanced Analytics System - NEW MODULE
   registerAdvancedAnalyticsRoutes(app);
+registerPredictiveAnalyticsRoutes(app);
 
   // Advanced Moderation & Wellness routes
   registerModerationRoutes(app);
   registerWellnessRoutes(app);
-  
+
   // AI Conversation Engine - NEW MODULE
   registerAIConversationRoutes(app);
-  
+
   // Community & Groups System - NEW MODULE
   registerCommunitySystemRoutes(app);
-  
+
   // Advanced Community Engagement - NEW MODULE
   registerCommunityEngagementRoutes(app);
-  
+
   // Mentorship System - connections with expert mentors
   registerMentorshipRoutes(app);
   registerCommunityRoutes(app);
-  
+
   // Mobile ecosystem routes - device management, account activity, profile export
   registerMobileEcosystemRoutes(app);
+  registerMobileEcosystemExpansionRoutes(app);
   // Advanced ecosystem features: discovery, analytics, events, gifts, social
   registerAdvancedEcosystemRoutes(app);
   // Ecosystem routes register before the generic API action routes: Hono matches
@@ -358,7 +458,126 @@ registerIntegratedFeaturesRoutes(app);
 // /api/safety/date-plans/:id/:action handler or it can never be reached.
 registerEcosystemRoutes(app);
 registerApiRoutes(app);
+// ecosystemExpansion exports registerEnterpriseRoutes and aliases it as
+// registerEcosystemExpansionRoutes; keep the expansion mounted once, before the
+// feature-module section below.
 registerEcosystemExpansionRoutes(app);
+
+// ---------------------------------------------------------------------------
+// Additional feature modules - MASSIVE ECOSYSTEM EXPANSION
+// Previously implemented modules now wired into the route tree.
+// Specific routes are registered before the generic ecosystem/API handlers so
+// their paths remain reachable.
+// ---------------------------------------------------------------------------
+// Account & security
+registerActivityLogRoutes(app);
+registerAccountSecurityRoutes(app);
+registerAliasRoutes(app);
+registerInternationalizationRoutes(app);
+
+// Advanced API, analytics, health
+registerAdvancedApiRoutes(app);
+registerAPIHealthRoutes(app);
+registerAnalyticsRoutes(app);
+registerRateLimitDashboardRoutes(app);
+registerReadinessRoutes(app);
+
+// AI & personality
+registerAIDatingCoachRoutes(app);
+registerAIPersonalityRoutes(app);
+registerAIProfileOptimizerRoutes(app);
+registerAIRelationshipCoachRoutes(app);
+
+// Community, social, creator, marketplace
+registerAdvancedCommunityRoutes(app);
+registerConnectionIntelligenceRoutes(app);
+registerCreatorEconomyRoutes(app);
+registerDateDebriefRoutes(app);
+// The planner's fixed `/api/dates/plans` and `/api/dates/venues` GETs must be
+// registered before realtimeCollab's generic `/api/dates/:id`, or Hono matches
+// the id route first and the planner endpoints are unreachable.
+registerSmartDatePlannerRoutes(app);
+registerGroupChatRoutes(app);
+// Collaboration sessions and presence are the only group-chat routes still
+// owned by the compatibility module; the full CRUD/messaging system above wins
+// every shared path.
+registerGroupCollaborationRoutes(app);
+registerMatchPreferenceRoutes(app);
+registerMatchQuestionRoutes(app);
+registerMarketplaceRoutes(app);
+registerVirtualEconomyRoutes(app);
+registerRecommendationRoutes(app);
+registerRealtimeCollabRoutes(app);
+registerRealTimeEventRoutes(app);
+registerRelationshipHealthRoutes(app);
+registerSocialFeedRoutes(app);
+registerSocialGraphRoutes(app);
+registerSocialFeaturesRoutes(app);
+registerSocialProofRoutes(app);
+registerSpotlightAnalyticsRoutes(app);
+
+// Content, moderation, notifications, safety
+registerComprehensiveNotificationRoutes(app);
+registerContentPlatformRoutes(app);
+registerSafetyVerificationRoutes(app);
+registerTimeCapsulesRoutes(app);
+registerTravelModeRoutes(app);
+registerVirtualEventsRoutes(app);
+registerVideoCallingRoutes(app);
+registerVoiceVideoRoutes(app);
+
+// Monetization & gamification
+registerAdvancedMonetizationRoutes(app);
+  // ============================================================================
+  // GLOBAL INDUSTRY-GRADE ECOSYSTEM EXPANSION - NEW MODULES
+  // ============================================================================
+
+  // ML Pipeline & Feature Store
+  registerMLPipelineRoutes(app);
+
+  // Content Platform with AI Moderation is registered above; registering it
+  // twice mounted every handler on two identical Hono routes.
+
+  // Social Graph Intelligence
+  registerSocialGraphIntelligenceRoutes(app);
+
+  // Advanced Monetization Engine is registered above (single mount).
+
+  // Real-time Collaboration Engine
+  registerRealtimeCollaborationRoutes(app);
+
+  // Developer Platform & API Marketplace
+  registerDeveloperPlatformRoutes(app);
+
+  // Predictive User Lifecycle Engine
+  registerPredictiveLifecycleRoutes(app);
+
+  // Advanced Notification Engine
+  registerAdvancedNotificationsRoutes(app);
+
+  // Global Platform & Localization
+  registerGlobalPlatformRoutes(app);
+
+  // Accessibility & Inclusion Engine
+  registerAccessibilityEngineRoutes(app);
+
+  // Advanced Safety & Trust Platform
+  registerAdvancedSafetyPlatformRoutes(app);
+
+  // Cross-Platform Sync Engine
+  registerCrossPlatformSyncRoutes(app);
+
+  // Offline-first sync (Android / any offline client)
+  registerOfflineSyncRoutes(app);
+
+  // Testing Infrastructure
+  registerTestingInfrastructureRoutes(app);
+
+  // Documentation Hub
+  registerDocumentationHubRoutes(app);
+
+  // Observability Stack
+  registerObservabilityRoutes(app);
 
 // ---------------------------------------------------------------------------
 // 404 handler
@@ -468,6 +687,7 @@ async function start(): Promise<void> {
   startDateSafetyReminders();
   startCoupleSpaceReminders();
   startEcosystemWorkers();
+  startPresenceCleanup();
 
   httpServer.listen(config.port, config.host, () => {
     console.log(`Meetzo API listening on ${config.host}:${config.port}`);
@@ -549,6 +769,7 @@ process.on("SIGINT", async () => {
   stopDateSafetyReminders();
   stopCoupleSpaceReminders();
   stopEcosystemWorkers();
+  stopPresenceCleanup();
   closeDB();
   process.exit(0);
 });
@@ -561,6 +782,7 @@ process.on("SIGTERM", async () => {
   stopDateSafetyReminders();
   stopCoupleSpaceReminders();
   stopEcosystemWorkers();
+  stopPresenceCleanup();
   closeDB();
   process.exit(0);
 });

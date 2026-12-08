@@ -10,6 +10,16 @@ import { verifyGoogleIssuedIdToken } from "../firebase/googleIdToken.js";
 import { nowIso, safeEqual, mintOtpProof, FREE_DAILY_LIKES, FREE_WEEKLY_SUPER_LIKES, PROFILE_UNSET_CHOICE_COLUMNS, PROFILE_UNSET_CHOICE_VALUES } from "../shared/common.js";
 import type { AppVariables } from "./env.js";
 import { getSettingsSection, type BusinessSettings } from "./adminEcosystem.js";
+import {
+  consumeTwoFactorChallenge,
+  createTwoFactorChallenge,
+  isSecondFactorFailure,
+  isTwoFactorEnabled,
+  peekTwoFactorChallenge,
+  recordSecurityEvent,
+  requestMetaOf,
+  verifySecondFactor,
+} from "./accountSecurity.js";
 
 export interface AuthUser {
   uid: string;
@@ -25,6 +35,9 @@ const AUTH_RATE_POLICIES: Record<string, AuthRatePolicy> = {
   "/api/auth/email/send": { max: 20, windowMs: 15 * 60_000 },
   "/api/auth/email/verify": { max: 60, windowMs: 15 * 60_000 },
   "/api/auth/password/login": { max: 30, windowMs: 15 * 60_000, globalMax: 300, globalWindowMs: 60_000 },
+  "/api/auth/2fa/login": { max: 30, windowMs: 15 * 60_000, globalMax: 300, globalWindowMs: 60_000 },
+  "/api/auth/sessions": { max: 60, windowMs: 60_000 },
+  "/api/auth/sessions/revoke-others": { max: 20, windowMs: 60_000 },
   "/api/auth/password/reset": { max: 30, windowMs: 15 * 60_000 },
   "/api/auth/password/change": { max: 20, windowMs: 60 * 60_000 },
   "/api/auth/google": { max: 30, windowMs: 60_000 },
@@ -179,15 +192,76 @@ async function consumeOtp(
   return { ok: true };
 }
 
+function inferSessionMeta(c: AppContext): {
+  ua: string;
+  platform: string;
+  appVersion: string;
+  deviceInfo: string;
+  ip: string;
+} {
+  const ua = (c.req.header("user-agent") || "").slice(0, 300);
+  const rawPlatform = (c.req.header("x-platform") || "").trim().toLowerCase();
+  let platform = rawPlatform || "web";
+  if (!rawPlatform) {
+    if (/android|okhttp|meetzo-android/i.test(ua)) platform = "android";
+    else if (/iphone|ipad|ios/i.test(ua)) platform = "ios";
+  }
+  const appVersion = (c.req.header("x-app-version") || (platform === "web" ? "web" : "unknown")).slice(0, 48);
+  const deviceInfo = (c.req.header("x-device-name") || ua || `${platform} client`).slice(0, 200);
+  const ip = clientIpOf(c).slice(0, 64);
+  return { ua, platform, appVersion, deviceInfo, ip };
+}
+
+async function createOrTouchSession(c: AppContext, uid: string, existingSid?: string): Promise<string> {
+  const sid = existingSid || crypto.randomUUID();
+  const now = nowIso();
+  const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60_000).toISOString();
+  const meta = inferSessionMeta(c);
+  const db = getDB();
+  try {
+    if (existingSid) {
+      const updated = await db
+        .prepare("UPDATE user_sessions SET last_activity = ?, last_seen_at = ?, expires_at = ? WHERE id = ? AND uid = ? AND revoked_at IS NULL")
+        .bind(now, now, expiresAt, sid, uid)
+        .run();
+      if (Number(updated.meta?.changes ?? 0) > 0) return sid;
+    }
+    await db
+      .prepare(
+        `INSERT INTO user_sessions (id, uid, device_info, ip_address, user_agent, started_at, last_activity, expires_at, platform, app_version, created_at, last_seen_at, revoked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+      )
+      .bind(sid, uid, meta.deviceInfo, meta.ip, meta.ua, now, now, expiresAt, meta.platform, meta.appVersion, now, now)
+      .run();
+  } catch (err) {
+    console.warn("[auth] user_sessions write failed:", err instanceof Error ? err.message : err);
+  }
+  return sid;
+}
+
+async function isSessionRevoked(uid: string, sid?: string): Promise<boolean> {
+  if (!sid) return false;
+  try {
+    const row = await getDB()
+      .prepare("SELECT revoked_at FROM user_sessions WHERE id = ? AND uid = ?")
+      .bind(sid, uid)
+      .first<{ revoked_at: string | null }>();
+    return Boolean(row?.revoked_at);
+  } catch {
+    return false;
+  }
+}
+
 /** Sets the httpOnly session cookies and returns the API user payload. */
-function issueSession(c: AppContext, profile: Record<string, any>): Response {
+async function issueSession(c: AppContext, profile: Record<string, any>): Promise<Response> {
   const origin = c.req.header("origin");
   const uid = String(profile.uid);
   const email = String(profile.email || "");
   const provider = "email" as const;
   const ver = Number(profile.token_version ?? 0);
-  const accessToken = createAccessToken({ uid, email, provider, ver });
-  const refreshToken = createRefreshToken(uid, ver);
+  const sid = await createOrTouchSession(c, uid);
+  const accessToken = createAccessToken({ uid, email, provider, ver, sid });
+  const refreshToken = createRefreshToken(uid, ver, 30 * 24 * 60 * 60, sid);
   const secure = process.env.NODE_ENV === "production";
 
   // The session is the event worth recording. Doing it here — rather than
@@ -268,8 +342,8 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
         .first<{ token_version: number | null }>();
       // A password reset bumps token_version; every token minted before it is
       // dead even though its signature and expiry are still valid.
-      if (exists && Number(exists.token_version ?? 0) === payload.ver) {
-        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver });
+      if (exists && Number(exists.token_version ?? 0) === payload.ver && !(await isSessionRevoked(payload.uid, payload.sid))) {
+        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) });
         await next();
         return;
       }
@@ -284,8 +358,9 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
     if (refreshed) {
       const db = getDB();
       const profile = await db.prepare("SELECT uid, email, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string; token_version: number | null }>();
-      if (profile && Number(profile.token_version ?? 0) === refreshed.ver) {
-        const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email, ver: refreshed.ver });
+      if (profile && Number(profile.token_version ?? 0) === refreshed.ver && !(await isSessionRevoked(profile.uid, refreshed.sid))) {
+        const sid = refreshed.sid ? await createOrTouchSession(c, profile.uid, refreshed.sid) : undefined;
+        const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email, ver: refreshed.ver, ...(sid ? { sid } : {}) });
         setCookie(c, "access_token", newAccessToken, {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
@@ -293,7 +368,7 @@ export const requireUser: MiddlewareHandler<{ Variables: AppVariables }> = async
           path: "/",
           maxAge: 15 * 60,
         });
-        c.set("user", { uid: profile.uid, email: profile.email, provider: "email" });
+        c.set("user", { uid: profile.uid, email: profile.email, provider: "email", ver: refreshed.ver, ...(sid ? { sid } : {}) });
         await next();
         return;
       }
@@ -323,8 +398,8 @@ export const optionalUser: MiddlewareHandler<{ Variables: AppVariables }> = asyn
         .prepare("SELECT token_version FROM profiles WHERE uid = ?")
         .bind(payload.uid)
         .first<{ token_version: number | null }>();
-      if (exists && Number(exists.token_version ?? 0) === payload.ver) {
-        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver });
+      if (exists && Number(exists.token_version ?? 0) === payload.ver && !(await isSessionRevoked(payload.uid, payload.sid))) {
+        c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) });
       }
     }
   }
@@ -337,7 +412,7 @@ export const cookieAuth: MiddlewareHandler<{ Variables: AppVariables }> = async 
   if (accessToken) {
     const payload = await verifyAccessToken(accessToken);
     if (payload) {
-      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver });
+      c.set("user", { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) });
     }
   }
   await next();
@@ -644,6 +719,71 @@ export async function handlePasswordLogin(c: AppContext): Promise<Response> {
     return c.json({ error: "Invalid email or password." }, 401, corsHeaders(origin));
   }
 
+  if (await isTwoFactorEnabled(String(profile.uid))) {
+    const challenge = await createTwoFactorChallenge(String(profile.uid), Number(profile.token_version ?? 0));
+    return c.json(
+      {
+        twoFactorRequired: true,
+        challenge: challenge.id,
+        expiresInSeconds: challenge.expiresInSeconds,
+      },
+      200,
+      corsHeaders(origin)
+    );
+  }
+
+  return issueSession(c, profile);
+}
+
+/** Completes password login when TOTP two-factor authentication is enabled. */
+export async function handleTwoFactorLogin(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const body = (await c.req.json().catch(() => ({}))) as {
+    challenge?: unknown;
+    code?: unknown;
+  };
+  const challengeId = typeof body.challenge === "string" ? body.challenge.trim() : "";
+  const code = typeof body.code === "string" ? body.code.trim() : "";
+
+  if (!challengeId || challengeId.length > 128 || !code || code.length > 64) {
+    return c.json({ error: "Verification code and challenge are required." }, 400, corsHeaders(origin));
+  }
+
+  const db = getDB();
+  const pending = await peekTwoFactorChallenge(challengeId);
+  if (!pending || pending.purpose !== "password_login") {
+    return c.json({ error: "Two-factor challenge expired. Sign in again." }, 401, corsHeaders(origin));
+  }
+
+  const rate = await checkRateLimit(db, `2fa-login:${pending.uid}`, 20, 15 * 60_000, true);
+  if (!rate.allowed) {
+    return c.json({ error: "Too many attempts. Try again later." }, 429, corsHeaders(origin));
+  }
+
+  const profile = await db.prepare("SELECT * FROM profiles WHERE uid = ?").bind(pending.uid).first<Record<string, any>>();
+  if (!profile || Number(profile.token_version ?? 0) !== pending.tokenVer) {
+    return c.json({ error: "Two-factor challenge expired. Sign in again." }, 401, corsHeaders(origin));
+  }
+
+  const verification = await verifySecondFactor(pending.uid, code);
+  if (isSecondFactorFailure(verification)) {
+    await recordSecurityEvent(pending.uid, "two_factor_failed", requestMetaOf(c), { context: "password_login" });
+    return c.json(
+      {
+        error: verification.error,
+        ...(verification.lockedUntil ? { lockedUntil: verification.lockedUntil } : {}),
+      },
+      verification.status as 400 | 401 | 429,
+      corsHeaders(origin)
+    );
+  }
+
+  const consumed = await consumeTwoFactorChallenge(pending.id);
+  if (!consumed) {
+    return c.json({ error: "Two-factor challenge expired. Sign in again." }, 401, corsHeaders(origin));
+  }
+
+  await recordSecurityEvent(pending.uid, "two_factor_login", requestMetaOf(c), { via: verification.via });
   return issueSession(c, profile);
 }
 
@@ -700,6 +840,8 @@ export async function handlePasswordReset(c: AppContext): Promise<Response> {
     )
     .bind(passwordHash, now, now, existing.uid)
     .run();
+
+  await db.prepare("UPDATE user_sessions SET revoked_at = ? WHERE uid = ? AND revoked_at IS NULL").bind(now, existing.uid).run().catch(() => {});
 
   // Every other device of this account is now holding a dead token pair; drop
   // its live chat socket too, or it keeps streaming until it reconnects.
@@ -774,13 +916,17 @@ export async function handlePasswordChange(c: AppContext): Promise<Response> {
     .bind(passwordHash, now, now, nextVer, user.uid)
     .run();
 
+  await db.prepare("UPDATE user_sessions SET revoked_at = ? WHERE uid = ? AND revoked_at IS NULL").bind(now, user.uid).run().catch(() => {});
+  await recordSecurityEvent(user.uid, "password_changed", requestMetaOf(c));
+
   // Same reason as the reset path: a socket authorized before this change is
   // still open on devices whose tokens just died. The device making the change
   // reconnects immediately with the pair returned below.
   revokeLiveSessions([user.uid]);
 
-  const accessToken = createAccessToken({ uid: user.uid, email: user.email, ver: nextVer });
-  const refreshToken = createRefreshToken(user.uid, nextVer);
+  const sid = await createOrTouchSession(c, user.uid);
+  const accessToken = createAccessToken({ uid: user.uid, email: user.email, ver: nextVer, sid });
+  const refreshToken = createRefreshToken(user.uid, nextVer, 30 * 24 * 60 * 60, sid);
   setCookie(c, "access_token", accessToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -808,8 +954,8 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
     const token = getCookie(c, "access_token");
     if (token) {
       const payload = await verifyAccessToken(token);
-      if (payload) {
-        user = { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver };
+      if (payload && !(await isSessionRevoked(payload.uid, payload.sid))) {
+        user = { uid: payload.uid, email: payload.email, provider: payload.provider, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) };
       }
     }
   }
@@ -822,9 +968,10 @@ export async function handleAuthMe(c: AppContext): Promise<Response> {
       if (refreshed) {
         const db = getDB();
         const p = await db.prepare("SELECT uid, email, full_name, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<Record<string, any>>();
-        if (p && Number(p.token_version ?? 0) === refreshed.ver) {
-          user = { uid: p.uid, email: p.email, provider: "email" };
-          const newAccess = createAccessToken({ uid: p.uid, email: p.email, ver: refreshed.ver });
+        if (p && Number(p.token_version ?? 0) === refreshed.ver && !(await isSessionRevoked(p.uid, refreshed.sid))) {
+          const sid = refreshed.sid ? await createOrTouchSession(c, p.uid, refreshed.sid) : undefined;
+          user = { uid: p.uid, email: p.email, provider: "email", ver: refreshed.ver, ...(sid ? { sid } : {}) };
+          const newAccess = createAccessToken({ uid: p.uid, email: p.email, ver: refreshed.ver, ...(sid ? { sid } : {}) });
           setCookie(c, "access_token", newAccess, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
@@ -928,7 +1075,7 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
       if (refreshed) {
         const db = getDB();
         const profile = await db.prepare("SELECT uid, email, token_version FROM profiles WHERE uid = ?").bind(refreshed.uid).first<{ uid: string; email: string; token_version: number | null }>();
-        if (profile && Number(profile.token_version ?? 0) === refreshed.ver) {
+        if (profile && Number(profile.token_version ?? 0) === refreshed.ver && !(await isSessionRevoked(profile.uid, refreshed.sid))) {
           const accountRate = await checkRateLimit(db, `auth-refresh-account:${profile.uid}`, 120, 60_000, true);
           if (!accountRate.allowed) {
             return c.json(
@@ -937,8 +1084,9 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
               { ...corsHeaders(origin), ...retryAfterHeader(accountRate.resetAt) },
             );
           }
-          const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email, ver: refreshed.ver });
-          const newRefreshToken = createRefreshToken(profile.uid, refreshed.ver);
+          const sid = refreshed.sid ? await createOrTouchSession(c, profile.uid, refreshed.sid) : undefined;
+          const newAccessToken = createAccessToken({ uid: profile.uid, email: profile.email, ver: refreshed.ver, ...(sid ? { sid } : {}) });
+          const newRefreshToken = createRefreshToken(profile.uid, refreshed.ver, 30 * 24 * 60 * 60, sid);
           setCookie(c, "access_token", newAccessToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
@@ -969,6 +1117,20 @@ export async function handleAuthToken(c: AppContext): Promise<Response> {
 
 export async function handleAuthSignout(c: AppContext): Promise<Response> {
   const origin = c.req.header("origin");
+  const authHeader = c.req.header("authorization") || "";
+  const token = authHeader.startsWith("Bearer ")
+    ? authHeader.slice("Bearer ".length).trim()
+    : (getCookie(c, "access_token") || "");
+  if (token) {
+    const payload = await verifyAccessToken(token);
+    if (payload?.sid) {
+      await getDB()
+        .prepare("UPDATE user_sessions SET revoked_at = ? WHERE id = ? AND uid = ? AND revoked_at IS NULL")
+        .bind(nowIso(), payload.sid, payload.uid)
+        .run()
+        .catch(() => {});
+    }
+  }
   deleteCookie(c, "access_token", { path: "/" });
   deleteCookie(c, "refresh_token", { path: "/" });
   return c.json({ ok: true }, 200, corsHeaders(origin));
@@ -1107,8 +1269,9 @@ export async function handleGoogleNative(c: AppContext): Promise<Response> {
   }
 
   const googleVer = Number(profile.token_version ?? 0);
-  const accessToken = createAccessToken({ uid: profile.uid, email, provider: "google", ver: googleVer });
-  const refreshToken = createRefreshToken(profile.uid, googleVer);
+  const sid = await createOrTouchSession(c, String(profile.uid));
+  const accessToken = createAccessToken({ uid: profile.uid, email, provider: "google", ver: googleVer, sid });
+  const refreshToken = createRefreshToken(profile.uid, googleVer, 30 * 24 * 60 * 60, sid);
 
   void recordLogin(c, String(profile.uid), email).catch(() => {});
 
@@ -1177,8 +1340,9 @@ export async function handleGoogleNativeExchange(c: AppContext): Promise<Respons
   const email = String(profile.email || "").trim().toLowerCase();
   if (!email) return c.json({ error: "Google account has no email address." }, 401, corsHeaders(origin));
   const version = Number(profile.token_version ?? 0);
-  const accessToken = createAccessToken({ uid: handoff.uid, email, provider: "google", ver: version });
-  const refreshToken = createRefreshToken(handoff.uid, version);
+  const sid = await createOrTouchSession(c, handoff.uid);
+  const accessToken = createAccessToken({ uid: handoff.uid, email, provider: "google", ver: version, sid });
+  const refreshToken = createRefreshToken(handoff.uid, version, 30 * 24 * 60 * 60, sid);
   let picture: string | undefined;
   try {
     const photos = profile.photos ? JSON.parse(profile.photos) : [];
@@ -1444,8 +1608,9 @@ export async function handleGoogleCallback(c: AppContext): Promise<Response> {
 
     const uid = profile?.uid || crypto.randomUUID();
     const googleVer = Number(profile?.token_version ?? 0);
-    const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google", ver: googleVer });
-    const refreshToken = createRefreshToken(uid, googleVer);
+    const sid = nativeHandoff ? undefined : await createOrTouchSession(c, uid);
+    const accessToken = createAccessToken({ uid, email: googleEmail, provider: "google", ver: googleVer, ...(sid ? { sid } : {}) });
+    const refreshToken = createRefreshToken(uid, googleVer, 30 * 24 * 60 * 60, sid);
 
     void recordLogin(c, uid, googleEmail).catch(() => {});
 
@@ -1627,4 +1792,99 @@ export async function handleDeleteOtpVerify(c: AppContext): Promise<Response> {
 
 function clientIpOf(c: AppContext): string {
   return trustedClientIp(c);
+}
+
+// ---------------------------------------------------------------------------
+// Active device session inventory & selective revocation
+// ---------------------------------------------------------------------------
+
+/** Lists active device sessions for the signed-in user. */
+export async function handleListAuthSessions(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+
+  const now = nowIso();
+  const rows = await getDB()
+    .prepare(
+      `SELECT id, device_info, platform, app_version, started_at, last_seen_at, last_activity, expires_at
+         FROM user_sessions
+        WHERE uid = ?
+          AND revoked_at IS NULL
+          AND (expires_at IS NULL OR expires_at > ?)
+        ORDER BY COALESCE(last_seen_at, last_activity, started_at) DESC
+        LIMIT 50`
+    )
+    .bind(user.uid, now)
+    .all<Record<string, unknown>>()
+    .catch(() => ({ results: [] }));
+
+  const sessions = (rows.results || []).map((row) => ({
+    id: String(row.id),
+    deviceInfo: String(row.device_info || "Meetzo session"),
+    platform: String(row.platform || "web"),
+    appVersion: String(row.app_version || "unknown"),
+    startedAt: row.started_at ? String(row.started_at) : null,
+    lastActiveAt: row.last_seen_at
+      ? String(row.last_seen_at)
+      : row.last_activity ? String(row.last_activity) : null,
+    expiresAt: row.expires_at ? String(row.expires_at) : null,
+    isCurrent: Boolean(user.sid && String(row.id) === user.sid),
+  }));
+
+  return c.json(
+    { sessions, canManageOtherSessions: Boolean(user.sid) },
+    200,
+    corsHeaders(origin)
+  );
+}
+
+/** Revokes a single non-current device session owned by the signed-in user. */
+export async function handleRevokeSessionById(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+
+  const sessionId = (c.req.param("id") || "").trim();
+  if (!sessionId || sessionId.length > 128) {
+    return c.json({ error: "Session ID is required." }, 400, corsHeaders(origin));
+  }
+  if (user.sid && sessionId === user.sid) {
+    return c.json({ error: "Use sign out to end your current session." }, 400, corsHeaders(origin));
+  }
+
+  const now = nowIso();
+  const res = await getDB()
+    .prepare("UPDATE user_sessions SET revoked_at = ? WHERE id = ? AND uid = ? AND revoked_at IS NULL")
+    .bind(now, sessionId, user.uid)
+    .run();
+
+  if (Number(res.meta?.changes ?? 0) === 0) {
+    return c.json({ error: "Session not found." }, 404, corsHeaders(origin));
+  }
+
+  await recordSecurityEvent(user.uid, "session_revoked", requestMetaOf(c), { sessionId });
+  return c.json({ ok: true, id: sessionId }, 200, corsHeaders(origin));
+}
+
+/** Revokes every active device session except the caller's current session. */
+export async function handleRevokeOtherSessions(c: AppContext): Promise<Response> {
+  const origin = c.req.header("origin");
+  const user = c.get("user");
+  if (!user) return c.json({ error: "Unauthorized" }, 401, corsHeaders(origin));
+  if (!user.sid) {
+    return c.json({ error: "Sign in again on this device before signing out other devices." }, 409, corsHeaders(origin));
+  }
+
+  const now = nowIso();
+  const res = await getDB()
+    .prepare("UPDATE user_sessions SET revoked_at = ? WHERE uid = ? AND id != ? AND revoked_at IS NULL")
+    .bind(now, user.uid, user.sid)
+    .run();
+
+  await recordSecurityEvent(user.uid, "sessions_revoked", requestMetaOf(c), {
+    scope: "others",
+    revokedCount: Number(res.meta?.changes ?? 0),
+  });
+  return c.json({ ok: true, revokedCount: Number(res.meta?.changes ?? 0) }, 200, corsHeaders(origin));
 }

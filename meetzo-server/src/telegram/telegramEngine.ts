@@ -1616,7 +1616,7 @@ async function loginCode(chatId: number, from: TelegramUser, state: BotState, te
       await sendMessage(chatId, "Could not verify email. Please try again.");
       return;
     }
-    const checkData = await checkRes.json();
+    const checkData = await checkRes.json() as { uid?: string } | null;
     if (!checkData?.uid) {
       state.step = "idle";
       await setBotState(telegramId, state);
@@ -1705,7 +1705,7 @@ async function regEmailStep(chatId: number, state: BotState, text: string): Prom
       await sendMessage(chatId, `Couldn't check that email: try again.`);
       return;
     }
-    const checkData2 = await checkRes2.json();
+    const checkData2 = await checkRes2.json() as { uid?: string } | null;
     if (checkData2?.uid) {
       state.step = "idle";
       await setBotState(telegramId, state);
@@ -1801,7 +1801,7 @@ async function regCodeStep(chatId: number, from: TelegramUser, state: BotState, 
       }),
     });
     if (!createRes.ok) {
-      const errData = await createRes.json().catch(() => ({}));
+      const errData = await createRes.json().catch(() => ({})) as { error?: string };
       if (errData.error?.includes("already exists")) {
         state.step = "idle";
         state.regEmail = undefined;
@@ -1812,7 +1812,7 @@ async function regCodeStep(chatId: number, from: TelegramUser, state: BotState, 
       }
       throw new Error(errData.error || "Failed to create account");
     }
-    const createData = await createRes.json();
+    const createData = await createRes.json() as { user?: { uid?: string } };
     const uid = createData.user?.uid;
     if (!uid) throw new Error("Could not create your account");
     state.uid = uid;

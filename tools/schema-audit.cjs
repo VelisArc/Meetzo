@@ -22,6 +22,7 @@ for (const suffix of ["", "-wal", "-shm"]) {
 }
 
 const db = new DatabaseSync(dbPath);
+db.exec("PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY; PRAGMA temp_store = MEMORY;");
 // The migration runner creates its own bookkeeping table at boot; without it
 // the two statements in migrate.ts report a bogus "no such table".
 db.exec("CREATE TABLE IF NOT EXISTS _cf_migrations (name TEXT PRIMARY KEY, applied_at TEXT DEFAULT (datetime('now')))");

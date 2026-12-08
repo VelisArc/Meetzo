@@ -1,4 +1,4 @@
--- Meetzo D1 schema — profiles, matches, likes, swipes, messages, reports,
+-- Meetzo D1 schema ï¿½ profiles, matches, likes, swipes, messages, reports,
 -- blocks, compliments, appeals, events, feedback, login_logs, payments
 
 CREATE TABLE IF NOT EXISTS profiles (

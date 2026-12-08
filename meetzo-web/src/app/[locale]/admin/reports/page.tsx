@@ -1,5 +1,7 @@
 "use client";
 
+export const dynamic = "force-static";
+
 import { useCallback, useEffect, useState } from "react";
 import { Ban, Check, Eye, Flag, ShieldAlert, X } from "lucide-react";
 import { useAdmin } from "@/components/admin/AdminProvider";

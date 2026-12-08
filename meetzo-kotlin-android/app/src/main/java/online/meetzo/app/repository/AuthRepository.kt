@@ -1,0 +1,261 @@
+package online.meetzo.app.repository
+
+import android.util.Log
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import online.meetzo.app.MeetzoApplication
+import online.meetzo.app.networking.ApiClient
+import online.meetzo.app.networking.apis.*
+import online.meetzo.app.socket.ChatSocketManager
+import online.meetzo.app.utils.SecureStorage
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Repository for authentication, session management, OTP password reset & deletion proof.
+ */
+@Singleton
+class AuthRepository @Inject constructor() : BaseRepository() {
+
+    private val authApi: AuthApiService = apiClient.authApi()
+    private val notificationsApi: NotificationsApiService = apiClient.notificationsApi()
+    private val secureStorage = SecureStorage.getInstance()
+
+    private val _authState = MutableLiveData<AuthState>()
+    val authState: LiveData<AuthState> = _authState
+
+    private val _userData = MutableLiveData<UserData?>()
+    val userData: LiveData<UserData?> = _userData
+
+    private val _publicConfig = MutableLiveData<PublicConfigResponse?>()
+    val publicConfig: LiveData<PublicConfigResponse?> = _publicConfig
+
+    init {
+        if (secureStorage.hasValidSession()) {
+            _authState.value = AuthState.Authenticated
+            scope.launch {
+                loadCurrentUser()
+                loadPublicConfig()
+            }
+        } else {
+            _authState.value = AuthState.Unauthenticated
+            scope.launch { loadPublicConfig() }
+        }
+        scope.launch {
+            ApiClient.authExpired.collect {
+                clearSession()
+            }
+        }
+    }
+
+    fun isAuthenticated(): Boolean = secureStorage.hasValidSession()
+
+    suspend fun loadPublicConfig(): Result<PublicConfigResponse> = safeApiCall("Failed to load config") {
+        authApi.getPublicConfig()
+    }.onSuccess { config ->
+        _publicConfig.postValue(config)
+    }
+
+    suspend fun loadCurrentUser(): UserData? = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.getCurrentUser()
+            if (response.isSuccessful && response.body()?.user != null) {
+                val user = response.body()!!.user!!.toUserData()
+                secureStorage.setUserId(user.uid)
+                _userData.postValue(user)
+                _authState.postValue(AuthState.Authenticated)
+                connectRealtime(user.uid)
+                syncFcmTokenIfPresent()
+                user
+            } else {
+                val refreshed = apiClient.refreshAccessToken()
+                if (!refreshed.isNullOrBlank()) {
+                    val retry = authApi.getCurrentUser()
+                    if (retry.isSuccessful && retry.body()?.user != null) {
+                        val user = retry.body()!!.user!!.toUserData()
+                        secureStorage.setUserId(user.uid)
+                        _userData.postValue(user)
+                        _authState.postValue(AuthState.Authenticated)
+                        connectRealtime(user.uid)
+                        syncFcmTokenIfPresent()
+                        return@withContext user
+                    }
+                }
+                if (response.code() == 401) clearSession()
+                null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load current user: ${e.message}")
+            null
+        }
+    }
+
+    private fun connectRealtime(uid: String) {
+        if (uid.isBlank()) return
+        ChatSocketManager.getInstance().connect(uid) {
+            secureStorage.getAccessToken().orEmpty()
+        }
+    }
+
+    private fun syncFcmTokenIfPresent() {
+        val fcm = secureStorage.getFcmToken()
+        if (fcm.isNullOrBlank() || fcm.length < 20) return
+        scope.launch {
+            runCatching {
+                notificationsApi.registerPushDevice(
+                    PushDeviceRegisterRequest(kind = "fcm", platform = "android", token = fcm)
+                )
+            }
+        }
+    }
+
+    suspend fun sendEmailSignIn(email: String, signup: Boolean = false): Result<Unit> =
+        safeUnitCall("Failed to send verification code") {
+            authApi.emailSend(EmailRequest(email = email, signup = signup, reset = false))
+        }
+
+    suspend fun requestPasswordReset(email: String): Result<Unit> =
+        safeUnitCall("Failed to send reset code") {
+            authApi.emailSend(EmailRequest(email = email, reset = true))
+        }
+
+    suspend fun verifyEmailOtp(
+        email: String,
+        code: String,
+        password: String? = null,
+        fullName: String? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        safeApiCall("Verification failed") {
+            authApi.verifyEmail(
+                EmailVerifyRequest(
+                    email = email,
+                    code = code,
+                    password = password,
+                    fullName = fullName,
+                    name = fullName
+                )
+            )
+        }.map { body ->
+            applyAuthResponse(body)
+        }
+    }
+
+    suspend fun signInWithPassword(email: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
+        safeApiCall("Invalid email or password") {
+            authApi.passwordLogin(PasswordLoginRequest(email = email, password = password))
+        }.map { body ->
+            applyAuthResponse(body)
+        }
+    }
+
+    suspend fun resetPassword(email: String, code: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
+        safeApiCall("Password reset failed") {
+            authApi.resetPassword(PasswordResetRequest(email = email, code = code, password = password))
+        }.map { body ->
+            applyAuthResponse(body)
+        }
+    }
+
+    suspend fun changePassword(currentPassword: String?, newPassword: String): Result<Unit> =
+        safeApiCall("Failed to change password") {
+            authApi.changePassword(
+                PasswordChangeRequest(currentPassword = currentPassword, newPassword = newPassword)
+            )
+        }.map { body ->
+            body.accessToken?.let { secureStorage.setAccessToken(it) }
+            body.refreshToken?.let { secureStorage.setRefreshToken(it) }
+        }
+
+    suspend fun signInWithGoogle(idToken: String): Result<Unit> = withContext(Dispatchers.IO) {
+        safeApiCall("Google sign-in failed") {
+            authApi.googleNativeSignIn(GoogleSignInRequest(idToken = idToken))
+        }.map { body ->
+            applyAuthResponse(body)
+        }
+    }
+
+    suspend fun exchangeGoogleHandoff(code: String, codeVerifier: String): Result<Unit> = withContext(Dispatchers.IO) {
+        safeApiCall("Google sign-in failed") {
+            authApi.googleExchange(GoogleExchangeRequest(code = code, codeVerifier = codeVerifier))
+        }.map { body ->
+            applyAuthResponse(body)
+        }
+    }
+
+    private fun applyAuthResponse(authResponse: AuthResponse) {
+        authResponse.accessToken?.let { secureStorage.setAccessToken(it) }
+        authResponse.refreshToken?.let { secureStorage.setRefreshToken(it) }
+        val user = authResponse.user?.toUserData()
+        user?.uid?.let {
+            secureStorage.setUserId(it)
+            connectRealtime(it)
+        }
+        _userData.postValue(user)
+        _authState.postValue(AuthState.Authenticated)
+        syncFcmTokenIfPresent()
+    }
+
+    suspend fun signOut(): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching { authApi.signOut() }
+        ChatSocketManager.getInstance().disconnect()
+        clearSession()
+        Result.success(Unit)
+    }
+
+    suspend fun sendDeleteOtp(): Result<Unit> = safeUnitCall("Failed to send OTP") {
+        authApi.deleteOtpSend(DeleteOtpRequest(email = _userData.value?.email))
+    }
+
+    suspend fun verifyDeleteOtp(code: String): Result<String> =
+        safeApiCall("Invalid OTP") {
+            authApi.deleteOtpVerify(DeleteOtpVerifyRequest(code = code, email = _userData.value?.email))
+        }.flatMap { body ->
+            val proof = body.proof
+            if (proof.isNullOrBlank()) Result.failure(Exception("Missing verification proof"))
+            else Result.success(proof)
+        }
+
+    suspend fun getBillingProviders(): Result<BillingProvidersResponse> =
+        safeApiCall("Failed to get billing providers") { authApi.getBillingProviders() }
+
+    suspend fun refreshAccessToken(): String? = apiClient.refreshAccessToken()
+
+    fun clearSession() {
+        secureStorage.clearTokens()
+        secureStorage.setUserId(null)
+        _userData.postValue(null)
+        _authState.postValue(AuthState.Unauthenticated)
+    }
+
+    private fun AuthUser.toUserData(): UserData {
+        return UserData(
+            uid = uid.orEmpty(),
+            email = email,
+            name = name,
+            hasPassword = hasPassword,
+            emailVerified = emailVerified,
+            createdAt = createdAt
+        )
+    }
+}
+
+sealed class AuthState {
+    object Authenticated : AuthState()
+    object Unauthenticated : AuthState()
+    object Loading : AuthState()
+}
+
+data class UserData(
+    val uid: String,
+    val email: String? = null,
+    val name: String? = null,
+    val hasPassword: Boolean = false,
+    val emailVerified: Boolean = false,
+    val createdAt: String? = null
+)

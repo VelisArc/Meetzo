@@ -22,6 +22,22 @@ const PUBLIC_ROUTES = [
   { path: "/refund", changeFrequency: "yearly" as const, priority: 0.2 },
   { path: "/appeal", changeFrequency: "monthly" as const, priority: 0.3 },
   { path: "/child-safety", changeFrequency: "yearly" as const, priority: 0.4 },
+  { path: "/ai-coach", changeFrequency: "weekly" as const, priority: 0.8 },
+  { path: "/ecosystem-demo", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/virtual-events", changeFrequency: "daily" as const, priority: 0.9 },
+  { path: "/social-proof", changeFrequency: "monthly" as const, priority: 0.6 },
+  { path: "/gamification", changeFrequency: "weekly" as const, priority: 0.8 },
+  { path: "/wellness", changeFrequency: "weekly" as const, priority: 0.7 },
+  { path: "/profile-optimizer", changeFrequency: "monthly" as const, priority: 0.6 },
+  { path: "/questions", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/loyalty", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/capsules", changeFrequency: "weekly" as const, priority: 0.7 },
+  { path: "/group-chats", changeFrequency: "weekly" as const, priority: 0.7 },
+  { path: "/wallet", changeFrequency: "monthly" as const, priority: 0.6 },
+  { path: "/calls", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/debrief", changeFrequency: "monthly" as const, priority: 0.4 },
+  { path: "/coach", changeFrequency: "monthly" as const, priority: 0.5 },
+  { path: "/settings", changeFrequency: "monthly" as const, priority: 0.4 },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

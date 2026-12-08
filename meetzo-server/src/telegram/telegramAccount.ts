@@ -300,7 +300,7 @@ export async function apiPost<T>(state: BotState, path: string, body: unknown, c
     {
       method: "POST",
       headers: { "Content-Type": contentType },
-      body: isJson ? JSON.stringify(body) : (body as BodyInit),
+      body: isJson ? JSON.stringify(body) : (body as RequestInit["body"]),
     },
   );
   if (!res.ok) {

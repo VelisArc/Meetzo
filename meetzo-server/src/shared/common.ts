@@ -1,7 +1,7 @@
 // Shared VM config: JWT auth, OTP proof, coupon, billing, and internal helpers
 // Ported from meetzo-web/src/lib/... internals.
 
-import crypto from "node:crypto";
+import * as crypto from "node:crypto";
 
 export const FREE_DAILY_LIKES = 10;
 
@@ -46,6 +46,41 @@ export const PROFILE_UNSET_CHOICE_COLUMNS =
 /** One NULL per entry in {@link PROFILE_UNSET_CHOICE_COLUMNS}. */
 export const PROFILE_UNSET_CHOICE_VALUES =
   "NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL";
+
+/** Parse a JSON-encoded string array, tolerating null/invalid values. */
+export function parseJsonArray(value: string | null | undefined): string[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map((item) => String(item)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Parse a JSON-encoded value as a string array, tolerating any input type. */
+export function safeJsonArray(value: unknown): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(String(value));
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Parse a JSON-encoded value as an object, tolerating any input type. */
+export function safeJsonObject(value: unknown): Record<string, unknown> {
+  if (!value) return {};
+  try {
+    const parsed: unknown = JSON.parse(String(value));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
 
 export function nowIso(): string {
   return new Date().toISOString();

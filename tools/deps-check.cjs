@@ -26,7 +26,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
-const PROJECTS = ["meetzo-web", "meetzo-mobile", "meetzo-server"];
+const PROJECTS = ["meetzo-web", "meetzo-server"];
 
 const NODE_BUILTINS = new Set([
   "fs", "path", "url", "crypto", "os", "http", "https", "net", "tls", "dns",
@@ -37,6 +37,76 @@ const NODE_BUILTINS = new Set([
 
 function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ");
+}
+
+// Blank out template literals. Generated-code samples live inside them (the
+// developer platform's JS/Go/Python SDK snippets in developerPlatform.ts,
+// for instance): a Go sample's `import ("context" ...)` block or a JS
+// sample's `from "@meetzo/sdk"` is text this server serves to clients, not
+// an import this project makes. Scanning it verbatim reports phantom
+// undeclared dependencies. Real imports never occur inside a template
+// literal, so replacing the whole span (newlines kept, so line numbers in
+// later diagnostics stay honest) cannot hide a genuine one. Regular '…'
+// and "…" strings are copied verbatim — import specifiers live in those.
+function stripTemplateLiterals(src) {
+  let out = "";
+  let i = 0;
+  const blank = (ch) => (ch === "\n" ? "\n" : " ");
+  // Consume a '…' or "…" string starting at i; returns it verbatim.
+  const takeString = () => {
+    const quote = src[i];
+    let s = src[i++];
+    while (i < src.length && src[i] !== quote) {
+      if (src[i] === "\\") { s += src.slice(i, i + 2); i += 2; continue; }
+      if (src[i] === "\n") break; // unterminated: bail, keep the newline for outer loop
+      s += src[i++];
+    }
+    if (i < src.length && src[i] === quote) s += src[i++];
+    return s;
+  };
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "/" && src[i + 1] === "/") { // line comment: copy to newline
+      const nl = src.indexOf("\n", i);
+      const end = nl === -1 ? src.length : nl;
+      out += src.slice(i, end); i = end; continue;
+    }
+    if (ch === "/" && src[i + 1] === "*") { // block comment: copy verbatim
+      const end = src.indexOf("*/", i + 2);
+      const stop = end === -1 ? src.length : end + 2;
+      out += src.slice(i, stop); i = stop; continue;
+    }
+    if (ch === "'" || ch === '"') { out += takeString(); continue; }
+    if (ch === "`") {
+      // Template literal: blank until the closing backtick, tracking
+      // ${ … } substitutions (which may nest strings/templates/braces).
+      out += " "; i++;
+      let depth = 0;
+      while (i < src.length) {
+        const c = src[i];
+        if (depth === 0) {
+          if (c === "\\") { out += blank(src[i]) + blank(src[i + 1] || ""); i += 2; continue; }
+          if (c === "`") { out += " "; i++; break; }
+          if (c === "$" && src[i + 1] === "{") { out += "  "; i += 2; depth = 1; continue; }
+          out += blank(c); i++; continue;
+        }
+        // Inside ${ … }: only structure matters — find matching }.
+        if (c === "'" || c === '"') { const s = takeString(); out += s.replace(/[^\n]/g, " "); continue; }
+        if (c === "`") { // nested template: blank it recursively-ish
+          out += " "; i++;
+          while (i < src.length && src[i] !== "`") { if (src[i] === "\\") i++; out += blank(src[i] || ""); i++; }
+          if (i < src.length) { out += " "; i++; }
+          continue;
+        }
+        if (c === "{") depth++;
+        else if (c === "}") depth--;
+        out += blank(c); i++;
+      }
+      continue;
+    }
+    out += ch; i++;
+  }
+  return out;
 }
 
 function walkFiles(dir, out) {
@@ -102,7 +172,7 @@ for (const project of PROJECTS) {
   for (const dir of ["src", "scripts"]) walkFiles(path.join(base, dir), files);
   const imports = new Map();
   for (const file of files) {
-    const src = stripComments(fs.readFileSync(file, "utf8"));
+    const src = stripComments(stripTemplateLiterals(fs.readFileSync(file, "utf8")));
     const specs = [
       ...[...src.matchAll(/(?:from\s*|import\s*\(\s*)["']([^"']+)["']/g)].map((m) => m[1]),
       ...[...src.matchAll(/require\s*\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]),
@@ -183,10 +253,8 @@ console.log(`\n### Release version`);
   // makes /api/health advertise a version the build is not.
   const envExample = readText("meetzo-server/.env.example");
   if (envExample) add("meetzo-server/.env.example APP_VERSION", (envExample.match(/^APP_VERSION=([\d.]+)/m) || [])[1]);
-  const gradle = readText("meetzo-mobile/android/app/build.gradle");
-  if (gradle) add("meetzo-mobile/android/app/build.gradle", (gradle.match(/versionName\s+"([^"]+)"/) || [])[1]);
-  const pbx = readText("meetzo-mobile/ios/App/App.xcodeproj/project.pbxproj");
-  if (pbx) add("meetzo-mobile/ios MARKETING_VERSION", (pbx.match(/MARKETING_VERSION = ([\d.]+)/) || [])[1]);
+  const gradle = readText("meetzo-kotlin-android/app/build.gradle");
+  if (gradle) add("meetzo-kotlin-android/app/build.gradle", (gradle.match(/versionName\s+"([^"]+)"/) || [])[1]);
 
   const byVersion = new Map();
   for (const [where, value] of found) {

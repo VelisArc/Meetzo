@@ -1,19 +1,19 @@
-import { localizedMetadata } from "@/lib/seo";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ locale: string }>;
-}) {
+}): Promise<Metadata> {
   const { locale } = await params;
-  return localizedMetadata(
-    locale,
-    "/safety",
-    "Safety Guidelines - Meetzo",
-    "Meetzo Safety Guidelines - Stay safe while dating online"
-  );
+  const t = await getTranslations({ locale, namespace: "safety" });
+  return {
+    title: `${t("title")} | Meetzo`,
+    description: t("description"),
+  };
 }
 
 export default function SafetyLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <>{children}</>;
 }

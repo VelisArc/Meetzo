@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings referenced by the 2.34.0 expansion screens. Auto-generated baseline copy; refine wording as needed. -->
+<resources>
+    <string name="add_social_link">Add Social Link</string>
+    <string name="ai_assistant">Ai Assistant</string>
+    <string name="breakdown_unknown">Breakdown Unknown</string>
+    <string name="dating">Dating</string>
+    <string name="earned_on">Earned On</string>
+    <string name="learning">Learning</string>
+    <string name="social">Social</string>
+    <string name="trust_score_breakdown">Trust Score Breakdown</string>
+    <string name="unknown">Unknown</string>
+    <string name="you">You</string>
+</resources>
+

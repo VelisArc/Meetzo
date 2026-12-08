@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 
 // Usage: node tools/i18n-audit.js [projectRoot] [msgDir]
-// Defaults to ./meetzo-web. Pass meetzo-mobile as projectRoot to audit the app.
+// Defaults to ./meetzo-web, the only Next.js client in the repository.
 const root = process.argv[2] || path.join(__dirname, "..", "meetzo-web");
 const msgDir = process.argv[3] || path.join(root, "messages");
 

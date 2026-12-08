@@ -1,0 +1,978 @@
+package online.meetzo.app.ui.screens.settings
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.launch
+import online.meetzo.app.networking.apis.*
+import online.meetzo.app.viewmodel.NotificationsViewModel
+import online.meetzo.app.viewmodel.SettingsViewModel
+import online.meetzo.app.viewmodel.UserViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PrivacyControlCenterScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    val scope = rememberCoroutineScope()
+    val center by vm.privacyCenter.observeAsState()
+    val authSessions by vm.authSessions.observeAsState()
+    val devices by vm.pushDevices.observeAsState(emptyList())
+    val saving by vm.isSaving.observeAsState(false)
+    val loading by vm.isLoading.observeAsState(false)
+    val msg by vm.message.observeAsState()
+    val snackbar = remember { SnackbarHostState() }
+
+    var discoverable by remember { mutableStateOf(true) }
+    var locationVis by remember { mutableStateOf("city") }
+    var retentionDays by remember { mutableIntStateOf(365) }
+    var confirmOtherSessions by remember { mutableStateOf(false) }
+    var confirmEverywhere by remember { mutableStateOf(false) }
+    var twoFactorStatus by remember { mutableStateOf<TwoFactorStatusDto?>(null) }
+    var twoFactorSetup by remember { mutableStateOf<TwoFactorSetupDto?>(null) }
+    var twoFactorCode by remember { mutableStateOf("") }
+    var backupCodes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var twoFactorBusy by remember { mutableStateOf(false) }
+    var twoFactorError by remember { mutableStateOf<String?>(null) }
+    var twoFactorNotice by remember { mutableStateOf<String?>(null) }
+
+    val context = LocalContext.current
+    fun copySecurityText(label: String, value: String) {
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
+        twoFactorNotice = "$label copied"
+    }
+
+    LaunchedEffect(Unit) {
+        vm.load()
+        vm.getTwoFactorStatus().onSuccess { twoFactorStatus = it }.onFailure {
+            twoFactorError = it.message ?: "Could not load two-factor status"
+        }
+    }
+    LaunchedEffect(center) {
+        center?.preferences?.let {
+            discoverable = it.isDiscoverable
+            locationVis = it.locationVisibility
+            retentionDays = it.chatRetentionDays
+        }
+    }
+    LaunchedEffect(msg) {
+        msg?.let { snackbar.showSnackbar(it); vm.clearMessage() }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Privacy Control Center") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                SettingsCard("Visibility & Retention", Icons.Filled.Visibility) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Discoverable in Feed")
+                        Switch(checked = discoverable, onCheckedChange = { discoverable = it })
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Location Visibility", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("hidden", "city", "approximate").forEach { mode ->
+                            FilterChip(selected = locationVis == mode, onClick = { locationVis = mode }, label = { Text(mode, maxLines = 1) })
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Chat Retention: $retentionDays days", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(30, 90, 365).forEach { d ->
+                            FilterChip(selected = retentionDays == d, onClick = { retentionDays = d }, label = { Text("${d}d", maxLines = 1) })
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { vm.updatePrivacyCenter(discoverable, locationVis, retentionDays) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Save Privacy Preferences")
+                    }
+                }
+            }
+
+            item {
+                val sessions = authSessions?.sessions ?: center?.sessions.orEmpty().map { s ->
+                    AuthDeviceSessionDto(
+                        id = s.id,
+                        deviceInfo = s.deviceInfo,
+                        platform = s.platform,
+                        appVersion = s.appVersion,
+                        startedAt = s.startedAt,
+                        lastActiveAt = s.lastSeenAt,
+                        expiresAt = s.expiresAt
+                    )
+                }
+                SettingsCard("Active Sessions (${authSessions?.activeCount ?: sessions.size})", Icons.Filled.Devices) {
+                    sessions.forEach { s ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(s.deviceInfo.ifBlank { s.platform.ifBlank { "Unknown device" } }, fontSize = 13.sp)
+                                val lastActive = s.lastActiveAt ?: s.startedAt.orEmpty()
+                                val currentLabel = if (s.isCurrent) " · This device" else ""
+                                Text(listOfNotNull(s.platform.takeIf(String::isNotBlank), lastActive.takeIf(String::isNotBlank)).joinToString(" · ") + currentLabel, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (!s.isCurrent) {
+                                TextButton(onClick = { vm.revokeSession(s.id) }, enabled = !saving && authSessions?.canManageOtherSessions == true) {
+                                    Text("Sign out", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                    if (!loading && authSessions?.canManageOtherSessions != true && sessions.isNotEmpty()) {
+                        Text("Sign in again to manage device sessions.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (authSessions?.canManageOtherSessions == true && sessions.any { !it.isCurrent }) {
+                        OutlinedButton(onClick = { confirmOtherSessions = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                            Text("Sign out other devices", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { confirmEverywhere = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                        Text("Sign out everywhere", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+
+            item {
+                SettingsCard("Two-factor authentication", Icons.Filled.Security) {
+                    Text(
+                        if (twoFactorStatus?.enabled == true) "An authenticator app protects password sign-ins."
+                        else "Add an authenticator app code as a second step when signing in with a password.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (twoFactorStatus?.enabled == true) {
+                        Text("Enabled · ${twoFactorStatus?.backupCodesRemaining ?: 0} recovery codes remaining", fontWeight = FontWeight.Medium)
+                    }
+                    twoFactorError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                    twoFactorNotice?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
+
+                    twoFactorSetup?.let { setup ->
+                        Text("Add this account in an authenticator app, then enter its current 6-digit code. Setup expires in ${setup.expiresInSeconds / 60} minutes.", fontSize = 13.sp)
+                        SelectionContainer { Text(setup.secret, fontWeight = FontWeight.Bold, letterSpacing = 2.sp) }
+                        OutlinedButton(onClick = { copySecurityText("Authenticator secret", setup.secret) }) {
+                            Text("Copy setup key")
+                        }
+                        OutlinedButton(onClick = { copySecurityText("Authenticator setup URL", setup.otpauthUrl) }) {
+                            Text("Copy authenticator link")
+                        }
+                    }
+
+                    if (twoFactorStatus?.enabled != true && twoFactorSetup == null) {
+                        Button(
+                            onClick = {
+                                twoFactorBusy = true
+                                twoFactorError = null
+                                twoFactorNotice = null
+                                scope.launch {
+                                    vm.setupTwoFactor().onSuccess { twoFactorSetup = it }
+                                        .onFailure { twoFactorError = it.message ?: "Could not start two-factor setup" }
+                                    twoFactorBusy = false
+                                }
+                            },
+                            enabled = !twoFactorBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Set up authenticator") }
+                    }
+
+                    if (twoFactorSetup != null || twoFactorStatus?.enabled == true) {
+                        OutlinedTextField(
+                            value = twoFactorCode,
+                            onValueChange = { value ->
+                                twoFactorCode = value.filter { it.isLetterOrDigit() || it == '-' }.uppercase().take(16)
+                            },
+                            label = { Text("Authenticator or recovery code") },
+                            singleLine = true,
+                            enabled = !twoFactorBusy,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    if (twoFactorSetup != null) {
+                        Button(
+                            onClick = {
+                                twoFactorBusy = true
+                                twoFactorError = null
+                                twoFactorNotice = null
+                                scope.launch {
+                                    vm.enableTwoFactor(twoFactorCode).onSuccess { result ->
+                                        twoFactorStatus = (twoFactorStatus ?: TwoFactorStatusDto()).copy(enabled = true, method = "totp", backupCodesRemaining = result.backupCodes.size)
+                                        twoFactorSetup = null
+                                        twoFactorCode = ""
+                                        backupCodes = result.backupCodes
+                                    }.onFailure { twoFactorError = it.message ?: "Could not enable two-factor authentication" }
+                                    twoFactorBusy = false
+                                }
+                            },
+                            enabled = !twoFactorBusy && twoFactorCode.length == 6,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (twoFactorBusy) "Verifying…" else "Verify and enable") }
+                    }
+
+                    if (twoFactorStatus?.enabled == true) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    twoFactorBusy = true
+                                    twoFactorError = null
+                                    scope.launch {
+                                        vm.verifyTwoFactor(twoFactorCode).onSuccess {
+                                            twoFactorNotice = "Authenticator code verified"
+                                            twoFactorCode = ""
+                                        }.onFailure { twoFactorError = it.message ?: "Code verification failed" }
+                                        twoFactorBusy = false
+                                    }
+                                }, enabled = !twoFactorBusy && twoFactorCode.isNotBlank(), modifier = Modifier.weight(1f)
+                            ) { Text("Verify code") }
+                            OutlinedButton(
+                                onClick = {
+                                    twoFactorBusy = true
+                                    twoFactorError = null
+                                    scope.launch {
+                                        vm.regenerateTwoFactorBackupCodes(twoFactorCode).onSuccess { result ->
+                                            backupCodes = result.backupCodes
+                                            twoFactorStatus = twoFactorStatus?.copy(backupCodesRemaining = result.backupCodes.size)
+                                            twoFactorCode = ""
+                                        }.onFailure { twoFactorError = it.message ?: "Could not regenerate recovery codes" }
+                                        twoFactorBusy = false
+                                    }
+                                }, enabled = !twoFactorBusy && twoFactorCode.length == 6, modifier = Modifier.weight(1f)
+                            ) { Text("New recovery codes") }
+                        }
+                        TextButton(
+                            onClick = {
+                                twoFactorBusy = true
+                                twoFactorError = null
+                                scope.launch {
+                                    vm.disableTwoFactor(twoFactorCode).onSuccess {
+                                        twoFactorStatus = twoFactorStatus?.copy(enabled = false, method = null, backupCodesRemaining = 0)
+                                        backupCodes = emptyList()
+                                        twoFactorCode = ""
+                                        twoFactorNotice = "Two-factor authentication disabled"
+                                    }.onFailure { twoFactorError = it.message ?: "Could not disable two-factor authentication" }
+                                    twoFactorBusy = false
+                                }
+                            }, enabled = !twoFactorBusy && twoFactorCode.isNotBlank()
+                        ) { Text("Disable two-factor authentication", color = MaterialTheme.colorScheme.error) }
+                    }
+
+                    if (backupCodes.isNotEmpty()) {
+                        Text("Save these recovery codes now. They are shown only once; each code can be used once.", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                        SelectionContainer { Text(backupCodes.joinToString("\n"), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
+                        OutlinedButton(onClick = { copySecurityText("Meetzo recovery codes", backupCodes.joinToString("\n")) }) {
+                            Text("Copy recovery codes")
+                        }
+                    }
+                }
+            }
+
+            item {
+                SettingsCard("Push Devices (${devices.size})", Icons.Filled.NotificationsActive) {
+                    devices.forEach { dev ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${dev.platform} (${dev.kind})", fontSize = 13.sp)
+                            TextButton(onClick = { vm.removePushDevice(dev.id) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                    OutlinedButton(onClick = { vm.sendTestPush() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Send Test Push Notification")
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmOtherSessions) {
+        AlertDialog(
+            onDismissRequest = { confirmOtherSessions = false },
+            title = { Text("Sign out other devices?") },
+            text = { Text("This device will stay signed in. You can sign in again on those devices later.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmOtherSessions = false
+                    vm.revokeOtherSessions()
+                }) { Text("Sign out other devices") }
+            },
+            dismissButton = { TextButton(onClick = { confirmOtherSessions = false }) { Text("Cancel") } }
+        )
+    }
+    if (confirmEverywhere) {
+        AlertDialog(
+            onDismissRequest = { confirmEverywhere = false },
+            title = { Text("Sign out everywhere?") },
+            text = { Text("This will sign out this device and all other devices using your Meetzo account.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmEverywhere = false
+                    vm.revokeAllSessions()
+                }) { Text("Sign out everywhere") }
+            },
+            dismissButton = { TextButton(onClick = { confirmEverywhere = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DataExportScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exports by remember { mutableStateOf<List<DataExportItemDto>>(emptyList()) }
+    var exportedText by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { vm.getDataExportManifest().onSuccess { exports = it } }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Data Export") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        vm.requestDataExport("json").onSuccess {
+                            vm.getDataExportManifest().onSuccess { exports = it }
+                        }
+                        vm.exportAccountJson().onSuccess { exportedText = it.toString() }
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (busy) "Preparing export..." else "Export My Account Data (JSON)")
+            }
+
+            exportedText?.let { json ->
+                OutlinedButton(
+                    onClick = {
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, json.take(50_000))
+                        }
+                        context.startActivity(Intent.createChooser(share, "Share Exported Data"))
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Share / Save Exported JSON") }
+            }
+
+            Text("Export History", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            if (exports.isEmpty()) Text("No exports requested yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            exports.forEach { ex ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${ex.format.uppercase()} Export", fontWeight = FontWeight.SemiBold)
+                            Text("${ex.status} · ${ex.createdAt}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = {
+                            scope.launch {
+                                vm.downloadDataExport(ex.id).onSuccess { raw ->
+                                    exportedText = raw
+                                }
+                            }
+                        }) { Text("Download") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActivityLogScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    var logs by remember { mutableStateOf<List<ActivityLogEntryDto>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        vm.getActivityLog().onSuccess { logs = it.activities }
+        loading = false
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Activity Log") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        if (loading) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (logs.isEmpty()) item { Text("No activity events recorded yet.") }
+                items(logs) { item ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(item.action, fontWeight = FontWeight.SemiBold)
+                            item.detail?.let { Text(it, fontSize = 13.sp) }
+                            Text("${item.platform ?: ""} · ${item.timestamp}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RateLimitsScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    var data by remember { mutableStateOf<RateLimitsResponse?>(null) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        vm.getRateLimits().onSuccess { data = it }
+        loading = false
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Rate Limits Overview") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+            if (loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
+            else {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Account Rate Limit Status", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text(data?.limits?.toString() ?: "All rate limit buckets healthy.", fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpotlightAnalyticsScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    var data by remember { mutableStateOf<SpotlightAnalyticsResponse?>(null) }
+    var loading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        vm.getSpotlightAnalytics().onSuccess { data = it }
+        loading = false
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Spotlight Analytics") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+            if (loading) CircularProgressIndicator(Modifier.align(Alignment.Center))
+            else {
+                val sum = data?.summary
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Spotlight Performance", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text("Impressions: ${sum?.impressions ?: 0}")
+                        Text("Likes received: ${sum?.likes ?: 0}")
+                        Text("Matches: ${sum?.matches ?: 0}")
+                        Text("Status: ${if (sum?.active == true) "Active" else "Inactive"}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AccessibilityScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    val scope = rememberCoroutineScope()
+    var prefs by remember { mutableStateOf(AccessibilityPrefsDto()) }
+    var presets by remember { mutableStateOf<List<AccessibilityPresetDto>>(emptyList()) }
+    var msg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        vm.getAccessibilityPreferences().onSuccess {
+            prefs = it
+            online.meetzo.app.ui.theme.ThemeState.updateAccessibility(
+                highContrast = it.highContrast,
+                reducedMotion = it.reducedMotion,
+                textScale = if (it.largeText) 1.2f else 1.0f
+            )
+        }
+        vm.getAccessibilityPresets().onSuccess { presets = it }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Accessibility Center") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (presets.isNotEmpty()) {
+                Text("Quick Presets", fontWeight = FontWeight.Bold)
+                presets.forEach { preset ->
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            vm.applyAccessibilityPreset(preset.key).onSuccess {
+                                prefs = it
+                                msg = "Applied ${preset.name}"
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(preset.name)
+                    }
+                }
+            }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AccessibilitySwitch("High Contrast", prefs.highContrast) { prefs = prefs.copy(highContrast = it) }
+                    AccessibilitySwitch("Reduced Motion", prefs.reducedMotion) { prefs = prefs.copy(reducedMotion = it) }
+                    AccessibilitySwitch("Large Text", prefs.largeText) { prefs = prefs.copy(largeText = it) }
+                    AccessibilitySwitch("Screen Reader Hints", prefs.screenReaderHints) { prefs = prefs.copy(screenReaderHints = it) }
+                    AccessibilitySwitch("Always Show Captions", prefs.captionsAlways) { prefs = prefs.copy(captionsAlways = it) }
+                    Button(onClick = {
+                        scope.launch {
+                                    vm.updateAccessibilityPreferences(
+                                        AccessibilityPrefsUpdateRequest(
+                                            highContrast = prefs.highContrast,
+                                            reducedMotion = prefs.reducedMotion,
+                                            largeText = prefs.largeText,
+                                            screenReaderHints = prefs.screenReaderHints,
+                                            captionsAlways = prefs.captionsAlways
+                                        )
+                                    ).onSuccess {
+                                        online.meetzo.app.ui.theme.ThemeState.updateAccessibility(
+                                            highContrast = prefs.highContrast,
+                                            reducedMotion = prefs.reducedMotion,
+                                            textScale = if (prefs.largeText) 1.2f else 1.0f
+                                        )
+                                        msg = "Saved accessibility preferences"
+                                    }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Save Preferences") }
+                }
+            }
+            msg?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        }
+    }
+}
+
+@Composable
+private fun AccessibilitySwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IntegrationsScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    val scope = rememberCoroutineScope()
+    var webhooks by remember { mutableStateOf<List<WebhookDto>>(emptyList()) }
+    var apiKeys by remember { mutableStateOf<List<ApiKeyDto>>(emptyList()) }
+    var urlInput by remember { mutableStateOf("") }
+    var keyName by remember { mutableStateOf("") }
+    var keyScopes by remember { mutableStateOf(setOf("profile:read")) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var generatedKey by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    fun reload() {
+        scope.launch {
+            vm.getWebhooks().onSuccess { webhooks = it }
+            vm.getApiKeys().onSuccess { apiKeys = it }
+        }
+    }
+
+    LaunchedEffect(Unit) { reload() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Webhooks & API") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            notice?.let { n -> item { Text(n, color = MaterialTheme.colorScheme.primary) } }
+            item {
+                SettingsCard("Add Webhook", Icons.Filled.Webhook) {
+                    OutlinedTextField(value = urlInput, onValueChange = { urlInput = it }, label = { Text("HTTPS Endpoint URL") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        scope.launch {
+                            vm.createWebhook(urlInput.trim(), listOf("match.created", "message.received")).onSuccess {
+                                urlInput = ""
+                                notice = "Webhook created"
+                                reload()
+                            }
+                        }
+                    }, enabled = urlInput.startsWith("https://"), modifier = Modifier.fillMaxWidth()) { Text("Create Webhook") }
+                }
+            }
+            items(webhooks, key = { it.id }) { hook ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(hook.url, fontWeight = FontWeight.SemiBold)
+                        Text("Events: ${hook.events.joinToString(", ")}", fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { scope.launch { vm.testWebhook(hook.id); notice = "Test sent" } }) { Text("Test") }
+                            OutlinedButton(onClick = { scope.launch { vm.deleteWebhook(hook.id); reload() } }) { Text("Delete") }
+                        }
+                    }
+                }
+            }
+            item {
+                SettingsCard("API Keys (${apiKeys.size})", Icons.Filled.Key) {
+                    OutlinedTextField(value = keyName, onValueChange = { keyName = it }, label = { Text("Key label") }, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = "profile:read" in keyScopes, onCheckedChange = { checked ->
+                            keyScopes = if (checked) keyScopes + "profile:read" else keyScopes - "profile:read"
+                        })
+                        Text("Read my profile (profile:read)", fontSize = 13.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = "activity:read" in keyScopes, onCheckedChange = { checked ->
+                            keyScopes = if (checked) keyScopes + "activity:read" else keyScopes - "activity:read"
+                        })
+                        Text("Read my activity (activity:read)", fontSize = 13.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = {
+                        scope.launch {
+                            vm.createApiKey(keyName.trim(), keyScopes.toList()).onSuccess { res ->
+                                keyName = ""
+                                keyScopes = setOf("profile:read")
+                                generatedKey = res.rawKey
+                                notice = if (res.rawKey != null) "API key created. Copy and store it now." else "API key created, but its secret was not returned. Revoke it and create another."
+                                reload()
+                            }
+                        }
+                    }, enabled = keyName.trim().length in 3..100 && keyScopes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Generate API Key") }
+                    apiKeys.forEach { k ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${k.name} (${k.prefix}…) · ${k.scopes.joinToString()}", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { scope.launch { vm.deleteApiKey(k.id); reload() } }) { Text("Revoke") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    generatedKey?.let { rawKey ->
+        AlertDialog(
+            onDismissRequest = { generatedKey = null },
+            title = { Text("Copy your API key") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("This secret is shown once. Save it somewhere secure before closing this dialog.")
+                    SelectionContainer {
+                        Text(rawKey, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Meetzo API key", rawKey))
+                    generatedKey = null
+                    notice = "API key copied. Keep it private."
+                }) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Copy key")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { generatedKey = null }) { Text("Done") }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SupportScreen(onBack: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    val userVm: UserViewModel = hiltViewModel()
+    val scope = rememberCoroutineScope()
+    var tickets by remember { mutableStateOf<List<SupportTicketDto>>(emptyList()) }
+    var subject by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var feedbackText by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf<String?>(null) }
+
+    fun reload() {
+        scope.launch { vm.getSupportTickets().onSuccess { tickets = it } }
+    }
+
+    LaunchedEffect(Unit) { reload() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Help & Support") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            notice?.let { n -> item { Text(n, color = MaterialTheme.colorScheme.primary) } }
+            item {
+                SettingsCard("Open Support Ticket", Icons.Filled.SupportAgent) {
+                    OutlinedTextField(value = subject, onValueChange = { subject = it }, label = { Text("Subject") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = message, onValueChange = { message = it }, label = { Text("Describe your issue") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                vm.createSupportTicket(subject.trim(), "general", message.trim()).onSuccess {
+                                    subject = ""
+                                    message = ""
+                                    notice = "Ticket submitted!"
+                                    reload()
+                                }
+                            }
+                        },
+                        enabled = subject.isNotBlank() && message.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Submit Ticket") }
+                }
+            }
+            items(tickets, key = { it.id }) { t ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(t.subject, fontWeight = FontWeight.SemiBold)
+                        Text("Status: ${t.status} · ${t.createdAt}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item {
+                SettingsCard("Send Product Feedback", Icons.Filled.Feedback) {
+                    OutlinedTextField(value = feedbackText, onValueChange = { feedbackText = it }, label = { Text("Your feedback") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                userVm.submitFeedback("general", feedbackText.trim()).onSuccess {
+                                    feedbackText = ""
+                                    notice = "Thanks for your feedback!"
+                                }
+                            }
+                        },
+                        enabled = feedbackText.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Send Feedback") }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppealScreen(onBack: () -> Unit) {
+    val userVm: UserViewModel = hiltViewModel()
+    val scope = rememberCoroutineScope()
+    var reason by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf("") }
+    var submitted by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Moderation Appeal") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (submitted) {
+                Text("Your appeal has been submitted for review by the Meetzo Trust & Safety team.", color = MaterialTheme.colorScheme.primary)
+            } else {
+                OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Reason for appeal") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text("Details / context") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                Button(
+                    onClick = {
+                        scope.launch {
+                            userVm.submitAppeal(reason.trim(), details.trim()).onSuccess { submitted = true }
+                        }
+                    },
+                    enabled = reason.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Submit Appeal") }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotificationsScreen(
+    onOpenTarget: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    val vm: NotificationsViewModel = hiltViewModel()
+    val notifications by vm.notifications.observeAsState(emptyList())
+    val scope = rememberCoroutineScope()
+    var unreadOnly by remember { mutableStateOf(false) }
+
+    LaunchedEffect(unreadOnly) {
+        vm.load(unreadOnly = if (unreadOnly) true else null)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Notifications") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = {
+                    TextButton(onClick = { scope.launch { vm.markAllAsRead() } }) { Text("Read all") }
+                    TextButton(onClick = { scope.launch { vm.deleteAll() } }) { Text("Clear") }
+                }
+            )
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !unreadOnly, onClick = { unreadOnly = false }, label = { Text("All") })
+                FilterChip(selected = unreadOnly, onClick = { unreadOnly = true }, label = { Text("Unread") })
+            }
+            if (notifications.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("You're all caught up!", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(notifications, key = { it.id }) { n ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                scope.launch { vm.markAsRead(n.id) }
+                                n.url.takeIf { it.isNotBlank() }?.let { onOpenTarget(it) }
+                            },
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (!n.isRead) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                else MaterialTheme.colorScheme.surface
+                            )
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(n.title, fontWeight = FontWeight.SemiBold)
+                                    Text(n.body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(n.createdAt, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(onClick = { scope.launch { vm.delete(n.id) } }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LegalScreen(doc: String, onBack: () -> Unit) {
+    val (title, body) = when (doc) {
+        "terms" -> "Terms of Service" to "Meetzo is exclusively for adults aged 18 and older. Respect community members, keep interactions lawful and consensual, and never impersonate others, harass members, or solicit money."
+        "privacy" -> "Privacy Policy" to "Meetzo collects only the profile, location, match, and safety information required to deliver the platform. Private albums, blocks, and reports remain confidential. You can export or permanently delete your account data anytime from Settings."
+        "guidelines" -> "Community Guidelines" to "Be kind, authentic, and respectful. Harassment, hate speech, non-consensual content, underage accounts, and financial scams result in immediate permanent account removal."
+        "child-safety" -> "Child Safety Standards" to "Meetzo strictly prohibits anyone under 18 years old and maintains zero tolerance for Child Sexual Abuse Material (CSAM) or Child Sexual Exploitation and Abuse (CSAE). Suspected violations are immediately reported to authorities and removed. Report any concern to safety@meetzo.online."
+        "cookies" -> "Cookie & Storage Policy" to "Meetzo uses secure local storage and essential tokens strictly for authentication, theme/language preferences, and offline message reliability."
+        "refund" -> "Refund Policy" to "Digital subscriptions and consumables may be eligible for refund review within the applicable statutory window. Open Purchases in Meetzo to request or track a refund, or manage Google Play subscriptions through Play Store."
+        "data-deletion" -> "Account & Data Deletion" to "You can request a full JSON/CSV archive via Data Export or permanently delete your Meetzo account and associated profile, photos, matches, and messages via Settings > Danger Zone."
+        else -> "Safety & Legal Information" to "For full legal policies, child safety standards, and cookie/refund policies visit https://meetzo.online."
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+            )
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(20.dp).verticalScroll(rememberScrollState())) {
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text(body, fontSize = 15.sp, lineHeight = 22.sp)
+        }
+    }
+}

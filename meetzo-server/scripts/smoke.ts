@@ -54,14 +54,17 @@ async function main(): Promise<void> {
   res = await req("/api/internal/otp?email=smoke%40example.com");
   console.log(`GET /otp -> ${res.status}`);
   if (res.ok) {
-    const data = await res.json();
+    const data = await res.json() as { found?: boolean };
     console.log("  OTP row:", data.found ? "exists" : "not found");
   }
 
   // 4. Plan tier
   res = await req("/api/internal/plan-tier/smoke-uid");
   console.log(`GET /plan-tier -> ${res.status}`);
-  if (res.ok) console.log("  tier:", (await res.json()).tier);
+  if (res.ok) {
+    const data = await res.json() as { tier?: string };
+    console.log("  tier:", data.tier);
+  }
 
   // 5. Internal account status (chat worker)
   res = await req("/api/internal/account-status?uid=smoke-uid");

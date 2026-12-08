@@ -4,7 +4,7 @@
 // frontends, which hid a whole class of breakage — the Telegram bot's
 // /api/internal/telegram-pending calls 404'd on the VM API and nothing flagged
 // it, because the caller lives in a server-side lib rather than a page):
-//   * meetzo-web / meetzo-mobile client calls   -> meetzo-server or Next routes
+//   * meetzo-web client calls   -> meetzo-server or Next routes
 //   * meetzo-web server-side + meetzo-server internal calls -> /api/internal/*
 //   * HTTP method mismatches (a path that exists, but not for that verb)
 const fs = require("fs");
@@ -227,17 +227,58 @@ function inferMethod(src, index, fallback) {
     if (call) return call[1].toUpperCase();
   }
 
-  // Only look inside the current call: stop at the next call site, otherwise a
-  // neighbouring `{ method: "POST" }` leaks onto a bare GET and invents a
-  // mismatch.
-  const tail = src.slice(index + 1);
-  const next = tail.search(/(?:apiFetch|apiGet|apiPost|apiPut|apiPatch|apiDelete|internalFetch|getApiUrl|request|apiRequest|http|api|call|send|fetch)\s*\(/);
-  const scope = (next === -1 ? tail.slice(0, 400) : tail.slice(0, Math.min(next, 400)));
-  const m = scope.match(/method:\s*["'`](\w+)["'`]/);
-  return m ? m[1].toUpperCase() : fallback;
+  // Scan the ENTIRE statement the match lives in - not a character window and
+  // not just the innermost parentheses. Innermost-paren scanning broke on
+  // apiFetch(getApiUrl("/api/..."), { method: "POST" }) because the options
+  // object lives in the OUTER call; fixed windows bled into the next helper (a
+  // group-chat invite POST re-labelled DELETE from a neighbouring kick
+  // helper). Depth covers (), [] and {} so option objects stay in scope; the
+  // statement ends at ';', a closing '}', or a newline that starts a fresh
+  // statement (the next significant char is not a continuation such as '.',
+  // ',', ')', ']', '}' or an operator).
+  const tail = src.slice(index);
+  let depth = 0;
+  let inStr = null;
+  let lastSignificant = "";
+  let end = tail.length;
+  for (let i = 0; i < tail.length; i++) {
+    const ch = tail[i];
+    if (inStr) {
+      if (ch === "\\") { i++; continue; }
+      if (ch === inStr) { inStr = null; lastSignificant = ch; }
+      continue;
+    }
+    if (ch === "/" && tail[i + 1] === "/") { while (i < tail.length && tail[i] !== "\n") i++; continue; }
+    if (ch === "/" && tail[i + 1] === "*") { i += 2; while (i < tail.length && !(tail[i] === "*" && tail[i + 1] === "/")) i++; i++; continue; }
+    if (ch === "'" || ch === '"' || ch === "`") { inStr = ch; lastSignificant = ch; continue; }
+    if (ch === "(" || ch === "[" || ch === "{") { depth++; lastSignificant = ch; continue; }
+    if (ch === ")" || ch === "]" || ch === "}") {
+      depth--;
+      if (ch === "}" && depth < 0) { end = i; break; }
+      lastSignificant = ch;
+      continue;
+    }
+    if (ch === ";" && depth <= 0) { end = i; break; }
+    if (ch === "," && depth <= 0) continue; // sibling arguments stay in scope
+    if (ch === "\n" && depth <= 0 && lastSignificant) {
+      const nextSig = tail.slice(i + 1).match(/\S/);
+      const continuation = !nextSig || [",", ".", ")", "]", "}", ";", "?", ":", "+", "-", "*", "/", "&", "|", "=", "<", ">"].includes(nextSig[0]);
+      if (!continuation) { end = i; break; }
+      lastSignificant = "";
+      continue;
+    }
+    if (!/\s/.test(ch)) lastSignificant = ch;
+  }
+  const scope = tail.slice(0, end);
+  const verbRe = /(?:method:\s*["'`](\w+)["'`])|(?:\bjson\(\s*["'`](\w+)["'`])/g;
+  let verb = null;
+  for (const m of scope.matchAll(verbRe)) {
+    if (m[1] || m[2]) { verb = (m[1] || m[2]).toUpperCase(); break; }
+  }
+  return verb || fallback;
 }
 
-for (const dir of ["meetzo-web/src", "meetzo-mobile/src", "meetzo-server/src"]) {
+for (const dir of ["meetzo-web/src", "meetzo-server/src"]) {
   const shapes = dir.startsWith("meetzo-server")
     ? CALL_SHAPES
     : [...CALL_SHAPES, ...CLIENT_SHAPES];

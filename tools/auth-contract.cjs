@@ -16,19 +16,28 @@ const requireText = (file, text, label = text) => {
   if (!read(file).includes(text)) failures.push(`${file}: missing ${label}`);
 };
 
-const mobileAuthPath = "meetzo-mobile/src/components/AuthProvider.tsx";
-const nativePluginPath = "meetzo-mobile/android/app/src/main/java/online/meetzo/app/GoogleCloudAuthPlugin.java";
-const mainActivityPath = "meetzo-mobile/android/app/src/main/java/online/meetzo/app/MainActivity.java";
+const androidRoot = "meetzo-kotlin-android/app/src/main/java/online/meetzo/app";
+const nativeSignInPath = `${androidRoot}/auth/GoogleSignInHelper.kt`;
+const authRepositoryPath = `${androidRoot}/repository/AuthRepository.kt`;
+const authApiPath = `${androidRoot}/networking/apis/AuthApiService.kt`;
 const serverAuthPath = "meetzo-server/src/server/auth.ts";
 const googleVerifierPath = "meetzo-server/src/firebase/googleIdToken.ts";
 
-const mobileAuth = read(mobileAuthPath);
 for (const text of [
-  'registerPlugin<NativeGoogleAuthPlugin>("GoogleCloudAuth")',
-  "NativeGoogleAuth.signIn()",
-  'getApiUrl("/api/auth/google/native")',
-]) requireText(mobileAuthPath, text);
+  "androidx.credentials.CredentialManager",
+  "GetSignInWithGoogleOption",
+  "GoogleIdTokenCredential",
+  "default_web_client_id",
+  "googleIdToken.idToken",
+]) requireText(nativeSignInPath, text);
+requireText(authApiPath, '@POST("api/auth/google/native")');
+requireText(authRepositoryPath, "googleNativeSignIn(GoogleSignInRequest(idToken = idToken))");
 
+const nativeAuthSource = [
+  read(nativeSignInPath),
+  read(authRepositoryPath),
+  read(authApiPath),
+].join("\n");
 for (const pattern of [
   /FirebaseAuthentication/i,
   /GoogleAuthProvider/i,
@@ -36,17 +45,8 @@ for (const pattern of [
   /signInWithRedirect\s*\(/,
   /signInWithCredential\s*\(/,
 ]) {
-  if (pattern.test(mobileAuth)) failures.push(`${mobileAuthPath}: forbidden Firebase/web Google sign-in path ${pattern}`);
+  if (pattern.test(nativeAuthSource)) failures.push(`${nativeSignInPath}: forbidden Firebase/web Google sign-in path ${pattern}`);
 }
-
-for (const text of [
-  "androidx.credentials.CredentialManager",
-  "GetSignInWithGoogleOption",
-  "GoogleIdTokenCredential",
-  '"default_web_client_id"',
-  'result.put("idToken", idToken)',
-]) requireText(nativePluginPath, text);
-requireText(mainActivityPath, "registerPlugin(GoogleCloudAuthPlugin.class)");
 
 const serverAuth = read(serverAuthPath);
 const nativeHandlerStart = serverAuth.indexOf("export async function handleGoogleNative(");

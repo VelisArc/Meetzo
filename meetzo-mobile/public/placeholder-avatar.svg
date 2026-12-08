@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="No photo yet">
-  <!-- Placeholder for a member who has not uploaded a photo yet. The two
-       clients reference /placeholder-avatar.svg from PublicProfileView; it used
-       to point at /placeholder-avatar.png, a file neither public/ folder ever
-       had, so every photo-less profile showed a broken-image icon. -->
-  <rect width="600" height="600" fill="#F4F1EC"/>
-  <circle cx="300" cy="238" r="86" fill="#D8D2C6"/>
-  <path d="M300 348c-98 0-178 62-190 144a24 24 0 0 0 23.9 26h332.2a24 24 0 0 0 23.9-26c-12-82-92-144-190-144z" fill="#D8D2C6"/>
-</svg>

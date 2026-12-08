@@ -231,3 +231,4 @@ CREATE INDEX IF NOT EXISTS idx_relationship_health_updated
 -- Add gift_credits column to profiles if not exists
 -- SQLite doesn't support IF NOT EXISTS for columns, so we try and ignore errors
 -- This is handled in the migration process
+
