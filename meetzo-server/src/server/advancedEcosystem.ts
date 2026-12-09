@@ -326,29 +326,39 @@ export async function handleGetDiscoveryRecommendations(c: Ctx): Promise<Respons
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
 
-  const limit = Math.min(50, Number(c.req.query("limit") || 20));
-  const excludeUid = c.req.query("exclude_uid");
+  const db = getDB();
+  const limit = Math.min(50, Math.max(1, Number(c.req.query("limit") || 20) || 20));
+  const excludeUid = c.req.query("exclude_uid") || "";
+  const viewer = await db.prepare("SELECT age, location FROM profiles WHERE uid = ?").bind(auth.uid).first<{ age: number | null; location: string | null }>();
+  const viewerAge = typeof viewer?.age === "number" && Number.isFinite(viewer.age) ? viewer.age : 25;
+  const ageMin = Number(process.env.DISCOVERY_AGE_MIN ?? 18);
+  const ageMax = Number(process.env.DISCOVERY_AGE_MAX ?? 80);
+  const locationFilter = (process.env.DISCOVERY_LOCATION || "").trim();
 
-  const recommendations = await getDB().prepare(`
+  const recommendations = await db.prepare(`
     SELECT p.uid, p.full_name, p.age, p.bio, p.interests, p.photos, p.verified,
            p.plan_tier,
            CAST(json_array_length(CASE WHEN json_valid(p.interests) THEN p.interests ELSE '[]' END) AS REAL) as interest_count,
-           ABS(p.age - ?) as age_diff,
+           ABS(COALESCE(p.age, ?) - ?) as age_diff,
            CASE WHEN p.incognito = 0 AND p.moderation_status = 'clear' THEN 1 ELSE 0 END as visible
     FROM profiles p
     WHERE p.uid != ?
       AND p.uid != ?
-      AND p.incognito = 0
-      AND p.moderation_status = 'clear'
-      AND ABS(p.age - ?) BETWEEN ? AND ?
-      AND p.location = ?
+      AND COALESCE(p.incognito, 0) = 0
+      AND COALESCE(p.moderation_status, 'clear') = 'clear'
+      AND COALESCE(p.age, 25) BETWEEN ? AND ?
+      ${locationFilter ? "AND p.location = ?" : ""}
     ORDER BY RANDOM()
     LIMIT ?
   `).bind(
-    auth.uid, auth.uid, excludeUid || '', auth.uid,
-    Number(process.env.DISCOVERY_AGE_MIN) || 18,
-    Number(process.env.DISCOVERY_AGE_MAX) || 80,
-    process.env.DISCOVERY_LOCATION || ''
+    viewerAge,
+    viewerAge,
+    auth.uid,
+    excludeUid,
+    ageMin,
+    ageMax,
+    ...(locationFilter ? [locationFilter] : []),
+    limit,
   ).all<Record<string, unknown>>();
 
   return json({ recommendations: recommendations.results || [] });
@@ -868,10 +878,16 @@ export async function handleGetAdvancedCreators(c: Ctx): Promise<Response> {
         verified: Number(r.is_verified) === 1,
         rating: Number(stats.rating ?? 4.8),
         reviewCount: Number(stats.reviews ?? 0),
+        monthlyEarnings: Number(stats.monthlyEarnings ?? 0),
+        sessionCount: Number(stats.sessions ?? 0),
         createdAt: String(r.created_at || nowIso()),
       };
     })
-    .filter((cr) => !specialty || cr.specialties.some((s) => s.toLowerCase().includes(specialty)) || cr.bio.toLowerCase().includes(specialty));
+    .filter((cr) => {
+      const minRating = Number(c.req.query("minRating") || 0);
+      if (minRating > 0 && cr.rating < minRating) return false;
+      return !specialty || cr.specialties.some((s) => s.toLowerCase().includes(specialty)) || cr.bio.toLowerCase().includes(specialty);
+    });
 
   return json(creators);
 }
@@ -890,8 +906,8 @@ export async function handleGetAdvancedCurrencies(c: Ctx): Promise<Response> {
   const list = currenciesRes.results || [];
   if (list.length === 0) {
     return json([
-      { id: "meetzo_coins", code: "COINS", name: "Meetzo Coins", symbol: "MC", balance: Number(wallet?.coins_balance ?? 50) },
-      { id: "gift_tokens", code: "GEMS", name: "Gift Tokens", symbol: "GT", balance: Number(wallet?.gems_balance ?? 0) },
+      { id: "meetzo_coins", code: "COINS", name: "Meetzo Coins", symbol: "MC", type: "coins", source: "wallet", balance: Number(wallet?.coins_balance ?? 50) },
+      { id: "gift_tokens", code: "GEMS", name: "Gift Tokens", symbol: "GT", type: "gems", source: "wallet", balance: Number(wallet?.gems_balance ?? 0) },
     ]);
   }
 
@@ -903,6 +919,8 @@ export async function handleGetAdvancedCurrencies(c: Ctx): Promise<Response> {
       code: String(cur.code),
       name: String(cur.name),
       symbol: String(cur.symbol || cur.code),
+      type: code.includes("gem") ? "gems" : "coins",
+      source: "wallet",
       balance,
     };
   }));
@@ -967,6 +985,9 @@ export async function handleGetAdvancedCommunityRecommendations(c: Ctx): Promise
       category: String(r.category || "community"),
       tags,
       memberCount: Number(r.member_count ?? 0),
+      activityScore: Number(r.member_count ?? 0) * 10,
+      joined: false,
+      recommendedReasons: tags.length > 0 ? [`Matches ${tags.slice(0, 2).join(", ")}`] : ["Popular community"],
     };
   }));
 }
@@ -981,7 +1002,12 @@ export async function handleGetAdvancedUserInsights(c: Ctx): Promise<Response> {
     .bind(auth.uid)
     .all<Record<string, unknown>>()
     .catch(() => ({ results: [] }));
-  return json(rows.results || []);
+  return json((rows.results || []).map((r) => ({
+    ...r,
+    type: String(r.category || "insight"),
+    strength: Number(r.priority ?? 1),
+    createdAt: String(r.created_at || nowIso()),
+  })));
 }
 
 // ---------------------------------------------------------------------------

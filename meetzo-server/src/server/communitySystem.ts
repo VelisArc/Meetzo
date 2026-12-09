@@ -140,6 +140,50 @@ export function registerCommunitySystemRoutes(app: Hono<{ Variables: AppVariable
     }
   });
   
+  // Get community analytics (registered before :id so "analytics" is not captured as an id)
+  app.get("/internal/community/analytics", async (c) => {
+    try {
+      const db = getDB();
+      
+      const analytics = await db.prepare(`
+        SELECT 
+          COUNT(*) as active_communities,
+          SUM(member_count) as total_members,
+          SUM(post_count) as total_posts,
+          AVG(activity_score) as avg_activity,
+          AVG(member_count) as avg_members_per_community
+        FROM communities WHERE is_moderated = 1
+      `).first<{
+        active_communities: number;
+        total_members: number;
+        total_posts: number;
+        avg_activity: number;
+        avg_members_per_community: number;
+      }>();
+      
+      // Top categories
+      const topCategories = await db.prepare(`
+        SELECT category, COUNT(*) as count
+        FROM communities 
+        WHERE is_moderated = 1
+        GROUP BY category 
+        ORDER BY count DESC 
+        LIMIT 5
+      `).all<{ category: string; count: number }>();
+      
+      return c.json({
+        activeCommunities: analytics?.active_communities || 0,
+        totalMembers: analytics?.total_members || 0,
+        avgPostsPerDay: (analytics?.total_posts || 0) / 30,
+        engagementRate: Math.min(100, (analytics?.avg_activity || 0) / 10),
+        topCategories: topCategories.results || [],
+      });
+    } catch (error) {
+      console.error("Failed to fetch community analytics:", error);
+      return c.json({ error: "Internal error" }, 500);
+    }
+  });
+
   // Get specific community with members
   app.get("/internal/community/:id", async (c) => {
     try {
@@ -370,50 +414,6 @@ export function registerCommunitySystemRoutes(app: Hono<{ Variables: AppVariable
       return c.json({ success: true });
     } catch (error) {
       console.error("Failed to like post:", error);
-      return c.json({ error: "Internal error" }, 500);
-    }
-  });
-  
-  // Get community analytics
-  app.get("/internal/community/analytics", async (c) => {
-    try {
-      const db = getDB();
-      
-      const analytics = await db.prepare(`
-        SELECT 
-          COUNT(*) as active_communities,
-          SUM(member_count) as total_members,
-          SUM(post_count) as total_posts,
-          AVG(activity_score) as avg_activity,
-          AVG(member_count) as avg_members_per_community
-        FROM communities WHERE is_moderated = 1
-      `).first<{
-        active_communities: number;
-        total_members: number;
-        total_posts: number;
-        avg_activity: number;
-        avg_members_per_community: number;
-      }>();
-      
-      // Top categories
-      const topCategories = await db.prepare(`
-        SELECT category, COUNT(*) as count
-        FROM communities 
-        WHERE is_moderated = 1
-        GROUP BY category 
-        ORDER BY count DESC 
-        LIMIT 5
-      `).all<{ category: string; count: number }>();
-      
-      return c.json({
-        activeCommunities: analytics?.active_communities || 0,
-        totalMembers: analytics?.total_members || 0,
-        avgPostsPerDay: (analytics?.total_posts || 0) / 30,
-        engagementRate: Math.min(100, (analytics?.avg_activity || 0) / 10),
-        topCategories: topCategories.results || [],
-      });
-    } catch (error) {
-      console.error("Failed to fetch community analytics:", error);
       return c.json({ error: "Internal error" }, 500);
     }
   });

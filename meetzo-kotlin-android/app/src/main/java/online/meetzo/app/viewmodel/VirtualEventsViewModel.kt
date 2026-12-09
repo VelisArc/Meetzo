@@ -36,15 +36,19 @@ class VirtualEventsViewModel @Inject constructor(
         val showEventDetail: Boolean = false,
         val selectedEvent: VirtualEvent? = null,
         val showCreateEvent: Boolean = false,
-        val showFilters: Boolean = false
+        val showFilters: Boolean = false,
+        val error: String? = null
     )
 
+    private var loadJob: kotlinx.coroutines.Job? = null
+
     fun loadEvents(append: Boolean = false) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             if (append) {
-                _uiState.value = _uiState.value.copy(isLoadingMore = true)
+                _uiState.value = _uiState.value.copy(isLoadingMore = true, error = null)
             } else {
-                _uiState.value = _uiState.value.copy(isLoading = true)
+                _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             }
             try {
                 val response = apiService.getEvents(
@@ -57,8 +61,9 @@ class VirtualEventsViewModel @Inject constructor(
                     upcoming = _uiState.value.upcomingOnly
                 )
                 if (response.isSuccessful) {
-                    val newEvents = response.body()?.events ?: emptyList()
-                    val hasMore = newEvents.size >= 20
+                    val body = response.body()
+                    val newEvents = body?.events ?: emptyList()
+                    val hasMore = body?.hasMore ?: (newEvents.size >= 20)
                     _uiState.value = _uiState.value.copy(
                         events = if (append) _uiState.value.events + newEvents else newEvents,
                         hasMore = hasMore,
@@ -67,10 +72,19 @@ class VirtualEventsViewModel @Inject constructor(
                         isLoadingMore = false
                     )
                 } else {
-                    _uiState.value = _uiState.value.copy(isLoading = false, isLoadingMore = false)
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        isLoadingMore = false,
+                        error = "Failed to load events (${response.code()})"
+                    )
                 }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false, isLoadingMore = false)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    isLoadingMore = false,
+                    error = e.message ?: "Failed to load events"
+                )
             }
         }
     }

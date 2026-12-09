@@ -116,7 +116,24 @@ export function FeatureFlags({ className = "", adminOnly: _adminOnly = false }: 
       if (!response.ok) throw new Error(`Failed to fetch flags: ${response.status}`);
       
       const data = await response.json();
-      setFlags(data.flags || []);
+      const rawFlags = data?.flags;
+      const normalizedFlags: FeatureFlag[] = Array.isArray(rawFlags)
+        ? rawFlags
+        : rawFlags && typeof rawFlags === "object"
+          ? Object.entries(rawFlags as Record<string, boolean>).map(([key, enabled]) => ({
+              id: key,
+              key,
+              name: key.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()),
+              description: `Server feature flag: ${key}`,
+              enabled: Boolean(enabled),
+              type: "boolean",
+              defaultValue: Boolean(enabled),
+              rolloutPercentage: enabled ? 100 : 0,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            }))
+          : [];
+      setFlags(normalizedFlags);
     } catch (err) {
       console.error("Failed to fetch feature flags:", err);
       setError(err instanceof Error ? err.message : "Failed to load feature flags");

@@ -67,7 +67,10 @@ class QuestionMatchViewModel @Inject constructor(
     private val _draftImportance = MutableLiveData<Map<String, String>>(emptyMap())
     val draftImportance: LiveData<Map<String, String>> = _draftImportance
 
+    private var activeCategory: String? = null
+
     fun loadAll(category: String? = null) {
+        activeCategory = category
         viewModelScope.launch {
             _loading.postValue(true)
             _error.postValue(null)
@@ -150,7 +153,7 @@ class QuestionMatchViewModel @Inject constructor(
                 is Result.Success -> {
                     _notice.postValue("Saved ${result.dataOrNull?.saved ?: payload.size} answers")
                     // Refresh progress and question bank so completion reflects new state.
-                    loadAll()
+                    loadAll(activeCategory)
                 }
                 is Result.Failure -> _error.postValue(result.exceptionOrNull?.message ?: "Could not save answers")
             }
@@ -166,7 +169,7 @@ class QuestionMatchViewModel @Inject constructor(
                     val current = _draftAnswers.value.orEmpty().toMutableMap()
                     current.remove(questionId)
                     _draftAnswers.postValue(current)
-                    loadAll()
+                    loadAll(activeCategory)
                 }
                 is Result.Failure -> _error.postValue(result.exceptionOrNull?.message ?: "Could not remove answer")
             }

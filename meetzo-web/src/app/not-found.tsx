@@ -4,25 +4,14 @@ import { useEffect } from "react";
 import Link from "next/link";
 
 const KNOWN_ROUTES = [
-  "welcome",
-  "auth",
-  "chat",
-  "moments",
-  "matches",
-  "profile",
-  "premium",
-  "activity",
-  "admin",
-  "safety",
-  "terms",
-  "privacy",
-  "cookies",
-  "guidelines",
-  "child-safety",
-  "appeal",
-  "refund",
-  "support",
-  "data-deletion",
+  "accessibility", "activity", "admin", "ai-coach", "api-gateway", "appeal", "auth",
+  "calls", "capsules", "chat", "child-safety", "coach", "communities", "cookies",
+  "couple", "data-deletion", "dates", "debrief", "download", "ecosystem", "ecosystem-demo",
+  "events", "gamification", "group-chats", "guidelines", "integrations", "loyalty",
+  "marketplace", "matches", "meetups", "moments", "notifications", "premium", "privacy",
+  "profile", "profile-optimizer", "purchases", "questions", "referral", "refund",
+  "relationship", "safety", "saved", "search", "settings", "social-proof", "support",
+  "terms", "virtual-events", "wallet", "welcome", "wellness",
 ];
 
 export default function NotFound() {

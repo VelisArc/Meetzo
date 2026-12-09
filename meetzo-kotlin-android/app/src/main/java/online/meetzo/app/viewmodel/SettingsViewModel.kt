@@ -106,7 +106,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun removePushDevice(id: String) = save("Device removed") {
-        notificationsRepo.removePushDevice(id).also {
+        notificationsRepo.removePushDevice(id).onSuccess {
             _pushDevices.postValue(_pushDevices.value.orEmpty().filterNot { it.id == id })
         }
     }

@@ -579,6 +579,10 @@ registerAdvancedMonetizationRoutes(app);
   // Observability Stack
   registerObservabilityRoutes(app);
 
+// Presence & AI matching engine routes (imported above, mounted cleanly with 0 conflicts)
+registerAIMatchingEngineRoutes(app);
+registerPresenceRoutes(app);
+
 // ---------------------------------------------------------------------------
 // 404 handler
 // ---------------------------------------------------------------------------

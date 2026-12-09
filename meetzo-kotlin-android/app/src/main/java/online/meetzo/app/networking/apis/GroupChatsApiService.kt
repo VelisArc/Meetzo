@@ -2,6 +2,7 @@ package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -250,8 +251,14 @@ data class GroupChatMemberProfileDto(
     @SerialName("uid") val uid: String = "",
     @SerialName("fullName") val fullName: String? = null,
     @SerialName("avatarUrl") val avatarUrl: String? = null,
-    @SerialName("verified") val verified: Int? = null
-)
+    @SerialName("verified") val verified: JsonElement? = null
+) {
+    val isVerified: Boolean
+        get() {
+            val raw = verified?.toString()?.trim('"')?.lowercase() ?: return false
+            return raw == "verified" || raw == "1" || raw == "true"
+        }
+}
 
 @Serializable
 data class GroupChatMemberDto(

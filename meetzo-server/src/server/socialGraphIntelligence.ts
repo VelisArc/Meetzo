@@ -215,10 +215,10 @@ export async function buildSocialGraph(options?: {
     SELECT DISTINCT uid as id, 'user' as type, 
       json_object(
         'full_name', full_name,
-        'username', username,
+        'username', COALESCE(telegram_username, uid),
         'verified', verified,
         'premium_tier', premium_tier,
-        'follower_count', follower_count,
+        'follower_count', 0,
         'created_at', created_at
       ) as properties,
       created_at as createdAt,

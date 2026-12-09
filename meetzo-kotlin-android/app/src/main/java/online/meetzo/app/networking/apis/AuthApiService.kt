@@ -30,6 +30,10 @@ interface AuthApiService {
     @Headers("Content-Type: application/json")
     suspend fun passwordLogin(@Body request: PasswordLoginRequest): Response<AuthResponse>
 
+    @POST("api/auth/2fa/login")
+    @Headers("Content-Type: application/json")
+    suspend fun twoFactorLogin(@Body request: TwoFactorLoginRequest): Response<AuthResponse>
+
     @POST("api/auth/password/reset")
     @Headers("Content-Type: application/json")
     suspend fun resetPassword(@Body request: PasswordResetRequest): Response<AuthResponse>
@@ -153,11 +157,20 @@ data class AuthMeResponse(
 )
 
 @Serializable
+data class TwoFactorLoginRequest(
+    @SerialName("challenge") val challenge: String,
+    @SerialName("code") val code: String
+)
+
+@Serializable
 data class AuthResponse(
     @SerialName("ok") val ok: Boolean = false,
     @SerialName("user") val user: AuthUser? = null,
     @SerialName("accessToken") val accessToken: String? = null,
     @SerialName("refreshToken") val refreshToken: String? = null,
+    @SerialName("twoFactorRequired") val twoFactorRequired: Boolean = false,
+    @SerialName("challenge") val challenge: String? = null,
+    @SerialName("expiresInSeconds") val expiresInSeconds: Int? = null,
     @SerialName("error") val error: String? = null
 )
 

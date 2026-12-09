@@ -23,6 +23,7 @@ class WellnessRepository @Inject constructor() : BaseRepository() {
 
     suspend fun getDailyStats(days: Int = 30): Result<List<DailyMoodStatDto>> =
         safeApiCall("Failed to load daily mood stats") { api.getDailyMoodStats(days) }
+            .map { it.dailyStats }
 
     suspend fun getInsights(includeAcknowledged: Boolean = false): Result<List<WellnessInsightDto>> =
         safeApiCall("Failed to load wellness insights") { api.getWellnessInsights(includeAcknowledged) }

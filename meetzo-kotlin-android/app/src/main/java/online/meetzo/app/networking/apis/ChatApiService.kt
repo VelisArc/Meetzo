@@ -1,8 +1,11 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
 import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -160,7 +163,7 @@ interface ChatApiService {
 
     @GET("api/chat/scheduled")
     @Headers("Content-Type: application/json")
-    suspend fun getScheduledMessages(@Query("matchId") matchId: String? = null): Response<ScheduledMessagesResponse>
+    suspend fun getScheduledMessages(@Query("matchId") matchId: String? = null): Response<List<ScheduledMessageItem>>
 
     @POST("api/chat/scheduled")
     @Headers("Content-Type: application/json")
@@ -241,11 +244,11 @@ data class PinMessageRequest(
 @Serializable
 data class PinnedMessageItem(
     @SerialName("id") val id: String = "",
-    @SerialName("matchId") val matchId: String = "",
-    @SerialName("messageId") val messageId: String = "",
+    @JsonNames("match_id") @SerialName("matchId") val matchId: String = "",
+    @JsonNames("message_id") @SerialName("messageId") val messageId: String = "",
     @SerialName("content") val content: String = "",
-    @SerialName("pinnedBy") val pinnedBy: String? = null,
-    @SerialName("createdAt") val createdAt: String = ""
+    @JsonNames("pinned_by_uid") @SerialName("pinnedBy") val pinnedBy: String? = null,
+    @JsonNames("pinned_at") @SerialName("createdAt") val createdAt: String = ""
 )
 
 @Serializable
@@ -255,11 +258,11 @@ data class PinnedMessagesResponse(
 
 @Serializable
 data class SearchMessageResult(
-    @SerialName("id") val id: String = "",
-    @SerialName("matchId") val matchId: String = "",
-    @SerialName("senderUid") val senderUid: String = "",
+    @JsonNames("message_id") @SerialName("id") val id: String = "",
+    @JsonNames("match_id") @SerialName("matchId") val matchId: String = "",
+    @JsonNames("sender_uid") @SerialName("senderUid") val senderUid: String = "",
     @SerialName("content") val content: String = "",
-    @SerialName("timestamp") val timestamp: String = ""
+    @JsonNames("created_at") @SerialName("timestamp") val timestamp: String = ""
 )
 
 @Serializable
@@ -331,7 +334,8 @@ data class ChatThemesResponse(
 @Serializable
 data class SetChatThemeRequest(
     @SerialName("matchId") val matchId: String,
-    @SerialName("themeId") val themeId: String
+    @SerialName("themeId") val themeId: String,
+    @SerialName("themeName") val themeName: String = themeId
 )
 
 @Serializable

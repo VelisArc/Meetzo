@@ -470,7 +470,6 @@ class ChatRepository @Inject constructor() : BaseRepository() {
 
     suspend fun getScheduledMessages(matchId: String? = null): Result<List<ScheduledMessageItem>> =
         safeApiCall("Failed to load scheduled messages") { chatApi.getScheduledMessages(matchId) }
-            .map { it.allItems }
 
     suspend fun scheduleMessage(matchId: String, recipientUid: String, content: String, deliverAt: String): Result<ScheduledMessageResponse> =
         safeApiCall("Failed to schedule message") {

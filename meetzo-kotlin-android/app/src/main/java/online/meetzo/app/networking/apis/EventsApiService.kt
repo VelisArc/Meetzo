@@ -1,7 +1,11 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -33,13 +37,13 @@ interface EventsApiService {
     @GET("api/community/events/discover")
     @Headers("Content-Type: application/json")
     suspend fun discoverCommunityEvents(
-        @Query("city") city: String? = null,
-        @Query("category") category: String? = null
+        @Query("q") city: String? = null,
+        @Query("mode") category: String? = null
     ): Response<CommunityEventsResponse>
 
     @GET("api/community/events")
     @Headers("Content-Type: application/json")
-    suspend fun getCommunityEvents(): Response<CommunityEventsResponse>
+    suspend fun getCommunityEvents(): Response<List<EventDto>>
 
     @POST("api/community/events")
     @Headers("Content-Type: application/json")
@@ -65,11 +69,11 @@ interface EventsApiService {
 
     @GET("api/community/events/{id}/attendees")
     @Headers("Content-Type: application/json")
-    suspend fun getCommunityEventAttendees(@Path("id") id: String): Response<EventAttendeesResponse>
+    suspend fun getCommunityEventAttendees(@Path("id") id: String): Response<List<EventAttendeeDto>>
 
     @GET("api/community/events/{id}/chat")
     @Headers("Content-Type: application/json")
-    suspend fun getCommunityEventChat(@Path("id") id: String): Response<EventChatResponse>
+    suspend fun getCommunityEventChat(@Path("id") id: String): Response<List<EventChatMessageDto>>
 
     @POST("api/community/events/{id}/chat")
     @Headers("Content-Type: application/json")
@@ -131,19 +135,25 @@ data class EventDto(
     @SerialName("title") val title: String = "",
     @SerialName("description") val description: String = "",
     @SerialName("category") val category: String = "",
-    @SerialName("location") val location: String = "",
+    @JsonNames("venue_label") @SerialName("location") val location: String = "",
     @SerialName("city") val city: String? = null,
-    @SerialName("startsAt") val startsAt: String = "",
-    @SerialName("endsAt") val endsAt: String? = null,
-    @SerialName("maxAttendees") val maxAttendees: Int? = null,
-    @SerialName("isActive") val isActive: Boolean = true,
-    @SerialName("coverImageUrl") val coverImageUrl: String? = null,
-    @SerialName("rsvpType") val rsvpType: String = "open",
-    @SerialName("rsvpCount") val rsvpCount: Int = 0,
-    @SerialName("goingCount") val goingCount: Int = 0,
-    @SerialName("checkedInCount") val checkedInCount: Int = 0,
-    @SerialName("myRsvp") val myRsvp: String? = null
-)
+    @JsonNames("starts_at") @SerialName("startsAt") val startsAt: String = "",
+    @JsonNames("ends_at") @SerialName("endsAt") val endsAt: String? = null,
+    @JsonNames("max_attendees", "capacity") @SerialName("maxAttendees") val maxAttendees: Int? = null,
+    @JsonNames("is_active") @SerialName("isActive") val isActiveRaw: JsonElement? = null,
+    @JsonNames("cover_image_url") @SerialName("coverImageUrl") val coverImageUrl: String? = null,
+    @JsonNames("rsvp_type") @SerialName("rsvpType") val rsvpType: String = "open",
+    @JsonNames("rsvp_count") @SerialName("rsvpCount") val rsvpCount: Int = 0,
+    @JsonNames("going_count") @SerialName("goingCount") val goingCount: Int = 0,
+    @JsonNames("checked_in_count") @SerialName("checkedInCount") val checkedInCount: Int = 0,
+    @JsonNames("my_rsvp") @SerialName("myRsvp") val myRsvp: String? = null
+) {
+    val isActive: Boolean
+        get() {
+            val raw = isActiveRaw?.toString()?.trim('"')?.lowercase() ?: return true
+            return raw == "true" || raw == "1"
+        }
+}
 
 @Serializable
 data class EventsResponse(
@@ -152,7 +162,7 @@ data class EventsResponse(
 
 @Serializable
 data class CommunityEventsResponse(
-    @SerialName("events") val events: List<EventDto> = emptyList()
+    @JsonNames("items") @SerialName("events") val events: List<EventDto> = emptyList()
 )
 
 @Serializable
@@ -169,7 +179,9 @@ data class CreateCommunityEventRequest(
     @SerialName("city") val city: String? = null,
     @SerialName("startsAt") val startsAt: String,
     @SerialName("endsAt") val endsAt: String? = null,
-    @SerialName("maxAttendees") val maxAttendees: Int? = null
+    @SerialName("maxAttendees") val maxAttendees: Int? = null,
+    @SerialName("venueLabel") val venueLabel: String = location,
+    @SerialName("capacity") val capacity: Int? = maxAttendees
 )
 
 @Serializable
@@ -200,13 +212,14 @@ data class CheckinTokenResponse(
 
 @Serializable
 data class EventRsvpRequest(
-    @SerialName("status") val status: String = "going"
+    @SerialName("status") val status: String = "going",
+    @SerialName("action") val action: String = if (status == "cancel") "cancel" else "join"
 )
 
 @Serializable
 data class EventAttendeeDto(
     @SerialName("uid") val uid: String = "",
-    @SerialName("fullName") val fullName: String = "",
+    @JsonNames("full_name") @SerialName("fullName") val fullName: String = "",
     @SerialName("name") val name: String? = null,
     @SerialName("photo") val photo: String? = null,
     @SerialName("status") val status: String = "going"
@@ -220,10 +233,10 @@ data class EventAttendeesResponse(
 @Serializable
 data class EventChatMessageDto(
     @SerialName("id") val id: String = "",
-    @SerialName("uid") val uid: String = "",
-    @SerialName("name") val name: String = "",
-    @SerialName("message") val message: String = "",
-    @SerialName("createdAt") val createdAt: String = ""
+    @JsonNames("sender_uid") @SerialName("uid") val uid: String = "",
+    @JsonNames("full_name", "sender_name") @SerialName("name") val name: String = "",
+    @JsonNames("content") @SerialName("message") val message: String = "",
+    @JsonNames("created_at") @SerialName("createdAt") val createdAt: String = ""
 )
 
 @Serializable
@@ -233,12 +246,14 @@ data class EventChatResponse(
 
 @Serializable
 data class EventChatPostRequest(
-    @SerialName("message") val message: String
+    @SerialName("message") val message: String,
+    @SerialName("content") val content: String = message
 )
 
 @Serializable
 data class EventInterestRequest(
-    @SerialName("targetUid") val targetUid: String
+    @SerialName("targetUid") val targetUid: String,
+    @SerialName("choice") val choice: String = "interested"
 )
 
 @Serializable

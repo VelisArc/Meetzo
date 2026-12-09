@@ -1381,11 +1381,8 @@ export function registerAnalyticsRoutes(app: any): void {
     if (!auth) return err("Unauthorized", 401);
     
     const db = getDB();
-    const { cohortEvent, returnEvent } = c.req.query();
-    
-    if (!cohortEvent || !returnEvent) {
-      return err("cohortEvent and returnEvent query parameters required", 400);
-    }
+    const cohortEvent = c.req.query("cohortEvent") || "user_signup";
+    const returnEvent = c.req.query("returnEvent") || "session_start";
     
     const result = await calculateCohortRetention(db, cohortEvent, returnEvent, {
       startDate: c.req.query("start_date"),
@@ -1412,15 +1409,6 @@ export function registerAnalyticsRoutes(app: any): void {
     });
     
     return json(result);
-  });
-  
-  app.get("/api/analytics/realtime", async (c: AppContext) => {
-    const auth = c.get("user");
-    if (!auth) return err("Unauthorized", 401);
-    
-    const db = getDB();
-    const metrics = await getRealTimeMetrics(db);
-    return json(metrics);
   });
   
   app.get("/api/analytics/schemas", async (c: AppContext) => {
@@ -1503,12 +1491,27 @@ export function registerAnalyticsRoutes(app: any): void {
     const funnelId = c.req.query("funnelId") || "signup_to_first_match";
     const db = getDB();
     const mapped = funnelId === "signup_to_match" ? "signup_to_first_match" : funnelId;
-    const steps: FunnelStep[] = [
-      { eventName: "user_signup", label: "Sign Up" },
-      { eventName: "user_onboarding_completed", label: "Onboarding" },
-      { eventName: "swipe_right", label: "Like" },
-      { eventName: "match_formed", label: "Match" },
-    ];
+    const funnelMap: Record<string, FunnelStep[]> = {
+      signup_to_first_match: [
+        { eventName: "user_signup", label: "Sign Up" },
+        { eventName: "user_onboarding_completed", label: "Onboarding" },
+        { eventName: "swipe_right", label: "Like" },
+        { eventName: "match_formed", label: "Match" },
+      ],
+      profile_completion: [
+        { eventName: "user_signup", label: "Sign Up" },
+        { eventName: "user_onboarding_completed", label: "Onboarding" },
+        { eventName: "profile_photo_uploaded", label: "Photo Added" },
+        { eventName: "profile_verified", label: "Verified" },
+      ],
+      purchase_flow: [
+        { eventName: "user_signup", label: "Sign Up" },
+        { eventName: "paywall_viewed", label: "Paywall Viewed" },
+        { eventName: "purchase_initiated", label: "Purchase Initiated" },
+        { eventName: "purchase_completed", label: "Purchase Completed" },
+      ],
+    };
+    const steps: FunnelStep[] = funnelMap[mapped] || funnelMap.signup_to_first_match;
     const funnel = await calculateFunnel(db, mapped, steps, {
       startDate: c.req.query("startDate"),
       endDate: c.req.query("endDate"),
@@ -1524,6 +1527,14 @@ export function registerAnalyticsRoutes(app: any): void {
       .bind(auth.uid)
       .all<Record<string, unknown>>()
       .catch(() => ({ results: [] }));
-    return json({ insights: rows.results || [] });
+    const insights = (rows.results || []).map((r) => ({
+      ...r,
+      type: String(r.category || "opportunity"),
+      severity: Number(r.priority ?? 1) >= 3 ? "high" : Number(r.priority ?? 1) === 2 ? "medium" : "low",
+      metrics: {},
+      recommendations: [] as string[],
+      detectedAt: String(r.created_at || nowIso()),
+    }));
+    return json({ insights });
   });
 }

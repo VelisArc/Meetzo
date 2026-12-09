@@ -244,10 +244,16 @@ data class ClaimRewardResponse(
 
 @Serializable
 data class StreaksResponse(
-    @SerialName("streaks") val streaks: Map<String, Int> = emptyMap(),
+    @SerialName("streaks") val streaksRaw: JsonElement? = null,
     @SerialName("currentStreak") val currentStreak: Int = 0,
     @SerialName("longestStreak") val longestStreak: Int = 0
-)
+) {
+    val streaks: Map<String, Int>
+        get() = (streaksRaw as? JsonObject)?.mapNotNull { (k, v) ->
+            val intVal = (v as? JsonPrimitive)?.intOrNull
+            if (intVal != null) k to intVal else null
+        }?.toMap().orEmpty()
+}
 
 @Serializable
 data class UpdateStreakRequest(
@@ -277,11 +283,21 @@ data class DisplayBadgesRequest(
 )
 
 @Serializable
-data class WalletResponse(
-    @SerialName("coins") val coins: Int = 0,
-    @SerialName("gems") val gems: Int = 0,
-    @SerialName("dailyBonusClaimed") val dailyBonusClaimed: Boolean = false
+data class WalletPayloadDto(
+    @SerialName("coins_balance") val coinsBalance: Int = 0,
+    @SerialName("gems_balance") val gemsBalance: Int = 0
 )
+
+@Serializable
+data class WalletResponse(
+    @SerialName("coins") val coinsDirect: Int = 0,
+    @SerialName("gems") val gemsDirect: Int = 0,
+    @SerialName("dailyBonusClaimed") val dailyBonusClaimed: Boolean = false,
+    @SerialName("wallet") val wallet: WalletPayloadDto? = null
+) {
+    val coins: Int get() = wallet?.coinsBalance ?: coinsDirect
+    val gems: Int get() = wallet?.gemsBalance ?: gemsDirect
+}
 
 @Serializable
 data class DailyBonusResponse(
@@ -411,5 +427,5 @@ data class LoyaltyDailyLoginResponse(
 
 @Serializable
 data class LoyaltyAchievementRequest(
-    @SerialName("achievementId") val achievementId: String
+    @SerialName("achievement") val achievementId: String
 )

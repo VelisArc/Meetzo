@@ -1699,6 +1699,21 @@ function generateOpenApiSpec(): ApiDocumentation {
           },
         },
       },
+      "/api/webhooks/{id}": {
+        patch: { summary: "Update webhook", tags: ["Webhooks"], security: [{ ApiKeyAuth: [] }], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "Webhook updated" } } },
+        delete: { summary: "Delete webhook", tags: ["Webhooks"], security: [{ ApiKeyAuth: [] }], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "Webhook deleted" } } },
+      },
+      "/api/keys": {
+        get: { summary: "List API keys", tags: ["Developer"], security: [{ BearerAuth: [] }], responses: { "200": { description: "API keys retrieved" } } },
+        post: { summary: "Create API key", tags: ["Developer"], security: [{ BearerAuth: [] }], responses: { "201": { description: "API key created" } } },
+      },
+      "/api/keys/{id}": {
+        patch: { summary: "Update API key", tags: ["Developer"], security: [{ BearerAuth: [] }], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "API key updated" } } },
+        delete: { summary: "Revoke API key", tags: ["Developer"], security: [{ BearerAuth: [] }], parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "API key revoked" } } },
+      },
+      "/api/sdk/generate": {
+        post: { summary: "Generate SDK", tags: ["Developer"], security: [{ BearerAuth: [] }], responses: { "200": { description: "Generated SDK" } } },
+      },
       "/api/auth/google/native": {
         post: {
           summary: "Google native sign-in",

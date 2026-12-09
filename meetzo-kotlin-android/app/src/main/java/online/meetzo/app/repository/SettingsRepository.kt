@@ -97,12 +97,12 @@ class SettingsRepository @Inject constructor() : BaseRepository() {
 
     // Support Tickets
     suspend fun getSupportTickets(): Result<List<SupportTicketDto>> =
-        safeApiCall("Failed to load support tickets") { api.getSupportTickets() }.map { it.tickets }
+        safeApiCall("Failed to load support tickets") { api.getSupportTickets() }
 
     suspend fun createSupportTicket(subject: String, category: String, message: String): Result<SupportTicketDto?> =
         safeApiCall("Failed to create support ticket") {
             api.createSupportTicket(CreateSupportTicketRequest(subject, category, message))
-        }.map { it.ticket }
+        }
 
     suspend fun getSupportTicketDetail(id: String): Result<SupportTicketDetailResponse> =
         safeApiCall("Failed to load ticket") { api.getSupportTicket(id) }

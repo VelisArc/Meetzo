@@ -64,7 +64,11 @@ interface VirtualEventsApiService {
 
 
     @Serializable
-    data class VirtualEventsResponse(val events: List<VirtualEvent> = emptyList())
+    data class VirtualEventsResponse(
+        val events: List<VirtualEvent> = emptyList(),
+        val total: Int = 0,
+        val hasMore: Boolean = false
+    )
 
     @Serializable
     data class EventDetailResponse(
@@ -113,48 +117,48 @@ interface VirtualEventsApiService {
 
     @Serializable
     data class VirtualEvent(
-        val id: String,
-        val hostUid: String,
-        val hostName: String,
-        val hostPhotos: List<String>,
-        val title: String,
-        val description: String,
-        val eventType: String,
-        val category: String,
-        val tags: List<String>,
-        val startTime: String,
-        val endTime: String,
-        val timezone: String,
-        val maxParticipants: Int,
-        val currentParticipants: Int,
-        val registeredCount: Int,
-        val isPublic: Boolean,
-        val requiresApproval: Boolean,
-        val entryFeeCredits: Int,
-        val minAge: Int?,
-        val maxAge: Int?,
-        val genderPreference: String,
-        val location: String?,
-        val thumbnailUrl: String?,
-        val status: String,
-        val settings: EventSettings,
-        val createdAt: String,
-        val updatedAt: String,
+        val id: String = "",
+        val hostUid: String = "",
+        val hostName: String = "",
+        val hostPhotos: List<String> = emptyList(),
+        val title: String = "",
+        val description: String = "",
+        val eventType: String = "mixer",
+        val category: String = "social",
+        val tags: List<String> = emptyList(),
+        val startTime: String = "",
+        val endTime: String = "",
+        val timezone: String = "UTC",
+        val maxParticipants: Int = 20,
+        val currentParticipants: Int = 0,
+        val registeredCount: Int = 0,
+        val isPublic: Boolean = true,
+        val requiresApproval: Boolean = false,
+        val entryFeeCredits: Int = 0,
+        val minAge: Int? = null,
+        val maxAge: Int? = null,
+        val genderPreference: String = "any",
+        val location: String? = null,
+        val thumbnailUrl: String? = null,
+        val status: String = "scheduled",
+        val settings: EventSettings = EventSettings(),
+        val createdAt: String = "",
+        val updatedAt: String = "",
         val attendeeStatus: String? = null
     )
 
     @Serializable
     data class EventSettings(
-        val allowChat: Boolean,
-        val allowVideo: Boolean,
-        val allowScreenShare: Boolean,
-        val matchmakingEnabled: Boolean,
-        val icebreakersEnabled: Boolean,
-        val recordingEnabled: Boolean,
-        val waitlistEnabled: Boolean,
-        val reminderMinutes: List<Int>,
-        val coHosts: List<String>,
-        val moderators: List<String>
+        val allowChat: Boolean = true,
+        val allowVideo: Boolean = true,
+        val allowScreenShare: Boolean = false,
+        val matchmakingEnabled: Boolean = false,
+        val icebreakersEnabled: Boolean = true,
+        val recordingEnabled: Boolean = false,
+        val waitlistEnabled: Boolean = true,
+        val reminderMinutes: List<Int> = emptyList(),
+        val coHosts: List<String> = emptyList(),
+        val moderators: List<String> = emptyList()
     )
 
     @Serializable

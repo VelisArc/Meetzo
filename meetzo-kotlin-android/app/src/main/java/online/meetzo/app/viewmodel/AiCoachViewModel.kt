@@ -30,6 +30,7 @@ class AiCoachViewModel @Inject constructor(
         val activeSession: CoachSession? = null,
         val messages: List<CoachMessage> = emptyList(),
         val isLoading: Boolean = false,
+        val error: String? = null,
         val showWelcome: Boolean = true,
         val showSessionsDialog: Boolean = false,
         val showNewSessionDialog: Boolean = false,
@@ -105,7 +106,7 @@ class AiCoachViewModel @Inject constructor(
 
     fun loadSessions() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
                 val response = apiService.getSessions()
                 if (response.isSuccessful) {
@@ -115,16 +116,24 @@ class AiCoachViewModel @Inject constructor(
                         showWelcome = sessions.isEmpty(),
                         isLoading = false
                     )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = "Could not load coaching sessions (${response.code()})"
+                    )
                 }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = e.message ?: "Failed to load sessions"
+                )
             }
         }
     }
 
     fun createSession(title: String, matchId: String? = null, focusAreas: List<String>? = null) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
                 val response = apiService.createSession(
                     AiCoachApiService.CreateSessionRequest(
@@ -136,46 +145,52 @@ class AiCoachViewModel @Inject constructor(
                         },
                     )
                 )
-                if (response.isSuccessful) {
-                    response.body()?.let(::toUiSession)?.let { session ->
-                        _uiState.value = _uiState.value.copy(
-                            activeSession = session,
-                            messages = session.messages,
-                            sessions = listOf(session) + _uiState.value.sessions.filterNot { it.id == session.id },
-                            showWelcome = false,
-                            showNewSessionDialog = false,
-                            isLoading = false
-                        )
-                    }
+                val body = if (response.isSuccessful) response.body() else null
+                if (body != null) {
+                    val session = toUiSession(body)
+                    _uiState.value = _uiState.value.copy(
+                        activeSession = session,
+                        messages = session.messages,
+                        sessions = listOf(session) + _uiState.value.sessions.filterNot { it.id == session.id },
+                        showWelcome = false,
+                        showNewSessionDialog = false,
+                        isLoading = false
+                    )
                 } else {
-                    _uiState.value = _uiState.value.copy(isLoading = false)
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = "Could not create session"
+                    )
                 }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = e.message ?: "Failed to create session"
+                )
             }
         }
     }
 
     fun loadSession(sessionId: String) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
                 val response = apiService.getSession(sessionId)
-                if (response.isSuccessful) {
-                    response.body()?.let(::toUiSession)?.let { session ->
-                        _uiState.value = _uiState.value.copy(
-                            activeSession = session,
-                            messages = session.messages,
-                            sessions = listOf(session) + _uiState.value.sessions.filterNot { it.id == session.id },
-                            showWelcome = false,
-                            isLoading = false
-                        )
-                    }
+                val body = if (response.isSuccessful) response.body() else null
+                if (body != null) {
+                    val session = toUiSession(body)
+                    _uiState.value = _uiState.value.copy(
+                        activeSession = session,
+                        messages = session.messages,
+                        sessions = listOf(session) + _uiState.value.sessions.filterNot { it.id == session.id },
+                        showWelcome = false,
+                        isLoading = false
+                    )
                 } else {
-                    _uiState.value = _uiState.value.copy(isLoading = false)
+                    _uiState.value = _uiState.value.copy(isLoading = false, error = "Session not found")
                 }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false)
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.message ?: "Failed to load session")
             }
         }
     }
@@ -200,21 +215,21 @@ class AiCoachViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val response = apiService.sendMessage(currentSession.id, CoachMessageRequest(message.trim()))
-                if (response.isSuccessful) {
-                    response.body()?.let { result ->
-                        val session = toUiSession(result.session)
-                        _uiState.value = _uiState.value.copy(
-                            activeSession = session,
-                            messages = session.messages,
-                            sessions = listOf(session) + _uiState.value.sessions.filterNot { it.id == session.id },
-                            isLoading = false
-                        )
-                    }
+                val body = if (response.isSuccessful) response.body() else null
+                if (body != null) {
+                    val session = toUiSession(body.session)
+                    _uiState.value = _uiState.value.copy(
+                        activeSession = session,
+                        messages = session.messages,
+                        sessions = listOf(session) + _uiState.value.sessions.filterNot { it.id == session.id },
+                        isLoading = false
+                    )
                 } else {
                     // Remove temp message on error
                     _uiState.value = _uiState.value.copy(
                         messages = _uiState.value.messages.dropLast(1),
-                        isLoading = false
+                        isLoading = false,
+                        error = "Failed to send message"
                     )
                 }
             } catch (e: Exception) {

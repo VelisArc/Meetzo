@@ -2,6 +2,11 @@ package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -26,7 +31,7 @@ interface WellnessApiService {
 
     @GET("api/wellness/mood/daily")
     @Headers("Content-Type: application/json")
-    suspend fun getDailyMoodStats(@Query("days") days: Int = 30): Response<List<DailyMoodStatDto>>
+    suspend fun getDailyMoodStats(@Query("days") days: Int = 30): Response<DailyMoodStatsResponse>
 
     @GET("api/wellness/insights")
     @Headers("Content-Type: application/json")
@@ -62,7 +67,8 @@ data class MoodCheckinRequest(
     @SerialName("mood") val mood: String,
     @SerialName("intensity") val intensity: Int = 5,
     @SerialName("note") val note: String? = null,
-    @SerialName("categories") val categories: List<String> = emptyList()
+    @SerialName("categories") val categories: List<String> = emptyList(),
+    @SerialName("category") val category: String = categories.firstOrNull() ?: "general"
 )
 
 @Serializable
@@ -86,6 +92,11 @@ data class DailyMoodStatDto(
     @SerialName("mood") val mood: String = "",
     @SerialName("avgIntensity") val avgIntensity: Double = 5.0,
     @SerialName("count") val count: Int = 0
+)
+
+@Serializable
+data class DailyMoodStatsResponse(
+    @SerialName("dailyStats") val dailyStats: List<DailyMoodStatDto> = emptyList()
 )
 
 @Serializable
@@ -130,9 +141,24 @@ data class BreakupSupportResponse(
 @Serializable
 data class RelationshipHealthResponse(
     @SerialName("score") val score: Int = 0,
-    @SerialName("summary") val summary: String = "",
+    @SerialName("summary") val summaryRaw: JsonElement? = null,
     @SerialName("pillars") val pillars: Map<String, Int> = emptyMap()
-)
+) {
+    val summary: String
+        get() = when (val raw = summaryRaw) {
+            null -> ""
+            is JsonPrimitive -> raw.contentOrNull ?: ""
+            is JsonObject -> {
+                val status = raw["status"]?.jsonPrimitive?.contentOrNull
+                val count = raw["totalAssessments"]?.jsonPrimitive?.contentOrNull
+                listOfNotNull(
+                    status?.let { "Status: $it" },
+                    count?.let { "$it assessments" }
+                ).joinToString(" · ")
+            }
+            else -> ""
+        }
+}
 
 @Serializable
 data class RelationshipHealthUpdateRequest(

@@ -289,7 +289,16 @@ export function registerSocialGraphRoutes(app: {
        WHERE mp1.uid = ?
        LIMIT 50`
     ).bind(uid).all<Record<string, unknown>>();
-    return json({ mutuals: rows.results || [] }, 200, c.req.header("origin"));
+    return json({
+      mutuals: (rows.results || []).map((r) => ({
+        uid: String(r.uid),
+        full_name: String(r.full_name || "Member"),
+        mutualCount: 1,
+        mutualUids: [] as string[],
+        strongestPath: [uid, String(r.uid)],
+        connectionTypes: { match: 1 },
+      })),
+    }, 200, c.req.header("origin"));
   });
 
   app.get("/api/social/influence", async (c) => {
@@ -308,6 +317,13 @@ export function registerSocialGraphRoutes(app: {
         connections: Number(followers?.cnt ?? 0),
         matches: Number(matches?.cnt ?? 0),
         reach: Number(matches?.cnt ?? 0) * 4,
+        rank: Math.max(1, 100 - score),
+        factors: {
+          connections: Number(followers?.cnt ?? 0) * 8,
+          matches: Number(matches?.cnt ?? 0) * 5,
+          reach: Number(matches?.cnt ?? 0) * 4,
+        },
+        updatedAt: nowIso(),
       },
     }, 200, c.req.header("origin"));
   });
@@ -328,6 +344,11 @@ export function registerSocialGraphRoutes(app: {
         score: (verified ? 50 : 25) + (clear ? 40 : 0),
         verified,
         standing: clear ? "good" : "review",
+        level: verified && clear ? "high" : verified || clear ? "medium" : "low",
+        factors: {
+          verified,
+          moderationClear: clear,
+        },
       },
     }, 200, c.req.header("origin"));
   });

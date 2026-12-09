@@ -21,7 +21,7 @@ class EventsRepository @Inject constructor() : BaseRepository() {
         }.map { it.events }
 
     suspend fun getCommunityEvents(): Result<List<EventDto>> =
-        safeApiCall("Failed to load my events") { api.getCommunityEvents() }.map { it.events }
+        safeApiCall("Failed to load my events") { api.getCommunityEvents() }
 
     suspend fun createCommunityEvent(request: CreateCommunityEventRequest): Result<EventDto?> =
         safeApiCall("Failed to create event") { api.createCommunityEvent(request) }.map { it.event }
@@ -40,7 +40,7 @@ class EventsRepository @Inject constructor() : BaseRepository() {
         }
 
     suspend fun getEventChat(eventId: String): Result<List<EventChatMessageDto>> =
-        safeApiCall("Failed to load event chat") { api.getCommunityEventChat(eventId) }.map { it.messages }
+        safeApiCall("Failed to load event chat") { api.getCommunityEventChat(eventId) }
 
     suspend fun postEventChat(eventId: String, message: String): Result<Unit> =
         safeUnitCall("Failed to send message") { api.postCommunityEventChat(eventId, EventChatPostRequest(message)) }

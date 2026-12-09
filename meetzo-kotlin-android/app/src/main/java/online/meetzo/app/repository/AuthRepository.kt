@@ -141,7 +141,7 @@ class AuthRepository @Inject constructor() : BaseRepository() {
                     name = fullName
                 )
             )
-        }.map { body ->
+        }.flatMap { body ->
             applyAuthResponse(body)
         }
     }
@@ -149,7 +149,15 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     suspend fun signInWithPassword(email: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
         safeApiCall("Invalid email or password") {
             authApi.passwordLogin(PasswordLoginRequest(email = email, password = password))
-        }.map { body ->
+        }.flatMap { body ->
+            applyAuthResponse(body)
+        }
+    }
+
+    suspend fun verifyTwoFactorLogin(challenge: String, code: String): Result<Unit> = withContext(Dispatchers.IO) {
+        safeApiCall("Invalid two-factor code") {
+            authApi.twoFactorLogin(TwoFactorLoginRequest(challenge = challenge, code = code))
+        }.flatMap { body ->
             applyAuthResponse(body)
         }
     }
@@ -157,7 +165,7 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     suspend fun resetPassword(email: String, code: String, password: String): Result<Unit> = withContext(Dispatchers.IO) {
         safeApiCall("Password reset failed") {
             authApi.resetPassword(PasswordResetRequest(email = email, code = code, password = password))
-        }.map { body ->
+        }.flatMap { body ->
             applyAuthResponse(body)
         }
     }
@@ -175,7 +183,7 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     suspend fun signInWithGoogle(idToken: String): Result<Unit> = withContext(Dispatchers.IO) {
         safeApiCall("Google sign-in failed") {
             authApi.googleNativeSignIn(GoogleSignInRequest(idToken = idToken))
-        }.map { body ->
+        }.flatMap { body ->
             applyAuthResponse(body)
         }
     }
@@ -183,15 +191,24 @@ class AuthRepository @Inject constructor() : BaseRepository() {
     suspend fun exchangeGoogleHandoff(code: String, codeVerifier: String): Result<Unit> = withContext(Dispatchers.IO) {
         safeApiCall("Google sign-in failed") {
             authApi.googleExchange(GoogleExchangeRequest(code = code, codeVerifier = codeVerifier))
-        }.map { body ->
+        }.flatMap { body ->
             applyAuthResponse(body)
         }
     }
 
-    private fun applyAuthResponse(authResponse: AuthResponse) {
-        authResponse.accessToken?.let { secureStorage.setAccessToken(it) }
-        authResponse.refreshToken?.let { secureStorage.setRefreshToken(it) }
+    private fun applyAuthResponse(authResponse: AuthResponse): Result<Unit> {
+        if (authResponse.twoFactorRequired) {
+            return Result.failure(
+                Exception("Two-factor authentication is enabled on this account. Please enter your 2FA code.")
+            )
+        }
+        val token = authResponse.accessToken
         val user = authResponse.user?.toUserData()
+        if (token.isNullOrBlank() && user == null) {
+            return Result.failure(Exception(authResponse.error ?: "Authentication did not return a valid session"))
+        }
+        token?.let { secureStorage.setAccessToken(it) }
+        authResponse.refreshToken?.let { secureStorage.setRefreshToken(it) }
         user?.uid?.let {
             secureStorage.setUserId(it)
             connectRealtime(it)
@@ -199,6 +216,7 @@ class AuthRepository @Inject constructor() : BaseRepository() {
         _userData.postValue(user)
         _authState.postValue(AuthState.Authenticated)
         syncFcmTokenIfPresent()
+        return Result.success(Unit)
     }
 
     suspend fun signOut(): Result<Unit> = withContext(Dispatchers.IO) {

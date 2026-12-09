@@ -71,17 +71,36 @@ export async function handleGetAccessibilityPreferences(c: Ctx): Promise<Respons
   });
 }
 
+const ACCESSIBILITY_FIELD_ALIASES: Record<string, string> = {
+  highContrast: "high_contrast_mode",
+  reducedMotion: "reduced_motion",
+  screenReaderHints: "screen_reader_optimized",
+  captionsAlways: "caption_enabled",
+  colorBlindMode: "color_blind_mode",
+};
+
 export async function handleUpdateAccessibilityPreferences(c: Ctx): Promise<Response> {
   const auth = user(c);
   if (!auth) return err("Unauthorized", 401);
 
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const updates = Object.entries(body).filter(([field]) => ACCESSIBILITY_PREFERENCE_FIELDS.has(field));
+  const updates: Array<[string, unknown]> = [];
+  for (const [rawField, rawValue] of Object.entries(body)) {
+    if (rawValue === undefined || rawValue === null) continue;
+    if (rawField === "largeText") {
+      updates.push(["font_scale", rawValue ? 1.2 : 1.0]);
+      continue;
+    }
+    const field = ACCESSIBILITY_FIELD_ALIASES[rawField] || rawField;
+    if (!ACCESSIBILITY_PREFERENCE_FIELDS.has(field)) continue;
+    updates.push([field, typeof rawValue === "boolean" ? (rawValue ? 1 : 0) : rawValue]);
+  }
   if (updates.length === 0) return err("No valid updates", 400);
 
   await saveAccessibilityPreferences(auth.uid, updates);
+  const prefs = await getDB().prepare("SELECT * FROM user_accessibility_preferences WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>();
 
-  return json({ ok: true });
+  return json({ ok: true, preferences: prefs || getDefaultAccessibilityPreferences() });
 }
 
 export async function handleApplyAccessibilityPreset(c: Ctx): Promise<Response> {
@@ -109,8 +128,9 @@ export async function handleApplyAccessibilityPreset(c: Ctx): Promise<Response> 
   if (!Object.keys(appliedSettings).length) return err("Preset has no supported settings", 500);
 
   await saveAccessibilityPreferences(auth.uid, Object.entries(appliedSettings));
+  const prefs = await getDB().prepare("SELECT * FROM user_accessibility_preferences WHERE uid = ?").bind(auth.uid).first<Record<string, unknown>>();
 
-  return json({ ok: true, preset: presetKey, appliedSettings });
+  return json({ ok: true, preset: presetKey, appliedSettings, preferences: prefs || appliedSettings });
 }
 
 export async function handleGetAccessibilityPresets(c: Ctx): Promise<Response> {

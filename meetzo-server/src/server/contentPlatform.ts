@@ -959,7 +959,7 @@ export async function getPersonalizedFeed(
   const offset = Math.max(0, options.offset || 0);
   
   const rows = await db.prepare(`
-    SELECT c.*, p.full_name, p.username, p.photos, p.verified, p.premium_tier
+    SELECT c.*, p.full_name, p.telegram_username, p.photos, p.verified, p.premium_tier
     FROM content_items c
     JOIN profiles p ON p.uid = c.author_id
     ${where}
@@ -980,7 +980,7 @@ export async function getPersonalizedFeed(
     const author: ContentAuthor = {
       uid: row.author_id,
       fullName: row.full_name,
-      username: row.username,
+      username: row.telegram_username || row.author_id,
       photoUrl: photos[0],
       verified: row.verified === "verified",
       premiumTier: row.premium_tier || "free",
@@ -1043,7 +1043,7 @@ export async function getTrendingContent(
   const limit = Math.min(50, Math.max(1, options.limit || 20));
   
   const rows = await db.prepare(`
-    SELECT c.*, p.full_name, p.username, p.photos, p.verified, p.premium_tier
+    SELECT c.*, p.full_name, p.telegram_username, p.photos, p.verified, p.premium_tier
     FROM content_items c
     JOIN profiles p ON p.uid = c.author_id
     ${where}
@@ -1065,7 +1065,7 @@ export async function getTrendingContent(
       author: {
         uid: row.author_id,
         fullName: row.full_name,
-        username: row.username,
+        username: row.telegram_username || row.author_id,
         photoUrl: photos[0],
         verified: row.verified === "verified",
         premiumTier: row.premium_tier || "free",

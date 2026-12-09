@@ -235,12 +235,12 @@ class SafetyRepository @Inject constructor() : BaseRepository() {
         }
 
     suspend fun getTrustedContacts(): Result<List<TrustedContactDto>> =
-        safeApiCall("Failed to load trusted contacts") { api.getTrustedContacts() }.map { it.contacts }
+        safeApiCall("Failed to load trusted contacts") { api.getTrustedContacts() }
 
     suspend fun addTrustedContact(name: String, email: String?, phone: String?): Result<TrustedContactDto?> =
         safeApiCall("Failed to add trusted contact") {
             api.addTrustedContact(CreateTrustedContactRequest(name, email, phone))
-        }.map { it.contact }
+        }
 
     suspend fun deleteTrustedContact(id: String): Result<Unit> =
         safeUnitCall("Failed to remove contact") { api.deleteTrustedContact(id) }

@@ -503,7 +503,7 @@ async function runHealthChecks(): Promise<HealthCheck[]> {
   const dbStart = Date.now();
   try {
     const db = getDB();
-    db.prepare("SELECT 1").first();
+    await db.prepare("SELECT 1").first();
     checks.push({ name: "database", status: "healthy", latencyMs: Date.now() - dbStart, timestamp: nowIso() });
   } catch (e) {
     checks.push({ name: "database", status: "unhealthy", latencyMs: Date.now() - dbStart, details: { error: String(e) }, timestamp: nowIso() });

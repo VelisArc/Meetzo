@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/AuthProvider";
+import { apiFetch } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { Trophy, Target, Flame, Zap, Star, Crown, Gem, Coins, TrendingUp, Award, Medal, Sparkles as _Sparkles, Loader2, Calendar, Clock as _Clock, CheckCircle, Circle, Lock as _Lock, ArrowRight, Shield, Heart, MessageSquare, Users, Gamepad2 as _Gamepad2, Coffee as _Coffee, BookOpen as _BookOpen, Dumbbell, Trophy as _TrophyIcon, Crown as CrownIcon } from "lucide-react";
 
@@ -147,7 +148,7 @@ export default function GamificationPage() {
   const fetchDashboard = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/gamification/dashboard");
+      const res = await apiFetch("/api/gamification/dashboard");
       if (res.ok) {
         const data = await res.json();
         setLevel(data.level);
@@ -171,7 +172,7 @@ export default function GamificationPage() {
   const claimQuest = async (questId: string) => {
     setClaimingQuest(questId);
     try {
-      const res = await fetch(`/api/gamification/quests/${questId}/claim`, { method: "POST" });
+      const res = await apiFetch(`/api/gamification/challenges/${questId}/claim`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         alert(`${t("claimed")}! ${data.rewards?.map((r: QuestReward) => `${r.value} ${r.type}`).join(", ")}`);
@@ -189,7 +190,7 @@ export default function GamificationPage() {
 
   const claimDailyBonus = async () => {
     try {
-      const res = await fetch("/api/gamification/daily-bonus", { method: "POST" });
+      const res = await apiFetch("/api/gamification/wallet/daily-bonus", { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         alert(`${t("dailyBonusClaimed")}! +${data.coins} ${t("coins")}, +${data.xp} XP`);
@@ -205,7 +206,11 @@ export default function GamificationPage() {
 
   const updateStreak = async (type: string) => {
     try {
-      const res = await fetch(`/api/gamification/streaks/${type}/update`, { method: "POST" });
+      const res = await apiFetch("/api/gamification/streaks/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type }),
+      });
       if (res.ok) {
         fetchDashboard();
       }
@@ -217,7 +222,7 @@ export default function GamificationPage() {
   const fetchLeaderboard = async (key: string) => {
     setSelectedLeaderboard(key);
     try {
-      const res = await fetch(`/api/gamification/leaderboards/${key}`);
+      const res = await apiFetch(`/api/gamification/leaderboards?key=${encodeURIComponent(key)}`);
       if (res.ok) {
         const data = await res.json();
         setLeaderboardData(data);
@@ -362,7 +367,11 @@ export default function GamificationPage() {
                 <p className="text-2xl font-bold text-primary">{currency.credits.toLocaleString()}</p>
               </div>
             </div>
-            <button className="w-full mt-4 px-4 py-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors">
+            <button
+              type="button"
+              onClick={() => setActiveTab("quests")}
+              className="w-full mt-4 px-4 py-2 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors"
+            >
               {t("getMore")}
             </button>
           </div>

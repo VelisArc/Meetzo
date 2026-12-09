@@ -555,8 +555,12 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
 
   if (ageMin !== null) { clauses.push("p.age >= ?"); params.push(ageMin); }
   if (ageMax !== null) { clauses.push("p.age <= ?"); params.push(ageMax); }
-  const gender = searchParams.get("gender")?.trim().slice(0, 40);
-  if (gender) { clauses.push("LOWER(p.gender)=LOWER(?)"); params.push(gender); }
+  const genders = readValues("gender");
+  if (genders.length === 1) { clauses.push("LOWER(p.gender)=LOWER(?)"); params.push(genders[0]); }
+  else if (genders.length > 1) {
+    clauses.push(`LOWER(COALESCE(p.gender,'')) IN (${genders.map(() => "?").join(",")})`);
+    params.push(...genders);
+  }
   if (searchParams.get("verified") === "true") clauses.push("p.verified='verified'");
 
   const smoking = searchParams.get("smokers");
@@ -579,10 +583,11 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
   addTextFilter("education", "education");
   addTextFilter("occupation", "profession");
   addTextFilter("looking_for", "lookingFor");
+  addTextFilter("looking_for", "relationshipGoal");
   if (query) {
     clauses.push("(p.full_name LIKE ? OR p.bio LIKE ? OR p.occupation LIKE ? OR p.education LIKE ?)");
     const pattern = `%${query}%`;
-    params.push(pattern, pattern, pattern);
+    params.push(pattern, pattern, pattern, pattern);
   }
   const heightMin = readNumber("heightMin", 0, 300);
   const heightMax = readNumber("heightMax", 0, 300);
@@ -630,6 +635,7 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
     uid: String(row.uid || ""),
     name: String(row.full_name || ""),
     age: Number(row.age || 0),
+    verified: row.verified === "verified",
     distance: typeof row.latitude === "number" && typeof row.longitude === "number" && viewer && viewer.latitude !== null && viewer.longitude !== null
       ? Math.round(haversineKm(viewer.latitude!, viewer.longitude!, row.latitude, row.longitude) * 10) / 10 : 0,
     photos: parseArray(row.photos),
@@ -638,6 +644,9 @@ export async function handleAdvancedSearch(c: Ctx): Promise<Response> {
     activityScore: 0,
     mutualCount: 0,
   }));
+  if (requestedOrder === "closest") {
+    results.sort((a, b) => a.distance - b.distance);
+  }
   return json({
     results,
     total: distance ? withinRadius.length : Number(count?.count || 0),
@@ -736,9 +745,17 @@ async function handleSavedSearchFilters(c: Ctx): Promise<Response> {
     if (Number(count?.count || 0) >= 20) return err("You can save up to 20 searches.", 409);
   }
   const now = nowIso();
-  await db.prepare("INSERT INTO saved_search_filters(id,uid,name,filters_json,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(uid,name) DO UPDATE SET filters_json=excluded.filters_json,updated_at=excluded.updated_at")
-    .bind(existing?.id || crypto.randomUUID(), auth.uid, name, filtersJson, now, now).run();
-  return json({ ok: true });
+  const savedId = existing?.id || crypto.randomUUID();
+  const row = await db.prepare("INSERT INTO saved_search_filters(id,uid,name,filters_json,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(uid,name) DO UPDATE SET filters_json=excluded.filters_json,updated_at=excluded.updated_at RETURNING created_at,updated_at")
+    .bind(savedId, auth.uid, name, filtersJson, now, now).first<{ created_at: string; updated_at: string }>();
+  return json({
+    ok: true,
+    id: savedId,
+    name,
+    filters: body.filters,
+    createdAt: row?.created_at || now,
+    updatedAt: row?.updated_at || now,
+  });
 }
 
 async function handleDeleteSavedSearchFilter(c: Ctx): Promise<Response> {

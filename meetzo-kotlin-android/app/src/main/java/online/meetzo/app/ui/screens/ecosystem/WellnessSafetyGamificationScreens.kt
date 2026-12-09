@@ -402,6 +402,7 @@ fun SafetyScreen(
                                     val geo = LocationHelper.getAccuratePosition(context) as? GeoLocationResult.Success
                                     vm.startLocationShare(120, geo?.latitude, geo?.longitude)
                                         .onSuccess { activeShare = it; notice = "Live location share started (2h)" }
+                                        .onFailure { notice = it.message ?: "Open a Date Safety Plan to share live location" }
                                 }
                             }) { Text("Share Live Location (2 hours)") }
                         }

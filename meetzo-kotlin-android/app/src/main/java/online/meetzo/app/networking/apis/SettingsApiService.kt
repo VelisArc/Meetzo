@@ -1,8 +1,18 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.apis
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -101,11 +111,11 @@ interface SettingsApiService {
     // Support Tickets (ecosystem.ts)
     @GET("api/support/tickets")
     @Headers("Content-Type: application/json")
-    suspend fun getSupportTickets(): Response<SupportTicketsResponse>
+    suspend fun getSupportTickets(): Response<List<SupportTicketDto>>
 
     @POST("api/support/tickets")
     @Headers("Content-Type: application/json")
-    suspend fun createSupportTicket(@Body request: CreateSupportTicketRequest): Response<SupportTicketResponse>
+    suspend fun createSupportTicket(@Body request: CreateSupportTicketRequest): Response<SupportTicketDto>
 
     @GET("api/support/tickets/{id}")
     @Headers("Content-Type: application/json")
@@ -371,16 +381,16 @@ data class SupportTicketDto(
     @SerialName("category") val category: String = "general",
     @SerialName("status") val status: String = "open",
     @SerialName("priority") val priority: String = "normal",
-    @SerialName("createdAt") val createdAt: String = "",
-    @SerialName("updatedAt") val updatedAt: String = ""
+    @JsonNames("created_at") @SerialName("createdAt") val createdAt: String = "",
+    @JsonNames("updated_at") @SerialName("updatedAt") val updatedAt: String = ""
 )
 
 @Serializable
 data class SupportTicketMessageDto(
     @SerialName("id") val id: String = "",
-    @SerialName("sender") val sender: String = "",
+    @JsonNames("author_role") @SerialName("sender") val sender: String = "",
     @SerialName("message") val message: String = "",
-    @SerialName("createdAt") val createdAt: String = ""
+    @JsonNames("created_at") @SerialName("createdAt") val createdAt: String = ""
 )
 
 @Serializable
@@ -411,14 +421,55 @@ data class SupportTicketReplyRequest(
     @SerialName("message") val message: String
 )
 
+internal object FlexibleBoolSerializer : KSerializer<Boolean> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("FlexibleBool", PrimitiveKind.BOOLEAN)
+
+    override fun serialize(encoder: Encoder, value: Boolean) {
+        encoder.encodeBoolean(value)
+    }
+
+    override fun deserialize(decoder: Decoder): Boolean {
+        if (decoder is JsonDecoder) {
+            val raw = decoder.decodeJsonElement().toString().trim('"').lowercase()
+            return raw == "true" || raw == "1"
+        }
+        return decoder.decodeBoolean()
+    }
+}
+
+internal object FontScaleLargeTextSerializer : KSerializer<Boolean> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("FontScaleLargeText", PrimitiveKind.BOOLEAN)
+
+    override fun serialize(encoder: Encoder, value: Boolean) {
+        encoder.encodeBoolean(value)
+    }
+
+    override fun deserialize(decoder: Decoder): Boolean {
+        if (decoder is JsonDecoder) {
+            val raw = decoder.decodeJsonElement().toString().trim('"').lowercase()
+            if (raw == "true" || raw == "1") return true
+            val num = raw.toDoubleOrNull()
+            return num != null && num > 1.05
+        }
+        return decoder.decodeBoolean()
+    }
+}
+
 @Serializable
 data class AccessibilityPrefsDto(
-    @SerialName("highContrast") val highContrast: Boolean = false,
-    @SerialName("reducedMotion") val reducedMotion: Boolean = false,
-    @SerialName("largeText") val largeText: Boolean = false,
-    @SerialName("screenReaderHints") val screenReaderHints: Boolean = false,
-    @SerialName("captionsAlways") val captionsAlways: Boolean = false,
-    @SerialName("colorBlindMode") val colorBlindMode: String = "none"
+    @Serializable(with = FlexibleBoolSerializer::class)
+    @JsonNames("high_contrast_mode") @SerialName("highContrast") val highContrast: Boolean = false,
+    @Serializable(with = FlexibleBoolSerializer::class)
+    @JsonNames("reduced_motion") @SerialName("reducedMotion") val reducedMotion: Boolean = false,
+    @Serializable(with = FontScaleLargeTextSerializer::class)
+    @JsonNames("font_scale") @SerialName("largeText") val largeText: Boolean = false,
+    @Serializable(with = FlexibleBoolSerializer::class)
+    @JsonNames("screen_reader_optimized") @SerialName("screenReaderHints") val screenReaderHints: Boolean = false,
+    @Serializable(with = FlexibleBoolSerializer::class)
+    @JsonNames("caption_enabled") @SerialName("captionsAlways") val captionsAlways: Boolean = false,
+    @JsonNames("color_blind_mode") @SerialName("colorBlindMode") val colorBlindMode: String = "none"
 )
 
 @Serializable
@@ -453,9 +504,15 @@ data class WebhookDto(
     @SerialName("id") val id: String = "",
     @SerialName("url") val url: String = "",
     @SerialName("events") val events: List<String> = emptyList(),
-    @SerialName("active") val active: Boolean = true,
-    @SerialName("createdAt") val createdAt: String = ""
-)
+    @JsonNames("is_active") @SerialName("active") val activeRaw: JsonElement? = null,
+    @JsonNames("created_at") @SerialName("createdAt") val createdAt: String = ""
+) {
+    val active: Boolean
+        get() {
+            val raw = activeRaw?.toString()?.trim('"')?.lowercase() ?: return true
+            return raw == "true" || raw == "1"
+        }
+}
 
 @Serializable
 data class WebhooksResponse(
@@ -485,10 +542,10 @@ data class WebhookSecretResponse(
 @Serializable
 data class WebhookDeliveryDto(
     @SerialName("id") val id: String = "",
-    @SerialName("event") val event: String = "",
+    @JsonNames("event_type") @SerialName("event") val event: String = "",
     @SerialName("status") val status: String = "",
-    @SerialName("statusCode") val statusCode: Int? = null,
-    @SerialName("createdAt") val createdAt: String = ""
+    @JsonNames("response_status") @SerialName("statusCode") val statusCode: Int? = null,
+    @JsonNames("created_at") @SerialName("createdAt") val createdAt: String = ""
 )
 
 @Serializable

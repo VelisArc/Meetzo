@@ -21,6 +21,7 @@
  * - Compliance (GDPR, CCPA, SOC2) built-in
  */
 
+import crypto from "node:crypto";
 import { config } from "../config.js";
 import { getDB } from "./env.js";
 import { nowIso } from "../shared/common.js";
@@ -1608,7 +1609,6 @@ class IntegrationHubEngine {
 
   private signWebhookPayload(payload: string, secret: string): string {
     // HMAC-SHA256
-    const crypto = require("crypto");
     return crypto.createHmac("sha256", secret).update(payload).digest("hex");
   }
 
@@ -1617,7 +1617,6 @@ class IntegrationHubEngine {
   }
 
   private async hashAPIKey(key: string): Promise<string> {
-    const crypto = require("crypto");
     return crypto.createHash("sha256").update(key).digest("hex");
   }
 

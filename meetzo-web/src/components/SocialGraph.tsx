@@ -164,7 +164,8 @@ export function SocialGraph({ className = "", onProfileClick }: SocialGraphProps
           const response = await fetch(getApiUrl("/api/social/recommendations"), { headers });
           if (!response.ok) throw new Error("Failed to fetch recommendations");
           const data = await response.json();
-          setRecommendations(data.recommendations || []);
+          const recs = Array.isArray(data) ? data : (data.recommendations || []);
+          setRecommendations(recs);
           break;
         }
         case "influence": {

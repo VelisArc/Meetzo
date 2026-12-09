@@ -343,8 +343,12 @@ export function registerVideoCallingRoutes(app: {
   app.post("/api/calls/:callId/quality", async (c) => {
     const uid = requireAuth(c);
     if (!uid) return err("Authentication required", 401, c.req.header("origin"));
-    const body = await c.req.json().catch(() => ({}));
-    const { bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score } = body;
+    const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+    const bitrate_kbps = body.bitrate_kbps ?? body.bandwidthKbps ?? null;
+    const packet_loss = body.packet_loss ?? body.packetLossPercent ?? null;
+    const jitter_ms = body.jitter_ms ?? body.jitterMs ?? null;
+    const rtt_ms = body.rtt_ms ?? body.rttMs ?? null;
+    const mos_score = body.mos_score ?? body.mosScore ?? null;
     const callId = c.req.param("callId");
     const call = await verifyCallAccess(callId, uid);
     if (!call) return err("Call not found", 404, c.req.header("origin"));
@@ -352,8 +356,35 @@ export function registerVideoCallingRoutes(app: {
     await getDB().prepare(`
       INSERT INTO call_quality_metrics (id, call_id, uid, timestamp, bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(id, callId, uid, nowIso(), bitrate_kbps || null, packet_loss || null, jitter_ms || null, rtt_ms || null, mos_score || null).run();
+    `).bind(id, callId, uid, nowIso(), bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score).run();
     return json({ ok: true, id }, 201, c.req.header("origin"));
+  });
+
+  app.get("/api/calls/:callId/quality-report", async (c) => {
+    const uid = requireAuth(c);
+    if (!uid) return err("Authentication required", 401, c.req.header("origin"));
+    const callId = c.req.param("callId");
+    const call = await verifyCallAccess(callId, uid);
+    if (!call) return err("Call not found", 404, c.req.header("origin"));
+    const rows = await getDB()
+      .prepare("SELECT timestamp, bitrate_kbps, packet_loss, jitter_ms, rtt_ms, mos_score FROM call_quality_metrics WHERE call_id = ? ORDER BY timestamp DESC LIMIT 50")
+      .bind(callId)
+      .all<Record<string, unknown>>();
+    const samples = rows.results || [];
+    const avg = (key: string) => {
+      const vals = samples.map((s) => Number(s[key])).filter((n) => Number.isFinite(n));
+      return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : 0;
+    };
+    return json({
+      callId,
+      sampleCount: samples.length,
+      avgRttMs: avg("rtt_ms"),
+      avgJitterMs: avg("jitter_ms"),
+      avgPacketLossPercent: avg("packet_loss"),
+      avgBandwidthKbps: avg("bitrate_kbps"),
+      avgMosScore: avg("mos_score"),
+      samples,
+    }, 200, c.req.header("origin"));
   });
 
   app.post("/api/calls/:callId/participants", async (c) => {
@@ -395,7 +426,11 @@ export function registerVideoCallingRoutes(app: {
     const toUid = typeof body.toUid === "string" ? body.toUid.trim() : "";
     if (!toUid) return err("toUid is required", 400, c.req.header("origin"));
     const sigTypeRaw = String(body.signalType || "ice-candidate");
-    const allowedSigTypes = new Set(["offer", "answer", "ice-candidate", "renegotiate", "mute", "video-toggle", "screen-share", "quality-change", "hangup"]);
+    const allowedSigTypes = new Set([
+      "offer", "answer", "ice-candidate", "renegotiate", "mute", "unmute",
+      "video-toggle", "video-on", "video-off", "screen-share", "screen-share-start",
+      "screen-share-stop", "quality-change", "join", "leave", "hangup",
+    ]);
     const sigType = allowedSigTypes.has(sigTypeRaw) ? sigTypeRaw : "ice-candidate";
     const id = `sig_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
     await getDB()

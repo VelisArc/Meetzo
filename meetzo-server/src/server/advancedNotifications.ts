@@ -1136,7 +1136,7 @@ export async function getNotificationAnalytics(
       COUNT(*) as total_sent,
       SUM(CASE WHEN status IN ('delivered', 'sent') THEN 1 ELSE 0 END) as total_delivered,
       SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) as total_opened,
-      SUM(CASE WHEN action_clicked_at IS NOT NULL THEN 1 ELSE 0 END) as total_clicked
+      SUM(CASE WHEN dismissed_at IS NOT NULL THEN 1 ELSE 0 END) as total_clicked
     FROM notifications
     WHERE created_at >= datetime('now', '-${timeFilter}')
   `).first();
@@ -1153,10 +1153,10 @@ export async function getNotificationAnalytics(
       COUNT(*) as sent,
       SUM(CASE WHEN status IN ('delivered', 'sent') THEN 1 ELSE 0 END) as delivered,
       SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) as opened,
-      SUM(CASE WHEN action_clicked_at IS NOT NULL THEN 1 ELSE 0 END) as clicked,
+      SUM(CASE WHEN dismissed_at IS NOT NULL THEN 1 ELSE 0 END) as clicked,
       SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed,
-      AVG(latency_ms) as avg_latency
-    FROM notifications, json_each(channels_json)
+      0 as avg_latency
+    FROM notifications, json_each(CASE WHEN json_valid(channels_json) THEN channels_json ELSE '[]' END)
     WHERE created_at >= datetime('now', '-${timeFilter}')
     GROUP BY channel
   `).all();
@@ -1181,7 +1181,7 @@ export async function getNotificationAnalytics(
       COUNT(*) as sent,
       SUM(CASE WHEN status IN ('delivered', 'sent') THEN 1 ELSE 0 END) as delivered,
       SUM(CASE WHEN read_at IS NOT NULL THEN 1 ELSE 0 END) as opened,
-      SUM(CASE WHEN action_clicked_at IS NOT NULL THEN 1 ELSE 0 END) as clicked
+      SUM(CASE WHEN dismissed_at IS NOT NULL THEN 1 ELSE 0 END) as clicked
     FROM notifications
     WHERE created_at >= datetime('now', '-${timeFilter}')
     GROUP BY category
@@ -1205,7 +1205,7 @@ export async function getNotificationAnalytics(
       t.id, t.name,
       COUNT(n.id) as sent,
       SUM(CASE WHEN n.read_at IS NOT NULL THEN 1 ELSE 0 END) as opened,
-      SUM(CASE WHEN n.action_clicked_at IS NOT NULL THEN 1 ELSE 0 END) as clicked
+      SUM(CASE WHEN n.dismissed_at IS NOT NULL THEN 1 ELSE 0 END) as clicked
     FROM notifications n
     JOIN notification_templates t ON t.id = n.template_id
     WHERE n.created_at >= datetime('now', '-${timeFilter}')

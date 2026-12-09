@@ -1052,8 +1052,8 @@ async function handleContact(c: Ctx): Promise<Response> {
       .bind(auth.uid).all<Record<string, unknown>>();
     return json(c, rows.results || []);
   }
-  const body = await c.req.json().catch(() => ({})) as { name?: unknown; email?: unknown };
-  const name = cleanText(body.name, 80), email = cleanText(body.email, 254).toLowerCase();
+  const body = await c.req.json().catch(() => ({})) as { name?: unknown; email?: unknown; contactName?: unknown; contactEmail?: unknown };
+  const name = cleanText(body.name ?? body.contactName, 80), email = cleanText(body.email ?? body.contactEmail, 254).toLowerCase();
   if (name.length < 1 || !EMAIL_RE.test(email) || email === (auth.email || "").toLowerCase()) return fail(c, "Enter a trusted contact name and a different valid email address.");
   if (!(await rate(auth.uid, "trusted-contact", 5, 86_400_000))) return fail(c, "Trusted contact changes are limited. Try again tomorrow.", 429);
   const duplicate = await db.prepare("SELECT id FROM trusted_contacts WHERE owner_uid=? AND email=? AND revoked_at IS NULL").bind(auth.uid, email).first();
@@ -1225,11 +1225,12 @@ async function handleTranscription(c: Ctx): Promise<Response> {
   if (!(await rate(auth.uid, "voice-transcription", 10, 60 * 60_000))) return fail(c, "Transcription limit reached. Try again later.", 429);
   const body = await c.req.json().catch(() => ({})) as { matchId?: unknown; audioBase64?: unknown; mimeType?: unknown; languageCode?: unknown };
   const matchId = cleanText(body.matchId, 128), audioBase64 = typeof body.audioBase64 === "string" ? body.audioBase64 : "";
-  const languageCode = cleanText(body.languageCode, 16) || "en-US";
+  const rawLanguage = cleanText(body.languageCode, 16) || "en-US";
+  const languageCode = /^[a-z]{2,3}$/.test(rawLanguage) ? `${rawLanguage}-${rawLanguage === "en" ? "US" : rawLanguage.toUpperCase()}` : rawLanguage;
   if (!(await requirePlaintextMatch(auth.uid, matchId))) return fail(c, "An active conversation is required.", 403);
   const mimeType = cleanText(body.mimeType, 64).split(";")[0].toLowerCase();
   const encoding = mimeType === "audio/webm" ? "WEBM_OPUS" : mimeType === "audio/ogg" ? "OGG_OPUS"
-    : mimeType === "audio/mpeg" || mimeType === "audio/mp3" ? "MP3"
+    : mimeType === "audio/mpeg" || mimeType === "audio/mp3" || mimeType === "audio/mp4" || mimeType === "audio/m4a" ? "MP3"
     : mimeType === "audio/flac" ? "FLAC" : mimeType === "audio/wav" || mimeType === "audio/x-wav" ? "LINEAR16" : "";
   if (!encoding || !/^[a-z]{2,3}-[A-Z]{2}$/.test(languageCode) || !/^[A-Za-z0-9+/]+=*$/.test(audioBase64) || audioBase64.length > 14_000_000) return fail(c, "Unsupported audio format or language.");
   const decodedBytes = Buffer.from(audioBase64, "base64");

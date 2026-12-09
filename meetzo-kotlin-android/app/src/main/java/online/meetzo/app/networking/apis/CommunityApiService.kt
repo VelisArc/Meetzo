@@ -345,7 +345,14 @@ data class CommunityChallengesResponse(
 )
 
 @Serializable
+data class MutualMatchDto(
+    @SerialName("uid") val uid: String = "",
+    @SerialName("fullName") val fullName: String = "",
+    @SerialName("photos") val photos: List<String> = emptyList()
+)
+
+@Serializable
 data class MutualConnectionsResponse(
     @SerialName("count") val count: Int = 0,
-    @SerialName("mutualMatches") val mutualMatches: List<String> = emptyList()
+    @SerialName("mutualMatches") val mutualMatches: List<MutualMatchDto> = emptyList()
 )

@@ -1878,29 +1878,35 @@ export async function getRevenueAnalytics(filters: {
     ORDER BY period
   `).bind(...params).all();
   
-  // Breakdown by product type
+  // Breakdown by product type (derived from invoices.items_json)
   const breakdownRows = await db.prepare(`
-    SELECT p.type, SUM(i.total_cents) as revenue
+    SELECT
+      COALESCE(p.type, json_extract(item.value, '$.type'), 'other') as type,
+      SUM(COALESCE(CAST(json_extract(item.value, '$.amountCents') AS INTEGER), CAST(json_extract(item.value, '$.amount_cents') AS INTEGER), i.total_cents, 0)) as revenue
     FROM invoices i
-    JOIN invoice_items ii ON ii.invoice_id = i.id
-    JOIN products p ON p.id = ii.product_id
+    LEFT JOIN json_each(CASE WHEN json_valid(i.items_json) THEN i.items_json ELSE '[]' END) item
+    LEFT JOIN products p ON p.id = COALESCE(json_extract(item.value, '$.productId'), json_extract(item.value, '$.product_id'))
     ${where}
-    GROUP BY p.type
+    GROUP BY COALESCE(p.type, json_extract(item.value, '$.type'), 'other')
   `).bind(...params).all();
   
   const breakdown: Record<string, number> = {};
   for (const row of breakdownRows.results || []) {
-    breakdown[row.type] = row.revenue;
+    breakdown[String(row.type || "other")] = Number(row.revenue || 0);
   }
   
   // Top products
   const topRows = await db.prepare(`
-    SELECT p.id, p.name, SUM(ii.amount_cents) as revenue, COUNT(*) as transactions
+    SELECT
+      p.id,
+      COALESCE(p.name, p.title, 'Product') as name,
+      SUM(COALESCE(CAST(json_extract(item.value, '$.amountCents') AS INTEGER), CAST(json_extract(item.value, '$.amount_cents') AS INTEGER), i.total_cents, 0)) as revenue,
+      COUNT(*) as transactions
     FROM invoices i
-    JOIN invoice_items ii ON ii.invoice_id = i.id
-    JOIN products p ON p.id = ii.product_id
+    JOIN json_each(CASE WHEN json_valid(i.items_json) THEN i.items_json ELSE '[]' END) item
+    JOIN products p ON p.id = COALESCE(json_extract(item.value, '$.productId'), json_extract(item.value, '$.product_id'))
     ${where}
-    GROUP BY p.id, p.name
+    GROUP BY p.id, name
     ORDER BY revenue DESC
     LIMIT 10
   `).bind(...params).all();

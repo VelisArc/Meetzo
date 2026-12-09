@@ -1,7 +1,10 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonElement
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -256,9 +259,17 @@ data class StoryReplyRequest(
 )
 
 @Serializable
-data class StoryReplyResponse(
+data class StoryReplyPayload(
     @SerialName("matchId") val matchId: String? = null
 )
+
+@Serializable
+data class StoryReplyResponse(
+    @SerialName("matchId") val directMatchId: String? = null,
+    @SerialName("reply") val reply: StoryReplyPayload? = null
+) {
+    val matchId: String? get() = reply?.matchId ?: directMatchId
+}
 
 @Serializable
 data class StoryReplyDto(
@@ -268,7 +279,7 @@ data class StoryReplyDto(
     @SerialName("message_text") val messageText: String = "",
     @SerialName("message_type") val messageType: String = "text",
     @SerialName("created_at") val createdAt: String = "",
-    @SerialName("matchId") val matchId: String? = null
+    @JsonNames("match_id") @SerialName("matchId") val matchId: String? = null
 )
 
 @Serializable
@@ -299,7 +310,7 @@ data class SaveCloseFriendsRequest(
 data class StoryHighlightDto(
     @SerialName("id") val id: String = "",
     @SerialName("title") val title: String = "",
-    @SerialName("coverUrl") val coverUrl: String? = null,
+    @JsonNames("cover_media_url") @SerialName("coverUrl") val coverUrl: String? = null,
     @SerialName("storyIds") val storyIds: List<String> = emptyList()
 )
 
@@ -312,23 +323,23 @@ data class StoryHighlightsResponse(
 data class CreateStoryHighlightRequest(
     @SerialName("title") val title: String,
     @SerialName("storyIds") val storyIds: List<String>,
-    @SerialName("coverUrl") val coverUrl: String? = null
+    @SerialName("coverMediaUrl") val coverUrl: String? = null
 )
 
 @Serializable
 data class VideoProfileDto(
     @SerialName("id") val id: String = "",
     @SerialName("uid") val uid: String = "",
-    @SerialName("videoUrl") val videoUrl: String = "",
-    @SerialName("thumbnailUrl") val thumbnailUrl: String? = null,
-    @SerialName("title") val title: String = "",
-    @SerialName("likesCount") val likesCount: Int = 0,
+    @JsonNames("video_url") @SerialName("videoUrl") val videoUrl: String = "",
+    @JsonNames("thumbnail_url") @SerialName("thumbnailUrl") val thumbnailUrl: String? = null,
+    @JsonNames("caption") @SerialName("title") val title: String = "",
+    @JsonNames("likes_count") @SerialName("likesCount") val likesCount: Int = 0,
     @SerialName("liked") val liked: Boolean = false
 )
 
 @Serializable
 data class VideoProfilesResponse(
-    @SerialName("videos") val videos: List<VideoProfileDto> = emptyList()
+    @JsonNames("videoProfiles") @SerialName("videos") val videos: List<VideoProfileDto> = emptyList()
 )
 
 @Serializable
@@ -341,35 +352,37 @@ data class CreateVideoProfileRequest(
 @Serializable
 data class LiveStreamDto(
     @SerialName("id") val id: String = "",
-    @SerialName("hostUid") val hostUid: String = "",
-    @SerialName("hostName") val hostName: String = "",
+    @JsonNames("host_uid") @SerialName("hostUid") val hostUid: String = "",
+    @JsonNames("host_name") @SerialName("hostName") val hostName: String = "",
     @SerialName("title") val title: String = "",
     @SerialName("status") val status: String = "live",
-    @SerialName("viewerCount") val viewerCount: Int = 0
+    @JsonNames("current_viewers") @SerialName("viewerCount") val viewerCount: Int = 0
 )
 
 @Serializable
 data class LiveStreamsResponse(
-    @SerialName("streams") val streams: List<LiveStreamDto> = emptyList()
+    @JsonNames("liveStreams") @SerialName("streams") val streams: List<LiveStreamDto> = emptyList()
 )
 
 @Serializable
 data class LiveStreamResponse(
-    @SerialName("stream") val stream: LiveStreamDto? = null
+    @JsonNames("liveStream") @SerialName("stream") val stream: LiveStreamDto? = null
 )
 
 @Serializable
 data class CreateLiveStreamRequest(
-    @SerialName("title") val title: String
+    @SerialName("title") val title: String,
+    @SerialName("category") val category: String = "social",
+    @SerialName("scheduledAt") val scheduledAt: String? = null
 )
 
 @Serializable
 data class LiveChatMessage(
     @SerialName("id") val id: String = "",
-    @SerialName("uid") val uid: String = "",
-    @SerialName("name") val name: String = "",
+    @JsonNames("sender_uid") @SerialName("uid") val uid: String = "",
+    @JsonNames("sender_name") @SerialName("name") val name: String = "",
     @SerialName("message") val message: String = "",
-    @SerialName("createdAt") val createdAt: String = ""
+    @JsonNames("created_at") @SerialName("createdAt") val createdAt: String = ""
 )
 
 @Serializable

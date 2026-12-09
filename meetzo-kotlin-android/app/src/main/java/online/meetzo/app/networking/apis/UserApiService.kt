@@ -1,8 +1,11 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -362,7 +365,7 @@ data class PhotoUploadResponse(
 @Serializable
 data class VoiceIntroResponse(
     @SerialName("ok") val ok: Boolean = false,
-    @SerialName("voiceIntroUrl") val voiceIntroUrl: String? = null,
+    @JsonNames("url") @SerialName("voiceIntroUrl") val voiceIntroUrl: String? = null,
     @SerialName("voiceIntroMime") val voiceIntroMime: String? = null
 )
 
@@ -589,7 +592,9 @@ data class FeedbackRequest(
     @SerialName("category") val category: String = "general",
     @SerialName("message") val message: String,
     @SerialName("rating") val rating: Int? = null,
-    @SerialName("screenshotUrl") val screenshotUrl: String? = null
+    @SerialName("screenshotUrl") val screenshotUrl: String? = null,
+    @SerialName("comment") val comment: String = message,
+    @SerialName("wouldRecommend") val wouldRecommend: Boolean = (rating ?: 5) >= 4
 )
 
 @Serializable
@@ -598,7 +603,9 @@ data class CompatibilityFeedbackRequest(
     @SerialName("matchId") val matchId: String? = null,
     @SerialName("rating") val rating: Int,
     @SerialName("reasons") val reasons: List<String> = emptyList(),
-    @SerialName("notes") val notes: String? = null
+    @SerialName("notes") val notes: String? = null,
+    @SerialName("feedback") val feedback: String = if (rating >= 3) "useful" else "not_useful",
+    @SerialName("reasonCode") val reasonCode: String? = reasons.firstOrNull()
 )
 
 @Serializable

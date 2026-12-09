@@ -5,6 +5,7 @@
  * It provides enhanced endpoints for ecosystem operations, analytics, and integrations.
  */
 
+import crypto from "node:crypto";
 import { Context } from "hono";
 import { getDB, err, json, checkRateLimit, requireInternal, clientIp } from "./env.js";
 import { nowIso } from "../shared/common.js";
@@ -114,7 +115,7 @@ export async function generateApiKey(name: string, scopes: string[], uid?: strin
   const db = getDB();
   const keyId = `key_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   const apiKey = `${keyId}_${Math.random().toString(36).substr(2, 16)}`;
-  const hash = require('crypto').createHash('sha256').update(apiKey).digest('hex');
+  const hash = crypto.createHash('sha256').update(apiKey).digest('hex');
   
   await db.prepare(`
     INSERT INTO api_keys (id, name, key_hash, scopes, uid, created_at)
@@ -132,7 +133,7 @@ export async function rotateApiKey(keyId: string): Promise<{ apiKey: string } | 
 
   const newKeyId = `key_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   const newApiKey = `${newKeyId}_${Math.random().toString(36).substr(2, 16)}`;
-  const hash = require('crypto').createHash('sha256').update(newApiKey).digest('hex');
+  const hash = crypto.createHash('sha256').update(newApiKey).digest('hex');
   
   await db.prepare(`
     UPDATE api_keys 
@@ -153,7 +154,7 @@ export async function listApiKeys(uid: string): Promise<APIIntegration[]> {
   const db = getDB();
   
   const rows = await db.prepare(`
-    SELECT id, name, scopes, active, created_at, last_used_at as lastUsedAt
+    SELECT id, name, scopes, active, created_at, last_used_at
     FROM api_keys WHERE uid = ?
   `).bind(uid).all<{
     id: string;
@@ -185,9 +186,9 @@ export async function getFeatureFlags(keys?: string[]): Promise<FeatureFlag[]> {
   
   if (keys && keys.length > 0) {
     const rows = await db.prepare(`
-      SELECT id, name, key, enabled, targeted_users as targeting, 
-             start_date as startDate, end_date as endDate,
-             percentage, conditions, created_at as createdAt, updated_at as updatedAt
+      SELECT id, name, key, enabled, targeted_users, 
+             start_date, end_date,
+             percentage, conditions, created_at, updated_at
       FROM feature_flags WHERE key IN (${keys.map(() => '?').join(',')})
     `).bind(...keys).all();
     
@@ -196,7 +197,7 @@ export async function getFeatureFlags(keys?: string[]): Promise<FeatureFlag[]> {
       name: row.name,
       key: row.key,
       enabled: row.enabled === 1,
-      targeting: row.targeting ? JSON.parse(row.targeting) : undefined,
+      targeting: row.targeted_users ? JSON.parse(row.targeted_users) : undefined,
       startDate: row.start_date || undefined,
       endDate: row.end_date || undefined,
       percentage: row.percentage,
@@ -208,8 +209,8 @@ export async function getFeatureFlags(keys?: string[]): Promise<FeatureFlag[]> {
 
   const rows = await db.prepare(`
     SELECT id, name, key, enabled, targeted_users, 
-           start_date as startDate, end_date as endDate,
-           percentage, conditions, created_at as createdAt, updated_at as updatedAt
+           start_date, end_date,
+           percentage, conditions, created_at, updated_at
     FROM feature_flags WHERE enabled = 1
   `).all();
 
@@ -259,7 +260,7 @@ export async function isFeatureEnabled(key: string, uid?: string): Promise<boole
   // Check percentage rollout
   if (flag.percentage && flag.percentage < 100) {
     if (!uid) return false;
-    const hash = require('crypto').createHash('md5').update(`${uid}:${key}`).digest('hex');
+    const hash = crypto.createHash('md5').update(`${uid}:${key}`).digest('hex');
     const bucket = parseInt(hash.substring(0, 8), 16) % 100;
     if (bucket >= flag.percentage) return false;
   }
@@ -326,7 +327,7 @@ export async function assignExperimentVariant(userId: string, experimentKey: str
   if (!experiment?.enabled) return null;
 
   // Use consistent hashing for variant assignment
-  const hash = require('crypto').createHash('md5').update(`${userId}:${experimentKey}`).digest('hex');
+  const hash = crypto.createHash('md5').update(`${userId}:${experimentKey}`).digest('hex');
   const bucket = parseInt(hash.substring(0, 8), 16) % 100;
 
   let cumulative = 0;
@@ -388,9 +389,9 @@ export async function getApiUsageStats(
   const db = getDB();
   
   const query = `
-    SELECT id, integration_id as integrationId, uid, endpoint, method, 
-           status_code as statusCode, latency_ms as latencyMs, timestamp, 
-           user_agent as userAgent, ip
+    SELECT id, integration_id, uid, endpoint, method, 
+           status_code, latency_ms, timestamp, 
+           user_agent, ip
     FROM api_usage
     ${endpoint ? 'WHERE endpoint = ?' : ''}
     ORDER BY timestamp DESC
@@ -398,7 +399,7 @@ export async function getApiUsageStats(
   `;
   
   const rows = await db.prepare(query)
-    .bind(endpoint ? [endpoint, limit] : [limit])
+    .bind(...(endpoint ? [endpoint, limit] : [limit]))
     .all();
 
   return (rows.results || []).map(row => ({
@@ -420,10 +421,10 @@ export async function getApiUsageStats(
 // ---------------------------------------------------------------------------
 
 export function registerAdvancedApiRoutes(app: { 
-  get: (path: string, handler: (c: Context) => Promise<Response>) => void; 
-  post: (path: string, handler: (c: Context) => Promise<Response>) => void;
-  delete: (path: string, handler: (c: Context) => Promise<Response>) => void;
-  patch: (path: string, handler: (c: Context) => Promise<Response>) => void;
+  get: (path: string, handler: (c: Context<{ Variables: AppVariables }>) => Promise<Response>) => void; 
+  post: (path: string, handler: (c: Context<{ Variables: AppVariables }>) => Promise<Response>) => void;
+  delete: (path: string, handler: (c: Context<{ Variables: AppVariables }>) => Promise<Response>) => void;
+  patch: (path: string, handler: (c: Context<{ Variables: AppVariables }>) => Promise<Response>) => void;
 }) {
   // Feature flags
   app.get("/api/features", async (c) => {
@@ -461,22 +462,26 @@ export function registerAdvancedApiRoutes(app: {
 
   // API Keys (requires authentication)
   app.get("/api/integration/keys", async (c) => {
-    // Would need auth middleware
-    const uid = c.req.query("uid");
-    if (!uid) return err("uid required", 400, c.req.header("origin"));
-    const keys = await listApiKeys(uid);
+    const auth = c.get("user");
+    if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+    const requestedUid = c.req.query("uid")?.trim();
+    if (requestedUid && requestedUid !== auth.uid) return err("Forbidden", 403, c.req.header("origin"));
+    const keys = await listApiKeys(auth.uid);
     return json(keys, 200, c.req.header("origin"));
   });
 
   app.post("/api/integration/keys", async (c) => {
-    const body = await c.req.json();
+    const auth = c.get("user");
+    if (!auth) return err("Unauthorized", 401, c.req.header("origin"));
+    const body = await c.req.json().catch(() => ({})) as { uid?: string; name?: string; scopes?: unknown };
     const { uid, name, scopes } = body;
+    if (uid && uid !== auth.uid) return err("Forbidden", 403, c.req.header("origin"));
     
     if (!name || !scopes || !Array.isArray(scopes)) {
       return err("name and scopes (array) required", 400, c.req.header("origin"));
     }
 
-    const result = await generateApiKey(name, scopes, uid);
+    const result = await generateApiKey(name, scopes, auth.uid);
     return json(result, 201, c.req.header("origin"));
   });
 

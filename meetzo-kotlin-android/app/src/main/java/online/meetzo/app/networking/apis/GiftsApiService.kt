@@ -1,7 +1,10 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -53,7 +56,7 @@ data class GiftDto(
     @SerialName("id") val id: String = "",
     @SerialName("name") val name: String = "",
     @SerialName("description") val description: String = "",
-    @SerialName("icon") val icon: String = "",
+    @JsonNames("emoji") @SerialName("icon") val icon: String = "",
     @SerialName("category") val category: String = "",
     @SerialName("rarity") val rarity: String = "common",
     @SerialName("price") val price: Int = 0,

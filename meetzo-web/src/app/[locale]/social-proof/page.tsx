@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/AuthProvider";
+import { apiFetch } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 // Brand marks were removed from lucide-react; keep the platform names used by
 // the data model and map each to the closest generic glyph.
@@ -135,10 +136,10 @@ export default function SocialProofPage() {
     setIsLoading(true);
     try {
       const [badgesRes, linksRes, trustRes, endorsementsRes] = await Promise.all([
-        fetch("/api/social-proof/badges"),
-        fetch("/api/social-proof/links"),
-        fetch("/api/social-proof/trust-score"),
-        fetch("/api/social-proof/endorsements"),
+        apiFetch("/api/social-proof/badges"),
+        apiFetch("/api/social-proof/links"),
+        apiFetch("/api/social-proof/trust-score"),
+        apiFetch("/api/social-proof/endorsements"),
       ]);
 
       if (badgesRes.ok) {
@@ -170,7 +171,7 @@ export default function SocialProofPage() {
 
   const requestVerification = async (type: string) => {
     try {
-      const res = await fetch("/api/social-proof/verify", {
+      const res = await apiFetch("/api/social-proof/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type, provider: "meetzo", data: {} }),
@@ -192,7 +193,7 @@ export default function SocialProofPage() {
     if (!newLink.username.trim()) return;
 
     try {
-      const res = await fetch("/api/social-proof/links", {
+      const res = await apiFetch("/api/social-proof/links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newLink),
@@ -214,7 +215,7 @@ export default function SocialProofPage() {
   const verifySocialLink = async (linkId: string, method: string) => {
     setVerifyingLink(linkId);
     try {
-      const res = await fetch(`/api/social-proof/links/${linkId}/verify`, {
+      const res = await apiFetch(`/api/social-proof/links/${linkId}/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ method }),
@@ -236,7 +237,7 @@ export default function SocialProofPage() {
   const removeSocialLink = async (linkId: string) => {
     if (!confirm(t("confirmRemoveLink"))) return;
     try {
-      const res = await fetch(`/api/social-proof/links/${linkId}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/social-proof/links/${linkId}`, { method: "DELETE" });
       if (res.ok) {
         alert(t("linkRemoved"));
         fetchData();

@@ -1909,8 +1909,7 @@ export function registerDeveloperPlatformRoutes(app: any): void {
   // SDK generation
   app.post("/api/sdk/generate", handleGenerateSdk);
 
-  // OpenAPI spec
-  app.get("/api/openapi.json", handleOpenApiSpec);
+  // OpenAPI spec is served by documentationHub.ts (/api/openapi.json & /api/docs/openapi.json)
 
   // Internal webhook delivery (called by other services)
   app.post("/internal/webhook/deliver", async (c: Ctx) => {

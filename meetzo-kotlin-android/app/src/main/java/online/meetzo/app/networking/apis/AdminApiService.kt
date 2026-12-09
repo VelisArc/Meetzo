@@ -1,8 +1,11 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Headers
@@ -27,6 +30,6 @@ interface AdminApiService {
 
 @Serializable
 data class AdminCheckResponse(
-    @SerialName("isAdmin") val isAdmin: Boolean = false,
+    @JsonNames("admin") @SerialName("isAdmin") val isAdmin: Boolean = false,
     @SerialName("role") val role: String? = null
 )

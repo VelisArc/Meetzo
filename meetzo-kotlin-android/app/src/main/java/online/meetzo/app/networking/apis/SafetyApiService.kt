@@ -67,11 +67,11 @@ interface SafetyApiService {
     // Trusted Contacts (ecosystem.ts)
     @GET("api/safety/trusted-contacts")
     @Headers("Content-Type: application/json")
-    suspend fun getTrustedContacts(): Response<TrustedContactsResponse>
+    suspend fun getTrustedContacts(): Response<List<TrustedContactDto>>
 
     @POST("api/safety/trusted-contacts")
     @Headers("Content-Type: application/json")
-    suspend fun addTrustedContact(@Body request: CreateTrustedContactRequest): Response<TrustedContactResponse>
+    suspend fun addTrustedContact(@Body request: CreateTrustedContactRequest): Response<TrustedContactDto>
 
     @DELETE("api/safety/trusted-contacts/{id}")
     @Headers("Content-Type: application/json")
@@ -351,7 +351,9 @@ data class SosAlertResponse(
 data class TriggerSosRequest(
     @SerialName("latitude") val latitude: Double? = null,
     @SerialName("longitude") val longitude: Double? = null,
-    @SerialName("notes") val notes: String? = null
+    @SerialName("notes") val notes: String? = null,
+    @SerialName("message") val message: String? = notes,
+    @SerialName("triggerType") val triggerType: String = "manual"
 )
 
 @Serializable

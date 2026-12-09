@@ -129,4 +129,35 @@ class ApiSerializationTest {
         assertEquals("fire", story.stickers.first().stickerId)
         assertFalse(story.isViewed)
     }
+
+    @Test
+    fun `admin check, 2fa challenge, group member verified, spotlight, streaks and accessibility decode server shapes`() {
+        val admin = json.decodeFromString<AdminCheckResponse>("""{"admin":true,"role":"super_admin"}""")
+        assertTrue(admin.isAdmin)
+        assertEquals("super_admin", admin.role)
+
+        val twoFa = json.decodeFromString<AuthResponse>("""{"twoFactorRequired":true,"challenge":"ch_1","expiresInSeconds":300}""")
+        assertTrue(twoFa.twoFactorRequired)
+        assertEquals("ch_1", twoFa.challenge)
+
+        val member = json.decodeFromString<GroupChatMemberProfileDto>("""{"uid":"u1","fullName":"Maya","verified":"verified"}""")
+        assertTrue(member.isVerified)
+
+        val spotlight = json.decodeFromString<SpotlightStatusResponse>("""{"active":{"id":"sp_1","duration_min":30},"coins":120}""")
+        assertTrue(spotlight.active)
+        assertEquals(120, spotlight.coins)
+
+        val streaks = json.decodeFromString<StreaksResponse>("""{"streaks":{"uid":"u1","login_streak":7,"last_login_date":"2026-12-09"},"currentStreak":7}""")
+        assertEquals(7, streaks.streaks["login_streak"])
+
+        val acc = json.decodeFromString<AccessibilityPrefsDto>("""{"high_contrast_mode":1,"reduced_motion":0,"font_scale":1.2,"color_blind_mode":"protanopia"}""")
+        assertTrue(acc.highContrast)
+        assertFalse(acc.reducedMotion)
+        assertTrue(acc.largeText)
+        assertEquals("protanopia", acc.colorBlindMode)
+
+        val health = json.decodeFromString<RelationshipHealthResponse>("""{"score":84,"summary":{"status":"strong","totalAssessments":3}}""")
+        assertEquals(84, health.score)
+        assertTrue(health.summary.contains("strong"))
+    }
 }

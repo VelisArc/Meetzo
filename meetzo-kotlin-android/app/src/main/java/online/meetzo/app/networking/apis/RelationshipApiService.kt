@@ -1,8 +1,13 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package online.meetzo.app.networking.apis
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -176,7 +181,7 @@ data class ConnectionReadinessSubmissionResponse(
 @Serializable
 data class RelationshipPromptDto(
     @SerialName("id") val id: String = "",
-    @SerialName("question") val question: String = "",
+    @JsonNames("promptText") @SerialName("question") val question: String = "",
     @SerialName("category") val category: String = "",
     @SerialName("answer") val answer: String? = null
 )
@@ -236,15 +241,25 @@ data class AddAlbumItemRequest(
 
 @Serializable
 data class AlbumGrantUpdateRequest(
-    @SerialName("status") val status: String // "approved" | "revoked"
+    @SerialName("status") val status: String, // "approved" | "declined" | "revoked"
+    @SerialName("decision") val decision: String = status
 )
 
 @Serializable
 data class SpotlightStatusResponse(
-    @SerialName("active") val active: Boolean = false,
+    @SerialName("active") val activeRaw: JsonElement? = null,
     @SerialName("endsAt") val endsAt: String? = null,
+    @SerialName("coins") val coins: Int = 0,
     @SerialName("creditsRemaining") val creditsRemaining: Int = 0
-)
+) {
+    val active: Boolean
+        get() = when (val raw = activeRaw) {
+            null -> false
+            is JsonObject -> true
+            is JsonPrimitive -> raw.content.equals("true", ignoreCase = true)
+            else -> false
+        }
+}
 
 @Serializable
 data class ActivateSpotlightRequest(

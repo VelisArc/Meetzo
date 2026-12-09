@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/components/AuthProvider";
+import { apiFetch } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { Calendar, Clock, MapPin, Users, Star as _Star, Filter as _Filter, Plus, ChevronLeft as _ChevronLeft, ChevronRight as _ChevronRight, CheckCircle, Clock as _ClockIcon, X, Search, Ticket, Video, Gamepad2, Coffee, BookOpen, Music as _Music, Dumbbell, Heart, Sparkles, ArrowRight as _ArrowRight, MessageSquare, Shield, Trophy } from "lucide-react";
 
@@ -138,7 +139,7 @@ export default function VirtualEventsPage() {
       if (filters.eventType) params.append("eventType", filters.eventType);
       if (filters.search) params.append("search", filters.search);
 
-      const res = await fetch(`/api/virtual-events?${params}`);
+      const res = await apiFetch(`/api/virtual-events?${params}`);
       if (res.ok) {
         const data = await res.json();
         if (append) {
@@ -162,7 +163,7 @@ export default function VirtualEventsPage() {
 
   const handleRegister = async (eventId: string) => {
     try {
-      const res = await fetch(`/api/virtual-events/${eventId}/register`, { method: "POST" });
+      const res = await apiFetch(`/api/virtual-events/${eventId}/register`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         alert(data.status === "waitlisted" ? t("waitlisted") : t("registered"));
@@ -183,7 +184,7 @@ export default function VirtualEventsPage() {
   const handleCancel = async (eventId: string) => {
     if (!confirm(t("confirmCancel"))) return;
     try {
-      const res = await fetch(`/api/virtual-events/${eventId}/register`, { method: "DELETE" });
+      const res = await apiFetch(`/api/virtual-events/${eventId}/register`, { method: "DELETE" });
       if (res.ok) {
         alert(t("cancelled"));
         fetchEvents(page, false);
@@ -200,7 +201,7 @@ export default function VirtualEventsPage() {
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch("/api/virtual-events", {
+      const res = await apiFetch("/api/virtual-events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -809,7 +810,11 @@ export default function VirtualEventsPage() {
                       </button>
                     )}
                     {selectedEvent.status === "scheduled" && new Date(selectedEvent.startTime) > new Date() && selectedEvent.currentParticipants >= selectedEvent.maxParticipants && selectedEvent.settings.waitlistEnabled && (
-                      <button className="px-6 py-3 rounded-xl bg-amber-100 text-amber-700 font-medium hover:bg-amber-200 transition-colors">
+                      <button
+                        type="button"
+                        onClick={() => handleRegister(selectedEvent.id)}
+                        className="px-6 py-3 rounded-xl bg-amber-100 text-amber-700 font-medium hover:bg-amber-200 transition-colors"
+                      >
                         {t("joinWaitlist")}
                       </button>
                     )}

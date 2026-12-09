@@ -160,9 +160,11 @@ class SocialProofViewModel @Inject constructor(
                 val response = apiService.reorderSocialLinks(ReorderLinksRequest(linkIds))
                 if (response.isSuccessful) {
                     loadData()
+                } else {
+                    _uiState.value = _uiState.value.copy(error = "Failed to reorder links")
                 }
             } catch (e: Exception) {
-                // Handle error
+                _uiState.value = _uiState.value.copy(error = e.message ?: "Failed to reorder links")
             }
         }
     }
